@@ -238,7 +238,7 @@ func tableWords() map[string][]string {
 		add("queueaccess.", string(level))
 	}
 
-	for _, channel := range append(model.AgentChannels(), model.ChannelWeb) {
+	for _, channel := range append(model.AgentChannels(), model.ChannelWeb, model.ChannelEmail) {
 		add("channel.", string(channel))
 	}
 

@@ -1681,6 +1681,52 @@
           </div>
         </form>
       </div>
+
+      <!-- The mailboxes tickets arrive through: read every minute, what arrives
+           becoming tickets and answers. A password is typed and never shown
+           again. -->
+      <div class="card" id="mailbox-card" data-perm="communication:write">
+        <h2 data-i18n="mailbox.title">Mailboxes</h2>
+        <p class="muted" data-i18n="mailbox.hint">Every mailbox here is read each minute over IMAP. A message opens a ticket in the mailbox's queue, or lands as an answer in the ticket it answers; what was read is marked as read in the mailbox.</p>
+        <div class="table-wrap">
+          <table id="table-mailbox">
+            <thead>
+              <tr>
+                <th data-i18n="field.name">Name</th>
+                <th data-i18n="mailbox.where">Where</th>
+                <th data-i18n="field.queueId">Queue</th>
+                <th data-i18n="mailbox.lastRead">Last read</th>
+                <th class="actions" data-i18n="field.action">Action</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <form method="post" id="form-mailbox" class="form">
+          <h3 id="mailbox-form-title" data-i18n="mailbox.create">Set up a mailbox</h3>
+          <input type="hidden" name="id">
+          <div class="grid">
+            <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
+            <label data-i18n="field.queueId">Queue<select name="queueId" required></select></label>
+            <label data-i18n="field.host">Host<input type="text" name="host" maxlength="255" required autocomplete="off"></label>
+            <label data-i18n="field.port">Port<input type="number" name="port" min="1" max="65535" value="993" required></label>
+            <label data-i18n="field.security">Encryption<select name="security">
+              <option value="tls" data-i18n="mailbox.tls">TLS</option>
+              <option value="starttls" data-i18n="mailbox.starttls">STARTTLS</option>
+              <option value="none" data-i18n="mailbox.none">none - on this machine only</option>
+            </select></label>
+            <label data-i18n="field.folder">Folder<input type="text" name="folder" maxlength="255" value="INBOX"></label>
+            <label data-i18n="field.username">User name<input type="text" name="username" maxlength="255" required autocomplete="off"></label>
+            <label data-i18n="field.password">Password<input type="password" name="password" maxlength="500" autocomplete="new-password"></label>
+          </div>
+          <label class="switch"><input type="checkbox" name="active" checked><span class="switch-track"></span><span class="switch-label" data-i18n="mailbox.active">Read every minute</span></label>
+          <div class="row">
+            <button type="submit" id="mailbox-submit" data-i18n="action.create">Create</button>
+            <button type="button" class="secondary" id="mailbox-check" data-i18n="mailbox.check">Check the connection</button>
+            <button type="button" class="link" id="mailbox-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+          </div>
+        </form>
+      </div>
     </section>
 
     <!-- The configuration management database, as KIX18 keeps it. So far its

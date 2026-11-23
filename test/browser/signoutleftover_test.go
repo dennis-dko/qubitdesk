@@ -148,6 +148,8 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		const escalate = await send('/macros', { name: 'Escalate', actions: [] });
 		await send('/jobs', { name: 'Escalate the desk', criteria: { queueIds: [queue.id] }, macroIds: [escalate.id] });
 		await send('/response-templates', { name: 'Thanks', body: 'Thank you.' });
+		await send('/mail-accounts', { name: 'Support', host: 'imap.example.com', port: 993,
+			username: 'support@example.com', password: 'mail-password', security: 'tls', queueId: queue.id });
 		const printers = await send('/faq/categories', { name: 'Printers' });
 		await send('/faq/articles', { categoryId: printers.id, title: 'Toner', body: 'Shake it.' });
 		await send('/notification-definitions', { name: 'Opened', events: ['TicketCreate'],
@@ -192,6 +194,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		"form-job":          `#table-job tbody td.actions button.link:not(.danger)`,
 		"form-notification": `#table-notification tbody td.actions button.link:not(.danger)`,
 		"form-template":     `#table-template tbody td.actions button.link:not(.danger)`,
+		"form-mailbox":      `#table-mailbox tbody button[data-action="edit"]`,
 		"form-faq-category": `#table-faq-category tbody td.actions button.link:not(.danger)`,
 		"form-faq-article":  `#table-faq tbody td.actions button.link:not(.danger)`,
 		"form-catalog":      `#table-catalog tbody td.actions button.link`,

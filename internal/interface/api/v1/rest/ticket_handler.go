@@ -146,6 +146,10 @@ type ArticleResponse struct {
 	AuthorName      string    `json:"authorName"`
 	CreatedAt       time.Time `json:"createdAt"`
 
+	// From is the sender a message that arrived by mail named, which is who
+	// wrote an article no account wrote; empty for one written here.
+	From string `json:"from"`
+
 	// Attachments are the files that came with the article, never null.
 	Attachments []AttachmentResponse `json:"attachments"`
 }
@@ -582,8 +586,8 @@ func newArticleResponse(article *model.Article, names map[uint]string) ArticleRe
 	return ArticleResponse{
 		ID: article.ID, Sender: string(article.Sender), Channel: string(article.Channel),
 		CustomerVisible: article.CustomerVisible, Subject: article.Subject, Body: article.Body,
-		AuthorID: article.AuthorID, AuthorName: nameIn(names, article.AuthorID), CreatedAt: article.CreatedAt,
-		Attachments: []AttachmentResponse{},
+		AuthorID: article.AuthorID, AuthorName: nameIn(names, article.AuthorID), From: article.From,
+		CreatedAt: article.CreatedAt, Attachments: []AttachmentResponse{},
 	}
 }
 

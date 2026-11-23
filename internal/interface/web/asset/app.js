@@ -6541,6 +6541,7 @@ function wireTemplates() {
   form.addEventListener('submit', (e) => { e.preventDefault(); saveTemplate(form); });
   $('#template-cancel').addEventListener('click', resetTemplateForm);
   article.elements.template.addEventListener('change', () => useTemplate(article));
+  wireMailboxes();
 }
 
 // ----------------------------------------------------------- knowledge base
@@ -9682,6 +9683,7 @@ const CHANNEL_TITLES = {
   note: 'note',
   phone: 'phone call',
   web: 'customer portal',
+  email: 'email',
 };
 
 /**
@@ -10824,7 +10826,7 @@ function drawTicketDetail(ticket, articles, history) {
 
   $('#ticket-articles').replaceChildren(...articles.map((article) => el('li', {},
     el('p', { class: 'muted', text: [
-      article.authorName || '–',
+      article.authorName || article.from || '–',
       channelName(article.channel),
       fmtMoment(article.createdAt),
       article.customerVisible ? t('ticket.seenByCustomer', 'the customer sees it') : t('ticket.internal', 'internal'),
@@ -11431,8 +11433,9 @@ async function loadTicketSetup() {
 async function loadCommunication() {
   if (!can('communication:write')) return;
 
-  const [notifying, templates, choices] = await Promise.all(
-    ['/notification-definitions', '/response-templates', '/automation/choices'].map((path) => api(path)),
+  const [notifying, templates, choices, mailboxes] = await Promise.all(
+    ['/notification-definitions', '/response-templates', '/automation/choices', '/mail-accounts']
+      .map((path) => api(path)),
   );
 
   drawNotifications(notifying, {
@@ -11440,6 +11443,201 @@ async function loadCommunication() {
     types: choices?.types ?? [],
   });
   drawTemplates(templates, choices?.queues ?? []);
+  drawMailboxes(mailboxes, choices?.queues ?? []);
+}
+
+// ---------------------------------------------------------------- mailboxes
+
+/**
+ * The mailboxes and when each was last read - or what that failed on, the
+ * words the reading gave kept as they came, because they are the mail server's
+ * and what somebody would search for.
+ */
+function drawMailboxes(page, queues) {
+  cache.mailboxes = page?.items ?? [];
+  cache.mailboxQueues = queues;
+
+  const byId = new Map(queues.map((queue) => [queue.id, queue]));
+
+  fillTable($('#table-mailbox tbody'), cache.mailboxes.map((mailbox) => el('tr', {},
+    el('td', { class: 'text', text: mailbox.name }),
+    el('td', { class: 'text', text: `${mailbox.username} · ${mailbox.host}:${mailbox.port}` }),
+    el('td', { class: 'text', text: byId.has(mailbox.queueId) ? queuePath(byId.get(mailbox.queueId), byId) : `#${mailbox.queueId}` }),
+    el('td', { class: 'text' }, ...mailboxLastRead(mailbox)),
+    el('td', { class: 'actions' },
+      el('button', {
+        class: 'link',
+        'data-action': 'read',
+        text: t('mailbox.readNow', 'read now'),
+        onclick: (e) => readMailbox(mailbox, e.currentTarget),
+      }),
+      el('button', {
+        class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editMailbox(mailbox),
+      }),
+      deleteButton({
+        label: `${t('entity.mailbox', 'Mailbox')} "${mailbox.name}"`,
+        path: `/mail-accounts/${mailbox.id}`,
+        message: t('msg.mailboxDeleted', 'Mailbox deleted'),
+        after: refreshAll,
+      })),
+  )), 5, t('mailbox.empty', 'No mailboxes yet.'));
+
+  const form = $('#form-mailbox');
+  if (form && !beingEdited(form) && !form.elements.id.value) fillMailboxQueues(form, null);
+}
+
+/**
+ * When a mailbox was last read, and whether that failed. Why it failed is the
+ * mail server's or a message's own words, which nobody can translate, so they
+ * are folded away under a sentence in the reader's language, as a connection
+ * test's are.
+ */
+function mailboxLastRead(mailbox) {
+  if (!mailbox.active) return [t('mailbox.notRead', 'not read')];
+  if (!mailbox.lastFetchAt) return [t('mailbox.never', 'not read yet')];
+  if (!mailbox.lastError) return [fmtMoment(mailbox.lastFetchAt)];
+
+  return [`${fmtMoment(mailbox.lastFetchAt)} · ${t('mailbox.failed', 'failed')}`, detailDisclosure(mailbox.lastError)];
+}
+
+/** Fills the mailbox form's choice of queue: those still offered, and the one it names. */
+function fillMailboxQueues(form, current) {
+  const queues = cache.mailboxQueues.filter((queue) => queue.valid || queue.id === current);
+  const byId = new Map(cache.mailboxQueues.map((queue) => [queue.id, queue]));
+
+  fillSelect(form.elements.queueId,
+    queues.map((queue) => ({ value: String(queue.id), label: queuePath(queue, byId) }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    { labelKey: 'label', valueKey: 'value' });
+
+  if (current) form.elements.queueId.value = String(current);
+}
+
+/** What the mailbox form says, as the API takes it; the password only where one was typed. */
+function mailboxBody(form) {
+  const body = {
+    name: form.elements.name.value.trim(),
+    host: form.elements.host.value.trim(),
+    port: Number(form.elements.port.value),
+    username: form.elements.username.value.trim(),
+    security: form.elements.security.value,
+    folder: form.elements.folder.value.trim() || 'INBOX',
+    queueId: Number(form.elements.queueId.value),
+    active: form.elements.active.checked,
+  };
+
+  if (form.elements.password.value) body.password = form.elements.password.value;
+
+  return body;
+}
+
+/** Saves the mailbox form: a new mailbox, or the one it corrects. */
+function saveMailbox(form) {
+  const id = form.elements.id.value;
+  const body = JSON.stringify(mailboxBody(form));
+
+  mutate(
+    () => (id ? api(`/mail-accounts/${id}`, { method: 'PUT', body }) : api('/mail-accounts', { method: 'POST', body })),
+    id ? t('msg.mailboxSaved', 'Mailbox saved') : t('msg.mailboxCreated', 'Mailbox set up'),
+    async () => { resetMailboxForm(); await refreshAll(); },
+  );
+}
+
+/** Signs in to the mailbox as the form has it, keeping nothing, and says what it found. */
+function checkMailbox(form) {
+  const id = form.elements.id.value;
+  const body = JSON.stringify({ ...mailboxBody(form), ...(id ? { id: Number(id) } : {}) });
+
+  mutate(() => api('/mail-accounts/check', { method: 'POST', body }), null, (found) => {
+    toast(fillIn(t('mailbox.checked', 'Signed in: {0} messages in the folder.'), [found?.messages ?? 0]));
+  });
+}
+
+/**
+ * Reads a mailbox now and says what came of it. The button is off while the
+ * reading takes its time, as a job's run is; see holdFocus.
+ */
+function readMailbox(mailbox, button) {
+  const back = holdFocus(button);
+  button.disabled = true;
+
+  mutate(
+    async () => {
+      try {
+        return await api(`/mail-accounts/${mailbox.id}/read`, { method: 'POST' });
+      } catch (err) {
+        // A reading that failed is noted on the mailbox as well, and its row
+        // would otherwise go on showing the last reading that worked. A list
+        // that cannot be had leaves the table as it was rather than hiding why.
+        await api('/mail-accounts').then((page) => drawMailboxes(page, cache.mailboxQueues), () => {});
+        throw err;
+      }
+    },
+    null,
+    async (reading) => {
+      toast(fillIn(t('mailbox.read', '{0} ticket(s) opened, {1} answer(s) written.'),
+        [reading?.opened ?? 0, reading?.answered ?? 0]), 'ok');
+      await refreshAll();
+    },
+  ).finally(() => {
+    button.disabled = false;
+    back();
+  });
+}
+
+/** Opens a mailbox in the form, to correct it; its password stays unless one is typed. */
+function editMailbox(mailbox) {
+  const form = $('#form-mailbox');
+
+  form.elements.id.value = String(mailbox.id);
+  form.elements.name.value = mailbox.name;
+  form.elements.host.value = mailbox.host;
+  form.elements.port.value = String(mailbox.port);
+  form.elements.username.value = mailbox.username;
+  form.elements.password.value = '';
+  form.elements.password.placeholder = t('mailbox.passwordKept', 'kept unless typed again');
+  form.elements.security.value = mailbox.security;
+  form.elements.folder.value = mailbox.folder;
+  form.elements.active.checked = mailbox.active;
+  fillMailboxQueues(form, mailbox.queueId);
+
+  const heading = $('#mailbox-form-title');
+  delete heading.dataset.i18n;
+  delete heading.dataset.i18nSource;
+
+  redrawable('mailboxFormTitle', () => {
+    heading.textContent = t('mailbox.edit', 'Change the mailbox {0}').replace('{0}', mailbox.name);
+  });
+
+  swapTheLabel($('#mailbox-submit'), 'action.save', 'Save');
+  $('#mailbox-cancel').hidden = false;
+  form.elements.name.focus();
+}
+
+/** Puts the mailbox form back to setting up a new one. */
+function resetMailboxForm() {
+  const form = $('#form-mailbox');
+  if (!form) return;
+
+  form.reset();
+  form.elements.id.value = '';
+  form.elements.password.placeholder = '';
+  fillMailboxQueues(form, null);
+
+  stopRedrawing('mailboxFormTitle');
+  swapTheLabel($('#mailbox-form-title'), 'mailbox.create', 'Set up a mailbox');
+  swapTheLabel($('#mailbox-submit'), 'action.create', 'Create');
+  $('#mailbox-cancel').hidden = true;
+}
+
+/** Wires the mailbox form. */
+function wireMailboxes() {
+  const form = $('#form-mailbox');
+  if (!form) return;
+
+  form.addEventListener('submit', (e) => { e.preventDefault(); saveMailbox(form); });
+  $('#mailbox-check').addEventListener('click', () => checkMailbox(form));
+  $('#mailbox-cancel').addEventListener('click', resetMailboxForm);
 }
 
 /**
@@ -14492,6 +14690,8 @@ function forgetTheLastAccount() {
   resetJobForm();
   resetNotificationForm();
   resetTemplateForm();
+  resetMailboxForm();
+  cache.mailboxes = [];
   resetFAQArticleForm();
   resetFAQCategoryForm();
   resetTicketForm();
@@ -15327,6 +15527,15 @@ const TOUR_STEPS = [
     text: () => t('tour.templates.text',
       'An answer template is offered to whoever writes in a ticket of its queue, or of every queue, with the '
       + 'ticket\'s placeholders filled in their words. It starts an article; it does not send one.'),
+  },
+  {
+    target: '#mailbox-card',
+    view: 'communication',
+    permission: 'communication:write',
+    title: () => t('tour.mailboxes.title', 'Where mail comes in'),
+    text: () => t('tour.mailboxes.text',
+      'The mailboxes read every minute. A message opens a ticket in its mailbox\'s queue, or lands in the ticket '
+      + 'it answers; check a mailbox before you rely on it, or read it now.'),
   },
   {
     target: '#configitem-card',

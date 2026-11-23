@@ -158,7 +158,7 @@ func (s *MailAccountApplicationService) apply(
 	switch {
 	case cmd.Port == nil && making:
 		invalid = append(invalid, "port")
-	case cmd.Port != nil && (*cmd.Port < 1 || *cmd.Port > 65535):
+	case cmd.Port != nil && (*cmd.Port < 1 || *cmd.Port > model.MaxPort):
 		invalid = append(invalid, "port")
 	case cmd.Port != nil:
 		account.Port = *cmd.Port
