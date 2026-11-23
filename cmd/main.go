@@ -34,6 +34,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/imageupdate"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/kerberos"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/logsink"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/openid"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/migration"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
@@ -1224,6 +1225,8 @@ func main() {
 			sqldb.NewNotificationDefinitionRepository(db, cfg.Dialect), automationRefs), authorizer),
 		Told:      rest.NewNotificationHandler(notifications, authorizer),
 		Templates: rest.NewResponseTemplateHandler(templates, authorizer),
+		MailAccounts: rest.NewMailAccountHandler(appservice.NewMailAccountApplicationService(
+			sqldb.NewMailAccountRepository(db, cfg.Dialect), queueRepo, secrets, mailbox.Check), authorizer),
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
 		FAQ:    rest.NewFAQHandler(faq, authorizer),

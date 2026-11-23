@@ -161,6 +161,11 @@ func rewriteStoredSecrets(
 		func() (int, error) {
 			return rewritePlainSetting(ctx, db, dialect, model.SettingWebPushKey, change)
 		},
+		func() (int, error) {
+			return rewriteSecretColumn(ctx, db, dialect, "mailbox password",
+				"SELECT id, password FROM mail_accounts WHERE password <> ''",
+				"UPDATE mail_accounts SET password = ? WHERE id = ?", change)
+		},
 	} {
 		n, err := rewrite()
 		changed += n
@@ -180,10 +185,25 @@ func rewriteTOTPSecrets(
 	dialect string,
 	change func(stored string) (string, error),
 ) (int, error) {
-	rows, err := db.QueryContext(ctx,
-		Rebind(dialect, "SELECT id, totp_secret FROM users WHERE totp_secret <> ''"))
+	return rewriteSecretColumn(ctx, db, dialect, "second factor",
+		"SELECT id, totp_secret FROM users WHERE totp_secret <> ''",
+		"UPDATE users SET totp_secret = ? WHERE id = ?", change)
+}
+
+// rewriteSecretColumn changes the secrets a column holds, one row at a time:
+// read, which lists every row's id and secret, and write, which stores one
+// secret by its id - both statements written out whole by the caller. what
+// names the secret in an error.
+func rewriteSecretColumn(
+	ctx context.Context,
+	db DB,
+	dialect string,
+	what, read, write string,
+	change func(stored string) (string, error),
+) (int, error) {
+	rows, err := db.QueryContext(ctx, Rebind(dialect, read))
 	if err != nil {
-		return 0, fmt.Errorf("reading the stored second factors: %w", err)
+		return 0, fmt.Errorf("reading the stored %ss: %w", what, err)
 	}
 
 	// Collected before anything is written: an update while the rows are open is
@@ -200,7 +220,7 @@ func rewriteTOTPSecrets(
 		if err := rows.Scan(&row.id, &row.secret); err != nil {
 			_ = rows.Close()
 
-			return 0, fmt.Errorf("reading the stored second factors: %w", err)
+			return 0, fmt.Errorf("reading the stored %ss: %w", what, err)
 		}
 
 		all = append(all, row)
@@ -210,7 +230,7 @@ func rewriteTOTPSecrets(
 	_ = rows.Close()
 
 	if err != nil {
-		return 0, fmt.Errorf("reading the stored second factors: %w", err)
+		return 0, fmt.Errorf("reading the stored %ss: %w", what, err)
 	}
 
 	changed := 0
@@ -218,17 +238,15 @@ func rewriteTOTPSecrets(
 	for _, row := range all {
 		value, err := change(row.secret)
 		if err != nil {
-			return changed, fmt.Errorf("a stored second factor: %w", err)
+			return changed, fmt.Errorf("a stored %s: %w", what, err)
 		}
 
 		if value == row.secret {
 			continue
 		}
 
-		if _, err := db.ExecContext(ctx,
-			Rebind(dialect, "UPDATE users SET totp_secret = ? WHERE id = ?"),
-			value, row.id); err != nil {
-			return changed, fmt.Errorf("rewriting a stored second factor: %w", err)
+		if _, err := db.ExecContext(ctx, Rebind(dialect, write), value, row.id); err != nil {
+			return changed, fmt.Errorf("rewriting a stored %s: %w", what, err)
 		}
 
 		changed++

@@ -17,23 +17,26 @@ type Handlers struct {
 
 	// TicketSearches are the searches an agent saved.
 	TicketSearches *rest.TicketSearchHandler
-	Customer       *rest.CustomerHandler
-	Me             *rest.MeHandler
-	Settings       *rest.SettingsHandler
-	Tokens         *rest.APITokenHandler
-	LDAPSync       *rest.LDAPSyncHandler
-	Setup          *rest.SetupHandler
-	Passkeys       *rest.PasskeyHandler
-	Logs           *rest.LogHandler
-	Restart        *rest.RestartHandler
-	Update         *rest.UpdateHandler
-	Backups        *rest.BackupHandler
-	Holidays       *rest.HolidayHandler
-	OpenID         *rest.OpenIDHandler
-	Sheets         *rest.SheetHandler
-	Exports        *rest.ExportHandler
-	AdminLog       *rest.AdminLogHandler
-	Push           *rest.PushHandler
+
+	// MailAccounts are the mailboxes tickets arrive through.
+	MailAccounts *rest.MailAccountHandler
+	Customer     *rest.CustomerHandler
+	Me           *rest.MeHandler
+	Settings     *rest.SettingsHandler
+	Tokens       *rest.APITokenHandler
+	LDAPSync     *rest.LDAPSyncHandler
+	Setup        *rest.SetupHandler
+	Passkeys     *rest.PasskeyHandler
+	Logs         *rest.LogHandler
+	Restart      *rest.RestartHandler
+	Update       *rest.UpdateHandler
+	Backups      *rest.BackupHandler
+	Holidays     *rest.HolidayHandler
+	OpenID       *rest.OpenIDHandler
+	Sheets       *rest.SheetHandler
+	Exports      *rest.ExportHandler
+	AdminLog     *rest.AdminLogHandler
+	Push         *rest.PushHandler
 
 	SysConfig *rest.SysConfigHandler
 	Calendars *rest.CalendarHandler
@@ -187,6 +190,12 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.DELETE(base+"/me/push", h.Push.Unsubscribe)
 
 	app.GET(base+"/me/notifications", h.Told.Mine)
+	app.GET(base+"/mail-accounts", h.MailAccounts.List)
+	app.POST(base+"/mail-accounts/check", h.MailAccounts.Check)
+	app.GET(base+"/mail-accounts/{id}", h.MailAccounts.Get)
+	app.POST(base+"/mail-accounts", h.MailAccounts.Create)
+	app.PUT(base+"/mail-accounts/{id}", h.MailAccounts.Update)
+	app.DELETE(base+"/mail-accounts/{id}", h.MailAccounts.Delete)
 	app.GET(base+"/me/ticket-searches", h.TicketSearches.Mine)
 	app.POST(base+"/me/ticket-searches", h.TicketSearches.Save)
 	app.DELETE(base+"/me/ticket-searches/{id}", h.TicketSearches.Delete)

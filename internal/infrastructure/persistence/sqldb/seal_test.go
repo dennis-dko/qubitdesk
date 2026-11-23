@@ -244,6 +244,55 @@ func TestAPushKeyFromBeforeTheKeyIsBroughtUnderIt(t *testing.T) {
 	}
 }
 
+// A mailbox's password written before the key was configured is brought under
+// it, as every other credential is, and a second key opens it after a restore
+// has sealed it again.
+func TestAMailboxPasswordIsBroughtUnderTheKey(t *testing.T) {
+	db := newTestDB(t)
+	ctx := context.Background()
+
+	accounts := sqldb.NewMailAccountRepository(db, sqldb.DialectSQLite)
+
+	var desk uint
+	if err := db.QueryRow("SELECT id FROM queues WHERE name = 'Service Desk'").Scan(&desk); err != nil {
+		t.Fatal(err)
+	}
+
+	made, err := accounts.Save(ctx, &model.MailAccount{
+		Name: "Support", Host: "imap.example.com", Port: 993, Username: "support@example.com",
+		Password: "mail-password", Security: model.MailSecurityTLS, Folder: "INBOX", QueueID: desk, Active: true,
+	})
+	if err != nil {
+		t.Fatalf("store a mailbox with its password in the clear: %v", err)
+	}
+
+	sealer := aSealer(t)
+
+	if moved, err := sqldb.SealStoredSecrets(ctx, db, sqldb.DialectSQLite, sealer); err != nil || moved != 1 {
+		t.Fatalf("brought %d values under the key (%v), want the mailbox's password", moved, err)
+	}
+
+	stored, err := accounts.GetByID(ctx, made.ID)
+	if err != nil || !security.IsSealed(stored.Password) {
+		t.Fatalf("the password is stored as %q (%v), want it sealed", stored.Password, err)
+	}
+
+	if opened, err := sealer.Open(stored.Password); err != nil || opened != "mail-password" {
+		t.Errorf("the sealed password opens to %q (%v), want the password it was", opened, err)
+	}
+
+	other := aSealer(t)
+
+	if moved, err := sqldb.RekeyStoredSecrets(ctx, db, sqldb.DialectSQLite, sealer, other); err != nil || moved < 1 {
+		t.Fatalf("sealed %d values again (%v), want the mailbox's password among them", moved, err)
+	}
+
+	rekeyed, _ := accounts.GetByID(ctx, made.ID)
+	if opened, err := other.Open(rekeyed.Password); err != nil || opened != "mail-password" {
+		t.Errorf("under the second key the password opens to %q (%v)", opened, err)
+	}
+}
+
 // An installation with no key is left exactly as it was.
 func TestWithoutAKeyNothingIsTouched(t *testing.T) {
 	db := newTestDB(t)

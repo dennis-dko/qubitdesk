@@ -592,6 +592,9 @@ const FIELD_NAMES = {
   to: 'To',
   by: 'Counted by',
   query: 'The search',
+  username: 'User name',
+  security: 'Encryption',
+  folder: 'Folder',
 };
 
 /** fieldName names a refused field the way the screen names it, in the reader's language. */
@@ -13077,6 +13080,9 @@ const CHANGE_SENTENCES = {
   'template.created': () => t('change.templateCreated', 'Created the answer template {0}'),
   'template.updated': () => t('change.templateUpdated', 'Changed the answer template {0}'),
   'template.deleted': () => t('change.templateDeleted', 'Deleted the answer template {0}'),
+  'mailbox.created': () => t('change.mailboxCreated', 'Set up the mailbox {0}'),
+  'mailbox.updated': () => t('change.mailboxUpdated', 'Changed the mailbox {0}'),
+  'mailbox.deleted': () => t('change.mailboxDeleted', 'Deleted the mailbox {0}'),
   'notification.created': () => t('change.notificationCreated', 'Created the notification {0}'),
   'notification.updated': () => t('change.notificationUpdated', 'Changed the notification {0}'),
   'notification.deleted': () => t('change.notificationDeleted', 'Deleted the notification {0}'),

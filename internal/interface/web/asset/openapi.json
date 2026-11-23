@@ -2493,6 +2493,108 @@
         }
       }
     },
+    "/mail-accounts": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "List the mailboxes",
+        "description": "Takes `communication:write`. A mailbox is `name` (unique, case aside), `host` and `port`, `username` and `password` - stored sealed where the installation has a key and never handed out, `passwordSet` saying whether there is one - `security` (`tls` from the first byte, `starttls` upgraded, or `none`, in the clear, only to a loopback host), `folder` (`INBOX` unless given) and `queueId`, the queue what arrives goes to, which must be there and still offered. `lastFetchAt` and `lastError` say when it was last read and what that failed on.",
+        "responses": {
+          "200": {
+            "description": "Mailboxes"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Set up a mailbox",
+        "description": "Takes `communication:write`. A mailbox is `name` (unique, case aside), `host` and `port`, `username` and `password` - stored sealed where the installation has a key and never handed out, `passwordSet` saying whether there is one - `security` (`tls` from the first byte, `starttls` upgraded, or `none`, in the clear, only to a loopback host), `folder` (`INBOX` unless given) and `queueId`, the queue what arrives goes to, which must be there and still offered. `lastFetchAt` and `lastError` say when it was last read and what that failed on. Every field but `folder`, `security` and `active` is needed.",
+        "responses": {
+          "201": {
+            "description": "The mailbox"
+          },
+          "400": {
+            "description": "A field missing or out of bounds, a port that is no port, a queue not offered, or a mailbox in the clear on another machine"
+          },
+          "409": {
+            "description": "A mailbox of that name exists"
+          }
+        }
+      }
+    },
+    "/mail-accounts/check": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Try a mailbox",
+        "description": "Takes `communication:write`. Signs in to a mailbox as it would be saved and opens its folder, keeping nothing, and answers how many messages the folder holds (`messages`). `id` names the mailbox it would replace, whose stored password stands in for one not typed again. A failure says which step failed: `mailUnreachable`, `mailTLSFailed`, `mailSignInRefused` or `mailFolderMissing`.",
+        "responses": {
+          "201": {
+            "description": "The folder's message count"
+          },
+          "400": {
+            "description": "The mailbox could not be reached, encrypted, signed in to or opened, or the request is incomplete"
+          }
+        }
+      }
+    },
+    "/mail-accounts/{id}": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Read a mailbox",
+        "description": "Takes `communication:write`. One mailbox, never its password.",
+        "responses": {
+          "200": {
+            "description": "The mailbox"
+          },
+          "404": {
+            "description": "No such mailbox"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Change a mailbox",
+        "description": "Takes `communication:write`. Changes what the body names and leaves the rest; a password not given is kept.",
+        "responses": {
+          "200": {
+            "description": "The mailbox"
+          },
+          "400": {
+            "description": "A field out of bounds, a queue not offered, or a mailbox in the clear on another machine"
+          },
+          "404": {
+            "description": "No such mailbox"
+          },
+          "409": {
+            "description": "Another mailbox has that name"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Delete a mailbox",
+        "description": "Takes `communication:write`. What arrived through it stays: those are tickets, which name a queue rather than the mailbox.",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "No such mailbox"
+          }
+        }
+      }
+    },
     "/me/ticket-searches": {
       "get": {
         "tags": [
