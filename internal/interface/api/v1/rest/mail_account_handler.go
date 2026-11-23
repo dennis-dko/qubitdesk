@@ -15,12 +15,57 @@ import (
 // communication:write.
 type MailAccountHandler struct {
 	accounts *service.MailAccountApplicationService
+	intake   *service.MailIntakeApplicationService
 	authz    *Authorizer
 }
 
 // NewMailAccountHandler creates the mailboxes' handler.
-func NewMailAccountHandler(accounts *service.MailAccountApplicationService, authz *Authorizer) *MailAccountHandler {
-	return &MailAccountHandler{accounts: accounts, authz: authz}
+func NewMailAccountHandler(
+	accounts *service.MailAccountApplicationService,
+	intake *service.MailIntakeApplicationService,
+	authz *Authorizer,
+) *MailAccountHandler {
+	return &MailAccountHandler{accounts: accounts, intake: intake, authz: authz}
+}
+
+// MailReadingResponse is what reading a mailbox did.
+type MailReadingResponse struct {
+	Opened   int      `json:"opened"`
+	Answered int      `json:"answered"`
+	Known    int      `json:"known"`
+	Own      int      `json:"own"`
+	Failed   []string `json:"failed"`
+}
+
+// Read handles POST /api/v1/mail-accounts/{id}/read: reads the mailbox now,
+// as the minute's reading would.
+func (h *MailAccountHandler) Read(c *gofr.Context) (any, error) {
+	if _, err := h.authz.Require(c, model.PermCommunicationWrite); err != nil {
+		return nil, err
+	}
+
+	id, err := pathID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	reading, err := h.intake.ReadOne(c, id)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if reading.Err != nil {
+		return nil, toHTTPError(reading.Err)
+	}
+
+	failed := reading.Failed
+	if failed == nil {
+		failed = []string{}
+	}
+
+	return MailReadingResponse{
+		Opened: reading.Opened, Answered: reading.Answered, Known: reading.Known, Own: reading.Own, Failed: failed,
+	}, nil
 }
 
 // MailAccountResponse is a mailbox as the API hands it out: whether it has a

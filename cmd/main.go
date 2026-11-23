@@ -786,6 +786,20 @@ func main() {
 	// The services the demo writes through, which the routes below are handed
 	// as well: one of each, so the demo is held to exactly what a request is.
 	levels := appservice.NewSLAApplicationService(levelRepo, calendarRepo)
+	// The mailboxes tickets arrive through, read every minute below. Fifty
+	// messages a mailbox a minute: a backlog is worked through over the minutes
+	// that follow rather than in one reading nobody can wait for.
+	mailAccountRepo := sqldb.NewMailAccountRepository(db, cfg.Dialect)
+	mailIntake := appservice.NewMailIntakeApplicationService(mailAccountRepo, tickets, secrets,
+		func(ctx context.Context, account model.MailAccount, password string,
+			receive func(context.Context, []byte) error,
+		) (int, []string, error) {
+			report, err := mailbox.Read(ctx, account, password,
+				mailbox.Limits{Messages: 50, Bytes: model.MaxMailBytes}, receive)
+
+			return report.Taken, report.Failed, err
+		}, mailbox.Parse)
+
 	templates := appservice.NewResponseTemplateApplicationService(templateRepo, tickets, automationRefs)
 	faq := appservice.NewFAQApplicationService(sqldb.NewFAQCategoryRepository(db, cfg.Dialect),
 		sqldb.NewFAQArticleRepository(db, cfg.Dialect), userRepo)
@@ -1226,7 +1240,7 @@ func main() {
 		Told:      rest.NewNotificationHandler(notifications, authorizer),
 		Templates: rest.NewResponseTemplateHandler(templates, authorizer),
 		MailAccounts: rest.NewMailAccountHandler(appservice.NewMailAccountApplicationService(
-			sqldb.NewMailAccountRepository(db, cfg.Dialect), queueRepo, secrets, mailbox.Check), authorizer),
+			mailAccountRepo, queueRepo, secrets, mailbox.Check), mailIntake, authorizer),
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
 		FAQ:    rest.NewFAQHandler(faq, authorizer),
@@ -1269,6 +1283,33 @@ func main() {
 
 		if ran > 0 {
 			ctx.Logger.Infof("automation ran %d job(s) whose time had come", ran)
+		}
+	})
+
+	// The mailboxes, read every minute as KIX18's daemon reads them: what arrived
+	// becomes tickets and answers. A reading still running when the next minute
+	// comes is left to finish rather than joined by a second.
+	app.AddCronJob("* * * * *", "mail-intake", func(ctx *gofr.Context) {
+		readings, err := mailIntake.ReadAll(ctx)
+		if err != nil {
+			ctx.Logger.Errorf("reading the mailboxes: %v", err)
+
+			return
+		}
+
+		for _, reading := range readings {
+			switch {
+			case reading.Err != nil:
+				ctx.Logger.Errorf("reading the mailbox %q: %v", reading.Name, reading.Err)
+			case len(reading.Failed) > 0:
+				ctx.Logger.Warnf("the mailbox %q: %d message(s) could not be taken in", reading.Name,
+					len(reading.Failed))
+			}
+
+			if reading.Opened+reading.Answered > 0 {
+				ctx.Logger.Infof("the mailbox %q opened %d ticket(s) and answered %d", reading.Name,
+					reading.Opened, reading.Answered)
+			}
 		}
 	})
 

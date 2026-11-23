@@ -17,9 +17,10 @@ import (
 )
 
 // imapForTheApplication starts an IMAP server in memory on the loopback address,
-// in the clear, holding one message in desk@example.com's inbox, for the
-// application under test to sign in to; it answers the port.
-func imapForTheApplication(t *testing.T) int {
+// in the clear, holding the messages given in desk@example.com's inbox - one
+// about a printer where none are given - for the application under test to
+// sign in to; it answers the port.
+func imapForTheApplication(t *testing.T, messages ...string) int {
 	t.Helper()
 
 	memory := imapmemserver.New()
@@ -29,9 +30,14 @@ func imapForTheApplication(t *testing.T) int {
 		t.Fatal(err)
 	}
 
-	message := []byte("From: carl@example.com\r\nTo: desk@example.com\r\nSubject: Printer\r\n\r\nIt jams.\r\n")
-	if _, err := user.Append("INBOX", bytes.NewReader(message), &imap.AppendOptions{}); err != nil {
-		t.Fatal(err)
+	if len(messages) == 0 {
+		messages = []string{"From: carl@example.com\r\nTo: desk@example.com\r\nSubject: Printer\r\n\r\nIt jams.\r\n"}
+	}
+
+	for _, message := range messages {
+		if _, err := user.Append("INBOX", bytes.NewReader([]byte(message)), &imap.AppendOptions{}); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	memory.AddUser(user)
@@ -139,5 +145,80 @@ func TestAMailboxIsSetUpAndTriedOverHTTP(t *testing.T) {
 
 	if len(left.Items) != 0 {
 		t.Errorf("after deleting it %d mailboxes are left", len(left.Items))
+	}
+}
+
+// Reading a mailbox writes what arrived into the tickets, over HTTP and on
+// every database: a message opens a ticket for the contact it came from, a
+// reply to it lands in that ticket, and a second reading finds nothing new.
+func TestReadingAMailboxWritesWhatArrivedIntoTheTickets(t *testing.T) {
+	t.Parallel()
+
+	port := imapForTheApplication(t,
+		"From: Carl <carl@example.com>\r\nTo: desk@example.com\r\nSubject: Printer jams\r\n"+
+			"Message-ID: <m1@example.com>\r\n\r\nIt jams on every page.\r\n",
+		"From: Carl <CARL@example.com>\r\nTo: desk@example.com\r\nSubject: Re: Printer jams\r\n"+
+			"Message-ID: <m2@example.com>\r\nIn-Reply-To: <m1@example.com>\r\n\r\nStill jamming.\r\n")
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	admin.must(admin.api(http.MethodPost, "/contacts", map[string]any{
+		"name": "Carl", "email": "carl@example.com",
+	}), http.StatusCreated, http.StatusOK)
+
+	var made struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/mail-accounts", map[string]any{
+		"name": "Support", "host": "127.0.0.1", "port": port, "username": "desk@example.com",
+		"password": "desk-password", "security": "none", "queueId": desk,
+	}), http.StatusCreated).Data(t, &made)
+
+	path := "/mail-accounts/" + strconv.FormatUint(uint64(made.ID), 10)
+
+	var reading struct {
+		Opened   int      `json:"opened"`
+		Answered int      `json:"answered"`
+		Failed   []string `json:"failed"`
+	}
+
+	admin.must(admin.api(http.MethodPost, path+"/read", nil), http.StatusCreated, http.StatusOK).Data(t, &reading)
+
+	if reading.Opened != 1 || reading.Answered != 1 || len(reading.Failed) != 0 {
+		t.Errorf("the reading did %+v; want one ticket opened and the reply landed in it", reading)
+	}
+
+	var page struct {
+		Items []struct {
+			ID          uint   `json:"id"`
+			Title       string `json:"title"`
+			ContactName string `json:"contactName"`
+		} `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/tickets?text=jamming", nil), http.StatusOK).Data(t, &page)
+
+	if len(page.Items) != 1 || page.Items[0].Title != "Printer jams" || page.Items[0].ContactName != "Carl" {
+		t.Errorf("the tickets saying the reply's words are %+v; want the printer's ticket, for Carl", page.Items)
+	}
+
+	admin.must(admin.api(http.MethodPost, path+"/read", nil), http.StatusCreated, http.StatusOK).Data(t, &reading)
+
+	if reading.Opened != 0 || reading.Answered != 0 {
+		t.Errorf("a second reading did %+v; want nothing new", reading)
+	}
+
+	var mailbox struct {
+		LastFetchAt *string `json:"lastFetchAt"`
+		LastError   string  `json:"lastError"`
+	}
+
+	admin.must(admin.api(http.MethodGet, path, nil), http.StatusOK).Data(t, &mailbox)
+
+	if mailbox.LastFetchAt == nil || mailbox.LastError != "" {
+		t.Errorf("after the readings the mailbox reads %+v; want when it was read and nothing failed", mailbox)
 	}
 }

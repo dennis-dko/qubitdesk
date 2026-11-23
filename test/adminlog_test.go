@@ -17,6 +17,7 @@ var changesNothing = map[string]string{
 	"POST /api/v1/settings/ldap/sync/preview": "reports what a run would do, without doing it",
 	"POST /api/v1/settings/datasource/test":   "tries a connection and keeps nothing",
 	"POST /api/v1/mail-accounts/check":        "signs in to a mailbox and keeps nothing",
+	"POST /api/v1/mail-accounts/{id}/read":    "reads a mailbox now, as the minute's reading would, and sets nothing up",
 	"POST /api/v1/settings/update/check":      "asks whether a newer release exists",
 	"POST /api/v1/setup/claim":                "signs in the browser that answered the installer, which is a sign-in",
 }

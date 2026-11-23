@@ -193,6 +193,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.GET(base+"/mail-accounts", h.MailAccounts.List)
 	app.POST(base+"/mail-accounts/check", h.MailAccounts.Check)
 	app.GET(base+"/mail-accounts/{id}", h.MailAccounts.Get)
+	app.POST(base+"/mail-accounts/{id}/read", h.MailAccounts.Read)
 	app.POST(base+"/mail-accounts", h.MailAccounts.Create)
 	app.PUT(base+"/mail-accounts/{id}", h.MailAccounts.Update)
 	app.DELETE(base+"/mail-accounts/{id}", h.MailAccounts.Delete)

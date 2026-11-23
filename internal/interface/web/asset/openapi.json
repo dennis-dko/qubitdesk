@@ -2542,6 +2542,26 @@
         }
       }
     },
+    "/mail-accounts/{id}/read": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Read a mailbox now",
+        "description": "Takes `communication:write`. Reads the mailbox now, as the minute's reading does: each unseen message is written into the tickets - a ticket of its own in the mailbox's queue for the contact its sender's address belongs to, or an answer in the ticket it answers, found by the id it replies to or by the number behind `Ticket#` in its subject - and marked seen; one already written, or one from a mailbox's own address, is left. A message that cannot be taken in is marked seen and flagged, and named in `failed`. Answers how many tickets were `opened` and `answered`, and how many messages were `known` or `own`.",
+        "responses": {
+          "201": {
+            "description": "What the reading did"
+          },
+          "400": {
+            "description": "The mailbox could not be reached, encrypted, signed in to or opened"
+          },
+          "404": {
+            "description": "No such mailbox"
+          }
+        }
+      }
+    },
     "/mail-accounts/{id}": {
       "get": {
         "tags": [
