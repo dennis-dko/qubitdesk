@@ -28,6 +28,12 @@ type Queue struct {
 	// every team's door to the customers.
 	Portal bool
 
+	// Email is the queue's own address: a message written to it lands in the
+	// queue whichever mailbox it arrives through, as OTRS sorts a message by the
+	// system address it was written to. Empty where the queue has none, and no
+	// other queue's where given, or a message to it would have two homes.
+	Email string
+
 	// Valid says whether a ticket may still be put into the queue. One that is
 	// not keeps the tickets already in it.
 	Valid bool

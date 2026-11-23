@@ -126,6 +126,54 @@ func TestAnAnswerByMailLandsInTheTicketItAnswers(t *testing.T) {
 	}
 }
 
+// A message written to a queue's address opens its ticket in that queue, found
+// by its To and else by its Cc, whichever mailbox it came through. The address
+// of a queue taking no tickets any more leaves it to the mailbox's queue, and a
+// message from a queue's address is the installation's own and is not written.
+func TestAMessageLandsInTheQueueItWasWrittenTo(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+
+	billing, _ := f.queues.Save(ctx, &model.Queue{Name: "Billing", Email: "billing@example.com",
+		FollowUp: model.FollowUpReopen, Valid: true})
+	_, _ = f.queues.Save(ctx, &model.Queue{Name: "Old billing", Email: "old@example.com",
+		FollowUp: model.FollowUpReopen})
+
+	for _, tc := range []struct {
+		name   string
+		to, cc string
+		want   *model.Queue
+	}{
+		{"written to the billing address", "BILLING@example.com", "", billing},
+		{"copied to the billing address", "carl.friend@example.com", "billing@example.com", billing},
+		{"written to a retired queue's address", "old@example.com", "", f.desk},
+	} {
+		mail := mailFrom("carl@example.com", tc.name+"@example.com", tc.name)
+		mail.To = []model.MailAddress{{Address: tc.to}}
+		if tc.cc != "" {
+			mail.Cc = []model.MailAddress{{Address: tc.cc}}
+		}
+
+		if outcome, err := f.tickets.Receive(ctx, mail, f.desk.ID, nil); err != nil || outcome != service.MailOpened {
+			t.Fatalf("a message %s answered %q, %v; want a ticket opened", tc.name, outcome, err)
+		}
+
+		article, err := f.repo.ArticleByMessageID(ctx, mail.MessageID)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if ticket, err := f.repo.GetByID(ctx, article.TicketID); err != nil || ticket.QueueID != tc.want.ID {
+			t.Errorf("a message %s opened its ticket in queue %d (%v), want %q", tc.name, ticket.QueueID, err, tc.want.Name)
+		}
+	}
+
+	own := mailFrom("Billing@example.com", "loop@example.com", "Automatic reply")
+	if outcome, err := f.tickets.Receive(ctx, own, f.desk.ID, nil); err != nil || outcome != service.MailOwn {
+		t.Errorf("a message from the billing queue's own address answered %q, %v; want it left", outcome, err)
+	}
+}
+
 // A message is written once however often it is fetched, one from the
 // installation's own address is not written at all, and a mailbox whose queue
 // is retired is refused rather than filling a queue nobody works in.

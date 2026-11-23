@@ -38,6 +38,10 @@ type QueueResponse struct {
 	// ServiceLevelID is the service level a new ticket in the queue starts with.
 	ServiceLevelID *uint `json:"serviceLevelId"`
 
+	// Email is the queue's own address, a message written to which lands in
+	// it; empty where it has none.
+	Email string `json:"email"`
+
 	// Reach is how far the caller reaches into the queue: read or write.
 	Reach string `json:"reach"`
 
@@ -68,6 +72,9 @@ type QueueRequest struct {
 
 	ServiceLevelID    *uint `json:"serviceLevelId"`
 	ClearServiceLevel bool  `json:"clearServiceLevel"`
+
+	// Email sent empty takes the address away.
+	Email *string `json:"email"`
 }
 
 // QueueAccessRequest gives one role a level of access to a queue.
@@ -87,7 +94,7 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 	return QueueResponse{
 		ID: queue.ID, Name: queue.Name, ParentID: queue.ParentID, Description: queue.Description,
 		FollowUp: string(queue.FollowUp), UnlockMinutes: queue.UnlockMinutes, Valid: queue.Valid, Portal: queue.Portal,
-		ServiceLevelID: queue.ServiceLevelID, Reach: string(reach), Access: access,
+		ServiceLevelID: queue.ServiceLevelID, Email: queue.Email, Reach: string(reach), Access: access,
 	}
 }
 
@@ -96,6 +103,7 @@ func (r QueueRequest) command() command.QueueCommand {
 		Name: r.Name, ParentID: r.ParentID, ClearParent: r.ClearParent, Description: r.Description,
 		FollowUp: r.FollowUp, UnlockMinutes: r.UnlockMinutes, Valid: r.Valid, Portal: r.Portal,
 		ServiceLevelID: r.ServiceLevelID, ClearServiceLevel: r.ClearServiceLevel,
+		Email: r.Email,
 	}
 
 	if r.Access != nil {

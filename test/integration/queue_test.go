@@ -140,3 +140,43 @@ func TestTheQueuesAreAdministeredAndLogged(t *testing.T) {
 
 	admin.must(admin.api(http.MethodDelete, queuePath(child.ID), nil), http.StatusNoContent)
 }
+
+// A queue keeps an address of its own, on every database. Its address is no
+// other queue's and its name no other queue's, and the two refusals are told
+// apart even for a name saying "email"; queues without an address do not clash.
+func TestAQueueKeepsItsAddressAndNoOtherQueueSharesIt(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	var made, read struct {
+		ID    uint   `json:"id"`
+		Email string `json:"email"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/queues", map[string]any{
+		"name": "Email support", "email": "Support@Example.com",
+	}), http.StatusCreated).Data(t, &made)
+
+	admin.must(admin.api(http.MethodGet, queuePath(made.ID), nil), http.StatusOK).Data(t, &read)
+
+	if read.Email != "support@example.com" {
+		t.Errorf("the queue reads back as %+v; want its address in small letters", read)
+	}
+
+	for name, tc := range map[string]struct {
+		body map[string]any
+		code string
+	}{
+		"the same address":          {map[string]any{"name": "Copy", "email": "support@example.com"}, "queueAddressTaken"},
+		"a name saying email again": {map[string]any{"name": "Email support"}, "queueNameTaken"},
+	} {
+		got := admin.api(http.MethodPost, "/queues", tc.body)
+		if got.Status != http.StatusConflict || errorCode(t, got) != tc.code {
+			t.Errorf("a queue with %s was answered %d %s, want 409 %s", name, got.Status, got.Body, tc.code)
+		}
+	}
+
+	admin.must(admin.api(http.MethodPost, "/queues", map[string]any{"name": "Without an address"}), http.StatusCreated)
+}

@@ -16,6 +16,9 @@ type QueueCommand struct {
 	Valid         *bool
 	Portal        *bool
 
+	// Email is left as it is where nil; an empty one takes the address away.
+	Email *string
+
 	// ServiceLevelID names the service level a new ticket in the queue starts
 	// with; ClearServiceLevel takes it off, for the reason ClearParent is said.
 	ServiceLevelID    *uint

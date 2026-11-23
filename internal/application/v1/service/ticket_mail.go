@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -39,14 +40,15 @@ func aCustomerByMail() *Principal { return &Principal{} }
 // KIX18's and OTRS's postmaster does, and says what it did:
 //
 //   - A message whose id an article already has is known, and written once.
-//   - One from an address of the installation's own - own names them - is its
-//     own come back, a bounce or a loop between two mailboxes, and is not
-//     written.
+//   - One from an address of the installation's own - every queue's, and those
+//     own names - is its own come back, a bounce or a loop between two
+//     mailboxes, and is not written.
 //   - One answering an article - its In-Reply-To or a References id naming one -
 //     or carrying a ticket's number behind the hook in its subject is that
 //     ticket's customer's answer, written as the portal writes one.
-//   - Anything else opens a ticket in queueID, the mailbox's queue, for the
-//     contact the sender's address belongs to where one does.
+//   - Anything else opens a ticket for the contact the sender's address belongs
+//     to where one does: in the queue whose address it was written to, or else
+//     in queueID, the mailbox's queue - see mailQueue.
 //
 // The files it carried are kept with its article, and what was cut for being
 // larger than an article keeps is named at the end of the text.
@@ -61,6 +63,20 @@ func (s *TicketApplicationService) Receive(
 			return MailKnown, nil
 		} else if apperror.KindOf(err) != apperror.KindNotFound {
 			return "", err
+		}
+	}
+
+	queues, err := s.queues.GetAll(ctx)
+	if err != nil {
+		return "", err
+	}
+
+	// A copy, because the caller hands the same addresses to every message of a
+	// reading.
+	own = slices.Clone(own)
+	for _, queue := range queues {
+		if queue.Email != "" {
+			own = append(own, queue.Email)
 		}
 	}
 
@@ -96,7 +112,7 @@ func (s *TicketApplicationService) Receive(
 			outcome = MailOpened
 		}
 	} else {
-		queue, err := s.mailQueue(ctx, queueID)
+		queue, err := mailQueue(queues, mail, queueID)
 		if err != nil {
 			return "", err
 		}
@@ -198,15 +214,28 @@ func (s *TicketApplicationService) answeredTicket(ctx context.Context, mail *mod
 	return nil, nil
 }
 
-// mailQueue is the queue a new ticket from a message lands in: the mailbox's,
-// refused where it is retired rather than a ticket being put where nobody works
-// any more.
-func (s *TicketApplicationService) mailQueue(ctx context.Context, queueID uint) (*model.Queue, error) {
-	queue, err := s.queues.GetByID(ctx, queueID)
-	if err != nil {
-		return nil, err
+// mailQueue is the queue a new ticket from a message lands in, as OTRS's
+// postmaster sorts by the system address a message was written to: the first
+// queue still taking tickets whose address its To names, then its Cc - so a
+// message reaches the team it was written to whichever mailbox fetched it -
+// and otherwise queueID, the mailbox's. That one is refused where it is
+// retired, rather than a ticket being put where nobody works any more; a
+// retired queue's address only leaves the message to the mailbox.
+func mailQueue(queues []*model.Queue, mail *model.InboundMail, queueID uint) (*model.Queue, error) {
+	for _, recipient := range slices.Concat(mail.To, mail.Cc) {
+		for _, queue := range queues {
+			if queue.Valid && queue.Email != "" && strings.EqualFold(queue.Email, recipient.Address) {
+				return queue, nil
+			}
+		}
 	}
 
+	index := slices.IndexFunc(queues, func(queue *model.Queue) bool { return queue.ID == queueID })
+	if index < 0 {
+		return nil, apperror.NotFound("queue", strconv.FormatUint(uint64(queueID), 10))
+	}
+
+	queue := queues[index]
 	if !queue.Valid {
 		return nil, apperror.Conflictf("the queue %q takes no tickets any more", queue.Name).
 			WithCode("queueRetired", queue.Name)

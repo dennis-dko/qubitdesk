@@ -139,9 +139,10 @@ func TestTheTicketSetupNamesWhatShipsInTheReadersLanguage(t *testing.T) {
 }
 
 // The queue card makes a queue under another with access for one role, offered
-// to customers in the portal, shows it by its place in the tree and who reaches
-// it, keeps the portal ticked when it is corrected, moves it to the top - which
-// the form has to say out loud - and deletes it.
+// to customers in the portal and with an address of its own, shows it by its
+// place in the tree and who reaches it, keeps the portal ticked and the address
+// filled in when it is corrected, moves it to the top - which the form has to
+// say out loud - without losing the address, and deletes it.
 func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 	t.Parallel()
 
@@ -167,6 +168,7 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 		p.chooseOption(`#form-queue [name="parentId"]`, p.queueID("Service Desk")),
 		p.chooseOption(`#queue-access-list select[data-role="`+agentRole+`"]`, "read"),
 		chromedp.Click(`#form-queue [name="portal"]`, chromedp.ByQuery),
+		chromedp.SetValue(`#form-queue [name="email"]`, "second@example.com", chromedp.ByQuery),
 		p.click("#queue-submit"))
 	p.waitForText("#table-queue tbody", "Service Desk › Second level")
 
@@ -186,6 +188,8 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 		t.Error("the queue opened for correcting is no longer offered in the portal")
 	}
 
+	p.queueMailIs("the queue opened for correcting")
+
 	p.run("move it to the top", p.chooseOption(`#form-queue [name="parentId"]`, ""), p.click("#queue-submit"))
 
 	moved := false
@@ -201,6 +205,11 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 		t.Fatal("choosing the top did not move the queue out from under the desk")
 	}
 
+	p.pressInQueueRow("Second level", "button.link:not(.danger)")
+	p.run("the form holds it again", chromedp.WaitVisible("#queue-cancel", chromedp.ByID))
+	p.queueMailIs("the queue moved to the top")
+	p.run("let it go", p.click("#queue-cancel"))
+
 	p.pressInQueueRow("Second level", "button.danger")
 	p.run("confirm", chromedp.WaitVisible(".confirm-overlay", chromedp.ByQuery),
 		p.click(".confirm-actions button.danger"))
@@ -213,6 +222,20 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 	}
 
 	t.Error("confirming the delete left the queue in the table")
+}
+
+// queueMailIs fails the case unless the queue form holds the address the queue
+// card's case gave its queue.
+func (p *page) queueMailIs(which string) {
+	p.t.Helper()
+
+	var address string
+
+	p.run("read its address", chromedp.Evaluate(`document.querySelector('#form-queue [name="email"]').value`, &address))
+
+	if address != "second@example.com" {
+		p.t.Errorf("%s holds %q as its address", which, address)
+	}
 }
 
 // queueID is the id the queue card's parent choices give the queue with this

@@ -1259,6 +1259,11 @@ func createServiceLevels(d migration.Datasource, dialect string) error {
 // for finding a queue, and a queue's access is its own rather than its
 // parent's. valid says whether a ticket may still be moved into it.
 //
+// email is unique where it is given and NULL where it is not, because every
+// database counts two empty strings as one value: a message written to the
+// address is sorted into the queue, and two queues with one address would
+// leave it two homes.
+//
 // The two texts have no default because MySQL allows none on a text column;
 // they are written with every row, empty where there is nothing to say.
 func createQueues(d migration.Datasource, dialect string) error {
@@ -1267,7 +1272,7 @@ func createQueues(d migration.Datasource, dialect string) error {
 		name VARCHAR(255) NOT NULL UNIQUE,
 		parent_id %[3]s REFERENCES queues(id),
 		description VARCHAR(2000) NOT NULL DEFAULT '',
-		email VARCHAR(255) NOT NULL DEFAULT '',
+		email VARCHAR(255) UNIQUE,
 		signature %[2]s NOT NULL,
 		auto_reply %[2]s NOT NULL,
 		service_level_id %[3]s REFERENCES service_levels(id),

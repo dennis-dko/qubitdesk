@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -23,7 +24,8 @@ func NewQueueRepository(db DB, dialect string) *QueueRepository {
 
 var _ repository.QueueRepository = (*QueueRepository)(nil)
 
-const queueColumns = "id, name, parent_id, description, follow_up, unlock_minutes, valid, service_level_id, portal"
+const queueColumns = "id, name, parent_id, description, follow_up, unlock_minutes, valid, service_level_id, portal, " +
+	"email"
 
 func (r *QueueRepository) GetAll(ctx context.Context) ([]*model.Queue, error) {
 	rows, err := r.db.QueryContext(ctx, "SELECT "+queueColumns+" FROM queues ORDER BY name")
@@ -87,20 +89,22 @@ func (r *QueueRepository) GetByID(ctx context.Context, id uint) (*model.Queue, e
 // filled in the form they are one thing: a queue committed without the roles that
 // were meant to reach it is a queue nobody asked for.
 //
-// The address, the signature and what a new ticket's sender is told belong to
-// the phases that send mail, and are written empty until then; the two texts
-// have no default because MySQL allows none on a text column.
+// An empty address is written as NULL, which is what lets queues without one
+// share the column's uniqueness. The signature and what a new ticket's sender
+// is told belong to the commits that send mail, and are written empty until
+// then; the two texts have no default because MySQL allows none on a text
+// column.
 func (r *QueueRepository) Save(ctx context.Context, queue *model.Queue) (*model.Queue, error) {
 	var id uint
 
 	err := r.withTx(ctx, func(tx base) error {
 		newID, err := tx.insert(ctx,
-			"INSERT INTO queues (name, parent_id, description, signature, auto_reply, follow_up, unlock_minutes, valid, "+
-				"service_level_id, portal) VALUES (?, ?, ?, '', '', ?, ?, ?, ?, ?)",
-			queue.Name, queue.ParentID, queue.Description, string(queue.FollowUp), queue.UnlockMinutes, queue.Valid,
-			queue.ServiceLevelID, queue.Portal)
+			"INSERT INTO queues (name, parent_id, description, email, signature, auto_reply, follow_up, unlock_minutes, "+
+				"valid, service_level_id, portal) VALUES (?, ?, ?, ?, '', '', ?, ?, ?, ?, ?)",
+			queue.Name, queue.ParentID, queue.Description, nullableText(queue.Email), string(queue.FollowUp),
+			queue.UnlockMinutes, queue.Valid, queue.ServiceLevelID, queue.Portal)
 		if err != nil {
-			return translateQueueErr(err, queue.Name)
+			return translateQueueErr(err, queue)
 		}
 
 		id = newID
@@ -119,13 +123,13 @@ func (r *QueueRepository) Save(ctx context.Context, queue *model.Queue) (*model.
 func (r *QueueRepository) Update(ctx context.Context, queue *model.Queue) (*model.Queue, error) {
 	err := r.withTx(ctx, func(tx base) error {
 		found, err := tx.update(ctx, "queues",
-			"UPDATE queues SET name = ?, parent_id = ?, description = ?, follow_up = ?, unlock_minutes = ?, valid = ?, "+
-				"service_level_id = ?, portal = ? WHERE id = ?",
+			"UPDATE queues SET name = ?, parent_id = ?, description = ?, email = ?, follow_up = ?, unlock_minutes = ?, "+
+				"valid = ?, service_level_id = ?, portal = ? WHERE id = ?",
 			queue.ID,
-			queue.Name, queue.ParentID, queue.Description, string(queue.FollowUp), queue.UnlockMinutes, queue.Valid,
-			queue.ServiceLevelID, queue.Portal, queue.ID)
+			queue.Name, queue.ParentID, queue.Description, nullableText(queue.Email), string(queue.FollowUp),
+			queue.UnlockMinutes, queue.Valid, queue.ServiceLevelID, queue.Portal, queue.ID)
 		if err != nil {
-			return translateQueueErr(err, queue.Name)
+			return translateQueueErr(err, queue)
 		}
 
 		if !found {
@@ -244,10 +248,11 @@ func scanQueue(row scanner) (*model.Queue, error) {
 		parent   sql.NullInt64
 		level    sql.NullInt64
 		followUp string
+		email    sql.NullString
 	)
 
 	err := row.Scan(&queue.ID, &queue.Name, &parent, &queue.Description, &followUp, &queue.UnlockMinutes, &queue.Valid,
-		&level, &queue.Portal)
+		&level, &queue.Portal, &email)
 	if err != nil {
 		return nil, err
 	}
@@ -263,6 +268,7 @@ func scanQueue(row scanner) (*model.Queue, error) {
 	}
 
 	queue.FollowUp = model.FollowUp(followUp)
+	queue.Email = email.String
 
 	return &queue, nil
 }
@@ -283,10 +289,22 @@ func replaceAccess(ctx context.Context, tx base, queueID uint, access []model.Qu
 	return nil
 }
 
-func translateQueueErr(err error, name string) error {
-	if isUniqueViolation(err) {
-		return apperror.Conflictf("a queue named %q already exists", name).WithCode("queueNameTaken", name)
+// translateQueueErr names which of a queue's two unique columns refused it.
+// The drivers say so only in their message, each in its own words for the
+// address's: PostgreSQL names the constraint queues_email_key, SQLite the
+// column as queues.email, and MySQL the key as 'queues.email' after the value
+// it refused - which is why a name holding the word "email" is no address.
+func translateQueueErr(err error, queue *model.Queue) error {
+	if !isUniqueViolation(err) {
+		return apperror.Internal(err)
 	}
 
-	return apperror.Internal(err)
+	message := strings.ToLower(err.Error())
+	if strings.Contains(message, `"queues_email_key"`) || strings.Contains(message, "failed: queues.email") ||
+		strings.Contains(message, "key 'queues.email'") {
+		return apperror.Conflictf("another queue sends from %q already", queue.Email).
+			WithCode("queueAddressTaken", queue.Email)
+	}
+
+	return apperror.Conflictf("a queue named %q already exists", queue.Name).WithCode("queueNameTaken", queue.Name)
 }

@@ -1378,6 +1378,15 @@
             <legend data-i18n="field.access">Access</legend>
             <div id="queue-access-list" class="grid"></div>
           </fieldset>
+          <!-- What the queue has to do with mail: its own address, which a
+               message written to lands in it by. -->
+          <fieldset class="queue-mail">
+            <legend data-i18n="queue.mail">Mail</legend>
+            <p class="muted" data-i18n="queue.mailHint">A message written to the queue's address lands in the queue, whichever mailbox it arrives through.</p>
+            <div class="grid">
+              <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            </div>
+          </fieldset>
           <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offeredQueue">Tickets can be put into it</span></label>
           <label class="switch"><input type="checkbox" name="portal"><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.portalQueue">Customers open tickets in it from the portal</span></label>
           <div class="row">

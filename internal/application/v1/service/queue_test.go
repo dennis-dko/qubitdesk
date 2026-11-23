@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -200,6 +201,40 @@ func TestAQueueIsCheckedWhole(t *testing.T) {
 	queue := f.create(t, command.QueueCommand{Name: ptr("Defaults")})
 	if queue.FollowUp != model.FollowUpReopen || queue.UnlockMinutes != 0 || !queue.Valid {
 		t.Errorf("a new queue starts as %+v; want an answer to reopen, never unlocked, and valid", queue)
+	}
+}
+
+// A queue's address is one a message can carry and no other queue's, because a
+// message written to it is sorted by it; queues without one do not clash, and
+// an address written in capitals is the same address in small ones.
+func TestAQueuesAddressIsItsOwn(t *testing.T) {
+	ctx := context.Background()
+	f := newQueueFixture(t)
+
+	desk := f.create(t, command.QueueCommand{Name: ptr("Desk"), Email: ptr(" Desk@Example.com ")})
+	if desk.Email != "desk@example.com" {
+		t.Errorf("the queue keeps the address %q; want it in small letters", desk.Email)
+	}
+
+	_, err := f.queues.CreateQueue(ctx, command.QueueCommand{
+		Name: ptr("Broken"), Email: ptr("not an address"),
+	})
+	invalidFields(t, err, "email")
+
+	_, err = f.queues.CreateQueue(ctx, command.QueueCommand{
+		Name: ptr("Long"), Email: ptr(strings.Repeat("a", model.MaxEmailLength) + "@example.com"),
+	})
+	invalidFields(t, err, "email")
+
+	_, err = f.queues.CreateQueue(ctx, command.QueueCommand{Name: ptr("Copy"), Email: ptr("DESK@example.com")})
+	refusedWith(t, err, "queueAddressTaken")
+
+	f.create(t, command.QueueCommand{Name: ptr("First")})
+	f.create(t, command.QueueCommand{Name: ptr("Second")})
+
+	cleared, err := f.queues.UpdateQueue(ctx, desk.ID, command.QueueCommand{Email: ptr("")})
+	if err != nil || cleared.Email != "" {
+		t.Errorf("taking the address away answered %+v, %v; want no address", cleared, err)
 	}
 }
 

@@ -92,8 +92,8 @@ func (r *QueueRepository) GetByID(_ context.Context, id uint) (*model.Queue, err
 }
 
 func (r *QueueRepository) Save(_ context.Context, queue *model.Queue) (*model.Queue, error) {
-	if r.nameTaken(queue) {
-		return nil, queueNameTaken(queue.Name)
+	if err := r.taken(queue); err != nil {
+		return nil, err
 	}
 
 	stored := *queue
@@ -103,8 +103,8 @@ func (r *QueueRepository) Save(_ context.Context, queue *model.Queue) (*model.Qu
 }
 
 func (r *QueueRepository) Update(_ context.Context, queue *model.Queue) (*model.Queue, error) {
-	if r.nameTaken(queue) {
-		return nil, queueNameTaken(queue.Name)
+	if err := r.taken(queue); err != nil {
+		return nil, err
 	}
 
 	stored := *queue
@@ -136,16 +136,20 @@ func (r *QueueRepository) CountChildren(_ context.Context, id uint) (int, error)
 	return children, nil
 }
 
-func (r *QueueRepository) nameTaken(queue *model.Queue) bool {
+// taken refuses a queue whose name, or whose address where it has one, another
+// queue has, as the table's two unique columns do.
+func (r *QueueRepository) taken(queue *model.Queue) error {
 	for _, other := range r.items.all() {
-		if other.ID != queue.ID && other.Name == queue.Name {
-			return true
+		switch {
+		case other.ID == queue.ID:
+		case other.Name == queue.Name:
+			return apperror.Conflictf("a queue named %q already exists", queue.Name).
+				WithCode("queueNameTaken", queue.Name)
+		case queue.Email != "" && other.Email == queue.Email:
+			return apperror.Conflictf("the queue %q sends from %q already", other.Name, queue.Email).
+				WithCode("queueAddressTaken", queue.Email)
 		}
 	}
 
-	return false
-}
-
-func queueNameTaken(name string) error {
-	return apperror.Conflictf("a queue named %q already exists", name).WithCode("queueNameTaken", name)
+	return nil
 }

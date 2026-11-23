@@ -11974,6 +11974,7 @@ function editQueue(queue) {
   form.elements.unlockMinutes.value = String(queue.unlockMinutes);
   form.elements.valid.checked = queue.valid;
   form.elements.portal.checked = queue.portal;
+  form.elements.email.value = queue.email ?? '';
 
   fillFollowUps(form);
   form.elements.followUp.value = queue.followUp;
@@ -12031,6 +12032,7 @@ function saveQueue(form) {
     unlockMinutes: Number(form.elements.unlockMinutes.value),
     valid: form.elements.valid.checked,
     portal: form.elements.portal.checked,
+    email: form.elements.email.value.trim(),
 
     // Said out loud when there is none: a parent sent as nothing cannot be told
     // apart from one that was not sent, and a correction would keep the old one.
