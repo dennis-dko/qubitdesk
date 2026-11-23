@@ -3,6 +3,7 @@ package model
 import (
 	"net/mail"
 	"strings"
+	"unicode"
 )
 
 // InboundMail is a message as it arrived through a mailbox, taken apart: who
@@ -37,13 +38,34 @@ type MailAddress struct {
 	Address string
 }
 
-// String writes an address the way a header does.
+// String writes an address as a header reads to somebody: the name in its own
+// letters, quoted only where RFC 5322 has to quote it, so that it is shown as
+// it was written and parses back as the same address an answer will go to.
+// net/mail's own String encodes every name that is not ASCII in RFC 2047's
+// words, which put "=?utf-8?q?J=C3=B6rg_M=C3=BCller?=" on screen for Jörg
+// Müller, and quotes every other one.
+//
+// A name is one line, as a header's unfolding makes it, so a line break an
+// encoded word carried is written as a space.
 func (a MailAddress) String() string {
+	angle := (&mail.Address{Address: a.Address}).String()
 	if a.Name == "" {
-		return a.Address
+		return strings.TrimSuffix(strings.TrimPrefix(angle, "<"), ">")
 	}
 
-	return (&mail.Address{Name: a.Name, Address: a.Address}).String()
+	name := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+
+		return r
+	}, a.Name)
+
+	if strings.ContainsAny(name, `()<>[]:;@\,."`) {
+		name = `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(name) + `"`
+	}
+
+	return name + " " + angle
 }
 
 // AddressList writes addresses the way a header does.

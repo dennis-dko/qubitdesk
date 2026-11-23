@@ -69,7 +69,7 @@ func TestAMessageIsTakenApartIntoWhatATicketKeeps(t *testing.T) {
 		t.Errorf("the message was taken apart as %+v; want %+v", message, want)
 	}
 
-	if got := model.AddressList(message.To); got != `desk@example.com, "Help" <help@example.com>` {
+	if got := model.AddressList(message.To); got != "desk@example.com, Help <help@example.com>" {
 		t.Errorf("it was written to %q", got)
 	}
 

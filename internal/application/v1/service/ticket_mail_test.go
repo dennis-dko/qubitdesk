@@ -63,7 +63,7 @@ func TestAMessageOpensATicketForTheContactItCameFrom(t *testing.T) {
 
 	articles, _ := f.repo.Articles(ctx, ticket.ID)
 	if len(articles) != 1 || articles[0].Sender != model.SenderCustomer || !articles[0].CustomerVisible ||
-		articles[0].MessageID != "m1@example.com" || articles[0].From != `"Carl Customer" <CARL@example.com>` ||
+		articles[0].MessageID != "m1@example.com" || articles[0].From != "Carl Customer <CARL@example.com>" ||
 		articles[0].ContactID == nil || *articles[0].ContactID != carl.ID {
 		t.Errorf("the ticket holds %+v; want the customer's message as it arrived", articles)
 	}
