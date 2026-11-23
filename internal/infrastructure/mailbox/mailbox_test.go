@@ -3,11 +3,15 @@ package mailbox_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 
 	"github.com/emersion/go-imap/v2"
+	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/emersion/go-imap/v2/imapserver"
 	"github.com/emersion/go-imap/v2/imapserver/imapmemserver"
 
@@ -17,9 +21,9 @@ import (
 )
 
 // imapOnLoopback starts an IMAP server in memory on the loopback address, in
-// the clear, holding one message in desk@example.com's inbox, and answers the
-// port it listens on.
-func imapOnLoopback(t *testing.T) int {
+// the clear, holding the messages given in desk@example.com's inbox - one about
+// a printer where none are given - and answers the port it listens on.
+func imapOnLoopback(t *testing.T, messages ...[]byte) int {
 	t.Helper()
 
 	memory := imapmemserver.New()
@@ -29,9 +33,14 @@ func imapOnLoopback(t *testing.T) int {
 		t.Fatal(err)
 	}
 
-	message := []byte("From: carl@example.com\r\nTo: desk@example.com\r\nSubject: Printer\r\n\r\nIt jams.\r\n")
-	if _, err := user.Append("INBOX", bytes.NewReader(message), &imap.AppendOptions{}); err != nil {
-		t.Fatal(err)
+	if len(messages) == 0 {
+		messages = [][]byte{crlf("From: carl@example.com", "To: desk@example.com", "Subject: Printer", "", "It jams.")}
+	}
+
+	for _, message := range messages {
+		if _, err := user.Append("INBOX", bytes.NewReader(message), &imap.AppendOptions{}); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	memory.AddUser(user)
@@ -145,5 +154,117 @@ func TestAMailboxThatNeverAnswersIsGivenUpOnAtTheDeadline(t *testing.T) {
 
 	if codeOf(err) != "mailUnreachable" || time.Since(started) > 5*time.Second {
 		t.Errorf("a silent mailbox answered %v after %v; want it given up on at the deadline", err, time.Since(started))
+	}
+}
+
+// flagsOf reads the flags each message of desk@example.com's inbox carries, in
+// the order the messages arrived.
+func flagsOf(t *testing.T, port int) [][]imap.Flag {
+	t.Helper()
+
+	client, err := imapclient.DialInsecure(net.JoinHostPort("127.0.0.1", strconv.Itoa(port)), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = client.Close() }()
+
+	if err := client.Login("desk@example.com", "desk-password").Wait(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := client.Select("INBOX", nil).Wait(); err != nil {
+		t.Fatal(err)
+	}
+
+	messages, err := client.Fetch(imap.SeqSetNum(1, 2, 3), &imap.FetchOptions{Flags: true}).Collect()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	flags := make([][]imap.Flag, 0, len(messages))
+	for _, message := range messages {
+		flags = append(flags, message.Flags)
+	}
+
+	return flags
+}
+
+// A mailbox is read oldest first: what receive keeps is marked seen, what it
+// refuses is marked seen and flagged so that it is not read again every minute
+// and stays for somebody to look at, and a second reading finds nothing new.
+func TestAMailboxIsReadAndWhatWasTakenIsMarked(t *testing.T) {
+	port := imapOnLoopback(t,
+		crlf("From: a@example.com", "Subject: First", "", "One."),
+		crlf("From: b@example.com", "Subject: Refused", "", "Two."),
+		crlf("From: c@example.com", "Subject: Third", "", "Three."))
+	account := model.MailAccount{
+		Host: "127.0.0.1", Port: port, Username: "desk@example.com", Security: model.MailSecurityNone, Folder: "INBOX",
+	}
+
+	var received []string
+
+	receive := func(_ context.Context, raw []byte) error {
+		message, err := mailbox.Parse(raw)
+		if err != nil {
+			return err
+		}
+
+		received = append(received, message.Subject)
+		if message.Subject == "Refused" {
+			return errors.New("not wanted")
+		}
+
+		return nil
+	}
+
+	report, err := mailbox.Read(context.Background(), account, "desk-password",
+		mailbox.Limits{Messages: 10, Bytes: model.MaxMailBytes}, receive)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if report.Taken != 2 || len(report.Failed) != 1 || !slices.Equal(received, []string{"First", "Refused", "Third"}) {
+		t.Errorf("the reading took %d and failed %v, handing over %v; want two taken and the refused one failed",
+			report.Taken, report.Failed, received)
+	}
+
+	flags := flagsOf(t, port)
+	if len(flags) != 3 || !slices.Contains(flags[0], imap.FlagSeen) || !slices.Contains(flags[1], imap.FlagFlagged) ||
+		!slices.Contains(flags[1], imap.FlagSeen) || slices.Contains(flags[2], imap.FlagFlagged) {
+		t.Errorf("the messages carry %v; want all seen and the refused one flagged", flags)
+	}
+
+	again, err := mailbox.Read(context.Background(), account, "desk-password",
+		mailbox.Limits{Messages: 10, Bytes: model.MaxMailBytes}, receive)
+	if err != nil || again.Taken != 0 || len(again.Failed) != 0 {
+		t.Errorf("a second reading took %d and failed %v (%v); want nothing new", again.Taken, again.Failed, err)
+	}
+}
+
+// A reading takes no more messages than it is allowed, and a message larger
+// than it may take is flagged without being handed over.
+func TestAReadingTakesNoMoreThanItIsAllowed(t *testing.T) {
+	port := imapOnLoopback(t,
+		crlf("From: a@example.com", "Subject: First", "", "One."),
+		crlf("From: b@example.com", "Subject: Second", "", "Two."),
+		crlf("From: c@example.com", "Subject: Third", "", "Three."))
+	account := model.MailAccount{
+		Host: "127.0.0.1", Port: port, Username: "desk@example.com", Security: model.MailSecurityNone, Folder: "INBOX",
+	}
+
+	handed := 0
+	receive := func(context.Context, []byte) error { handed++; return nil }
+
+	one, err := mailbox.Read(context.Background(), account, "desk-password",
+		mailbox.Limits{Messages: 1, Bytes: model.MaxMailBytes}, receive)
+	if err != nil || one.Taken != 1 || handed != 1 {
+		t.Errorf("a reading allowed one message took %d, handed %d (%v)", one.Taken, handed, err)
+	}
+
+	small, err := mailbox.Read(context.Background(), account, "desk-password",
+		mailbox.Limits{Messages: 10, Bytes: 10}, receive)
+	if err != nil || small.Taken != 0 || len(small.Failed) != 2 || handed != 1 {
+		t.Errorf("a reading allowed ten bytes took %d and failed %v, handing over %d (%v); want both left flagged",
+			small.Taken, small.Failed, handed-1, err)
 	}
 }
