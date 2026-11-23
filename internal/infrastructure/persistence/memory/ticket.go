@@ -368,6 +368,20 @@ func (r *TicketRepository) Articles(_ context.Context, ticketID uint) ([]*model.
 	return articles, nil
 }
 
+func (r *TicketRepository) ArticleByMessageID(_ context.Context, messageID string) (*model.Article, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, article := range r.articles {
+		if article.MessageID != "" && article.MessageID == messageID {
+			found := article
+			return &found, nil
+		}
+	}
+
+	return nil, apperror.NotFound("article", messageID)
+}
+
 func (r *TicketRepository) History(_ context.Context, ticketID uint) ([]model.HistoryEntry, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

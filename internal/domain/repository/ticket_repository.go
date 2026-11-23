@@ -71,6 +71,10 @@ type TicketRepository interface {
 
 	Articles(ctx context.Context, ticketID uint) ([]*model.Article, error)
 
+	// ArticleByMessageID finds the article a message was written into, by the
+	// message's own id; not found where none was.
+	ArticleByMessageID(ctx context.Context, messageID string) (*model.Article, error)
+
 	// AddAttachment stores a file with an article and the history saying so,
 	// and marks the ticket changed at that moment.
 	AddAttachment(ctx context.Context, attachment *model.Attachment, at time.Time,

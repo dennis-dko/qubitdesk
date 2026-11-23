@@ -224,10 +224,49 @@ func (r *TicketRepository) AddFollowUp(
 	return &stored, moved, nil
 }
 
+const articleColumns = "id, ticket_id, sender, channel, customer_visible, subject, body, author_id, contact_id, " +
+	"from_address, to_addresses, cc_addresses, message_id, in_reply_to, created_at"
+
+func scanArticle(row interface{ Scan(dest ...any) error }) (*model.Article, error) {
+	var (
+		article         model.Article
+		sender, channel string
+		author, contact sql.NullInt64
+		created         dateTime
+	)
+
+	if err := row.Scan(&article.ID, &article.TicketID, &sender, &channel, &article.CustomerVisible,
+		&article.Subject, &article.Body, &author, &contact, &article.From, &article.To, &article.Cc,
+		&article.MessageID, &article.InReplyTo, &created); err != nil {
+		return nil, err
+	}
+
+	article.Sender = model.Sender(sender)
+	article.Channel = model.Channel(channel)
+	article.AuthorID = optionalID(author)
+	article.ContactID = optionalID(contact)
+	article.CreatedAt = created.Time
+
+	return &article, nil
+}
+
+func (r *TicketRepository) ArticleByMessageID(ctx context.Context, messageID string) (*model.Article, error) {
+	article, err := scanArticle(r.db.QueryRowContext(ctx, r.rebind(
+		"SELECT "+articleColumns+" FROM articles WHERE message_id = ? ORDER BY id LIMIT 1"), messageID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperror.NotFound("article", messageID)
+	}
+
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return article, nil
+}
+
 func (r *TicketRepository) Articles(ctx context.Context, ticketID uint) ([]*model.Article, error) {
 	rows, err := r.db.QueryContext(ctx, r.rebind(
-		"SELECT id, ticket_id, sender, channel, customer_visible, subject, body, author_id, created_at "+
-			"FROM articles WHERE ticket_id = ? ORDER BY created_at, id"), ticketID)
+		"SELECT "+articleColumns+" FROM articles WHERE ticket_id = ? ORDER BY created_at, id"), ticketID)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
@@ -236,25 +275,12 @@ func (r *TicketRepository) Articles(ctx context.Context, ticketID uint) ([]*mode
 	articles := make([]*model.Article, 0)
 
 	for rows.Next() {
-		var (
-			article         model.Article
-			sender, channel string
-			author          sql.NullInt64
-			created         dateTime
-		)
-
-		err := rows.Scan(&article.ID, &article.TicketID, &sender, &channel, &article.CustomerVisible,
-			&article.Subject, &article.Body, &author, &created)
+		article, err := scanArticle(rows)
 		if err != nil {
 			return nil, apperror.Internal(err)
 		}
 
-		article.Sender = model.Sender(sender)
-		article.Channel = model.Channel(channel)
-		article.AuthorID = optionalID(author)
-		article.CreatedAt = created.Time
-
-		articles = append(articles, &article)
+		articles = append(articles, article)
 	}
 
 	if err := rows.Err(); err != nil {
@@ -391,10 +417,12 @@ func (r *TicketRepository) Watchers(ctx context.Context, ticketID uint) ([]uint,
 // article's id.
 func insertArticle(ctx context.Context, tx base, article *model.Article, minutes int) (uint, error) {
 	id, err := tx.insert(ctx,
-		"INSERT INTO articles (ticket_id, sender, channel, customer_visible, subject, body, author_id, created_at) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO articles (ticket_id, sender, channel, customer_visible, subject, body, author_id, contact_id, "+
+			"from_address, to_addresses, cc_addresses, message_id, in_reply_to, created_at) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		article.TicketID, string(article.Sender), string(article.Channel), article.CustomerVisible,
-		article.Subject, article.Body, article.AuthorID, article.CreatedAt)
+		article.Subject, article.Body, article.AuthorID, article.ContactID, article.From, article.To, article.Cc,
+		article.MessageID, article.InReplyTo, article.CreatedAt)
 	if err != nil {
 		return 0, apperror.Internal(err)
 	}

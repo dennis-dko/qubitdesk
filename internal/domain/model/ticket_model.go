@@ -134,6 +134,9 @@ const (
 
 	// ChannelWeb is what a customer wrote in the portal.
 	ChannelWeb Channel = "web"
+
+	// ChannelEmail is a message that arrived through a mailbox, or left by mail.
+	ChannelEmail Channel = "email"
 )
 
 // AgentChannels lists the channels an agent writes a ticket or an article in by
@@ -181,6 +184,22 @@ type Article struct {
 	// AuthorID is the account that wrote the article, an id without a key, for
 	// the reason a ticket's creator is.
 	AuthorID *uint
+
+	// ContactID is the contact a customer's article came from, an id without a
+	// key for the same reason.
+	ContactID *uint
+
+	// From, To and Cc are the addresses a message was written from and to, as
+	// its header had them; empty for an article written here.
+	From string
+	To   string
+	Cc   string
+
+	// MessageID is a message's own and InReplyTo the one it answered, kept so
+	// that an answer arriving weeks later finds the ticket it answers, and so
+	// that the same message fetched twice is written once.
+	MessageID string
+	InReplyTo string
 
 	CreatedAt time.Time
 }

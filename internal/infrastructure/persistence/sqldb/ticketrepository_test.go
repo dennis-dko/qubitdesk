@@ -234,3 +234,49 @@ func TestATicketChangesAndGoesWithEverythingWrittenInIt(t *testing.T) {
 		t.Errorf("reading the deleted ticket answered %v, want not found", err)
 	}
 }
+
+// An article keeps what its message's header said - the addresses, its own id,
+// the one it answered, and the contact it came from - and is found again by its
+// message's id, which is how an answer finds its ticket and how a message
+// fetched twice is written once.
+func TestAnArticleKeepsWhatItsMessageSaid(t *testing.T) {
+	ctx := context.Background()
+	tables := newTicketTables(t)
+	at := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
+	contact := uint(5)
+
+	sent := model.Article{
+		Sender: model.SenderCustomer, Channel: model.ChannelEmail, CustomerVisible: true, Subject: "Printer",
+		Body: "It jams.", ContactID: &contact, From: "Carl Customer <carl@example.com>", To: "desk@example.com",
+		Cc: "boss@example.com", MessageID: "<a1@example.com>", InReplyTo: "<q0@example.com>", CreatedAt: at,
+	}
+
+	ticket, err := tables.tickets.Create(ctx, &model.Ticket{
+		Title: "Printer", QueueID: tables.desk, StateID: tables.open, PriorityID: tables.normal,
+		TypeID: tables.unsorted, Channel: model.ChannelEmail, CreatedAt: at, UpdatedAt: at,
+	}, &sent, 0, func(id uint) string { return fmt.Sprintf("20261123%08d", id) })
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	articles, err := tables.tickets.Articles(ctx, ticket.ID)
+	if err != nil || len(articles) != 1 {
+		t.Fatalf("the ticket holds %d articles (%v), want the message", len(articles), err)
+	}
+
+	kept := articles[0]
+	if kept.From != sent.From || kept.To != sent.To || kept.Cc != sent.Cc || kept.MessageID != sent.MessageID ||
+		kept.InReplyTo != sent.InReplyTo || kept.ContactID == nil || *kept.ContactID != contact ||
+		kept.Channel != model.ChannelEmail {
+		t.Errorf("the article kept %+v; want what the message said", kept)
+	}
+
+	found, err := tables.tickets.ArticleByMessageID(ctx, "<a1@example.com>")
+	if err != nil || found.TicketID != ticket.ID {
+		t.Errorf("the message's id found %+v (%v), want its ticket's article", found, err)
+	}
+
+	if _, err := tables.tickets.ArticleByMessageID(ctx, "<nobody@example.com>"); apperror.KindOf(err) != apperror.KindNotFound {
+		t.Errorf("an id no message had answered %v, want not found", err)
+	}
+}
