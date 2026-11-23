@@ -35,6 +35,10 @@ type ContactRepository interface {
 	// not found where none does.
 	GetByUserID(ctx context.Context, userID uint) (*model.Contact, error)
 
+	// GetByEmail finds the contact an address belongs to, case aside - who a
+	// message that arrived came from; not found where nobody has it.
+	GetByEmail(ctx context.Context, email string) (*model.Contact, error)
+
 	Save(ctx context.Context, contact *model.Contact) (*model.Contact, error)
 
 	// Update writes what a contact says about the person; it leaves the

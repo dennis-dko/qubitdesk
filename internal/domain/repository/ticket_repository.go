@@ -71,6 +71,10 @@ type TicketRepository interface {
 
 	Articles(ctx context.Context, ticketID uint) ([]*model.Article, error)
 
+	// GetByNumber finds a ticket by the number it is known by outside, which an
+	// answer carries in its subject; not found where no ticket has it.
+	GetByNumber(ctx context.Context, number string) (*model.Ticket, error)
+
 	// ArticleByMessageID finds the article a message was written into, by the
 	// message's own id; not found where none was.
 	ArticleByMessageID(ctx context.Context, messageID string) (*model.Article, error)

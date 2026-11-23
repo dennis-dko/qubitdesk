@@ -71,6 +71,20 @@ func (r *TicketRepository) Create(
 	return &out, nil
 }
 
+func (r *TicketRepository) GetByNumber(_ context.Context, number string) (*model.Ticket, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, ticket := range r.tickets {
+		if ticket.Number == number {
+			found := ticket
+			return &found, nil
+		}
+	}
+
+	return nil, apperror.NotFound("ticket", number)
+}
+
 func (r *TicketRepository) GetByID(_ context.Context, id uint) (*model.Ticket, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

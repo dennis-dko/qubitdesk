@@ -374,7 +374,7 @@ func (s *TicketApplicationService) openForCustomer(
 ) (*model.Ticket, error) {
 	now := article.CreatedAt
 	ticket := &model.Ticket{
-		Title: title, QueueID: queue.ID, Channel: model.ChannelWeb,
+		Title: title, QueueID: queue.ID, Channel: article.Channel,
 		CreatedBy: callerID(caller), CreatedAt: now, UpdatedAt: now,
 	}
 
@@ -395,8 +395,10 @@ func (s *TicketApplicationService) openForCustomer(
 		return nil, err
 	}
 
-	if err := s.chooseCustomer(ctx, ticket, customerChoice{contactID: &contact.ID}, nil); err != nil {
-		return nil, err
+	if contact != nil {
+		if err := s.chooseCustomer(ctx, ticket, customerChoice{contactID: &contact.ID}, nil); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := s.openOwed(ctx, ticket, nil, queue); err != nil {
@@ -478,16 +480,33 @@ func (s *TicketApplicationService) AnswerFromPortal(
 		return nil, apperror.InvalidFields(invalid...)
 	}
 
+	return s.answerAsCustomer(ctx, caller, ticket, contact, &model.Article{
+		TicketID: ticket.ID, Sender: model.SenderCustomer, Channel: model.ChannelWeb, CustomerVisible: true,
+		Subject: subject, Body: body, AuthorID: callerID(caller), CreatedAt: s.now().UTC(),
+	})
+}
+
+// answerAsCustomer writes a customer's answer into a ticket, the portal's and
+// a message's alike: a ticket that waits is open again; one that is finished
+// follows its queue - opened again, refused, or left as it is while the
+// answer opens a new ticket for the same customer - and the article answers
+// which ticket it landed in. caller is who the history names: the customer's
+// account in the portal, nobody for a message that arrived. contact is the
+// customer where known, which a ticket the answer opens is for.
+func (s *TicketApplicationService) answerAsCustomer(
+	ctx context.Context,
+	caller *Principal,
+	ticket *model.Ticket,
+	contact *model.Contact,
+	article *model.Article,
+) (*model.Article, error) {
 	state, err := s.states.GetByID(ctx, ticket.StateID)
 	if err != nil {
 		return nil, err
 	}
 
-	now := s.now().UTC()
-	article := &model.Article{
-		TicketID: ticket.ID, Sender: model.SenderCustomer, Channel: model.ChannelWeb, CustomerVisible: true,
-		Subject: subject, Body: body, AuthorID: callerID(caller), CreatedAt: now,
-	}
+	now := article.CreatedAt
+	article.TicketID = ticket.ID
 
 	reopens := state.Type == model.StateTypePendingReminder || state.Type == model.StateTypePendingAuto
 

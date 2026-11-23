@@ -223,6 +223,20 @@ func (r *ContactRepository) GetByUserID(ctx context.Context, userID uint) (*mode
 	return contact, nil
 }
 
+func (r *ContactRepository) GetByEmail(ctx context.Context, email string) (*model.Contact, error) {
+	contact, err := scanContact(r.db.QueryRowContext(ctx,
+		r.rebind("SELECT "+contactColumns+" FROM contacts WHERE LOWER(email) = LOWER(?) ORDER BY id LIMIT 1"), email))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperror.NotFound("contact", email)
+	}
+
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return contact, nil
+}
+
 func (r *ContactRepository) Save(ctx context.Context, contact *model.Contact) (*model.Contact, error) {
 	id, err := r.insert(ctx,
 		"INSERT INTO contacts (organisation_id, name, email, phone, note, valid, sees_organisation, created_at) "+

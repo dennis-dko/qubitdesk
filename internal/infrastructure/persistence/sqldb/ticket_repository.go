@@ -79,6 +79,20 @@ func (r *TicketRepository) Create(
 	return r.GetByID(ctx, id)
 }
 
+func (r *TicketRepository) GetByNumber(ctx context.Context, number string) (*model.Ticket, error) {
+	ticket, err := scanTicket(r.db.QueryRowContext(ctx,
+		r.rebind("SELECT "+ticketColumns+" FROM tickets WHERE number = ?"), number))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperror.NotFound("ticket", number)
+	}
+
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return ticket, nil
+}
+
 func (r *TicketRepository) GetByID(ctx context.Context, id uint) (*model.Ticket, error) {
 	ticket, err := scanTicket(r.db.QueryRowContext(ctx,
 		r.rebind("SELECT "+ticketColumns+" FROM tickets WHERE id = ?"), id))

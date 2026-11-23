@@ -183,6 +183,16 @@ func (r *ContactRepository) GetByUserID(_ context.Context, userID uint) (*model.
 	return nil, apperror.NotFound("contact", strconv.FormatUint(uint64(userID), 10))
 }
 
+func (r *ContactRepository) GetByEmail(_ context.Context, email string) (*model.Contact, error) {
+	for _, contact := range r.items.all() {
+		if contact.Email != "" && strings.EqualFold(contact.Email, email) {
+			return contact, nil
+		}
+	}
+
+	return nil, apperror.NotFound("contact", email)
+}
+
 func (r *ContactRepository) Save(_ context.Context, contact *model.Contact) (*model.Contact, error) {
 	if r.emailTaken(contact) {
 		return nil, contactEmailTaken(contact.Email)
