@@ -101,6 +101,17 @@ func pathID(c *gofr.Context) (uint, error) {
 	return parseUint(c.PathParam("id"), "id")
 }
 
+// pathDate reads a path parameter naming a calendar day. Unlike queryDate it
+// takes no moment: the address names a record kept by its day.
+func pathDate(c *gofr.Context, name string) (time.Time, error) {
+	day, err := time.Parse(time.DateOnly, strings.TrimSpace(c.PathParam(name)))
+	if err != nil {
+		return time.Time{}, apperror.InvalidFields(name)
+	}
+
+	return day, nil
+}
+
 // queryUint reads an optional unsigned query parameter, returning 0 when it is
 // absent so callers can treat 0 as "unfiltered".
 func queryUint(c *gofr.Context, name string) (uint, error) {

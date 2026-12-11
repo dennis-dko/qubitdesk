@@ -1,9 +1,6 @@
 package rest
 
 import (
-	"strings"
-	"time"
-
 	"gofr.dev/pkg/gofr"
 
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
@@ -111,9 +108,9 @@ func (h *ScheduleHandler) Delete(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	validFrom, err := time.Parse(time.DateOnly, strings.TrimSpace(c.PathParam("validFrom")))
+	validFrom, err := pathDate(c, "validFrom")
 	if err != nil {
-		return nil, toHTTPError(apperror.InvalidFields("validFrom"))
+		return nil, toHTTPError(err)
 	}
 
 	if err := h.weeks.Remove(c, principal.User.ID, validFrom); err != nil {
