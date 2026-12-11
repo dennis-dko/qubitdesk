@@ -18261,13 +18261,6 @@ function timesheetFilterParams() {
   return params;
 }
 
-/** The same filters as a query string for the export, or nothing. */
-function timesheetFilterQuery() {
-  const params = timesheetFilterParams();
-
-  return params.toString() ? `?${params}` : '';
-}
-
 /**
  * Downloads the export.
  *
