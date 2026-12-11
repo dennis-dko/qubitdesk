@@ -6025,12 +6025,18 @@ function writeOutbox(items) {
  * now, and done blind from a device that has not heard from it for an hour it
  * could undo what was done elsewhere in the meantime; a booking adds an entry and
  * replaces nothing, so it is the one write that can wait.
+ *
+ * sentAt is when a page sent it before it was kept. A request that failed for
+ * want of an answer may have been written all the same - the connection lost
+ * between the two, as a telephone loses it changing networks - so it is kept as
+ * on its way, and sendOutbox asks whether it arrived before sending it again.
  */
-function keepForLater(body) {
+function keepForLater(body, sentAt) {
   const kept = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     body,
-    keptAt: new Date().toISOString(),
+    keptAt: sentAt ?? new Date().toISOString(),
+    ...(sentAt ? { sending: true } : {}),
   };
 
   writeOutbox([...readOutbox(), kept]);
@@ -6056,10 +6062,14 @@ async function alreadyBooked(kept) {
   const day = kept.body.date;
   const answer = await api(`/timesheets?${new URLSearchParams({ from: day, to: day, limit: '500' })}`);
 
+  // To the second, which is how the installation keeps the moment an entry was
+  // made: one written in the second it was sent read as made before it.
+  const since = Math.floor(Date.parse(kept.keptAt) / 1000) * 1000;
+
   return (answer?.items ?? []).some((entry) => entry.durationHours === Number(kept.body.durationHours)
     && (entry.projectId ?? 0) === Number(kept.body.projectId || 0)
     && (entry.description ?? '') === (kept.body.description ?? '')
-    && Date.parse(entry.createdAt) >= Date.parse(kept.keptAt));
+    && Date.parse(entry.createdAt) >= since);
 }
 
 /** The name the outbox is sent under, one page at a time across every tab. */
@@ -6100,7 +6110,10 @@ async function sendOutbox() {
 
         changeKept(item.id, { sending: true });
 
-        await api('/timesheets', { method: 'POST', body: JSON.stringify(item.body) });
+        // Asking whether its day holds the same entry already, as the form does: a
+        // twin alreadyBooked could not tell from this one - the device's clock
+        // and the installation's apart - waits with that reason, to be decided.
+        await api('/timesheets', { method: 'POST', body: JSON.stringify({ ...item.body, checkDuplicate: true }) });
 
         changeKept(item.id, null);
         sent += 1;
@@ -24161,6 +24174,8 @@ function wireForms() {
     let kept = false;
 
     mutate(async () => {
+      const sentAt = new Date().toISOString();
+
       try {
         if (editing) await putOpened(form, `/timesheets/${id}`, body);
         else await bookUnlessATwin(body);
@@ -24169,7 +24184,7 @@ function wireForms() {
 
         // A new booking waits on this device rather than being lost with the
         // connection, and goes once it is back.
-        keepForLater(body);
+        keepForLater(body, sentAt);
         kept = true;
       }
     }, editing ? t('msg.entrySaved', 'Entry saved') : null,
