@@ -11299,6 +11299,9 @@ function syncDatasourceFields() {
   if (server && !form.elements.port.value) {
     form.elements.port.value = defaultPortOf(form.elements.dialect.value);
   }
+
+  // The server type the fields were last shown for, whose port may be in the box.
+  if (server) form.dataset.serverShown = form.elements.dialect.value;
 }
 
 async function loadAdmin() {
@@ -12041,6 +12044,15 @@ function wireAdmin() {
     // and dispatches a change so the fields that depend on it are redrawn, and
     // that is the script speaking rather than somebody choosing.
     if (e.isTrusted) e.target.dataset.chosen = 'yes';
+
+    // A port left at the default of the server type chosen before is that type's:
+    // it gives way to this one's, where a port somebody typed is kept. Only for a
+    // person choosing; a restored draft brings back the port it had.
+    const { form } = e.target;
+
+    if (e.isTrusted && form.elements.port.value === defaultPortOf(form.dataset.serverShown)) {
+      form.elements.port.value = '';
+    }
 
     syncDatasourceFields();
   });
