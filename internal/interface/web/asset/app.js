@@ -3414,10 +3414,14 @@ function prepareBulkDelete(tbody, rows) {
   }
 
   if (!column && head) {
+    // Made once and kept by every later fill, so the key goes with it: the label
+    // is translated with the page rather than staying in the first fill's words.
     head.prepend(el('th', { class: 'pick' }, el('label', { class: 'pick-hit' }, el('input', {
       type: 'checkbox',
       class: 'pick-all',
       'aria-label': t('bulk.pickAll', 'Select all'),
+      'data-i18n-aria': 'bulk.pickAll',
+      'data-i18n-aria-source': 'Select all',
       onchange: (event) => {
         for (const box of table.querySelectorAll('tbody .row-pick')) {
           box.checked = event.target.checked;
@@ -19861,6 +19865,8 @@ function addExportsAndImport(spec) {
     el('div', {
       class: 'overlay-card import-card', role: 'dialog', 'aria-modal': 'true',
       'aria-label': t('import.title', 'What the file would do'),
+      'data-i18n-aria': 'import.title',
+      'data-i18n-aria-source': 'What the file would do',
     },
     el('h2', { 'data-i18n': 'import.title', text: t('import.title', 'What the file would do') }),
     el('p', { class: 'muted import-file' }),
