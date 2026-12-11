@@ -4,14 +4,17 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -164,16 +167,6 @@ func Serve(ctx context.Context, cfg Config) (Result, error) {
 
 	s := &server{cfg: cfg, done: make(chan handover, 1)}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/install/state", s.state)
-	mux.HandleFunc("/install/test", s.test)
-	mux.HandleFunc("/install/save", s.save)
-	mux.HandleFunc("/install/backup", s.backup)
-	mux.HandleFunc("/favicon.svg", s.favicon)
-	// Everything else is the page, so a bookmarked deep link into the
-	// application still lands somewhere that explains itself.
-	mux.HandleFunc("/", s.page)
-
 	// Bounded in every phase, because this answers anybody, before there is an
 	// account to sign in with, for as long as nobody answers it. Without
 	// IdleTimeout and ReadTimeout net/http waits for ever between two requests on
@@ -188,7 +181,7 @@ func Serve(ctx context.Context, cfg Config) (Result, error) {
 	// handler, only once the token has been checked.
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           mux,
+		Handler:           s.handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       120 * time.Second,
@@ -287,6 +280,83 @@ func portOf(addr net.Addr) string {
 	return ""
 }
 
+// handler answers every request the installer is sent.
+func (s *server) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/install/state", s.state)
+	mux.HandleFunc("/install/test", s.test)
+	mux.HandleFunc("/install/save", s.save)
+	mux.HandleFunc("/install/backup", s.backup)
+	mux.HandleFunc("/favicon.svg", s.favicon)
+	// Everything else is the page, so a bookmarked deep link into the
+	// application still lands somewhere that explains itself.
+	mux.HandleFunc("/", s.page)
+
+	// Missing, the page answers 500 and the policy allows nothing inline.
+	page, _ := assets.ReadFile("asset/install.html")
+	csp := policy(page)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := w.Header()
+
+		header.Set("Content-Security-Policy", csp)
+		// The frame refusal again, for a browser that predates frame-ancestors.
+		header.Set("X-Frame-Options", "DENY")
+		header.Set("X-Content-Type-Options", "nosniff")
+		header.Set("Referrer-Policy", "no-referrer")
+
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// policy is the Content-Security-Policy every answer of the installer carries.
+//
+// The application's, in rest.SecurityHeaders, refuses inline code altogether,
+// and this page is one self-contained file on purpose - served before there is
+// a database, by a process with nothing else to hand out - so what it carries
+// inline is allowed by its hash instead. The hashes are worked out from the page
+// the binary carries rather than written down, where the next edit to the page
+// would leave one stale and the installer blank.
+func policy(page []byte) string {
+	sources := map[string][]string{}
+
+	for _, m := range inlineCode.FindAllSubmatch(page, -1) {
+		kind, attributes, body := string(m[1]), m[2], m[3]
+
+		// A script with a type of its own is a data block, which is never run.
+		if kind == "script" && scriptType.Match(attributes) {
+			continue
+		}
+
+		sum := sha256.Sum256(body)
+		sources[kind] = append(sources[kind], "'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'")
+	}
+
+	allowed := func(kind string) string {
+		if len(sources[kind]) == 0 {
+			return "'none'"
+		}
+
+		return strings.Join(sources[kind], " ")
+	}
+
+	return strings.Join([]string{
+		"default-src 'none'",
+		"script-src " + allowed("script"),
+		"style-src " + allowed("style"),
+		"img-src 'self'",
+		"connect-src 'self'",
+		"form-action 'self'",
+		"base-uri 'none'",
+		"frame-ancestors 'none'",
+	}, "; ")
+}
+
+var (
+	inlineCode = regexp.MustCompile(`(?s)<(script|style)(\s[^>]*)?>(.*?)</(?:script|style)>`)
+	scriptType = regexp.MustCompile(`\btype\s*=`)
+)
+
 func (s *server) page(w http.ResponseWriter, r *http.Request) {
 	page, err := assets.ReadFile("asset/install.html")
 	if err != nil {
@@ -299,8 +369,6 @@ func (s *server) page(w http.ResponseWriter, r *http.Request) {
 	// Nothing here should be cached: the next request to this URL is meant to
 	// be answered by the application, not by a stale installer page.
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Referrer-Policy", "no-referrer")
 
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
