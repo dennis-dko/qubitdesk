@@ -11,10 +11,7 @@ import (
 // The scripts have no build step and no linter that would say so: a declaration
 // whose last caller went keeps its doc comment, reads as part of the code, and
 // tells the next reader something about the page that is no longer true.
-// timesheetFilterQuery was the one this found - "the same filters as a query
-// string for the export" - after the export menu had made exportWorkbook build
-// its own query from timesheetFilterParams, so the export no longer used it at
-// all. deadcode does this for the Go side; nothing did it for the scripts.
+// deadcode does this for the Go side; nothing did it for the scripts.
 //
 // A declaration counts as used when its name appears anywhere else in the four
 // scripts with their comments taken out. Strings are kept, so a name handed over
