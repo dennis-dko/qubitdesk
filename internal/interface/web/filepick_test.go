@@ -18,7 +18,7 @@ import (
 // with words of its own. A label dressed as a button did that job before, and was
 // drawn as a box among pills: the import looked like nothing else on its row.
 func TestEveryFileChooserSpeaksTheApplicationsLanguage(t *testing.T) {
-	markup := withoutComments(asset(t, "/"))
+	markup := withoutMarkupComments(asset(t, "/"))
 
 	inputs := regexp.MustCompile(`<input[^>]*type="file"[^>]*>`).FindAllString(markup, -1)
 	if len(inputs) == 0 {

@@ -43,7 +43,7 @@ func TestNoBannerOffersAWayToDismissIt(t *testing.T) {
 	// why these are not dismissable is written beside them, at length, and it uses
 	// the word. Matching the prose that explains the rule as a breach of the rule
 	// is the failure mode that makes a check like this get deleted.
-	for _, banner := range bannersIn(stripHTMLComments(html)) {
+	for _, banner := range bannersIn(withoutMarkupComments(html)) {
 		if strings.Contains(banner, "dismiss") || strings.Contains(banner, "&times;") {
 			t.Errorf("index.html builds a banner that offers a dismissal: %s",
 				summarise(banner))
@@ -54,7 +54,7 @@ func TestNoBannerOffersAWayToDismissIt(t *testing.T) {
 	// there would never appear in the markup at all.
 	dismissalNearABanner := regexp.MustCompile(
 		`(?i)banner[^\n]*\b(dismiss|&times;)`)
-	if dismissalNearABanner.MatchString(stripLineComments(js)) {
+	if dismissalNearABanner.MatchString(withoutScriptComments(js)) {
 		t.Error("app.js builds a banner that offers a dismissal")
 	}
 }
@@ -96,16 +96,6 @@ func closingOf(source string, from int) int {
 
 func stripCSSComments(css string) string {
 	return regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(css, " ")
-}
-
-func stripHTMLComments(html string) string {
-	return regexp.MustCompile(`(?s)<!--.*?-->`).ReplaceAllString(html, " ")
-}
-
-func stripLineComments(js string) string {
-	js = regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(js, " ")
-
-	return regexp.MustCompile(`(?m)^\s*//.*$`).ReplaceAllString(js, " ")
 }
 
 func summarise(s string) string {

@@ -22,7 +22,7 @@ var fixedLength = map[string]string{
 // card without one, so the bar meant to stand above the box stood above the
 // whole card, outside it.
 func TestEveryTableSitsInTheBoxItScrollsIn(t *testing.T) {
-	markup := withoutComments(readAsset(t, "index.html"))
+	markup := withoutMarkupComments(readAsset(t, "index.html"))
 
 	tables := tableOpening.FindAllStringSubmatchIndex(markup, -1)
 	if len(tables) < 10 {
@@ -43,7 +43,7 @@ func TestEveryTableSitsInTheBoxItScrollsIn(t *testing.T) {
 // A table that does not page says why, and every reason given is for a table
 // that still says so.
 func TestATableThatDoesNotPageSaysWhy(t *testing.T) {
-	markup := withoutComments(readAsset(t, "index.html"))
+	markup := withoutMarkupComments(readAsset(t, "index.html"))
 
 	var off []string
 
@@ -78,7 +78,7 @@ func TestATableThatDoesNotPageSaysWhy(t *testing.T) {
 // not page shows no filter at all, so a data-filter on either would promise a
 // control that never appears.
 func TestAFilterIsOnlyNamedWhereTheTablePagesInTheBrowser(t *testing.T) {
-	markup := withoutComments(readAsset(t, "index.html"))
+	markup := withoutMarkupComments(readAsset(t, "index.html"))
 
 	for _, block := range tableBlock.FindAllString(markup, -1) {
 		if !strings.Contains(block, "data-filter") {
@@ -96,7 +96,7 @@ func TestAFilterIsOnlyNamedWhereTheTablePagesInTheBrowser(t *testing.T) {
 	}
 }
 
-func withoutComments(markup string) string {
+func withoutMarkupComments(markup string) string {
 	return markupComment.ReplaceAllString(markup, "")
 }
 
@@ -110,7 +110,7 @@ var (
 // A table paged on the server has a loader its page buttons call. Without one,
 // a press on "next" changes the page number the table keeps and nothing else.
 func TestEveryServerPagedTableHasItsLoader(t *testing.T) {
-	markup := withoutComments(readAsset(t, "index.html"))
+	markup := withoutMarkupComments(readAsset(t, "index.html"))
 	script := readAsset(t, "app.js")
 
 	var paged int
@@ -143,7 +143,7 @@ func TestEveryServerPagedTableHasItsLoader(t *testing.T) {
 // pages. Everywhere else the browser sorts by what a column holds, and a word
 // for a server that is never asked would read as a promise that it is.
 func TestASortWordIsOnlyNamedWhereTheServerSorts(t *testing.T) {
-	markup := withoutComments(readAsset(t, "index.html"))
+	markup := withoutMarkupComments(readAsset(t, "index.html"))
 
 	var named int
 

@@ -25,7 +25,7 @@ var decidesWhatIsShown = map[string]string{
 // are for instead, and a name there that no longer describes such a card is
 // reported too.
 func TestEveryCardHoldingASettingHasASaveButton(t *testing.T) {
-	markup := withoutComments(asset(t, "/"))
+	markup := withoutMarkupComments(asset(t, "/"))
 	typeOf := regexp.MustCompile(`\stype="([^"]+)"`)
 
 	type card struct {

@@ -23,7 +23,7 @@ var notVersioned = map[string]string{
 // had changed; the version is what lets the server refuse that save rather than
 // write it, and putOpened what asks the reader before saving theirs anyway.
 func TestEverySettingsFormSaysWhichVersionItWasFilledWith(t *testing.T) {
-	markup := withoutComments(asset(t, "/"))
+	markup := withoutMarkupComments(asset(t, "/"))
 
 	start := strings.Index(markup, `<section id="view-admin"`)
 	end := strings.Index(markup, `</main>`)
