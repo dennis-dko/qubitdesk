@@ -7152,6 +7152,59 @@ function topmostOverlay() {
 }
 
 /**
+ * Keeps Tab inside the window on top, both ways round.
+ *
+ * Every window says it is modal - aria-modal on its card - and a screen reader
+ * keeps to it, but the keyboard did not: Tab from a window's last control
+ * walked on into the page under the dimming, to controls nobody could see, and
+ * Enter pressed whatever it had found there. One listener for every window,
+ * because which window is on top is already one question. A window the tour
+ * has sealed is left alone: inert, it has nowhere to stop, and the keys belong
+ * to the tour's bubble then.
+ */
+function keepTabInTheWindowOnTop() {
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+
+    const top = topmostOverlay();
+    if (!top || top.closest('[inert]') || top.getClientRects().length === 0) return;
+
+    const stops = tabStopsIn(top);
+    const at = document.activeElement;
+    const first = stops[0];
+    const last = stops.at(-1);
+
+    if (!first) {
+      e.preventDefault();
+    } else if (!top.contains(at) || at === (e.shiftKey ? first : last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  });
+}
+
+/**
+ * The controls Tab stops at inside an element, in order.
+ *
+ * A group of radio buttons is one stop - the one ticked, or the first while
+ * none is - because that is where the browser's Tab goes; counting the others
+ * would put the last stop on a button Tab never reaches, and the walk out of
+ * the window would happen from the one before it.
+ */
+function tabStopsIn(root) {
+  return [...root.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+    .filter((stop) => !stop.disabled && stop.tabIndex >= 0 && !stop.closest('[inert]')
+      && stop.getClientRects().length > 0)
+    .filter((stop) => {
+      if (stop.type !== 'radio' || !stop.name) return true;
+
+      const group = [...root.querySelectorAll(`input[type="radio"][name="${CSS.escape(stop.name)}"]`)];
+
+      return stop.checked || (!group.some((radio) => radio.checked) && group[0] === stop);
+    });
+}
+
+/**
  * startCreating opens a form that creates a record, empty, over the screen,
  * from the button on the card listing the records - asked for by the
  * maintainer on 2026-12-01 from pictures of both: the form stood above the list
@@ -24619,6 +24672,7 @@ async function init() {
   wireShortcuts();
   wireShortcutsCard();
   wireRowMenus();
+  keepTabInTheWindowOnTop();
   wireKeyCaps();
 
   // Coming back to a tab is the moment somebody would find out anyway, so it is
