@@ -278,8 +278,9 @@ function refusalFrom(res, body) {
  * dropped - throws the browser's own exception, worded in its language and its
  * own way: "Failed to fetch" in one, "NetworkError when attempting to fetch
  * resource." in another. The sentence is ours; the browser's words go where a
- * refusal's original words go, under it. Every request goes through here, api()
- * and the three that cannot use it, so none of them can forget.
+ * refusal's original words go, under it. Every request goes through here - api(),
+ * and the four that want something api() does not give, which reach_test.go
+ * names - so none of them can forget.
  *
  * An aborted request goes back as it came: whoever aborted it asked for it, and
  * api() tells its own timeout from a caller's.
@@ -355,7 +356,12 @@ function writeKey(url, options) {
  */
 async function api(path, options = {}) {
   const method = (options.method ?? 'GET').toUpperCase();
-  const headers = { 'Content-Type': 'application/json', ...(options.headers ?? {}) };
+
+  // A file goes as multipart, whose Content-Type only the browser can write:
+  // only it knows the boundary it generated.
+  const headers = options.body instanceof FormData
+    ? { ...(options.headers ?? {}) }
+    : { 'Content-Type': 'application/json', ...(options.headers ?? {}) };
 
   if (!SAFE_METHODS.has(method)) {
     headers['X-CSRF-Token'] = readCookie('timepulse_csrf');
@@ -18468,29 +18474,7 @@ async function sendWorkbook(dryRun, skip) {
   body.append('dryRun', dryRun ? 'true' : 'false');
   if (skip) body.append('skip', skip);
 
-  // No Content-Type of our own: the browser has to set it, because only it knows
-  // the multipart boundary it generated.
-  const res = await reach(`${API}/timesheets/import`, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'X-CSRF-Token': readCookie('timepulse_csrf') },
-    body,
-  });
-
-  noticePermissionChange(res.headers.get('X-Permissions-Revision'));
-
-  let payload = null;
-  try {
-    payload = await res.json();
-  } catch {
-    // Falls through to the status below.
-  }
-
-  if (!res.ok) {
-    throw refusalFrom(res, payload);
-  }
-
-  return payload?.data ?? null;
+  return api('/timesheets/import', { method: 'POST', body });
 }
 
 /**
@@ -19892,30 +19876,8 @@ function addExportsAndImport(spec) {
     form.append('dryRun', dryRun ? 'true' : 'false');
     if (skip) form.append('skip', skip);
 
-    // No Content-Type of our own: only the browser knows the multipart boundary
-    // it generated.
-    const res = await reach(`${API}${spec.path}/import`
-      + `?lang=${encodeURIComponent(activeLanguage())}`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'X-CSRF-Token': readCookie('timepulse_csrf') },
-      body: form,
-    });
-
-    noticePermissionChange(res.headers.get('X-Permissions-Revision'));
-
-    let payload = null;
-    try {
-      payload = await res.json();
-    } catch {
-      // Falls through to the status below.
-    }
-
-    if (!res.ok) {
-      throw refusalFrom(res, payload);
-    }
-
-    return payload?.data ?? null;
+    return api(`${spec.path}/import?lang=${encodeURIComponent(activeLanguage())}`,
+      { method: 'POST', body: form });
   };
 
   const preview = (result) => {
