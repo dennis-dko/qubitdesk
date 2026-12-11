@@ -266,3 +266,72 @@ func TestABookingTheClocksCannotPlaceIsAskedAboutRatherThanBookedTwice(t *testin
 		t.Errorf("the booking waits with %q, want the installation's word that the same entry is already booked", reason)
 	}
 }
+
+// The outbox's own sending loses an answer the same way: a booking it sent that
+// arrived without a word back is still on its way, asked about in the next round
+// and found, not sent again or held up as a twin.
+func TestABookingTheOutboxSentWithoutAnAnswerIsFoundInTheNextRound(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	executor := func() context.Context {
+		return cdp.WithExecutor(p.ctx, chromedp.FromContext(p.ctx).Target)
+	}
+
+	var bookings atomic.Int32
+
+	chromedp.ListenTarget(p.ctx, func(event any) {
+		e, ok := event.(*fetch.EventRequestPaused)
+		if !ok {
+			return
+		}
+
+		go func() {
+			if e.Request.Method == http.MethodPost && bookings.Add(1) == 1 {
+				_ = fetch.FailRequest(e.RequestID, network.ErrorReasonConnectionClosed).Do(executor())
+
+				return
+			}
+
+			_ = fetch.ContinueRequest(e.RequestID).Do(executor())
+		}()
+	})
+
+	var first int
+
+	p.awaitJSON(`(async () => {
+		keepForLater({ date: todayISO(), durationHours: 0.75, description: 'sent unanswered' });
+		return readOutbox().length;
+	})()`, &first)
+
+	if first != 1 {
+		t.Fatalf("%d booking(s) wait before the round, want the one kept", first)
+	}
+
+	p.run("lose the answer to the outbox's booking", fetch.Enable().WithPatterns([]*fetch.RequestPattern{
+		{URLPattern: "*/api/v1/timesheets", RequestStage: fetch.RequestStageResponse},
+	}))
+
+	p.awaitJSON(`(async () => { await sendOutbox(); return readOutbox().length; })()`, &first)
+
+	if n := p.app.Rows(t, "timesheets", "description = ?", "sent unanswered"); n != 1 || first != 1 {
+		t.Fatalf("after the round that lost its answer the booking is on the server %d times and %d wait, "+
+			"want once and one: the case did not lose an answer to a booking that arrived", n, first)
+	}
+
+	p.run("stop losing answers", fetch.Disable())
+
+	var left int
+
+	p.awaitJSON(`(async () => { await sendOutbox(); return readOutbox().length; })()`, &left)
+
+	if n := p.app.Rows(t, "timesheets", "description = ?", "sent unanswered"); n != 1 {
+		t.Errorf("after the next round the booking is on the server %d times, want once", n)
+	}
+
+	if left != 0 {
+		t.Errorf("%d booking(s) still wait after the next round, want the one that had arrived gone", left)
+	}
+}

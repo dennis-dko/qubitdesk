@@ -6118,11 +6118,9 @@ async function sendOutbox() {
         changeKept(item.id, null);
         sent += 1;
       } catch (err) {
-        if (err.unreachable) {
-          changeKept(item.id, { sending: false });
-
-          break;
-        }
+        // Still on its way: no answer is not a booking that never arrived, so
+        // the next round asks before it sends.
+        if (err.unreachable) break;
 
         changeKept(item.id, { sending: false, refused: err.message });
       }
