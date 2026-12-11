@@ -17514,15 +17514,23 @@ function passwordToggleIcon() {
  *
  * The key is kept on the element as well as applied, so switching language
  * re-labels it through applyLanguage instead of leaving the last language's
- * word on a button nobody looks at twice.
+ * word on a button nobody looks at twice - for the tooltip as well as the
+ * label, and with the English of this state beside each: applyLanguage
+ * otherwise copies its English from whatever the button says the first time it
+ * is translated, which is the other state's word once it has been pressed, and
+ * German on a page that was German when the button was made.
  */
 function labelPasswordToggle(button, revealed) {
   const key = revealed ? 'password.hide' : 'password.reveal';
+  const english = revealed ? 'Hide the password' : 'Show the password';
   const label = revealed
     ? t('password.hide', 'Hide the password')
     : t('password.reveal', 'Show the password');
 
   button.dataset.i18nAria = key;
+  button.dataset.i18nAriaSource = english;
+  button.dataset.i18nTitle = key;
+  button.dataset.i18nTitleSource = english;
   button.setAttribute('aria-label', label);
   button.title = label;
   button.setAttribute('aria-pressed', String(revealed));
