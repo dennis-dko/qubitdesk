@@ -204,7 +204,7 @@ func (s *TimesheetApplicationService) stillOpen(ctx context.Context, userID uint
 			return false, err
 		default:
 			known[projectID] = domainservice.RequireVisible(project, userID) == nil &&
-				project.Status == model.ProjectStatusActive
+				project.AcceptsBookings()
 		}
 
 		return known[projectID], nil

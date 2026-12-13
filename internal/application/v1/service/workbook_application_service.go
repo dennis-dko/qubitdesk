@@ -344,9 +344,8 @@ func (s *WorkbookService) planRow(
 			return refuse("noSuchProject", "there is no project called %q", name)
 		}
 
-		// The same condition the booking path applies: a finished project would
-		// have its final figures moved by a late entry.
-		if project.Status != model.ProjectStatusActive {
+		// The booking path's rule, as a row's problem rather than a refusal.
+		if !project.AcceptsBookings() {
 			return refuse("projectNotActive",
 				"project %q is %s and no longer accepts time entries",
 				project.Name, project.Status)

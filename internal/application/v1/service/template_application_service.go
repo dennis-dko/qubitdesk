@@ -95,10 +95,8 @@ func (s *TemplateService) Keep(ctx context.Context, template model.EntryTemplate
 			return nil, false, err
 		}
 
-		if project.Status != model.ProjectStatusActive {
-			return nil, false, apperror.Conflictf("project %q is %s and no longer accepts time entries",
-				project.Name, project.Status).
-				WithCode("projectClosedForBooking", project.Name, project.Status)
+		if err := domainservice.RequireBookable(project); err != nil {
+			return nil, false, err
 		}
 	}
 

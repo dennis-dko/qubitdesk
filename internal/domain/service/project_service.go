@@ -28,3 +28,16 @@ func RequireArchivable(project *model.Project) error {
 
 	return nil
 }
+
+// RequireBookable refuses hours on a project that does not accept them, naming
+// the project and the status it is in: the one refusal a booking, a correction,
+// a move, a clock started and a template kept all give.
+func RequireBookable(project *model.Project) error {
+	if !project.AcceptsBookings() {
+		return apperror.Conflictf("project %q is %s and no longer accepts time entries",
+			project.Name, project.Status).
+			WithCode("projectClosedForBooking", project.Name, project.Status)
+	}
+
+	return nil
+}

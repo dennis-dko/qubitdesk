@@ -475,14 +475,7 @@ func (s *TimesheetApplicationService) requireUserAndProject(ctx context.Context,
 		return apperror.NotFound("project", strconv.FormatUint(uint64(projectID), 10))
 	}
 
-	// Booking onto a finished project would corrupt its final figures.
-	if project.Status != model.ProjectStatusActive {
-		return apperror.Conflictf("project %q is %s and no longer accepts time entries",
-			project.Name, project.Status).
-			WithCode("projectClosedForBooking", project.Name, project.Status)
-	}
-
-	return nil
+	return domainservice.RequireBookable(project)
 }
 
 // sameProject reports whether two optional project assignments are the same one,
