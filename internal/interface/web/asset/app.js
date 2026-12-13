@@ -24465,9 +24465,17 @@ function wireForms() {
     fillTable($('#table-overtime tbody'), rows, 4,
       t('ot.nothingCounts', 'Nothing in this period counts towards the balance.'));
 
+    // The day from which every working day counts is set under the account's own
+    // My account and nowhere else, so under a balance looked after the rule says
+    // whose day it is: sent to their own account, a manager would change their
+    // own balance and leave this one as it was.
+    const someoneElses = me.user && balance.userId !== me.user.id;
     $('#overtime-rule').textContent = balance.everyDayCountsFrom
       ? fillIn(t('ot.ruleEveryDay', 'Every working day counts from {0}.'), [fmtDate(balance.everyDayCountsFrom)])
-      : t('ot.ruleBooked', 'Only the days you booked on count. Choose a day under "My account" to count every working day.');
+      : someoneElses
+        ? fillIn(t('ot.ruleBookedOf', 'Only the days booked on count. {0} can choose a day under "My account" '
+          + 'to count every working day.'), [balance.userName])
+        : t('ot.ruleBooked', 'Only the days you booked on count. Choose a day under "My account" to count every working day.');
 
     const total = balance.totalBalance;
     const pill = $('#overtime-total');
