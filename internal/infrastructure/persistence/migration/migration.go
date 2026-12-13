@@ -28,7 +28,7 @@ func Versions() []int64 {
 // migration.Datasource exposes only query methods, not the dialect, and the
 // DDL for auto-increment keys and timestamps genuinely differs per engine.
 func All(dialect string) map[int64]migration.Migrate {
-	return map[int64]migration.Migrate{
+	return everyStepRecorded(map[int64]migration.Migrate{
 		20260730120000: {UP: func(d migration.Datasource) error {
 			return execAll(d, createUsers(dialect), createProjects(dialect), createTimesheets(dialect))
 		}},
@@ -224,7 +224,38 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261206050000: {UP: func(d migration.Datasource) error {
 			return rememberWhichPartOfAPictureIsShown(d)
 		}},
+	})
+}
+
+// everyStepRecorded has every step ask the database a question before it runs,
+// so that GoFr writes the step down whatever it does.
+//
+// GoFr records a migration only in the datasources it touched, and a step that
+// is nothing on one dialect touches none: widenTOTPSecret has no width to widen
+// on SQLite, so it ran, committed and was never written down, and every later
+// start reported it at ERROR as a migration below the last applied one that
+// will never run. Had it been the newest step, the database card would also
+// have read the installation as older than it is, and a backup would have
+// named the version before it. Asking is what GoFr counts as touching, and
+// asked by every step, the next step that is nothing somewhere needs nobody to
+// know this.
+func everyStepRecorded(steps map[int64]migration.Migrate) map[int64]migration.Migrate {
+	for version, step := range steps {
+		up := step.UP
+
+		step.UP = func(d migration.Datasource) error {
+			var one int
+			if err := d.SQL.QueryRow("SELECT 1").Scan(&one); err != nil {
+				return fmt.Errorf("reaching the database for migration %d: %w", version, err)
+			}
+
+			return up(d)
+		}
+
+		steps[version] = step
 	}
+
+	return steps
 }
 
 // keepThePictureAPartIsCutFrom keeps, beside the copy of a picture the bar draws,

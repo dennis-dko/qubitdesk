@@ -83,9 +83,10 @@ type SettingsHandler struct {
 	// saving lets one save of a card through at a time, from the card as it stands
 	// to the write, so two saves sent with the version it was read with cannot
 	// both pass the check before either has written. A card's version is the
-	// common.Version of its values as its GET answers them - what the form was
-	// filled from - so a secret the GET never shows is in it only as whether
-	// there is one.
+	// common.Version of the values the card changes, as its GET answers them -
+	// what the form was filled from. What the GET shows beside them, from the
+	// environment or the running process, is left out because no save changes
+	// it, and a secret the GET never shows is in it only as whether there is one.
 	saving sync.Mutex
 }
 

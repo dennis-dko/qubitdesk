@@ -227,6 +227,8 @@
     .note { border-left: 3px solid var(--border); font-size: 13px; margin: 14px 0 0; padding: 2px 0 2px 12px; }
     .note.bad { border-color: var(--danger); color: var(--danger); }
     .note.good { border-color: var(--ok); color: var(--ok); }
+    /* Its fields take their places in the grid around it, as if it were not there. */
+    #server-fields { display: contents; }
     [hidden] { display: none !important; }
     code { background: var(--bg); border-radius: 4px; font-size: 12px; padding: 1px 5px; }
     /* Big enough to press with a finger, as the application's own controls are.
@@ -331,7 +333,7 @@
         <input type="text" id="name" autocomplete="off" spellcheck="false">
       </label>
 
-      <div id="server-fields" hidden style="display:contents">
+      <div id="server-fields" hidden>
         <label data-i18n="db.host">Host<input type="text" id="host" autocomplete="off" spellcheck="false"></label>
         <label data-i18n="db.port">Port<input type="text" id="port" inputmode="numeric" autocomplete="off"></label>
         <label data-i18n="db.user">User<input type="text" id="user" autocomplete="off" spellcheck="false"></label>
@@ -649,6 +651,14 @@
     return $('dialect').value !== 'sqlite';
   }
 
+  /** The port a database type is reached on when none is given. */
+  function defaultPortOf(dialect) {
+    return { postgres: '5432', mysql: '3306' }[dialect] ?? '';
+  }
+
+  // The server type the fields were last shown for, whose port may be in the box.
+  let serverShown = '';
+
   function syncFields() {
     const server = isServer();
 
@@ -657,8 +667,10 @@
     $('ssl-label').hidden = $('dialect').value !== 'postgres';
 
     if (server && !$('port').value) {
-      $('port').value = $('dialect').value === 'postgres' ? '5432' : '3306';
+      $('port').value = defaultPortOf($('dialect').value);
     }
+
+    if (server) serverShown = $('dialect').value;
   }
 
   function datasource() {
@@ -868,7 +880,13 @@
     field.append(toggle);
   }
 
-  $('dialect').addEventListener('change', syncFields);
+  // A port left at the default of the server type chosen before is that type's:
+  // it gives way to this one's, where a port somebody typed is kept.
+  $('dialect').addEventListener('change', () => {
+    if ($('port').value === defaultPortOf(serverShown)) $('port').value = '';
+
+    syncFields();
+  });
 
   // Whether somebody has started answering. From then on the form is theirs:
   // what the environment supplied arrives only once the token is in, which can

@@ -1,14 +1,12 @@
 package rest
 
 import (
-	"strings"
 	"time"
 
 	"gofr.dev/pkg/gofr"
 
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
-	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )
 
 // AbsenceHandler lets somebody record the days they are away, and why.
@@ -98,9 +96,9 @@ func (h *AbsenceHandler) Delete(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	day, err := time.Parse(time.DateOnly, strings.TrimSpace(c.PathParam("day")))
+	day, err := pathDate(c, "day")
 	if err != nil {
-		return nil, toHTTPError(apperror.InvalidFields("day"))
+		return nil, toHTTPError(err)
 	}
 
 	if err := h.absences.Remove(c, principal.User.ID, day); err != nil {

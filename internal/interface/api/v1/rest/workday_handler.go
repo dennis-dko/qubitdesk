@@ -170,9 +170,9 @@ func (h *WorkDayHandler) Record(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	day, err := time.Parse(time.DateOnly, strings.TrimSpace(c.PathParam("date")))
+	day, err := pathDate(c, "date")
 	if err != nil {
-		return nil, toHTTPError(apperror.InvalidFields("date"))
+		return nil, toHTTPError(err)
 	}
 
 	var req WorkDayRequest
@@ -206,9 +206,9 @@ func (h *WorkDayHandler) Remove(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	day, err := time.Parse(time.DateOnly, strings.TrimSpace(c.PathParam("date")))
+	day, err := pathDate(c, "date")
 	if err != nil {
-		return nil, toHTTPError(apperror.InvalidFields("date"))
+		return nil, toHTTPError(err)
 	}
 
 	if err := h.work.Remove(c, principal.User.ID, day); err != nil {

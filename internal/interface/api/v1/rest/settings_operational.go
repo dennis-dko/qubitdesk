@@ -23,7 +23,6 @@ type OperationalResponse struct {
 	Defaults OperationalLimits `json:"defaults"`
 
 	// Version is what the card sends back with a save; see SettingsHandler.saving.
-	// Of what is configured alone, which is all the card changes.
 	Version string `json:"version"`
 }
 

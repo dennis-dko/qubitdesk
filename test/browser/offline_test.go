@@ -4,9 +4,13 @@ package browser
 
 import (
 	"context"
+	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/fetch"
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
@@ -161,5 +165,173 @@ func TestABookingAPageDidNotLiveToClearIsNotSentTwice(t *testing.T) {
 
 	if n := p.app.Rows(t, "timesheets", "description = ?", "half sent"); n != 1 {
 		t.Errorf("the booking is on the server %d times, want once", n)
+	}
+}
+
+// A booking the installation wrote and whose answer never came back - the
+// connection lost between the two, as a telephone loses it changing networks -
+// is kept on the device like one that never arrived, because the page cannot
+// tell the two apart. Sent again once it can, it is asked about first, and the
+// installation holds it once.
+func TestABookingWhoseAnswerWasLostIsNotBookedTwice(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	executor := func() context.Context {
+		return cdp.WithExecutor(p.ctx, chromedp.FromContext(p.ctx).Target)
+	}
+
+	var bookings atomic.Int32
+
+	chromedp.ListenTarget(p.ctx, func(event any) {
+		e, ok := event.(*fetch.EventRequestPaused)
+		if !ok {
+			return
+		}
+
+		// Off the listener, which answering from inside would block.
+		go func() {
+			if e.Request.Method == http.MethodPost && bookings.Add(1) == 1 {
+				_ = fetch.FailRequest(e.RequestID, network.ErrorReasonConnectionClosed).Do(executor())
+
+				return
+			}
+
+			_ = fetch.ContinueRequest(e.RequestID).Do(executor())
+		}()
+	})
+
+	p.run("lose the answer to the first booking", fetch.Enable().WithPatterns([]*fetch.RequestPattern{
+		{URLPattern: "*/api/v1/timesheets", RequestStage: fetch.RequestStageResponse},
+	}))
+
+	p.run("open the entries", p.click(`.tab[data-view="timesheets"]`),
+		chromedp.WaitVisible("#form-timesheet", chromedp.ByID))
+
+	p.run("book",
+		chromedp.SetValue(`#form-timesheet input[name="durationHours"]`, "1.75", chromedp.ByQuery),
+		chromedp.SetValue(`#form-timesheet input[name="description"]`, "answer lost", chromedp.ByQuery),
+		p.click("#timesheet-submit"))
+	p.waitForText("#outbox-text", "waiting on this device: 1")
+
+	if n := p.app.Rows(t, "timesheets", "description = ?", "answer lost"); n != 1 {
+		t.Fatalf("the booking whose answer was lost is on the server %d times, want once: the "+
+			"case did not lose an answer to a booking that arrived", n)
+	}
+
+	p.run("stop losing answers", fetch.Disable())
+
+	var left int
+
+	p.awaitJSON(`(async () => { await sendOutbox(); return readOutbox().length; })()`, &left)
+
+	if n := p.app.Rows(t, "timesheets", "description = ?", "answer lost"); n != 1 {
+		t.Errorf("once what waited was sent, the booking is on the server %d times, want once", n)
+	}
+
+	if left != 0 {
+		t.Errorf("%d booking(s) still wait, want the one that had arrived gone", left)
+	}
+}
+
+// A booking whose arrival the clocks cannot tell - the device's an hour ahead of
+// the installation's, so the entry on the server reads as made before it was
+// kept - is asked about rather than booked again: the outbox asks whether the
+// day holds the same entry, as the form does, and the booking waits with that
+// reason to be decided.
+func TestABookingTheClocksCannotPlaceIsAskedAboutRatherThanBookedTwice(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	var reason string
+
+	p.awaitJSON(`(async () => {
+		const body = { date: todayISO(), durationHours: 2.5, description: 'clock ahead' };
+		const keptAt = new Date(Date.now() + 3600000).toISOString();
+		await api('/timesheets', { method: 'POST', body: JSON.stringify(body) });
+		localStorage.setItem(outboxKey(), JSON.stringify([{ id: 'a', body, keptAt, sending: true }]));
+		await sendOutbox();
+		return readOutbox()[0]?.refused ?? '';
+	})()`, &reason)
+
+	if n := p.app.Rows(t, "timesheets", "description = ?", "clock ahead"); n != 1 {
+		t.Errorf("the booking is on the server %d times, want once", n)
+	}
+
+	if !strings.Contains(reason, "already booked") {
+		t.Errorf("the booking waits with %q, want the installation's word that the same entry is already booked", reason)
+	}
+}
+
+// The outbox's own sending loses an answer the same way: a booking it sent that
+// arrived without a word back is still on its way, asked about in the next round
+// and found, not sent again or held up as a twin.
+func TestABookingTheOutboxSentWithoutAnAnswerIsFoundInTheNextRound(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	executor := func() context.Context {
+		return cdp.WithExecutor(p.ctx, chromedp.FromContext(p.ctx).Target)
+	}
+
+	var bookings atomic.Int32
+
+	chromedp.ListenTarget(p.ctx, func(event any) {
+		e, ok := event.(*fetch.EventRequestPaused)
+		if !ok {
+			return
+		}
+
+		go func() {
+			if e.Request.Method == http.MethodPost && bookings.Add(1) == 1 {
+				_ = fetch.FailRequest(e.RequestID, network.ErrorReasonConnectionClosed).Do(executor())
+
+				return
+			}
+
+			_ = fetch.ContinueRequest(e.RequestID).Do(executor())
+		}()
+	})
+
+	var first int
+
+	p.awaitJSON(`(async () => {
+		keepForLater({ date: todayISO(), durationHours: 0.75, description: 'sent unanswered' });
+		return readOutbox().length;
+	})()`, &first)
+
+	if first != 1 {
+		t.Fatalf("%d booking(s) wait before the round, want the one kept", first)
+	}
+
+	p.run("lose the answer to the outbox's booking", fetch.Enable().WithPatterns([]*fetch.RequestPattern{
+		{URLPattern: "*/api/v1/timesheets", RequestStage: fetch.RequestStageResponse},
+	}))
+
+	p.awaitJSON(`(async () => { await sendOutbox(); return readOutbox().length; })()`, &first)
+
+	if n := p.app.Rows(t, "timesheets", "description = ?", "sent unanswered"); n != 1 || first != 1 {
+		t.Fatalf("after the round that lost its answer the booking is on the server %d times and %d wait, "+
+			"want once and one: the case did not lose an answer to a booking that arrived", n, first)
+	}
+
+	p.run("stop losing answers", fetch.Disable())
+
+	var left int
+
+	p.awaitJSON(`(async () => { await sendOutbox(); return readOutbox().length; })()`, &left)
+
+	if n := p.app.Rows(t, "timesheets", "description = ?", "sent unanswered"); n != 1 {
+		t.Errorf("after the next round the booking is on the server %d times, want once", n)
+	}
+
+	if left != 0 {
+		t.Errorf("%d booking(s) still wait after the next round, want the one that had arrived gone", left)
 	}
 }

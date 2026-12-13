@@ -43,7 +43,7 @@ func TestOneKeySaysOneThing(t *testing.T) {
 		note(m[1], m[2])
 	}
 
-	code := withoutLineComments(asset(t, "/app.js"))
+	code := withoutScriptComments(asset(t, "/app.js"))
 
 	for _, pattern := range []string{
 		`\bt\(\s*'([^']+)'\s*,\s*'((?:[^'\\]|\\.)*)'`,

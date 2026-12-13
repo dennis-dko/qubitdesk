@@ -27,7 +27,7 @@ var literalPlaceholders = map[string]string{
 // reader "Log levels" in English. A placeholder may show a value the field
 // takes literally instead, and those are named with the reason.
 func TestEveryWordForAScreenReaderIsTranslated(t *testing.T) {
-	markup := withoutComments(asset(t, "/"))
+	markup := withoutMarkupComments(asset(t, "/"))
 
 	tags := regexp.MustCompile(`<[a-z][a-z0-9-]*(\s[^>]*)>`).FindAllStringSubmatch(markup, -1)
 	if len(tags) < 100 {
@@ -69,7 +69,7 @@ func TestEveryWordForAScreenReaderIsTranslated(t *testing.T) {
 // The log viewer gave each line a title of "trace " and the trace's id, English
 // on a German screen, beside lines whose every other word was looked up.
 func TestNoScriptWritesWordsPastTheDictionary(t *testing.T) {
-	js := withoutLineComments(asset(t, "/app.js"))
+	js := withoutScriptComments(asset(t, "/app.js"))
 
 	written := regexp.MustCompile(
 		`\.(?:title|textContent|innerText|placeholder)\s*=\s*['` + "`" + `]([A-Za-z]{3,}[^'` + "`" + `]*)` +

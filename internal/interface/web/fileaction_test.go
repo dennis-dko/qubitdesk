@@ -30,7 +30,7 @@ var (
 // under its description - so whoever had found one had learnt nothing about
 // where the next one was.
 func TestEveryExportAndImportStandsInItsCardsLastRow(t *testing.T) {
-	markup := withoutComments(asset(t, "/"))
+	markup := withoutMarkupComments(asset(t, "/"))
 
 	type open struct {
 		name    string

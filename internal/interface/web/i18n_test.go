@@ -440,23 +440,6 @@ func readSource(t *testing.T, path string) string {
 	return string(raw)
 }
 
-// withoutLineComments drops // comments so a name discussed in prose is not read
-// as a name the code uses.
-func withoutLineComments(js string) string {
-	var out strings.Builder
-
-	for line := range strings.SplitSeq(js, "\n") {
-		if at := strings.Index(line, "//"); at >= 0 {
-			line = line[:at]
-		}
-
-		out.WriteString(line)
-		out.WriteString("\n")
-	}
-
-	return out.String()
-}
-
 // Words come from the language; conventions come from the locale.
 //
 // Two questions that look like one. Which dictionary to read is answered by a
@@ -470,7 +453,7 @@ func withoutLineComments(js string) string {
 // they get mixed up again. This pins each Intl constructor to the locale and the
 // dictionary lookup to the language.
 func TestFormattingFollowsTheLocaleAndWordsFollowTheLanguage(t *testing.T) {
-	js := withoutLineComments(asset(t, "/app.js"))
+	js := withoutScriptComments(asset(t, "/app.js"))
 
 	// Every Intl constructor and every toLocale* call decides how something is
 	// written, so every one of them takes the locale.
@@ -555,7 +538,7 @@ func TestOneWordForAnHour(t *testing.T) {
 	// exactly this - "max./Tag 10.5 h" beside every other "Std." on the screen.
 	inCode := regexp.MustCompile("\\$\\{[^{}`]*\\}\\s+h\\b")
 
-	for n, line := range strings.Split(withoutLineComments(asset(t, "/app.js")), "\n") {
+	for n, line := range strings.Split(withoutScriptComments(asset(t, "/app.js")), "\n") {
 		if inCode.MatchString(line) {
 			t.Errorf("app.js:%d writes the hour unit as a bare \"h\" after a figure; "+
 				"fmtHours says it the way unit.hours does: %s", n+1, strings.TrimSpace(line))

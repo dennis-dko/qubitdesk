@@ -76,7 +76,7 @@ func TestTheChartsReadFieldsTheStatisticsEndpointSends(t *testing.T) {
 	// the fixed code names the wrong fields on purpose, and project.projectId is
 	// a real field that starts with one of them - both would otherwise read as
 	// the bug they describe.
-	code := withoutLineComments(js)
+	code := withoutScriptComments(js)
 
 	for _, wrong := range []string{"day.booked", "project.project", "day.total", "project.total"} {
 		if regexp.MustCompile(regexp.QuoteMeta(wrong) + `\b`).MatchString(code) {

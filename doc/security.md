@@ -70,7 +70,11 @@ Implemented, and verified against a running instance:
   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: no-referrer`, `Permissions-Policy`, and the two
   `Cross-Origin-*` isolation headers. API responses carry `Cache-Control:
-  no-store`, because they contain personal data.
+  no-store`, because they contain personal data. The installer, which answers
+  on the same port until there is a database, sends a policy of its own with
+  the same frame refusal, `nosniff` and `no-referrer`: its page is one
+  self-contained file, so its inline script and style are allowed by their
+  hashes, and nothing else runs.
 - **HSTS** is sent only over connections that already are HTTPS. Sending it
   over plain HTTP could lock a host out of working at all.
 - **Rate limiting** on sign-in attempts - a password or a ticket, and the start

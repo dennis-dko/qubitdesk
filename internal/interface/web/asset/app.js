@@ -278,8 +278,9 @@ function refusalFrom(res, body) {
  * dropped - throws the browser's own exception, worded in its language and its
  * own way: "Failed to fetch" in one, "NetworkError when attempting to fetch
  * resource." in another. The sentence is ours; the browser's words go where a
- * refusal's original words go, under it. Every request goes through here, api()
- * and the three that cannot use it, so none of them can forget.
+ * refusal's original words go, under it. Every request goes through here - api(),
+ * and the four that want something api() does not give, which reach_test.go
+ * names - so none of them can forget.
  *
  * An aborted request goes back as it came: whoever aborted it asked for it, and
  * api() tells its own timeout from a caller's.
@@ -355,7 +356,12 @@ function writeKey(url, options) {
  */
 async function api(path, options = {}) {
   const method = (options.method ?? 'GET').toUpperCase();
-  const headers = { 'Content-Type': 'application/json', ...(options.headers ?? {}) };
+
+  // A file goes as multipart, whose Content-Type only the browser can write:
+  // only it knows the boundary it generated.
+  const headers = options.body instanceof FormData
+    ? { ...(options.headers ?? {}) }
+    : { 'Content-Type': 'application/json', ...(options.headers ?? {}) };
 
   if (!SAFE_METHODS.has(method)) {
     headers['X-CSRF-Token'] = readCookie('timepulse_csrf');
@@ -463,6 +469,7 @@ const FIELD_NAMES = {
   area: 'Made to',
   banner: 'Banner text',
   baseDn: 'Base DN',
+  before: 'Older than',
   code: 'Code',
   companyName: 'Company',
   companyUrl: 'Company website',
@@ -505,6 +512,7 @@ const FIELD_NAMES = {
   maxDailyHours: 'Max h/day',
   name: 'Name',
   order: 'Direction',
+  ownerId: 'Whose time',
   port: 'Port',
   projectId: 'Project',
   q: 'Search',
@@ -3144,6 +3152,8 @@ function drawPager(table, pager, matched) {
     button.title = label;
     button.disabled = off;
   }
+
+  fitThePager(pager.nav);
 }
 
 /**
@@ -3228,6 +3238,8 @@ function ensurePagerControls(table, pager) {
         step('next', '›'), step('last', '»')));
 
     anchor.after(pager.nav);
+    pagerUnder.set(anchor, pager.nav);
+    pagerFitWatch().observe(anchor);
 
     // The fading edge follows the box: scrolled, shown on a tab that hid it, or
     // narrowed with the window. Once per box, which outlives the controls a
@@ -3258,6 +3270,51 @@ function scrollEdgeWatch() {
   });
 
   return scrollEdges;
+}
+
+/**
+ * Puts a pager's page on a line of its own above the steps between pages where
+ * the steps and the page do not fit on one line, and leaves them one row where
+ * they do.
+ *
+ * The row stands at the pager's right, so a row wider than the pager ran out
+ * past its left edge, where nothing scrolls: on a telephone 320 pixels wide the
+ * first step stood half off the screen. Measured rather than given a width, as
+ * the bar is - the room the row needs depends on the language, the face and how
+ * many pages there are to count - and always measured on one line, so the
+ * answer cannot feed itself.
+ */
+function fitThePager(nav) {
+  const row = nav.querySelector('.pager-buttons');
+  if (!row) return;
+
+  row.classList.remove('stacked');
+
+  if (!row.hidden && row.getBoundingClientRect().width > nav.clientWidth + 0.5) row.classList.add('stacked');
+}
+
+/** The pager under each box, for the observer that fits it. */
+const pagerUnder = new WeakMap();
+
+let pagerFits = null;
+
+/**
+ * The one observer that fits a pager again when the box above it changes size:
+ * the window narrowed, or the tab it stands on shown. The box rather than the
+ * pager, because fitting changes the pager's height: an observer of the pager
+ * that fitted it in its own turn would set off the browser's "loop completed
+ * with undelivered notifications" error, and one that waited for the next frame
+ * left the row off the screen for that frame - measured, both.
+ */
+function pagerFitWatch() {
+  pagerFits ??= new ResizeObserver((changed) => {
+    for (const { target } of changed) {
+      const nav = pagerUnder.get(target);
+      if (nav) fitThePager(nav);
+    }
+  });
+
+  return pagerFits;
 }
 
 /**
@@ -3406,10 +3463,14 @@ function prepareBulkDelete(tbody, rows) {
   }
 
   if (!column && head) {
+    // Made once and kept by every later fill, so the key goes with it: the label
+    // is translated with the page rather than staying in the first fill's words.
     head.prepend(el('th', { class: 'pick' }, el('label', { class: 'pick-hit' }, el('input', {
       type: 'checkbox',
       class: 'pick-all',
       'aria-label': t('bulk.pickAll', 'Select all'),
+      'data-i18n-aria': 'bulk.pickAll',
+      'data-i18n-aria-source': 'Select all',
       onchange: (event) => {
         for (const box of table.querySelectorAll('tbody .row-pick')) {
           box.checked = event.target.checked;
@@ -6017,12 +6078,18 @@ function writeOutbox(items) {
  * now, and done blind from a device that has not heard from it for an hour it
  * could undo what was done elsewhere in the meantime; a booking adds an entry and
  * replaces nothing, so it is the one write that can wait.
+ *
+ * sentAt is when a page sent it before it was kept. A request that failed for
+ * want of an answer may have been written all the same - the connection lost
+ * between the two, as a telephone loses it changing networks - so it is kept as
+ * on its way, and sendOutbox asks whether it arrived before sending it again.
  */
-function keepForLater(body) {
+function keepForLater(body, sentAt) {
   const kept = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     body,
-    keptAt: new Date().toISOString(),
+    keptAt: sentAt ?? new Date().toISOString(),
+    ...(sentAt ? { sending: true } : {}),
   };
 
   writeOutbox([...readOutbox(), kept]);
@@ -6048,10 +6115,14 @@ async function alreadyBooked(kept) {
   const day = kept.body.date;
   const answer = await api(`/timesheets?${new URLSearchParams({ from: day, to: day, limit: '500' })}`);
 
+  // To the second, which is how the installation keeps the moment an entry was
+  // made: one written in the second it was sent read as made before it.
+  const since = Math.floor(Date.parse(kept.keptAt) / 1000) * 1000;
+
   return (answer?.items ?? []).some((entry) => entry.durationHours === Number(kept.body.durationHours)
     && (entry.projectId ?? 0) === Number(kept.body.projectId || 0)
     && (entry.description ?? '') === (kept.body.description ?? '')
-    && Date.parse(entry.createdAt) >= Date.parse(kept.keptAt));
+    && Date.parse(entry.createdAt) >= since);
 }
 
 /** The name the outbox is sent under, one page at a time across every tab. */
@@ -6092,16 +6163,17 @@ async function sendOutbox() {
 
         changeKept(item.id, { sending: true });
 
-        await api('/timesheets', { method: 'POST', body: JSON.stringify(item.body) });
+        // Asking whether its day holds the same entry already, as the form does: a
+        // twin alreadyBooked could not tell from this one - the device's clock
+        // and the installation's apart - waits with that reason, to be decided.
+        await api('/timesheets', { method: 'POST', body: JSON.stringify({ ...item.body, checkDuplicate: true }) });
 
         changeKept(item.id, null);
         sent += 1;
       } catch (err) {
-        if (err.unreachable) {
-          changeKept(item.id, { sending: false });
-
-          break;
-        }
+        // Still on its way: no answer is not a booking that never arrived, so
+        // the next round asks before it sends.
+        if (err.unreachable) break;
 
         changeKept(item.id, { sending: false, refused: err.message });
       }
@@ -7126,6 +7198,59 @@ const formPopups = new Map();
 /** The window drawn over every other, the one last put on the page. */
 function topmostOverlay() {
   return [...document.querySelectorAll('.overlay')].filter((overlay) => !overlay.hidden).at(-1) ?? null;
+}
+
+/**
+ * Keeps Tab inside the window on top, both ways round.
+ *
+ * Every window says it is modal - aria-modal on its card - and a screen reader
+ * keeps to it, but the keyboard did not: Tab from a window's last control
+ * walked on into the page under the dimming, to controls nobody could see, and
+ * Enter pressed whatever it had found there. One listener for every window,
+ * because which window is on top is already one question. A window the tour
+ * has sealed is left alone: inert, it has nowhere to stop, and the keys belong
+ * to the tour's bubble then.
+ */
+function keepTabInTheWindowOnTop() {
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+
+    const top = topmostOverlay();
+    if (!top || top.closest('[inert]') || top.getClientRects().length === 0) return;
+
+    const stops = tabStopsIn(top);
+    const at = document.activeElement;
+    const first = stops[0];
+    const last = stops.at(-1);
+
+    if (!first) {
+      e.preventDefault();
+    } else if (!top.contains(at) || at === (e.shiftKey ? first : last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  });
+}
+
+/**
+ * The controls Tab stops at inside an element, in order.
+ *
+ * A group of radio buttons is one stop - the one ticked, or the first while
+ * none is - because that is where the browser's Tab goes; counting the others
+ * would put the last stop on a button Tab never reaches, and the walk out of
+ * the window would happen from the one before it.
+ */
+function tabStopsIn(root) {
+  return [...root.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+    .filter((stop) => !stop.disabled && stop.tabIndex >= 0 && !stop.closest('[inert]')
+      && stop.getClientRects().length > 0)
+    .filter((stop) => {
+      if (stop.type !== 'radio' || !stop.name) return true;
+
+      const group = [...root.querySelectorAll(`input[type="radio"][name="${CSS.escape(stop.name)}"]`)];
+
+      return stop.checked || (!group.some((radio) => radio.checked) && group[0] === stop);
+    });
 }
 
 /**
@@ -11291,6 +11416,9 @@ function syncDatasourceFields() {
   if (server && !form.elements.port.value) {
     form.elements.port.value = defaultPortOf(form.elements.dialect.value);
   }
+
+  // The server type the fields were last shown for, whose port may be in the box.
+  if (server) form.dataset.serverShown = form.elements.dialect.value;
 }
 
 async function loadAdmin() {
@@ -12033,6 +12161,15 @@ function wireAdmin() {
     // and dispatches a change so the fields that depend on it are redrawn, and
     // that is the script speaking rather than somebody choosing.
     if (e.isTrusted) e.target.dataset.chosen = 'yes';
+
+    // A port left at the default of the server type chosen before is that type's:
+    // it gives way to this one's, where a port somebody typed is kept. Only for a
+    // person choosing; a restored draft brings back the port it had.
+    const { form } = e.target;
+
+    if (e.isTrusted && form.elements.port.value === defaultPortOf(form.dataset.serverShown)) {
+      form.elements.port.value = '';
+    }
 
     syncDatasourceFields();
   });
@@ -17483,15 +17620,23 @@ function passwordToggleIcon() {
  *
  * The key is kept on the element as well as applied, so switching language
  * re-labels it through applyLanguage instead of leaving the last language's
- * word on a button nobody looks at twice.
+ * word on a button nobody looks at twice - for the tooltip as well as the
+ * label, and with the English of this state beside each: applyLanguage
+ * otherwise copies its English from whatever the button says the first time it
+ * is translated, which is the other state's word once it has been pressed, and
+ * German on a page that was German when the button was made.
  */
 function labelPasswordToggle(button, revealed) {
   const key = revealed ? 'password.hide' : 'password.reveal';
+  const english = revealed ? 'Hide the password' : 'Show the password';
   const label = revealed
     ? t('password.hide', 'Hide the password')
     : t('password.reveal', 'Show the password');
 
   button.dataset.i18nAria = key;
+  button.dataset.i18nAriaSource = english;
+  button.dataset.i18nTitle = key;
+  button.dataset.i18nTitleSource = english;
   button.setAttribute('aria-label', label);
   button.title = label;
   button.setAttribute('aria-pressed', String(revealed));
@@ -18261,13 +18406,6 @@ function timesheetFilterParams() {
   return params;
 }
 
-/** The same filters as a query string for the export, or nothing. */
-function timesheetFilterQuery() {
-  const params = timesheetFilterParams();
-
-  return params.toString() ? `?${params}` : '';
-}
-
 /**
  * Downloads the export.
  *
@@ -18475,29 +18613,7 @@ async function sendWorkbook(dryRun, skip) {
   body.append('dryRun', dryRun ? 'true' : 'false');
   if (skip) body.append('skip', skip);
 
-  // No Content-Type of our own: the browser has to set it, because only it knows
-  // the multipart boundary it generated.
-  const res = await reach(`${API}/timesheets/import`, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'X-CSRF-Token': readCookie('timepulse_csrf') },
-    body,
-  });
-
-  noticePermissionChange(res.headers.get('X-Permissions-Revision'));
-
-  let payload = null;
-  try {
-    payload = await res.json();
-  } catch {
-    // Falls through to the status below.
-  }
-
-  if (!res.ok) {
-    throw refusalFrom(res, payload);
-  }
-
-  return payload?.data ?? null;
+  return api('/timesheets/import', { method: 'POST', body });
 }
 
 /**
@@ -19851,6 +19967,8 @@ function addExportsAndImport(spec) {
     el('div', {
       class: 'overlay-card import-card', role: 'dialog', 'aria-modal': 'true',
       'aria-label': t('import.title', 'What the file would do'),
+      'data-i18n-aria': 'import.title',
+      'data-i18n-aria-source': 'What the file would do',
     },
     el('h2', { 'data-i18n': 'import.title', text: t('import.title', 'What the file would do') }),
     el('p', { class: 'muted import-file' }),
@@ -19899,30 +20017,8 @@ function addExportsAndImport(spec) {
     form.append('dryRun', dryRun ? 'true' : 'false');
     if (skip) form.append('skip', skip);
 
-    // No Content-Type of our own: only the browser knows the multipart boundary
-    // it generated.
-    const res = await reach(`${API}${spec.path}/import`
-      + `?lang=${encodeURIComponent(activeLanguage())}`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'X-CSRF-Token': readCookie('timepulse_csrf') },
-      body: form,
-    });
-
-    noticePermissionChange(res.headers.get('X-Permissions-Revision'));
-
-    let payload = null;
-    try {
-      payload = await res.json();
-    } catch {
-      // Falls through to the status below.
-    }
-
-    if (!res.ok) {
-      throw refusalFrom(res, payload);
-    }
-
-    return payload?.data ?? null;
+    return api(`${spec.path}/import?lang=${encodeURIComponent(activeLanguage())}`,
+      { method: 'POST', body: form });
   };
 
   const preview = (result) => {
@@ -24192,6 +24288,8 @@ function wireForms() {
     let kept = false;
 
     mutate(async () => {
+      const sentAt = new Date().toISOString();
+
       try {
         if (editing) await putOpened(form, `/timesheets/${id}`, body);
         else await bookUnlessATwin(body);
@@ -24200,7 +24298,7 @@ function wireForms() {
 
         // A new booking waits on this device rather than being lost with the
         // connection, and goes once it is back.
-        keepForLater(body);
+        keepForLater(body, sentAt);
         kept = true;
       }
     }, editing ? t('msg.entrySaved', 'Entry saved') : null,
@@ -24623,6 +24721,7 @@ async function init() {
   wireShortcuts();
   wireShortcutsCard();
   wireRowMenus();
+  keepTabInTheWindowOnTop();
   wireKeyCaps();
 
   // Coming back to a tab is the moment somebody would find out anyway, so it is
