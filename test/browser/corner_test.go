@@ -111,9 +111,6 @@ func TestTheRestartCardIsOnlyThereWhenSomethingNeedsIt(t *testing.T) {
 	// Something only the next start reads.
 	p.run("ask for tracing",
 		chromedp.SetValue(`#form-telemetry [name="traceExporter"]`, "otlp", chromedp.ByQuery),
-		chromedp.Evaluate(
-			`document.querySelector('#form-telemetry [name="traceExporter"]')
-				.dispatchEvent(new Event('change', { bubbles: true }))`, nil),
 		chromedp.SetValue(`#form-telemetry [name="tracerUrl"]`, "jaeger:4317", chromedp.ByQuery),
 		p.click(`#form-telemetry button[type="submit"]`))
 
@@ -144,9 +141,6 @@ func TestTheRestartNoticeCarriesItsLinkInsideTheSentence(t *testing.T) {
 
 	p.run("ask for tracing",
 		chromedp.SetValue(`#form-telemetry [name="traceExporter"]`, "otlp", chromedp.ByQuery),
-		chromedp.Evaluate(
-			`document.querySelector('#form-telemetry [name="traceExporter"]')
-				.dispatchEvent(new Event('change', { bubbles: true }))`, nil),
 		chromedp.SetValue(`#form-telemetry [name="tracerUrl"]`, "jaeger:4317", chromedp.ByQuery),
 		p.click(`#form-telemetry button[type="submit"]`))
 
