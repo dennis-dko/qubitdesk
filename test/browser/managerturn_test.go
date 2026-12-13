@@ -232,3 +232,126 @@ func TestAnAccountTakenBackTakesWhatWasWorkedOutForItAlong(t *testing.T) {
 		t.Errorf("Ann was taken out of Mona's care, and her %v is still on screen", shown)
 	}
 }
+
+// bookForAnn gives Ann, as Mona books it, a project of her own and three hours
+// today without a project - so every screen of Ann's time says something the
+// same screen of Bea's does not.
+func (p *page) bookForAnn(ann uint) {
+	p.t.Helper()
+
+	var done bool
+
+	p.awaitJSON(fmt.Sprintf(`(async () => {
+		await api('/projects', { method: 'POST', body: JSON.stringify({ name: "Ann's matter", ownerId: %[1]d }) });
+		await api('/timesheets', {
+			method: 'POST',
+			body: JSON.stringify({ date: todayISO(), durationHours: 3, description: 'written for Ann', userId: %[1]d }),
+		});
+		await refreshAll();
+
+		return true;
+	})()`, ann), &done)
+}
+
+// The year beside the evaluations follows a turn to another account.
+//
+// It is loaded where it is looked at, and the reload after a turn asked
+// nothing outside its own list, so Ann's year - three hours today - stayed on
+// the overtime screen under the banner naming Bea.
+func TestTheYearFollowsATurnToAnotherAccount(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	ann, bea := p.lookingAfterTwo()
+	p.bookForAnn(ann)
+
+	p.showView("overtime")
+	p.showTabOf("#year-card")
+	p.waitUntil("Ann's year is drawn", `yearData?.days?.some((day) => day.booked > 0) ?? false`)
+
+	p.lookAfter(bea, "Bea")
+
+	var annsYear bool
+
+	p.run("read the year on screen", chromedp.Evaluate(
+		`yearData?.days?.some((day) => day.booked > 0) ?? false`, &annsYear))
+
+	if annsYear {
+		t.Error("the screens turned to Bea, and the year on them is Ann's")
+	}
+}
+
+// What a screen loads for one account, answered after the screens have turned
+// to another, is not drawn: the projects the booking form offers, the count of
+// entries waiting for a project, the month and the statistics.
+//
+// Each is held on its way back for Ann while the screens turn to Bea and Bea's
+// own answer is drawn, and then let through - the order one slow answer
+// produces. Drawn, it replaced Bea's: the booking form offered Ann's project for
+// Bea's time, which the server then refuses.
+func TestALoadAnsweredAfterTurningToAnotherAccountIsNotDrawn(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	ann, bea := p.lookingAfterTwo()
+	p.bookForAnn(ann)
+
+	for _, load := range []struct{ name, path, beas string }{
+		{"the projects", "/projects?", `!cache.projects.some((project) => project.name === "Ann's matter")`},
+		{"the count waiting for a project", "projectId=none", `unassignedEntries === 0`},
+		{"the month", "/me/days?", `document.querySelectorAll('.cal-hours').length === 0`},
+		{"the statistics", "/me/statistics?", `(statisticsShown?.totalHours ?? 0) === 0`},
+	} {
+		p.lookAfter(ann, "Ann")
+
+		p.run("hold Ann's "+load.name, chromedp.Evaluate(fmt.Sprintf(`(() => {
+			const original = window.__originalFetch ?? window.fetch;
+			const whose = (asked, id) => asked.includes('userId=' + id) || asked.includes('ownerId=' + id);
+
+			window.__originalFetch = original;
+			window.__held = [];
+			window.__answered = 0;
+			window.__beas = 0;
+
+			window.fetch = (url, options) => {
+				const asked = String(url);
+
+				if (!asked.includes(%[1]q)) return original(url, options);
+
+				if (whose(asked, %[2]d)) {
+					return original(url, options).finally(() => setTimeout(() => { window.__beas += 1; }, 100));
+				}
+
+				if (!whose(asked, %[3]d)) return original(url, options);
+
+				return new Promise((resolve, reject) => window.__held.push(() => original(url, options)
+					.then(resolve, reject)
+					.finally(() => setTimeout(() => { window.__answered += 1; }, 100))));
+			};
+
+			refreshAll();
+		})()`, load.path, bea, ann), nil))
+
+		p.waitUntil("Ann's "+load.name+" are held", `window.__held.length === 1`)
+
+		p.run("turn to Bea", p.chooseOption("#viewing-for-picker", strconv.Itoa(int(bea))),
+			chromedp.Evaluate(`document.querySelector('#viewing-for-picker')
+				.dispatchEvent(new Event('change'))`, nil))
+		p.waitUntil("Bea's "+load.name+" are drawn", `window.__beas >= 1`)
+
+		p.run("let Ann's "+load.name+" arrive", chromedp.Evaluate(
+			`window.__held.forEach((release) => release())`, nil))
+		p.waitUntil("Ann's "+load.name+" have arrived", `window.__answered === 1`)
+		p.settled()
+
+		var beas bool
+
+		p.run("read "+load.name, chromedp.Evaluate(load.beas, &beas))
+
+		if !beas {
+			t.Errorf("Ann's %s answered after the screens turned to Bea, and are drawn on them", load.name)
+		}
+
+		p.run("stop holding", chromedp.Evaluate(`window.fetch = window.__originalFetch`, nil))
+	}
+}

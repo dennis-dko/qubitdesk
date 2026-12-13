@@ -6407,6 +6407,16 @@ function putAwayEvaluations() {
 
     if (card) $(card).hidden = true;
   }
+
+  // The year beside the evaluations is loaded where it is looked at, and the
+  // reload after a turn asks nothing outside its own list - so the first
+  // account's year stayed under the second one's name. Asked again for whoever
+  // the screens show now, once it has been looked at.
+  if (yearData) {
+    yearData = null;
+    stopRedrawing('yearMap');
+    mutate(loadYearMap, null, null);
+  }
 }
 
 /**
@@ -7626,7 +7636,13 @@ async function loadProjects() {
   // A manager books on the projects of the account on screen and keeps them, so
   // every list below is that account's while it is there.
   const owner = viewingFor ? `?ownerId=${viewingFor.id}` : '';
-  cache.projects = (await api(`/projects${owner}`))?.items ?? [];
+  const subject = subjectID();
+  const answer = await api(`/projects${owner}`);
+
+  // Asked for the account the screens have turned from since.
+  if (subject !== subjectID()) return;
+
+  cache.projects = answer?.items ?? [];
 
   const bookable = cache.projects.filter((p) => p.status === 'active');
   // A blank first option is what lets time be booked without a project, and it
@@ -8722,7 +8738,10 @@ let unassignedEntries = 0;
  * happens to show.
  */
 async function countUnassigned() {
+  const subject = subjectID();
   const answer = await api(`/timesheets?${forSubject({ projectId: 'none', limit: '1' })}`);
+
+  if (subject !== subjectID()) return;
 
   unassignedEntries = answer?.totalCount ?? 0;
 
@@ -9402,6 +9421,7 @@ async function loadCalendar() {
   const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
 
   const span = { from: ISO_DAY(first), to: ISO_DAY(last) };
+  const subject = subjectID();
 
   // The month's days beside its entries, for what each day is besides worked on:
   // a day somebody is away.
@@ -9412,8 +9432,9 @@ async function loadCalendar() {
 
   // Not drawn if the arrows have moved on while it was on its way. Two quick
   // presses ask for two months at once, and the fuller one answers later: drawn
-  // anyway, it put the month left behind under arrows already past it.
-  if (calendarMonth !== first) return;
+  // anyway, it put the month left behind under arrows already past it. Nor if
+  // the screens have turned to another account, for the same reason.
+  if (calendarMonth !== first || subject !== subjectID()) return;
 
   const byDay = new Map();
   for (const entry of entries) {
@@ -10109,6 +10130,7 @@ async function loadYearMap() {
   if (!yearShown) yearShown = Number(todayISO().slice(0, 4));
 
   const year = yearShown;
+  const subject = subjectID();
   const span = (y) => new URLSearchParams({ from: `${y}-01-01`, to: `${y}-12-31` });
 
   const [shown, before] = await Promise.all([
@@ -10116,8 +10138,9 @@ async function loadYearMap() {
     api(`/me/days?${forSubject(span(year - 1))}`),
   ]);
 
-  // Overtaken by a step to another year while this was on its way.
-  if (year !== yearShown) return;
+  // Overtaken by a step to another year, or a turn to another account, while
+  // this was on its way.
+  if (year !== yearShown || subject !== subjectID()) return;
 
   yearData = { year, days: shown?.days ?? [], before: before?.days ?? [] };
 
@@ -18360,12 +18383,15 @@ async function loadStatistics() {
   if (!$('#statistics-from').value) setDateField($('#statistics-from'), range.from);
   if (!$('#statistics-to').value) setDateField($('#statistics-to'), range.to);
 
+  const subject = subjectID();
   const params = forSubject({
     from: $('#statistics-from').value,
     to: $('#statistics-to').value,
   });
 
   const stats = await api(`/me/statistics?${params}`);
+
+  if (subject !== subjectID()) return;
 
   statisticsShown = stats;
   evaluatedPeriod.statistics = { from: stats.from, to: stats.to };
