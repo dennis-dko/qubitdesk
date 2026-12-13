@@ -16181,7 +16181,9 @@ async function loadSetup() {
     return;
   }
 
-  if (!shouldShowSetup(setup.state)) {
+  // The server decides, because dismissing settles only the optional steps and
+  // the rule is its own: anything required and undone brings the wizard back.
+  if (!setup.state.show) {
     $('#setup-wizard').hidden = true;
 
     return;
@@ -16211,16 +16213,6 @@ async function loadSetup() {
   }
 
   $('#setup-wizard').hidden = false;
-}
-
-/**
- * Mirrors the server's rule: dismissing the wizard settles the optional steps,
- * not the required ones. Anything required and undone brings it back.
- */
-function shouldShowSetup(state) {
-  const outstanding = state.steps.some((s) => s.required && !s.done);
-
-  return !state.completed || outstanding;
 }
 
 function renderSetup() {
@@ -16406,9 +16398,7 @@ function wireSetup() {
   });
 
   $('#setup-dismiss').addEventListener('click', async () => {
-    const outstanding = setup.state.steps.filter((s) => s.required && !s.done);
-
-    if (outstanding.length > 0) {
+    if (setup.state.outstandingRequired > 0) {
       setupError(t('setup.stillRequired',
         'These steps have to be settled first; the wizard will keep coming back until they are.'));
 

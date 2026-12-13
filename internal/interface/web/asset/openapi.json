@@ -1571,7 +1571,7 @@
           "setup"
         ],
         "summary": "What a fresh installation still has to settle",
-        "description": "Each step reports whether it is done, worked out from what is actually configured rather than from a record of the wizard having been shown - so a setting that is undone makes its step outstanding again. Two steps are required (the administrator password and the timezone); the rest are optional. Built-in administrator only, because a list of what is not yet configured is a useful thing for an attacker to read. Deliberately reachable while the initial password blocks the rest of the API.",
+        "description": "Each step reports whether it is done, worked out from what is actually configured rather than from a record of the wizard having been shown - so a setting that is undone makes its step outstanding again. Two steps are required (the administrator password and the timezone); the rest are optional. `show` says whether the wizard belongs on screen - until it is dismissed, and again afterwards while a required step is outstanding - and `outstandingRequired` how many required steps are still to settle, so a client asks rather than working the rule out itself. Built-in administrator only, because a list of what is not yet configured is a useful thing for an attacker to read. Deliberately reachable while the initial password blocks the rest of the API.",
         "responses": {
           "200": {
             "description": "OK"
@@ -1585,7 +1585,7 @@
           "setup"
         ],
         "summary": "Dismiss the wizard",
-        "description": "Records that the wizard was dismissed, which settles the optional steps only. It reappears by itself while any required step is outstanding, so this cannot be used to run an installation without a timezone.",
+        "description": "Records that the wizard was dismissed, which settles the optional steps only. It reappears by itself while any required step is outstanding, so this cannot be used to run an installation without a timezone. Answers the state as GET /setup does.",
         "responses": {
           "201": {
             "description": "Dismissed"
