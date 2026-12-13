@@ -234,7 +234,7 @@ func (s *WorkbookService) Plan(
 		return nil, err
 	}
 
-	visibleProjects, err := s.projects.GetAll(ctx)
+	projects, err := s.projects.GetAll(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +248,7 @@ func (s *WorkbookService) Plan(
 
 	for _, row := range rows {
 		plan.Rows = append(plan.Rows,
-			s.planRow(ctx, row, actor, mayWriteAll, people, visibleProjects, state))
+			s.planRow(ctx, row, actor, mayWriteAll, people, projects, state))
 	}
 
 	// Back into the order the file has them in, so the preview reads like the file.
@@ -338,14 +338,8 @@ func (s *WorkbookService) planRow(
 
 	// The project, by name, and only one this person may book against.
 	if name := strings.TrimSpace(row.Project); name != "" {
-		project := findProject(projects, name)
+		project := findProject(projects, name, target.ID)
 		if project == nil {
-			return refuse("noSuchProject", "there is no project called %q", name)
-		}
-
-		if !project.VisibleTo(target.ID) {
-			// The same answer somebody would get asking for it directly: its
-			// existence is not something to reveal by a different message.
 			return refuse("noSuchProject", "there is no project called %q", name)
 		}
 
@@ -621,11 +615,20 @@ func descriptionOrNil(text string) *string {
 	return &text
 }
 
-// findProject resolves a project by name, case-insensitively: a spreadsheet is
-// typed by a person, and "shared work" is the same project as "Shared work".
-func findProject(projects []*model.Project, name string) *model.Project {
+// findProject resolves a name to the project of it the target owns,
+// case-insensitively: a spreadsheet is typed by a person, and "shared work" is
+// the same project as "Shared work".
+//
+// Among the target's own projects only. Two people may each keep a project of
+// one name - the shared projects were split into one each that kept it - and a
+// lookup among everybody's took the first and refused the row when that one was
+// somebody else's, while the target's own stood behind it. A name only somebody
+// else uses is answered as one nobody uses, worded the same, because whether it
+// exists is not the importer's to learn: the answer they would get asking for
+// the project directly.
+func findProject(projects []*model.Project, name string, target uint) *model.Project {
 	for _, project := range projects {
-		if strings.EqualFold(project.Name, name) {
+		if project.VisibleTo(target) && strings.EqualFold(project.Name, name) {
 			return project
 		}
 	}
