@@ -189,8 +189,8 @@ func (h *Hub) Last() (Announcement, bool) {
 	return Announcement{}, false
 }
 
-// Subscribers is how many connections are open. For tests and for the operations
-// log; nothing in the application behaves differently by it.
+// Subscribers is how many connections are open. For tests; nothing in the
+// application behaves differently by it.
 func (h *Hub) Subscribers() int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
