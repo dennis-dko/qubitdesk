@@ -18,9 +18,10 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
+None today: the last was decided on 2026-12-13. The table stays for the next.
+
 | | Question |
 | --- | --- |
-| D22 | `announce.Hub.Subscribers` says it is there "for tests and for the operations log", and nothing has ever logged it: since it arrived in `6ce9cabe` on 2026-08-15 its only callers are tests. The method is right - it answers the number of open streams under the hub's lock - and only the second half of its sentence is untrue, so it is a stale comment rather than a finding: nobody can be wrong in a way that matters because of it, except whoever goes looking for the operations log line it describes. Should the comment (A) lose "and for the operations log", (B) be made true by an operations log line saying how many streams are open, or (C) stay as it is? |
 
 ## Measurements reading cannot make
 
