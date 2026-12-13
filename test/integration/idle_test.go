@@ -42,17 +42,34 @@ func TestASessionThatNobodyUsesEnds(t *testing.T) {
 // what the lifetime already does: an idle timeout that ends a session somebody
 // is using is not an idle timeout, it is a shorter lifetime with a confusing
 // name.
+//
+// Four seconds against two-second steps. The last use is written down once its
+// record is half the timeout old, so here at every step, and a runner stalling
+// for most of two seconds still finds the session in use - three seconds left
+// one second, and a stall on CI once took it. One step's last use going
+// unwritten is still caught: two steps are the whole timeout.
 func TestASessionInConstantUseSurvivesTheIdleTimeout(t *testing.T) {
 	t.Parallel()
 
-	a := start(t, "SESSION_IDLE=3s")
+	a := start(t, "SESSION_IDLE=4s")
 	admin := a.signInAsAdmin("a-much-better-password")
+	answered := time.Now()
 
-	// Six seconds of work in two-second steps: twice the timeout, never idle for
-	// it.
-	for range 3 {
+	// Eight seconds of work: twice the timeout, never idle for it.
+	for step := range 4 {
 		time.Sleep(2 * time.Second)
-		admin.must(admin.api(http.MethodGet, "/me", nil), http.StatusOK)
+
+		sent := time.Now()
+		r := admin.api(http.MethodGet, "/me", nil)
+
+		// Said for every step, because a refusal is either a last use the server
+		// did not write or a runner that stalled, and only these numbers tell
+		// the two apart.
+		t.Logf("step %d: %d, sent %.2fs after the previous answer, answered in %.2fs",
+			step+1, r.Status, sent.Sub(answered).Seconds(), time.Since(sent).Seconds())
+		admin.must(r, http.StatusOK)
+
+		answered = time.Now()
 	}
 }
 
