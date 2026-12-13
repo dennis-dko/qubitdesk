@@ -2,6 +2,7 @@ package sqldb
 
 import (
 	"context"
+	"database/sql"
 	"strconv"
 
 	"github.com/dennis-dko/timepulse/internal/domain/model"
@@ -57,6 +58,22 @@ func (r *ProjectRepository) GetAll(ctx context.Context) ([]*model.Project, error
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
+
+	return collectProjects(rows)
+}
+
+func (r *ProjectRepository) GetByOwner(ctx context.Context, ownerID uint) ([]*model.Project, error) {
+	rows, err := r.db.QueryContext(ctx,
+		r.rebind("SELECT "+projectColumns+" FROM projects WHERE owner_id = ? ORDER BY id"), ownerID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return collectProjects(rows)
+}
+
+// collectProjects reads every project a query answered with, and closes it.
+func collectProjects(rows *sql.Rows) ([]*model.Project, error) {
 	defer func() { _ = rows.Close() }()
 
 	projects := make([]*model.Project, 0)
