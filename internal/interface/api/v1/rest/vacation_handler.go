@@ -44,6 +44,10 @@ type VacationResponse struct {
 	Planned     float64 `json:"planned"`
 	Remaining   float64 `json:"remaining"`
 
+	// Given is whether the year gives leave at all, so that a screen tells a year
+	// with no account from one that has none left without a rule of its own.
+	Given bool `json:"given"`
+
 	Entitlements []VacationEntitlementResponse `json:"entitlements"`
 }
 
@@ -64,6 +68,7 @@ func newVacationResponse(account *service.VacationAccount) VacationResponse {
 		Taken:        account.Taken,
 		Planned:      account.Planned,
 		Remaining:    account.Remaining(),
+		Given:        account.Given,
 		Entitlements: make([]VacationEntitlementResponse, 0, len(account.Entitlements)),
 	}
 

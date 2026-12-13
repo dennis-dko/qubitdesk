@@ -9964,7 +9964,7 @@ function drawVacation() {
 
   $('#vacation-title').textContent = fillIn(t('vacation.title', 'Leave {0}'), [account.year]);
 
-  const given = leaveGiven(account);
+  const given = account.given;
 
   $('#vacation-left').textContent = given
     ? fillIn(t('vacation.left', 'Days left: {0}'), [account.remaining])
@@ -10004,7 +10004,7 @@ async function vacationDocument() {
   const year = account?.year ?? vacationYear ?? Number(todayISO().slice(0, 4));
   const span = new URLSearchParams({ from: `${year}-01-01`, to: `${year}-12-31` });
   const absences = (await api(`/me/absences?${span}`))?.items ?? [];
-  const given = Boolean(account) && leaveGiven(account);
+  const given = Boolean(account?.given);
 
   return {
     title: fillIn(t('vacation.title', 'Leave {0}'), [year]),
@@ -10025,11 +10025,6 @@ async function vacationDocument() {
       },
     }],
   };
-}
-
-/** Whether any leave is given for the year an account of leave describes. */
-function leaveGiven(account) {
-  return account.entitlements.length > 0 && account.year >= account.entitlements[0].fromYear;
 }
 
 /** Forgets the leave the card showed, for an account that has signed out. */
@@ -15443,7 +15438,7 @@ async function renderGlance() {
     reads,
     year,
     balance: notices?.balance?.since ? notices.balance : null,
-    leave: leave && leaveGiven(leave) ? leave : null,
+    leave: leave?.given ? leave : null,
     // Only a project that takes hours can still move towards its budget.
     budgets: (projects?.items ?? [])
       .filter((project) => project.bookable && project.budgetHours > 0)

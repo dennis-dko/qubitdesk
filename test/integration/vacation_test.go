@@ -14,6 +14,7 @@ type vacationOnTheWire struct {
 	Taken        float64 `json:"taken"`
 	Planned      float64 `json:"planned"`
 	Remaining    float64 `json:"remaining"`
+	Given        bool    `json:"given"`
 	Entitlements []struct {
 		FromYear int     `json:"fromYear"`
 		Days     float64 `json:"days"`
@@ -70,6 +71,28 @@ func TestAYearsLeaveIsWhatItGivesLessWhatIsTaken(t *testing.T) {
 
 	if again := anna.api(http.MethodDelete, "/me/vacation/2025", nil); again.Status != http.StatusNotFound {
 		t.Errorf("taking an entitlement back twice answered %d, want 404", again.Status)
+	}
+}
+
+// A year says whether it gives any leave at all, so that a screen showing the
+// account has no copy of the rule to keep: no year before the first entitlement
+// does, and every year from it on does, a year that gives none included.
+func TestAYearSaysWhetherItGivesLeave(t *testing.T) {
+	t.Parallel()
+
+	_, _, worker := startWithWorker(t)
+
+	if before := vacationIn(t, worker, "2026"); before.Given {
+		t.Errorf("2026 reads %+v before any entitlement, want nothing given", before)
+	}
+
+	worker.must(worker.api(http.MethodPut, "/me/vacation", map[string]any{"fromYear": 2026, "days": 30}), http.StatusOK)
+	worker.must(worker.api(http.MethodPut, "/me/vacation", map[string]any{"fromYear": 2028, "days": 0}), http.StatusOK)
+
+	for year, want := range map[string]bool{"2025": false, "2026": true, "2027": true, "2028": true} {
+		if account := vacationIn(t, worker, year); account.Given != want {
+			t.Errorf("%s reads %+v, want given %v", year, account, want)
+		}
 	}
 }
 
