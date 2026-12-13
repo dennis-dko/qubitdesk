@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"io"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -184,6 +185,54 @@ func TestAKeptLineIsBoundedWhateverTheLineWas(t *testing.T) {
 
 	if umlauts := sink.Query(Query{}).Records[1].Message; !utf8.ValidString(umlauts) {
 		t.Error("the cut went through the middle of a character")
+	}
+}
+
+// What the ring keeps of a request is bounded as its line is, whatever address the
+// request asked for.
+//
+// The bound above exists because anybody who can reach the port writes a line of
+// their choosing into the log with one request. Keeping the viewer's own polls out
+// of the ring gave each record the request its line was written for, and that kept
+// the whole address beside the cut message - so one request with a long address
+// pinned its length in the ring again, DefaultCapacity times over.
+func TestARecordKeepsNoMoreOfARequestThanItsLine(t *testing.T) {
+	t.Parallel()
+
+	sink := New(3)
+
+	line := `{"level":"INFO","time":"2026-12-13T00:00:00Z","message":{"method":"GET","uri":"/` +
+		strings.Repeat("x", 300*1024) + `","response":404,"response_time":120,"ip":"192.0.2.1"}}`
+
+	sink.drain(strings.NewReader(line+"\n"), io.Discard)
+
+	if !strings.HasPrefix(sink.ring[0].Message, "GET /xxx") {
+		t.Fatalf("the line was not read as a request, so this case says nothing: %.60q", sink.ring[0].Message)
+	}
+
+	if held := heldBytes(reflect.ValueOf(sink.ring[0])); held > maxKeptBytes+len(truncationNote)+64 {
+		t.Errorf("the ring keeps %d bytes of one request; a line is kept to %d", held, maxKeptBytes)
+	}
+}
+
+// heldBytes counts the bytes of every string a value holds, in unexported fields
+// and nested structs too, so that a field Record gains later is counted without
+// being named here. Pointers are not followed: a Record holds none but the zone of
+// its time.
+func heldBytes(v reflect.Value) int {
+	switch v.Kind() {
+	case reflect.String:
+		return v.Len()
+	case reflect.Struct:
+		total := 0
+
+		for i := range v.NumField() {
+			total += heldBytes(v.Field(i))
+		}
+
+		return total
+	default:
+		return 0
 	}
 }
 
