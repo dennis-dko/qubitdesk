@@ -768,7 +768,6 @@ func main() {
 	roleSheets := appservice.NewRoleWorkbookService(roleRepo, roles)
 
 	userDomain := domainservice.NewUserDomainService(userRepo, roleRepo)
-	projectDomain := domainservice.NewProjectDomainService(projectRepo)
 	timesheetDomain := domainservice.NewTimesheetDomainService(timesheetRepo, projectRepo)
 
 	// The built-in administrator is created after the migrations have run, so
@@ -1127,7 +1126,7 @@ func main() {
 				})).
 			WithRecovery(recovery),
 		Roles:      rest.NewRoleHandler(roles, authorizer),
-		Projects:   rest.NewProjectHandler(projects, projectDomain, authorizer).WithTimezone(instanceTimezone),
+		Projects:   rest.NewProjectHandler(projects, authorizer).WithTimezone(instanceTimezone),
 		Timesheets: rest.NewTimesheetHandler(timesheets, timesheetDomain, authorizer, instanceTimezone),
 		Me: rest.NewMeHandler(auth, sessions, overtime, authorizer, instanceTimezone).
 			WithTeam(team).

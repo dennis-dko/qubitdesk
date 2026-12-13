@@ -973,13 +973,13 @@
         ],
         "responses": {
           "201": {
-            "description": "Archived"
+            "description": "The project, archived"
           },
           "409": {
             "description": "Not completed, or open entries remain"
           }
         },
-        "description": "Archives a completed project of your own, or with `projects:write:team` one of an account you look after as a manager; any other answers 404. Needs `projects:archive`."
+        "description": "Archives a completed project of your own, or with `projects:write:team` one of an account you look after as a manager; any other answers 404. Needs `projects:archive`. Archiving a project already in the archive changes nothing and is not refused, so a request sent again after its answer was lost is answered as the first one was."
       }
     },
     "/projects/{id}/report": {

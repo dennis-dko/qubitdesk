@@ -24,6 +24,7 @@ type ProjectService interface {
 	GetProject(ctx context.Context, q query.GetProjectQuery) (*query.GetProjectQueryResult, error)
 	ListProjects(ctx context.Context, q query.ListProjectsQuery) (*query.ListProjectsQueryResult, error)
 	UpdateProject(ctx context.Context, cmd command.UpdateProjectCommand) (*command.UpdateProjectCommandResult, error)
+	ArchiveProject(ctx context.Context, cmd command.ArchiveProjectCommand) (*command.UpdateProjectCommandResult, error)
 	DeleteProject(ctx context.Context, cmd command.DeleteProjectCommand) error
 }
 
@@ -396,7 +397,7 @@ func (s *ProjectApplicationService) UpdateProject(
 	}
 
 	if cmd.Status != nil {
-		if err := s.validateStatusTransition(ctx, existingProject, *cmd.Status, cmd.MayArchive); err != nil {
+		if err := validateStatusTransition(existingProject, *cmd.Status, cmd.MayArchive); err != nil {
 			return nil, err
 		}
 
@@ -540,8 +541,9 @@ func (s *ProjectApplicationService) withBookedHours(
 	return nil
 }
 
-// validateStatusTransition mirrors the archiving rule enforced by the domain
-// service: a project may only be archived once it is completed.
+// validateStatusTransition asks whether a project may go from its status to
+// another: into the archive only once it is completed, which is
+// domainservice.RequireArchivable's rule.
 //
 // A status sent as it already is is no transition. The project form sends the
 // status with whatever else it corrects, and an archived project corrected by
@@ -550,12 +552,7 @@ func (s *ProjectApplicationService) withBookedHours(
 // Into the archive and out of it are mayArchive's to allow, before anything
 // else is asked: a caller without the right learns that, rather than which
 // status the project would first have to be in.
-func (s *ProjectApplicationService) validateStatusTransition(
-	ctx context.Context,
-	project *model.Project,
-	newStatus string,
-	mayArchive bool,
-) error {
+func validateStatusTransition(project *model.Project, newStatus string, mayArchive bool) error {
 	if newStatus == project.Status {
 		return nil
 	}
@@ -569,17 +566,26 @@ func (s *ProjectApplicationService) validateStatusTransition(
 		return nil
 	}
 
-	if project.Status != model.ProjectStatusCompleted {
-		return apperror.Conflictf("a project can only be archived once its status is %q",
-			model.ProjectStatusCompleted).
-			WithCode("archiveNeedsCompleted", model.ProjectStatusCompleted)
-	}
+	return domainservice.RequireArchivable(project)
+}
 
-	// Entries no longer stand in the way. The rule was about open ones still
-	// expecting edits; an entry has no state any more, so that would mean every
-	// entry there is - and refusing to archive a finished project because time was
-	// booked against it is backwards. Deleting one still refuses while any exist.
-	return nil
+// ArchiveProject puts a completed project into the archive, as a change of its
+// status: through the owner's gate, the read inside it and the rule every other
+// change of a project passes. The archive route went to a domain service of its
+// own that read the project and wrote the whole row back outside that gate, so
+// a rename made at the same moment was written over while both answered as done.
+//
+// An archived project archived again is no change, as a status sent unchanged is
+// none; it used to be refused as one that was not completed.
+func (s *ProjectApplicationService) ArchiveProject(
+	ctx context.Context,
+	cmd command.ArchiveProjectCommand,
+) (*command.UpdateProjectCommandResult, error) {
+	archived := model.ProjectStatusArchived
+
+	return s.UpdateProject(ctx, command.UpdateProjectCommand{
+		ID: cmd.ID, ActorID: cmd.ActorID, Status: &archived, MayArchive: true,
+	})
 }
 
 // DeleteProject refuses to delete a project that still has time entries, so

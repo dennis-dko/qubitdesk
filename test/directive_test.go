@@ -88,9 +88,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 			contains:  "time.Sleep(",
 		},
 		{
-			reference: "project_application_service.go:251",
+			reference: "project_application_service.go:252",
 			resolved:  "internal/application/v1/service/project_application_service.go",
-			line:      251,
+			line:      252,
 			contains:  "VisibleTo(",
 		},
 		{

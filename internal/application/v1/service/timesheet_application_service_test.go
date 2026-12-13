@@ -34,9 +34,8 @@ type fixture struct {
 	sessions *service.SessionService
 
 	// domain services, exercised where a rule lives in the domain layer
-	tsDomain      *domainservice.TimesheetDomainService
-	projectDomain *domainservice.ProjectDomainService
-	userDomain    *domainservice.UserDomainService
+	tsDomain   *domainservice.TimesheetDomainService
+	userDomain *domainservice.UserDomainService
 
 	// repositories, so a test can build a service the fixture does not wire
 	userRepo      *memory.UserRepository
@@ -96,7 +95,6 @@ func newFixture(t *testing.T) *fixture {
 		projects:      service.NewProjectApplicationService(projectRepo, timesheetRepo, memory.NewTimerRepository()),
 		timesheets:    service.NewTimesheetApplicationService(timesheetRepo, userRepo, projectRepo, maxDailyHours),
 		tsDomain:      domainservice.NewTimesheetDomainService(timesheetRepo, projectRepo),
-		projectDomain: domainservice.NewProjectDomainService(projectRepo),
 		userDomain:    domainservice.NewUserDomainService(userRepo, roleRepo),
 		userRepo:      userRepo,
 		roleRepo:      roleRepo,
