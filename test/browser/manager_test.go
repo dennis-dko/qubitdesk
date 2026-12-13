@@ -81,9 +81,7 @@ func TestAManagerBooksForTheAccountAssignedToThemAndItSaysSo(t *testing.T) {
 	p.signInAgainAs("mona@example.com")
 
 	p.run("look after Bea", chromedp.WaitVisible("#viewing-for", chromedp.ByID),
-		p.chooseOption("#viewing-for-picker", strconv.Itoa(int(made.Bea))),
-		chromedp.Evaluate(`document.querySelector('#viewing-for-picker')
-			.dispatchEvent(new Event('change'))`, nil))
+		p.chooseOption("#viewing-for-picker", strconv.Itoa(int(made.Bea))))
 	p.waitForText("#viewing-text", "the time of Bea")
 	p.settled()
 
@@ -230,9 +228,7 @@ func TestTheRuleUnderABalanceLookedAfterSaysWhoseDayItIs(t *testing.T) {
 		t.Errorf("under Ann's balance the rule reads %q, want one naming Ann rather than the reader", rule)
 	}
 
-	p.run("turn back to Mona's own time", p.chooseOption("#viewing-for-picker", ""),
-		chromedp.Evaluate(`document.querySelector('#viewing-for-picker')
-			.dispatchEvent(new Event('change'))`, nil))
+	p.run("turn back to Mona's own time", p.chooseOption("#viewing-for-picker", ""))
 	p.waitGone("#viewing-banner")
 	p.settled()
 

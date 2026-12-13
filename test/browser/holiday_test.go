@@ -9,17 +9,6 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// pickHoliday chooses a value in one of a holiday card's pickers the way a person
-// does, with the change event the card listens for - chooseOption sets the value
-// once it is there to set, which fires nothing.
-func (p *page) pickHoliday(selector, value string) chromedp.Action {
-	return chromedp.Tasks{
-		p.chooseOption(selector, value),
-		chromedp.Evaluate(fmt.Sprintf(
-			`document.querySelector(%q).dispatchEvent(new Event('change', { bubbles: true }))`, selector), nil),
-	}
-}
-
 // regionPicker is what a holiday card's second picker shows: whether it is out,
 // what it is called, and whether it has to be answered.
 type regionPicker struct {
@@ -61,13 +50,13 @@ func TestAChosenStatesHolidaysAreMarkedInTheCalendar(t *testing.T) {
 		t.Errorf("following the installation shows a second picker: %+v", picker)
 	}
 
-	p.run("choose Germany", p.pickHoliday("#my-holiday-country", "DE"))
+	p.run("choose Germany", p.chooseOption("#my-holiday-country", "DE"))
 
 	if picker := p.regionPicker("#my-holidays"); !picker.Shown || picker.Label != "State" || !picker.Required {
 		t.Errorf("Germany brings out %+v, want a state that has to be chosen", picker)
 	}
 
-	p.run("choose Bavaria", p.pickHoliday("#my-holidays", "BY"))
+	p.run("choose Bavaria", p.chooseOption("#my-holidays", "BY"))
 	p.run("save it", p.click(`#form-my-holidays button[type="submit"]`))
 
 	p.waitFor("Bavaria to be in effect", func() bool {
@@ -111,19 +100,19 @@ func TestTheInstallationsHolidaysStartOnGermany(t *testing.T) {
 		t.Errorf("Germany's second picker is %+v", picker)
 	}
 
-	p.run("choose the United Kingdom", p.pickHoliday("#instance-holiday-country", "GB"))
+	p.run("choose the United Kingdom", p.chooseOption("#instance-holiday-country", "GB"))
 
 	if picker := p.regionPicker("#instance-holidays"); !picker.Shown || picker.Label != "Nation" || !picker.Required {
 		t.Errorf("the United Kingdom's second picker is %+v, want a nation that has to be chosen", picker)
 	}
 
-	p.run("choose France", p.pickHoliday("#instance-holiday-country", "FR"))
+	p.run("choose France", p.chooseOption("#instance-holiday-country", "FR"))
 
 	if picker := p.regionPicker("#instance-holidays"); !picker.Shown || picker.Label != "Region" || picker.Required {
 		t.Errorf("France's second picker is %+v, want a region that may be left on everywhere else", picker)
 	}
 
-	p.run("choose Austria", p.pickHoliday("#instance-holiday-country", "AT"))
+	p.run("choose Austria", p.chooseOption("#instance-holiday-country", "AT"))
 
 	if picker := p.regionPicker("#instance-holidays"); picker.Shown || picker.Required {
 		t.Errorf("Austria, which has no regions, shows %+v", picker)

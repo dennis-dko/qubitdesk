@@ -18,6 +18,11 @@ import (
 // chromedp's SetValue inside that window fails with "could not set value on
 // node", which reads as a broken control rather than a case that arrived early -
 // and it does so rarely enough to look like a different bug each time.
+//
+// The choice sends input and change, as a person's does - SetValue dispatches
+// both - so a caller sends no change of its own. A second one runs the listener
+// twice: on the account picker that was a second refresh, which settled does
+// not wait for, and a case counting one held answer found two.
 func (p *page) chooseOption(selector, value string) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
 		deadline := time.Now().Add(waitPatience)

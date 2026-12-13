@@ -65,9 +65,7 @@ func (p *page) lookAfter(id uint, name string) {
 	p.t.Helper()
 
 	p.run("look after "+name, chromedp.WaitVisible("#viewing-for", chromedp.ByID),
-		p.chooseOption("#viewing-for-picker", strconv.Itoa(int(id))),
-		chromedp.Evaluate(`document.querySelector('#viewing-for-picker')
-			.dispatchEvent(new Event('change'))`, nil))
+		p.chooseOption("#viewing-for-picker", strconv.Itoa(int(id))))
 	p.waitForText("#viewing-text", "the time of "+name)
 	p.settled()
 }
@@ -289,6 +287,12 @@ func TestTheYearFollowsATurnToAnotherAccount(t *testing.T) {
 // own answer is drawn, and then let through - the order one slow answer
 // produces. Drawn, it replaced Bea's: the booking form offered Ann's project for
 // Bea's time, which the server then refuses.
+//
+// Held from two refreshes, the second begun while the first still waits, and
+// each of Ann's answers let through and counted. Counting exactly one is how
+// this case failed on a loaded runner, where a refresh begun by a second change
+// was still under way when settled returned; the overlap is forced here rather
+// than left to the machine.
 func TestALoadAnsweredAfterTurningToAnotherAccountIsNotDrawn(t *testing.T) {
 	t.Parallel()
 
@@ -310,8 +314,10 @@ func TestALoadAnsweredAfterTurningToAnotherAccountIsNotDrawn(t *testing.T) {
 
 			window.__originalFetch = original;
 			window.__held = [];
+			window.__anns = 0;
 			window.__answered = 0;
 			window.__beas = 0;
+			window.__letThrough = false;
 
 			window.fetch = (url, options) => {
 				const asked = String(url);
@@ -324,24 +330,32 @@ func TestALoadAnsweredAfterTurningToAnotherAccountIsNotDrawn(t *testing.T) {
 
 				if (!whose(asked, %[3]d)) return original(url, options);
 
-				return new Promise((resolve, reject) => window.__held.push(() => original(url, options)
-					.then(resolve, reject)
-					.finally(() => setTimeout(() => { window.__answered += 1; }, 100))));
+				window.__anns += 1;
+
+				const answer = () => original(url, options)
+					.finally(() => setTimeout(() => { window.__answered += 1; }, 100));
+
+				if (window.__letThrough) return answer();
+
+				return new Promise((resolve, reject) => window.__held.push(() => answer().then(resolve, reject)));
 			};
 
 			refreshAll();
 		})()`, load.path, bea, ann), nil))
 
-		p.waitUntil("Ann's "+load.name+" are held", `window.__held.length === 1`)
+		p.waitUntil("Ann's "+load.name+" are held", `window.__held.length >= 1`)
 
-		p.run("turn to Bea", p.chooseOption("#viewing-for-picker", strconv.Itoa(int(bea))),
-			chromedp.Evaluate(`document.querySelector('#viewing-for-picker')
-				.dispatchEvent(new Event('change'))`, nil))
+		p.run("ask for Ann's "+load.name+" again", chromedp.Evaluate(`refreshAll(), true`, nil))
+		p.waitUntil("Ann's "+load.name+" are held twice", `window.__held.length >= 2`)
+
+		p.run("turn to Bea", p.chooseOption("#viewing-for-picker", strconv.Itoa(int(bea))))
 		p.waitUntil("Bea's "+load.name+" are drawn", `window.__beas >= 1`)
 
-		p.run("let Ann's "+load.name+" arrive", chromedp.Evaluate(
-			`window.__held.forEach((release) => release())`, nil))
-		p.waitUntil("Ann's "+load.name+" have arrived", `window.__answered === 1`)
+		p.run("let Ann's "+load.name+" arrive", chromedp.Evaluate(`(() => {
+			window.__letThrough = true;
+			window.__held.splice(0).forEach((release) => release());
+		})()`, nil))
+		p.waitUntil("Ann's "+load.name+" have arrived", `window.__answered === window.__anns`)
 		p.settled()
 
 		var beas bool
