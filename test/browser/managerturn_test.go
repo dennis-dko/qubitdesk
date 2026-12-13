@@ -1,0 +1,234 @@
+//go:build browser
+
+package browser
+
+import (
+	"fmt"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/chromedp/chromedp"
+)
+
+// subjectEvaluations are the evaluations worked out on request for the account
+// on screen: the screen they are on, the form that asks and the card the answer
+// is shown in.
+var subjectEvaluations = []struct{ view, form, result string }{
+	{"overtime", "#form-overtime", "#overtime-result"},
+	{"report", "#form-report", "#report-result"},
+	{"report", "#form-statement", "#statement-result"},
+}
+
+// lookingAfterTwo makes a manager, Mona, who looks after Ann and Bea, signs in
+// as Mona and turns the screens to Ann's time. It answers Ann's and Bea's ids.
+func (p *page) lookingAfterTwo() (ann, bea uint) {
+	p.t.Helper()
+
+	p.readyAdmin()
+
+	var made struct {
+		Ann uint `json:"ann"`
+		Bea uint `json:"bea"`
+	}
+
+	p.awaitJSON(`(async () => {
+		const make = (name, email, role) => api('/users', {
+			method: 'POST',
+			body: JSON.stringify({ name, email, role, password: '`+teamPassword+`' }),
+		});
+
+		const mona = await make('Mona', 'mona@example.com', 'manager');
+		const ann = await make('Ann', 'ann@example.com', 'user');
+		const bea = await make('Bea', 'bea@example.com', 'user');
+
+		await api('/settings/managers', { method: 'PUT', body: JSON.stringify({ enabled: true }) });
+
+		for (const member of [ann, bea]) {
+			await api('/users/' + member.id + '/managers', {
+				method: 'PUT', body: JSON.stringify({ managerIds: [mona.id] }),
+			});
+		}
+
+		return { ann: ann.id, bea: bea.id };
+	})()`, &made)
+
+	p.signInAgainAs("mona@example.com")
+	p.lookAfter(made.Ann, "Ann")
+
+	return made.Ann, made.Bea
+}
+
+// lookAfter turns the screens to the time of an account the manager looks
+// after, with the picker under the tabs.
+func (p *page) lookAfter(id uint, name string) {
+	p.t.Helper()
+
+	p.run("look after "+name, chromedp.WaitVisible("#viewing-for", chromedp.ByID),
+		p.chooseOption("#viewing-for-picker", strconv.Itoa(int(id))),
+		chromedp.Evaluate(`document.querySelector('#viewing-for-picker')
+			.dispatchEvent(new Event('change'))`, nil))
+	p.waitForText("#viewing-text", "the time of "+name)
+	p.settled()
+}
+
+// shownEvaluations names the evaluation cards on screen, whichever screen they
+// are on.
+func (p *page) shownEvaluations() []string {
+	p.t.Helper()
+
+	var shown []string
+
+	p.evalJSON(`JSON.stringify(['#overtime-result', '#report-result', '#statement-result']
+		.filter((card) => !document.querySelector(card).hidden))`, &shown)
+
+	return shown
+}
+
+// What was worked out for one account is put away when the screens turn to
+// another, all of it, and stays away: the cards are hidden, and a change of
+// language does not draw the first account's figures again under the second
+// one's name.
+//
+// The statement stayed on screen, the one evaluation the switch did not hide -
+// Ann's billable hours under the banner saying the screens were Bea's, beside a
+// workbook button that exported Bea's. The two it did hide came back at the next
+// change of language, because their draws were kept with Ann's answers and each
+// draw shows the card it fills.
+func TestTurningToAnotherAccountPutsAwayWhatWasWorkedOutForTheFirst(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	_, bea := p.lookingAfterTwo()
+
+	for _, evaluation := range subjectEvaluations {
+		p.showView(evaluation.view)
+		p.showTabOf(evaluation.form)
+		p.run("work out "+evaluation.form+" for Ann", p.click(evaluation.form+` button[type="submit"]`),
+			chromedp.WaitVisible(evaluation.result, chromedp.ByQuery))
+	}
+
+	p.lookAfter(bea, "Bea")
+
+	if shown := p.shownEvaluations(); len(shown) > 0 {
+		t.Errorf("turned to Bea, Ann's %v are still on screen", shown)
+	}
+
+	p.run("open My account", p.openFromTheAccount("settings"))
+	p.showTabOf("#language-picker")
+	p.chooseLanguage("de")
+
+	if shown := p.shownEvaluations(); len(shown) > 0 {
+		t.Errorf("turned to Bea and then to German, Ann's %v came back", shown)
+	}
+}
+
+// An evaluation that answers after the screens have turned to another account
+// is not shown: it is the first account's, and the screens are the second's.
+//
+// Ann's balance, report and statement are held on their way back until the
+// screens are Bea's, which is the order a slow answer and a quick turn of the
+// picker produce. Each was drawn when it came, under the banner naming Bea.
+func TestAnEvaluationAnsweredAfterTurningToAnotherAccountIsNotShown(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	ann, bea := p.lookingAfterTwo()
+
+	p.run("hold Ann's evaluations on their way back", chromedp.Evaluate(fmt.Sprintf(`(() => {
+		const original = window.fetch;
+		const evaluations = ['/users/%[1]d/overtime', '/reports?', '/reports/statement?'];
+
+		window.__held = [];
+		window.__answered = 0;
+
+		window.fetch = (url, options) => {
+			const asked = String(url);
+			const ann = asked.includes('/users/%[1]d/overtime') || asked.includes('userId=%[1]d');
+
+			if (!ann || !evaluations.some((path) => asked.includes(path))) return original(url, options);
+
+			return new Promise((resolve, reject) => window.__held.push(() => original(url, options)
+				.then(resolve, reject)
+				.finally(() => setTimeout(() => { window.__answered += 1; }, 100))));
+		};
+	})()`, ann), nil))
+
+	for _, evaluation := range subjectEvaluations {
+		p.showView(evaluation.view)
+		p.showTabOf(evaluation.form)
+		p.run("work out "+evaluation.form+" for Ann", p.click(evaluation.form+` button[type="submit"]`))
+	}
+
+	p.waitUntil("Ann's three evaluations are held", `window.__held.length === 3`)
+
+	p.lookAfter(bea, "Bea")
+
+	p.run("let Ann's evaluations arrive", chromedp.Evaluate(`window.__held.forEach((release) => release())`, nil))
+	p.waitUntil("Ann's evaluations have arrived", `window.__answered === 3`)
+
+	if shown := p.shownEvaluations(); len(shown) > 0 {
+		t.Errorf("Ann's evaluations answered after the screens turned to Bea, and %v are on screen", shown)
+	}
+}
+
+// waitUntil polls until a script says true.
+func (p *page) waitUntil(what, script string) {
+	p.t.Helper()
+
+	deadline := time.Now().Add(waitPatience)
+
+	for time.Now().Before(deadline) {
+		var done bool
+
+		p.run(what, chromedp.Evaluate(script, &done))
+
+		if done {
+			return
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	p.t.Fatalf("%s: never happened\n\napplication log:\n%s", what, p.app.Log())
+}
+
+// An account taken out of the manager's care while its time is on screen takes
+// what was worked out for it along: the screens are the manager's own again, and
+// Ann's statement is not left standing on them.
+//
+// The assignment is taken back in the database and the page reloaded, which is
+// what a change of rights brings about; how the page hears of it is the event
+// stream's business and not this case's.
+func TestAnAccountTakenBackTakesWhatWasWorkedOutForItAlong(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	ann, _ := p.lookingAfterTwo()
+
+	p.showView("report")
+	p.showTabOf("#form-statement")
+	p.run("work out Ann's statement", p.click(`#form-statement button[type="submit"]`),
+		chromedp.WaitVisible("#statement-result", chromedp.ByQuery))
+
+	if _, err := p.app.DB(t).Exec(`DELETE FROM managed_accounts WHERE user_id = ` +
+		strconv.Itoa(int(ann))); err != nil {
+		t.Fatalf("take Ann out of Mona's care: %v", err)
+	}
+
+	var whose string
+
+	p.awaitJSON(`(async () => {
+		await refreshAll();
+
+		return document.documentElement.dataset.viewingFor ?? 'own';
+	})()`, &whose)
+
+	if whose != "own" {
+		t.Fatalf("Ann was taken back and the screens are still %q's", whose)
+	}
+
+	if shown := p.shownEvaluations(); len(shown) > 0 {
+		t.Errorf("Ann was taken out of Mona's care, and her %v is still on screen", shown)
+	}
+}

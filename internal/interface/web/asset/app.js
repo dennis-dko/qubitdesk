@@ -6382,6 +6382,34 @@ function subjectID() {
 }
 
 /**
+ * What is worked out on request for the account on screen: the key its draw is
+ * kept under, and the card it is shown in where it has one of its own.
+ */
+const SUBJECT_EVALUATIONS = [
+  { draw: 'overtime', card: '#overtime-result' },
+  { draw: 'report', card: '#report-result' },
+  { draw: 'reportChart' },
+  { draw: 'statement', card: '#statement-result' },
+];
+
+/**
+ * Puts away what was worked out for the account the screens have just turned
+ * from, and forgets the answers it was drawn from.
+ *
+ * Hiding the cards was not enough. Each draw is kept with its answer and shows
+ * the card it fills, and the reload that follows a turn draws everything again -
+ * so the first account's balance, report and statement were back at once, under
+ * the banner naming the second, and the statement had never been hidden at all.
+ */
+function putAwayEvaluations() {
+  for (const { draw, card } of SUBJECT_EVALUATIONS) {
+    stopRedrawing(draw);
+
+    if (card) $(card).hidden = true;
+  }
+}
+
+/**
  * A read of time, with userId while the screens show somebody a manager looks
  * after - so every screen asks the server about the same account, and none of
  * them about the manager by accident.
@@ -6428,7 +6456,12 @@ async function loadTeam() {
     ? (await api('/me/team'))?.items ?? []
     : [];
 
-  if (viewingFor) viewingFor = myTeam.find((member) => member.id === viewingFor.id) ?? null;
+  if (viewingFor) {
+    viewingFor = myTeam.find((member) => member.id === viewingFor.id) ?? null;
+
+    // Taken back while it was on screen: the screens are one's own now.
+    if (!viewingFor) putAwayEvaluations();
+  }
 
   const picker = $('#viewing-for-picker');
   if (picker) {
@@ -6483,11 +6516,8 @@ function showViewingFor() {
 async function viewTimeOf(id) {
   viewingFor = myTeam.find((member) => String(member.id) === String(id)) ?? null;
 
-  // What was evaluated a moment ago was another account's period.
-  for (const result of ['#overtime-result', '#report-result']) {
-    const card = $(result);
-    if (card) card.hidden = true;
-  }
+  // What was worked out a moment ago was another account's.
+  putAwayEvaluations();
 
   showViewingFor();
   await refreshAll();
@@ -20333,10 +20363,13 @@ async function loadReportChart(from, to, projectId) {
   // Scoped the way the evaluation was. The endpoint answers for every project
   // unless told otherwise, so an unscoped chart beside a table totalling one
   // project is two different numbers on one screen, both offered as the answer.
+  const subject = subjectID();
   const params = forSubject({ from, to });
   if (projectId) params.set('projectId', projectId);
 
   const stats = await api(`/me/statistics?${params}`);
+
+  if (subject !== subjectID()) return;
 
   const everyProject = !projectId;
 
@@ -24369,11 +24402,16 @@ function wireForms() {
     if (to) params.set('to', to);
     const suffix = params.toString() ? `?${params}` : '';
 
+    const subject = subjectID();
+
     mutate(async () => {
       // /reports rather than /projects/{id}/report, because the selection is not
       // always a project: an empty projectId means every one of them and "none"
       // means the hours that never got one, and neither fits in a path.
       const report = await api(`/reports${suffix}`);
+
+      // The account the screens turned from while this was on its way.
+      if (subject !== subjectID()) return;
 
       // Drawn through redrawable, so a language change draws it again from this
       // same answer rather than leaving an English total under a German heading.
@@ -24454,8 +24492,12 @@ function wireForms() {
     e.preventDefault();
     const { from, to } = formData(e.target);
 
+    const subject = subjectID();
+
     mutate(async () => {
       const statement = await api(`/reports/statement?${forSubject({ from, to })}`);
+
+      if (subject !== subjectID()) return;
 
       statementShown = statement;
       evaluatedPeriod.statement = { from: statement.from, to: statement.to };
@@ -24483,10 +24525,14 @@ function wireForms() {
     if (to) params.set('to', to);
     const suffix = params.toString() ? `?${params}` : '';
 
+    const subject = subjectID();
+
     mutate(async () => {
       // The balance of the account on screen: your own, or one you look after as a
       // manager. Any other id is refused rather than answered.
-      const balance = await api(`/users/${subjectID()}/overtime${suffix}`);
+      const balance = await api(`/users/${subject}/overtime${suffix}`);
+
+      if (subject !== subjectID()) return;
 
       redrawable('overtime', () => renderOvertime(balance));
     }, null, null);
