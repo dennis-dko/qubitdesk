@@ -18,10 +18,9 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-None today: the last was decided on 2026-12-10. The table stays for the next.
-
 | | Question |
 | --- | --- |
+| D21 | A SQLite installation made since September at the latest has no record of migration `20260819010000`: GoFr writes a step down only where it touched the database, and `widenTOTPSecret` has nothing to do on SQLite. Since GoFr v1.63 every start of such an installation logs at ERROR that the migration will never run. `everyStepRecorded` stops new installations from losing the record, but GoFr never runs a version below the highest one applied, so the ones that already lack it keep the line. It is harmless - the step had nothing to do - and misleading. Should the next release repair them with a migration at the end of the chain that writes the missing row into `gofr_migrations` on SQLite, which is GoFr's own table; should `deploy/OPERATION.md` carry the one `INSERT` that does it by hand, as the removed migration's `DELETE` was handled; or should it stay as it is? The Pi is PostgreSQL and recorded every step. |
 
 ## Measurements reading cannot make
 
