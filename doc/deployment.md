@@ -6,9 +6,13 @@
 > actually mean, and the handful of behaviours that surprise people. This page
 > is about how a release is produced, and how one reaches a server.
 
-**Every merge to `main` is a release.** The patch number goes up, the image is
-published to GHCR as both that version and `:latest`, and a GitHub release is
-created with generated notes. The version is not written down anywhere:
+**Every merge to `main` that changes what a release is built from is a
+release.** The patch number goes up, the image is published to GHCR as both that
+version and `:latest`, and a GitHub release is created with generated notes. A
+merge that changes only documentation, comments, tests or the tools'
+configuration is not: it goes in without a version of its own, and the next
+release carries it. [`build/shipped`](../build/shipped/main.go) tells the two
+apart. The version is not written down anywhere:
 [`release.yml`](../.github/workflows/release.yml) reads the newest tag and counts on,
 so there is no file to forget to bump and no way for a tag and a constant to
 disagree. The patch counts to 99 and then hands on to the minor — after `v0.2.99`
