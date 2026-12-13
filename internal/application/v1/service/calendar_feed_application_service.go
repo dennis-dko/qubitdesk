@@ -152,7 +152,7 @@ func (s *CalendarFeedService) Read(ctx context.Context, key string) ([]byte, err
 		return nil, err
 	}
 
-	names, err := s.projectNames(ctx, user.ID, entries)
+	names, err := domainservice.ProjectNames(ctx, s.projects, user.ID, entries)
 	if err != nil {
 		return nil, err
 	}
@@ -250,41 +250,6 @@ func (s *CalendarFeedService) owner(ctx context.Context, key string) (*model.Cal
 	}
 
 	return feed, user, nil
-}
-
-// projectNames names the projects the entries were booked on that their owner may
-// see. An entry left on somebody else's project from the days projects were shared
-// is written without the name, because to its owner that project does not exist.
-func (s *CalendarFeedService) projectNames(
-	ctx context.Context,
-	userID uint,
-	entries []*model.Timesheet,
-) (map[uint]string, error) {
-	names := make(map[uint]string)
-	looked := make(map[uint]bool)
-
-	for _, entry := range entries {
-		if entry.ProjectID == nil || looked[*entry.ProjectID] {
-			continue
-		}
-
-		looked[*entry.ProjectID] = true
-
-		project, err := s.projects.GetByID(ctx, *entry.ProjectID)
-		if apperror.KindOf(err) == apperror.KindNotFound {
-			continue
-		}
-
-		if err != nil {
-			return nil, err
-		}
-
-		if domainservice.RequireVisible(project, userID) == nil {
-			names[project.ID] = project.Name
-		}
-	}
-
-	return names, nil
 }
 
 // bookedDay is one day's entries.

@@ -30,9 +30,10 @@ func TestEveryDirectVisibleToCallIsNamed(t *testing.T) {
 		"internal/application/v1/service/project_application_service.go:ListProjects": "filters a list " +
 			"rather than refusing a request, and carries the ViewerID != 0 guard itself",
 
-		"internal/application/v1/service/workbook_application_service.go:planRow": "answers with a " +
-			"row-level refusal rather than an apperror, worded as a project that does not exist, so the " +
-			"refusal does not reveal that it does",
+		"internal/application/v1/service/workbook_application_service.go:findProject": "filters the " +
+			"projects a file's name is looked up among to the row's account's own, so a colleague's of the " +
+			"same name neither shadows it nor is revealed - a name only somebody else uses is refused as one " +
+			"nobody uses",
 
 		"internal/application/v1/service/timesheet_application_service.go:requireUserAndProject": "cannot " +
 			"reach the zero case: the account is looked up first, and a booking always belongs to a real one",

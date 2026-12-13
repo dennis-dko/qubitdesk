@@ -28,7 +28,6 @@ type fixture struct {
 	timesheets repository.TimesheetRepository
 
 	userDomain      *service.UserDomainService
-	projectDomain   *service.ProjectDomainService
 	timesheetDomain *service.TimesheetDomainService
 }
 
@@ -46,7 +45,6 @@ func newFixture(t *testing.T) *fixture {
 		projects:        projects,
 		timesheets:      timesheets,
 		userDomain:      service.NewUserDomainService(users, roles),
-		projectDomain:   service.NewProjectDomainService(projects),
 		timesheetDomain: service.NewTimesheetDomainService(timesheets, projects),
 	}
 }
@@ -118,50 +116,20 @@ func (f *fixture) user(t *testing.T, email string, roleID uint, system bool) *mo
 
 // --------------------------------------------------------------- archiving
 
-func TestArchivingACompletedProjectWithNoOpenEntries(t *testing.T) {
-	f := newFixture(t)
-	project := f.project(t, "Finished", model.ProjectStatusCompleted)
-
-	archived, err := f.projectDomain.ArchiveProject(context.Background(), project.ID, 0)
-	if err != nil {
-		t.Fatalf("archive: %v", err)
-	}
-
-	if archived.Status != model.ProjectStatusArchived {
-		t.Errorf("status is %q, want %q", archived.Status, model.ProjectStatusArchived)
+func TestACompletedProjectCanBeArchived(t *testing.T) {
+	if err := service.RequireArchivable(&model.Project{Status: model.ProjectStatusCompleted}); err != nil {
+		t.Errorf("a completed project was refused: %v", err)
 	}
 }
 
 // Archiving an active project would hide something people are still booking on.
 func TestOnlyACompletedProjectCanBeArchived(t *testing.T) {
 	for _, status := range []string{model.ProjectStatusActive, model.ProjectStatusArchived} {
-		f := newFixture(t)
-		project := f.project(t, "Ongoing", status)
+		err := service.RequireArchivable(&model.Project{Status: status})
 
-		if _, err := f.projectDomain.ArchiveProject(context.Background(), project.ID, 0); err == nil {
-			t.Errorf("a %q project was archived", status)
+		if detail, ok := apperror.Detail(err); !ok || detail.Code != "archiveNeedsCompleted" {
+			t.Errorf("a %q project: got %v, want the archiveNeedsCompleted refusal", status, err)
 		}
-	}
-}
-
-// Entries are no obstacle - a finished project has them by definition, and
-// refusing here would make archiving impossible in practice.
-func TestEntriesDoNotBlockArchiving(t *testing.T) {
-	f := newFixture(t)
-	project := f.project(t, "Done", model.ProjectStatusCompleted)
-	f.entry(t, project.ID)
-	f.entry(t, project.ID)
-
-	if _, err := f.projectDomain.ArchiveProject(context.Background(), project.ID, 0); err != nil {
-		t.Errorf("archiving was refused over settled entries: %v", err)
-	}
-}
-
-func TestArchivingAProjectThatIsNotThere(t *testing.T) {
-	f := newFixture(t)
-
-	if _, err := f.projectDomain.ArchiveProject(context.Background(), 9999, 0); err == nil {
-		t.Error("archiving a project that does not exist succeeded")
 	}
 }
 

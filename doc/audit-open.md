@@ -20,7 +20,7 @@ What is below was raised and is not recorded as decided anywhere.
 
 | | Question |
 | --- | --- |
-| D21 | A SQLite installation made since September at the latest has no record of migration `20260819010000`: GoFr writes a step down only where it touched the database, and `widenTOTPSecret` has nothing to do on SQLite. Since GoFr v1.63 every start of such an installation logs at ERROR that the migration will never run. `everyStepRecorded` stops new installations from losing the record, but GoFr never runs a version below the highest one applied, so the ones that already lack it keep the line. It is harmless - the step had nothing to do - and misleading. Should the next release repair them with a migration at the end of the chain that writes the missing row into `gofr_migrations` on SQLite, which is GoFr's own table; should `deploy/OPERATION.md` carry the one `INSERT` that does it by hand, as the removed migration's `DELETE` was handled; or should it stay as it is? The Pi is PostgreSQL and recorded every step. |
+| D22 | `announce.Hub.Subscribers` says it is there "for tests and for the operations log", and nothing has ever logged it: since it arrived in `6ce9cabe` on 2026-08-15 its only callers are tests. The method is right - it answers the number of open streams under the hub's lock - and only the second half of its sentence is untrue, so it is a stale comment rather than a finding: nobody can be wrong in a way that matters because of it, except whoever goes looking for the operations log line it describes. Should the comment (A) lose "and for the operations log", (B) be made true by an operations log line saying how many streams are open, or (C) stay as it is? |
 
 ## Measurements reading cannot make
 

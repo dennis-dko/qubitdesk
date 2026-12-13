@@ -989,6 +989,7 @@
   "ot.meta": "{0} · Soll {1}/Tag · gebucht {2} von {3}",
   "ot.nothingCounts": "In diesem Zeitraum zählt nichts für den Saldo.",
   "ot.ruleBooked": "Es zählen nur die Tage, an denen du gebucht hast. Wähle unter „Mein Konto“ einen Tag, ab dem jeder Arbeitstag zählt.",
+  "ot.ruleBookedOf": "Es zählen nur die Tage, an denen gebucht wurde. {0} kann unter „Mein Konto“ einen Tag wählen, ab dem jeder Arbeitstag zählt.",
   "ot.ruleEveryDay": "Jeder Arbeitstag zählt ab dem {0}.",
   "ot.tab.hours": "Stunden",
   "ot.tab.overtime": "Überstunden",

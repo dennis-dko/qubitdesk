@@ -138,7 +138,7 @@ func TestAStatusSentUnchangedIsNoTransition(t *testing.T) {
 		t.Fatalf("complete: %v", err)
 	}
 
-	if _, err := f.projectDomain.ArchiveProject(ctx, f.projectID, 0); err != nil {
+	if _, err := f.projects.ArchiveProject(ctx, command.ArchiveProjectCommand{ID: f.projectID}); err != nil {
 		t.Fatalf("archive: %v", err)
 	}
 

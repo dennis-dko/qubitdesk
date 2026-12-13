@@ -215,6 +215,18 @@ func (r *ProjectRepository) GetAll(_ context.Context) ([]*model.Project, error) 
 	return r.store.all(), nil
 }
 
+func (r *ProjectRepository) GetByOwner(_ context.Context, ownerID uint) ([]*model.Project, error) {
+	owned := make([]*model.Project, 0)
+
+	for _, project := range r.store.all() {
+		if project.OwnerID != nil && *project.OwnerID == ownerID {
+			owned = append(owned, project)
+		}
+	}
+
+	return owned, nil
+}
+
 func (r *ProjectRepository) Update(_ context.Context, project *model.Project) (*model.Project, error) {
 	return r.store.update(project.ID, project)
 }
