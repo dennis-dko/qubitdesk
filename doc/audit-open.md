@@ -18,10 +18,11 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-None today: the last was decided on 2026-12-13. The table stays for the next.
+One, raised by the second audit of 2026-12-13.
 
 | | Question |
 | --- | --- |
+| D23 | **The running balance reads an account's whole history after every booking.** `OvertimeService.running` works the balance out from the first day that counts to today through `Balance`, which reads every entry in that range; `/me/notices` asks for it after every save the page makes (`reloadTimeViews` calls `loadNotices`), on the dashboard, and from the Android app, which asks for the notices itself. Measured on SQLite on this machine: 3,132 entries over three years cost 10.4 ms a read. The remedy would be the hours of each day totalled in SQL rather than every entry read, written for three dialects on the path that totals somebody's hours, or a balance kept and recomputed on every write. Held back as a fix that buys little: ten milliseconds after a save somebody has just waited for, against a second way of totalling hours beside the one the overtime screen uses. Leave it as it is, or take the per-day total? |
 
 ## Measurements reading cannot make
 

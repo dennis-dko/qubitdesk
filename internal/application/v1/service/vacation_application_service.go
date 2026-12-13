@@ -44,6 +44,10 @@ func NewVacationService(
 type VacationAccount struct {
 	model.VacationYear
 
+	// Given is whether the year gives leave at all, which no year before the
+	// first entitlement does: such a year has no account rather than an empty one.
+	Given bool
+
 	Entitlements []model.VacationEntitlement
 }
 
@@ -73,9 +77,12 @@ func (s *VacationService) Year(ctx context.Context, userID uint, year int) (*Vac
 	account := &VacationAccount{VacationYear: model.VacationYear{Year: year}, Entitlements: entitlements}
 
 	// No account before the first year anything was given.
-	if len(entitlements) == 0 || year < entitlements[0].FromYear {
+	entitlement, entitled := model.EntitlementIn(year, entitlements)
+	if !entitled {
 		return account, nil
 	}
+
+	account.Given = true
 
 	first := entitlements[0].FromYear
 	from := time.Date(first, time.January, 1, 0, 0, 0, 0, time.UTC)
@@ -125,7 +132,7 @@ func (s *VacationService) Year(ctx context.Context, userID uint, year int) (*Vac
 		carried = given + carried - taken[y] - planned[y]
 	}
 
-	account.Entitlement, _ = model.EntitlementIn(year, entitlements)
+	account.Entitlement = entitlement
 	account.CarriedOver = model.SettledHours(carried)
 	account.Taken = model.SettledHours(taken[year])
 	account.Planned = model.SettledHours(planned[year])

@@ -93,3 +93,11 @@ func (p *Project) Charge(hours float64) (int64, bool) {
 func (p *Project) VisibleTo(userID uint) bool {
 	return p.OwnerID != nil && *p.OwnerID == userID
 }
+
+// AcceptsBookings reports whether hours may be put on the project, which is only
+// while it is active: a completed project's figures are final, and a late entry
+// would move them. Every path that puts hours on a project asks this, so the
+// rule is stated here once.
+func (p *Project) AcceptsBookings() bool {
+	return p.Status == ProjectStatusActive
+}

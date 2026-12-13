@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"fmt"
 	"regexp"
 	"sort"
 	"strings"
@@ -67,4 +68,108 @@ func TestEveryTranslatedAttributeKeepsItsEnglishSource(t *testing.T) {
 			"so a page switched to German and back keeps the German one - "+
 			"English has no dictionary, which is the case that needs the source", kind)
 	}
+}
+
+// Every element the script makes with a key names its English itself.
+//
+// The copy of the English that applyLanguage keeps is taken from what an element
+// says the first time it is translated. Markup says the English it was written
+// in; an element the script makes says t()'s answer, in the language of the
+// moment it was made. The import windows and every export menu are made once the
+// browser's dictionary has been applied, so on a German browser the copy was
+// German and an account reading in English kept "Alles" under every export. An
+// element made with a key and a translated value therefore carries the source
+// attribute applyLanguage reads before it takes a copy of its own.
+func TestEveryKeyedElementTheScriptMakesNamesItsEnglish(t *testing.T) {
+	js := asset(t, "/app.js")
+
+	// The value each kind of key translates, as the element is made with it.
+	translated := map[string]string{
+		"":             "text: t(",
+		"-aria":        "'aria-label': t(",
+		"-title":       "title: t(",
+		"-placeholder": "placeholder: t(",
+	}
+
+	made := 0
+
+	var missing []string
+
+	for _, at := range regexp.MustCompile(`'data-i18n(-[a-z]+)?':`).FindAllStringSubmatchIndex(js, -1) {
+		suffix := ""
+		if at[2] >= 0 {
+			suffix = js[at[2]:at[3]]
+		}
+
+		value, known := translated[suffix]
+		if !known {
+			continue
+		}
+
+		props := enclosingObject(js, at[0])
+		if !strings.Contains(props, value) {
+			continue
+		}
+
+		made++
+
+		if !strings.Contains(props, "'data-i18n"+suffix+"-source':") {
+			missing = append(missing, fmt.Sprintf("app.js:%d data-i18n%s",
+				strings.Count(js[:at[0]], "\n")+1, suffix))
+		}
+	}
+
+	if made < 5 {
+		t.Fatalf("found %d elements the script makes with a key and a translated value, "+
+			"too few to be reading the script correctly", made)
+	}
+
+	for _, where := range missing {
+		t.Errorf("%s is made with a translated value and no English source beside it, so "+
+			"on a browser in another language an account reading English keeps that "+
+			"language's words", where)
+	}
+}
+
+// enclosingObject is the object literal around position at: from the brace that
+// opens it to the one that closes it, counting the braces between.
+func enclosingObject(js string, at int) string {
+	start, depth := -1, 0
+
+	for i := at; i >= 0; i-- {
+		switch js[i] {
+		case '}':
+			depth++
+		case '{':
+			if depth == 0 {
+				start = i
+			} else {
+				depth--
+			}
+		}
+
+		if start >= 0 {
+			break
+		}
+	}
+
+	if start < 0 {
+		return ""
+	}
+
+	depth = 0
+
+	for i := start; i < len(js); i++ {
+		switch js[i] {
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				return js[start : i+1]
+			}
+		}
+	}
+
+	return js[start:]
 }

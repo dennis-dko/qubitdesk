@@ -68,10 +68,8 @@ func (s *TimesheetDomainService) TransferTimesheetToProject(
 			WithCode("entryAlreadyOnProject", newProject.Name)
 	}
 
-	if newProject.Status != model.ProjectStatusActive {
-		return nil, apperror.Conflictf("project %q is %s and no longer accepts time entries",
-			newProject.Name, newProject.Status).
-			WithCode("projectClosedForBooking", newProject.Name, newProject.Status)
+	if err := RequireBookable(newProject); err != nil {
+		return nil, err
 	}
 
 	// Transferring is also how an uncategorised entry gets its first project.

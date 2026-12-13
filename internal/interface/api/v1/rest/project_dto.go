@@ -11,6 +11,10 @@ type ProjectResponse struct {
 	EndDate     *Date   `json:"endDate"`
 	Status      string  `json:"status"`
 
+	// Bookable is whether hours may be put on it, which is what the interface
+	// offers a project by wherever hours are booked.
+	Bookable bool `json:"bookable"`
+
 	// OwnerID is whose project it is. There was a "private" beside it, true for a
 	// personal category and false for a shared project; there is one kind now, so it
 	// would always be true and would tell a reader nothing.
@@ -80,6 +84,7 @@ func newProjectResponse(r *common.ProjectResult) ProjectResponse {
 		Description: r.Description,
 		StartDate:   Date{Time: r.StartDate},
 		Status:      r.Status,
+		Bookable:    r.Bookable,
 		OwnerID:     r.OwnerID,
 		BudgetHours: r.BudgetHours,
 		BookedHours: r.BookedHours,

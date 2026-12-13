@@ -15,8 +15,12 @@ type ProjectResult struct {
 	EndDate     *time.Time
 	Status      string
 
-	// OwnerID is set for a private project, which acts as a personal
-	// category for its owner only.
+	// Bookable is whether the project takes hours, model.Project.AcceptsBookings
+	// asked once here so that nothing reading the result keeps a copy of the rule.
+	Bookable bool
+
+	// OwnerID is whose project it is; see model.Project.OwnerID for the one path
+	// that leaves it nil.
 	OwnerID *uint
 
 	// BudgetHours is how many hours its owner means to spend on it, nil for none,
@@ -58,6 +62,7 @@ func NewProjectResultFromModel(projectModels ...*model.Project) []*ProjectResult
 			StartDate: projectModel.StartDate,
 			EndDate:   projectModel.EndDate,
 			Status:    projectModel.Status,
+			Bookable:  projectModel.AcceptsBookings(),
 			OwnerID:   projectModel.OwnerID,
 
 			BudgetHours: projectModel.BudgetHours,

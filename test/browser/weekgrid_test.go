@@ -124,6 +124,195 @@ func TestTheWeekIsBookedOnTheGrid(t *testing.T) {
 	}
 }
 
+// A cell changed again while its first number is still on its way corrects that
+// number rather than booking a second one beside it.
+//
+// The grid learns the entry a cell booked from the redraw after the save, a
+// request later. Typed over before then - left and changed at once, which a
+// telephone's slow answer leaves seconds for - the cell still read as empty, and
+// its second number was booked as an entry of its own: two for one cell. The
+// first booking's answer is held back here until the cell has been changed again,
+// which forces the order a slow connection leaves to chance.
+func TestACellChangedWhileItsBookingIsOnItsWayIsNotBookedTwice(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	var projectID int
+
+	p.awaitJSON(`(async () => {
+		const made = await api('/projects', {
+			method: 'POST', body: JSON.stringify({ name: 'Portal', startDate: '2026-01-01' }),
+		});
+		await loadProjects();
+		return made.id;
+	})()`, &projectID)
+
+	var monday string
+
+	p.awaitJSON(`mondayOf(todayISO())`, &monday)
+
+	p.run("open the week", p.click(`.tab[data-view="week"]`),
+		chromedp.WaitVisible("#table-week", chromedp.ByID))
+
+	// See TestTheWeekIsBookedOnTheGrid for why by hand.
+	p.waitForNode(`#week-add-project option[value="` + strconv.Itoa(projectID) + `"]`)
+	p.run("add a row for the project", chromedp.Evaluate(`(() => {
+		const select = document.querySelector('#week-add-project');
+		select.value = '`+strconv.Itoa(projectID)+`';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+	})()`, nil))
+
+	cell := `#table-week input[data-cell="` + strconv.Itoa(projectID) + `|` + monday + `"]`
+
+	p.waitForNode(cell)
+
+	// The first booking reaches the server; its answer reaches the page once let
+	// through.
+	p.awaitJSON(`(() => {
+		const real = window.fetch;
+		let first = true;
+		window.fetch = async (url, options) => {
+			const answer = await real(url, options);
+			if (first && options?.method === 'POST' && String(url).endsWith('/timesheets')) {
+				first = false;
+				await new Promise((letThrough) => { window.letTheAnswerThrough = letThrough; });
+			}
+			return answer;
+		};
+		return true;
+	})()`, nil)
+
+	p.typeIntoCell(cell, "2")
+
+	p.waitFor("the first number to be booked and its answer held", func() bool {
+		var held bool
+
+		p.awaitJSON(`typeof window.letTheAnswerThrough === 'function'`, &held)
+
+		return held
+	})
+
+	p.typeIntoCell(cell, "3")
+	p.awaitJSON(`(window.letTheAnswerThrough(), true)`, nil)
+
+	p.waitFor("both numbers to have landed", func() bool {
+		total := 0.0
+
+		for _, hours := range p.entriesOn(monday) {
+			total += hours
+		}
+
+		return total >= 3
+	})
+
+	if hours := p.entriesOn(monday); len(hours) != 1 || hours[0] != 3 {
+		t.Errorf("the Monday holds %v, want the one entry corrected to 3", hours)
+	}
+}
+
+// A cell gone back to after its number was booked is still selected whole when the
+// booking's redraw lands, so what is typed next replaces the number rather than
+// joining it.
+//
+// The redraw hands a field it finds being typed into to the field drawn in its
+// place, with the caret after what it held. A field holding the number its cell
+// had just booked looked like one being typed into, because the grid had not yet
+// been drawn from the booking - so going back to correct 2 to 3, and the redraw
+// landing between selecting the 2 and typing the 3, booked 23. Found on a
+// throttled connection, where that gap is seconds long.
+func TestACellGoneBackToStaysSelectedWhenItsBookingIsDrawn(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	var projectID int
+
+	p.awaitJSON(`(async () => {
+		const made = await api('/projects', {
+			method: 'POST', body: JSON.stringify({ name: 'Portal', startDate: '2026-01-01' }),
+		});
+		await loadProjects();
+		return made.id;
+	})()`, &projectID)
+
+	var monday string
+
+	p.awaitJSON(`mondayOf(todayISO())`, &monday)
+
+	p.run("open the week", p.click(`.tab[data-view="week"]`),
+		chromedp.WaitVisible("#table-week", chromedp.ByID))
+
+	// See TestTheWeekIsBookedOnTheGrid for why by hand.
+	p.waitForNode(`#week-add-project option[value="` + strconv.Itoa(projectID) + `"]`)
+	p.run("add a row for the project", chromedp.Evaluate(`(() => {
+		const select = document.querySelector('#week-add-project');
+		select.value = '`+strconv.Itoa(projectID)+`';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+	})()`, nil))
+
+	cell := `#table-week input[data-cell="` + strconv.Itoa(projectID) + `|` + monday + `"]`
+
+	p.waitForNode(cell)
+
+	p.awaitJSON(`(() => {
+		const real = window.fetch;
+		let first = true;
+		window.fetch = async (url, options) => {
+			const answer = await real(url, options);
+			if (first && options?.method === 'POST' && String(url).endsWith('/timesheets')) {
+				first = false;
+				await new Promise((letThrough) => { window.letTheAnswerThrough = letThrough; });
+			}
+			return answer;
+		};
+		return true;
+	})()`, nil)
+
+	p.typeIntoCell(cell, "2")
+
+	p.waitFor("the first number to be booked and its answer held", func() bool {
+		var held bool
+
+		p.awaitJSON(`typeof window.letTheAnswerThrough === 'function'`, &held)
+
+		return held
+	})
+
+	// Back in the cell, its 2 selected to be typed over - and then the booking's
+	// answer, and the redraw it brings.
+	p.run("go back to the cell", chromedp.Focus(cell, chromedp.ByQuery),
+		chromedp.Evaluate(`document.activeElement.select()`, nil))
+	p.awaitJSON(`(window.letTheAnswerThrough(), true)`, nil)
+	p.waitForNode(cell + `:not([data-id=""])`)
+
+	var focused bool
+
+	p.awaitJSON(`document.activeElement?.matches('`+cell+`') ?? false`, &focused)
+
+	if !focused {
+		t.Fatal("the redraw did not hand the focus back to the cell, so this case says nothing")
+	}
+
+	p.run("type the 3", chromedp.KeyEvent("3"+kb.Tab))
+
+	deadline := time.Now().Add(waitPatience)
+
+	var hours []float64
+
+	for time.Now().Before(deadline) {
+		if hours = p.entriesOn(monday); len(hours) == 1 && hours[0] == 3 {
+			return
+		}
+
+		time.Sleep(250 * time.Millisecond)
+	}
+
+	t.Errorf("the Monday holds %v, want the one entry corrected to 3", hours)
+}
+
 // A number being typed survives the grid being drawn again under it, which is
 // what happens when the cell before it was just saved and the week comes back
 // from the server while the next one is being filled in: the digits after the

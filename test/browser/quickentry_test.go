@@ -68,11 +68,11 @@ func TestAQuickEntryIsReadByAFixedWayOfWriting(t *testing.T) {
 
 	p.awaitJSON(`(async () => {
 		const projects = [
-			{ id: 1, name: 'Website relaunch', status: 'active' },
-			{ id: 2, name: 'Support', status: 'active' },
-			{ id: 3, name: 'Website care', status: 'active' },
-			{ id: 4, name: 'Old work', status: 'completed' },
-			{ id: 5, name: 'Internal', status: 'active' },
+			{ id: 1, name: 'Website relaunch', status: 'active', bookable: true },
+			{ id: 2, name: 'Support', status: 'active', bookable: true },
+			{ id: 3, name: 'Website care', status: 'active', bookable: true },
+			{ id: 4, name: 'Old work', status: 'completed', bookable: false },
+			{ id: 5, name: 'Internal', status: 'active', bookable: true },
 		];
 		return `+string(asked)+`.map((line) => {
 			const read = readQuickEntry(line, '2026-11-24', projects);

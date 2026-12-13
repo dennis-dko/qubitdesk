@@ -3561,7 +3561,7 @@ function refreshBulkBar(table) {
   if (assign) {
     const choice = bar.querySelector('.bulk-project');
 
-    fillSelect(choice, cache.projects.filter((project) => project.status === 'active'),
+    fillSelect(choice, cache.projects.filter((project) => project.bookable),
       { placeholder: t('bulk.assignTo', 'Assign to a project …') });
     choice.setAttribute('aria-label', t('bulk.assignTo', 'Assign to a project …'));
     assign.textContent = t('bulk.assign', 'Assign');
@@ -7644,7 +7644,8 @@ async function loadProjects() {
 
   cache.projects = answer?.items ?? [];
 
-  const bookable = cache.projects.filter((p) => p.status === 'active');
+  // Whether a project takes hours is the server's to say, as it is to refuse.
+  const bookable = cache.projects.filter((p) => p.bookable);
   // A blank first option is what lets time be booked without a project, and it
   // is named the same in both places. The stopwatch called it "Project
   // (optional)" while the form beside it called it "No project" - two names for
@@ -8059,7 +8060,7 @@ function templateLabel(template) {
  */
 function templateUsable(template) {
   return !template.projectId
-    || cache.projects.some((project) => project.id === template.projectId && project.status === 'active');
+    || cache.projects.some((project) => project.id === template.projectId && project.bookable);
 }
 
 /** Draws the picker in the booking form and the card listing the templates. */
@@ -8248,7 +8249,7 @@ function readQuickEntry(line, today, projects) {
     return name(daysBefore(today, (now - wanted + 7) % 7));
   });
 
-  const bookable = projects.filter((project) => project.status === 'active');
+  const bookable = projects.filter((project) => project.bookable);
   const problems = [];
   let project = null;
 
@@ -8619,9 +8620,11 @@ async function showEntryHistory(entry) {
  */
 async function reloadTimeViews() {
   // The grid first and only while it is on screen - it is drawn again on arrival
-  // anyway. First, because it is usually what was just typed into: until it is
-  // drawn again, a cell just booked has no entry behind it, and a number typed
-  // into it in the meantime would book a second one.
+  // anyway. First, because it is usually what was just typed into, so it is the
+  // view whose cells should show the server's entries soonest. The order does not
+  // keep a cell from being booked twice: a number typed into a cell before it is
+  // drawn again waits for the cell's save, this reload included, and is weighed
+  // against what that save left - see commitWeekCell.
   if (!$('#view-week')?.hidden) await loadWeekGrid();
 
   await loadTimesheets();
@@ -8899,7 +8902,7 @@ function drawWeekGrid() {
     const own = rows.get(key);
     const project = key === 'none' ? null : cache.projects.find((p) => String(p.id) === key);
     // A closed project takes no new hours, so its cells only show what it has.
-    const open = key === 'none' || project?.status === 'active';
+    const open = key === 'none' || Boolean(project?.bookable);
     const label = key === 'none' ? t('ts.noProject', 'No project') : projectName(Number(key));
 
     const cells = dates.map((date) => {
@@ -8986,7 +8989,7 @@ function drawWeekGrid() {
   const add = $('#week-add-project');
 
   if (add) {
-    const bookable = cache.projects.filter((p) => p.status === 'active' && !rows.has(String(p.id)));
+    const bookable = cache.projects.filter((p) => p.bookable && !rows.has(String(p.id)));
 
     add.replaceChildren(
       el('option', { value: '', text: t('week.choose', 'Choose …') }),
@@ -9002,10 +9005,13 @@ function drawWeekGrid() {
       // Focused first and filled after, because a field takes the focus with the
       // caret in front of what it holds, and the next digit typed went first. A
       // field nobody had typed into yet is selected whole, as the Tab that
-      // reached it left it.
+      // reached it left it - and so is one holding what the server now holds,
+      // which is a number its cell has just booked rather than one being typed:
+      // carried, the 2 somebody had gone back to and selected kept the caret
+      // after it, and the 3 typed over it was booked as 23.
       again.focus();
 
-      if (typing.value !== undefined) {
+      if (typing.value !== undefined && typing.value !== again.dataset.value) {
         again.value = typing.value;
         // A number the page put there is not one the browser reports a change
         // for when the field is left, so it was shown and never booked - see the
@@ -9116,49 +9122,80 @@ async function putOpened(form, path, body, field = 'version') {
   return answer;
 }
 
+/** The save of each cell still on its way, by the cell; see commitWeekCell. */
+const weekCellSaves = new Map();
+
 /**
  * Saves one cell: books a new entry, corrects the one behind it, or takes it back,
  * and draws the grid again whatever the server answered - see saveWeekCell.
+ *
+ * A change waits for the one before it in the same cell and is weighed against
+ * what that one left, not against the grid. The grid learns the entry a cell
+ * booked from the redraw after the save, a request later: typed over before then -
+ * which a telephone's slow answer leaves seconds for - the cell still read as
+ * empty, and its second number was booked beside the first as an entry of its own.
  */
 async function commitWeekCell(input) {
+  const { cell } = input.dataset;
+  const earlier = weekCellSaves.get(cell);
+
+  const save = (async () => {
+    const left = earlier && await earlier.catch(() => null);
+
+    return changeWeekCell(input, left ?? { id: input.dataset.id, value: input.dataset.value });
+  })();
+
+  weekCellSaves.set(cell, save);
+
+  try {
+    await save;
+  } finally {
+    if (weekCellSaves.get(cell) === save) weekCellSaves.delete(cell);
+  }
+}
+
+/**
+ * Makes one cell's change against what the cell holds on the server - the entry
+ * behind it and its number - and answers with what the cell holds afterwards.
+ */
+async function changeWeekCell(input, held) {
   const typed = input.value.trim();
-  const before = input.dataset.value;
 
-  if (typed === before) return;
+  if (typed === held.value) return held;
 
-  const { id, project, date } = input.dataset;
+  const { project, date } = input.dataset;
   const hours = Number(typed);
 
   if (typed === '') {
-    if (!id) return;
+    if (!held.id) return held;
 
     const proceed = await confirmDialog({
       title: t('week.removeTitle', 'Take this entry back?'),
       text: fillIn(t('week.removeText', 'The {0} booked on {1} are deleted.'),
-        [fmtHours(Number(before)), fmtDate(date)]),
+        [fmtHours(Number(held.value)), fmtDate(date)]),
       confirmLabel: t('action.delete', 'delete'),
     });
 
     if (!proceed) {
-      input.value = before;
+      input.value = held.value;
 
-      return;
+      return held;
     }
 
-    await saveWeekCell(() => api(`/timesheets/${id}`, { method: 'DELETE' }),
+    const { saved } = await saveWeekCell(() => api(`/timesheets/${held.id}`, { method: 'DELETE' }),
       t('week.removed', 'Entry taken back'));
 
-    return;
+    return saved ? { id: '', value: '' } : held;
   }
 
   if (!(hours > 0)) {
-    input.value = before;
+    input.value = held.value;
 
-    return;
+    return held;
   }
 
-  const call = id
-    ? () => api(`/timesheets/${id}`, { method: 'PUT', body: JSON.stringify({ durationHours: hours }) })
+  const call = held.id
+    ? () => api(`/timesheets/${held.id}`, { method: 'PUT', body: JSON.stringify({ durationHours: hours }) })
     : () => api('/timesheets', {
       method: 'POST',
       body: JSON.stringify({
@@ -9166,26 +9203,33 @@ async function commitWeekCell(input) {
       }),
     });
 
-  await saveWeekCell(call, t('msg.booked', 'Time booked'));
+  const { saved, answer } = await saveWeekCell(call, t('msg.booked', 'Time booked'));
+
+  return saved ? { id: String(answer?.id ?? held.id), value: String(answer?.durationHours ?? hours) } : held;
 }
 
 /**
  * Makes one cell's change and draws the grid again once, from the server: with
  * everything else after a save, and on its own after a refusal, so a number the
- * server did not take does not stay on screen looking accepted.
+ * server did not take does not stay on screen looking accepted. Answers whether
+ * the change was made, and what the server said to it.
  *
  * Once. It was drawn after the save and then again, and the second redraw landed
  * under whatever was being typed into the next cell by then.
  */
 async function saveWeekCell(call, message) {
   let saved = false;
+  let answer = null;
 
-  await mutate(call, message, async () => {
+  await mutate(call, message, async (result) => {
     saved = true;
+    answer = result;
     await reloadTimeViews();
   });
 
   if (!saved) await loadWeekGrid();
+
+  return { saved, answer };
 }
 
 /**
@@ -9242,6 +9286,9 @@ function forgetTheWeek() {
   weekShown = null;
   weekData = null;
   weekExtraRows.clear();
+  // Or the next account's first change of a cell would wait for this one's save,
+  // and be weighed against an entry that is not its own.
+  weekCellSaves.clear();
 
   $('#table-week tbody')?.replaceChildren();
   $('#table-week tfoot')?.replaceChildren();
@@ -9963,7 +10010,7 @@ function drawVacation() {
 
   $('#vacation-title').textContent = fillIn(t('vacation.title', 'Leave {0}'), [account.year]);
 
-  const given = leaveGiven(account);
+  const given = account.given;
 
   $('#vacation-left').textContent = given
     ? fillIn(t('vacation.left', 'Days left: {0}'), [account.remaining])
@@ -10003,7 +10050,7 @@ async function vacationDocument() {
   const year = account?.year ?? vacationYear ?? Number(todayISO().slice(0, 4));
   const span = new URLSearchParams({ from: `${year}-01-01`, to: `${year}-12-31` });
   const absences = (await api(`/me/absences?${span}`))?.items ?? [];
-  const given = Boolean(account) && leaveGiven(account);
+  const given = Boolean(account?.given);
 
   return {
     title: fillIn(t('vacation.title', 'Leave {0}'), [year]),
@@ -10024,11 +10071,6 @@ async function vacationDocument() {
       },
     }],
   };
-}
-
-/** Whether any leave is given for the year an account of leave describes. */
-function leaveGiven(account) {
-  return account.entitlements.length > 0 && account.year >= account.entitlements[0].fromYear;
 }
 
 /** Forgets the leave the card showed, for an account that has signed out. */
@@ -15442,11 +15484,10 @@ async function renderGlance() {
     reads,
     year,
     balance: notices?.balance?.since ? notices.balance : null,
-    leave: leave && leaveGiven(leave) ? leave : null,
-    // Only an active project takes bookings, so only one can still move
-    // towards its budget.
+    leave: leave?.given ? leave : null,
+    // Only a project that takes hours can still move towards its budget.
     budgets: (projects?.items ?? [])
-      .filter((project) => project.status === 'active' && project.budgetHours > 0)
+      .filter((project) => project.bookable && project.budgetHours > 0)
       .sort((a, b) => b.bookedHours / b.budgetHours - a.bookedHours / a.budgetHours)
       .slice(0, GLANCE_BUDGETS),
   };
@@ -20016,14 +20057,21 @@ function addExportsAndImport(spec) {
       'data-i18n-aria': 'import.title',
       'data-i18n-aria-source': 'What the file would do',
     },
-    el('h2', { 'data-i18n': 'import.title', text: t('import.title', 'What the file would do') }),
+    // Each with its English, as the window's own label: it is made once the
+    // browser's dictionary has been applied, so the copy applyLanguage takes of
+    // an element's English would be the browser's language, and an account that
+    // reads in English would keep it.
+    el('h2', {
+      'data-i18n': 'import.title', 'data-i18n-source': 'What the file would do',
+      text: t('import.title', 'What the file would do'),
+    }),
     el('p', { class: 'muted import-file' }),
     summary,
     legend,
     wrap,
     el('div', { class: 'row import-actions' }, write, el('button', {
       type: 'button', class: 'secondary import-close',
-      'data-i18n': 'action.cancel', text: t('action.cancel', 'Cancel'),
+      'data-i18n': 'action.cancel', 'data-i18n-source': 'Cancel', text: t('action.cancel', 'Cancel'),
     }))));
 
   dialog.hidden = true;
@@ -20238,14 +20286,16 @@ function recordsOnPage(table) {
  * export could not hold it while the file is made. run is given 'all' or 'page'.
  */
 function wireExportScope(button, run) {
+  // With their English, because the menus are made once the browser's dictionary
+  // has been applied: see the import window in addExportsAndImport.
   const menu = el('div', { class: 'export-menu', role: 'menu' },
     el('button', {
       type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'all',
-      'data-i18n': 'export.all', text: t('export.all', 'Everything'),
+      'data-i18n': 'export.all', 'data-i18n-source': 'Everything', text: t('export.all', 'Everything'),
     }),
     el('button', {
       type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'page',
-      'data-i18n': 'export.page', text: t('export.page', 'Current page'),
+      'data-i18n': 'export.page', 'data-i18n-source': 'Current page', text: t('export.page', 'Current page'),
     }));
   const holder = el('span', { class: 'export-scope' });
 
