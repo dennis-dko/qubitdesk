@@ -11,6 +11,7 @@ import (
 
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/domain/repository"
+	domainservice "github.com/dennis-dko/timepulse/internal/domain/service"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 	"github.com/dennis-dko/timepulse/internal/support/spreadsheet"
 )
@@ -80,7 +81,7 @@ func (s *WorkbookService) Export(
 		return nil, err
 	}
 
-	projects, err := s.projectNames(ctx)
+	projects, err := domainservice.ProjectNames(ctx, s.projects, filter.UserID, entries)
 	if err != nil {
 		return nil, err
 	}
@@ -646,21 +647,6 @@ func (s *WorkbookService) userNames(ctx context.Context) (map[uint]string, error
 	names := make(map[uint]string, len(people))
 	for _, person := range people {
 		names[person.ID] = person.Name
-	}
-
-	return names, nil
-}
-
-// projectNames maps ids to names, for the export.
-func (s *WorkbookService) projectNames(ctx context.Context) (map[uint]string, error) {
-	projects, err := s.projects.GetAll(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	names := make(map[uint]string, len(projects))
-	for _, project := range projects {
-		names[project.ID] = project.Name
 	}
 
 	return names, nil

@@ -54,3 +54,47 @@ func (s ProjectScope) RequireVisible(
 
 	return RequireVisible(project, viewerID)
 }
+
+// ProjectNames names the projects the entries were booked on that the viewer may
+// see.
+//
+// One the viewer may not see is left out exactly as one that has gone is, for the
+// reason RequireVisible answers not-found: whatever writes these names down - the
+// statistics, an export, the calendar feed - must not tell the two apart, or the
+// difference is the leak. An entry can sit on somebody else's project, because an
+// edit could put hours on a colleague's private category before it checked the
+// pair, and splitting the shared projects moved only the entries on those. The
+// feed left such a name out while the statistics and the export wrote it, which is
+// why there is one of this now.
+//
+// A project the store could not read is an error rather than one more name left
+// out.
+func ProjectNames(
+	ctx context.Context, projects repository.ProjectRepository, viewerID uint, entries []*model.Timesheet,
+) (map[uint]string, error) {
+	names := make(map[uint]string)
+	asked := make(map[uint]bool)
+
+	for _, entry := range entries {
+		if !entry.HasProject() || asked[*entry.ProjectID] {
+			continue
+		}
+
+		asked[*entry.ProjectID] = true
+
+		project, err := projects.GetByID(ctx, *entry.ProjectID)
+		if apperror.KindOf(err) == apperror.KindNotFound {
+			continue
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		if RequireVisible(project, viewerID) == nil {
+			names[project.ID] = project.Name
+		}
+	}
+
+	return names, nil
+}
