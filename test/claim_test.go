@@ -253,6 +253,65 @@ func TestTheLedgerNamesOnlyFilesThatAreThere(t *testing.T) {
 	}
 }
 
+// standing is the sentence that opens the ledger's account of where it stands.
+var standing = regexp.MustCompile(`\*\*Where it stands\.\*\* \*\*(\d+) of (\d+)\*\*`)
+
+// readsAtTheBar is how a ledger row ends: how many of the two consecutive
+// empty reads the bar asks for the file has.
+var readsAtTheBar = regexp.MustCompile(`([0-2]) of 2 \|$`)
+
+// TestTheLedgerCountsTheRowsItSaysStandAtTheBar holds the sentence that opens
+// "Where it stands" to the rows below it.
+//
+// Condition 1 of the target state in doc/audit-method.md is arithmetic over the
+// rows - each ends with how many of its two empty reads it has - while the
+// sentence reporting that arithmetic is written by hand. The two parted for two
+// months: the row for cmd/main.go went on ending "0 of 2" after the finding of
+// 2026-10-04 that reset it, through the reads that brought it back to the bar
+// and every paragraph since that said all ten stood there. Whoever counts the
+// rows finds nine, and either reads main twice more for nothing or stops
+// believing the paragraph, which is the one sentence an audit starts from.
+func TestTheLedgerCountsTheRowsItSaysStandAtTheBar(t *testing.T) {
+	ledger := read(t, filepath.Join("..", "doc", "audit-ledger.md"))
+
+	claim := standing.FindStringSubmatch(ledger)
+	if claim == nil {
+		t.Fatal("the ledger has no sentence opening with where it stands; the extraction has stopped matching it")
+	}
+
+	rows, atTheBar := 0, 0
+
+	var short []string
+
+	for _, line := range strings.Split(ledger, "\n") {
+		if !strings.HasPrefix(line, "| `") {
+			continue
+		}
+
+		rows++
+
+		file := backticked.FindStringSubmatch(line)[1]
+
+		reads := readsAtTheBar.FindStringSubmatch(strings.TrimRight(line, " \r"))
+		if reads == nil {
+			t.Errorf("the ledger's row for %s does not end with how many of its two empty reads it has", file)
+
+			continue
+		}
+
+		if reads[1] == "2" {
+			atTheBar++
+		} else {
+			short = append(short, file+" ("+reads[1]+" of 2)")
+		}
+	}
+
+	if claim[1] != strconv.Itoa(atTheBar) || claim[2] != strconv.Itoa(rows) {
+		t.Errorf("the ledger says %s of %s rows stand at the bar, and its rows say %d of %d - short of it: %s",
+			claim[1], claim[2], atTheBar, rows, strings.Join(short, ", "))
+	}
+}
+
 // namedPaths returns every repository file CLAUDE.md names, in document order.
 //
 // tops is the set of top-level directories, and it is what separates this
