@@ -20057,14 +20057,21 @@ function addExportsAndImport(spec) {
       'data-i18n-aria': 'import.title',
       'data-i18n-aria-source': 'What the file would do',
     },
-    el('h2', { 'data-i18n': 'import.title', text: t('import.title', 'What the file would do') }),
+    // Each with its English, as the window's own label: it is made once the
+    // browser's dictionary has been applied, so the copy applyLanguage takes of
+    // an element's English would be the browser's language, and an account that
+    // reads in English would keep it.
+    el('h2', {
+      'data-i18n': 'import.title', 'data-i18n-source': 'What the file would do',
+      text: t('import.title', 'What the file would do'),
+    }),
     el('p', { class: 'muted import-file' }),
     summary,
     legend,
     wrap,
     el('div', { class: 'row import-actions' }, write, el('button', {
       type: 'button', class: 'secondary import-close',
-      'data-i18n': 'action.cancel', text: t('action.cancel', 'Cancel'),
+      'data-i18n': 'action.cancel', 'data-i18n-source': 'Cancel', text: t('action.cancel', 'Cancel'),
     }))));
 
   dialog.hidden = true;
@@ -20279,14 +20286,16 @@ function recordsOnPage(table) {
  * export could not hold it while the file is made. run is given 'all' or 'page'.
  */
 function wireExportScope(button, run) {
+  // With their English, because the menus are made once the browser's dictionary
+  // has been applied: see the import window in addExportsAndImport.
   const menu = el('div', { class: 'export-menu', role: 'menu' },
     el('button', {
       type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'all',
-      'data-i18n': 'export.all', text: t('export.all', 'Everything'),
+      'data-i18n': 'export.all', 'data-i18n-source': 'Everything', text: t('export.all', 'Everything'),
     }),
     el('button', {
       type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'page',
-      'data-i18n': 'export.page', text: t('export.page', 'Current page'),
+      'data-i18n': 'export.page', 'data-i18n-source': 'Current page', text: t('export.page', 'Current page'),
     }));
   const holder = el('span', { class: 'export-scope' });
 
