@@ -3561,7 +3561,7 @@ function refreshBulkBar(table) {
   if (assign) {
     const choice = bar.querySelector('.bulk-project');
 
-    fillSelect(choice, cache.projects.filter((project) => project.status === 'active'),
+    fillSelect(choice, cache.projects.filter((project) => project.bookable),
       { placeholder: t('bulk.assignTo', 'Assign to a project …') });
     choice.setAttribute('aria-label', t('bulk.assignTo', 'Assign to a project …'));
     assign.textContent = t('bulk.assign', 'Assign');
@@ -7644,7 +7644,8 @@ async function loadProjects() {
 
   cache.projects = answer?.items ?? [];
 
-  const bookable = cache.projects.filter((p) => p.status === 'active');
+  // Whether a project takes hours is the server's to say, as it is to refuse.
+  const bookable = cache.projects.filter((p) => p.bookable);
   // A blank first option is what lets time be booked without a project, and it
   // is named the same in both places. The stopwatch called it "Project
   // (optional)" while the form beside it called it "No project" - two names for
@@ -8059,7 +8060,7 @@ function templateLabel(template) {
  */
 function templateUsable(template) {
   return !template.projectId
-    || cache.projects.some((project) => project.id === template.projectId && project.status === 'active');
+    || cache.projects.some((project) => project.id === template.projectId && project.bookable);
 }
 
 /** Draws the picker in the booking form and the card listing the templates. */
@@ -8248,7 +8249,7 @@ function readQuickEntry(line, today, projects) {
     return name(daysBefore(today, (now - wanted + 7) % 7));
   });
 
-  const bookable = projects.filter((project) => project.status === 'active');
+  const bookable = projects.filter((project) => project.bookable);
   const problems = [];
   let project = null;
 
@@ -8899,7 +8900,7 @@ function drawWeekGrid() {
     const own = rows.get(key);
     const project = key === 'none' ? null : cache.projects.find((p) => String(p.id) === key);
     // A closed project takes no new hours, so its cells only show what it has.
-    const open = key === 'none' || project?.status === 'active';
+    const open = key === 'none' || Boolean(project?.bookable);
     const label = key === 'none' ? t('ts.noProject', 'No project') : projectName(Number(key));
 
     const cells = dates.map((date) => {
@@ -8986,7 +8987,7 @@ function drawWeekGrid() {
   const add = $('#week-add-project');
 
   if (add) {
-    const bookable = cache.projects.filter((p) => p.status === 'active' && !rows.has(String(p.id)));
+    const bookable = cache.projects.filter((p) => p.bookable && !rows.has(String(p.id)));
 
     add.replaceChildren(
       el('option', { value: '', text: t('week.choose', 'Choose …') }),
@@ -15443,10 +15444,9 @@ async function renderGlance() {
     year,
     balance: notices?.balance?.since ? notices.balance : null,
     leave: leave && leaveGiven(leave) ? leave : null,
-    // Only an active project takes bookings, so only one can still move
-    // towards its budget.
+    // Only a project that takes hours can still move towards its budget.
     budgets: (projects?.items ?? [])
-      .filter((project) => project.status === 'active' && project.budgetHours > 0)
+      .filter((project) => project.bookable && project.budgetHours > 0)
       .sort((a, b) => b.bookedHours / b.budgetHours - a.bookedHours / a.budgetHours)
       .slice(0, GLANCE_BUDGETS),
   };
