@@ -12,6 +12,7 @@ import (
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/domain/repository"
 	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/memory"
+	"github.com/dennis-dko/timepulse/internal/support/spreadsheet"
 )
 
 // lifecycle is a project's three services wired as main wires them, over
@@ -300,5 +301,36 @@ func TestAnImportAsksAgainWhetherItsProjectsTakeHoursWhenItWrites(t *testing.T) 
 
 	if n := entriesOf(t, f); n != 0 {
 		t.Errorf("the completed project holds %d entries from the import, want none", n)
+	}
+}
+
+// A row of a file naming a project that takes no more hours is refused in the
+// plan, before anything is confirmed: the import's half of the rule a booking
+// keeps, which its write then asks again.
+func TestAnImportPlansNoHoursOntoAProjectThatTakesNone(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+
+	completed := model.ProjectStatusCompleted
+	if _, err := f.projects.UpdateProject(ctx, command.UpdateProjectCommand{
+		ID: f.projectID, ActorID: f.userID, Status: &completed,
+	}); err != nil {
+		t.Fatalf("complete the project: %v", err)
+	}
+
+	actor, err := f.userRepo.GetByID(ctx, f.userID)
+	if err != nil {
+		t.Fatalf("read the account back: %v", err)
+	}
+
+	plan, err := service.NewWorkbookService(f.timesheetRepo, f.userRepo, f.projectRepo, f.timesheets).
+		Plan(ctx, []spreadsheet.Row{{Number: 2, Date: day(9), Project: "Website", Hours: 2}},
+			nil, actor, false, service.RowChoice{})
+	if err != nil {
+		t.Fatalf("plan: %v", err)
+	}
+
+	if row := plan.Rows[0]; row.Writable() || row.Code != "projectNotActive" {
+		t.Errorf("a row onto a completed project was planned as %+v, want it refused as projectNotActive", row)
 	}
 }
