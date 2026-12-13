@@ -3152,6 +3152,8 @@ function drawPager(table, pager, matched) {
     button.title = label;
     button.disabled = off;
   }
+
+  fitThePager(pager.nav);
 }
 
 /**
@@ -3236,6 +3238,8 @@ function ensurePagerControls(table, pager) {
         step('next', '›'), step('last', '»')));
 
     anchor.after(pager.nav);
+    pagerUnder.set(anchor, pager.nav);
+    pagerFitWatch().observe(anchor);
 
     // The fading edge follows the box: scrolled, shown on a tab that hid it, or
     // narrowed with the window. Once per box, which outlives the controls a
@@ -3266,6 +3270,51 @@ function scrollEdgeWatch() {
   });
 
   return scrollEdges;
+}
+
+/**
+ * Puts a pager's page on a line of its own above the steps between pages where
+ * the steps and the page do not fit on one line, and leaves them one row where
+ * they do.
+ *
+ * The row stands at the pager's right, so a row wider than the pager ran out
+ * past its left edge, where nothing scrolls: on a telephone 320 pixels wide the
+ * first step stood half off the screen. Measured rather than given a width, as
+ * the bar is - the room the row needs depends on the language, the face and how
+ * many pages there are to count - and always measured on one line, so the
+ * answer cannot feed itself.
+ */
+function fitThePager(nav) {
+  const row = nav.querySelector('.pager-buttons');
+  if (!row) return;
+
+  row.classList.remove('stacked');
+
+  if (!row.hidden && row.getBoundingClientRect().width > nav.clientWidth + 0.5) row.classList.add('stacked');
+}
+
+/** The pager under each box, for the observer that fits it. */
+const pagerUnder = new WeakMap();
+
+let pagerFits = null;
+
+/**
+ * The one observer that fits a pager again when the box above it changes size:
+ * the window narrowed, or the tab it stands on shown. The box rather than the
+ * pager, because fitting changes the pager's height: an observer of the pager
+ * that fitted it in its own turn would set off the browser's "loop completed
+ * with undelivered notifications" error, and one that waited for the next frame
+ * left the row off the screen for that frame - measured, both.
+ */
+function pagerFitWatch() {
+  pagerFits ??= new ResizeObserver((changed) => {
+    for (const { target } of changed) {
+      const nav = pagerUnder.get(target);
+      if (nav) fitThePager(nav);
+    }
+  });
+
+  return pagerFits;
 }
 
 /**

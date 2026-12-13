@@ -1474,6 +1474,11 @@ kbd {
 .pager-page { font-variant-numeric: tabular-nums; padding-inline: 6px; white-space: nowrap; }
 .pager-range { font-variant-numeric: tabular-nums; }
 
+/* Where the steps and the page between them are wider than the pager, the page
+   takes a line of its own above the steps - fitThePager measures which. */
+.pager-buttons.stacked { flex-wrap: wrap; justify-content: flex-end; }
+.pager-buttons.stacked .pager-page { flex-basis: 100%; order: -1; text-align: end; }
+
 /* A long table scrolls inside its box rather than lengthening the page, and
  * keeps its headings in view while it does.
  *
