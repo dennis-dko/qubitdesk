@@ -8620,9 +8620,11 @@ async function showEntryHistory(entry) {
  */
 async function reloadTimeViews() {
   // The grid first and only while it is on screen - it is drawn again on arrival
-  // anyway. First, because it is usually what was just typed into: until it is
-  // drawn again, a cell just booked has no entry behind it, and a number typed
-  // into it in the meantime would book a second one.
+  // anyway. First, because it is usually what was just typed into, so it is the
+  // view whose cells should show the server's entries soonest. The order does not
+  // keep a cell from being booked twice: a number typed into a cell before it is
+  // drawn again waits for the cell's save, this reload included, and is weighed
+  // against what that save left - see commitWeekCell.
   if (!$('#view-week')?.hidden) await loadWeekGrid();
 
   await loadTimesheets();
