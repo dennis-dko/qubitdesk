@@ -9003,10 +9003,13 @@ function drawWeekGrid() {
       // Focused first and filled after, because a field takes the focus with the
       // caret in front of what it holds, and the next digit typed went first. A
       // field nobody had typed into yet is selected whole, as the Tab that
-      // reached it left it.
+      // reached it left it - and so is one holding what the server now holds,
+      // which is a number its cell has just booked rather than one being typed:
+      // carried, the 2 somebody had gone back to and selected kept the caret
+      // after it, and the 3 typed over it was booked as 23.
       again.focus();
 
-      if (typing.value !== undefined) {
+      if (typing.value !== undefined && typing.value !== again.dataset.value) {
         again.value = typing.value;
         // A number the page put there is not one the browser reports a change
         // for when the field is left, so it was shown and never booked - see the
