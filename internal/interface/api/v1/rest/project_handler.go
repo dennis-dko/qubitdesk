@@ -9,24 +9,18 @@ import (
 	"github.com/dennis-dko/timepulse/internal/application/v1/query"
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
-	domainservice "github.com/dennis-dko/timepulse/internal/domain/service"
 )
 
 // ProjectHandler serves the project endpoints.
 type ProjectHandler struct {
 	projects service.ProjectService
-	domain   *domainservice.ProjectDomainService
 	authz    *Authorizer
 	timezone InstanceTimezoneFunc
 }
 
 // NewProjectHandler creates a project handler.
-func NewProjectHandler(
-	projects service.ProjectService,
-	domain *domainservice.ProjectDomainService,
-	authz *Authorizer,
-) *ProjectHandler {
-	return &ProjectHandler{projects: projects, domain: domain, authz: authz}
+func NewProjectHandler(projects service.ProjectService, authz *Authorizer) *ProjectHandler {
+	return &ProjectHandler{projects: projects, authz: authz}
 }
 
 // WithTimezone attaches the instance-wide zone, which decides the day a project
@@ -273,8 +267,9 @@ func (h *ProjectHandler) Delete(c *gofr.Context) (any, error) {
 // reason: there is one kind of project, so one right decides, and whether it is yours
 // is the service's own check.
 
-// Archive handles POST /api/v1/projects/{id}/archive, delegating to the domain
-// service that owns the archiving preconditions.
+// Archive handles POST /api/v1/projects/{id}/archive, which the service makes
+// a change of the project's status and answers as every other change of a
+// project is answered.
 func (h *ProjectHandler) Archive(c *gofr.Context) (any, error) {
 	principal, err := h.authz.Require(c, model.PermProjectArchive)
 	if err != nil {
@@ -291,22 +286,10 @@ func (h *ProjectHandler) Archive(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	project, err := h.domain.ArchiveProject(c, id, actorID)
+	result, err := h.projects.ArchiveProject(c, command.ArchiveProjectCommand{ID: id, ActorID: actorID})
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	resp := ProjectResponse{
-		ID:          project.ID,
-		Name:        project.Name,
-		Description: project.Description,
-		StartDate:   Date{Time: project.StartDate},
-		Status:      project.Status,
-	}
-
-	if project.EndDate != nil {
-		resp.EndDate = &Date{Time: *project.EndDate}
-	}
-
-	return resp, nil
+	return newProjectResponse(result.Result), nil
 }

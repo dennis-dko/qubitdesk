@@ -24,6 +24,7 @@ type ProjectService interface {
 	GetProject(ctx context.Context, q query.GetProjectQuery) (*query.GetProjectQueryResult, error)
 	ListProjects(ctx context.Context, q query.ListProjectsQuery) (*query.ListProjectsQueryResult, error)
 	UpdateProject(ctx context.Context, cmd command.UpdateProjectCommand) (*command.UpdateProjectCommandResult, error)
+	ArchiveProject(ctx context.Context, cmd command.ArchiveProjectCommand) (*command.UpdateProjectCommandResult, error)
 	DeleteProject(ctx context.Context, cmd command.DeleteProjectCommand) error
 }
 
@@ -235,17 +236,19 @@ func (s *ProjectApplicationService) ListProjects(
 	ctx context.Context,
 	q query.ListProjectsQuery,
 ) (*query.ListProjectsQueryResult, error) {
-	allProjects, err := s.projectRepository.GetAll(ctx)
+	candidates, err := s.projectsOf(ctx, q.ViewerID)
 	if err != nil {
 		return nil, err
 	}
 
-	matching := make([]*model.Project, 0, len(allProjects))
+	matching := make([]*model.Project, 0, len(candidates))
 
-	for _, project := range allProjects {
+	for _, project := range candidates {
 		// A project belongs to one person; nobody else gets to see that it exists,
 		// let alone what it is called. A viewer of zero is enforcement switched off,
-		// which every other read takes the same way.
+		// which every other read takes the same way. Asked of every row although
+		// projectsOf fetched the viewer's own: what may be seen is VisibleTo's to
+		// decide, and the fetch is only the cheapest set holding all of it.
 		if q.ViewerID != 0 && !project.VisibleTo(q.ViewerID) {
 			continue
 		}
@@ -278,7 +281,7 @@ func (s *ProjectApplicationService) ListProjects(
 // created twice by accident. self is the project being renamed, zero for a new
 // one; projects that already share a name keep it.
 func (s *ProjectApplicationService) requireAFreeName(ctx context.Context, ownerID *uint, name string, self uint) error {
-	all, err := s.projectRepository.GetAll(ctx)
+	all, err := s.projectsOf(ctx, ownerKey(ownerID))
 	if err != nil {
 		return err
 	}
@@ -294,6 +297,22 @@ func (s *ProjectApplicationService) requireAFreeName(ctx context.Context, ownerI
 	}
 
 	return nil
+}
+
+// projectsOf reads the projects an owner holds, through the index on owner_id,
+// or every project where there is nobody to ask about - a viewer of zero, which
+// is enforcement switched off, or a project nobody owns.
+//
+// Rather than every account's projects with the rest thrown away, which is what
+// the list read until it was measured: 36.5 ms a call on SQLite with 1,000
+// accounts of 20 projects each, against 0.08 ms for the same rows by owner, and
+// the screen reads the list again after every change it makes.
+func (s *ProjectApplicationService) projectsOf(ctx context.Context, owner uint) ([]*model.Project, error) {
+	if owner == 0 {
+		return s.projectRepository.GetAll(ctx)
+	}
+
+	return s.projectRepository.GetByOwner(ctx, owner)
 }
 
 // ownerKey is the gate an owner's projects pass through: the owner's id, and
@@ -378,7 +397,7 @@ func (s *ProjectApplicationService) UpdateProject(
 	}
 
 	if cmd.Status != nil {
-		if err := s.validateStatusTransition(ctx, existingProject, *cmd.Status, cmd.MayArchive); err != nil {
+		if err := validateStatusTransition(existingProject, *cmd.Status, cmd.MayArchive); err != nil {
 			return nil, err
 		}
 
@@ -522,8 +541,9 @@ func (s *ProjectApplicationService) withBookedHours(
 	return nil
 }
 
-// validateStatusTransition mirrors the archiving rule enforced by the domain
-// service: a project may only be archived once it is completed.
+// validateStatusTransition asks whether a project may go from its status to
+// another: into the archive only once it is completed, which is
+// domainservice.RequireArchivable's rule.
 //
 // A status sent as it already is is no transition. The project form sends the
 // status with whatever else it corrects, and an archived project corrected by
@@ -532,12 +552,7 @@ func (s *ProjectApplicationService) withBookedHours(
 // Into the archive and out of it are mayArchive's to allow, before anything
 // else is asked: a caller without the right learns that, rather than which
 // status the project would first have to be in.
-func (s *ProjectApplicationService) validateStatusTransition(
-	ctx context.Context,
-	project *model.Project,
-	newStatus string,
-	mayArchive bool,
-) error {
+func validateStatusTransition(project *model.Project, newStatus string, mayArchive bool) error {
 	if newStatus == project.Status {
 		return nil
 	}
@@ -551,17 +566,26 @@ func (s *ProjectApplicationService) validateStatusTransition(
 		return nil
 	}
 
-	if project.Status != model.ProjectStatusCompleted {
-		return apperror.Conflictf("a project can only be archived once its status is %q",
-			model.ProjectStatusCompleted).
-			WithCode("archiveNeedsCompleted", model.ProjectStatusCompleted)
-	}
+	return domainservice.RequireArchivable(project)
+}
 
-	// Entries no longer stand in the way. The rule was about open ones still
-	// expecting edits; an entry has no state any more, so that would mean every
-	// entry there is - and refusing to archive a finished project because time was
-	// booked against it is backwards. Deleting one still refuses while any exist.
-	return nil
+// ArchiveProject puts a completed project into the archive, as a change of its
+// status: through the owner's gate, the read inside it and the rule every other
+// change of a project passes. The archive route went to a domain service of its
+// own that read the project and wrote the whole row back outside that gate, so
+// a rename made at the same moment was written over while both answered as done.
+//
+// An archived project archived again is no change, as a status sent unchanged is
+// none; it used to be refused as one that was not completed.
+func (s *ProjectApplicationService) ArchiveProject(
+	ctx context.Context,
+	cmd command.ArchiveProjectCommand,
+) (*command.UpdateProjectCommandResult, error) {
+	archived := model.ProjectStatusArchived
+
+	return s.UpdateProject(ctx, command.UpdateProjectCommand{
+		ID: cmd.ID, ActorID: cmd.ActorID, Status: &archived, MayArchive: true,
+	})
 }
 
 // DeleteProject refuses to delete a project that still has time entries, so

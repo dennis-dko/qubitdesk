@@ -166,12 +166,12 @@ func (s *StatisticsService) Own(
 	stats.Tags = tagTotals(perTag)
 	stats.UntaggedHours = model.SettledHours(stats.UntaggedHours)
 
-	projects, err := s.projectTotals(ctx, perProject, withoutProject)
+	names, err := domainservice.ProjectNames(ctx, s.projects, userID, entries)
 	if err != nil {
 		return nil, err
 	}
 
-	stats.Projects = projects
+	stats.Projects = projectTotals(perProject, withoutProject, names)
 
 	return stats, nil
 }
@@ -216,29 +216,17 @@ func everyDayInRange(from, to time.Time, totals map[string]float64) []DayTotal {
 	return days
 }
 
-// projectTotals resolves the names, and puts the uncategorised hours last.
-func (s *StatisticsService) projectTotals(
-	ctx context.Context,
-	perProject map[uint]float64,
-	withoutProject float64,
-) ([]ProjectTotal, error) {
+// projectTotals puts the names to the totals, and the uncategorised hours last.
+//
+// A project names lacks - gone since, or somebody else's - still counts: its
+// hours are the reader's own, so they are shown without a name rather than
+// dropped.
+func projectTotals(perProject map[uint]float64, withoutProject float64, names map[uint]string) []ProjectTotal {
 	totals := make([]ProjectTotal, 0, len(perProject)+1)
 
 	for id, hours := range perProject {
-		name := ""
-
-		// A project that has since been deleted leaves entries behind that still
-		// count; they are shown without a name rather than dropped. Only that: a
-		// project the database did not answer for is not one nobody can name.
-		switch project, err := s.projects.GetByID(ctx, id); {
-		case err == nil:
-			name = project.Name
-		case apperror.KindOf(err) != apperror.KindNotFound:
-			return nil, err
-		}
-
 		projectID := id
-		totals = append(totals, ProjectTotal{ProjectID: &projectID, Name: name, Hours: model.SettledHours(hours)})
+		totals = append(totals, ProjectTotal{ProjectID: &projectID, Name: names[id], Hours: model.SettledHours(hours)})
 	}
 
 	// Most hours first, which is the order somebody reads a chart in.
@@ -250,5 +238,5 @@ func (s *StatisticsService) projectTotals(
 		totals = append(totals, ProjectTotal{Hours: model.SettledHours(withoutProject)})
 	}
 
-	return totals, nil
+	return totals
 }

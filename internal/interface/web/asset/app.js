@@ -6382,6 +6382,44 @@ function subjectID() {
 }
 
 /**
+ * What is worked out on request for the account on screen: the key its draw is
+ * kept under, and the card it is shown in where it has one of its own.
+ */
+const SUBJECT_EVALUATIONS = [
+  { draw: 'overtime', card: '#overtime-result' },
+  { draw: 'report', card: '#report-result' },
+  { draw: 'reportChart' },
+  { draw: 'statement', card: '#statement-result' },
+];
+
+/**
+ * Puts away what was worked out for the account the screens have just turned
+ * from, and forgets the answers it was drawn from.
+ *
+ * Hiding the cards was not enough. Each draw is kept with its answer and shows
+ * the card it fills, and the reload that follows a turn draws everything again -
+ * so the first account's balance, report and statement were back at once, under
+ * the banner naming the second, and the statement had never been hidden at all.
+ */
+function putAwayEvaluations() {
+  for (const { draw, card } of SUBJECT_EVALUATIONS) {
+    stopRedrawing(draw);
+
+    if (card) $(card).hidden = true;
+  }
+
+  // The year beside the evaluations is loaded where it is looked at, and the
+  // reload after a turn asks nothing outside its own list - so the first
+  // account's year stayed under the second one's name. Asked again for whoever
+  // the screens show now, once it has been looked at.
+  if (yearData) {
+    yearData = null;
+    stopRedrawing('yearMap');
+    mutate(loadYearMap, null, null);
+  }
+}
+
+/**
  * A read of time, with userId while the screens show somebody a manager looks
  * after - so every screen asks the server about the same account, and none of
  * them about the manager by accident.
@@ -6428,7 +6466,12 @@ async function loadTeam() {
     ? (await api('/me/team'))?.items ?? []
     : [];
 
-  if (viewingFor) viewingFor = myTeam.find((member) => member.id === viewingFor.id) ?? null;
+  if (viewingFor) {
+    viewingFor = myTeam.find((member) => member.id === viewingFor.id) ?? null;
+
+    // Taken back while it was on screen: the screens are one's own now.
+    if (!viewingFor) putAwayEvaluations();
+  }
 
   const picker = $('#viewing-for-picker');
   if (picker) {
@@ -6483,11 +6526,8 @@ function showViewingFor() {
 async function viewTimeOf(id) {
   viewingFor = myTeam.find((member) => String(member.id) === String(id)) ?? null;
 
-  // What was evaluated a moment ago was another account's period.
-  for (const result of ['#overtime-result', '#report-result']) {
-    const card = $(result);
-    if (card) card.hidden = true;
-  }
+  // What was worked out a moment ago was another account's.
+  putAwayEvaluations();
 
   showViewingFor();
   await refreshAll();
@@ -7596,7 +7636,13 @@ async function loadProjects() {
   // A manager books on the projects of the account on screen and keeps them, so
   // every list below is that account's while it is there.
   const owner = viewingFor ? `?ownerId=${viewingFor.id}` : '';
-  cache.projects = (await api(`/projects${owner}`))?.items ?? [];
+  const subject = subjectID();
+  const answer = await api(`/projects${owner}`);
+
+  // Asked for the account the screens have turned from since.
+  if (subject !== subjectID()) return;
+
+  cache.projects = answer?.items ?? [];
 
   const bookable = cache.projects.filter((p) => p.status === 'active');
   // A blank first option is what lets time be booked without a project, and it
@@ -8692,7 +8738,10 @@ let unassignedEntries = 0;
  * happens to show.
  */
 async function countUnassigned() {
+  const subject = subjectID();
   const answer = await api(`/timesheets?${forSubject({ projectId: 'none', limit: '1' })}`);
+
+  if (subject !== subjectID()) return;
 
   unassignedEntries = answer?.totalCount ?? 0;
 
@@ -9372,6 +9421,7 @@ async function loadCalendar() {
   const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
 
   const span = { from: ISO_DAY(first), to: ISO_DAY(last) };
+  const subject = subjectID();
 
   // The month's days beside its entries, for what each day is besides worked on:
   // a day somebody is away.
@@ -9382,8 +9432,9 @@ async function loadCalendar() {
 
   // Not drawn if the arrows have moved on while it was on its way. Two quick
   // presses ask for two months at once, and the fuller one answers later: drawn
-  // anyway, it put the month left behind under arrows already past it.
-  if (calendarMonth !== first) return;
+  // anyway, it put the month left behind under arrows already past it. Nor if
+  // the screens have turned to another account, for the same reason.
+  if (calendarMonth !== first || subject !== subjectID()) return;
 
   const byDay = new Map();
   for (const entry of entries) {
@@ -10079,6 +10130,7 @@ async function loadYearMap() {
   if (!yearShown) yearShown = Number(todayISO().slice(0, 4));
 
   const year = yearShown;
+  const subject = subjectID();
   const span = (y) => new URLSearchParams({ from: `${y}-01-01`, to: `${y}-12-31` });
 
   const [shown, before] = await Promise.all([
@@ -10086,8 +10138,9 @@ async function loadYearMap() {
     api(`/me/days?${forSubject(span(year - 1))}`),
   ]);
 
-  // Overtaken by a step to another year while this was on its way.
-  if (year !== yearShown) return;
+  // Overtaken by a step to another year, or a turn to another account, while
+  // this was on its way.
+  if (year !== yearShown || subject !== subjectID()) return;
 
   yearData = { year, days: shown?.days ?? [], before: before?.days ?? [] };
 
@@ -16181,7 +16234,9 @@ async function loadSetup() {
     return;
   }
 
-  if (!shouldShowSetup(setup.state)) {
+  // The server decides, because dismissing settles only the optional steps and
+  // the rule is its own: anything required and undone brings the wizard back.
+  if (!setup.state.show) {
     $('#setup-wizard').hidden = true;
 
     return;
@@ -16211,16 +16266,6 @@ async function loadSetup() {
   }
 
   $('#setup-wizard').hidden = false;
-}
-
-/**
- * Mirrors the server's rule: dismissing the wizard settles the optional steps,
- * not the required ones. Anything required and undone brings it back.
- */
-function shouldShowSetup(state) {
-  const outstanding = state.steps.some((s) => s.required && !s.done);
-
-  return !state.completed || outstanding;
 }
 
 function renderSetup() {
@@ -16406,9 +16451,7 @@ function wireSetup() {
   });
 
   $('#setup-dismiss').addEventListener('click', async () => {
-    const outstanding = setup.state.steps.filter((s) => s.required && !s.done);
-
-    if (outstanding.length > 0) {
+    if (setup.state.outstandingRequired > 0) {
       setupError(t('setup.stillRequired',
         'These steps have to be settled first; the wizard will keep coming back until they are.'));
 
@@ -18340,12 +18383,15 @@ async function loadStatistics() {
   if (!$('#statistics-from').value) setDateField($('#statistics-from'), range.from);
   if (!$('#statistics-to').value) setDateField($('#statistics-to'), range.to);
 
+  const subject = subjectID();
   const params = forSubject({
     from: $('#statistics-from').value,
     to: $('#statistics-to').value,
   });
 
   const stats = await api(`/me/statistics?${params}`);
+
+  if (subject !== subjectID()) return;
 
   statisticsShown = stats;
   evaluatedPeriod.statistics = { from: stats.from, to: stats.to };
@@ -20343,10 +20389,13 @@ async function loadReportChart(from, to, projectId) {
   // Scoped the way the evaluation was. The endpoint answers for every project
   // unless told otherwise, so an unscoped chart beside a table totalling one
   // project is two different numbers on one screen, both offered as the answer.
+  const subject = subjectID();
   const params = forSubject({ from, to });
   if (projectId) params.set('projectId', projectId);
 
   const stats = await api(`/me/statistics?${params}`);
+
+  if (subject !== subjectID()) return;
 
   const everyProject = !projectId;
 
@@ -24379,11 +24428,16 @@ function wireForms() {
     if (to) params.set('to', to);
     const suffix = params.toString() ? `?${params}` : '';
 
+    const subject = subjectID();
+
     mutate(async () => {
       // /reports rather than /projects/{id}/report, because the selection is not
       // always a project: an empty projectId means every one of them and "none"
       // means the hours that never got one, and neither fits in a path.
       const report = await api(`/reports${suffix}`);
+
+      // The account the screens turned from while this was on its way.
+      if (subject !== subjectID()) return;
 
       // Drawn through redrawable, so a language change draws it again from this
       // same answer rather than leaving an English total under a German heading.
@@ -24411,9 +24465,17 @@ function wireForms() {
     fillTable($('#table-overtime tbody'), rows, 4,
       t('ot.nothingCounts', 'Nothing in this period counts towards the balance.'));
 
+    // The day from which every working day counts is set under the account's own
+    // My account and nowhere else, so under a balance looked after the rule says
+    // whose day it is: sent to their own account, a manager would change their
+    // own balance and leave this one as it was.
+    const someoneElses = me.user && balance.userId !== me.user.id;
     $('#overtime-rule').textContent = balance.everyDayCountsFrom
       ? fillIn(t('ot.ruleEveryDay', 'Every working day counts from {0}.'), [fmtDate(balance.everyDayCountsFrom)])
-      : t('ot.ruleBooked', 'Only the days you booked on count. Choose a day under "My account" to count every working day.');
+      : someoneElses
+        ? fillIn(t('ot.ruleBookedOf', 'Only the days booked on count. {0} can choose a day under "My account" '
+          + 'to count every working day.'), [balance.userName])
+        : t('ot.ruleBooked', 'Only the days you booked on count. Choose a day under "My account" to count every working day.');
 
     const total = balance.totalBalance;
     const pill = $('#overtime-total');
@@ -24464,8 +24526,12 @@ function wireForms() {
     e.preventDefault();
     const { from, to } = formData(e.target);
 
+    const subject = subjectID();
+
     mutate(async () => {
       const statement = await api(`/reports/statement?${forSubject({ from, to })}`);
+
+      if (subject !== subjectID()) return;
 
       statementShown = statement;
       evaluatedPeriod.statement = { from: statement.from, to: statement.to };
@@ -24493,10 +24559,14 @@ function wireForms() {
     if (to) params.set('to', to);
     const suffix = params.toString() ? `?${params}` : '';
 
+    const subject = subjectID();
+
     mutate(async () => {
       // The balance of the account on screen: your own, or one you look after as a
       // manager. Any other id is refused rather than answered.
-      const balance = await api(`/users/${subjectID()}/overtime${suffix}`);
+      const balance = await api(`/users/${subject}/overtime${suffix}`);
+
+      if (subject !== subjectID()) return;
 
       redrawable('overtime', () => renderOvertime(balance));
     }, null, null);

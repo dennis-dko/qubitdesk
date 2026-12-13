@@ -201,3 +201,42 @@ func TestTheTeamRightsAreOfferedOnlyWhileTheInstallationHasManagers(t *testing.T
 		t.Errorf("with managers on the role editor offers %d team right(s), want 3", n)
 	}
 }
+
+// The rule under a balance worked out for an account looked after names that
+// account, and says the day from which every working day counts is the
+// account's to choose: it is set under the account's own My account, and no
+// right reaches it from anybody else's.
+//
+// Under Ann's balance it said "Only the days you booked on count. Choose a day
+// under "My account" to count every working day." - which sent Mona to her own
+// account, where the day she chose would change her balance and leave Ann's as
+// it was. The manager's own balance still speaks to the manager.
+func TestTheRuleUnderABalanceLookedAfterSaysWhoseDayItIs(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.lookingAfterTwo()
+
+	p.showView("overtime")
+	p.showTabOf("#form-overtime")
+	p.run("work out Ann's balance", p.click(`#form-overtime button[type="submit"]`),
+		chromedp.WaitVisible("#overtime-result", chromedp.ByQuery))
+
+	var rule string
+
+	p.run("read the rule under Ann's balance", chromedp.Text("#overtime-rule", &rule, chromedp.ByQuery))
+
+	if !strings.Contains(rule, "Ann") || strings.Contains(rule, "you booked") {
+		t.Errorf("under Ann's balance the rule reads %q, want one naming Ann rather than the reader", rule)
+	}
+
+	p.run("turn back to Mona's own time", p.chooseOption("#viewing-for-picker", ""),
+		chromedp.Evaluate(`document.querySelector('#viewing-for-picker')
+			.dispatchEvent(new Event('change'))`, nil))
+	p.waitGone("#viewing-banner")
+	p.settled()
+
+	p.run("work out Mona's own balance", p.click(`#form-overtime button[type="submit"]`),
+		chromedp.WaitVisible("#overtime-result", chromedp.ByQuery))
+	p.waitForText("#overtime-rule", "Only the days you booked on count.")
+}

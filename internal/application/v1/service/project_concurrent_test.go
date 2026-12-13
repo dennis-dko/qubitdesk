@@ -15,10 +15,10 @@ import (
 	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/memory"
 )
 
-// heldProjectReads holds every read of all projects until a second such read
-// has come or a moment has passed, handing back what was there before it
-// waited - so two writers at once each look for a free name among projects
-// without the other's, the order in which both used to pass.
+// heldProjectReads holds every read of an owner's projects, or of all of them,
+// until a second such read has come or a moment has passed, handing back what
+// was there before it waited - so two writers at once each look for a free name
+// among projects without the other's, the order in which both used to pass.
 type heldProjectReads struct {
 	repository.ProjectRepository
 
@@ -34,6 +34,14 @@ func holdProjectReadsOf(f *fixture) *service.ProjectApplicationService {
 
 func (r *heldProjectReads) GetAll(ctx context.Context) ([]*model.Project, error) {
 	projects, err := r.ProjectRepository.GetAll(ctx)
+
+	r.hold()
+
+	return projects, err
+}
+
+func (r *heldProjectReads) GetByOwner(ctx context.Context, ownerID uint) ([]*model.Project, error) {
+	projects, err := r.ProjectRepository.GetByOwner(ctx, ownerID)
 
 	r.hold()
 
