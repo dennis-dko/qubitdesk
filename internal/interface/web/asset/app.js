@@ -9117,49 +9117,80 @@ async function putOpened(form, path, body, field = 'version') {
   return answer;
 }
 
+/** The save of each cell still on its way, by the cell; see commitWeekCell. */
+const weekCellSaves = new Map();
+
 /**
  * Saves one cell: books a new entry, corrects the one behind it, or takes it back,
  * and draws the grid again whatever the server answered - see saveWeekCell.
+ *
+ * A change waits for the one before it in the same cell and is weighed against
+ * what that one left, not against the grid. The grid learns the entry a cell
+ * booked from the redraw after the save, a request later: typed over before then -
+ * which a telephone's slow answer leaves seconds for - the cell still read as
+ * empty, and its second number was booked beside the first as an entry of its own.
  */
 async function commitWeekCell(input) {
+  const { cell } = input.dataset;
+  const earlier = weekCellSaves.get(cell);
+
+  const save = (async () => {
+    const left = earlier && await earlier.catch(() => null);
+
+    return changeWeekCell(input, left ?? { id: input.dataset.id, value: input.dataset.value });
+  })();
+
+  weekCellSaves.set(cell, save);
+
+  try {
+    await save;
+  } finally {
+    if (weekCellSaves.get(cell) === save) weekCellSaves.delete(cell);
+  }
+}
+
+/**
+ * Makes one cell's change against what the cell holds on the server - the entry
+ * behind it and its number - and answers with what the cell holds afterwards.
+ */
+async function changeWeekCell(input, held) {
   const typed = input.value.trim();
-  const before = input.dataset.value;
 
-  if (typed === before) return;
+  if (typed === held.value) return held;
 
-  const { id, project, date } = input.dataset;
+  const { project, date } = input.dataset;
   const hours = Number(typed);
 
   if (typed === '') {
-    if (!id) return;
+    if (!held.id) return held;
 
     const proceed = await confirmDialog({
       title: t('week.removeTitle', 'Take this entry back?'),
       text: fillIn(t('week.removeText', 'The {0} booked on {1} are deleted.'),
-        [fmtHours(Number(before)), fmtDate(date)]),
+        [fmtHours(Number(held.value)), fmtDate(date)]),
       confirmLabel: t('action.delete', 'delete'),
     });
 
     if (!proceed) {
-      input.value = before;
+      input.value = held.value;
 
-      return;
+      return held;
     }
 
-    await saveWeekCell(() => api(`/timesheets/${id}`, { method: 'DELETE' }),
+    const { saved } = await saveWeekCell(() => api(`/timesheets/${held.id}`, { method: 'DELETE' }),
       t('week.removed', 'Entry taken back'));
 
-    return;
+    return saved ? { id: '', value: '' } : held;
   }
 
   if (!(hours > 0)) {
-    input.value = before;
+    input.value = held.value;
 
-    return;
+    return held;
   }
 
-  const call = id
-    ? () => api(`/timesheets/${id}`, { method: 'PUT', body: JSON.stringify({ durationHours: hours }) })
+  const call = held.id
+    ? () => api(`/timesheets/${held.id}`, { method: 'PUT', body: JSON.stringify({ durationHours: hours }) })
     : () => api('/timesheets', {
       method: 'POST',
       body: JSON.stringify({
@@ -9167,26 +9198,33 @@ async function commitWeekCell(input) {
       }),
     });
 
-  await saveWeekCell(call, t('msg.booked', 'Time booked'));
+  const { saved, answer } = await saveWeekCell(call, t('msg.booked', 'Time booked'));
+
+  return saved ? { id: String(answer?.id ?? held.id), value: String(answer?.durationHours ?? hours) } : held;
 }
 
 /**
  * Makes one cell's change and draws the grid again once, from the server: with
  * everything else after a save, and on its own after a refusal, so a number the
- * server did not take does not stay on screen looking accepted.
+ * server did not take does not stay on screen looking accepted. Answers whether
+ * the change was made, and what the server said to it.
  *
  * Once. It was drawn after the save and then again, and the second redraw landed
  * under whatever was being typed into the next cell by then.
  */
 async function saveWeekCell(call, message) {
   let saved = false;
+  let answer = null;
 
-  await mutate(call, message, async () => {
+  await mutate(call, message, async (result) => {
     saved = true;
+    answer = result;
     await reloadTimeViews();
   });
 
   if (!saved) await loadWeekGrid();
+
+  return { saved, answer };
 }
 
 /**
@@ -9243,6 +9281,9 @@ function forgetTheWeek() {
   weekShown = null;
   weekData = null;
   weekExtraRows.clear();
+  // Or the next account's first change of a cell would wait for this one's save,
+  // and be weighed against an entry that is not its own.
+  weekCellSaves.clear();
 
   $('#table-week tbody')?.replaceChildren();
   $('#table-week tfoot')?.replaceChildren();
