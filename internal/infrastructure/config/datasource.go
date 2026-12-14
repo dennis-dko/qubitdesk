@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,6 +57,12 @@ func SupportedDialects() []string {
 	return []string{"sqlite", "postgres", "mysql"}
 }
 
+// postgresSSLModes are the SSL modes lib/pq takes, spelt as it spells them.
+var postgresSSLModes = []string{
+	string(pq.SSLModeDisable), string(pq.SSLModeAllow), string(pq.SSLModePrefer),
+	string(pq.SSLModeRequire), string(pq.SSLModeVerifyCA), string(pq.SSLModeVerifyFull),
+}
+
 // Validate reports why the connection cannot be used, if it cannot.
 //
 // The complaints name themselves rather than being prose. This is the one
@@ -102,6 +109,17 @@ func (d Datasource) Validate() error {
 		// needed two attempts to learn both.
 		if len(missing) > 0 {
 			return apperror.InvalidFields(missing...)
+		}
+
+		// lib/pq takes these words, in lower case, and a mode it does not take
+		// failed only when the connection string was read back, where Misreading
+		// blamed quotes and backslashes in values that held neither. MySQL's mode
+		// is GoFr's to read, and what it does not know of it means no TLS.
+		if strings.EqualFold(d.Dialect, "postgres") && d.SSLMode != "" && !slices.Contains(postgresSSLModes, d.SSLMode) {
+			modes := strings.Join(postgresSSLModes, ", ")
+
+			return apperror.Invalidf("PostgreSQL knows no SSL mode %q; use one of %s", d.SSLMode, modes).
+				WithCode("unsupportedSSLMode", d.SSLMode, modes)
 		}
 
 		return nil

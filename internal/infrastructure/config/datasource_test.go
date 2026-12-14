@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dennis-dko/timepulse/internal/infrastructure/config"
+	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )
 
 // This is the logic that decides whether the binary serves its installer or the
@@ -57,6 +58,36 @@ func TestValidateRefusesWhatCannotWork(t *testing.T) {
 		if err := ds.Validate(); err == nil {
 			t.Errorf("%s should be refused: %+v", name, ds)
 		}
+	}
+}
+
+// An SSL mode PostgreSQL's driver does not know is refused by name.
+//
+// The field on the card is free text, and lib/pq takes six words in lower case
+// and nothing else, so "Require" or a typo failed when the connection string was
+// read back - and the card and the installer blamed quotes and backslashes in the
+// user, the password or the database's name, which held neither. MySQL's mode is
+// not asked: GoFr reads what it knows of it and starts without TLS on anything
+// else, so refusing it here would stop a start GoFr allows.
+func TestAnSSLModePostgreSQLDoesNotKnowIsRefusedByName(t *testing.T) {
+	for _, mode := range []string{"", "disable", "allow", "prefer", "require", "verify-ca", "verify-full"} {
+		ds := config.Datasource{Dialect: "postgres", Name: "timepulse", Host: "db", User: "timepulse", SSLMode: mode}
+		if err := ds.Validate(); err != nil {
+			t.Errorf("the SSL mode %q was refused: %v", mode, err)
+		}
+	}
+
+	for _, mode := range []string{"Require", "requre", "verify_full", " require"} {
+		ds := config.Datasource{Dialect: "postgres", Name: "timepulse", Host: "db", User: "timepulse", SSLMode: mode}
+
+		if detail, ok := apperror.Detail(ds.Validate()); !ok || detail.Code != "unsupportedSSLMode" {
+			t.Errorf("the SSL mode %q was answered %+v, want unsupportedSSLMode", mode, detail)
+		}
+	}
+
+	mysql := config.Datasource{Dialect: "mysql", Name: "timepulse", Host: "db", User: "timepulse", SSLMode: "Require"}
+	if err := mysql.Validate(); err != nil {
+		t.Errorf("a MySQL SSL mode GoFr would start on was refused: %v", err)
 	}
 }
 

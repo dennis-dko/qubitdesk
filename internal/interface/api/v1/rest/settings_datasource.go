@@ -153,6 +153,12 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 	}
 
 	if err := ds.Validate(); err != nil {
+		// A refusal that names what is wrong - a dialect, an SSL mode - says so
+		// here as it does when the connection is tested.
+		if detail, ours := apperror.Detail(err); ours && detail.Code != "" {
+			return nil, toHTTPError(err)
+		}
+
 		return nil, toHTTPError(apperror.Invalidf("%v", err).WithCode("datasourceInvalid"))
 	}
 
