@@ -2809,8 +2809,9 @@ function pagedRows(table) {
  * Read from what each cell says, in the reader's own conventions, rather than
  * from a value every loader would have to attach: a column whose every filled
  * cell begins with a date sorts by date, one whose every filled cell is a
- * figure sorts by figure - 1.234,50 € and 8.25 h alike - and anything else as
- * text, numbers inside it counted as numbers. An empty cell or a dash comes
+ * figure sorts by figure - 1.234,50 € and 8.25 h alike - one of file sizes by
+ * what they weigh, and anything else as text, numbers inside it counted as
+ * numbers. An empty cell or a dash comes
  * last either way, and equal cells keep the list's own order.
  */
 function sortedRows(pager, rows) {
@@ -2845,6 +2846,12 @@ function sortKeys(texts) {
 
   if (filled.length && filled.every((text) => numberKey(text, separators) !== null)) {
     return { keyOf: (text) => (blankCell(text) ? null : numberKey(text, separators)), compare: byNumber };
+  }
+
+  const units = sizeUnits();
+
+  if (filled.length && filled.every((text) => sizeKey(text, separators, units) !== null)) {
+    return { keyOf: (text) => (blankCell(text) ? null : sizeKey(text, separators, units)), compare: byNumber };
   }
 
   const collator = new Intl.Collator(activeLocale(), { numeric: true, sensitivity: 'base' });
@@ -2920,6 +2927,33 @@ function numberKey(text, { group, decimal, hours = '' }) {
   if (!Number.isFinite(value)) return null;
 
   return match[1] === '-' || match[1] === '−' ? -value : value;
+}
+
+/** The words fmtFileSize ends a size with for this reader, and the bytes each stands for. */
+function sizeUnits() {
+  return new Map([['kilobyte', 1024], ['megabyte', 1024 * 1024]].map(([unit, bytes]) => [
+    new Intl.NumberFormat(activeLocale(), { style: 'unit', unit }).formatToParts(1)
+      .find((part) => part.type === 'unit')?.value,
+    bytes,
+  ]));
+}
+
+/**
+ * A file size as fmtFileSize writes it - 900 kB, 1,5 MB - as the bytes it
+ * stands for; null for anything else. As text, or as its figure alone, a
+ * backup of 900 kB came after one of 12 MB.
+ *
+ * For sorting only, never for numberKey: a workbook keeps the figure the reader
+ * was shown, and a count of bytes is not one.
+ */
+function sizeKey(text, separators, units) {
+  const match = text.match(/^(.*\d)\s*(\p{L}+)$/u);
+  const bytes = match && units.get(match[2]);
+  if (!bytes) return null;
+
+  const figure = numberKey(match[1], separators);
+
+  return figure === null ? null : figure * bytes;
 }
 
 /**
