@@ -128,7 +128,7 @@
         "security": [],
         "description": "Returns a challenge. No username is asked for: the browser offers whichever credentials it holds for this site, and the one that signs names its own owner.",
         "responses": {
-          "200": {
+          "201": {
             "description": "Challenge"
           },
           "429": {
@@ -144,7 +144,7 @@
         "security": [],
         "description": "Verifies the signature and opens a session, exactly as a password sign-in does - same cookie, same lifetime, same CSRF rotation. Every failure answers alike.",
         "responses": {
-          "201": {
+          "200": {
             "description": "Signed in"
           }
         }
@@ -477,7 +477,7 @@
         "summary": "Start registering a passkey",
         "description": "Refused for the built-in administrator: it is the guaranteed way back into an installation, and a guarantee that depends on a particular device still existing is not one.",
         "responses": {
-          "200": {
+          "201": {
             "description": "Challenge"
           }
         }
@@ -503,7 +503,7 @@
         "summary": "Revoke a passkey",
         "description": "Scoped to the owner, so an id from somewhere else deletes nothing. Allowed even for the last one: a passkey is an addition to the password, never a replacement, so removing it cannot lock anyone out.",
         "responses": {
-          "200": {
+          "204": {
             "description": "OK"
           }
         }
@@ -551,7 +551,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Disabled"
           },
           "400": {
@@ -628,7 +628,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Revoked"
           },
           "404": {
@@ -805,7 +805,7 @@
         ],
         "summary": "Delete an entry",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           }
         },
@@ -945,7 +945,7 @@
         ],
         "summary": "Delete a project",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "409": {
@@ -1216,7 +1216,7 @@
         ],
         "summary": "Delete a user",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "409": {
@@ -1320,7 +1320,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Removed"
           },
           "404": {
@@ -1494,7 +1494,7 @@
         ],
         "summary": "Delete a role",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "409": {
@@ -1613,7 +1613,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "A session cookie is set"
           },
           "401": {
@@ -1881,9 +1881,6 @@
         "summary": "Start the clock",
         "description": "Body is optional: {\"projectId\": 3, \"description\": \"...\"}, both of which may be left out and settled later. Starting again replaces a clock already running - somebody who does that has changed their mind about what they are doing, and refusing would leave them to stop a clock measuring the wrong thing. To book the running clock first and carry on with something else, use /me/timer/switch. Always the caller's own clock; there is no route for anybody else's.",
         "responses": {
-          "200": {
-            "description": "Running"
-          },
           "201": {
             "description": "Running"
           }
@@ -1922,9 +1919,6 @@
         "summary": "Stop the clock and book what it measured",
         "description": "Creates an ordinary time entry through the same service a typed booking goes through, so it meets the same rules: the daily cap, the project having to exist, be active and be visible, the description length. The duration is the measured one, to the second and rounded to nothing. The entry lands on the day the clock was *started*, in the caller's own timezone - somebody who starts at half past eleven at night and stops after midnight worked that evening.\n\nBody is optional. Without one the clock is stopped now. {\"endedAt\": \"2026-10-19T17:30\"} books it up to the time the work ended instead - for the clock somebody forgot - read like startedAt on PUT /me/timer: with its offset as given, without one in the caller's timezone. The end may not lie in the future (timerEndInFuture) or before the start (timerEndBeforeStart).\n\nRefused when what was measured is less than the smallest bookable duration (discard it instead) or more than one entry can hold (timerTooLong, with the hours measured); a forgotten clock is booked by saying when the work ended. A refusal leaves the clock running, so the time is not lost to it.",
         "responses": {
-          "200": {
-            "description": "The entry that was created"
-          },
           "201": {
             "description": "The entry that was created"
           }
@@ -1939,9 +1933,6 @@
         "summary": "Book the running clock and carry on with something else",
         "description": "Body as when starting: {\"projectId\": 4, \"description\": \"...\"}, both optional. Books what the running clock measured up to now, exactly as a stop would, and starts the next clock at that same second, so the two entries meet without a gap. Checked before anything is written: the next project is held to the rules a start is, and a booking that would be refused leaves the running clock as it was and starts nothing. Answers {\"booked\": <the entry>, \"timer\": <the clock now running>}. Refused with noTimerRunning when nothing runs.",
         "responses": {
-          "200": {
-            "description": "The entry booked and the clock now running"
-          },
           "201": {
             "description": "The entry booked and the clock now running"
           }
@@ -1968,9 +1959,6 @@
         "summary": "Plan a week from a day on",
         "description": "Body: {\"validFrom\": \"2026-10-19\", \"hours\": [8, 8, 8, 8, 6, 0, 0]} - exactly seven figures, Monday first. Replaces a plan starting on the same day; the days before keep the plan that was in force then, so going part time does not rewrite last month. Each figure is between 0 and 24, and none may exceed your own daily maximum (targetOverMaximum).",
         "responses": {
-          "200": {
-            "description": "The planned week"
-          },
           "201": {
             "description": "The planned week"
           }
@@ -1996,7 +1984,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Removed"
           }
         }
@@ -2037,7 +2025,7 @@
         "summary": "Take your picture away",
         "description": "The bar draws your initials again. Having none is not an error.",
         "responses": {
-          "200": {
+          "204": {
             "description": "Taken away"
           }
         }
@@ -2080,9 +2068,6 @@
         "summary": "Keep a booking you make often as a template",
         "description": "Body: {\"projectId\": 7, \"durationHours\": 0.25, \"description\": \"Daily\"} - any of the three, at least one (templateEmpty). Held to what a booking is held to: hours between 0.01 and 24, a description no longer than one, and a project you can book on (projectClosedForBooking; one you cannot see answers 404). Saving one that fills the form exactly like a template you already have answers with that one rather than keeping a second, and says so with `\"alreadyKept\": true`. At most 50 per person (tooManyTemplates).",
         "responses": {
-          "200": {
-            "description": "The template"
-          },
           "201": {
             "description": "The template"
           }
@@ -2107,7 +2092,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           }
         }
@@ -2133,9 +2118,6 @@
         "summary": "Record the working days of a range as away",
         "description": "Body: {\"from\": \"2026-10-12\", \"to\": \"2026-10-23\", \"kind\": \"vacation\"}. Only the days your planned week asks something of are recorded - a fortnight of leave is its ten working days - and a day already recorded takes the new kind. A range with no working day in it is refused (noWorkingDays). Answers with the days recorded, in the shape GET answers.",
         "responses": {
-          "200": {
-            "description": "The days recorded"
-          },
           "201": {
             "description": "The days recorded"
           }
@@ -2161,7 +2143,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           }
         }
@@ -2211,7 +2193,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           }
         }
@@ -2249,7 +2231,7 @@
         "summary": "Unlink your account from the provider",
         "description": "The provider signs this account in no more. 404 when it is linked to nothing.",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           }
         }
@@ -2359,7 +2341,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "The caller's push state, with this browser among the endpoints"
           },
           "400": {
@@ -2395,7 +2377,7 @@
           }
         },
         "responses": {
-          "200": {
+          "204": {
             "description": "The browser is not pushed to"
           },
           "401": {
@@ -2514,7 +2496,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           }
         }
@@ -2586,7 +2568,7 @@
         "summary": "Take your calendar feed back",
         "description": "Its address reads nothing from then on. Asks for nothing beyond being signed in. Answers 404 when there is no feed.",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           }
         }
@@ -2659,9 +2641,6 @@
         "summary": "Book one of your weeks like another",
         "description": "Body: {\"from\": \"2026-10-12\", \"to\": \"2026-10-19\"} - two Mondays, the week to copy and the week to copy it into. Each entry of the first is booked on the same weekday of the second, with its project, hours and description, but only on days of the second week that have nothing booked yet: a day you have booked is left as it is. An entry whose project no longer takes bookings is left out. Everything else is held to the rules a booking is - the floor, the description, the daily maximum counting what the copy itself puts on a day - and written all at once or not at all. Answers {\"copied\": 9, \"hours\": 38.5, \"kept\": 1, \"closed\": 2}: the entries written and their hours, the days left as they were, and the entries left out. A first week with nothing in it is refused (nothingToCopy).",
         "responses": {
-          "200": {
-            "description": "What the copy did"
-          },
           "201": {
             "description": "What the copy did"
           }
@@ -2710,7 +2689,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "A PDF document",
             "content": {
               "application/pdf": {
@@ -2748,7 +2727,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "An .xlsx workbook",
             "content": {
               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
@@ -2883,9 +2862,6 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "What the file would do, or what it did - each row with its `state`: `new`, or `exists` for an entry recorded already exactly as the row describes it, which writing again would record twice; and with `sameAs`, the earlier row of the same file that says exactly what it says, where one does - written all the same, since two identical entries can be two meetings"
-          },
           "201": {
             "description": "What the file would do, or what it did - each row with its `state`: `new`, or `exists` for an entry recorded already exactly as the row describes it, which writing again would record twice; and with `sameAs`, the earlier row of the same file that says exactly what it says, where one does - written all the same, since two identical entries can be two meetings"
           },
@@ -2988,9 +2964,6 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
-          },
           "201": {
             "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
@@ -3093,9 +3066,6 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "What the file would do, or what it did - each row that can be written with its `state`: `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
-          },
           "201": {
             "description": "What the file would do, or what it did - each row that can be written with its `state`: `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
@@ -3198,9 +3168,6 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
-          },
           "201": {
             "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
@@ -3308,7 +3275,7 @@
         "summary": "What a directory synchronisation would do",
         "description": "Changes nothing, so an administrator can see which accounts and how many recorded entries a run would remove before committing to it - and, in `switchedOff` and `switchedOn`, which accounts it would take out of use or put back because Active Directory switched them off or on.",
         "responses": {
-          "200": {
+          "201": {
             "description": "The report a run would produce"
           }
         }
@@ -3332,7 +3299,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "What the run did"
           }
         }
@@ -3521,7 +3488,7 @@
         "summary": "Download and install the newest release",
         "description": "Downloads the release's binary for this platform, checks it against the SHA256SUMS published beside it, and puts it where this process's own file is. Nothing is written into place until the hash matches - this is code that will be executed as the application on the next start. It does not restart: replacing the file and replacing the process are separate acts, and Windows cannot do the second at all, so the answer says which case this is. Refused in a container and when the check is switched off.",
         "responses": {
-          "200": {
+          "201": {
             "description": "In place; the answer says whether a restart is needed or possible"
           },
           "400": {
@@ -3624,7 +3591,7 @@
         "summary": "Make a backup now",
         "description": "Reads every table but the sessions in one moment, seals it with BACKUP_PASSPHRASE, keeps it in BACKUP_DIR and removes the oldest past the number the plan keeps. Answers with the backup kept, to be downloaded. Refused as backupNeedsPassphrase where the server has no passphrase. Recorded in the administration log.",
         "responses": {
-          "200": {
+          "201": {
             "description": "Made and kept",
             "content": {
               "application/json": {
@@ -3791,7 +3758,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "404": {

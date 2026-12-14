@@ -121,6 +121,75 @@ func TestEveryRouteIsDescribedAndEveryDescriptionIsARoute(t *testing.T) {
 	}
 }
 
+// Every operation documents as its success the status GoFr answers it with.
+//
+// A handler here returns a value and an error, and GoFr picks the status from the
+// method alone: 201 for a POST that answers something, 204 for a DELETE - which
+// sends no body, whatever the handler returned - and 200 for the rest
+// (handleSuccess in GoFr's responder). Every described operation is a GoFr route,
+// which the test above holds, so the document cannot honestly say anything else.
+// It did: every DELETE but one said 200, ten POSTs said 200, eleven said 200 or
+// 201 with one description under both, and the second step of a passkey sign-in,
+// a PUT, said 201 - forty operations, and the suites never noticed, because their
+// cases accept either.
+//
+// A handler that answers a POST with nothing would be answered 202; none does,
+// and the day one does, the document says so and this test learns the exception.
+func TestEverySuccessIsTheStatusGoFrAnswersWith(t *testing.T) {
+	var document struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+
+	if err := json.Unmarshal([]byte(asset(t, "/openapi.json")), &document); err != nil {
+		t.Fatalf("the served openapi.json is not valid JSON: %v", err)
+	}
+
+	answers := map[string]string{
+		"GET": "200", "PUT": "200", "PATCH": "200", "POST": "201", "DELETE": "204",
+	}
+
+	var wrong []string
+
+	for path, entries := range document.Paths {
+		for method, raw := range entries {
+			want, isOperation := answers[strings.ToUpper(method)]
+			if !isOperation {
+				continue
+			}
+
+			var operation struct {
+				Responses map[string]json.RawMessage `json:"responses"`
+			}
+
+			if err := json.Unmarshal(raw, &operation); err != nil {
+				t.Fatalf("%s %s is not an operation: %v", method, path, err)
+			}
+
+			var successes []string
+
+			for status := range operation.Responses {
+				if strings.HasPrefix(status, "2") {
+					successes = append(successes, status)
+				}
+			}
+
+			sort.Strings(successes)
+
+			if len(successes) != 1 || successes[0] != want {
+				wrong = append(wrong, strings.ToUpper(method)+" "+path+" documents "+
+					strings.Join(successes, " and ")+", answers "+want)
+			}
+		}
+	}
+
+	sort.Strings(wrong)
+
+	if len(wrong) > 0 {
+		t.Errorf("%d operation(s) document a success GoFr never sends:\n%s",
+			len(wrong), strings.Join(wrong, "\n"))
+	}
+}
+
 // The description says 429 exactly where the rate limiter counts a request.
 //
 // The two are kept in different places - the limiter decides by path in the rest
