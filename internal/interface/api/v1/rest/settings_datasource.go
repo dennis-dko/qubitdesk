@@ -21,6 +21,28 @@ type DatasourceRequest struct {
 	SSLMode  string `json:"sslMode"`
 }
 
+// datasource is the connection the card names, with an empty password standing
+// for the one in force - for its own server and user only; see keptPassword. The
+// test and the save both read it here, so a test cannot pass a connection the
+// save would then write otherwise.
+func (r DatasourceRequest) datasource(inForce appconfig.Datasource) appconfig.Datasource {
+	ds := appconfig.Datasource{
+		Dialect:  r.Dialect,
+		Name:     r.Name,
+		Host:     r.Host,
+		Port:     r.Port,
+		User:     r.User,
+		Password: r.Password,
+		SSLMode:  r.SSLMode,
+	}
+
+	if ds.Password == "" {
+		ds.Password = keptPassword(ds, inForce)
+	}
+
+	return ds
+}
+
 // DatasourceSave is the connection the card saves, and whether whoever saves it
 // has been asked about an empty database.
 type DatasourceSave struct {
@@ -136,21 +158,7 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	ds := appconfig.Datasource{
-		Dialect:  req.Dialect,
-		Name:     req.Name,
-		Host:     req.Host,
-		Port:     req.Port,
-		User:     req.User,
-		Password: req.Password,
-		SSLMode:  req.SSLMode,
-	}
-
-	// Keep the password in force when the client sends none back - for its own
-	// server and user only; see keptPassword.
-	if ds.Password == "" {
-		ds.Password = keptPassword(ds, h.connectionInForce())
-	}
+	ds := req.datasource(h.connectionInForce())
 
 	if err := ds.Validate(); err != nil {
 		// A refusal that names what is wrong - a dialect, an SSL mode - says so
@@ -276,20 +284,7 @@ func (h *SettingsHandler) TestDatasource(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	ds := appconfig.Datasource{
-		Dialect:  req.Dialect,
-		Name:     req.Name,
-		Host:     req.Host,
-		Port:     req.Port,
-		User:     req.User,
-		Password: req.Password,
-		SSLMode:  req.SSLMode,
-	}
-
-	// An empty password means "use the one in force", the same as on save.
-	if ds.Password == "" {
-		ds.Password = keptPassword(ds, h.connectionInForce())
-	}
+	ds := req.datasource(h.connectionInForce())
 
 	contents, err := appconfig.ChooseDatasource(c, ds, h.chain)
 	if err != nil {
