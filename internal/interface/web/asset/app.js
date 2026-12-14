@@ -15657,6 +15657,8 @@ function forgetTheGlance() {
   glanceFigures = null;
   glanceOperation = null;
   arrangedHere = null;
+  // Still waiting, it would be sent as the next account's.
+  arrangementToSend = null;
 
   for (const tile of dashboardTiles()) tile.hidden = true;
   for (const list of $$('.glance-list')) list.replaceChildren();
@@ -15814,7 +15816,41 @@ function keepTheArrangement() {
   if (me.user) me.user.dashboard = tiles;
   offerTheShippedOrder();
 
-  return mutate(() => api('/me/dashboard', { method: 'PUT', body: JSON.stringify({ tiles }) }), null, null);
+  sendTheArrangement(tiles);
+}
+
+/** The arrangement still to be sent, the newest made here; see sendTheArrangement. */
+let arrangementToSend = null;
+
+/** Whether an arrangement is on its way to the account now. */
+let arrangementOnItsWay = false;
+
+/**
+ * Sends an arrangement to the account one save at a time: one made while another
+ * is on its way waits for it, and only the newest of those waiting is sent.
+ *
+ * Sent side by side, the saves could land in either order, and the account kept
+ * whichever came last; and an arrangement whose save was still on its way was not
+ * sent again, as no write on its way is (see reach) - so a tile moved down, up and
+ * down again inside one answer stood second on the screen and first on the
+ * account, and on the telephone.
+ */
+async function sendTheArrangement(tiles) {
+  arrangementToSend = tiles;
+  if (arrangementOnItsWay) return;
+
+  arrangementOnItsWay = true;
+
+  try {
+    while (arrangementToSend) {
+      const sent = arrangementToSend;
+      arrangementToSend = null;
+
+      await mutate(() => api('/me/dashboard', { method: 'PUT', body: JSON.stringify({ tiles: sent }) }), null, null);
+    }
+  } finally {
+    arrangementOnItsWay = false;
+  }
 }
 
 /**
@@ -16039,7 +16075,7 @@ function wireDashboard() {
     arrangedHere = [];
     if (me.user) me.user.dashboard = [];
 
-    mutate(() => api('/me/dashboard', { method: 'PUT', body: JSON.stringify({ tiles: [] }) }), null, null);
+    sendTheArrangement([]);
   });
 }
 
