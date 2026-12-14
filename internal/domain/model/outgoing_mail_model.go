@@ -1,0 +1,29 @@
+package model
+
+// SettingOutgoingMail keeps the outgoing server, as JSON, its password sealed.
+const SettingOutgoingMail = "mail.outgoing"
+
+// OutgoingMail is the server every message the installation sends goes out
+// through - one for the installation, as KIX18's and OTRS's SendmailModule is,
+// rather than one per queue: a relay or a mailbox provider's submission server
+// sends for every address it is allowed to, and a queue says which address
+// that is. An installation without a host sends nothing.
+type OutgoingMail struct {
+	Host     string
+	Port     int
+	Security MailSecurity
+
+	// Username and Password sign in to the server; an empty username sends
+	// without signing in, as a relay that knows this machine takes it. The
+	// password is sealed where it is stored and never handed out.
+	Username string
+	Password string
+
+	// From is the address a message goes out from where its queue has none.
+	From string
+}
+
+// Sends reports whether the installation sends mail at all.
+func (o OutgoingMail) Sends() bool {
+	return o.Host != ""
+}

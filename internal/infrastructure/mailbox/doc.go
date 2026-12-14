@@ -1,4 +1,6 @@
-// Package mailbox signs in to the mailboxes tickets arrive through, over IMAP.
+// Package mailbox speaks to the mail servers: it signs in to the mailboxes
+// tickets arrive through, over IMAP, and hands what the installation sends to
+// its outgoing server, over SMTP.
 //
 // It speaks IMAP through github.com/emersion/go-imap/v2, decided on 2026-11-23
 // (K7) rather than written here: an IMAP client is a parser of whatever a remote
@@ -9,6 +11,11 @@
 // marked a beta, and it is the line being developed, while v1 has not released
 // since 2022. POP3, which KIX18 and OTRS also offer, is left out: it keeps no seen
 // flag on the server, so a fetcher has to delete what it read or remember it.
+//
+// SMTP is the standard library's net/smtp, as K7 decided, because sending is a
+// short conversation whose replies are three digits and a line; it speaks
+// PLAIN, and LOGIN is written here, because Exchange Online offers nothing
+// else beside XOAUTH2.
 //
 // Every connection is dialled here with the caller's context, and none of its
 // deadlines can be set past the caller's - the library sets its own while it

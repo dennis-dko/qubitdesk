@@ -50,26 +50,13 @@ func Check(ctx context.Context, account model.MailAccount, password string) (uin
 func dial(ctx context.Context, account model.MailAccount) (*imapclient.Client, error) {
 	address := net.JoinHostPort(account.Host, strconv.Itoa(account.Port))
 
-	deadline, ok := ctx.Deadline()
-	if !ok {
-		deadline = time.Now().Add(patience)
-	}
-
 	unreachable := func(err error) error {
 		return apperror.Invalidf("the mailbox at %s did not answer: %v", address, err).
 			WithCode("mailUnreachable", address)
 	}
 
-	dialled, err := (&net.Dialer{Deadline: deadline}).DialContext(ctx, "tcp", address)
+	conn, err := connect(ctx, address)
 	if err != nil {
-		return nil, unreachable(err)
-	}
-
-	conn := bounded{Conn: dialled, deadline: deadline}
-
-	if err := conn.SetDeadline(deadline); err != nil {
-		_ = conn.Close()
-
 		return nil, unreachable(err)
 	}
 
@@ -105,6 +92,31 @@ func dial(ctx context.Context, account model.MailAccount) (*imapclient.Client, e
 	}
 
 	return client, nil
+}
+
+// connect dials a mail server within the caller's deadline, or within patience
+// where the caller sets none, on a connection none of whose deadlines can be
+// set past it.
+func connect(ctx context.Context, address string) (net.Conn, error) {
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		deadline = time.Now().Add(patience)
+	}
+
+	dialled, err := (&net.Dialer{Deadline: deadline}).DialContext(ctx, "tcp", address)
+	if err != nil {
+		return nil, err
+	}
+
+	conn := bounded{Conn: dialled, deadline: deadline}
+
+	if err := conn.SetDeadline(deadline); err != nil {
+		_ = conn.Close()
+
+		return nil, err
+	}
+
+	return conn, nil
 }
 
 // bounded is a connection none of whose deadlines can be set later than the
