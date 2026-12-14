@@ -252,6 +252,42 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 	}
 }
 
+// A question still open when the session ends goes with it, answered no.
+//
+// A question is an overlay like the windows, and handing the screen back hid it
+// and left it standing: in the document with whatever had been typed into it - a
+// password chosen for somebody else, when it asked about a reset - and with its
+// Escape still listened for, so the next account's first Escape anywhere answered
+// the last account's question, and its caller went on under somebody else.
+func TestAQuestionOpenWhenTheSessionEndsGoesWithIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	// Asked as resetPassword asks it, by the page, with the answer kept where the
+	// case can read it.
+	p.run("ask", chromedp.Evaluate(`window.answered = 'not yet';
+		confirmDialog({
+			title: 'Reset password', text: 'Give Wilma a password to sign in with once.',
+			confirmLabel: 'Reset password', danger: false,
+			field: { id: 'case-password', label: 'New password', minLength: 8 },
+		}).then((answer) => { window.answered = answer; });
+		true`, nil),
+		chromedp.WaitVisible("#case-password", chromedp.ByID),
+		chromedp.SendKeys("#case-password", "chosen-for-wilma", chromedp.ByID))
+
+	// Through doLogout, as the windows' case above: the question stands over the
+	// way out, and a session the server ends reaches the same handBackTheScreen.
+	p.run("sign out", chromedp.Evaluate(`doLogout(); true`, nil), chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	if left := p.count(".confirm-overlay"); left != 0 {
+		t.Errorf("%d question(s) still in the document after the sign-out, with what was typed into them", left)
+	}
+
+	p.waitEvaluates("the question's answer", `String(window.answered)`, "false")
+}
+
 // The month and the greeting an account was shown go with it as well.
 //
 // The calendar grid is not a table, so emptying the tables left the last

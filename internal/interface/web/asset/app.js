@@ -12786,6 +12786,9 @@ const patch = (path, body, msg, after) => mutate(
 const remove = (path, msg, after) => mutate(
   () => api(path, { method: 'DELETE' }), msg, after);
 
+/** The questions confirmDialog has open, each by the way it is withdrawn. */
+const openQuestions = new Set();
+
 /**
  * Asks a yes-or-no question, and resolves to the answer.
  *
@@ -12797,6 +12800,9 @@ const remove = (path, msg, after) => mutate(
  * The markup is built rather than written into index.html, because a question
  * differs only in its words - and reusing .overlay and .overlay-card means this
  * needs no new styling at all.
+ *
+ * A question still open when the screen is handed back is withdrawn, answered
+ * no; see handBackTheScreen.
  */
 function confirmDialog({
   title, text, detail, confirmLabel, danger = true, field = null, choices = null, empty = '',
@@ -12885,14 +12891,21 @@ function confirmDialog({
 
     const overlay = el('div', { class: 'overlay confirm-overlay', 'data-escape': '' }, card);
 
-    const close = (answer) => {
+    const close = (answer, { giveFocusBack = true } = {}) => {
+      openQuestions.delete(withdraw);
       document.removeEventListener('keydown', onKey);
       overlay.remove();
 
-      if (previous instanceof HTMLElement) previous.focus();
+      if (giveFocusBack && previous instanceof HTMLElement) previous.focus();
 
       resolve(answer);
     };
+
+    // When the screen is handed back: given back then, the focus would land on the
+    // screen being put away behind the sign-in.
+    const withdraw = () => close(false, { giveFocusBack: false });
+
+    openQuestions.add(withdraw);
 
     // Escape cancels, which is what a dialog with a destructive option should
     // do with an ambiguous keypress.
@@ -13932,6 +13945,13 @@ function handBackTheScreen(message) {
   // socket rather than answering 401, so nothing hands the screen back while it
   // is up. If anything ever did, the session would be genuinely gone and putting
   // the sign-in screen within reach is the right answer anyway.
+  //
+  // A question is an overlay too, and one hidden here stayed: in the document
+  // with whatever had been typed into it, and with its Escape still listened for,
+  // so the next account's first Escape answered the last account's question and
+  // its caller went on under somebody else. Withdrawn, it is answered no, which
+  // every caller takes as a cancel.
+  for (const withdraw of [...openQuestions]) withdraw();
   for (const overlay of $$('.overlay')) overlay.hidden = true;
   for (const history of $$('.history-overlay')) history.remove();
 
