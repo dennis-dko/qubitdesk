@@ -418,6 +418,7 @@
   "err.overDailyLimit": "{0} Std. würden am {2} zusammen {1} Std. ergeben und damit das Tagesmaximum von {3} Std. überschreiten.",
   "err.pageSizeTooLarge": "Eine Seite darf höchstens {0} Einträge enthalten.",
   "err.passkeyKnown": "Dieser Anmeldeschlüssel ist bereits registriert.",
+  "err.passkeyNeedsAName": "Ein Anmeldeschlüssel wird für den Namen dieser Installation angelegt, und diese Adresse ist eine IP-Adresse. Rufe sie über ihren Namen auf.",
   "err.passkeyRejected": "Der Anmeldeschlüssel wurde nicht akzeptiert.",
   "err.passkeyUnverified": "Der Anmeldeschlüssel konnte nicht geprüft werden.",
   "err.passkeyWrongSession": "Diese Registrierung gehört zu einer anderen Anmeldung.",

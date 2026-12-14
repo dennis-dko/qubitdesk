@@ -477,9 +477,15 @@ func formatRatio(ratio float64) string {
 //
 // The port is defaulted through the same function that fills it in for GoFr, so
 // a connection that leaves it empty and one that spells out the default it would
-// have been given are the same connection here as well as in fact.
+// have been given are the same connection here as well as in fact. So are an SSL
+// mode left empty and "disable", which GoFr puts in its place, and a SQLite name
+// with and without the .db the start opens it with.
 func connectionSummary(ds appconfig.Datasource) string {
 	dialect := strings.ToLower(ds.Dialect)
+
+	if dialect == "sqlite" {
+		return dialect + " " + ds.SQLiteFile()
+	}
 
 	// A file on disk: host, port and user say nothing about it, and the name is
 	// the path.
@@ -498,7 +504,7 @@ func connectionSummary(ds appconfig.Datasource) string {
 	summary := fmt.Sprintf("%s %s%s:%s/%s",
 		dialect, user, ds.Host, appconfig.DefaultPortFor(ds.Dialect, ds.Port), ds.Name)
 
-	if ds.SSLMode != "" {
+	if ds.SSLMode != "" && !strings.EqualFold(ds.SSLMode, "disable") {
 		summary += " (" + ds.SSLMode + ")"
 	}
 
@@ -574,6 +580,10 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 	go func() {
 		time.Sleep(restartGrace)
 
+		// Said here and to the page that pressed, and to no other screen, unlike
+		// an update's restart. The maintainer's choice of 2026-12-14: this is an
+		// administrator's deliberate act, behind a confirmation saying that
+		// whoever is working is affected, and it is gone for seconds.
 		logger.Warn("restarting on request from the Settings screen")
 
 		// Only returns if it failed, and then the process is still the one that
@@ -603,7 +613,9 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 // that has gone away since, or a connection written by something other than the
 // Settings screen, would be restarted into and not come back, with nothing left
 // in a browser to put it right. A connection the driver would misread is let
-// through, because main lets it through too.
+// through, because main lets it through too. Which connection the next start
+// opens is nextConnection's answer, and it does not see configs/.env edited by
+// hand since this start.
 //
 // What the database holds is asked as well, and two answers are refused here for
 // every caller. Another application's tables: whatever version starts, its first

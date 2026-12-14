@@ -861,6 +861,14 @@ cleared back to *follow the configuration file* is restored, and deleting
 environment as it stood, and none of the three happened without a real stop and
 start.
 
+What the card lists, and the connection the button asks before it goes, are
+worked out from the stored settings and from the configuration file as *this*
+start read it. A connection, a key or a setting edited by hand in
+`configs/.env` since is first met by the next start itself: one that does not
+work ends that start, with the reason on the console, and the card said nothing
+about it beforehand. A container is not affected, because its environment is
+fixed when it is made.
+
 On Windows the button is not offered at all: there is no `execve`, so the nearest
 equivalent would leave a window with no application running. The card says so.
 

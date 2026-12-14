@@ -85,11 +85,22 @@ type RelyingParty struct {
 // So the interface asks before offering the button. Offering one that can only
 // produce that error would be worse than not offering it.
 func (s *PasskeyService) Available(rp RelyingParty) bool {
-	if net.ParseIP(rp.ID) != nil {
+	if rp.isAddress() {
 		return false
 	}
 
 	return strings.HasPrefix(rp.Origin, "https://") || rp.ID == "localhost"
+}
+
+// isAddress reports whether the relying party is an IP address rather than a
+// name - bracketed and with its port, as an IPv6 host arrives, as well as bare.
+func (rp RelyingParty) isAddress() bool {
+	host := rp.ID
+	if bare, _, err := net.SplitHostPort(host); err == nil {
+		host = bare
+	}
+
+	return net.ParseIP(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")) != nil
 }
 
 // webAuthnFor builds a verifier bound to this request's origin.
@@ -97,7 +108,16 @@ func (s *PasskeyService) Available(rp RelyingParty) bool {
 // Per request rather than once at start-up, because the origin is only known
 // then - and because an installation reachable under more than one name should
 // work under each of them.
+//
+// An address is refused by name before the library is asked, which refuses it
+// as a configuration it cannot validate - an internal error for a request that
+// only went to the wrong address.
 func (s *PasskeyService) webAuthnFor(rp RelyingParty) (*webauthn.WebAuthn, error) {
+	if rp.isAddress() {
+		return nil, apperror.Conflictf("a passkey is made for this installation's name, and %s is an "+
+			"address", rp.ID).WithCode("passkeyNeedsAName")
+	}
+
 	name := rp.DisplayName
 	if name == "" {
 		name = model.Brand

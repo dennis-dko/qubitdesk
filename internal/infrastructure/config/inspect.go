@@ -129,7 +129,7 @@ func InspectDatasource(ctx context.Context, ds Datasource, chain Chain) (Content
 	}
 
 	if strings.EqualFold(ds.Dialect, sqldb.DialectSQLite) {
-		file := sqliteFile(ds)
+		file := ds.SQLiteFile()
 
 		if _, err := os.Stat(file); errors.Is(err, os.ErrNotExist) {
 			folder := filepath.Dir(file)
@@ -308,8 +308,9 @@ func contentsOf(ctx context.Context, db sqldb.DB, dialect string, chain Chain) (
 	}
 }
 
-// sqliteFile is the file a SQLite connection names, as GoFr spells it: the name
-// with one .db at its end, relative to the working directory.
-func sqliteFile(ds Datasource) string {
-	return strings.TrimSuffix(ds.Name, ".db") + ".db"
+// SQLiteFile is the file a SQLite connection names, as GoFr spells it: the name
+// with one .db at its end, relative to the working directory - so a name with
+// the .db and one without are the same file.
+func (d Datasource) SQLiteFile() string {
+	return strings.TrimSuffix(d.Name, ".db") + ".db"
 }

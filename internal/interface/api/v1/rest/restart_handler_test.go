@@ -58,6 +58,31 @@ func TestEveryConnectionFieldIsVisibleInTheSummary(t *testing.T) {
 	}
 }
 
+// A changed password waits for a restart as much as a moved host does - the
+// connection is opened once, at the start - and it is listed without either
+// value.
+func TestAChangedPasswordWaitsForARestartWithoutBeingShown(t *testing.T) {
+	running := appconfig.Datasource{
+		Dialect: "postgres", Host: "db", Name: "timepulse", User: "app", Password: "old-secret",
+	}
+
+	stored := running
+	stored.Password = "new-secret"
+
+	pending := databasePending(running, stored)
+	if len(pending) != 1 || pending[0].Setting != "databasePassword" {
+		t.Fatalf("a changed password lists %+v, want the database password alone", pending)
+	}
+
+	if pending[0].Running != "" || pending[0].Stored != "" {
+		t.Errorf("the password is on screen: %+v", pending[0])
+	}
+
+	if again := databasePending(running, running); len(again) != 0 {
+		t.Errorf("the same connection lists %+v", again)
+	}
+}
+
 // The password is the one thing that must not appear, which is why it is
 // reported as a pending change of its own rather than through this.
 func TestTheSummaryNeverCarriesThePassword(t *testing.T) {
@@ -92,12 +117,47 @@ func TestTheDefaultPortIsNotAChange(t *testing.T) {
 	}
 }
 
+// The port's rule, for the two other values the next start fills in itself: an
+// SSL mode left empty is GoFr's "disable", and a SQLite name is opened with one
+// .db at its end whether it carries one or not. Spelling either out is the same
+// connection, and the card asked for a restart that would reopen it.
+func TestASpelledOutDefaultIsNotAChange(t *testing.T) {
+	for _, pair := range []struct {
+		what        string
+		left, right appconfig.Datasource
+	}{
+		{"postgres without an SSL mode and with disable",
+			appconfig.Datasource{Dialect: "postgres", Host: "db", Name: "timepulse", User: "app"},
+			appconfig.Datasource{Dialect: "postgres", Host: "db", Name: "timepulse", User: "app", SSLMode: "disable"}},
+		{"mysql without an SSL mode and with disable",
+			appconfig.Datasource{Dialect: "mysql", Host: "db", Name: "timepulse", User: "app"},
+			appconfig.Datasource{Dialect: "mysql", Host: "db", Name: "timepulse", User: "app", SSLMode: "disable"}},
+		{"a SQLite name with and without .db",
+			appconfig.Datasource{Dialect: "sqlite", Name: "data/timepulse"},
+			appconfig.Datasource{Dialect: "sqlite", Name: "data/timepulse.db"}},
+	} {
+		if connectionSummary(pair.left) != connectionSummary(pair.right) {
+			t.Errorf("%s: %q and %q are the same connection", pair.what,
+				connectionSummary(pair.left), connectionSummary(pair.right))
+		}
+
+		if pending := databasePending(pair.left, pair.right); len(pending) > 0 {
+			t.Errorf("%s: a restart is asked for that would reopen the same database: %+v", pair.what, pending)
+		}
+	}
+
+	if connectionSummary(appconfig.Datasource{Dialect: "sqlite", Name: "timepulse"}) ==
+		connectionSummary(appconfig.Datasource{Dialect: "sqlite", Name: "timepulse-old"}) {
+		t.Error("two SQLite files read as one connection")
+	}
+}
+
 // A file on disk has no host, port or user, and printing empty ones would put
-// "sqlite :/timepulse" on the card.
+// "sqlite :/timepulse" on the card. It is named as the file the start opens.
 func TestAFileIsDescribedByItsName(t *testing.T) {
 	summary := connectionSummary(appconfig.Datasource{Dialect: "sqlite", Name: "timepulse"})
 
-	if summary != "sqlite timepulse" {
+	if summary != "sqlite timepulse.db" {
 		t.Errorf("a file connection reads as %q", summary)
 	}
 }

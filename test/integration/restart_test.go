@@ -123,6 +123,35 @@ func restartFromTheButton(t *testing.T, a *app, admin *client) RestartState {
 	return after
 }
 
+// Only somebody who administers the installation reads what a restart would
+// change or sets one off.
+//
+// The card lists the connection's server and user, and the press takes the
+// installation away from everybody for as long as it takes to come back. It asks
+// an ordinary account rather than nobody, because a request without a session is
+// refused before the gate is reached and would hold nothing.
+func TestOnlyAnAdministratorReachesTheRestart(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	worker := a.signInAsUser(admin, "Wera", "wera@example.com")
+
+	before := restartState(t, admin).StartedAt
+
+	if got := worker.api(http.MethodGet, "/settings/restart", nil).Status; got != http.StatusForbidden {
+		t.Errorf("an ordinary account read what a restart would change: %d, want %d", got, http.StatusForbidden)
+	}
+
+	if got := worker.api(http.MethodPost, "/settings/restart", nil).Status; got != http.StatusForbidden {
+		t.Errorf("an ordinary account pressed the restart: %d, want %d", got, http.StatusForbidden)
+	}
+
+	if after := restartState(t, admin).StartedAt; after != before {
+		t.Errorf("the process was replaced on an ordinary account's press: started %s, then %s", before, after)
+	}
+}
+
 // A freshly started instance is running exactly what is stored, so there is
 // nothing to report and the card stays out of the way.
 func TestNothingIsPendingOnAnInstanceThatWasJustStarted(t *testing.T) {

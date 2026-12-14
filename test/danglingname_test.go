@@ -77,6 +77,7 @@ func TestNothingIsNamedOnPurposeThatExistsOrIsUnmentioned(t *testing.T) {
 var namedOnPurpose = map[string]string{
 	// Somebody else's names.
 	"initMetricsServer":  "GoFr's, which metricsPort mirrors",
+	"handleSuccess":      "GoFr's, where a successful answer's status is picked from the method",
 	"toLocale":           "the prefix of the JavaScript toLocale* methods",
 	"getFromStringItem":  "excelize's, where the spilled shared string is read",
 	"sharedStringItem":   "excelize's",
