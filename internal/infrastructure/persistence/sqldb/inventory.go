@@ -53,7 +53,7 @@ func Tables(ctx context.Context, db DB, dialect string) ([]string, error) {
 }
 
 // FirstMigration is the oldest migration recorded in the database, or zero where
-// none is. Every TimePulse database records the chain's first one, so a
+// none is. Every QubitDesk database records the chain's first one, so a
 // different first is another application's chain in the same table.
 func FirstMigration(ctx context.Context, db DB) (int64, error) {
 	var version sql64

@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // TestAnAppIsServedOnlyInsideTheContractsThisInstallationServes holds the lock

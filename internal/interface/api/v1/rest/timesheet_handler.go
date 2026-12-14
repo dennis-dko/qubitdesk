@@ -13,7 +13,7 @@ import (
 	"github.com/dennis-dko/timepulse/internal/application/v1/query"
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
-	"github.com/dennis-dko/timepulse/internal/domain/repository"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	domainservice "github.com/dennis-dko/timepulse/internal/domain/service"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )

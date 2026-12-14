@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/support/document"
+	"github.com/dennis-dko/qubitdesk/internal/support/document"
 )
 
 // An A4 page and the margin round it, in the points a PDF measures in.

@@ -415,8 +415,8 @@ jobs:
       - name: Directory and tracing tests
         env:
           TIMEPULSE_TEST_LDAP: localhost:5389
-          TIMEPULSE_TEST_JAEGER: localhost:24317
-          TIMEPULSE_TEST_JAEGER_QUERY: http://localhost:26686
+          QUBITDESK_TEST_JAEGER: localhost:24317
+          QUBITDESK_TEST_JAEGER_QUERY: http://localhost:26686
         run: |
           set -euo pipefail
           go test -tags integration -count=1 -timeout 15m -v \
@@ -656,7 +656,7 @@ jobs:
             exit 1
           fi
           for key in ${keys}; do
-            if ! docker run --rm timepulse-android sh -c 'for jar in /opt/gradle/lib/*.jar /opt/gradle/lib/plugins/*.jar; do unzip -p "$jar" "org/gradle/api/internal/artifacts/ivyservice/ivyresolve/ErrorHandlingModuleComponentRepository*.class" 2>/dev/null | grep -aqF "$1" && exit 0; done; exit 1' sh "${key}"; then
+            if ! docker run --rm qubitdesk-android sh -c 'for jar in /opt/gradle/lib/*.jar /opt/gradle/lib/plugins/*.jar; do unzip -p "$jar" "org/gradle/api/internal/artifacts/ivyservice/ivyresolve/ErrorHandlingModuleComponentRepository*.class" 2>/dev/null | grep -aqF "$1" && exit 0; done; exit 1' sh "${key}"; then
               echo "::error file=${props}::ErrorHandlingModuleComponentRepository, which retries a repository while resolving, reads no property named ${key} in the Gradle of internal/interface/mobile/Dockerfile, so setting it changes nothing"
               exit 1
             fi
@@ -685,7 +685,7 @@ jobs:
 
       - name: Test, lint and build the app
         run: >-
-          docker run --rm -v "$PWD:/src" -v "$HOME/.gradle-android:/root/.gradle" -w /src/internal/interface/mobile timepulse-android
+          docker run --rm -v "$PWD:/src" -v "$HOME/.gradle-android:/root/.gradle" -w /src/internal/interface/mobile qubitdesk-android
           gradle --no-daemon --console=plain testDebugUnitTest assembleRelease lintRelease
 
   # Builds the Docker image on every PR as a smoke test. On pushes to main

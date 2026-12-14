@@ -73,8 +73,8 @@ counts a message once, maintenance turns it away, and a message carrying no
 token at all is answered 401. In Claude Code:
 
 ```text
-claude mcp add --transport http timepulse https://time.example.com/api/v1/mcp \
-  --header "Authorization: Bearer timepulse_..."
+claude mcp add --transport http qubitdesk https://time.example.com/api/v1/mcp \
+  --header "Authorization: Bearer qubitdesk_..."
 ```
 
 The tokens card under *My account* says the same with the installation's own
@@ -168,8 +168,8 @@ somebody would act on it:
 | Metric | Says |
 | --- | --- |
 | `timepulse_timesheet_hours_booked` | hours per entry — the sum is what was recorded, the count in how many pieces |
-| `timepulse_signin_failures_total` | refused sign-ins with a password or a Kerberos ticket, by reason - a passkey, a token's exchange and a provider's sign-in are not counted — `credentials` is somebody guessing, `totp` a second factor that did not take, `directory` a directory that stopped answering, `database` this installation's own database that did |
-| `timepulse_directory_accounts_total` | accounts the synchronisation created or deleted — the one operation that removes people together with their hours — and those it took out of use or put back because Active Directory switched them off or on again |
+| `qubitdesk_signin_failures_total` | refused sign-ins with a password or a Kerberos ticket, by reason - a passkey, a token's exchange and a provider's sign-in are not counted — `credentials` is somebody guessing, `totp` a second factor that did not take, `directory` a directory that stopped answering, `database` this installation's own database that did |
+| `qubitdesk_directory_accounts_total` | accounts the synchronisation created or deleted — the one operation that removes people together with their hours — and those it took out of use or put back because Active Directory switched them off or on again |
 | `timepulse_directory_scheduled_runs_total` | what each scheduled synchronisation came to — `completed`, `refused` by a guard, or `failed`; GoFr's own `app_cron_job_success` counts all three as a success |
 
 None of them carries a user, an address or a project name as a label. A label is

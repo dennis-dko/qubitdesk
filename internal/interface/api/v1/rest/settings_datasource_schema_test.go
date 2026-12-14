@@ -7,10 +7,10 @@ import (
 	"os"
 	"testing"
 
-	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
+	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 )
 
-// schemaChain is the chain the cases measure against: TimePulse's first
+// schemaChain is the chain the cases measure against: QubitDesk's first
 // migration, one in between and the newest.
 var schemaChain = appconfig.NewChain([]int64{20260730120000, 20261001000000, 20261202010000})
 
@@ -18,7 +18,7 @@ var schemaChain = appconfig.NewChain([]int64{20260730120000, 20261001000000, 202
 // working directory, which every case changes into a folder of its own first.
 func schemaHandler() *SettingsHandler {
 	return NewSettingsHandler(nil, NewAuthorizer(false), nil, "sqlite", appconfig.Telemetry{}, "test", nil, nil).
-		WithRunningConnection(appconfig.Datasource{Dialect: "sqlite", Name: "timepulse.db"}).
+		WithRunningConnection(appconfig.Datasource{Dialect: "sqlite", Name: "qubitdesk.db"}).
 		WithMigrationChain(schemaChain)
 }
 

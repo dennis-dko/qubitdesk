@@ -174,13 +174,13 @@ private fun UpdateDialog(update: Update, words: Language, onInstall: () -> Unit,
                     )
                     mayNotify(context) -> words.text(
                         "mobile.update.textQuiet",
-                        "The app {0} fits your installation, and this app is {1}. It is downloaded and installed, and TimePulse closes for it. A notification opens it again once it is done.",
+                        "The app {0} fits your installation, and this app is {1}. It is downloaded and installed, and QubitDesk closes for it. A notification opens it again once it is done.",
                         version,
                         BuildConfig.VERSION_NAME,
                     )
                     else -> words.text(
                         "mobile.update.textQuietOpen",
-                        "The app {0} fits your installation, and this app is {1}. It is downloaded and installed, and TimePulse closes for it. Open it again once it is done.",
+                        "The app {0} fits your installation, and this app is {1}. It is downloaded and installed, and QubitDesk closes for it. Open it again once it is done.",
                         version,
                         BuildConfig.VERSION_NAME,
                     )

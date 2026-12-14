@@ -2737,7 +2737,7 @@ function storedPageSize(table) {
 }
 
 function pageSizeKey(table) {
-  return `timepulse_pagesize_${me.user?.id ?? 0}_${table.id}`;
+  return `qubitdesk_pagesize_${me.user?.id ?? 0}_${table.id}`;
 }
 
 /** Text as a search compares it: lower case, and without accents. */
@@ -4300,7 +4300,7 @@ function directoryRoleChoices() {
  * typed it and this application does not leave one person's half-written work on
  * screen for the next.
  */
-const DRAFT_PREFIX = 'timepulse.draft.';
+const DRAFT_PREFIX = 'qubitdesk.draft.';
 
 /**
  * Where one account's drafts are kept, apart from anybody else's.
@@ -4347,7 +4347,7 @@ function draftableFields(form) {
  * A form exposes its controls as named properties of itself, and those come
  * first: a form holding <input name="id"> answers form.id with that input. Two
  * forms here do - the time entry and the role - so both wrote their draft under
- * the key "timepulse.draft.[object HTMLInputElement]", which is one key for two forms.
+ * the key "qubitdesk.draft.[object HTMLInputElement]", which is one key for two forms.
  * They overwrote each other, and on the way back in the first of them restored
  * whatever the other had left, then wrote its own emptiness over the top.
  *
@@ -4662,12 +4662,12 @@ function restoreDrafts() {
  * Both are always filled now:
  *
  *   middle  the application's own mark, beside the title, always
- *   left    the uploaded logo, or a chip with TimePulse's T where there is none
+ *   left    the uploaded logo, or a chip with QubitDesk's T where there is none
  *
  * The chip carried the first letter of the configured title while that title
- * was the installation's whole name. Every installation is called TimePulse now
+ * was the installation's whole name. Every installation is called QubitDesk now
  * and the title only follows it, so the first letter of the title was a letter
- * of the addition - an H beside TimePulse | htp.net - and the chip carries the
+ * of the addition - an H beside QubitDesk | htp.net - and the chip carries the
  * name's own initial instead. It still never reads as a picture that failed to
  * load, which is what a generic glyph would.
  */
@@ -8515,7 +8515,7 @@ function keptBookingWay() {
 
 /** Per account, as a table's page size is, so two people sharing a browser do not inherit each other's. */
 function bookingWayKey() {
-  return `timepulse_bookingway_${me.user?.id ?? 0}`;
+  return `qubitdesk_bookingway_${me.user?.id ?? 0}`;
 }
 
 function wireBookingWays() {
@@ -10528,7 +10528,7 @@ function wireTokens() {
   $('#token-assistant-address').textContent = assistant;
   $('#token-assistant-header').textContent = header;
   $('#token-assistant-command').textContent =
-    `claude mcp add --transport http timepulse ${assistant} --header "${header}"`;
+    `claude mcp add --transport http qubitdesk ${assistant} --header "${header}"`;
 
   $('#form-token').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -12358,7 +12358,7 @@ function wireAdmin() {
 
         if (saved?.contents === 'older') {
           toast(t('admin.dsOlderSaved',
-            'The database holds an earlier version of TimePulse; the next start brings it up to this one.'), 'info');
+            'The database holds an earlier version of QubitDesk; the next start brings it up to this one.'), 'info');
         }
       });
   });
@@ -12437,7 +12437,7 @@ async function saveDatasourceAskingAboutEmpty(form, body) {
 /** What Test connection says it found in a database, by the server's word for it. */
 const DATABASE_FOUND = {
   current: () => t('admin.dsFoundCurrent', 'It holds an installation of this version.'),
-  older: () => t('admin.dsFoundOlder', 'It holds an earlier version of TimePulse, which the next start brings up to this one.'),
+  older: () => t('admin.dsFoundOlder', 'It holds an earlier version of QubitDesk, which the next start brings up to this one.'),
   empty: () => t('admin.dsFoundEmpty', 'It is empty: saved, it becomes a new installation at the next start.'),
   missing: () => t('admin.dsFoundMissing', 'The file does not exist yet: saved, it is created as a new installation at the next start.'),
 };
@@ -14692,8 +14692,8 @@ const TOUR_STEPS = [
     permission: 'settings:manage',
     title: () => t('tour.branding.title', 'What this installation looks like'),
     text: () => t('tour.branding.text',
-      'What follows TimePulse, banner, logo and footer. The logo stands at the left of the header once '
-      + "somebody has signed in; the browser tab and the sign-in screen always show TimePulse's own."),
+      'What follows QubitDesk, banner, logo and footer. The logo stands at the left of the header once '
+      + "somebody has signed in; the browser tab and the sign-in screen always show QubitDesk's own."),
   },
   {
     target: '#form-openid',
@@ -18792,7 +18792,7 @@ async function downloadWorkbook(doc, name) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-CSRF-Token': readCookie('timepulse_csrf'),
+      'X-CSRF-Token': readCookie('qubitdesk_csrf'),
     },
     body: JSON.stringify({
       title: doc.title,
@@ -21360,7 +21360,7 @@ function wireInstall() {
   // Inside the Android app there is nothing left to offer: it is the app the card
   // is about. The app is known by the bridge it registers for saving files, which
   // its WebView puts on the window before any script of the page runs.
-  if ('TimePulseFiles' in window) {
+  if ('QubitDeskFiles' in window) {
     const card = $('#install-card');
     if (card) card.hidden = true;
   }
@@ -21929,7 +21929,7 @@ function passkeysWithheldBecause() {
       + 'in through the directory: the one place that can end its sign-in.');
   }
 
-  if ('TimePulseFiles' in window) {
+  if ('QubitDeskFiles' in window) {
     return t('passkey.elsewhereApp', 'The app signs in with the token it was connected with, and '
       + 'needs no passkey. Passkeys are set up and used in a browser.');
   }
@@ -22768,7 +22768,7 @@ const THEME_RECHECK_MS = 60_000;
  * cleared on the way out, so the next person starts from the clock.
  */
 function setThemePreference(preference) {
-  const theme = window.timePulseTheme;
+  const theme = window.qubitDeskTheme;
 
   document.documentElement.dataset.themePreference = preference;
   document.documentElement.dataset.theme = theme.resolve(preference);
@@ -22843,7 +22843,7 @@ function applyAccountTheme() {
 /** Puts the appearance this device keeps in its picker, and keeps "automatic" honest as the day passes. */
 function wireTheme() {
   const picker = $('#theme-picker');
-  const theme = window.timePulseTheme;
+  const theme = window.qubitDeskTheme;
 
   picker.value = theme.stored();
 
@@ -23320,7 +23320,7 @@ function showScreenTab(view, key, { focus = false, remember = true } = {}) {
   if (!remember) return;
 
   try {
-    sessionStorage.setItem(`timepulse.tab.${view.id}`, key);
+    sessionStorage.setItem(`qubitdesk.tab.${view.id}`, key);
   } catch {
     // Private browsing refuses storage; the screen then opens on its first tab.
   }
@@ -23353,7 +23353,7 @@ function rememberedScreenTab(view) {
   let key = null;
 
   try {
-    key = sessionStorage.getItem(`timepulse.tab.${view.id}`);
+    key = sessionStorage.getItem(`qubitdesk.tab.${view.id}`);
   } catch {
     return null;
   }
@@ -23769,7 +23769,7 @@ function periodStep(column) {
 
 /** Per account, as the way of booking is, so two people sharing a browser keep their own. */
 function shortcutsKey() {
-  return `timepulse_shortcuts_${me.user?.id ?? 0}`;
+  return `qubitdesk_shortcuts_${me.user?.id ?? 0}`;
 }
 
 /** Whether the keys of their own act, which they do until the account switches them off here. */
@@ -23890,7 +23890,7 @@ const FINGER_ONLY = matchMedia('(hover: none) and (pointer: coarse)');
 
 /** Per account, as the keys of a single character are. */
 function keyCapsKey() {
-  return `timepulse_key_caps_${me.user?.id ?? 0}`;
+  return `qubitdesk_key_caps_${me.user?.id ?? 0}`;
 }
 
 /** Whether the account asked at the legend for the keys to stand on the controls always. */

@@ -36,7 +36,7 @@ var released = []int64{
 // somebody deletes the row, and GoFr reads the highest recorded version as the
 // line nothing below runs under - so a new migration comes after these as well.
 var removed = map[int64]string{
-	20261117010000: "converted the marker of secrets sealed before the rename to TimePulse; every " +
+	20261117010000: "converted the marker of secrets sealed before the rename to QubitDesk; every " +
 		"installation had run it by 2026-11-22, and the maintainer took it out on 2026-11-23",
 }
 

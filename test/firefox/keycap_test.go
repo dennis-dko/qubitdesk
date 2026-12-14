@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dennis-dko/timepulse/test/harness"
+	"github.com/dennis-dko/qubitdesk/test/harness"
 )
 
 // Ctrl held alone a moment puts each key on what it acts on in Firefox as it

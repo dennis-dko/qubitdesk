@@ -5,8 +5,8 @@ package integration
 import (
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/migration"
-	"github.com/dennis-dko/timepulse/test/harness"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/migration"
+	"github.com/dennis-dko/qubitdesk/test/harness"
 )
 
 // The first start writes down every step of the chain, on every dialect.

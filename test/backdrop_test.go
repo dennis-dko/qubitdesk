@@ -57,7 +57,7 @@ func TestEverySignInScreenDrawsTheSameBackdrop(t *testing.T) {
 // colours, where the clock and the pulse stand, and the shape of a beat.
 func TestTheConnectScreenDrawsTheSignInBackdrop(t *testing.T) {
 	app := read(t, "../internal/interface/web/asset/app.js")
-	kotlin := read(t, "../internal/interface/mobile/src/main/kotlin/io/github/dennisdko/timepulse/Backdrop.kt")
+	kotlin := read(t, "../internal/interface/mobile/src/main/kotlin/io/github/dennisdko/qubitdesk/Backdrop.kt")
 
 	backdrop := scriptDeclaration(t, app, "BACKDROP")
 

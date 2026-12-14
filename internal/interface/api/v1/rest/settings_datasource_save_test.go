@@ -14,7 +14,7 @@ import (
 	gofrHTTP "gofr.dev/pkg/gofr/http"
 	"gofr.dev/pkg/gofr/logging"
 
-	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
+	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 )
 
 // A connection that does not answer is not saved.
@@ -30,13 +30,13 @@ import (
 func TestAConnectionThatDoesNotAnswerIsNotSaved(t *testing.T) {
 	t.Chdir(t.TempDir())
 
-	running := appconfig.Datasource{Dialect: "sqlite", Name: "timepulse.db"}
+	running := appconfig.Datasource{Dialect: "sqlite", Name: "qubitdesk.db"}
 	h := NewSettingsHandler(nil, NewAuthorizer(false), nil, "sqlite", appconfig.Telemetry{}, "test", nil, nil).
 		WithRunningConnection(running)
 
 	// Nothing listens on port 1, so the probe is refused at once.
-	_, err := h.SaveDatasource(datasourceRequest(t, `{"dialect":"postgres","name":"timepulse",`+
-		`"host":"127.0.0.1","port":"1","user":"timepulse","password":"a-password","sslMode":"disable"}`))
+	_, err := h.SaveDatasource(datasourceRequest(t, `{"dialect":"postgres","name":"qubitdesk",`+
+		`"host":"127.0.0.1","port":"1","user":"qubitdesk","password":"a-password","sslMode":"disable"}`))
 
 	var coded interface {
 		StatusCode() int
@@ -69,14 +69,14 @@ func TestTheConnectionInUseIsSavedWithoutAProbe(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	running := appconfig.Datasource{
-		Dialect: "postgres", Name: "timepulse", Host: "127.0.0.1", Port: "1",
-		User: "timepulse", Password: "a-password", SSLMode: "disable",
+		Dialect: "postgres", Name: "qubitdesk", Host: "127.0.0.1", Port: "1",
+		User: "qubitdesk", Password: "a-password", SSLMode: "disable",
 	}
 	h := NewSettingsHandler(nil, NewAuthorizer(false), nil, "postgres", appconfig.Telemetry{}, "test", nil, nil).
 		WithRunningConnection(running)
 
-	if _, err := h.SaveDatasource(datasourceRequest(t, `{"dialect":"postgres","name":"timepulse",`+
-		`"host":"127.0.0.1","port":"1","user":"timepulse","sslMode":"disable"}`)); err != nil {
+	if _, err := h.SaveDatasource(datasourceRequest(t, `{"dialect":"postgres","name":"qubitdesk",`+
+		`"host":"127.0.0.1","port":"1","user":"qubitdesk","sslMode":"disable"}`)); err != nil {
 		t.Fatalf("saving the connection in use unchanged was refused: %v", err)
 	}
 

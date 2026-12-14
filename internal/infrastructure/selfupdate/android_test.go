@@ -74,7 +74,7 @@ func TestTheNewestReleaseNamesItsAppAndTheContractItSpeaks(t *testing.T) {
 				"body":     notes,
 				"html_url": "https://example.invalid/release",
 				"assets": []map[string]string{
-					{"name": "timepulse-mobile_v9.9.8.apk", "browser_download_url": "https://example.invalid/older.apk"},
+					{"name": "qubitdesk-mobile_v9.9.8.apk", "browser_download_url": "https://example.invalid/older.apk"},
 					{"name": androidAssetName("v9.9.9"), "browser_download_url": "https://example.invalid/app.apk"},
 				},
 			})
@@ -89,7 +89,7 @@ func TestTheNewestReleaseNamesItsAppAndTheContractItSpeaks(t *testing.T) {
 		return release
 	}
 
-	release := newest("## What changed\n\n- a thing\n\n<!-- timepulse-app-contract: 3 -->\n")
+	release := newest("## What changed\n\n- a thing\n\n<!-- qubitdesk-app-contract: 3 -->\n")
 
 	if got := release.AppDownload(); got != "https://example.invalid/app.apk" {
 		t.Errorf("the release's app is %q, want the file named after its own version", got)
@@ -118,7 +118,7 @@ func TestTheReleaseWritesTheContractItsAppSpeaks(t *testing.T) {
 	}
 
 	workflow := string(raw)
-	marker := "<!-- timepulse-app-contract: ${{ steps.contract.outputs.level }} -->"
+	marker := "<!-- qubitdesk-app-contract: ${{ steps.contract.outputs.level }} -->"
 
 	if !strings.Contains(workflow, marker) {
 		t.Errorf("the release text does not carry %s, so no installation can tell which contract the app speaks", marker)
@@ -128,7 +128,7 @@ func TestTheReleaseWritesTheContractItsAppSpeaks(t *testing.T) {
 		t.Errorf("the marker the release writes, carrying 7, is read as %d", got)
 	}
 
-	app, err := os.ReadFile("../../interface/mobile/src/main/kotlin/io/github/dennisdko/timepulse/Installation.kt")
+	app, err := os.ReadFile("../../interface/mobile/src/main/kotlin/io/github/dennisdko/qubitdesk/Installation.kt")
 	if err != nil {
 		t.Fatalf("reading the app's declaration: %v", err)
 	}

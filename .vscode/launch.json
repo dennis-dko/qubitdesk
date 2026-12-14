@@ -163,7 +163,7 @@
       //
       // For PostgreSQL or MySQL, start the container with
       // `task env:up PROFILE=postgres` and set TIMEPULSE_TEST_DSN below to
-      // postgres://timepulse:timepulse-test-password@localhost:25432/timepulse?sslmode=disable
+      // postgres://qubitdesk:qubitdesk-test-password@localhost:25432/qubitdesk?sslmode=disable
       "name": "Test (integration): one case, on SQLite",
       "type": "go",
       "request": "launch",

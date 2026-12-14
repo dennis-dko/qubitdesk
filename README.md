@@ -281,7 +281,7 @@ Two things stay in a browser: passkeys and signing in through your organisation,
 which are set up there.
 
 **The installation chooses the app.** **My account → Install the Android app**
-shows the newest `timepulse-mobile_<version>.apk` that fits the installation as
+shows the newest `qubitdesk-mobile_<version>.apk` that fits the installation as
 a code the phone's camera downloads it from; open it on the phone, and Android
 asks once whether the browser or file manager it was opened from may install
 apps. Every release is signed with the same key, so the next one installs over
@@ -290,7 +290,7 @@ app fits it: the newest release's, as soon as that app speaks a contract the
 installation serves, even before the installation itself is updated, and the
 installation's own release's otherwise. Only the installation asks GitHub, not
 every phone. Once that app is newer, a press downloads it and hands it to
-Android, which asks once whether TimePulse may install apps. From Android 12 on,
+Android, which asks once whether QubitDesk may install apps. From Android 12 on,
 every update after that installs without a question: the app closes for it, and
 a notification opens the new one where notifications are allowed. Below Android
 12, Android asks to confirm each update.

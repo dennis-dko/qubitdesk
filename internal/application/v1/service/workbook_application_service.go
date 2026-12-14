@@ -11,7 +11,7 @@ import (
 
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/domain/repository"
-	domainservice "github.com/dennis-dko/timepulse/internal/domain/service"
+	domainservice "github.com/dennis-dko/qubitdesk/internal/domain/service"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 	"github.com/dennis-dko/timepulse/internal/support/spreadsheet"
 )

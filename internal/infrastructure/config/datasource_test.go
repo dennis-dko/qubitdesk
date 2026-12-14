@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/dennis-dko/timepulse/internal/infrastructure/config"
-	"github.com/dennis-dko/timepulse/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // This is the logic that decides whether the binary serves its installer or the
@@ -71,21 +71,21 @@ func TestValidateRefusesWhatCannotWork(t *testing.T) {
 // else, so refusing it here would stop a start GoFr allows.
 func TestAnSSLModePostgreSQLDoesNotKnowIsRefusedByName(t *testing.T) {
 	for _, mode := range []string{"", "disable", "allow", "prefer", "require", "verify-ca", "verify-full"} {
-		ds := config.Datasource{Dialect: "postgres", Name: "timepulse", Host: "db", User: "timepulse", SSLMode: mode}
+		ds := config.Datasource{Dialect: "postgres", Name: "qubitdesk", Host: "db", User: "qubitdesk", SSLMode: mode}
 		if err := ds.Validate(); err != nil {
 			t.Errorf("the SSL mode %q was refused: %v", mode, err)
 		}
 	}
 
 	for _, mode := range []string{"Require", "requre", "verify_full", " require"} {
-		ds := config.Datasource{Dialect: "postgres", Name: "timepulse", Host: "db", User: "timepulse", SSLMode: mode}
+		ds := config.Datasource{Dialect: "postgres", Name: "qubitdesk", Host: "db", User: "qubitdesk", SSLMode: mode}
 
 		if detail, ok := apperror.Detail(ds.Validate()); !ok || detail.Code != "unsupportedSSLMode" {
 			t.Errorf("the SSL mode %q was answered %+v, want unsupportedSSLMode", mode, detail)
 		}
 	}
 
-	mysql := config.Datasource{Dialect: "mysql", Name: "timepulse", Host: "db", User: "timepulse", SSLMode: "Require"}
+	mysql := config.Datasource{Dialect: "mysql", Name: "qubitdesk", Host: "db", User: "qubitdesk", SSLMode: "Require"}
 	if err := mysql.Validate(); err != nil {
 		t.Errorf("a MySQL SSL mode GoFr would start on was refused: %v", err)
 	}
@@ -389,7 +389,7 @@ func TestANewSQLiteDatabaseIsReadableOnlyByItsOwner(t *testing.T) {
 		t.Skip("file modes are not carried on this platform")
 	}
 
-	name := filepath.Join(t.TempDir(), "timepulse")
+	name := filepath.Join(t.TempDir(), "qubitdesk")
 
 	if err := config.ProbeDatasource(context.Background(), config.Datasource{Dialect: "sqlite", Name: name}); err != nil {
 		t.Fatalf("probe a SQLite database that is not there yet: %v", err)
@@ -416,7 +416,7 @@ func TestANewSQLiteDatabaseIsReadableOnlyByItsOwner(t *testing.T) {
 // it since v1.65.0, a passphrase is a password like any other.
 func TestAPassphraseIsTriedAgainstTheServerAndQuotedNowhere(t *testing.T) {
 	ds := config.Datasource{
-		Dialect: "postgres", Name: "timepulse", Host: "127.0.0.1", Port: "1", User: "timepulse",
+		Dialect: "postgres", Name: "qubitdesk", Host: "127.0.0.1", Port: "1", User: "qubitdesk",
 		Password: "correct horse battery staple",
 	}
 

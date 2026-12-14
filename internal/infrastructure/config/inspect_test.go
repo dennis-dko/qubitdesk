@@ -104,7 +104,7 @@ func TestASQLiteFileThatIsNotThereIsReportedAndNotMade(t *testing.T) {
 // A file in a folder that is not there cannot be made by the next start either,
 // which ends on it - so it does not answer, rather than being a file to make.
 func TestASQLiteFileInAFolderThatIsNotThereDoesNotAnswer(t *testing.T) {
-	name := filepath.Join(t.TempDir(), "no-such-folder", "timepulse")
+	name := filepath.Join(t.TempDir(), "no-such-folder", "qubitdesk")
 
 	if got, err := InspectDatasource(context.Background(), Datasource{Dialect: "sqlite", Name: name}, chainForTest); err == nil {
 		t.Errorf("a file in a folder that is not there reads as %q without an error", got)

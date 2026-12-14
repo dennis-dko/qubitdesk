@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dennis-dko/timepulse/internal/infrastructure/config"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 )
 
 // A probe gives up in its own time on a server that takes the connection and
@@ -53,9 +53,9 @@ func TestAProbeGivesUpOnAServerThatNeverAnswers(t *testing.T) {
 	port := strconv.Itoa(silent.Addr().(*net.TCPAddr).Port)
 
 	for _, ds := range []config.Datasource{
-		{Dialect: "postgres", Host: "127.0.0.1", Port: port, Name: "timepulse", User: "timepulse",
+		{Dialect: "postgres", Host: "127.0.0.1", Port: port, Name: "qubitdesk", User: "qubitdesk",
 			Password: "secret", SSLMode: "disable"},
-		{Dialect: "mysql", Host: "127.0.0.1", Port: port, Name: "timepulse", User: "timepulse",
+		{Dialect: "mysql", Host: "127.0.0.1", Port: port, Name: "qubitdesk", User: "qubitdesk",
 			Password: "secret"},
 	} {
 		t.Run(ds.Dialect, func(t *testing.T) {

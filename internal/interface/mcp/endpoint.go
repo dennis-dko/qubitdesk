@@ -24,7 +24,7 @@ var protocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
 
 // instructions is what a client is told about the server as a whole, which an
 // assistant reads before it reads any one tool.
-const instructions = "TimePulse keeps your own working time. A day is a calendar day written " +
+const instructions = "QubitDesk keeps your own working time. A day is a calendar day written " +
 	"YYYY-MM-DD, read in your own timezone; hours are decimal, so 1.5 is an hour and a half. " +
 	"A booking names its project by the id list_projects gives, and only an active project " +
 	"takes one. Correcting an entry keeps the version it replaced; deleting one does not, so " +
@@ -92,7 +92,7 @@ func Gate(tokenHeader string) func(http.Handler) http.Handler {
 }
 
 func unauthenticated(w http.ResponseWriter) {
-	w.Header().Set("WWW-Authenticate", `Bearer realm="TimePulse"`)
+	w.Header().Set("WWW-Authenticate", `Bearer realm="QubitDesk"`)
 	http.Error(w, "a personal token of this installation is needed", http.StatusUnauthorized)
 }
 
@@ -214,7 +214,7 @@ func (e *endpoint) initialize(params json.RawMessage) (any, *rpcError) {
 	return map[string]any{
 		"protocolVersion": version,
 		"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-		"serverInfo":      map[string]any{"name": "timepulse", "title": "TimePulse", "version": e.server.Version},
+		"serverInfo":      map[string]any{"name": "qubitdesk", "title": "QubitDesk", "version": e.server.Version},
 		"instructions":    instructions,
 	}, nil
 }

@@ -25,7 +25,7 @@ import (
 // So this one exports to a real Jaeger and reads the trace back out of it.
 //
 //	docker compose --profile traces up -d --wait      (from test/)
-//	TIMEPULSE_TEST_JAEGER=localhost:24317 go test -tags integration ./test/integration
+//	QUBITDESK_TEST_JAEGER=localhost:24317 go test -tags integration ./test/integration
 //
 // Or `task test:traces`, which does both.
 

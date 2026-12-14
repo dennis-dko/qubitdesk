@@ -58,7 +58,7 @@ class Installation(private val address: String, private val words: Language, pri
             connection.requestMethod = "POST"
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.setRequestProperty("Accept", "application/json")
-            connection.setRequestProperty("X-TimePulse-App-Contract", appContract.toString())
+            connection.setRequestProperty("X-QubitDesk-App-Contract", appContract.toString())
 
             val status = connection.responseCode
             if (status == HttpURLConnection.HTTP_UNAUTHORIZED) throw tokenUnknown()

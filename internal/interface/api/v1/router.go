@@ -6,7 +6,7 @@ import (
 	"gofr.dev/pkg/gofr"
 
 	"github.com/dennis-dko/timepulse/internal/interface/api/v1/rest"
-	"github.com/dennis-dko/timepulse/internal/interface/mcp"
+	"github.com/dennis-dko/qubitdesk/internal/interface/mcp"
 )
 
 // Handlers bundles the handlers a route registration needs.

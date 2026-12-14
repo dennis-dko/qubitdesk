@@ -346,7 +346,7 @@ private fun showUpdated(context: Context, version: String) {
 
     val notification = NotificationCompat.Builder(context, updateChannel)
         .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(words.text("mobile.update.done", "TimePulse is updated"))
+        .setContentTitle(words.text("mobile.update.done", "QubitDesk is updated"))
         .setContentText(words.text("mobile.update.reopen", "Now {0}. Tap to open it again.", version))
         .setContentIntent(open)
         .setAutoCancel(true)

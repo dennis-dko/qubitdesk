@@ -5,7 +5,7 @@ import (
 
 	"gofr.dev/pkg/gofr"
 
-	"github.com/dennis-dko/timepulse/internal/application/v1/common"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )

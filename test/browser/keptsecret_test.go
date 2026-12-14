@@ -33,7 +33,7 @@ func TestTheDirectoryAndProviderSecretsAreShownKeptAndNeverHeld(t *testing.T) {
 	}
 
 	if status := p.askThePage("PUT", "/settings/openid", `JSON.stringify({
-		enabled: false, issuer: 'https://id.example.com/dex', clientId: 'timepulse',
+		enabled: false, issuer: 'https://id.example.com/dex', clientId: 'qubitdesk',
 		clientSecret: 'the-client-secret', label: 'Test' })`); status != "200" {
 		t.Fatalf("storing a provider answered %s", status)
 	}

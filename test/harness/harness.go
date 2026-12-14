@@ -38,8 +38,8 @@ const (
 	// DSNEnv points the whole suite at a database server instead of SQLite.
 	// The scheme picks the dialect:
 	//
-	//	postgres://timepulse:secret@localhost:25432/timepulse?sslmode=disable
-	//	mysql://root:secret@localhost:23306/timepulse
+	//	postgres://qubitdesk:secret@localhost:25432/qubitdesk?sslmode=disable
+	//	mysql://root:secret@localhost:23306/qubitdesk
 	//
 	// The account has to be allowed to CREATE DATABASE, because each test gets
 	// its own. On PostgreSQL the owner already can; on MySQL an ordinary user

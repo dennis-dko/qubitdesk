@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/interface/mcp"
+	"github.com/dennis-dko/qubitdesk/internal/interface/mcp"
 )
 
 // The token card says how an AI assistant connects: the address this installation
@@ -53,7 +53,7 @@ func TestTheTokenCardSaysHowAnAssistantConnects(t *testing.T) {
 
 	command := p.text("#token-assistant-command")
 
-	for _, part := range []string{"claude mcp add --transport http timepulse " + address, `--header "Authorization: Bearer <token>"`} {
+	for _, part := range []string{"claude mcp add --transport http qubitdesk " + address, `--header "Authorization: Bearer <token>"`} {
 		if !strings.Contains(command, part) {
 			t.Errorf("Claude Code's command reads %q, want it to carry %q", command, part)
 		}

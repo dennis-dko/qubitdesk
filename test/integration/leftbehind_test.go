@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dennis-dko/timepulse/test/harness"
-	"github.com/dennis-dko/timepulse/test/tempdir"
+	"github.com/dennis-dko/qubitdesk/test/harness"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // accountCounter numbers the accounts these cases make, which run in parallel.
@@ -58,7 +58,7 @@ func accountOfItsOwn(t *testing.T) *leftBehind {
 
 	_, admin := harness.EmptyDatabase(t)
 
-	name := fmt.Sprintf("tp_left_%d_%d", time.Now().UnixNano()%1e9, accountCounter.Add(1))
+	name := fmt.Sprintf("qd_left_%d_%d", time.Now().UnixNano()%1e9, accountCounter.Add(1))
 	l := &leftBehind{
 		account:  name,
 		password: name + "-password",

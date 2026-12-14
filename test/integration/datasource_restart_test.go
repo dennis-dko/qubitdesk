@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
-	"github.com/dennis-dko/timepulse/test/harness"
+	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
+	"github.com/dennis-dko/qubitdesk/test/harness"
 )
 
 // What the database settings say about a restart is what the restart card says.

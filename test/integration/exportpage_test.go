@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/domain/model"
-	"github.com/dennis-dko/timepulse/internal/support/spreadsheet"
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/support/spreadsheet"
 )
 
 // An export of the page on screen.

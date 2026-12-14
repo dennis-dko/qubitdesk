@@ -24,7 +24,7 @@ func TestTheSettingsCardRefusesAConnectionTheDriverWouldReadOtherwise(t *testing
 	// Nothing listens on port 1, so a probe let through would fail at once.
 	connection := map[string]any{
 		"dialect": "postgres", "name": "timepulse", "host": "127.0.0.1", "port": "1",
-		"user": "timepulse", "password": "'secret'", "sslMode": "disable",
+		"user": "qubitdesk", "password": "'secret'", "sslMode": "disable",
 	}
 
 	saved := admin.api(http.MethodPut, "/settings/datasource", connection)
@@ -72,8 +72,8 @@ func TestTheSettingsCardNamesAnSSLModePostgreSQLDoesNotKnow(t *testing.T) {
 	admin := a.signInAsAdmin("a-much-better-password")
 
 	connection := map[string]any{
-		"dialect": "postgres", "name": "timepulse", "host": "127.0.0.1", "port": "1",
-		"user": "timepulse", "password": "secret", "sslMode": "Require",
+		"dialect": "postgres", "name": "qubitdesk", "host": "127.0.0.1", "port": "1",
+		"user": "qubitdesk", "password": "secret", "sslMode": "Require",
 	}
 
 	saved := admin.api(http.MethodPut, "/settings/datasource", connection)

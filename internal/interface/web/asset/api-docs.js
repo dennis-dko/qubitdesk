@@ -91,7 +91,7 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
  * The token every example sends, as a shell variable: set once, it makes every
  * request on the page one that can be pasted as it stands.
  */
-const TOKEN = '$TIMEPULSE_TOKEN';
+const TOKEN = '$QUBITDESK_TOKEN';
 
 /** Where the clipboard is out of reach, the keys that copy what is selected. */
 const COPY_KEYS = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘C' : 'Ctrl+C';
@@ -179,7 +179,7 @@ function startCard(base) {
 
   card.append(el('p', {}, prose('Make a personal token in the application, under **My account** on the '
     + '**API** tab, and keep it in a shell variable: every request on this page sends it from there.')));
-  card.append(codeBlock('Shell', `export TIMEPULSE_TOKEN='your token'\n\ncurl '${location.origin}${base}/me' \\\n`
+  card.append(codeBlock('Shell', `export QUBITDESK_TOKEN='your token'\n\ncurl '${location.origin}${base}/me' \\\n`
     + `  -H "Authorization: Bearer ${TOKEN}"`));
   card.append(el('p', {}, prose('Every answer is JSON. What was asked for comes under `data`, and a refusal '
     + 'under `error`: a `code` to tell refusals apart by, which the interface translates, the English `message` '

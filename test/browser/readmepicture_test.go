@@ -272,7 +272,7 @@ func (p *page) chooseTheme(theme string) {
 	p.run("choose "+theme, p.chooseOption("#theme-picker", theme), saveTheAppearance())
 	p.waitEvaluates("the appearance "+theme+" kept and shown", fmt.Sprintf(`String(
 		document.documentElement.dataset.themePreference === %[1]q &&
-		document.documentElement.dataset.theme === window.timePulseTheme.resolve(%[1]q))`, theme), "true")
+		document.documentElement.dataset.theme === window.qubitDeskTheme.resolve(%[1]q))`, theme), "true")
 }
 
 // saveTheAppearance saves the card the appearance and the language are chosen

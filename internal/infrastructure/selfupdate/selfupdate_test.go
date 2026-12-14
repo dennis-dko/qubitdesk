@@ -976,7 +976,7 @@ func renamesFailing(refused ...[2]string) renamer {
 // could not be put in place, and every screen was then told nothing had changed.
 func TestASwapThatCannotPutTheRunningBinaryBackSaysWhereItIs(t *testing.T) {
 	dir := t.TempDir()
-	self := filepath.Join(dir, "timepulse"+exeSuffix())
+	self := filepath.Join(dir, "qubitdesk"+exeSuffix())
 	staged := filepath.Join(dir, "staged")
 
 	for path, content := range map[string]string{self: "the version that works", staged: "the new one"} {
@@ -1005,7 +1005,7 @@ func TestASwapThatCannotPutTheRunningBinaryBackSaysWhereItIs(t *testing.T) {
 // the one it was replacing cannot be put back, the answer says where both are.
 func TestARollbackThatCannotPutEitherVersionBackSaysWhereTheyAre(t *testing.T) {
 	dir := t.TempDir()
-	self := filepath.Join(dir, "timepulse"+exeSuffix())
+	self := filepath.Join(dir, "qubitdesk"+exeSuffix())
 
 	for path, content := range map[string]string{self: "the version that failed", self + ".old": "the one before"} {
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {

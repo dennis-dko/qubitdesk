@@ -494,11 +494,11 @@ func TestTheGateAsksForATokenOnlyWhereNothingWasPresented(t *testing.T) {
 
 		switch name {
 		case "bearer":
-			req.Header.Set("Authorization", "Bearer tp_x")
+			req.Header.Set("Authorization", "Bearer qd_x")
 		case "token":
-			req.Header.Set("X-API-Token", "tp_x")
+			req.Header.Set("X-API-Token", "qd_x")
 		case "cookie":
-			req.AddCookie(&http.Cookie{Name: "timepulse_session", Value: "x"})
+			req.AddCookie(&http.Cookie{Name: "qubitdesk_session", Value: "x"})
 		}
 
 		answer := httptest.NewRecorder()

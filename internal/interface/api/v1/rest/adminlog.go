@@ -15,7 +15,7 @@ import (
 
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
-	"github.com/dennis-dko/timepulse/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // administrativeChanges is every change the administration log records: the route

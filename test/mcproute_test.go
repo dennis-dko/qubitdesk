@@ -8,8 +8,8 @@ import (
 
 	"gofr.dev/pkg/gofr/logging"
 
-	v1 "github.com/dennis-dko/timepulse/internal/interface/api/v1"
-	"github.com/dennis-dko/timepulse/internal/interface/mcp"
+	v1 "github.com/dennis-dko/qubitdesk/internal/interface/api/v1"
+	"github.com/dennis-dko/qubitdesk/internal/interface/mcp"
 )
 
 // Every route an MCP tool calls is served by the router with the same handler,

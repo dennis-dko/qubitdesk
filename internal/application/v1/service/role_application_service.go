@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/dennis-dko/timepulse/internal/application/v1/common"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
 	"github.com/dennis-dko/timepulse/internal/domain/repository"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"

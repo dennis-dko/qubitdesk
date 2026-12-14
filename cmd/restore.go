@@ -9,7 +9,7 @@ import (
 
 	"gofr.dev/pkg/gofr"
 
-	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
+	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/sqldb"
 	"github.com/dennis-dko/timepulse/internal/support/backup"
 	"github.com/dennis-dko/timepulse/internal/support/security"

@@ -282,7 +282,7 @@ tasks:
       # Empty for SQLite: the harness then gives each instance its own file.
       # root on MySQL: each test creates its own database, which an ordinary
       # MySQL user is not allowed to do. A throwaway server either way.
-      TIMEPULSE_TEST_DSN: '{{if eq .DB "postgres"}}postgres://timepulse:timepulse-test-password@localhost:25432/timepulse?sslmode=disable{{else if eq .DB "mysql"}}mysql://root:timepulse-test-root@localhost:23306/timepulse{{end}}'
+      QUBITDESK_TEST_DSN: '{{if eq .DB "postgres"}}postgres://qubitdesk:qubitdesk-test-password@localhost:25432/qubitdesk?sslmode=disable{{else if eq .DB "mysql"}}mysql://root:qubitdesk-test-root@localhost:23306/qubitdesk{{end}}'
     # Starting the server it needs, rather than failing with "connection
     # refused" and leaving the reader to work out which container was missing.
     cmds:
@@ -338,7 +338,7 @@ tasks:
       `task env:down` stops it.
     env:
       GOTMPDIR: '{{.ROOT_DIR}}/{{.TMP_DIR}}'
-      TIMEPULSE_TEST_JAEGER: 'localhost:24317'
+      QUBITDESK_TEST_JAEGER: 'localhost:24317'
     cmds:
       - task: env:up
         vars: { PROFILE: traces }

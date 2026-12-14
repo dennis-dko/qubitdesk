@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/test/harness"
-	"github.com/dennis-dko/timepulse/test/tempdir"
+	"github.com/dennis-dko/qubitdesk/test/harness"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // holding puts what the statements create into a database.
@@ -180,7 +180,7 @@ func TestASQLiteFileThatIsNotThereIsAskedAboutAndNotMade(t *testing.T) {
 
 // The installer reads what a database holds before it accepts one, on every
 // dialect the suite runs on, against the chain main hands it - which only a case
-// on the binary sees, and without which every TimePulse database reads as another
+// on the binary sees, and without which every QubitDesk database reads as another
 // application's.
 //
 // Another application's database and a later version's are refused, on the test

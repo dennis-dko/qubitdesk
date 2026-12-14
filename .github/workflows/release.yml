@@ -559,7 +559,7 @@ jobs:
         run: |
           set -euo pipefail
           level=$(sed -n 's/^const val appContract = \([0-9][0-9]*\)$/\1/p' \
-            internal/interface/mobile/src/main/kotlin/io/github/dennisdko/timepulse/Installation.kt)
+            internal/interface/mobile/src/main/kotlin/io/github/dennisdko/qubitdesk/Installation.kt)
           if [ -z "${level}" ]; then
             echo "::error::Installation.kt declares no appContract, so no installation could tell whether this app fits it"
             exit 1
@@ -618,7 +618,7 @@ jobs:
             interface can change are stored in the database and are **not** read
             from there.
 
-            <!-- timepulse-app-contract: ${{ steps.contract.outputs.level }} -->
+            <!-- qubitdesk-app-contract: ${{ steps.contract.outputs.level }} -->
           append_body: true
 
   # There is no deploy job, and that is the decision rather than a gap waiting to

@@ -45,7 +45,7 @@ binary's driver can authenticate with these settings.
 # From the host
 go run ./test/probe \
   --db postgres \
-  --dsn "postgres://timepulse:timepulse-test-password@localhost:25432/timepulse?sslmode=disable"
+  --dsn "postgres://qubitdesk:qubitdesk-test-password@localhost:25432/qubitdesk?sslmode=disable"
 
 go run ./test/probe \
   --ldap ldap://localhost:5389 \

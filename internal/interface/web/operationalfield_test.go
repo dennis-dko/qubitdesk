@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/dennis-dko/timepulse/internal/domain/model"
-	"github.com/dennis-dko/timepulse/internal/support/security"
+	"github.com/dennis-dko/qubitdesk/internal/support/security"
 )
 
 // Every limit the form can set is one the server describes.

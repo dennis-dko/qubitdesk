@@ -63,7 +63,7 @@ type Config struct {
 	// version's schema are refused here, while there is a screen to say so,
 	// because the start can only end on them. A backup from a schema newer than
 	// the chain's newest is refused when it is uploaded, for the same reason. A
-	// chain nobody attached reads every TimePulse database as foreign and holds a
+	// chain nobody attached reads every QubitDesk database as foreign and holds a
 	// backup to no limit.
 	Chain appconfig.Chain
 

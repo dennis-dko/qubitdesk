@@ -4,7 +4,7 @@ import (
 	"time"
 
 	"github.com/dennis-dko/timepulse/internal/application/v1/common"
-	"github.com/dennis-dko/timepulse/internal/domain/repository"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 )
 
 // ListTimesheetsQuery query to list all timesheets by filter

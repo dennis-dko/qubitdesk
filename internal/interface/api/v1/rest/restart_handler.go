@@ -541,7 +541,7 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 	// the version that schema came from.
 	if contents == appconfig.ContentsNewer {
 		return nil, toHTTPError(apperror.Conflictf("the database the next start would open holds a newer " +
-			"version of TimePulse than this one; nothing was restarted").WithCode("restartNewerDatabase"))
+			"version of QubitDesk than this one; nothing was restarted").WithCode("restartNewerDatabase"))
 	}
 
 	if !restart.Supported() {
@@ -631,13 +631,13 @@ func theNextStartWouldStart(ctx context.Context, running appconfig.Datasource, c
 
 	if contents == appconfig.ContentsForeign {
 		return "", toHTTPError(apperror.Conflictf("the database the next start would open holds tables " +
-			"that are not TimePulse's, so the start would end on its first migration; nothing was " +
+			"that are not QubitDesk's, so the start would end on its first migration; nothing was " +
 			"restarted").WithCode("restartForeignDatabase"))
 	}
 
 	if contents == appconfig.ContentsElsewhere {
 		return "", toHTTPError(apperror.Conflictf("the database the next start would open is empty, " +
-			"while the one its connection reached up to v0.4.63 holds a TimePulse installation, so the " +
+			"while the one its connection reached up to v0.4.63 holds a QubitDesk installation, so the " +
 			"start would refuse it; nothing was restarted").WithCode("restartInstallationElsewhere"))
 	}
 

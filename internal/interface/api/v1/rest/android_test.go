@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/infrastructure/selfupdate"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/selfupdate"
 )
 
 // TestAnInstallationOffersTheNewestAppThatFitsIt holds the rule the maintainer
@@ -29,7 +29,7 @@ func TestAnInstallationOffersTheNewestAppThatFitsIt(t *testing.T) {
 		assets := []map[string]string{}
 		if carriesApp {
 			assets = append(assets, map[string]string{
-				"name":                 "timepulse-mobile_" + version + ".apk",
+				"name":                 "qubitdesk-mobile_" + version + ".apk",
 				"browser_download_url": "https://example.invalid/" + version + ".apk",
 			})
 		}
@@ -49,8 +49,8 @@ func TestAnInstallationOffersTheNewestAppThatFitsIt(t *testing.T) {
 		return release
 	}
 
-	fits := fmt.Sprintf("<!-- timepulse-app-contract: %d -->", AppContract)
-	beyond := fmt.Sprintf("<!-- timepulse-app-contract: %d -->", AppContract+1)
+	fits := fmt.Sprintf("<!-- qubitdesk-app-contract: %d -->", AppContract)
+	beyond := fmt.Sprintf("<!-- qubitdesk-app-contract: %d -->", AppContract+1)
 
 	got := appFor("v0.4.35", newest("v0.4.40", fits, true))
 	if got.Version != "v0.4.40" || got.Download != "https://example.invalid/v0.4.40.apk" || got.Release != "https://example.invalid/v0.4.40" {

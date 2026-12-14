@@ -286,7 +286,7 @@ func handlerOfEveryRoute(t *testing.T) map[string]string {
 }
 
 // module is the path every package of this tree is imported by.
-const module = "github.com/dennis-dko/timepulse"
+const module = "github.com/dennis-dko/qubitdesk"
 
 // formOf names the JSON form of the types that read their own, which the source
 // of their fields does not show.

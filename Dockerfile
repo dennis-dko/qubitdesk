@@ -102,7 +102,7 @@ VOLUME /data
 # not, and `docker run -e BACKUP_DIR=...` still names another.
 #
 # Set DB_DIALECT to skip the installer, which is what deploy/compose.yaml does.
-ENV DB_NAME=/data/timepulse BACKUP_DIR=/data/backups
+ENV DB_NAME=/data/qubitdesk BACKUP_DIR=/data/backups
 
 USER app
 

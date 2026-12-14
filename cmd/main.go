@@ -42,7 +42,7 @@ import (
 	v1 "github.com/dennis-dko/timepulse/internal/interface/api/v1"
 	"github.com/dennis-dko/timepulse/internal/interface/api/v1/rest"
 	"github.com/dennis-dko/timepulse/internal/interface/installer"
-	"github.com/dennis-dko/timepulse/internal/interface/mcp"
+	"github.com/dennis-dko/qubitdesk/internal/interface/mcp"
 	"github.com/dennis-dko/timepulse/internal/interface/web"
 	"github.com/dennis-dko/timepulse/internal/support/backup"
 	"github.com/dennis-dko/timepulse/internal/support/hosting"
@@ -434,7 +434,7 @@ func main() {
 		die(restoreOutput,
 			"the configured database is empty, but this installation is kept elsewhere.\n"+
 				"  DB_NAME names %q, which holds no installation, while %q holds a\n"+
-				"  TimePulse installation: up to v0.4.63 this connection went there\n"+
+				"  QubitDesk installation: up to v0.4.63 this connection went there\n"+
 				"  instead, because its password - empty, or ending in a backslash -\n"+
 				"  took the database's name for itself.\n"+
 				"  Set DB_NAME=%s to go on with that installation, or connect as an\n"+

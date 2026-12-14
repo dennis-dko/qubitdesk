@@ -3,7 +3,7 @@ package service
 import (
 	"fmt"
 
-	"github.com/dennis-dko/timepulse/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // SyncCandidate is one local account the directory no longer knows.

@@ -98,7 +98,7 @@ func TestARestartIntoADatabaseTheStartCouldNotUseIsRefused(t *testing.T) {
 		"INSERT INTO gofr_migrations VALUES (20270101000000)",
 		"CREATE TABLE users (id INTEGER)")
 
-	running := appconfig.Datasource{Dialect: "sqlite", Name: "timepulse.db"}
+	running := appconfig.Datasource{Dialect: "sqlite", Name: "qubitdesk.db"}
 
 	for _, c := range []struct{ name, code string }{
 		{"foreign", "restartForeignDatabase"},

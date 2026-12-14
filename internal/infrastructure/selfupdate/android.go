@@ -51,7 +51,7 @@ func appContractIn(notes string) int {
 }
 
 // appContractMarker is the comment appContractIn reads, as release.yml writes it.
-var appContractMarker = regexp.MustCompile(`<!-- timepulse-app-contract: ([0-9]{1,6}) -->`)
+var appContractMarker = regexp.MustCompile(`<!-- qubitdesk-app-contract: ([0-9]{1,6}) -->`)
 
 // isRelease says whether version is the tag a release is named by and nothing
 // more: parseVersion also reads what a build from a source tree says about how

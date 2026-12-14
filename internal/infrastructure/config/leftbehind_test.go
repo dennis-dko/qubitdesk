@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // Up to v0.4.63 a PostgreSQL connection reached another database than it names
@@ -21,16 +21,16 @@ func TestAConnectionReachedAnotherDatabaseOnlyWhereAValueTookItsName(t *testing.
 		pgDatabase string
 		reached    string
 	}{
-		{"an empty password", Datasource{Dialect: "postgres", User: "timepulse", Name: "timesheets"}, "", "timepulse"},
-		{"the dialect in capitals", Datasource{Dialect: "Postgres", User: "timepulse", Name: "timesheets"}, "", "timepulse"},
-		{"a password", Datasource{Dialect: "postgres", User: "timepulse", Password: "secret", Name: "timesheets"}, "", ""},
-		{"a password ending in a backslash", Datasource{Dialect: "postgres", User: "timepulse", Password: `secret\`, Name: "timesheets"}, "", "timepulse"},
-		{"the database named after the account", Datasource{Dialect: "postgres", User: "timepulse", Name: "timepulse"}, "", ""},
-		{"MySQL", Datasource{Dialect: "mysql", User: "timepulse", Name: "timesheets"}, "", ""},
+		{"an empty password", Datasource{Dialect: "postgres", User: "qubitdesk", Name: "timesheets"}, "", "qubitdesk"},
+		{"the dialect in capitals", Datasource{Dialect: "Postgres", User: "qubitdesk", Name: "timesheets"}, "", "qubitdesk"},
+		{"a password", Datasource{Dialect: "postgres", User: "qubitdesk", Password: "secret", Name: "timesheets"}, "", ""},
+		{"a password ending in a backslash", Datasource{Dialect: "postgres", User: "qubitdesk", Password: `secret\`, Name: "timesheets"}, "", "qubitdesk"},
+		{"the database named after the account", Datasource{Dialect: "postgres", User: "qubitdesk", Name: "qubitdesk"}, "", ""},
+		{"MySQL", Datasource{Dialect: "mysql", User: "qubitdesk", Name: "timesheets"}, "", ""},
 		{"SQLite", Datasource{Dialect: "sqlite", Name: "no-such-folder/timesheets"}, "", ""},
-		{"PGDATABASE", Datasource{Dialect: "postgres", User: "timepulse", Name: "timesheets"}, "hours", "hours"},
-		{"PGDATABASE naming the database", Datasource{Dialect: "postgres", User: "timepulse", Name: "timesheets"}, "timesheets", ""},
-		{"PGDATABASE beside a password", Datasource{Dialect: "postgres", User: "timepulse", Password: "secret", Name: "timesheets"}, "hours", ""},
+		{"PGDATABASE", Datasource{Dialect: "postgres", User: "qubitdesk", Name: "timesheets"}, "hours", "hours"},
+		{"PGDATABASE naming the database", Datasource{Dialect: "postgres", User: "qubitdesk", Name: "timesheets"}, "timesheets", ""},
+		{"PGDATABASE beside a password", Datasource{Dialect: "postgres", User: "qubitdesk", Password: "secret", Name: "timesheets"}, "hours", ""},
 	}
 
 	for _, c := range cases {

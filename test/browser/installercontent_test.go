@@ -10,8 +10,8 @@ import (
 
 	"github.com/chromedp/chromedp"
 
-	"github.com/dennis-dko/timepulse/test/harness"
-	"github.com/dennis-dko/timepulse/test/tempdir"
+	"github.com/dennis-dko/qubitdesk/test/harness"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // The installer says in its reader's language what a database holds: why
@@ -58,7 +58,7 @@ func TestTheInstallerSaysInGermanWhatTheDatabaseHolds(t *testing.T) {
 		return said
 	}
 
-	if said := tested(foreignName); !strings.Contains(said, "Tabellen, die nicht zu TimePulse gehören") {
+	if said := tested(foreignName); !strings.Contains(said, "Tabellen, die nicht zu QubitDesk gehören") {
 		t.Errorf("another application's database is refused as %q, which does not say in German why", said)
 	}
 

@@ -174,7 +174,7 @@ func TestAScheduledBackupDueWhileOneIsBeingMadeIsNotQueued(t *testing.T) {
 		entered <- struct{}{}
 		<-release
 
-		_, err := io.WriteString(w, `{"format":"timepulse-backup"}`+"\n")
+		_, err := io.WriteString(w, `{"format":"qubitdesk-backup"}`+"\n")
 
 		return 1, err
 	}
@@ -250,7 +250,7 @@ func TestABackupKeptWhileTheOldestCannotGoIsStillMade(t *testing.T) {
 	clock := time.Date(2026, 11, 19, 2, 0, 0, 0, time.UTC)
 
 	dump := func(_ context.Context, w io.Writer) (int64, error) {
-		_, err := io.WriteString(w, `{"format":"timepulse-backup"}`+"\n")
+		_, err := io.WriteString(w, `{"format":"qubitdesk-backup"}`+"\n")
 
 		return 1, err
 	}

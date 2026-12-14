@@ -312,7 +312,7 @@ variable to override it silently. It only ever supplies `DB_*`, and only the
 fields it actually holds. *Settings → Database* tries a changed connection
 before writing it and keeps it only when the database answers, so a start
 nobody pressed for — the host back after a power cut — does not end on a typo.
-It reads what the database holds as well: a newer version of TimePulse, tables
+It reads what the database holds as well: a newer version of QubitDesk, tables
 of another application, or an empty database while the one its connection
 reached up to v0.4.63 holds an installation, are refused, because that start
 could not use them; any other empty database, or a SQLite file that does not
@@ -693,7 +693,7 @@ failed migration back and need nothing.
 The installer tests the connection before writing it down, so a database that
 does not exist yet is reported on that screen rather than discovered at the next
 start. It reads what the database holds as well, and refuses another
-application's tables and a newer version of TimePulse there, while there is a
+application's tables and a newer version of QubitDesk there, while there is a
 screen to say so: once the connection is written down every start opens it, and
 a start that ends on it never shows the installer again. A database that already
 holds an installation is started on as it is. The compose files here create the
@@ -1618,7 +1618,7 @@ The file is the whole installation - every account, every password hash, every
 hour - so the application makes a new one readable only by the user it runs as,
 and SQLite gives the sidecars the same mode. One made before it did that was
 readable by every user of the machine and stays so: `ls -l` shows anything but
-`-rw-------`, and `chmod 600 timepulse.db*` in its folder narrows it. A backup
+`-rw-------`, and `chmod 600 qubitdesk.db*` in its folder narrows it. A backup
 copy deserves the same. On Windows the folder's permissions decide, not these.
 
 **Two paths matter whatever the dialect:**
@@ -1729,7 +1729,7 @@ directory put it back: an account an administrator deactivated stays
 deactivated until somebody activates it. Gone from the directory altogether, an
 account the directory switched off is deleted like any other, and an entry that
 is switched off is not created here. A directory without those two attributes
-switches nobody off. `timepulse_directory_accounts_total` counts both, as
+switches nobody off. `qubitdesk_directory_accounts_total` counts both, as
 `switchedOff` and `switchedOn`.
 
 Three guards stand between a misconfigured filter and a mass deletion:

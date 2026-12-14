@@ -366,7 +366,7 @@
         "security": [],
         "parameters": [
           {
-            "name": "X-TimePulse-App-Contract",
+            "name": "X-QubitDesk-App-Contract",
             "in": "header",
             "required": false,
             "description": "The contract the Android app speaks, a whole number. Left out by anything that is not the app.",
@@ -380,7 +380,7 @@
             "description": "Signed in; a session cookie is set"
           },
           "400": {
-            "description": "X-TimePulse-App-Contract is not a whole number"
+            "description": "X-QubitDesk-App-Contract is not a whole number"
           },
           "401": {
             "description": "The token is not one this installation knows"
@@ -2243,7 +2243,7 @@
         ],
         "summary": "What the installation adds to its name, its logo and footer",
         "security": [],
-        "description": "Public on purpose: the sign-in screen needs it before anyone is authenticated. Every installation is called TimePulse; title is what follows it after a bar (TimePulse | title), and tabTitle what follows it in the browser tab, the title's where tabTitle is empty. Empty adds nothing. brandingVersion is the version the branding card sends back with a save (see PUT /settings/branding).",
+        "description": "Public on purpose: the sign-in screen needs it before anyone is authenticated. Every installation is called QubitDesk; title is what follows it after a bar (QubitDesk | title), and tabTitle what follows it in the browser tab, the title's where tabTitle is empty. Empty adds nothing. brandingVersion is the version the branding card sends back with a save (see PUT /settings/branding).",
         "responses": {
           "200": {
             "description": "Branding"
@@ -2667,7 +2667,7 @@
           "settings"
         ],
         "summary": "Save the database connection; applied on the next restart",
-        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers. What it holds is read as well, the way the next start would meet it: a newer version of TimePulse (`datasourceNewerSchema`), tables that are not TimePulse's (`datasourceForeign`) and an empty database while the one its connection reached up to v0.4.63 holds the installation (`datasourceElsewhere`) are refused, because that start could not use them or would refuse them; any other empty database (`datasourceEmpty`), or a SQLite file that does not exist yet (`datasourceFileMissing`), is kept only with `\"confirmEmpty\": true`, because that start sets up a new, empty installation there. The answer's `contents` says what was found: `current`, `older` - brought up to this version at the next start - `empty` or `missing`. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now. It is asked about before the database is, so the questions below come only for a save that is not over somebody else's.",
+        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers. What it holds is read as well, the way the next start would meet it: a newer version of QubitDesk (`datasourceNewerSchema`), tables that are not QubitDesk's (`datasourceForeign`) and an empty database while the one its connection reached up to v0.4.63 holds the installation (`datasourceElsewhere`) are refused, because that start could not use them or would refuse them; any other empty database (`datasourceEmpty`), or a SQLite file that does not exist yet (`datasourceFileMissing`), is kept only with `\"confirmEmpty\": true`, because that start sets up a new, empty installation there. The answer's `contents` says what was found: `current`, `older` - brought up to this version at the next start - `empty` or `missing`. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now. It is asked about before the database is, so the questions below come only for a save that is not over somebody else's.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2720,10 +2720,10 @@
               },
               "example": {
                 "dialect": "postgres",
-                "name": "timepulse",
+                "name": "qubitdesk",
                 "host": "db.example.internal",
                 "port": "5432",
-                "user": "timepulse",
+                "user": "qubitdesk",
                 "password": "the database password",
                 "sslMode": "verify-full",
                 "version": "8169384160764966"
@@ -2833,7 +2833,7 @@
           "settings"
         ],
         "summary": "Probe a database connection without saving or switching to it",
-        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. What the database holds comes back as `contents` - `current`, `older`, `empty` or `missing` - and one a save would refuse whatever it was told - a newer version of TimePulse, another application's tables, or an empty database while the one its connection reached up to v0.4.63 holds the installation - comes back as a failure with its code. A SQLite file that does not exist is reported, not made.",
+        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. What the database holds comes back as `contents` - `current`, `older`, `empty` or `missing` - and one a save would refuse whatever it was told - a newer version of QubitDesk, another application's tables, or an empty database while the one its connection reached up to v0.4.63 holds the installation - comes back as a failure with its code. A SQLite file that does not exist is reported, not made.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2878,10 +2878,10 @@
               },
               "example": {
                 "dialect": "mysql",
-                "name": "timepulse",
+                "name": "qubitdesk",
                 "host": "db.example.internal",
                 "port": "3306",
-                "user": "timepulse",
+                "user": "qubitdesk",
                 "password": "the database password"
               }
             }
@@ -2927,7 +2927,7 @@
                 "useTls": true,
                 "startTls": false,
                 "skipVerify": false,
-                "bindDn": "cn=timepulse,ou=services,dc=example,dc=com",
+                "bindDn": "cn=qubitdesk,ou=services,dc=example,dc=com",
                 "bindPassword": "the service account password",
                 "baseDn": "ou=people,dc=example,dc=com",
                 "userFilter": "(&(objectClass=person)(uid=%s))",
@@ -2980,7 +2980,7 @@
               "example": {
                 "enabled": true,
                 "issuer": "https://id.example.com/realms/staff",
-                "clientId": "timepulse",
+                "clientId": "qubitdesk",
                 "clientSecret": "the client secret",
                 "label": "Company account",
                 "version": "e45d3bca433cac69"
@@ -3015,7 +3015,7 @@
               "example": {
                 "enabled": true,
                 "issuer": "https://id.example.com/realms/staff",
-                "clientId": "timepulse",
+                "clientId": "qubitdesk",
                 "clientSecret": "the client secret",
                 "label": "Company account"
               }
@@ -3049,7 +3049,7 @@
                 "useTls": true,
                 "startTls": false,
                 "skipVerify": false,
-                "bindDn": "cn=timepulse,ou=services,dc=example,dc=com",
+                "bindDn": "cn=qubitdesk,ou=services,dc=example,dc=com",
                 "bindPassword": "the service account password",
                 "baseDn": "ou=people,dc=example,dc=com",
                 "userFilter": "(&(objectClass=person)(uid=%s))",
@@ -4069,7 +4069,7 @@
           "me"
         ],
         "summary": "Where the Android app this installation offers is downloaded, and the same as a QR code",
-        "description": "Answers {\"release\": \"https://github.com/dennis-dko/timepulse/releases/tag/v0.4.8\", \"download\": \"https://github.com/dennis-dko/timepulse/releases/download/v0.4.8/timepulse-mobile_v0.4.8.apk\", \"version\": \"v0.4.8\", \"qr\": \"data:image/svg+xml;base64,...\"}. These are the newest release's, where the installation may look for releases, that release is newer than its own, and its app speaks a contract this installation serves - so a phone gets the newest app that fits before the installation is updated. Otherwise they are the release this installation runs, whose app always fits; an installation that runs no release - a build from source - is given the newest release's page and neither a download nor a version. version is what the Android app compares its own with at every start, offering to download and install the app at download where it is newer. The code is of the download, or of the page where there is none, for a phone's camera. Needs nothing beyond being signed in.",
+        "description": "Answers {\"release\": \"https://github.com/dennis-dko/qubitdesk/releases/tag/v0.4.8\", \"download\": \"https://github.com/dennis-dko/qubitdesk/releases/download/v0.4.8/qubitdesk-mobile_v0.4.8.apk\", \"version\": \"v0.4.8\", \"qr\": \"data:image/svg+xml;base64,...\"}. These are the newest release's, where the installation may look for releases, that release is newer than its own, and its app speaks a contract this installation serves - so a phone gets the newest app that fits before the installation is updated. Otherwise they are the release this installation runs, whose app always fits; an installation that runs no release - a build from source - is given the newest release's page and neither a download nor a version. version is what the Android app compares its own with at every start, offering to download and install the app at download where it is newer. The code is of the download, or of the page where there is none, for a phone's camera. Needs nothing beyond being signed in.",
         "responses": {
           "200": {
             "description": "OK"
@@ -4953,7 +4953,7 @@
           "settings"
         ],
         "summary": "Restart the process",
-        "description": "Only where the platform can do it: the process replaces itself, which needs exec, so it is refused on Windows with a reason naming what to do instead. And only into a database that answers: the connection the next start opens - the stored one, or where none is stored the one this process opened - is probed first, the way the start probes it, because a start ends on one that does not answer and nothing would be left to put it right from. The refusal carries what the driver said as `detail`. What that database holds is read too: tables that are not TimePulse's are refused, because the start would end on its first migration; so is an empty database while the one its connection reached up to v0.4.63 holds the installation, which the start refuses; and so is a newer version of TimePulse, which this binary would use blind.",
+        "description": "Only where the platform can do it: the process replaces itself, which needs exec, so it is refused on Windows with a reason naming what to do instead. And only into a database that answers: the connection the next start opens - the stored one, or where none is stored the one this process opened - is probed first, the way the start probes it, because a start ends on one that does not answer and nothing would be left to put it right from. The refusal carries what the driver said as `detail`. What that database holds is read too: tables that are not QubitDesk's are refused, because the start would end on its first migration; so is an empty database while the one its connection reached up to v0.4.63 holds the installation, which the start refuses; and so is a newer version of QubitDesk, which this binary would use blind.",
         "responses": {
           "201": {
             "description": "Restarting"
@@ -4962,7 +4962,7 @@
             "description": "The platform cannot restart in place (`restartUnsupported`)"
           },
           "409": {
-            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not TimePulse's (`restartForeignDatabase`) or a newer version of TimePulse (`restartNewerDatabase`), or is empty while the one reached up to v0.4.63 holds the installation (`restartInstallationElsewhere`); or a directory synchronisation is under way (`restartDuringSync`); nothing was restarted"
+            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not QubitDesk's (`restartForeignDatabase`) or a newer version of QubitDesk (`restartNewerDatabase`), or is empty while the one reached up to v0.4.63 holds the installation (`restartInstallationElsewhere`); or a directory synchronisation is under way (`restartDuringSync`); nothing was restarted"
           }
         }
       }
@@ -5198,7 +5198,7 @@
             "description": "Not an administrator of this installation"
           },
           "409": {
-            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not TimePulse's (`restartForeignDatabase`), or is empty while the one reached up to v0.4.63 holds the installation (`restartInstallationElsewhere`); an update is already being installed (`updateInstalling`); or this version is downloaded already and starts with the next restart (`updateAlreadyInstalled`). Nothing was installed"
+            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not QubitDesk's (`restartForeignDatabase`), or is empty while the one reached up to v0.4.63 holds the installation (`restartInstallationElsewhere`); an update is already being installed (`updateInstalling`); or this version is downloaded already and starts with the next restart (`updateAlreadyInstalled`). Nothing was installed"
           },
           "500": {
             "description": "The download or the checksum failed"

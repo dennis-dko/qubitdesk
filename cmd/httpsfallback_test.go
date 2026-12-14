@@ -10,7 +10,7 @@ import (
 
 	"gofr.dev/pkg/gofr/logging"
 
-	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
+	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 )
 
 // HTTPS that cannot start leaves the process serving plain HTTP, on purpose -

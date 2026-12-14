@@ -63,7 +63,7 @@ func TestEveryConnectionFieldIsVisibleInTheSummary(t *testing.T) {
 // value.
 func TestAChangedPasswordWaitsForARestartWithoutBeingShown(t *testing.T) {
 	running := appconfig.Datasource{
-		Dialect: "postgres", Host: "db", Name: "timepulse", User: "app", Password: "old-secret",
+		Dialect: "postgres", Host: "db", Name: "qubitdesk", User: "app", Password: "old-secret",
 	}
 
 	stored := running
@@ -127,14 +127,14 @@ func TestASpelledOutDefaultIsNotAChange(t *testing.T) {
 		left, right appconfig.Datasource
 	}{
 		{"postgres without an SSL mode and with disable",
-			appconfig.Datasource{Dialect: "postgres", Host: "db", Name: "timepulse", User: "app"},
-			appconfig.Datasource{Dialect: "postgres", Host: "db", Name: "timepulse", User: "app", SSLMode: "disable"}},
+			appconfig.Datasource{Dialect: "postgres", Host: "db", Name: "qubitdesk", User: "app"},
+			appconfig.Datasource{Dialect: "postgres", Host: "db", Name: "qubitdesk", User: "app", SSLMode: "disable"}},
 		{"mysql without an SSL mode and with disable",
-			appconfig.Datasource{Dialect: "mysql", Host: "db", Name: "timepulse", User: "app"},
-			appconfig.Datasource{Dialect: "mysql", Host: "db", Name: "timepulse", User: "app", SSLMode: "disable"}},
+			appconfig.Datasource{Dialect: "mysql", Host: "db", Name: "qubitdesk", User: "app"},
+			appconfig.Datasource{Dialect: "mysql", Host: "db", Name: "qubitdesk", User: "app", SSLMode: "disable"}},
 		{"a SQLite name with and without .db",
-			appconfig.Datasource{Dialect: "sqlite", Name: "data/timepulse"},
-			appconfig.Datasource{Dialect: "sqlite", Name: "data/timepulse.db"}},
+			appconfig.Datasource{Dialect: "sqlite", Name: "data/qubitdesk"},
+			appconfig.Datasource{Dialect: "sqlite", Name: "data/qubitdesk.db"}},
 	} {
 		if connectionSummary(pair.left) != connectionSummary(pair.right) {
 			t.Errorf("%s: %q and %q are the same connection", pair.what,
@@ -146,18 +146,18 @@ func TestASpelledOutDefaultIsNotAChange(t *testing.T) {
 		}
 	}
 
-	if connectionSummary(appconfig.Datasource{Dialect: "sqlite", Name: "timepulse"}) ==
-		connectionSummary(appconfig.Datasource{Dialect: "sqlite", Name: "timepulse-old"}) {
+	if connectionSummary(appconfig.Datasource{Dialect: "sqlite", Name: "qubitdesk"}) ==
+		connectionSummary(appconfig.Datasource{Dialect: "sqlite", Name: "qubitdesk-old"}) {
 		t.Error("two SQLite files read as one connection")
 	}
 }
 
 // A file on disk has no host, port or user, and printing empty ones would put
-// "sqlite :/timepulse" on the card. It is named as the file the start opens.
+// "sqlite :/qubitdesk" on the card. It is named as the file the start opens.
 func TestAFileIsDescribedByItsName(t *testing.T) {
 	summary := connectionSummary(appconfig.Datasource{Dialect: "sqlite", Name: "timepulse"})
 
-	if summary != "sqlite timepulse.db" {
+	if summary != "sqlite qubitdesk.db" {
 		t.Errorf("a file connection reads as %q", summary)
 	}
 }

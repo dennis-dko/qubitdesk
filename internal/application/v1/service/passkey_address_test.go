@@ -3,7 +3,7 @@ package service
 import (
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // A passkey ceremony asked for over an address rather than a name is refused by

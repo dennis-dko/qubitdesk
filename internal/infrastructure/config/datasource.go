@@ -502,7 +502,7 @@ func driverDSN(ds Datasource) (driver, dsn string, err error) {
 // survive that. PostgreSQL's it has quoted since v1.65.0, apart from a value that
 // already looks quoted - see quotePostgres - so what is left to refuse there is a
 // value typed with quotes or escapes of its own. Up to v1.64.0 it quoted nothing,
-// which is why this exists: an empty password took "dbname=timepulse" for itself,
+// which is why this exists: an empty password took "dbname=qubitdesk" for itself,
 // and against a server that asks for none the application created its tables in
 // the database named after the account while its log named the one it had been
 // given.

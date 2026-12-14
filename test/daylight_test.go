@@ -45,7 +45,7 @@ func TestThePageTheInstallerAndTheAppTurnDarkAtTheSameHours(t *testing.T) {
 
 	page := read("../internal/interface/web/asset/theme.js")
 	installer := read("../internal/interface/installer/asset/install.html")
-	app := read("../internal/interface/mobile/src/main/kotlin/io/github/dennisdko/timepulse/Look.kt")
+	app := read("../internal/interface/mobile/src/main/kotlin/io/github/dennisdko/qubitdesk/Look.kt")
 
 	from, until := hours("theme.js", page)
 
@@ -59,13 +59,13 @@ func TestThePageTheInstallerAndTheAppTurnDarkAtTheSameHours(t *testing.T) {
 		t.Error("the installer still asks the system's dark mode, which the clock was to decide")
 	}
 
-	entries, err := os.ReadDir("../internal/interface/mobile/src/main/kotlin/io/github/dennisdko/timepulse")
+	entries, err := os.ReadDir("../internal/interface/mobile/src/main/kotlin/io/github/dennisdko/qubitdesk")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for _, entry := range entries {
-		source := read("../internal/interface/mobile/src/main/kotlin/io/github/dennisdko/timepulse/" + entry.Name())
+		source := read("../internal/interface/mobile/src/main/kotlin/io/github/dennisdko/qubitdesk/" + entry.Name())
 
 		if strings.Contains(source, "isSystemInDarkTheme") {
 			t.Errorf("%s still asks the phone's dark mode, which the clock was to decide", entry.Name())

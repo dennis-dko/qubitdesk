@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/sqldb"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
 )
 
 // TestMain makes SQLite's lower() what main makes it before GoFr's first

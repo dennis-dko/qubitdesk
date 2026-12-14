@@ -9,8 +9,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/sqldb"
-	"github.com/dennis-dko/timepulse/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 	"github.com/lib/pq"
 )
 
@@ -44,13 +44,13 @@ const (
 	// looks exactly like.
 	ContentsMissing Contents = "missing"
 
-	// ContentsForeign holds tables that are not TimePulse's. The first migration
+	// ContentsForeign holds tables that are not QubitDesk's. The first migration
 	// creates a table under a name already taken, GoFr rolls it back and ends the
 	// process, and the installation does not come back to be put right.
 	ContentsForeign Contents = "foreign"
 
 	// ContentsElsewhere is empty, while the database the same connection reached
-	// up to v0.4.63 holds a TimePulse installation - which is where an
+	// up to v0.4.63 holds a QubitDesk installation - which is where an
 	// installation that ran on an empty PostgreSQL password, or one ending in a
 	// backslash, keeps its data; see reachedBefore. The next start would set up a
 	// new installation here and leave that one where it is, so the start refuses
@@ -69,14 +69,14 @@ const (
 func (c Contents) Refusal() error {
 	switch c {
 	case ContentsNewer:
-		return apperror.Conflictf("the database holds a newer version of TimePulse than this one, " +
+		return apperror.Conflictf("the database holds a newer version of QubitDesk than this one, " +
 			"which this version cannot use").WithCode("datasourceNewerSchema")
 	case ContentsForeign:
-		return apperror.Conflictf("the database holds tables that are not TimePulse's, so TimePulse " +
+		return apperror.Conflictf("the database holds tables that are not QubitDesk's, so QubitDesk " +
 			"could not set itself up in it").WithCode("datasourceForeign")
 	case ContentsElsewhere:
 		return apperror.Conflictf("the database is empty, while the one this connection reached up to " +
-			"v0.4.63 - usually the one named after the account - holds a TimePulse installation; name " +
+			"v0.4.63 - usually the one named after the account - holds a QubitDesk installation; name " +
 			"that database, or use an account of its own for this one").WithCode("datasourceElsewhere")
 	default:
 		return nil
@@ -84,7 +84,7 @@ func (c Contents) Refusal() error {
 }
 
 // Chain is what this binary's migration chain says about any database: the
-// version every TimePulse database records first, and the newest one it carries.
+// version every QubitDesk database records first, and the newest one it carries.
 type Chain struct {
 	first, newest int64
 }
@@ -220,7 +220,7 @@ func reachedBefore(ds Datasource) (Datasource, bool) {
 	return before, before.Name != "" && before.Name != ds.Name
 }
 
-// holdsAnInstallation reports whether the database ds reaches holds TimePulse's
+// holdsAnInstallation reports whether the database ds reaches holds QubitDesk's
 // tables, of this version or another.
 //
 // One that cannot be opened holds none, and that is an answer rather than a
@@ -264,7 +264,7 @@ func ChooseDatasource(ctx context.Context, ds Datasource, chain Chain) (Contents
 // Tables without a migrations table of their own are foreign whatever the chain
 // says, so that a chain nobody attached cannot pass another application's
 // database as this version's: with no first migration to compare, every
-// TimePulse database reads as foreign too, which is loud rather than wrong.
+// QubitDesk database reads as foreign too, which is loud rather than wrong.
 func contentsOf(ctx context.Context, db sqldb.DB, dialect string, chain Chain) (Contents, error) {
 	tables, err := sqldb.Tables(ctx, db, dialect)
 	if err != nil {

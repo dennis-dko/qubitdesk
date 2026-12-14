@@ -180,7 +180,7 @@ reads what the database holds, the way that start's migrations would meet it:
 | this version's installation | keeps it |
 | an earlier version's | keeps it, and the next start brings it up to this version - after which the earlier one cannot use it |
 | nothing, or it is a SQLite file that does not exist yet | keeps it only once you confirm: the next start sets up a new, empty installation there, with the built-in administrator on its initial password. Nothing is deleted; the database in use keeps its data |
-| a newer version of TimePulse | refuses it: this version would use it blind, because GoFr runs only the migrations above the newest one applied |
+| a newer version of QubitDesk | refuses it: this version would use it blind, because GoFr runs only the migrations above the newest one applied |
 | tables of another application | refuses it: the first migration would end the start on a table that is already there |
 | nothing, while the database its connection reached up to v0.4.63 holds an installation | refuses it: the installation is kept there, and the start would refuse this one too - see the empty password below |
 

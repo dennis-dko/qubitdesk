@@ -183,7 +183,7 @@ func TestTheAPIReferenceShowsARequestToCopyBesideEveryOperation(t *testing.T) {
 	}
 
 	booking := shown.Booking.Request
-	for _, part := range []string{"curl -X POST '", "/api/v1/timesheets'", `Authorization: Bearer $TIMEPULSE_TOKEN`,
+	for _, part := range []string{"curl -X POST '", "/api/v1/timesheets'", `Authorization: Bearer $QUBITDESK_TOKEN`,
 		"Content-Type: application/json", "-d '{"} {
 		if !strings.Contains(booking, part) {
 			t.Errorf("the request for a booking does not hold %q:\n%s", part, booking)

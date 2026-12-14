@@ -13,7 +13,7 @@ import (
 
 	"github.com/chromedp/chromedp"
 
-	"github.com/dennis-dko/timepulse/internal/support/spreadsheet"
+	"github.com/dennis-dko/qubitdesk/internal/support/spreadsheet"
 )
 
 // A checked file ticks the rows that would do something, and only the ticked
@@ -104,7 +104,7 @@ func (p *page) askThePage(method, path, body string) string {
 
 	p.run(method+" "+path, chromedp.Evaluate(fmt.Sprintf(`(async () => {
 		const csrf = document.cookie.split(';').map(c => c.trim())
-			.find(c => c.startsWith('timepulse_csrf='))?.slice('timepulse_csrf='.length) ?? '';
+			.find(c => c.startsWith('qubitdesk_csrf='))?.slice('qubitdesk_csrf='.length) ?? '';
 		const r = await fetch('/api/v1%s', {
 			method: %q,
 			credentials: 'same-origin',

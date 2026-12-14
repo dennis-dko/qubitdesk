@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/application/v1/command"
-	"github.com/dennis-dko/timepulse/internal/application/v1/service"
-	domainservice "github.com/dennis-dko/timepulse/internal/domain/service"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
+	domainservice "github.com/dennis-dko/qubitdesk/internal/domain/service"
 )
 
 // threeBookingsOfEightHours is a day of eight hours on paper that a sum of

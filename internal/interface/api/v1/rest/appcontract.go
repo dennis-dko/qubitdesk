@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/dennis-dko/timepulse/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // AppContract is the newest contract with the Android app this installation
@@ -25,7 +25,7 @@ const (
 
 // appContractHeader is where the app says which contract it speaks, on the
 // request that signs it in.
-const appContractHeader = "X-TimePulse-App-Contract"
+const appContractHeader = "X-QubitDesk-App-Contract"
 
 // AppContracts is the range of contracts this installation serves, answered to
 // the app when it signs in so that it can refuse an installation that cannot

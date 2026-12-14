@@ -13,9 +13,9 @@ import (
 	"gofr.dev/pkg/gofr/container"
 	"gofr.dev/pkg/gofr/logging"
 
-	"github.com/dennis-dko/timepulse/internal/application/v1/service"
-	"github.com/dennis-dko/timepulse/internal/domain/model"
-	"github.com/dennis-dko/timepulse/internal/support/backup"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/support/backup"
 )
 
 // keepOne is a settings store whose backup plan keeps one backup.
@@ -47,7 +47,7 @@ func (lockedFolder) Remove(string) error { return errors.New("the process cannot
 func TestABackupMadeByHandWhoseOldestCannotGoIsAnsweredAsMade(t *testing.T) {
 	clock := time.Date(2026, 11, 19, 2, 0, 0, 0, time.UTC)
 	dump := func(_ context.Context, w io.Writer) (int64, error) {
-		_, err := io.WriteString(w, `{"format":"timepulse-backup"}`+"\n")
+		_, err := io.WriteString(w, `{"format":"qubitdesk-backup"}`+"\n")
 
 		return 1, err
 	}

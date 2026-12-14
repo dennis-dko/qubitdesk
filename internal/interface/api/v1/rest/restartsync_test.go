@@ -14,8 +14,8 @@ import (
 	gofrHTTP "gofr.dev/pkg/gofr/http"
 	"gofr.dev/pkg/gofr/logging"
 
-	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
-	"github.com/dennis-dko/timepulse/internal/infrastructure/restart"
+	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/restart"
 )
 
 // directoryRuns stands in for the directory synchronisation: a run is under way
@@ -43,7 +43,7 @@ func restartFor(t *testing.T, runs *directoryRuns) (*RestartHandler, chan struct
 	t.Helper()
 	t.Chdir(t.TempDir())
 
-	running := appconfig.Datasource{Dialect: "sqlite", Name: "timepulse"}
+	running := appconfig.Datasource{Dialect: "sqlite", Name: "qubitdesk"}
 	h := NewRestartHandler(nil, NewAuthorizer(false), appconfig.Config{}, running, false, appconfig.Telemetry{}).
 		WithDirectorySync(runs)
 

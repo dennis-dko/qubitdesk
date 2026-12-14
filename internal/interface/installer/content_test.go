@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	appconfig "github.com/dennis-dko/timepulse/internal/infrastructure/config"
+	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 )
 
-// contentChain is the chain the cases measure against: TimePulse's first
+// contentChain is the chain the cases measure against: QubitDesk's first
 // migration, one in between and the newest.
 var contentChain = appconfig.NewChain([]int64{20260730120000, 20261001000000, 20261202010000})
 

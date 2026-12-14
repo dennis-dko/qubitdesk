@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/interface/api/v1/rest"
+	"github.com/dennis-dko/qubitdesk/internal/interface/api/v1/rest"
 )
 
 // TestTheAppSpeaksTheContractItsInstallationSpeaks holds the two halves of the

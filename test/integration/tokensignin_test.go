@@ -28,7 +28,7 @@ func tokenSignIn(t *testing.T, base, token string, contract ...string) response 
 	req.Header.Set("Accept", "application/json")
 
 	for _, level := range contract {
-		req.Header.Set("X-TimePulse-App-Contract", level)
+		req.Header.Set("X-QubitDesk-App-Contract", level)
 	}
 
 	resp, err := http.DefaultClient.Do(req)

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dennis-dko/timepulse/internal/infrastructure/config"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 )
 
 // A metrics port something already answers on is refused before GoFr is built,
