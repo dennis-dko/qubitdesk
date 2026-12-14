@@ -19,10 +19,11 @@ Two listeners:
 | Port | Serves | Exposure |
 | --- | --- | --- |
 | `8000` | the API and the web interface | behind TLS, always |
-| `2121` | Prometheus metrics **and Go's `/debug/pprof/`** | your monitoring only, never the internet |
+| `2121` | Prometheus metrics, **Go's `/debug/pprof/` and a `/health` that names the database** | your monitoring only, never the internet |
 
 The second one is outside the middleware chain. It asks for no sign-in and is not
-covered by TLS, so anywhere it is reachable, so is a heap dump. Bind it to a
+covered by TLS, so anywhere it is reachable, so is a heap dump, and so are the
+address and the name of the database - for SQLite, the file's path. Bind it to a
 private interface, firewall it, or switch it off under *Settings*.
 
 **One process per database.** A second one on the same database answers
@@ -404,18 +405,29 @@ For `postgres` and `mysql` you may leave `DB_PORT` out: the application fills in
 5432 or 3306 for the dialect and hands that to the database layer, so the port it
 proved is the port it uses.
 
-**Give PostgreSQL a password, even a server that asks for none.** The database
-layer writes the connection with the values as they are, and in that form an
-empty `DB_PASSWORD` takes the database's name for itself: measured against a
-server with trust authentication, the application created its tables in
-`postgres`, the database named after the account, while its own log named the
-one in `DB_NAME`. Any value does where the server does not ask. A space, a
-backslash or a leading quote in the user, the password or the name does not
-survive that form either, nor, for MySQL, a colon in the user or an IPv6 address
-without its square brackets. The installer and *Settings* refuse such a
-connection; an installation already running on one is not moved, because pointing
-it at the configured database would show an empty application, and every start
-says so in the log instead.
+**Write PostgreSQL's values as they are, without quotes of your own.** The
+database layer quotes each value on its way into the connection string, so a
+space, a backslash or a quote in the user, the password or the database's name
+arrives as typed, and an empty `DB_PASSWORD` is an empty password. A value already
+in single quotes, or with a backslash before a space, a quote or a backslash, it
+passes on unchanged, so that a file quoted by hand for the versions that quoted
+nothing keeps working - and PostgreSQL then reads that value without the quotes
+and the backslashes. MySQL's values are not quoted, and a colon in the user or an
+IPv6 address without its square brackets does not survive that. The installer and
+*Settings* refuse a connection the driver would read otherwise than it was typed;
+an installation already running on one is not moved, and every start says so in
+the log instead.
+
+**Before updating past v0.4.63 on an empty PostgreSQL password, look at which
+database holds the data.** Up to v0.4.63 the values were written as they were,
+and an empty password took the database's name for itself, so the server opened
+the database named after the account: measured against a server with trust
+authentication, the tables went into `postgres` while the log named the one in
+`DB_NAME`. Every start since v0.3.64 has said so in the log. The versions after
+it open the database in `DB_NAME`, and where that one is empty the application
+starts in it as a new installation, with the data still where it was. Set
+`DB_NAME` to the database named after the account before updating, and nothing
+moves.
 
 **On MySQL, keep the zone the application runs in for the life of the
 database.** The database layer opens MySQL in this process's time zone, and the
@@ -881,12 +893,13 @@ back is what any tab is given.
 | `/.well-known/alive` | application | the process is up |
 | `/.well-known/health` | application | see below |
 | `/metrics` | 2121 | Prometheus |
+| `/health` | 2121 | what `/.well-known/health` leaves out: each datasource's state, the database's address and name, and its connection pool |
 
 Two caveats that decide whether your alerting is worth anything:
 
-- **`/.well-known/health` answers `200` even when the database is down.** The
-  state is in the body, as `"status": "UP"` or `"DEGRADED"`. Alert on the body,
-  not the status code.
+- **`/.well-known/health` answers `200` even when the database is down**, and so
+  does `/health` on 2121. The state is in the body, as `"status": "UP"` or
+  `"DEGRADED"`. Alert on the body, not the status code.
 - **`/.well-known/alive` answers `200` while the installer is running**, because
   the installer serves its page for every path. So the container healthcheck
   reports healthy for a container that is sitting on the installer with no

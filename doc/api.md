@@ -185,8 +185,10 @@ Operations: `/.well-known/health` and `/.well-known/alive` on the application's
 own port, which is what the image's healthcheck asks — and `/metrics` on port
 2121, a port of its own, outside the middleware chain, which therefore asks for
 no sign-in, is not covered by TLS, and serves Go's profiling endpoints under
-`/debug/pprof/` beside the metrics. Reach that one from your monitoring, not from
-the internet, or switch it off under *Settings*.
+`/debug/pprof/` beside the metrics - and a `/health` of its own, which says what
+`/.well-known/health` leaves out: each datasource's state, the database's address
+and name, for SQLite the file's path, and its connection pool. Reach that one from
+your monitoring, not from the internet, or switch it off under *Settings*.
 
 This sentence used to put all three on 2121. They are not: the two health paths
 answer on the application port and 404 on the metrics port, which is why

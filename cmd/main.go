@@ -149,8 +149,8 @@ func hostSuffix(ds appconfig.Datasource) string {
 
 // misreadLine is the line a failure message adds when the driver would misread
 // the connection, or nothing. Where it does, that is usually why the connection
-// failed, and the driver's own words do not say so: for a space in the password
-// they name the half after it as a setting with no value.
+// failed, and the driver's own words do not say so: for a password typed in
+// quotes of its own they say only that the password was wrong.
 func misreadLine(misread error) string {
 	if misread == nil {
 		return ""

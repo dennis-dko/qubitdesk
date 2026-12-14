@@ -196,9 +196,10 @@ type Telemetry struct {
 // MetricsPath is where GoFr serves the metrics on the metrics port.
 //
 // Beside them, on the same port, it serves Go's profiling endpoints under
-// /debug/pprof/ - with no authentication and outside the middleware chain, so
-// none of this application's own protections apply to either. Anywhere that port
-// is reachable, so is a heap dump.
+// /debug/pprof/ and, since v1.65.0, a /health naming the database's address and
+// name - with no authentication and outside the middleware chain, so none of this
+// application's own protections apply to any of them. Anywhere that port is
+// reachable, so is a heap dump.
 const MetricsPath = "/metrics"
 
 // MetricsServed reports whether this process serves the metrics endpoint.
