@@ -477,9 +477,15 @@ func formatRatio(ratio float64) string {
 //
 // The port is defaulted through the same function that fills it in for GoFr, so
 // a connection that leaves it empty and one that spells out the default it would
-// have been given are the same connection here as well as in fact.
+// have been given are the same connection here as well as in fact. So are an SSL
+// mode left empty and "disable", which GoFr puts in its place, and a SQLite name
+// with and without the .db the start opens it with.
 func connectionSummary(ds appconfig.Datasource) string {
 	dialect := strings.ToLower(ds.Dialect)
+
+	if dialect == "sqlite" {
+		return dialect + " " + ds.SQLiteFile()
+	}
 
 	// A file on disk: host, port and user say nothing about it, and the name is
 	// the path.
@@ -498,7 +504,7 @@ func connectionSummary(ds appconfig.Datasource) string {
 	summary := fmt.Sprintf("%s %s%s:%s/%s",
 		dialect, user, ds.Host, appconfig.DefaultPortFor(ds.Dialect, ds.Port), ds.Name)
 
-	if ds.SSLMode != "" {
+	if ds.SSLMode != "" && !strings.EqualFold(ds.SSLMode, "disable") {
 		summary += " (" + ds.SSLMode + ")"
 	}
 

@@ -375,7 +375,7 @@ func openDatabase(ds Datasource) (*sql.DB, error) {
 	// driver; so is any failure to make the file, which the driver meets in
 	// turn and reports in the words it always has.
 	if driver == "sqlite" && !strings.ContainsAny(ds.Name, "?#") {
-		if made, err := os.OpenFile(sqliteFile(ds), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {
+		if made, err := os.OpenFile(ds.SQLiteFile(), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {
 			_ = made.Close()
 		}
 	}
@@ -459,7 +459,7 @@ func driverDSN(ds Datasource) (driver, dsn string, err error) {
 
 	switch strings.ToLower(ds.Dialect) {
 	case "sqlite":
-		return "sqlite", "file:" + sqliteFile(ds), nil
+		return "sqlite", "file:" + ds.SQLiteFile(), nil
 	case "postgres":
 		sslMode := ds.SSLMode
 		if sslMode == "" {
