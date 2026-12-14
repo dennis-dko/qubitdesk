@@ -58,6 +58,31 @@ func TestEveryConnectionFieldIsVisibleInTheSummary(t *testing.T) {
 	}
 }
 
+// A changed password waits for a restart as much as a moved host does - the
+// connection is opened once, at the start - and it is listed without either
+// value.
+func TestAChangedPasswordWaitsForARestartWithoutBeingShown(t *testing.T) {
+	running := appconfig.Datasource{
+		Dialect: "postgres", Host: "db", Name: "timepulse", User: "app", Password: "old-secret",
+	}
+
+	stored := running
+	stored.Password = "new-secret"
+
+	pending := databasePending(running, stored)
+	if len(pending) != 1 || pending[0].Setting != "databasePassword" {
+		t.Fatalf("a changed password lists %+v, want the database password alone", pending)
+	}
+
+	if pending[0].Running != "" || pending[0].Stored != "" {
+		t.Errorf("the password is on screen: %+v", pending[0])
+	}
+
+	if again := databasePending(running, running); len(again) != 0 {
+		t.Errorf("the same connection lists %+v", again)
+	}
+}
+
 // The password is the one thing that must not appear, which is why it is
 // reported as a pending change of its own rather than through this.
 func TestTheSummaryNeverCarriesThePassword(t *testing.T) {
