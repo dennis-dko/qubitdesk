@@ -3253,7 +3253,7 @@
           "settings"
         ],
         "summary": "Restart the process",
-        "description": "Only where the platform can do it: the process replaces itself, which needs exec, so it is refused on Windows with a reason naming what to do instead. And only into a database that answers: the connection the next start opens - the stored one, or the environment's where none is stored - is probed first, the way the start probes it, because a start ends on one that does not answer and nothing would be left to put it right from. The refusal carries what the driver said as `detail`. What that database holds is read too: tables that are not TimePulse's are refused, because the start would end on its first migration, and so is a newer version of TimePulse, which this binary would use blind.",
+        "description": "Only where the platform can do it: the process replaces itself, which needs exec, so it is refused on Windows with a reason naming what to do instead. And only into a database that answers: the connection the next start opens - the stored one, or where none is stored the one this process opened - is probed first, the way the start probes it, because a start ends on one that does not answer and nothing would be left to put it right from. The refusal carries what the driver said as `detail`. What that database holds is read too: tables that are not TimePulse's are refused, because the start would end on its first migration; so is an empty database while the one its connection reached up to v0.4.63 holds the installation, which the start refuses; and so is a newer version of TimePulse, which this binary would use blind.",
         "responses": {
           "201": {
             "description": "Restarting"
@@ -3262,7 +3262,7 @@
             "description": "The platform cannot restart in place (`restartUnsupported`)"
           },
           "409": {
-            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not TimePulse's (`restartForeignDatabase`) or a newer version of TimePulse (`restartNewerDatabase`), or a directory synchronisation is under way (`restartDuringSync`); nothing was restarted"
+            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not TimePulse's (`restartForeignDatabase`) or a newer version of TimePulse (`restartNewerDatabase`), or is empty while the one reached up to v0.4.63 holds the installation (`restartInstallationElsewhere`); or a directory synchronisation is under way (`restartDuringSync`); nothing was restarted"
           }
         }
       }
@@ -3471,7 +3471,7 @@
           "settings"
         ],
         "summary": "What version is running, and whether a newer one exists",
-        "description": "Answers on every deployment, and says which kind it is. `available` is the only field a button should key on: it means a newer version exists, it published a binary for this platform, this deployment is one where installing lasts, and it has not already been downloaded. `installable` is false in a container - a binary swapped inside one is undone by the next recreate, so the image is what gets updated there. `pending` names a version already on disk and waiting for a restart. A lookup that failed comes back as `problem` with a 200 rather than as an error: the release feed being unreachable is not this application being broken. Needs the rights the built-in administrator has, not merely settings:manage.",
+        "description": "Answers on every deployment, and says which kind it is. `available` is the only field a button should key on: it means a newer version exists, it published a binary for this platform, this deployment is one where installing lasts, and it has not already been downloaded. `installable` is false in a container - a binary swapped inside one is undone by the next recreate, so the image is what gets updated there - unless the updater of deploy/compose.update.yaml runs beside it, which `byImage` says. `pending` names a version already on disk and waiting for a restart. A lookup that failed comes back as `problem` with a 200 rather than as an error: the release feed being unreachable is not this application being broken. Needs the rights the built-in administrator has, not merely settings:manage.",
         "responses": {
           "200": {
             "description": "The running version and what is available"
@@ -3486,19 +3486,19 @@
           "settings"
         ],
         "summary": "Download and install the newest release",
-        "description": "Downloads the release's binary for this platform, checks it against the SHA256SUMS published beside it, and puts it where this process's own file is. Nothing is written into place until the hash matches - this is code that will be executed as the application on the next start. It does not restart: replacing the file and replacing the process are separate acts, and Windows cannot do the second at all, so the answer says which case this is. Refused in a container and when the check is switched off.",
+        "description": "Downloads the release's binary for this platform, checks it against the SHA256SUMS published beside it, and puts it where this process's own file is. Nothing is written into place until the hash matches - this is code that will be executed as the application on the next start. It does not restart: replacing the file and replacing the process are separate acts, and Windows cannot do the second at all, so the answer says which case this is. In a container a swapped binary is undone by the next recreate, so there it is refused - unless the updater of deploy/compose.update.yaml runs beside it, and then the press hands it the release instead: it pulls the image and recreates the container, and the answer comes before that. Refused as well when the check is switched off. Before anything is announced, the database the next start would open is asked what the restart asks it.",
         "responses": {
           "201": {
             "description": "In place; the answer says whether a restart is needed or possible"
           },
           "400": {
-            "description": "Already current, switched off, or running in a container"
+            "description": "Already current, switched off, or running in a container without the updater beside it"
           },
           "403": {
             "description": "Not an administrator of this installation"
           },
           "409": {
-            "description": "The database the next start would open does not answer (`restartWouldNotStart`) or holds tables that are not TimePulse's (`restartForeignDatabase`); nothing was installed"
+            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not TimePulse's (`restartForeignDatabase`), or is empty while the one reached up to v0.4.63 holds the installation (`restartInstallationElsewhere`); an update is already being installed (`updateInstalling`); or this version is downloaded already and starts with the next restart (`updateAlreadyInstalled`). Nothing was installed"
           },
           "500": {
             "description": "The download or the checksum failed"

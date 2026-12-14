@@ -2,12 +2,16 @@ package web_test
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -188,6 +192,110 @@ func TestEverySuccessIsTheStatusGoFrAnswersWith(t *testing.T) {
 		t.Errorf("%d operation(s) document a success GoFr never sends:\n%s",
 			len(wrong), strings.Join(wrong, "\n"))
 	}
+}
+
+// Every operation that lists the refusals of the check before a restart lists all
+// of them.
+//
+// The check - theNextStartWouldStart and refusedRestart - runs ahead of a restart,
+// a binary update and an image update, and the restart's and the update's
+// descriptions enumerate what it refuses, which reads as complete. When it learned
+// to refuse an empty database while the one reached before holds the installation,
+// neither enumeration learned it. The codes are read from the check's own source,
+// so the next refusal it learns fails here until every route listing them names it.
+func TestEveryRouteThatListsTheRestartsCheckNamesAllItRefuses(t *testing.T) {
+	codes := codesTheRestartsCheckRefusesWith(t)
+
+	var document struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+
+	if err := json.Unmarshal([]byte(asset(t, "/openapi.json")), &document); err != nil {
+		t.Fatalf("the served openapi.json is not valid JSON: %v", err)
+	}
+
+	listing := 0
+
+	for path, entries := range document.Paths {
+		for method, raw := range entries {
+			text := string(raw)
+
+			var named, missing []string
+
+			for _, code := range codes {
+				if strings.Contains(text, "`"+code+"`") {
+					named = append(named, code)
+				} else {
+					missing = append(missing, code)
+				}
+			}
+
+			if len(named) == 0 {
+				continue
+			}
+
+			listing++
+
+			if len(missing) > 0 {
+				t.Errorf("%s %s lists the restart's check refusing with %v and leaves out %v",
+					strings.ToUpper(method), path, named, missing)
+			}
+		}
+	}
+
+	if listing == 0 {
+		t.Fatal("no operation names a refusal of the restart's check; the restart and the update both did, " +
+			"so this guard no longer guards anything")
+	}
+}
+
+// codesTheRestartsCheckRefusesWith reads the codes out of the check's two
+// functions, so a refusal added to them is asked about without being named here.
+func codesTheRestartsCheckRefusesWith(t *testing.T) []string {
+	t.Helper()
+
+	file, err := parser.ParseFile(token.NewFileSet(),
+		filepath.Join("..", "api", "v1", "rest", "restart_handler.go"), nil, 0)
+	if err != nil {
+		t.Fatalf("reading the restart handler: %v", err)
+	}
+
+	var codes []string
+
+	for _, declaration := range file.Decls {
+		function, isFunction := declaration.(*ast.FuncDecl)
+		if !isFunction || (function.Name.Name != "theNextStartWouldStart" && function.Name.Name != "refusedRestart") {
+			continue
+		}
+
+		ast.Inspect(function.Body, func(node ast.Node) bool {
+			call, isCall := node.(*ast.CallExpr)
+			if !isCall || len(call.Args) == 0 {
+				return true
+			}
+
+			if selector, isSelector := call.Fun.(*ast.SelectorExpr); !isSelector || selector.Sel.Name != "WithCode" {
+				return true
+			}
+
+			if literal, isLiteral := call.Args[0].(*ast.BasicLit); isLiteral && literal.Kind == token.STRING {
+				if code, err := strconv.Unquote(literal.Value); err == nil {
+					codes = append(codes, code)
+				}
+			}
+
+			return true
+		})
+	}
+
+	if len(codes) < 2 {
+		t.Fatalf("found %v as the codes of the restart's check; it refuses with three, so the functions "+
+			"were renamed or their refusals take another shape, and this guard no longer guards anything", codes)
+	}
+
+	sort.Strings(codes)
+
+	return codes
 }
 
 // The description says 429 exactly where the rate limiter counts a request.
