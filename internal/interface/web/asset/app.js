@@ -8506,9 +8506,9 @@ function forgetTheTemplates() {
  * to be answered differently, and the copy nobody was looking at would be the
  * wrong one.
  *
- * What is offered depends on the status and on the caller, because the API refuses
- * the rest anyway - the API is the authority here and this only avoids offering
- * what it would turn down.
+ * What is offered depends on whose entry it is and on what the caller may do,
+ * because the API refuses the rest anyway - the API is the authority here and
+ * this only avoids offering what it would turn down.
  */
 function timesheetActions(entry) {
   const actions = el('td', { class: 'actions' });
@@ -8533,9 +8533,10 @@ function timesheetActions(entry) {
     }));
   }
 
-  // What it said before, for one of the reader's own entries saved again since it
-  // was booked - the only ones with a history to show, and the only ones whose
-  // history the server will show them.
+  // What it said before, for an entry of the account on screen saved again since
+  // it was booked - the only ones with a history to show, and the only ones whose
+  // history the server shows: to their owner, and to a manager who reads the
+  // owner's time.
   if (entry.userId === subjectID() && entry.updatedAt && entry.updatedAt !== entry.createdAt) {
     actions.append(el('button', {
       class: 'link',
