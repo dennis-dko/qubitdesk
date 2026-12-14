@@ -18,11 +18,10 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-One, raised by the GoFr v1.65.0 sweep of 2026-12-14.
+None today: the last was decided on 2026-12-14. The table stays for the next.
 
 | | Question |
 | --- | --- |
-| D25 | **An installation that ran on an empty PostgreSQL password opens another database after the update to GoFr v1.65.0.** Up to v0.4.63 the connection string carried the values as they were, and an empty password took `dbname=...` for itself, so the server opened the database named after the account, and that is where such an installation's tables are. GoFr v1.65.0 writes the empty password as `''` and opens `DB_NAME`: where that database does not exist the start stops and says so, and where it exists and is empty the update starts a new installation in it, with the data untouched in the other. Measured against a server with trust authentication: v1.64.0 opened `postgres`, v1.65.0 the configured database. The installer and *Settings* have refused an empty password since v0.3.64, `compose.yaml` refuses one, and every start since has said so in the log, so only a single binary configured by hand before then can be one, and none is known; `OPERATION.md` now says what to look at before updating. The start could refuse the case instead - the database named after the account holding this application's tables while `DB_NAME` holds none - which is a guard for a population nobody has measured, so it is a fix that buys little rather than a finding. Should the start refuse that case? |
 
 ## Measurements reading cannot make
 

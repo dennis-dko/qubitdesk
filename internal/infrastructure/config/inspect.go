@@ -11,6 +11,7 @@ import (
 
 	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/sqldb"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
+	"github.com/lib/pq"
 )
 
 // Contents is what a database holds, said the way the next start's migrations
@@ -19,7 +20,7 @@ type Contents string
 
 // What a database can hold. Two can be switched to as they are, two become a new
 // installation - which the settings card keeps only once somebody has said so,
-// and the installer is there to make - and two not at all.
+// and the installer is there to make - and three not at all.
 const (
 	// ContentsCurrent is this version's own schema.
 	ContentsCurrent Contents = "current"
@@ -47,13 +48,24 @@ const (
 	// creates a table under a name already taken, GoFr rolls it back and ends the
 	// process, and the installation does not come back to be put right.
 	ContentsForeign Contents = "foreign"
+
+	// ContentsElsewhere is empty, while the database the same connection reached
+	// up to v0.4.63 holds a TimePulse installation - which is where an
+	// installation that ran on an empty PostgreSQL password, or one ending in a
+	// backslash, keeps its data; see reachedBefore. The next start would set up a
+	// new installation here and leave that one where it is, so the start refuses
+	// it, the maintainer's choice of 2026-12-14, and so does everything that
+	// chooses a connection.
+	ContentsElsewhere Contents = "elsewhere"
 )
 
 // Refusal is why a connection to a database holding c is not kept, or nil where
 // the start can use it: a later version's schema, which this version would run
-// against blind, and another application's tables, which end the start on its
-// first migration. The settings card and the installer refuse with it, on their
-// test as on their save, so what it says has to be true of each.
+// against blind, another application's tables, which end the start on its first
+// migration, and an empty database while the one its connection reached up to
+// v0.4.63 holds the installation, which the start refuses. The settings card and
+// the installer refuse with it, on their test as on their save, so what it says
+// has to be true of each.
 func (c Contents) Refusal() error {
 	switch c {
 	case ContentsNewer:
@@ -62,6 +74,10 @@ func (c Contents) Refusal() error {
 	case ContentsForeign:
 		return apperror.Conflictf("the database holds tables that are not TimePulse's, so TimePulse " +
 			"could not set itself up in it").WithCode("datasourceForeign")
+	case ContentsElsewhere:
+		return apperror.Conflictf("the database is empty, while the one this connection reached up to " +
+			"v0.4.63 - usually the one named after the account - holds a TimePulse installation; name " +
+			"that database, or use an account of its own for this one").WithCode("datasourceElsewhere")
 	default:
 		return nil
 	}
@@ -136,7 +152,95 @@ func InspectDatasource(ctx context.Context, ds Datasource, chain Chain) (Content
 	readCtx, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
 
-	return contentsOf(readCtx, db, strings.ToLower(ds.Dialect), chain)
+	contents, err := contentsOf(readCtx, db, strings.ToLower(ds.Dialect), chain)
+	if err != nil || contents != ContentsEmpty {
+		return contents, err
+	}
+
+	if before, ok := reachedBefore(ds); ok && holdsAnInstallation(ctx, before, chain) {
+		return ContentsElsewhere, nil
+	}
+
+	return contents, nil
+}
+
+// LeftBehind names the database an installation is kept in when ds is the
+// connection it ran on up to v0.4.63 and the database ds names is empty, and
+// answers "" for every other connection. One it cannot apply to is answered
+// without opening anything, so a start pays for the question only where it might
+// end on it. The error is a database ds names that answers and cannot be read.
+func LeftBehind(ctx context.Context, ds Datasource, chain Chain) (string, error) {
+	before, ok := reachedBefore(ds)
+	if !ok {
+		return "", nil
+	}
+
+	contents, err := InspectDatasource(ctx, ds, chain)
+	if err != nil || contents != ContentsElsewhere {
+		return "", err
+	}
+
+	return before.Name, nil
+}
+
+// reachedBefore is the database a connection reached up to v0.4.63 where that
+// is not the one it names, and false where it is.
+//
+// GoFr wrote PostgreSQL's values unquoted until v1.65.0, in the string below, so
+// a value could take the next one for itself: an empty password, or one ending
+// in a backslash, read "dbname=..." as part of itself and the connection named
+// no database. So what the driver - the same release as then - reads from that
+// string is asked rather than reasoned about, PGDATABASE included, and where it
+// names no database the server opened the one named after the account.
+func reachedBefore(ds Datasource) (Datasource, bool) {
+	if !strings.EqualFold(ds.Dialect, "postgres") {
+		return Datasource{}, false
+	}
+
+	// GoFr reads an absent DB_SSL_MODE as disable.
+	sslMode := ds.SSLMode
+	if sslMode == "" {
+		sslMode = string(pq.SSLModeDisable)
+	}
+
+	read, err := pq.NewConfig(fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
+		ds.Host, DefaultPortFor(ds.Dialect, ds.Port), ds.User, ds.Password, ds.Name, sslMode))
+	if err != nil {
+		// Unreadable then as now, so that connection reached no database at all.
+		return Datasource{}, false
+	}
+
+	before := ds
+	before.Name = read.Database
+
+	if before.Name == "" {
+		before.Name = read.User
+	}
+
+	return before, before.Name != "" && before.Name != ds.Name
+}
+
+// holdsAnInstallation reports whether the database ds reaches holds TimePulse's
+// tables, of this version or another.
+//
+// One that cannot be opened holds none, and that is an answer rather than a
+// failure: the usual reason is that there is no such database, because nothing
+// was ever left there. One that opens and cannot be read is answered the same, so
+// a start goes on as it did before this was asked.
+func holdsAnInstallation(ctx context.Context, ds Datasource, chain Chain) bool {
+	db, err := openAndProbe(ctx, ds)
+	if err != nil {
+		return false
+	}
+
+	defer func() { _ = db.Close() }()
+
+	readCtx, cancel := context.WithTimeout(ctx, testTimeout)
+	defer cancel()
+
+	contents, err := contentsOf(readCtx, db, strings.ToLower(ds.Dialect), chain)
+
+	return err == nil && (contents == ContentsCurrent || contents == ContentsOlder || contents == ContentsNewer)
 }
 
 // ChooseDatasource is InspectDatasource for a connection somebody is choosing -

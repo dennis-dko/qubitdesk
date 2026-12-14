@@ -312,14 +312,16 @@ variable to override it silently. It only ever supplies `DB_*`, and only the
 fields it actually holds. *Settings → Database* tries a changed connection
 before writing it and keeps it only when the database answers, so a start
 nobody pressed for — the host back after a power cut — does not end on a typo.
-It reads what the database holds as well: a newer version of TimePulse, or
-tables of another application, are refused, because that start could not use
-them; an empty database, or a SQLite file that does not exist yet, is kept
-only once confirmed, because that start sets up a new, empty installation
-there. The restart button and the update ask the same again just before they
-replace the process, for a server that has gone away since, and refuse a
-database holding another application's tables — the restart also one holding
-a newer version, which the same binary would only use blind.
+It reads what the database holds as well: a newer version of TimePulse, tables
+of another application, or an empty database while the one its connection
+reached up to v0.4.63 holds an installation, are refused, because that start
+could not use them; any other empty database, or a SQLite file that does not
+exist yet, is kept only once confirmed, because that start sets up a new, empty
+installation there. The restart button and the update ask the same again just
+before they replace the process, for a server that has gone away since, and
+refuse a database holding another application's tables, or an empty one while
+the one its connection reached up to v0.4.63 holds an installation — the restart
+also one holding a newer version, which the same binary would only use blind.
 
 A value written so it cannot be used - a word where a number belongs, a
 duration without its unit, `yes` for a switch that takes `true` - falls back to
@@ -418,16 +420,19 @@ IPv6 address without its square brackets does not survive that. The installer an
 an installation already running on one is not moved, and every start says so in
 the log instead.
 
-**Before updating past v0.4.63 on an empty PostgreSQL password, look at which
-database holds the data.** Up to v0.4.63 the values were written as they were,
-and an empty password took the database's name for itself, so the server opened
-the database named after the account: measured against a server with trust
+**Before updating past v0.4.63 on an empty PostgreSQL password, or one ending in
+a backslash, look at which database holds the data.** Up to v0.4.63 the values
+were written as they were, and such a password took the database's name for
+itself, so the server opened the database named after the account - or the one
+in `PGDATABASE`, where that is set: measured against a server with trust
 authentication, the tables went into `postgres` while the log named the one in
 `DB_NAME`. Every start since v0.3.64 has said so in the log. The versions after
-it open the database in `DB_NAME`, and where that one is empty the application
-starts in it as a new installation, with the data still where it was. Set
-`DB_NAME` to the database named after the account before updating, and nothing
-moves.
+it open the database in `DB_NAME`. v0.4.64 starts in an empty one as a new
+installation, with the data still where it was; from v0.4.65 the start refuses
+an empty `DB_NAME` while the other database holds an installation, names that
+database and exits, and the installer, *Settings*, the restart and the update
+refuse the same connection. Set `DB_NAME` to that database before updating, and
+nothing moves.
 
 **On MySQL, keep the zone the application runs in for the life of the
 database.** The database layer opens MySQL in this process's time zone, and the

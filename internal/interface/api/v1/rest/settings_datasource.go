@@ -225,8 +225,9 @@ func (h *SettingsHandler) SaveDatasource(c *gofr.Context) (any, error) {
 }
 
 // refusedContents answers a database the next start could not use as it is - a
-// later version's schema or another application's tables, refused as the
-// installer refuses them - and, unless whoever saves has confirmed it, an empty
+// later version's schema, another application's tables, or an empty one while
+// the installation is kept where its connection went up to v0.4.63, refused as
+// the installer refuses them - and, unless whoever saves has confirmed it, an empty
 // database or a SQLite file that is not there yet, where the next start sets up a
 // new, empty installation instead of keeping the one in use. The installer asks
 // nothing about those two: a new installation is what it is there for.

@@ -422,6 +422,26 @@ func main() {
 			err, misreadLine(misread), ds.Dialect, ds.Name, hostSuffix(ds), appconfig.DatasourceFile)
 	}
 
+	// An installation that ran on an empty PostgreSQL password up to v0.4.63, or on
+	// one ending in a backslash, keeps its tables where that connection went, which
+	// is not the database it names. GoFr v1.65.0 opens the one it names, and an
+	// empty one would become a new installation with the data left in the other.
+	// Ended here instead, the maintainer's choice of 2026-12-14, before GoFr opens
+	// anything. A database that cannot be read is said once there is a logger, and
+	// the start goes on.
+	leftIn, leftErr := appconfig.LeftBehind(context.Background(), ds, appconfig.NewChain(migration.Versions()))
+	if leftIn != "" {
+		die(restoreOutput,
+			"the configured database is empty, but this installation is kept elsewhere.\n"+
+				"  DB_NAME names %q, which holds no installation, while %q holds a\n"+
+				"  TimePulse installation: up to v0.4.63 this connection went there\n"+
+				"  instead, because its password - empty, or ending in a backslash -\n"+
+				"  took the database's name for itself.\n"+
+				"  Set DB_NAME=%s to go on with that installation, or connect as an\n"+
+				"  account of its own to set up a new one in %q.",
+			ds.Name, leftIn, leftIn, ds.Name)
+	}
+
 	if err := appconfig.ApplyDatasource(ds); err != nil {
 		die(restoreOutput, "cannot apply the configured datasource: %v", err)
 	}
@@ -544,6 +564,10 @@ func main() {
 	// this one corrects.
 	if misread != nil {
 		app.Logger().Warnf("database: %v", misread)
+	}
+	if leftErr != nil {
+		app.Logger().Warnf("database: could not tell whether this installation is kept in another "+
+			"database: %v", leftErr)
 	}
 	app.Logger().Infof("TimePulse %s starting (dialect=%s)", version, cfg.Dialect)
 
