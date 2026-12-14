@@ -4,6 +4,7 @@ package browser
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -53,6 +54,67 @@ func TestTheAPIReferenceShowsCodeAndBoldAsSuch(t *testing.T) {
 	if shown.Code == 0 || shown.Strong == 0 {
 		t.Errorf("the reference draws %d pieces of code and %d of bold in its descriptions; "+
 			"the specification has both", shown.Code, shown.Strong)
+	}
+}
+
+// The API reference shows the fields of every body an operation takes.
+//
+// A body described by a shared schema was drawn as "See schema: TimesheetInput",
+// and the page draws no schema anywhere, so the fields of a booking, a project and
+// both exports could not be read on it; a body sent as a form - the four imports -
+// was not drawn at all. Asked of three bodies, one of each shape: a schema of the
+// document's own, a shared one, and a form.
+func TestTheAPIReferenceShowsTheFieldsOfEveryBody(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+
+	p.run("open the reference", chromedp.Navigate(p.app.BaseURL()+"/api-docs"),
+		chromedp.WaitVisible(".op", chromedp.ByQuery))
+
+	var shown struct {
+		Named     int      `json:"named"`
+		Booking   []string `json:"booking"`
+		Directory []string `json:"directory"`
+		Upload    []string `json:"upload"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const blocks = [...document.querySelectorAll('.op')];
+		const fields = (method, path) => {
+			const block = blocks.find((b) => b.querySelector('.method').textContent === method &&
+				b.querySelector('.op-path').textContent.endsWith(path));
+			const heading = [...(block ? block.querySelectorAll('h3') : [])]
+				.find((h) => h.textContent.startsWith('Request body'));
+			const table = heading ? heading.nextElementSibling : null;
+
+			return table ? [...table.querySelectorAll('tbody tr td:first-child')].map((td) => td.textContent) : [];
+		};
+
+		return {
+			named: blocks.filter((b) => b.textContent.includes('See schema')).length,
+			booking: fields('POST', '/timesheets'),
+			directory: fields('PUT', '/settings/ldap'),
+			upload: fields('POST', '/timesheets/import'),
+		};
+	})())`, &shown)
+
+	if shown.Named > 0 {
+		t.Errorf("%d operations name a schema for their body instead of showing its fields", shown.Named)
+	}
+
+	for _, want := range []struct {
+		what   string
+		fields []string
+		field  string
+	}{
+		{"a booking", shown.Booking, "durationHours"},
+		{"the directory's settings", shown.Directory, "bindPassword"},
+		{"an import", shown.Upload, "file"},
+	} {
+		if !slices.Contains(want.fields, want.field) {
+			t.Errorf("the body of %s shows the fields %v, without %s", want.what, want.fields, want.field)
+		}
 	}
 }
 

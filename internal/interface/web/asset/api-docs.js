@@ -68,6 +68,7 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete'];
 
 async function render() {
   const spec = await (await fetch('/openapi.json')).json();
+  const schemas = spec.components?.schemas ?? {};
 
   document.title = `${spec.info.title} — API`;
   $('#doc-title').textContent = spec.info.title;
@@ -106,7 +107,7 @@ async function render() {
 
     if (meta?.description) card.append(el('p', { class: 'muted' }, prose(meta.description)));
 
-    for (const entry of byTag.get(tag)) card.append(operationBlock(base, entry));
+    for (const entry of byTag.get(tag)) card.append(operationBlock(base, entry, schemas));
 
     body.append(card);
   }
@@ -114,7 +115,7 @@ async function render() {
   body.append(securityCard(spec));
 }
 
-function operationBlock(base, { path, method, operation, parameters }) {
+function operationBlock(base, { path, method, operation, parameters }, schemas) {
   const block = el('div', { class: 'op' });
 
   block.append(el('div', { class: 'op-head' },
@@ -147,10 +148,11 @@ function operationBlock(base, { path, method, operation, parameters }) {
     ));
   }
 
-  const schema = operation.requestBody?.content?.['application/json']?.schema;
-  if (schema) {
-    block.append(el('h3', { text: 'Request body' }));
-    block.append(bodyTable(schema));
+  // A form is said as one, because its values travel as text and a file among them.
+  const [media, content] = Object.entries(operation.requestBody?.content ?? {})[0] ?? [];
+  if (content?.schema) {
+    block.append(el('h3', { text: media === 'application/json' ? 'Request body' : `Request body (${media})` }));
+    block.append(bodyTable(content.schema, schemas));
   }
 
   block.append(el('h3', { text: 'Responses' }));
@@ -162,19 +164,18 @@ function operationBlock(base, { path, method, operation, parameters }) {
   return block;
 }
 
-/** Renders a request body, resolving a single local $ref. */
-function bodyTable(schema) {
-  const resolved = schema.$ref ? refName(schema.$ref) : null;
-
-  if (resolved) {
-    return el('p', { class: 'muted', text: `See schema: ${resolved}` });
-  }
-
-  const required = new Set(schema.required ?? []);
+/**
+ * Renders a request body, following a reference to the document's schemas: a
+ * body several operations share is described once there, and its name alone
+ * tells a reader nothing they could send.
+ */
+function bodyTable(schema, schemas) {
+  const shown = schema.$ref ? schemas[refName(schema.$ref)] ?? {} : schema;
+  const required = new Set(shown.required ?? []);
 
   return table(
     ['Field', 'Type', 'Required', 'Description'],
-    Object.entries(schema.properties ?? {}).map(([name, prop]) => [
+    Object.entries(shown.properties ?? {}).map(([name, prop]) => [
       name,
       prop.type ?? '',
       required.has(name) ? 'yes' : 'no',
