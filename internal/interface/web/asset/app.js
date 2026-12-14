@@ -7246,7 +7246,7 @@ function openFormPopup(form, giveUp) {
   document.body.append(overlay);
   document.addEventListener('keydown', onKey);
 
-  formPopups.set(form, { place, overlay, onKey, madeACard, opener: document.activeElement });
+  formPopups.set(form, { place, overlay, onKey, madeACard, giveUp, opener: document.activeElement });
 }
 
 /**
@@ -7283,7 +7283,7 @@ function closeFormPopup(form) {
   }
 }
 
-/** The forms open over the screen, each with its place, its overlay and what had the focus. */
+/** The forms open over the screen, each with its place, its overlay, its way out and what had the focus. */
 const formPopups = new Map();
 
 /** The window drawn over every other, the one last put on the page. */
@@ -13826,6 +13826,13 @@ function forgetTheLastAccount() {
   resetRoleForm();
   resetProjectForm();
   resetTimesheetForm();
+
+  // And any window still open over the screen, by its own way out. Those four
+  // close theirs, and the day, the second factor and the clock close theirs on
+  // the way out as well; the access window had nothing to close it. Hidden with
+  // the overlays, it stayed counted as open, and a window counted as open is not
+  // opened again - the next press of Access, on any row, showed nothing.
+  for (const { giveUp } of [...formPopups.values()]) giveUp();
 
   // And the imports this account had checked. The cards are not forms, so the
   // reset of every form never reached the file, the verdict or the button that

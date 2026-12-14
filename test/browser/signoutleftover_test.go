@@ -12,6 +12,7 @@ import (
 
 	"github.com/chromedp/chromedp"
 	"github.com/dennis-dko/timepulse/internal/support/spreadsheet"
+	"github.com/dennis-dko/timepulse/test/harness"
 )
 
 // An import checked by one account leaves nothing behind for the next.
@@ -286,6 +287,58 @@ func TestAQuestionOpenWhenTheSessionEndsGoesWithIt(t *testing.T) {
 	}
 
 	p.waitEvaluates("the question's answer", `String(window.answered)`, "false")
+}
+
+// The access window a session ended under opens again for the next account.
+//
+// A sign-out reaches the ways out of the windows that create or correct a
+// record, the day's, the second factor's and the clock's - not the access
+// window's. Handing the screen back hid it with the form inside it, still counted
+// as open, and a window counted as open is not opened a second time: whoever
+// pressed Access next, on any account's row, was shown nothing until the page
+// was loaded again.
+func TestTheAccessWindowASessionEndedUnderOpensAgain(t *testing.T) {
+	t.Parallel()
+
+	const email = "leaver@example.com"
+
+	p := open(t)
+	p.readyAdmin()
+	p.createOrdinaryAccount(t, email, "leavers-password-1")
+
+	p.run("open the accounts", p.openScreen("users"), chromedp.Evaluate(`refreshAll()`, nil, awaitPromise))
+	p.atRest()
+
+	var id int
+
+	p.evalJSON(fmt.Sprintf(`JSON.stringify(cache.users.find((u) => u.email === %q)?.id ?? 0)`, email), &id)
+
+	if id == 0 {
+		t.Fatal("the new account is not in the list")
+	}
+
+	access := fmt.Sprintf(`#table-users tr[data-record="%d"] [data-action="access"]`, id)
+
+	p.run("open its access", p.click(access))
+	p.waitShown("#form-access")
+
+	// Through doLogout, as the windows' case above: the window stands over the
+	// way out.
+	p.run("sign out", chromedp.Evaluate(`doLogout(); true`, nil), chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	if overlays := p.count(".form-overlay"); overlays != 0 {
+		t.Errorf("%d window(s) still stand behind the sign-in after signing out", overlays)
+	}
+
+	p.signIn(harness.AdminEmail, adminPassword)
+	p.waitGone("#login-screen")
+	p.settled()
+	p.settleWelcome()
+
+	p.run("open the accounts again", p.openScreen("users"), chromedp.Evaluate(`refreshAll()`, nil, awaitPromise))
+	p.atRest()
+	p.run("open its access again", p.click(access))
+	p.waitShown("#form-access")
 }
 
 // The month and the greeting an account was shown go with it as well.
