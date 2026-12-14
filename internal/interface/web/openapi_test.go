@@ -197,14 +197,16 @@ func TestEverySuccessIsTheStatusGoFrAnswersWith(t *testing.T) {
 
 // Every operation that lists the refusals of a shared check lists all of them.
 //
-// Two checks are each run by more than one route, and the routes' descriptions
+// Three checks are each run by more than one route, and the routes' descriptions
 // enumerate what they refuse, which reads as complete. The one ahead of a restart
 // - theNextStartWouldStart and refusedRestart - runs before a restart, a binary
 // update and an image update; Contents.Refusal decides what the database card
 // keeps. When both learned to refuse an empty database while the one reached
-// before holds the installation, none of the enumerations learned it. The codes are
-// read from each check's own source, so the next refusal one learns fails here
-// until every route listing that check's refusals names it.
+// before holds the installation, none of the enumerations learned it. And every
+// sign-in - a password, a ticket, a passkey, a token - tells an account taken out
+// of use how it stands (refuseOutOfUse), which no sign-in's description said. The
+// codes are read from each check's own source, so the next refusal one learns
+// fails here until every route listing that check's refusals names it.
 func TestEveryRouteThatListsACheckNamesAllItRefuses(t *testing.T) {
 	checks := []struct {
 		name      string
@@ -215,6 +217,8 @@ func TestEveryRouteThatListsACheckNamesAllItRefuses(t *testing.T) {
 			[]string{"theNextStartWouldStart", "refusedRestart"}},
 		{"what a database holds", filepath.Join("..", "..", "infrastructure", "config", "inspect.go"),
 			[]string{"Refusal"}},
+		{"an account out of use", filepath.Join("..", "..", "application", "v1", "service",
+			"auth_application_service.go"), []string{"refuseOutOfUse"}},
 	}
 
 	var document struct {
@@ -257,8 +261,8 @@ func TestEveryRouteThatListsACheckNamesAllItRefuses(t *testing.T) {
 		}
 
 		if listing == 0 {
-			t.Errorf("no operation names a refusal of %s, which some did, so this guard no longer guards it",
-				check.name)
+			t.Errorf("no operation names a refusal of %s, while the routes that run it list them: the "+
+				"descriptions lost them, or this guard no longer reads them", check.name)
 		}
 	}
 }
@@ -302,8 +306,8 @@ func codesRefusedIn(t *testing.T, path string, functions ...string) []string {
 	}
 
 	if len(codes) < 2 {
-		t.Fatalf("found %v as the codes of %v in %s, which refuse with three; they were renamed or their "+
-			"refusals take another shape, and this guard no longer guards them", codes, functions, path)
+		t.Fatalf("found %v as the codes of %v in %s, which refuse with two or more; they were renamed or "+
+			"their refusals take another shape, and this guard no longer guards them", codes, functions, path)
 	}
 
 	sort.Strings(codes)

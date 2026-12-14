@@ -98,6 +98,9 @@
           "401": {
             "description": "Invalid credentials"
           },
+          "409": {
+            "description": "The password matched an account taken out of use: deactivated (`accountDeactivated`), or locked to the end of a day (`accountLocked`, the day under \"values\")"
+          },
           "429": {
             "description": "Too many attempts"
           }
@@ -142,10 +145,16 @@
         ],
         "summary": "Finish a passwordless sign-in",
         "security": [],
-        "description": "Verifies the signature and opens a session, exactly as a password sign-in does - same cookie, same lifetime, same CSRF rotation. Every failure answers alike.",
+        "description": "Verifies the signature and opens a session, exactly as a password sign-in does - same cookie, same lifetime, same CSRF rotation. Every failure of the passkey answers alike; an account it proves to be taken out of use is told so, as a password sign-in is.",
         "responses": {
           "200": {
             "description": "Signed in"
+          },
+          "401": {
+            "description": "The passkey did not sign in, for whatever reason"
+          },
+          "409": {
+            "description": "The passkey's account is taken out of use: deactivated (`accountDeactivated`), or locked to the end of a day (`accountLocked`, the day under \"values\")"
           }
         }
       }
@@ -195,7 +204,7 @@
             "description": "No ticket, a ticket that does not verify, or an owner the directory does not hold. Without a ticket the answer carries `WWW-Authenticate: Negotiate`."
           },
           "409": {
-            "description": "No keytab was read at start (`kerberosOff`), or no directory is configured to look a ticket's owner up in (`kerberosNeedsDirectory`)."
+            "description": "No keytab was read at start (`kerberosOff`), no directory is configured to look a ticket's owner up in (`kerberosNeedsDirectory`), or the ticket's owner is an account taken out of use (`accountDeactivated`, `accountLocked`)."
           },
           "429": {
             "description": "Too many attempts"
@@ -299,7 +308,7 @@
             "description": "The token is not one this installation knows"
           },
           "409": {
-            "description": "The token's owner has to change the initial password first, or the app speaks a contract this installation does not serve: appTooOld, appTooNew"
+            "description": "The token's owner has to change the initial password first, has been taken out of use (`accountDeactivated`, `accountLocked`), or the app speaks a contract this installation does not serve: appTooOld, appTooNew"
           }
         }
       }
