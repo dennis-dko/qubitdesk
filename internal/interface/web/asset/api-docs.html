@@ -4,30 +4,45 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>API documentation</title>
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/app.css">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='14' font-size='14'>&#9201;</text></svg>">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 </head>
-<body>
-  <header class="topbar">
-    <h1 id="doc-title">API documentation</h1>
-    <nav>
+<body class="docs">
+  <header class="topbar docs-bar">
+    <div class="docs-brand">
+      <h1 id="doc-title">API documentation</h1>
+      <span class="docs-version" id="doc-version" hidden></span>
+    </div>
+    <nav class="docs-links">
       <a class="tab" href="/" id="doc-back">&#8592; Back to the application</a>
       <a class="tab" href="/openapi.json" download>Download openapi.json</a>
     </nav>
   </header>
 
-  <main>
-    <div class="card">
-      <p class="muted" id="doc-description"></p>
-      <p class="muted">
-        This page renders the OpenAPI specification that ships with the binary. The raw
-        specification is at <code>/openapi.json</code> and can be loaded into Swagger UI,
-        Postman, Insomnia or any OpenAPI client.
-      </p>
-    </div>
+  <div class="docs-layout">
+    <aside class="docs-side">
+      <input type="search" id="doc-filter" placeholder="Filter endpoints"
+             aria-label="Filter the endpoints" autocomplete="off">
+      <button type="button" class="secondary docs-index-toggle" id="doc-index-toggle"
+              aria-expanded="false" aria-controls="doc-index">Endpoints</button>
+      <nav class="docs-index" id="doc-index" aria-label="Endpoints"></nav>
+    </aside>
 
-    <div id="doc-body"></div>
-  </main>
+    <main class="docs-main">
+      <section class="card docs-intro">
+        <div id="doc-description"></div>
+        <p class="muted">
+          This page renders the OpenAPI specification that ships with the binary. The raw
+          specification is at <code>/openapi.json</code> and can be loaded into Swagger UI,
+          Postman, Insomnia or any OpenAPI client.
+        </p>
+      </section>
+
+      <div id="doc-body"></div>
+      <p class="muted docs-none" id="doc-none" hidden>No endpoint matches the filter.</p>
+    </main>
+  </div>
 
   <script src="/api-docs.js"></script>
 </body>
