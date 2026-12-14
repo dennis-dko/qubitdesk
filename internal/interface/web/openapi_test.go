@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -194,17 +195,27 @@ func TestEverySuccessIsTheStatusGoFrAnswersWith(t *testing.T) {
 	}
 }
 
-// Every operation that lists the refusals of the check before a restart lists all
-// of them.
+// Every operation that lists the refusals of a shared check lists all of them.
 //
-// The check - theNextStartWouldStart and refusedRestart - runs ahead of a restart,
-// a binary update and an image update, and the restart's and the update's
-// descriptions enumerate what it refuses, which reads as complete. When it learned
-// to refuse an empty database while the one reached before holds the installation,
-// neither enumeration learned it. The codes are read from the check's own source,
-// so the next refusal it learns fails here until every route listing them names it.
-func TestEveryRouteThatListsTheRestartsCheckNamesAllItRefuses(t *testing.T) {
-	codes := codesTheRestartsCheckRefusesWith(t)
+// Two checks are each run by more than one route, and the routes' descriptions
+// enumerate what they refuse, which reads as complete. The one ahead of a restart
+// - theNextStartWouldStart and refusedRestart - runs before a restart, a binary
+// update and an image update; Contents.Refusal decides what the database card
+// keeps. When both learned to refuse an empty database while the one reached
+// before holds the installation, none of the enumerations learned it. The codes are
+// read from each check's own source, so the next refusal one learns fails here
+// until every route listing that check's refusals names it.
+func TestEveryRouteThatListsACheckNamesAllItRefuses(t *testing.T) {
+	checks := []struct {
+		name      string
+		file      string
+		functions []string
+	}{
+		{"the restart's check", filepath.Join("..", "api", "v1", "rest", "restart_handler.go"),
+			[]string{"theNextStartWouldStart", "refusedRestart"}},
+		{"what a database holds", filepath.Join("..", "..", "infrastructure", "config", "inspect.go"),
+			[]string{"Refusal"}},
+	}
 
 	var document struct {
 		Paths map[string]map[string]json.RawMessage `json:"paths"`
@@ -214,57 +225,59 @@ func TestEveryRouteThatListsTheRestartsCheckNamesAllItRefuses(t *testing.T) {
 		t.Fatalf("the served openapi.json is not valid JSON: %v", err)
 	}
 
-	listing := 0
+	for _, check := range checks {
+		codes := codesRefusedIn(t, check.file, check.functions...)
+		listing := 0
 
-	for path, entries := range document.Paths {
-		for method, raw := range entries {
-			text := string(raw)
+		for path, entries := range document.Paths {
+			for method, raw := range entries {
+				text := string(raw)
 
-			var named, missing []string
+				var named, missing []string
 
-			for _, code := range codes {
-				if strings.Contains(text, "`"+code+"`") {
-					named = append(named, code)
-				} else {
-					missing = append(missing, code)
+				for _, code := range codes {
+					if strings.Contains(text, "`"+code+"`") {
+						named = append(named, code)
+					} else {
+						missing = append(missing, code)
+					}
+				}
+
+				if len(named) == 0 {
+					continue
+				}
+
+				listing++
+
+				if len(missing) > 0 {
+					t.Errorf("%s %s lists %s refusing with %v and leaves out %v",
+						strings.ToUpper(method), path, check.name, named, missing)
 				}
 			}
-
-			if len(named) == 0 {
-				continue
-			}
-
-			listing++
-
-			if len(missing) > 0 {
-				t.Errorf("%s %s lists the restart's check refusing with %v and leaves out %v",
-					strings.ToUpper(method), path, named, missing)
-			}
 		}
-	}
 
-	if listing == 0 {
-		t.Fatal("no operation names a refusal of the restart's check; the restart and the update both did, " +
-			"so this guard no longer guards anything")
+		if listing == 0 {
+			t.Errorf("no operation names a refusal of %s, which some did, so this guard no longer guards it",
+				check.name)
+		}
 	}
 }
 
-// codesTheRestartsCheckRefusesWith reads the codes out of the check's two
-// functions, so a refusal added to them is asked about without being named here.
-func codesTheRestartsCheckRefusesWith(t *testing.T) []string {
+// codesRefusedIn reads the codes out of a check's functions, so a refusal added
+// to them is asked about without being named here.
+func codesRefusedIn(t *testing.T, path string, functions ...string) []string {
 	t.Helper()
 
-	file, err := parser.ParseFile(token.NewFileSet(),
-		filepath.Join("..", "api", "v1", "rest", "restart_handler.go"), nil, 0)
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
 	if err != nil {
-		t.Fatalf("reading the restart handler: %v", err)
+		t.Fatalf("reading %s: %v", path, err)
 	}
 
 	var codes []string
 
 	for _, declaration := range file.Decls {
 		function, isFunction := declaration.(*ast.FuncDecl)
-		if !isFunction || (function.Name.Name != "theNextStartWouldStart" && function.Name.Name != "refusedRestart") {
+		if !isFunction || !slices.Contains(functions, function.Name.Name) {
 			continue
 		}
 
@@ -289,8 +302,8 @@ func codesTheRestartsCheckRefusesWith(t *testing.T) []string {
 	}
 
 	if len(codes) < 2 {
-		t.Fatalf("found %v as the codes of the restart's check; it refuses with three, so the functions "+
-			"were renamed or their refusals take another shape, and this guard no longer guards anything", codes)
+		t.Fatalf("found %v as the codes of %v in %s, which refuse with three; they were renamed or their "+
+			"refusals take another shape, and this guard no longer guards them", codes, functions, path)
 	}
 
 	sort.Strings(codes)
