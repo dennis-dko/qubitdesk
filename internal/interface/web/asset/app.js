@@ -2888,22 +2888,32 @@ function dateKey(text, order) {
   return ((part.year * 100 + part.month) * 100 + part.day) * 10000 + hour * 100 + Number(match[5] ?? 0);
 }
 
-/** The characters this reader groups thousands and marks decimals with. */
+/**
+ * The characters this reader groups thousands and marks decimals with, and the
+ * word fmtHours writes after an hour for them.
+ */
 function numberSeparators() {
   const parts = new Intl.NumberFormat(activeLocale()).formatToParts(12345.6);
 
   return {
     group: parts.find((part) => part.type === 'group')?.value ?? ',',
     decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
+    hours: t('unit.hours', 'h'),
   };
 }
 
 /**
  * A figure as this reader writes it - signed, with a currency, an hour or a
  * per cent beside it - as a number; null for anything that is not one.
+ *
+ * An hour in the reader's own word as well as "h": German writes "Std.", and
+ * every German hour was text - a column of balances sorted with a deficit of
+ * four hours after one of one and a half, and a workbook that could not add
+ * its hours up.
  */
-function numberKey(text, { group, decimal }) {
-  const match = text.match(/^([+\-−]?)\s*\p{Sc}?\s*(\d[\d\s  .,']*?)\s*(?:h|%|\p{Sc}|[A-Z]{3})?$/u);
+function numberKey(text, { group, decimal, hours = '' }) {
+  const bare = hours && text.endsWith(` ${hours}`) ? text.slice(0, -hours.length - 1) : text;
+  const match = bare.match(/^([+\-−]?)\s*\p{Sc}?\s*(\d[\d\s  .,']*?)\s*(?:h|%|\p{Sc}|[A-Z]{3})?$/u);
   if (!match) return null;
 
   const value = Number(match[2].replace(/[\s  ']/g, '').split(group).join('').replace(decimal, '.'));

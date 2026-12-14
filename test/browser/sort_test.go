@@ -114,6 +114,24 @@ func TestATableSortsByTheHeadingPressed(t *testing.T) {
 	if german != "12,00 € | 999,00 € | 1.234,50 €" {
 		t.Errorf("German amounts sorted as %q", german)
 	}
+
+	// And hours, in the word the reader writes an hour with: "Std." in German,
+	// which the figures knew no more of than "h" - so a German column of balances
+	// sorted as text, a deficit of four hours after one of one and a half.
+	var hours string
+
+	p.evalJSON(`(() => {
+		const values = [0.25, -4, null, 10, -1.5, 0];
+		const texts = values.map((value) => (value === null ? '–' : fmtSignedHours(value)));
+		const { keyOf, compare } = sortKeys(texts);
+		return JSON.stringify(JSON.stringify(values.map((value, i) => ({ value, key: keyOf(texts[i]) }))
+			.sort((a, b) => (a.key === null) - (b.key === null) || (a.key === null ? 0 : compare(a.key, b.key)))
+			.map((entry) => entry.value)) + ' written ' + texts.join(' | '));
+	})()`, &hours)
+
+	if !strings.HasPrefix(hours, "[-4,-1.5,0,0.25,10,null] ") {
+		t.Errorf("German hours sorted as %s", hours)
+	}
 }
 
 // The entry list sorts on the server, so "oldest first" is the oldest of every
