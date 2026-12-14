@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dennis-dko/timepulse/internal/infrastructure/config"
+	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )
 
 // This is the logic that decides whether the binary serves its installer or the
@@ -57,6 +58,36 @@ func TestValidateRefusesWhatCannotWork(t *testing.T) {
 		if err := ds.Validate(); err == nil {
 			t.Errorf("%s should be refused: %+v", name, ds)
 		}
+	}
+}
+
+// An SSL mode PostgreSQL's driver does not know is refused by name.
+//
+// The field on the card is free text, and lib/pq takes six words in lower case
+// and nothing else, so "Require" or a typo failed when the connection string was
+// read back - and the card and the installer blamed quotes and backslashes in the
+// user, the password or the database's name, which held neither. MySQL's mode is
+// not asked: GoFr reads what it knows of it and starts without TLS on anything
+// else, so refusing it here would stop a start GoFr allows.
+func TestAnSSLModePostgreSQLDoesNotKnowIsRefusedByName(t *testing.T) {
+	for _, mode := range []string{"", "disable", "allow", "prefer", "require", "verify-ca", "verify-full"} {
+		ds := config.Datasource{Dialect: "postgres", Name: "timepulse", Host: "db", User: "timepulse", SSLMode: mode}
+		if err := ds.Validate(); err != nil {
+			t.Errorf("the SSL mode %q was refused: %v", mode, err)
+		}
+	}
+
+	for _, mode := range []string{"Require", "requre", "verify_full", " require"} {
+		ds := config.Datasource{Dialect: "postgres", Name: "timepulse", Host: "db", User: "timepulse", SSLMode: mode}
+
+		if detail, ok := apperror.Detail(ds.Validate()); !ok || detail.Code != "unsupportedSSLMode" {
+			t.Errorf("the SSL mode %q was answered %+v, want unsupportedSSLMode", mode, detail)
+		}
+	}
+
+	mysql := config.Datasource{Dialect: "mysql", Name: "timepulse", Host: "db", User: "timepulse", SSLMode: "Require"}
+	if err := mysql.Validate(); err != nil {
+		t.Errorf("a MySQL SSL mode GoFr would start on was refused: %v", err)
 	}
 }
 
@@ -374,34 +405,29 @@ func TestANewSQLiteDatabaseIsReadableOnlyByItsOwner(t *testing.T) {
 	}
 }
 
-// A PostgreSQL connection the driver cannot read is refused without quoting it.
+// A passphrase is tried against the server, and nothing of it reaches the
+// refusal.
 //
-// lib/pq reads the connection string when it connects, and GoFr writes it
-// without quoting, so a value holding a space is split there - and the refusal
-// quoted the piece after the space: `missing "=" after "second" in connection
-// info string` for the password "first second". A password is the value most
-// likely to hold one, a passphrase being the careful choice, and that refusal is
-// what a start that cannot reach its database writes to the log and what the
-// restart card shows under its own sentence.
-func TestAnUnreadablePostgreSQLConnectionIsRefusedWithoutQuotingIt(t *testing.T) {
+// lib/pq reads the connection string when it connects, and up to GoFr v1.64.0
+// nothing in it was quoted, so a password holding a space was split there and the
+// refusal quoted the piece after it - `missing "=" after "second" in connection
+// info string` for "first second" - which a start that cannot reach its database
+// writes to the log and the restart card shows. Quoted the way GoFr has quoted
+// it since v1.65.0, a passphrase is a password like any other.
+func TestAPassphraseIsTriedAgainstTheServerAndQuotedNowhere(t *testing.T) {
 	ds := config.Datasource{
 		Dialect: "postgres", Name: "timepulse", Host: "127.0.0.1", Port: "1", User: "timepulse",
 		Password: "correct horse battery staple",
 	}
 
 	err := config.ProbeDatasource(context.Background(), ds)
-	if err == nil {
-		t.Fatal("a connection PostgreSQL cannot read was reached")
+	if err == nil || !strings.Contains(err.Error(), "127.0.0.1:1") {
+		t.Fatalf("a passphrase was not tried against the server: %v", err)
 	}
 
-	for _, word := range strings.Fields(ds.Password)[1:] {
+	for _, word := range strings.Fields(ds.Password) {
 		if strings.Contains(err.Error(), word) {
 			t.Errorf("the refusal quotes %q from the password: %v", word, err)
 		}
-	}
-
-	ds.Password = "correcthorsebatterystaple"
-	if err := config.ProbeDatasource(context.Background(), ds); err == nil || !strings.Contains(err.Error(), "127.0.0.1:1") {
-		t.Errorf("a password the driver can read was not tried against the server: %v", err)
 	}
 }

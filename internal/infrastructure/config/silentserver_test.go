@@ -4,7 +4,6 @@ import (
 	"context"
 	"net"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -68,9 +67,11 @@ func TestAProbeGivesUpOnAServerThatNeverAnswers(t *testing.T) {
 			select {
 			case err := <-answered:
 				// Given up on the server, not refused before reaching it - which a
-				// connection string the driver cannot read would be, at once.
-				if err == nil || strings.Contains(err.Error(), "cannot read the connection string") {
-					t.Fatalf("a server that never answered was answered with %v", err)
+				// connection the driver cannot read or a refused setting would be,
+				// at once.
+				if err == nil || time.Since(began) < 4*time.Second {
+					t.Fatalf("a server that never answered was answered after %s with %v",
+						time.Since(began).Round(time.Millisecond), err)
 				}
 
 				t.Logf("gave up after %s: %v", time.Since(began).Round(time.Second), err)

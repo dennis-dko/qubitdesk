@@ -36,9 +36,9 @@ func TestAScheduleNamesTheMinutesItSays(t *testing.T) {
 		{"0 3 * * *", time.Date(2026, 11, 19, 3, 0, 0, 0, time.UTC).In(berlin), false},
 		{"*/15 * * * *", at(19, 10, 45), true},
 		{"*/15 * * * *", at(19, 10, 50), false},
-		{"5/20 * * * *", at(19, 10, 45), true},
-		{"5/20 * * * *", at(19, 10, 5), true},
-		{"5/20 * * * *", at(19, 10, 15), false},
+		{"5-59/20 * * * *", at(19, 10, 45), true},
+		{"5-59/20 * * * *", at(19, 10, 5), true},
+		{"5-59/20 * * * *", at(19, 10, 15), false},
 		{"0 9-17/4 * * *", at(19, 13, 0), true},
 		{"0 9-17/4 * * *", at(19, 15, 0), false},
 		{"30 2 * * 0,4", at(19, 2, 30), true},
@@ -54,6 +54,39 @@ func TestAScheduleNamesTheMinutesItSays(t *testing.T) {
 	} {
 		if got := model.ScheduleMatches(c.schedule, c.at); got != c.names {
 			t.Errorf("%q at %s: %v, want %v", c.schedule, c.at.Format("Mon 2 Jan 15:04 MST"), got, c.names)
+		}
+	}
+}
+
+// A schedule in a form the framework's scheduler refuses is not taken any more,
+// and one stored in it before goes on running.
+//
+// "5/20", a sign on a number and a star beside something else in a list were
+// taken until the cards were held to the scheduler's grammar. ScheduleMatches
+// reads a backup plan every minute, so narrowing what it reads along with what
+// is taken would have stopped such a plan without a word.
+func TestAFormTheSchedulerRefusesIsNotTakenAndStillRuns(t *testing.T) {
+	at := func(minute int) time.Time { return time.Date(2026, 11, 19, 10, minute, 0, 0, time.UTC) }
+
+	for _, c := range []struct {
+		schedule string
+		at       time.Time
+		names    bool
+	}{
+		{"5/20 * * * *", at(5), true},
+		{"5/20 * * * *", at(25), true},
+		{"5/20 * * * *", at(15), false},
+		{"+25 * * * *", at(25), true},
+		{"+25 * * * *", at(26), false},
+		{"*,25 * * * *", at(26), true},
+	} {
+		if model.ValidSchedule(c.schedule) {
+			t.Errorf("%q is taken, and the scheduler refuses it", c.schedule)
+		}
+
+		if got := model.ScheduleMatches(c.schedule, c.at); got != c.names {
+			t.Errorf("%q stored before it was refused, at %s: %v, want %v",
+				c.schedule, c.at.Format("15:04"), got, c.names)
 		}
 	}
 }
