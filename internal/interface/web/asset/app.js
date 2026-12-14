@@ -20800,8 +20800,23 @@ function drawUnbookedBanner() {
   $('#unbooked-banner-text').replaceChildren(fillIn(before ?? '', values), link, fillIn(after ?? '', values));
 }
 
-/** Takes whoever pressed the link to the booking form, with the day in it. */
-function openTheBookingFormOn(day) {
+/**
+ * Turns the screens back to one's own time, for a link in a banner about one's
+ * own: the banners stay while a manager looks after somebody, because they stay
+ * true, and the screens they lead to show the account on screen.
+ */
+async function backToOwnTime() {
+  if (viewingFor) await mutate(() => viewTimeOf(''), null, null);
+}
+
+/**
+ * Takes whoever pressed the link to the booking form, with the day in it - their
+ * own, as the banner is: the form books for the account on screen, and a
+ * manager's missing day went into the time of the person they were looking at.
+ */
+async function openTheBookingFormOn(day) {
+  await backToOwnTime();
+
   switchView('timesheets');
 
   const form = $('#form-timesheet');
@@ -20967,8 +20982,14 @@ function openTheBalanceBounds() {
   bringIntoView('settings', $('#form-balance-bounds'), 'center');
 }
 
-/** Takes whoever pressed the banner's link to the clock it is about. */
-function openTheStopwatch() {
+/**
+ * Takes whoever pressed the banner's link to the clock it is about - always one's
+ * own, and put away while somebody else's time is on screen, where the link led
+ * to time entries with no stopwatch on them.
+ */
+async function openTheStopwatch() {
+  await backToOwnTime();
+
   bringIntoView('timesheets', $('#timer-card'), 'center');
 }
 
