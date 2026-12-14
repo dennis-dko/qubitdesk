@@ -19,10 +19,11 @@ Two listeners:
 | Port | Serves | Exposure |
 | --- | --- | --- |
 | `8000` | the API and the web interface | behind TLS, always |
-| `2121` | Prometheus metrics **and Go's `/debug/pprof/`** | your monitoring only, never the internet |
+| `2121` | Prometheus metrics, **Go's `/debug/pprof/` and a `/health` that names the database** | your monitoring only, never the internet |
 
 The second one is outside the middleware chain. It asks for no sign-in and is not
-covered by TLS, so anywhere it is reachable, so is a heap dump. Bind it to a
+covered by TLS, so anywhere it is reachable, so is a heap dump, and so are the
+address and the name of the database - for SQLite, the file's path. Bind it to a
 private interface, firewall it, or switch it off under *Settings*.
 
 **One process per database.** A second one on the same database answers
@@ -892,12 +893,13 @@ back is what any tab is given.
 | `/.well-known/alive` | application | the process is up |
 | `/.well-known/health` | application | see below |
 | `/metrics` | 2121 | Prometheus |
+| `/health` | 2121 | what `/.well-known/health` leaves out: each datasource's state, the database's address and name, and its connection pool |
 
 Two caveats that decide whether your alerting is worth anything:
 
-- **`/.well-known/health` answers `200` even when the database is down.** The
-  state is in the body, as `"status": "UP"` or `"DEGRADED"`. Alert on the body,
-  not the status code.
+- **`/.well-known/health` answers `200` even when the database is down**, and so
+  does `/health` on 2121. The state is in the body, as `"status": "UP"` or
+  `"DEGRADED"`. Alert on the body, not the status code.
 - **`/.well-known/alive` answers `200` while the installer is running**, because
   the installer serves its page for every path. So the container healthcheck
   reports healthy for a container that is sitting on the installer with no

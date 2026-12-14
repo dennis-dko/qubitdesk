@@ -106,7 +106,8 @@ ENV DB_NAME=/data/timepulse BACKUP_DIR=/data/backups
 
 USER app
 
-# 8000 serves the API and the UI; 2121 serves Prometheus metrics.
+# 8000 serves the API and the UI; 2121 serves Prometheus metrics, Go's profiling
+# endpoints and a /health naming the database - for monitoring, never the internet.
 EXPOSE 8000 2121
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
