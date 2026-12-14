@@ -331,8 +331,14 @@ func (h *SettingsHandler) connectionInForce() appconfig.Datasource {
 }
 
 // nextConnection is the connection the next start opens, chosen as main chooses
-// it: the stored one, or the environment's where nothing is stored - which is
-// the one this process opened.
+// it: the stored one as it is on disk now, or the environment's where nothing is
+// stored - taken as the one this process opened.
+//
+// That last holds where the environment is fixed when the process is made, as a
+// container's is. A binary keeping its connection in configs/.env reads that file
+// again at the next start, so a connection edited there by hand is not the one
+// answered here: the start asks it first, and ends on one that does not work with
+// the reason on the console of whoever edited the file.
 func nextConnection(running appconfig.Datasource) appconfig.Datasource {
 	if stored, ok := appconfig.LoadDatasource(appconfig.DatasourceFile); ok {
 		return stored

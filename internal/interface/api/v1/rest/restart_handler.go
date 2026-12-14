@@ -603,7 +603,9 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 // that has gone away since, or a connection written by something other than the
 // Settings screen, would be restarted into and not come back, with nothing left
 // in a browser to put it right. A connection the driver would misread is let
-// through, because main lets it through too.
+// through, because main lets it through too. Which connection the next start
+// opens is nextConnection's answer, and it does not see configs/.env edited by
+// hand since this start.
 //
 // What the database holds is asked as well, and two answers are refused here for
 // every caller. Another application's tables: whatever version starts, its first

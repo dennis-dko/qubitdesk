@@ -18,10 +18,9 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-None today: the last was decided on 2026-12-14. The table stays for the next.
-
 | | Question |
 | --- | --- |
+| D26 | **Should the restart's check and its card read `configs/.env` as the next start will?** A fix that buys little, raised by the logic read of `restart_handler.go` on 2026-12-14. Both work from the configuration file as *this* start read it: `nextConnection` answers the running connection where nothing is stored, and `fromFile` and `fileSchedule` are the file read at start. A binary keeping its connection in `configs/.env`, edited there by hand and restarted from the button, is asked at the old connection and restarted into the edited one, which ends the start if it does not work; a `SECRET_KEY` or a setting edited there is the same. A container is not affected: its environment is fixed when it is made. **A** - read what the next start will: `godotenv.Read` over `configs/.env` and the `APP_ENV` overlay, the environment the process started with over them, held to GoFr's own reader by a differential test, and ask that connection and list those settings. It is a second reading of GoFr's precedence, which `DatasourceFromEnvironment` avoids on purpose, and about a hundred lines with its test. **B** - leave it said, as the comments and `deploy/OPERATION.md` now say it: whoever edits `configs/.env` holds the shell the start's reason is printed on, so the gain is a refusal on a screen for somebody who already sees the console. Recommended: B. |
 
 ## Measurements reading cannot make
 
