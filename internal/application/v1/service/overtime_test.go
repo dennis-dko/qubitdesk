@@ -10,6 +10,7 @@ import (
 	"github.com/dennis-dko/timepulse/internal/application/v1/command"
 	"github.com/dennis-dko/timepulse/internal/application/v1/service"
 	"github.com/dennis-dko/timepulse/internal/domain/model"
+	"github.com/dennis-dko/timepulse/internal/domain/repository"
 	"github.com/dennis-dko/timepulse/internal/infrastructure/persistence/memory"
 	"github.com/dennis-dko/timepulse/internal/support/apperror"
 )
@@ -334,3 +335,70 @@ func TestABalanceBoundIsOnItsOwnSideOfZero(t *testing.T) {
 }
 
 func hoursOf(h float64) *float64 { return &h }
+
+// listingRefused is the fixture's timesheet repository with its listing reported
+// as a failure: a balance needs each day's total, not the entries behind it.
+type listingRefused struct {
+	*memory.TimesheetRepository
+
+	t *testing.T
+}
+
+func (r listingRefused) GetByFilter(
+	ctx context.Context,
+	filter repository.TimesheetFilter,
+) ([]*model.Timesheet, error) {
+	r.t.Helper()
+	r.t.Errorf("the overtime service read the entries one by one (%+v) where each day's total would do", filter)
+
+	return r.TimesheetRepository.GetByFilter(ctx, filter)
+}
+
+// A balance is worked out from each day's total, and the entries are never read.
+//
+// The running balance runs from the first day somebody booked on and is asked for
+// after every save the page makes, so reading every entry meant reading a whole
+// history after every booking: three years of entries took ten milliseconds on
+// SQLite before anything had been added up. The overtime screen and a week's days
+// total the same days by the same query, so the three cannot come to different
+// figures.
+func TestABalanceIsWorkedOutFromEachDaysTotal(t *testing.T) {
+	f := newFixture(t)
+
+	f.book(t, day(3), 9)
+	f.book(t, day(3), 1)
+	f.book(t, day(10), 6)
+	f.book(t, day(17), 8.5)
+
+	overtime := service.NewOvertimeService(listingRefused{f.timesheetRepo, t}, f.userRepo,
+		memory.NewWorkScheduleRepository(), memory.NewAbsenceRepository(), nil,
+		func(context.Context, *model.User) time.Time { return day(20) })
+
+	notices, err := overtime.Notices(context.Background(), f.userID)
+	if err != nil {
+		t.Fatalf("notices: %v", err)
+	}
+
+	if running := notices.Balance; running.Hours != 0.5 || running.Since == nil || !running.Since.Equal(day(3)) {
+		t.Errorf("the running balance reads %+v, want +0.5 h since the 3rd", running)
+	}
+
+	balance, err := overtime.Balance(context.Background(), f.userID, day(1), day(31))
+	if err != nil {
+		t.Fatalf("balance: %v", err)
+	}
+
+	if balance.TotalBalance != 0.5 || len(balance.Days) != 3 || balance.Days[0].Booked != 10 {
+		t.Errorf("the overtime screen reads %+v over %d days, want +0.5 h over three, ten hours on the first",
+			balance.TotalBalance, len(balance.Days))
+	}
+
+	days, err := overtime.Days(context.Background(), f.userID, day(1), day(7))
+	if err != nil {
+		t.Fatalf("days: %v", err)
+	}
+
+	if len(days) != 7 || days[2].Booked != 10 || !days[2].Counts {
+		t.Errorf("the first week reads %+v, want ten hours counted on the 3rd", days)
+	}
+}
