@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -500,4 +501,72 @@ func TestASignOutTakesWhatTheInstallationsCardsFoundWithIt(t *testing.T) {
 	for _, what := range left {
 		t.Errorf("after the sign-out %s", what)
 	}
+}
+
+// A table sorted after a sign-out shows the rows of the account signed in, not
+// those of the account before.
+//
+// A heading's sort button is made once, the first time its table is drawn, and
+// stays on the heading - the sign-out forgets every table's paging and leaves the
+// headings alone. The button kept the paging it was made with, rows and all, so
+// the next account to press it sorted the last account's rows into its own
+// table: Bea, sorting her projects, was shown Ann's. On a list the server pages
+// the same press did nothing at all, because it sorted the forgotten paging and
+// the loader asked the new one.
+func TestATableSortedAfterASignOutShowsOnlyTheNewAccountsRows(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		for (const [name, email] of [['Ann', 'ann@example.com'], ['Bea', 'bea@example.com']]) {
+			await api('/users', {
+				method: 'POST',
+				body: JSON.stringify({ name, email, role: 'user', password: '`+teamPassword+`' }),
+			});
+		}
+		return true;
+	})()`, &made)
+
+	p.signInAgainAs("ann@example.com")
+
+	p.awaitJSON(`(async () => {
+		await api('/projects', { method: 'POST', body: JSON.stringify({ name: 'Ann alone', startDate: todayISO() }) });
+		await loadProjects();
+		return true;
+	})()`, &made)
+
+	p.run("open Ann's projects", p.click(`.tab[data-view="projects"]`),
+		chromedp.WaitVisible("#table-projects", chromedp.ByID))
+	p.waitForText("#table-projects tbody", "Ann alone")
+
+	p.awaitJSON(`(async () => {
+		await api('/timesheets', { method: 'POST', body: JSON.stringify({ date: todayISO(), durationHours: 1, description: 'Ann worked' }) });
+		return true;
+	})()`, &made)
+	showTimeView(p)
+	p.waitForText("#table-timesheets tbody", "Ann worked")
+
+	p.signInAgainAs("bea@example.com")
+
+	p.run("open Bea's projects", p.click(`.tab[data-view="projects"]`),
+		chromedp.WaitVisible("#table-projects", chromedp.ByID))
+	p.atRest()
+	p.run("sort them by name", p.click(`#table-projects thead th.sortable:nth-of-type(2) .sort-toggle`))
+	p.atRest()
+
+	if rows := p.text("#table-projects tbody"); strings.Contains(rows, "Ann alone") {
+		t.Errorf("Bea's projects, sorted, show Ann's: %q", rows)
+	}
+
+	const byDay = `#table-timesheets thead th[data-sort="date"]`
+
+	showTimeView(p)
+	p.atRest()
+	p.run("sort Bea's entries by day", p.click(byDay+" .sort-toggle"))
+	p.waitEvaluates("the day heading's sort",
+		`document.querySelector('`+byDay+`').getAttribute('aria-sort') ?? ''`, "ascending")
 }

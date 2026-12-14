@@ -2953,14 +2953,21 @@ function drawSortHeadings(table, pager) {
       heading.append(el('button', {
         type: 'button',
         class: 'sort-toggle',
-        onclick: () => turnPage(table, pager, () => {
-          const current = pager.sort?.column === column ? pager.sort : null;
+        // The table's pager as it is at the press, never the one this button
+        // was made beside: a sign-out forgets every pager and keeps the
+        // buttons, and the forgotten one still holds the last account's rows.
+        onclick: () => {
+          const now = pagerOf(table);
 
-          pager.sort = !current ? { column, key: heading.dataset.sort ?? '', descending: false }
-            : current.descending ? null
-              : { ...current, descending: true };
-          pager.page = 0;
-        }),
+          turnPage(table, now, () => {
+            const current = now.sort?.column === column ? now.sort : null;
+
+            now.sort = !current ? { column, key: heading.dataset.sort ?? '', descending: false }
+              : current.descending ? null
+                : { ...current, descending: true };
+            now.page = 0;
+          });
+        },
       }));
     }
 
