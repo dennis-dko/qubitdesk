@@ -134,6 +134,9 @@
           "201": {
             "description": "Challenge"
           },
+          "409": {
+            "description": "The installation was reached by its address rather than its name, for which no browser uses a passkey (`passkeyNeedsAName`)"
+          },
           "429": {
             "description": "Too many attempts"
           }
@@ -484,10 +487,13 @@
           "me"
         ],
         "summary": "Start registering a passkey",
-        "description": "Refused for the built-in administrator: it is the guaranteed way back into an installation, and a guarantee that depends on a particular device still existing is not one.",
+        "description": "Refused for the built-in administrator: it is the guaranteed way back into an installation, and a guarantee that depends on a particular device still existing is not one. Refused as well for an account from the directory, which signs in through the directory so that the directory can end it, and over an IP address, for which no browser makes a passkey.",
         "responses": {
           "201": {
             "description": "Challenge"
+          },
+          "409": {
+            "description": "The built-in administrator (`adminHasNoPasskey`), an account from the directory (`directoryAccountHasNoPasskey`), or an installation reached by its address rather than its name (`passkeyNeedsAName`)"
           }
         }
       },
