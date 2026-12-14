@@ -35,7 +35,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build \
     -ldflags "-s -w -X main.version=${VERSION}" \
     -o /out/timepulse-web ./cmd
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 # The version again: ARG does not cross a FROM, and the labels below want it.
 ARG VERSION=dev
