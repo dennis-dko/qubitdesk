@@ -12403,10 +12403,21 @@ const DATABASE_FOUND = {
  *
  * A failure now says why in the same place a success does, because that is where
  * somebody who just pressed the button is looking.
+ *
+ * Drawn again on a change of language, as the directory preview is: the verdict
+ * stays under its card for as long as the page does, and written once it went on
+ * speaking the language of the moment it was asked in.
  */
 async function runConnectionTest(result, attempt) {
-  result.textContent = t('admin.testing', 'Testing the connection …');
-  result.className = 'muted';
+  const say = (draw) => redrawable(`connectionTest:${result.id}`, () => {
+    draw();
+    sayAtLeastSomething(result);
+  });
+
+  say(() => {
+    result.textContent = t('admin.testing', 'Testing the connection …');
+    result.className = 'muted';
+  });
 
   try {
     const outcome = await attempt();
@@ -12418,27 +12429,29 @@ async function runConnectionTest(result, attempt) {
     // which nobody can anticipate and nobody can translate: that gets a generic
     // sentence in the reader's language, with the driver's own words folded away
     // underneath for whoever is going to act on them.
-    if (outcome.ok) {
-      // A success is named here rather than by the server, which wrote it in
-      // English and had it shown in preference to this sentence.
-      result.replaceChildren(el('span', {
-        text: t('admin.testOk', 'The connection works.'),
-      }));
+    say(() => {
+      if (outcome.ok) {
+        // A success is named here rather than by the server, which wrote it in
+        // English and had it shown in preference to this sentence.
+        result.replaceChildren(el('span', {
+          text: t('admin.testOk', 'The connection works.'),
+        }));
 
-      // And what the database holds, where the answer says: whether saving it
-      // keeps an installation, brings an earlier one up or starts a new one.
-      const found = DATABASE_FOUND[outcome.contents]?.();
-      if (found) result.append(' ', el('span', { text: found }));
-    } else {
-      showRefusal(result, outcome.error ?? { message: outcome.message });
-    }
+        // And what the database holds, where the answer says: whether saving it
+        // keeps an installation, brings an earlier one up or starts a new one.
+        const found = DATABASE_FOUND[outcome.contents]?.();
+        if (found) result.append(' ', el('span', { text: found }));
+      } else {
+        showRefusal(result, outcome.error ?? { message: outcome.message });
+      }
 
-    result.className = outcome.ok ? 'muted plus' : 'muted minus';
-    sayAtLeastSomething(result);
+      result.className = outcome.ok ? 'muted plus' : 'muted minus';
+    });
   } catch (err) {
-    showRefusal(result, err.refusal ?? { message: err.message });
-    result.className = 'muted minus';
-    sayAtLeastSomething(result);
+    say(() => {
+      showRefusal(result, err.refusal ?? { message: err.message });
+      result.className = 'muted minus';
+    });
 
     toastFailure(err);
   }
