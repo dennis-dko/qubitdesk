@@ -501,13 +501,14 @@ func (s *server) test(w http.ResponseWriter, r *http.Request) {
 
 // usable reads what the database a connection reaches holds, and refuses one the
 // start could not use: a connection that does not work, one the driver would read
-// otherwise than it was typed, another application's tables and a later
-// version's schema.
+// otherwise than it was typed, another application's tables, a later version's
+// schema, and an empty database while the one its connection reached up to
+// v0.4.63 holds an installation.
 //
 // Asked on this screen because the start can only end on any of them, and the
 // connection it ends on is the one written down - so no start serves this screen
-// again to put it right, until somebody removes the file by hand. An empty
-// database or a file that is not there yet is not asked about: a new
+// again to put it right, until somebody removes the file by hand. Otherwise an
+// empty database or a file that is not there yet is not asked about: a new
 // installation is what this screen is for. It reads without making anything, so
 // a file somebody only tried is not left behind.
 func (s *server) usable(r *http.Request, ds appconfig.Datasource) (appconfig.Contents, error) {

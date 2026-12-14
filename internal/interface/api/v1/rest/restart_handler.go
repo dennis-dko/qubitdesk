@@ -605,10 +605,12 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 // in a browser to put it right. A connection the driver would misread is let
 // through, because main lets it through too.
 //
-// What the database holds is asked as well, and another application's tables are
-// refused here for every caller: whatever version starts, its first migration
-// creates a table under a name already taken and the start ends there. What else
-// was found is handed back for the caller to judge.
+// What the database holds is asked as well, and two answers are refused here for
+// every caller. Another application's tables: whatever version starts, its first
+// migration creates a table under a name already taken and the start ends there.
+// And an empty database while the one its connection reached up to v0.4.63 holds
+// an installation, which main refuses to start on, and every later version with
+// it. What else was found is handed back for the caller to judge.
 func theNextStartWouldStart(ctx context.Context, running appconfig.Datasource, chain appconfig.Chain) (appconfig.Contents, error) {
 	contents, err := appconfig.InspectDatasource(ctx, nextConnection(running), chain)
 	if err != nil {
@@ -619,6 +621,12 @@ func theNextStartWouldStart(ctx context.Context, running appconfig.Datasource, c
 		return "", toHTTPError(apperror.Conflictf("the database the next start would open holds tables " +
 			"that are not TimePulse's, so the start would end on its first migration; nothing was " +
 			"restarted").WithCode("restartForeignDatabase"))
+	}
+
+	if contents == appconfig.ContentsElsewhere {
+		return "", toHTTPError(apperror.Conflictf("the database the next start would open is empty, " +
+			"while the one its connection reached up to v0.4.63 holds a TimePulse installation, so the " +
+			"start would refuse it; nothing was restarted").WithCode("restartInstallationElsewhere"))
 	}
 
 	return contents, nil

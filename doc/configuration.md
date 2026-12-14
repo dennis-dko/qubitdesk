@@ -182,32 +182,40 @@ reads what the database holds, the way that start's migrations would meet it:
 | nothing, or it is a SQLite file that does not exist yet | keeps it only once you confirm: the next start sets up a new, empty installation there, with the built-in administrator on its initial password. Nothing is deleted; the database in use keeps its data |
 | a newer version of TimePulse | refuses it: this version would use it blind, because GoFr runs only the migrations above the newest one applied |
 | tables of another application | refuses it: the first migration would end the start on a table that is already there |
+| nothing, while the database its connection reached up to v0.4.63 holds an installation | refuses it: the installation is kept there, and the start would refuse this one too - see the empty password below |
 
 *Test connection* says the same before anything is saved, and creates nothing:
 a SQLite name that does not exist is reported rather than made, which is how a
 mistyped one used to become a new installation. The restart button and the
 update ask the connection the next start opens again just before they replace
-the process: they refuse a database that does not answer or holds another
-application's tables, and the restart also one holding a newer version. Any
-other restart still reads the file.
+the process: they refuse a database that does not answer, holds another
+application's tables, or is empty while the one its connection reached up to
+v0.4.63 holds an installation, and the restart also one holding a newer
+version. Any other restart still reads the file.
 
 The installer reads the database the same way before it accepts one, and
-refuses another application's tables and a newer version for the same reason:
-once the connection is written down every start opens it, so a start that ends
-on it never serves the installer again. An empty database or a file that does
-not exist yet is what the installer is for, so it asks nothing about either;
-its *Test connection* says what it found, and a database holding an
-installation is started on as it is - which is how a binary that has lost its
-connection file finds its installation again.
+refuses another application's tables, a newer version, and an empty database
+while the one its connection reached up to v0.4.63 holds an installation, for
+the same reason: once the connection is written down every start opens it, so a
+start that ends on it never serves the installer again. Any other empty
+database or a file that does not exist yet is what the installer is for, so it
+asks nothing about either; its *Test connection* says what it found, and a
+database holding an installation is started on as it is - which is how a binary
+that has lost its connection file finds its installation again.
 
 An empty password is sent as an empty password, so a PostgreSQL server that asks
-for none needs none here. The installer and *Settings* refuse a value the driver
-would read otherwise than it was typed - one already in single quotes, or with a
-backslash before a space, a quote or a backslash, which the database layer passes
-on unchanged - and [the operations manual](../deploy/OPERATION.md) lists those,
-together with what an installation that ran on an empty password up to v0.4.63
-checks before it is updated. An installation already running on a connection the
-driver misreads keeps its data where it is and is told so at every start.
+for none needs none here. Up to v0.4.63 it was not, nor was one ending in a
+backslash: the connection usually went to the database named after the account
+instead, and that is where an installation that ran on one keeps its tables. So
+an empty database is refused - by the start, the installer, *Settings*, the
+restart and the update - while the one such a connection reached holds an
+installation. The installer and *Settings* also refuse a value the driver would
+read otherwise than it was typed - one already in single quotes, or with a
+backslash before a space, a quote or a backslash, which the database layer
+passes on unchanged - and [the operations manual](../deploy/OPERATION.md) lists
+those, together with what such an installation sets before it is updated. An
+installation already running on a connection the driver misreads keeps its data
+where it is and is told so at every start.
 
 On an installation configured through the environment — a compose deployment, or
 a container run with `DB_*` set — there is no such file, so the card is filled
