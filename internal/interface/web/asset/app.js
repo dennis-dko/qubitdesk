@@ -1262,7 +1262,7 @@ function applyAnnouncement(announcement) {
   // answering while everything else is refused.
   if (announcement.kind === 'instance.maintenance') {
     void checkWhetherStillWelcome();
-    void loadMaintenance();
+    void loadMaintenance({ background: true });
 
     return;
   }
@@ -17068,12 +17068,16 @@ async function settleAfterRestart(previous, done, patience, givenUp = async () =
  * A failure is not a version change. The application has only just come back and
  * one refused request is not evidence of anything; saying "no" leaves the screen
  * exactly as it was, which is the outcome that loses nothing.
+ *
+ * Asked as the page's own question: the stream asks it whenever it comes back,
+ * which on a network that drops for a moment now and then is often, and counted
+ * as somebody being there it kept the session of a screen nobody was at.
  */
 async function theVersionChanged() {
   if (!loadedVersion) return false;
 
   try {
-    const branding = await api('/branding');
+    const branding = await api('/branding', { background: true });
 
     return Boolean(branding?.version) && branding.version !== loadedVersion;
   } catch {
@@ -22450,15 +22454,17 @@ function formatLogTime(iso) {
  *
  * Read on its own rather than as part of the branding, because it has to work on
  * the sign-in screen - where there is no session and most of the API is refused.
+ * background is for a read nobody on this screen asked for, which the stream's
+ * announcement is.
  */
-async function loadMaintenance() {
+async function loadMaintenance({ background = false } = {}) {
   const banner = $('#maintenance-banner');
   if (!banner) return false;
 
   let state = { enabled: false, message: '' };
 
   try {
-    state = await api('/maintenance');
+    state = await api('/maintenance', { background });
   } catch {
     // Not fatal. An installation whose settings cannot be read has a bigger
     // problem than a missing banner, and the request that needs them will say so.
