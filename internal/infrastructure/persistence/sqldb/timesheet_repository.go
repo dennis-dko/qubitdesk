@@ -494,3 +494,49 @@ func (r *TimesheetRepository) HoursByProject(ctx context.Context, userID uint) (
 
 	return totals, nil
 }
+
+// HoursByDay totals the matching entries' hours on each day, in one grouped query
+// rather than every entry read.
+//
+// Grouped by the stored date first and by the calendar day only once it is read
+// back, because two stored values can be one day and only the reading says which:
+// a group's date goes through the scan an entry's date goes through, so each day
+// gets exactly the hours a listing of its entries would show on it.
+func (r *TimesheetRepository) HoursByDay(
+	ctx context.Context,
+	filter repository.TimesheetFilter,
+) (map[time.Time]float64, error) {
+	filter = filter.OverWholeDays()
+
+	conditions, args := timesheetConditions(filter)
+
+	rows, err := r.db.QueryContext(ctx,
+		r.rebind("SELECT date, SUM(duration_hours) FROM timesheets"+where(conditions)+" GROUP BY date"),
+		args...)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	defer func() { _ = rows.Close() }()
+
+	totals := map[time.Time]float64{}
+
+	for rows.Next() {
+		var (
+			date  dateTime
+			hours float64
+		)
+
+		if err := rows.Scan(&date, &hours); err != nil {
+			return nil, apperror.Internal(err)
+		}
+
+		totals[model.CalendarDay(date.Time)] += hours
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return totals, nil
+}

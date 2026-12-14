@@ -1262,7 +1262,7 @@ function applyAnnouncement(announcement) {
   // answering while everything else is refused.
   if (announcement.kind === 'instance.maintenance') {
     void checkWhetherStillWelcome();
-    void loadMaintenance();
+    void loadMaintenance({ background: true });
 
     return;
   }
@@ -2809,8 +2809,9 @@ function pagedRows(table) {
  * Read from what each cell says, in the reader's own conventions, rather than
  * from a value every loader would have to attach: a column whose every filled
  * cell begins with a date sorts by date, one whose every filled cell is a
- * figure sorts by figure - 1.234,50 € and 8.25 h alike - and anything else as
- * text, numbers inside it counted as numbers. An empty cell or a dash comes
+ * figure sorts by figure - 1.234,50 € and 8.25 h alike - one of file sizes by
+ * what they weigh, and anything else as text, numbers inside it counted as
+ * numbers. An empty cell or a dash comes
  * last either way, and equal cells keep the list's own order.
  */
 function sortedRows(pager, rows) {
@@ -2845,6 +2846,12 @@ function sortKeys(texts) {
 
   if (filled.length && filled.every((text) => numberKey(text, separators) !== null)) {
     return { keyOf: (text) => (blankCell(text) ? null : numberKey(text, separators)), compare: byNumber };
+  }
+
+  const units = sizeUnits();
+
+  if (filled.length && filled.every((text) => sizeKey(text, separators, units) !== null)) {
+    return { keyOf: (text) => (blankCell(text) ? null : sizeKey(text, separators, units)), compare: byNumber };
   }
 
   const collator = new Intl.Collator(activeLocale(), { numeric: true, sensitivity: 'base' });
@@ -2888,28 +2895,65 @@ function dateKey(text, order) {
   return ((part.year * 100 + part.month) * 100 + part.day) * 10000 + hour * 100 + Number(match[5] ?? 0);
 }
 
-/** The characters this reader groups thousands and marks decimals with. */
+/**
+ * The characters this reader groups thousands and marks decimals with, and the
+ * word fmtHours writes after an hour for them.
+ */
 function numberSeparators() {
   const parts = new Intl.NumberFormat(activeLocale()).formatToParts(12345.6);
 
   return {
     group: parts.find((part) => part.type === 'group')?.value ?? ',',
     decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
+    hours: t('unit.hours', 'h'),
   };
 }
 
 /**
  * A figure as this reader writes it - signed, with a currency, an hour or a
  * per cent beside it - as a number; null for anything that is not one.
+ *
+ * An hour in the reader's own word as well as "h": German writes "Std.", and
+ * every German hour was text - a column of balances sorted with a deficit of
+ * four hours after one of one and a half, and a workbook that could not add
+ * its hours up.
  */
-function numberKey(text, { group, decimal }) {
-  const match = text.match(/^([+\-−]?)\s*\p{Sc}?\s*(\d[\d\s  .,']*?)\s*(?:h|%|\p{Sc}|[A-Z]{3})?$/u);
+function numberKey(text, { group, decimal, hours = '' }) {
+  const bare = hours && text.endsWith(` ${hours}`) ? text.slice(0, -hours.length - 1) : text;
+  const match = bare.match(/^([+\-−]?)\s*\p{Sc}?\s*(\d[\d\s  .,']*?)\s*(?:h|%|\p{Sc}|[A-Z]{3})?$/u);
   if (!match) return null;
 
   const value = Number(match[2].replace(/[\s  ']/g, '').split(group).join('').replace(decimal, '.'));
   if (!Number.isFinite(value)) return null;
 
   return match[1] === '-' || match[1] === '−' ? -value : value;
+}
+
+/** The words fmtFileSize ends a size with for this reader, and the bytes each stands for. */
+function sizeUnits() {
+  return new Map([['kilobyte', 1024], ['megabyte', 1024 * 1024]].map(([unit, bytes]) => [
+    new Intl.NumberFormat(activeLocale(), { style: 'unit', unit }).formatToParts(1)
+      .find((part) => part.type === 'unit')?.value,
+    bytes,
+  ]));
+}
+
+/**
+ * A file size as fmtFileSize writes it - 900 kB, 1,5 MB - as the bytes it
+ * stands for; null for anything else. As text, or as its figure alone, a
+ * backup of 900 kB came after one of 12 MB.
+ *
+ * For sorting only, never for numberKey: a workbook keeps the figure the reader
+ * was shown, and a count of bytes is not one.
+ */
+function sizeKey(text, separators, units) {
+  const match = text.match(/^(.*\d)\s*(\p{L}+)$/u);
+  const bytes = match && units.get(match[2]);
+  if (!bytes) return null;
+
+  const figure = numberKey(match[1], separators);
+
+  return figure === null ? null : figure * bytes;
 }
 
 /**
@@ -2943,14 +2987,21 @@ function drawSortHeadings(table, pager) {
       heading.append(el('button', {
         type: 'button',
         class: 'sort-toggle',
-        onclick: () => turnPage(table, pager, () => {
-          const current = pager.sort?.column === column ? pager.sort : null;
+        // The table's pager as it is at the press, never the one this button
+        // was made beside: a sign-out forgets every pager and keeps the
+        // buttons, and the forgotten one still holds the last account's rows.
+        onclick: () => {
+          const now = pagerOf(table);
 
-          pager.sort = !current ? { column, key: heading.dataset.sort ?? '', descending: false }
-            : current.descending ? null
-              : { ...current, descending: true };
-          pager.page = 0;
-        }),
+          turnPage(table, now, () => {
+            const current = now.sort?.column === column ? now.sort : null;
+
+            now.sort = !current ? { column, key: heading.dataset.sort ?? '', descending: false }
+              : current.descending ? null
+                : { ...current, descending: true };
+            now.page = 0;
+          });
+        },
       }));
     }
 
@@ -7195,7 +7246,7 @@ function openFormPopup(form, giveUp) {
   document.body.append(overlay);
   document.addEventListener('keydown', onKey);
 
-  formPopups.set(form, { place, overlay, onKey, madeACard, opener: document.activeElement });
+  formPopups.set(form, { place, overlay, onKey, madeACard, giveUp, opener: document.activeElement });
 }
 
 /**
@@ -7232,7 +7283,7 @@ function closeFormPopup(form) {
   }
 }
 
-/** The forms open over the screen, each with its place, its overlay and what had the focus. */
+/** The forms open over the screen, each with its place, its overlay, its way out and what had the focus. */
 const formPopups = new Map();
 
 /** The window drawn over every other, the one last put on the page. */
@@ -8506,9 +8557,9 @@ function forgetTheTemplates() {
  * to be answered differently, and the copy nobody was looking at would be the
  * wrong one.
  *
- * What is offered depends on the status and on the caller, because the API refuses
- * the rest anyway - the API is the authority here and this only avoids offering
- * what it would turn down.
+ * What is offered depends on whose entry it is and on what the caller may do,
+ * because the API refuses the rest anyway - the API is the authority here and
+ * this only avoids offering what it would turn down.
  */
 function timesheetActions(entry) {
   const actions = el('td', { class: 'actions' });
@@ -8533,9 +8584,10 @@ function timesheetActions(entry) {
     }));
   }
 
-  // What it said before, for one of the reader's own entries saved again since it
-  // was booked - the only ones with a history to show, and the only ones whose
-  // history the server will show them.
+  // What it said before, for an entry of the account on screen saved again since
+  // it was booked - the only ones with a history to show, and the only ones whose
+  // history the server shows: to their owner, and to a manager who reads the
+  // owner's time.
   if (entry.userId === subjectID() && entry.updatedAt && entry.updatedAt !== entry.createdAt) {
     actions.append(el('button', {
       class: 'link',
@@ -10462,6 +10514,7 @@ function forgetTheTokenValue() {
   qr.hidden = true;
   qr.removeAttribute('src');
   $('#token-qr-hint').hidden = true;
+  stopRedrawing('tokenCode');
 }
 
 function wireTokens() {
@@ -10507,7 +10560,9 @@ function wireTokens() {
       // there is only the value.
       const qr = $('#token-qr');
       qr.hidden = !created.qr;
-      qr.alt = created.qr ? t('token.qrAlt', 'QR code with the address of this installation and the new token') : '';
+      redrawable('tokenCode', () => {
+        qr.alt = created.qr ? t('token.qrAlt', 'QR code with the address of this installation and the new token') : '';
+      });
       if (created.qr) qr.src = created.qr;
       $('#token-qr-hint').hidden = !created.qr;
 
@@ -10991,6 +11046,7 @@ function forgetTheFeedAddress() {
   qr.hidden = true;
   qr.removeAttribute('src');
   $('#feed-qr-hint').hidden = true;
+  stopRedrawing('feedCode');
 }
 
 /**
@@ -11038,7 +11094,9 @@ function wireCalendarFeed() {
       // server builds it from this page's own origin, so it is the text above.
       const qr = $('#feed-qr');
       qr.hidden = !feed.qr;
-      qr.alt = feed.qr ? t('feed.qrAlt', 'QR code of the calendar address') : '';
+      redrawable('feedCode', () => {
+        qr.alt = feed.qr ? t('feed.qrAlt', 'QR code of the calendar address') : '';
+      });
       if (feed.qr) qr.src = feed.qr;
       $('#feed-qr-hint').hidden = !feed.qr;
 
@@ -12396,10 +12454,21 @@ const DATABASE_FOUND = {
  *
  * A failure now says why in the same place a success does, because that is where
  * somebody who just pressed the button is looking.
+ *
+ * Drawn again on a change of language, as the directory preview is: the verdict
+ * stays under its card for as long as the page does, and written once it went on
+ * speaking the language of the moment it was asked in.
  */
 async function runConnectionTest(result, attempt) {
-  result.textContent = t('admin.testing', 'Testing the connection …');
-  result.className = 'muted';
+  const say = (draw) => redrawable(`connectionTest:${result.id}`, () => {
+    draw();
+    sayAtLeastSomething(result);
+  });
+
+  say(() => {
+    result.textContent = t('admin.testing', 'Testing the connection …');
+    result.className = 'muted';
+  });
 
   try {
     const outcome = await attempt();
@@ -12411,27 +12480,29 @@ async function runConnectionTest(result, attempt) {
     // which nobody can anticipate and nobody can translate: that gets a generic
     // sentence in the reader's language, with the driver's own words folded away
     // underneath for whoever is going to act on them.
-    if (outcome.ok) {
-      // A success is named here rather than by the server, which wrote it in
-      // English and had it shown in preference to this sentence.
-      result.replaceChildren(el('span', {
-        text: t('admin.testOk', 'The connection works.'),
-      }));
+    say(() => {
+      if (outcome.ok) {
+        // A success is named here rather than by the server, which wrote it in
+        // English and had it shown in preference to this sentence.
+        result.replaceChildren(el('span', {
+          text: t('admin.testOk', 'The connection works.'),
+        }));
 
-      // And what the database holds, where the answer says: whether saving it
-      // keeps an installation, brings an earlier one up or starts a new one.
-      const found = DATABASE_FOUND[outcome.contents]?.();
-      if (found) result.append(' ', el('span', { text: found }));
-    } else {
-      showRefusal(result, outcome.error ?? { message: outcome.message });
-    }
+        // And what the database holds, where the answer says: whether saving it
+        // keeps an installation, brings an earlier one up or starts a new one.
+        const found = DATABASE_FOUND[outcome.contents]?.();
+        if (found) result.append(' ', el('span', { text: found }));
+      } else {
+        showRefusal(result, outcome.error ?? { message: outcome.message });
+      }
 
-    result.className = outcome.ok ? 'muted plus' : 'muted minus';
-    sayAtLeastSomething(result);
+      result.className = outcome.ok ? 'muted plus' : 'muted minus';
+    });
   } catch (err) {
-    showRefusal(result, err.refusal ?? { message: err.message });
-    result.className = 'muted minus';
-    sayAtLeastSomething(result);
+    say(() => {
+      showRefusal(result, err.refusal ?? { message: err.message });
+      result.className = 'muted minus';
+    });
 
     toastFailure(err);
   }
@@ -12715,6 +12786,9 @@ const patch = (path, body, msg, after) => mutate(
 const remove = (path, msg, after) => mutate(
   () => api(path, { method: 'DELETE' }), msg, after);
 
+/** The questions confirmDialog has open, each by the way it is withdrawn. */
+const openQuestions = new Set();
+
 /**
  * Asks a yes-or-no question, and resolves to the answer.
  *
@@ -12726,6 +12800,9 @@ const remove = (path, msg, after) => mutate(
  * The markup is built rather than written into index.html, because a question
  * differs only in its words - and reusing .overlay and .overlay-card means this
  * needs no new styling at all.
+ *
+ * A question still open when the screen is handed back is withdrawn, answered
+ * no; see handBackTheScreen.
  */
 function confirmDialog({
   title, text, detail, confirmLabel, danger = true, field = null, choices = null, empty = '',
@@ -12814,14 +12891,21 @@ function confirmDialog({
 
     const overlay = el('div', { class: 'overlay confirm-overlay', 'data-escape': '' }, card);
 
-    const close = (answer) => {
+    const close = (answer, { giveFocusBack = true } = {}) => {
+      openQuestions.delete(withdraw);
       document.removeEventListener('keydown', onKey);
       overlay.remove();
 
-      if (previous instanceof HTMLElement) previous.focus();
+      if (giveFocusBack && previous instanceof HTMLElement) previous.focus();
 
       resolve(answer);
     };
+
+    // When the screen is handed back: given back then, the focus would land on the
+    // screen being put away behind the sign-in.
+    const withdraw = () => close(false, { giveFocusBack: false });
+
+    openQuestions.add(withdraw);
 
     // Escape cancels, which is what a dialog with a destructive option should
     // do with an ambiguous keypress.
@@ -13743,10 +13827,29 @@ function forgetTheLastAccount() {
   resetProjectForm();
   resetTimesheetForm();
 
+  // And any window still open over the screen, by its own way out. Those four
+  // close theirs, and the day, the second factor and the clock close theirs on
+  // the way out as well; the access window had nothing to close it. Hidden with
+  // the overlays, it stayed counted as open, and a window counted as open is not
+  // opened again - the next press of Access, on any row, showed nothing.
+  for (const { giveUp } of [...formPopups.values()]) giveUp();
+
   // And the imports this account had checked. The cards are not forms, so the
   // reset of every form never reached the file, the verdict or the button that
   // writes it.
   forgetEveryImport();
+
+  // And what the installation's cards said they found for this account: a
+  // connection test's verdict and a directory preview's counts. The next
+  // account's load fills the fields with the running connection, and the line
+  // under them went on saying what the last account's typed one had answered - a
+  // file "not there yet", under the database the installation runs on.
+  for (const said of $$('#datasource-test-result, #ldap-test-result, #openid-test-result, #sync-status')) {
+    said.replaceChildren();
+    said.className = 'muted';
+  }
+
+  $('#sync-result').hidden = true;
 
   // And what it evaluated, which nothing asks for again at the next sign-in.
   forgetEveryEvaluation();
@@ -13849,6 +13952,13 @@ function handBackTheScreen(message) {
   // socket rather than answering 401, so nothing hands the screen back while it
   // is up. If anything ever did, the session would be genuinely gone and putting
   // the sign-in screen within reach is the right answer anyway.
+  //
+  // A question is an overlay too, and one hidden here stayed: in the document
+  // with whatever had been typed into it, and with its Escape still listened for,
+  // so the next account's first Escape answered the last account's question and
+  // its caller went on under somebody else. Withdrawn, it is answered no, which
+  // every caller takes as a cancel.
+  for (const withdraw of [...openQuestions]) withdraw();
   for (const overlay of $$('.overlay')) overlay.hidden = true;
   for (const history of $$('.history-overlay')) history.remove();
 
@@ -13990,6 +14100,7 @@ function renderTOTPState() {
   const qr = $('#totp-qr');
   qr.hidden = true;
   qr.removeAttribute('src');
+  stopRedrawing('totpCode');
   $('#totp-secret').textContent = '';
   $('#totp-uri').textContent = '';
   // Disabling also needs a current code, so the field stays visible for it.
@@ -14009,7 +14120,9 @@ function wireTOTP() {
     // machine with no camera, and for when a code will not scan.
     const qr = $('#totp-qr');
     qr.hidden = !setup.qr;
-    qr.alt = setup.qr ? t('totp.qrAlt', 'QR code for your authenticator app') : '';
+    redrawable('totpCode', () => {
+      qr.alt = setup.qr ? t('totp.qrAlt', 'QR code for your authenticator app') : '';
+    });
     if (setup.qr) qr.src = setup.qr;
 
     // Open again for every enrolment, as every fold starts: it was folded away
@@ -15648,6 +15761,8 @@ function forgetTheGlance() {
   glanceFigures = null;
   glanceOperation = null;
   arrangedHere = null;
+  // Still waiting, it would be sent as the next account's.
+  arrangementToSend = null;
 
   for (const tile of dashboardTiles()) tile.hidden = true;
   for (const list of $$('.glance-list')) list.replaceChildren();
@@ -15805,7 +15920,41 @@ function keepTheArrangement() {
   if (me.user) me.user.dashboard = tiles;
   offerTheShippedOrder();
 
-  return mutate(() => api('/me/dashboard', { method: 'PUT', body: JSON.stringify({ tiles }) }), null, null);
+  sendTheArrangement(tiles);
+}
+
+/** The arrangement still to be sent, the newest made here; see sendTheArrangement. */
+let arrangementToSend = null;
+
+/** Whether an arrangement is on its way to the account now. */
+let arrangementOnItsWay = false;
+
+/**
+ * Sends an arrangement to the account one save at a time: one made while another
+ * is on its way waits for it, and only the newest of those waiting is sent.
+ *
+ * Sent side by side, the saves could land in either order, and the account kept
+ * whichever came last; and an arrangement whose save was still on its way was not
+ * sent again, as no write on its way is (see reach) - so a tile moved down, up and
+ * down again inside one answer stood second on the screen and first on the
+ * account, and on the telephone.
+ */
+async function sendTheArrangement(tiles) {
+  arrangementToSend = tiles;
+  if (arrangementOnItsWay) return;
+
+  arrangementOnItsWay = true;
+
+  try {
+    while (arrangementToSend) {
+      const sent = arrangementToSend;
+      arrangementToSend = null;
+
+      await mutate(() => api('/me/dashboard', { method: 'PUT', body: JSON.stringify({ tiles: sent }) }), null, null);
+    }
+  } finally {
+    arrangementOnItsWay = false;
+  }
 }
 
 /**
@@ -16030,7 +16179,7 @@ function wireDashboard() {
     arrangedHere = [];
     if (me.user) me.user.dashboard = [];
 
-    mutate(() => api('/me/dashboard', { method: 'PUT', body: JSON.stringify({ tiles: [] }) }), null, null);
+    sendTheArrangement([]);
   });
 }
 
@@ -16946,12 +17095,16 @@ async function settleAfterRestart(previous, done, patience, givenUp = async () =
  * A failure is not a version change. The application has only just come back and
  * one refused request is not evidence of anything; saying "no" leaves the screen
  * exactly as it was, which is the outcome that loses nothing.
+ *
+ * Asked as the page's own question: the stream asks it whenever it comes back,
+ * which on a network that drops for a moment now and then is often, and counted
+ * as somebody being there it kept the session of a screen nobody was at.
  */
 async function theVersionChanged() {
   if (!loadedVersion) return false;
 
   try {
-    const branding = await api('/branding');
+    const branding = await api('/branding', { background: true });
 
     return Boolean(branding?.version) && branding.version !== loadedVersion;
   } catch {
@@ -20755,8 +20908,23 @@ function drawUnbookedBanner() {
   $('#unbooked-banner-text').replaceChildren(fillIn(before ?? '', values), link, fillIn(after ?? '', values));
 }
 
-/** Takes whoever pressed the link to the booking form, with the day in it. */
-function openTheBookingFormOn(day) {
+/**
+ * Turns the screens back to one's own time, for a link in a banner about one's
+ * own: the banners stay while a manager looks after somebody, because they stay
+ * true, and the screens they lead to show the account on screen.
+ */
+async function backToOwnTime() {
+  if (viewingFor) await mutate(() => viewTimeOf(''), null, null);
+}
+
+/**
+ * Takes whoever pressed the link to the booking form, with the day in it - their
+ * own, as the banner is: the form books for the account on screen, and a
+ * manager's missing day went into the time of the person they were looking at.
+ */
+async function openTheBookingFormOn(day) {
+  await backToOwnTime();
+
   switchView('timesheets');
 
   const form = $('#form-timesheet');
@@ -20922,8 +21090,14 @@ function openTheBalanceBounds() {
   bringIntoView('settings', $('#form-balance-bounds'), 'center');
 }
 
-/** Takes whoever pressed the banner's link to the clock it is about. */
-function openTheStopwatch() {
+/**
+ * Takes whoever pressed the banner's link to the clock it is about - always one's
+ * own, and put away while somebody else's time is on screen, where the link led
+ * to time entries with no stopwatch on them.
+ */
+async function openTheStopwatch() {
+  await backToOwnTime();
+
   bringIntoView('timesheets', $('#timer-card'), 'center');
 }
 
@@ -21217,7 +21391,9 @@ async function loadAndroidCode() {
     if (!answer?.qr) return;
 
     qr.src = answer.qr;
-    qr.alt = t('install.qrAlt', 'QR code that downloads the Android app');
+    redrawable('androidCode', () => {
+      qr.alt = t('install.qrAlt', 'QR code that downloads the Android app');
+    });
     qr.hidden = false;
   } catch {
     // The card leads to the newest release either way.
@@ -22305,15 +22481,17 @@ function formatLogTime(iso) {
  *
  * Read on its own rather than as part of the branding, because it has to work on
  * the sign-in screen - where there is no session and most of the API is refused.
+ * background is for a read nobody on this screen asked for, which the stream's
+ * announcement is.
  */
-async function loadMaintenance() {
+async function loadMaintenance({ background = false } = {}) {
   const banner = $('#maintenance-banner');
   if (!banner) return false;
 
   let state = { enabled: false, message: '' };
 
   try {
-    state = await api('/maintenance');
+    state = await api('/maintenance', { background });
   } catch {
     // Not fatal. An installation whose settings cannot be read has a bigger
     // problem than a missing banner, and the request that needs them will say so.
@@ -23076,13 +23254,14 @@ function wireBarFitting() {
 // ------------------------------------------------------------- screen tabs
 
 /**
- * Sorts the two long screens, My account and Settings, into their tabs.
+ * Sorts every screen with a row of tabs into its tabs.
  *
- * Each had grown to sixteen cards in one column - Settings to well over six
- * thousand pixels - which is a page somebody scrolls through rather than reads.
- * A card says which tab it is on with data-tab and keeps its place in the
- * markup; this moves it into its tab's panel once, in the order the markup has
- * them, so the order of the markup is still the order on screen within a tab.
+ * My account and Settings were the first: each had grown to sixteen cards in one
+ * column - Settings to well over six thousand pixels - which is a page somebody
+ * scrolls through rather than reads. A card says which tab it is on with data-tab
+ * and keeps its place in the markup; this moves it into its tab's panel once, in
+ * the order the markup has them, so the order of the markup is still the order on
+ * screen within a tab.
  *
  * A tab is offered while something on it is shown. Whether a card is shown, and
  * to whom, is decided by the code that loads it and by the account's rights,

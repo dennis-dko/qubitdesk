@@ -323,24 +323,15 @@ func (s *OvertimeService) Balance(
 	start := startOfDay(from)
 	end := startOfDay(to)
 
-	entries, err := s.timesheets.GetByFilter(ctx, repository.TimesheetFilter{
+	// Each day's total rather than the entries behind it: the running balance asks
+	// for a whole history after every save, and a total is all a day's rule reads.
+	bookedPerDay, err := s.timesheets.HoursByDay(ctx, repository.TimesheetFilter{
 		UserID:    userID,
 		StartDate: &start,
 		EndDate:   &end,
 	})
 	if err != nil {
 		return nil, err
-	}
-
-	bookedPerDay := make(map[time.Time]float64)
-
-	// Keyed by the calendar day rather than by the value in the column, because a
-	// database that has been in use has both shapes in it: every stopwatch entry
-	// written before BookingDay was corrected carries the zone it was recorded in.
-	// Grouping by the raw value puts those in a day of their own, beside the same
-	// day typed by hand, and charges a full target to each.
-	for _, entry := range entries {
-		bookedPerDay[model.CalendarDay(entry.Date)] += entry.DurationHours
 	}
 
 	first, last := model.CalendarDay(from), model.CalendarDay(to)
@@ -454,18 +445,13 @@ func (s *OvertimeService) Days(ctx context.Context, userID uint, from, to time.T
 		return nil, err
 	}
 
-	entries, err := s.timesheets.GetByFilter(ctx, repository.TimesheetFilter{
+	booked, err := s.timesheets.HoursByDay(ctx, repository.TimesheetFilter{
 		UserID:    userID,
 		StartDate: &first,
 		EndDate:   &last,
 	})
 	if err != nil {
 		return nil, err
-	}
-
-	booked := make(map[time.Time]float64)
-	for _, entry := range entries {
-		booked[model.CalendarDay(entry.Date)] += entry.DurationHours
 	}
 
 	rules, err := s.rulesFor(ctx, user, first, last)

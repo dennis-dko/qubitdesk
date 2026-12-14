@@ -199,3 +199,78 @@ func isNumber(book *excelize.File, sheet, cell string) bool {
 
 	return err == nil
 }
+
+// A German workbook holds its hours as numbers too.
+//
+// The figures are read back from what the screen wrote, in the reader's way of
+// writing a number - and of writing an hour, which the reading knew only as "h".
+// A German balance writes "2,50 Std.", so every hour of a German one arrived as
+// text a sheet cannot add up, while the English one passed. (The report writes
+// its hours without the word, under a heading that says it, and passed either
+// way.)
+func TestAGermanWorkbookHoldsItsHoursAsNumbers(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+	p.catchWorkbooks()
+
+	var booked bool
+
+	p.awaitJSON(`(async () => {
+		const project = await api('/projects', { method: 'POST', body: JSON.stringify({ name: 'Roof', startDate: todayISO() }) });
+		await api('/timesheets', { method: 'POST', body: JSON.stringify({ projectId: project.id, date: todayISO(), durationHours: 2.5 }) });
+		await refreshAll();
+		return true;
+	})()`, &booked)
+
+	p.chooseLanguage("de")
+
+	p.run("open the balance", p.openScreen("overtime"))
+	p.run("open its tab", chromedp.Evaluate(`openTheTabOf(document.querySelector('#overtime-xlsx')); true`, nil))
+	p.run("work it out", p.click(`#form-overtime button[type="submit"]`))
+	p.waitShown("#overtime-result")
+	p.atRest()
+
+	before := p.workbooksAsked()
+	p.run("export the balance", p.export("#overtime-xlsx"))
+
+	book := p.workbookAnswered(before, "#overtime-xlsx")
+	defer func() { _ = book.Close() }()
+
+	sheet := book.GetSheetList()[0]
+
+	if !holdsTheNumber(book, sheet, 2.5) {
+		rows, _ := book.GetRows(sheet)
+		t.Errorf("the German workbook holds the 2,50 hours booked as no number: %q", rows)
+	}
+}
+
+// holdsTheNumber says whether a cell of the sheet is written as the number want.
+func holdsTheNumber(book *excelize.File, sheet string, want float64) bool {
+	rows, err := book.GetRows(sheet)
+	if err != nil {
+		return false
+	}
+
+	for r, row := range rows {
+		for c := range row {
+			name, _ := excelize.CoordinatesToCellName(c+1, r+1)
+
+			if kind, _ := book.GetCellType(sheet, name); kind != excelize.CellTypeNumber && kind != excelize.CellTypeUnset {
+				continue
+			}
+
+			raw, err := book.GetCellValue(sheet, name, excelize.Options{RawCellValue: true})
+			if err != nil {
+				continue
+			}
+
+			if value, err := strconv.ParseFloat(raw, 64); err == nil && value == want {
+				return true
+			}
+		}
+	}
+
+	return false
+}

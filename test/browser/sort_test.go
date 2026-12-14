@@ -100,7 +100,30 @@ func TestATableSortsByTheHeadingPressed(t *testing.T) {
 		t.Errorf("signed hours sorted as %q", figures.English)
 	}
 
+	// File sizes sort by what they weigh, whichever unit each is written in: as
+	// text, a backup of 900 kB came after one of 12 MB.
+	const sizesSorted = `(() => {
+		const texts = [900 * 1024, 12 * 1024 * 1024, 150 * 1024, 1.5 * 1024 * 1024].map(fmtFileSize);
+		const { keyOf, compare } = sortKeys(texts);
+		return JSON.stringify(texts.map((text) => ({ text, key: keyOf(text) }))
+			.sort((a, b) => compare(a.key, b.key)).map((entry) => entry.text).join(' | '));
+	})()`
+
+	var sizes string
+
+	p.evalJSON(sizesSorted, &sizes)
+
+	if sizes != "150 kB | 900 kB | 1.5 MB | 12 MB" {
+		t.Errorf("file sizes sorted as %q", sizes)
+	}
+
 	p.chooseLanguage("de")
+
+	p.evalJSON(sizesSorted, &sizes)
+
+	if sizes != "150 kB | 900 kB | 1,5 MB | 12 MB" {
+		t.Errorf("German file sizes sorted as %q", sizes)
+	}
 
 	var german string
 
@@ -113,6 +136,24 @@ func TestATableSortsByTheHeadingPressed(t *testing.T) {
 
 	if german != "12,00 € | 999,00 € | 1.234,50 €" {
 		t.Errorf("German amounts sorted as %q", german)
+	}
+
+	// And hours, in the word the reader writes an hour with: "Std." in German,
+	// which the figures knew no more of than "h" - so a German column of balances
+	// sorted as text, a deficit of four hours after one of one and a half.
+	var hours string
+
+	p.evalJSON(`(() => {
+		const values = [0.25, -4, null, 10, -1.5, 0];
+		const texts = values.map((value) => (value === null ? '–' : fmtSignedHours(value)));
+		const { keyOf, compare } = sortKeys(texts);
+		return JSON.stringify(JSON.stringify(values.map((value, i) => ({ value, key: keyOf(texts[i]) }))
+			.sort((a, b) => (a.key === null) - (b.key === null) || (a.key === null ? 0 : compare(a.key, b.key)))
+			.map((entry) => entry.value)) + ' written ' + texts.join(' | '));
+	})()`, &hours)
+
+	if !strings.HasPrefix(hours, "[-4,-1.5,0,0.25,10,null] ") {
+		t.Errorf("German hours sorted as %s", hours)
 	}
 }
 
