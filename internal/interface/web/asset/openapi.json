@@ -149,6 +149,30 @@
         "summary": "Finish a passwordless sign-in",
         "security": [],
         "description": "Verifies the signature and opens a session, exactly as a password sign-in does - same cookie, same lifetime, same CSRF rotation. Every failure of the passkey answers alike; an account it proves to be taken out of use is told so, as a password sign-in is.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "credential"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The token POST /auth/passkey/login answered with the challenge."
+                  },
+                  "credential": {
+                    "type": "object",
+                    "description": "The assertion the browser's navigator.credentials.get answered, as its JSON."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Signed in"
@@ -254,6 +278,30 @@
         "summary": "Finish a round through the provider",
         "description": "Body: {\"state\": \"...\", \"code\": \"...\"}, as the browser came back with them. Only the browser holding the round's cookie can finish it, once, within ten minutes, and with the provider that was configured when it began (attemptExpired otherwise). The code is traded with the PKCE verifier the round was begun with, and the identity token is believed only when it is signed with the provider's published key, for this installation's client, not expired and carrying the round's nonce (openidRefused otherwise). A round begun by POST /me/openid links the account whose session began it and answers in the shape GET /me/openid does; any other signs in the account the identity is linked to and answers as POST /auth/login does, setting the session cookie. An identity nobody linked opens nothing (openidNotLinked): no account is ever matched on an address or made for an identity. The built-in administrator and an account the directory holds are never signed in this way (adminHasNoOpenID, directoryAccountHasNoOpenID).",
         "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "state",
+                  "code"
+                ],
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "description": "As the provider sent the browser back with it."
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "As the provider sent the browser back with it; traded for the identity token."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Signed in, or the account linked"
@@ -339,6 +387,33 @@
           "auth"
         ],
         "summary": "Change your own password; ends every session you have",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "description": "At most 72 bytes, which is what bcrypt keeps."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Changed"
@@ -355,6 +430,25 @@
           "auth"
         ],
         "summary": "Set your interface language",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "language"
+                ],
+                "properties": {
+                  "language": {
+                    "type": "string",
+                    "description": "The code of a language the interface has words for, such as en or de."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -372,6 +466,27 @@
         ],
         "summary": "Set the appearance you read in, or clear it to follow the time of day",
         "description": "\"light\", \"dark\", or an empty value. Empty is meaningful rather than an omission: it is how somebody goes back to the screen following the time of day. The appearance is stored on the account rather than in the browser, so a shared machine does not hand the next person the last one's.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "theme": {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "dark",
+                      ""
+                    ],
+                    "description": "Empty follows the time of day."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -389,6 +504,26 @@
         ],
         "summary": "Arrange the tiles of your welcome screen, or go back to the order it ships with",
         "description": "Body: {\"tiles\": [\"leave\", \"week\", \"balance\"]} - the tiles' names in the order they are to stand; GET /me answers the order as dashboard. A tile not named keeps its place after the named ones, in the order the screen ships with, and a name the screen no longer has is passed over, so an arrangement outlives a release that adds or removes a tile. An empty list goes back to the shipped order. A name with a \"-\" before it is a tile put away: it keeps its place in the arrangement and is not shown, and naming it without the \"-\" brings it back. Names are lower-case letters, none twice and at most 24 of them; anything else is refused naming tiles. Kept on the account rather than in the browser, so the phone shows the order chosen at the desk.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tiles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 24,
+                    "description": "The tiles' names in the order they are to stand, a name with a \"-\" before it put away."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved; answers {\"tiles\": [...]}"
@@ -418,6 +553,16 @@
         ],
         "summary": "Choose whose public holidays you keep",
         "description": "Body: {\"place\": \"DE-HH\"} - a place (see GET), \"none\", or empty to follow the installation again. A place the rules do not know is refused naming country where they know no such country, and region where the country has no such region or cannot be kept without one, as Germany and the United Kingdom cannot. Where place is absent, region is read as it was written before there were countries: {\"region\": \"HH\"} is Hamburg, and BE Berlin rather than Belgium.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HolidayChoice"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -432,6 +577,22 @@
         ],
         "summary": "Set your own timezone, or clear it to follow the instance",
         "description": "An IANA name such as \"Europe/Berlin\". An empty value is meaningful: it clears the personal setting so the account follows the instance-wide zone again. An unknown name is rejected rather than stored, because it would otherwise fall back to UTC at every use and move bookings between days.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timezone": {
+                    "type": "string",
+                    "description": "An IANA name such as Europe/Berlin, or empty to follow the instance."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -446,6 +607,21 @@
         ],
         "summary": "Record whether you have been shown the guided tour",
         "description": "Stored on the user rather than in the browser, so someone who has been introduced to the application is not introduced again on their next device. Settable both ways: sending false offers the tour again, which is how the \"Show the tour\" button works.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "seen": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -460,6 +636,27 @@
         ],
         "summary": "Choose what you are reminded of",
         "description": "Takes {\"unbookedDay\": true, \"timerAlertHours\": 10}, both at once. unbookedDay keeps the banner about the last working day with nothing booked on it; timerAlertHours is how long a running stopwatch may go before a banner says so, and a notification where the browser allows one: zero for never, at most 24 (invalidFields timerAlertHours), because past a day the stopwatch already says it holds more than one entry can. Answers what it kept.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "unbookedDay": {
+                    "type": "boolean"
+                  },
+                  "timerAlertHours": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 24,
+                    "description": "0 for never."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -503,6 +700,34 @@
         ],
         "summary": "Finish registering a passkey",
         "description": "Verifies what the authenticator created and stores the public half.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "credential"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The token POST /me/passkeys/register answered with the challenge."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "What the passkey is called in your list of them."
+                  },
+                  "credential": {
+                    "type": "object",
+                    "description": "The credential the browser's navigator.credentials.create answered, as its JSON."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Registered"
@@ -541,6 +766,25 @@
           "auth"
         ],
         "summary": "Confirm two-factor with a current code",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "A current code from the authenticator app."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Enabled"
@@ -805,6 +1049,48 @@
         ],
         "summary": "Update an entry",
         "description": "Changes an entry of your own, or with `timesheets:write:team` one of an account you look after as a manager, which then names you as updatedBy. Anybody else’s answers 404, exactly as an id nobody holds does, so the answer does not say which ids are real - on every method, not only here. Naming in `userId` an account you may not book for, which would hand the entry over, is refused. A project given here goes through the same checks as booking onto it: it must exist, be one you may see, and still accept hours. Every field is optional: one left out or sent as null stays as it is - null does not remove anything here. A `projectId` of 0 takes the entry off its project, and an empty `description` empties it. Sent with the `version` the entry was read with, the change is made only if the entry still says that; otherwise nothing is written and the answer is 409 changedMeanwhile, so a form opened on an older version does not write over a newer one. Left out, the change is made whatever the entry says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "Hands the entry to another account you may book for."
+                  },
+                  "projectId": {
+                    "type": "integer",
+                    "nullable": true,
+                    "description": "0 takes the entry off its project."
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "durationHours": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0.01,
+                    "maximum": 24
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Empty empties it."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version the entry was read with; see the description."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Updated"
@@ -843,6 +1129,25 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "projectId"
+                ],
+                "properties": {
+                  "projectId": {
+                    "type": "integer",
+                    "description": "The project to move the entry onto, one of its owner's."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Moved"
@@ -945,6 +1250,74 @@
         ],
         "summary": "Update a project",
         "description": "Changes a project of your own, or with `projects:write:team` one of an account you look after as a manager; any other answers 404. Every field is optional: one left out or sent as null stays as it is - null does not remove anything here. An empty `endDate` takes the end date off, an empty `description` empties it, a `budgetHours` of 0 takes the budget off, an `hourlyRate` of 0 takes the rate off, and an empty `currency` is EUR again. A rate below 0 or above 100000 is refused (invalidFields hourlyRate), and a currency that is not three letters (invalidFields currency). A `status` that moves the project into the archive or out of it needs `projects:archive`, as the archive route does (missingPermission); one sent as it already is changes nothing. Sent with the `version` the project was read with, the change is made only if the project still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the project says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Empty empties it."
+                  },
+                  "startDate": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true
+                  },
+                  "endDate": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true,
+                    "description": "Empty takes the end date off."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "completed",
+                      "archived"
+                    ],
+                    "nullable": true
+                  },
+                  "budgetHours": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 100000,
+                    "description": "0 takes the budget off."
+                  },
+                  "billable": {
+                    "type": "boolean",
+                    "nullable": true
+                  },
+                  "hourlyRate": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 100000,
+                    "description": "0 takes the rate off."
+                  },
+                  "currency": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "Three letters; empty is EUR again."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version the project was read with; see the description."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Updated"
@@ -1178,6 +1551,52 @@
           "users"
         ],
         "summary": "Create a user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "email"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "role": {
+                    "type": "string",
+                    "description": "The role's name; empty is the user role."
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "description": "Left out, the account starts with the initial password and has to replace it at its first sign-in. At most 72 bytes, which is what bcrypt keeps."
+                  },
+                  "dailyTargetHours": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 24,
+                    "description": "0 follows the installation's default."
+                  },
+                  "maxDailyHours": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 24,
+                    "description": "0 follows the installation's default."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Created"
@@ -1216,6 +1635,48 @@
         ],
         "summary": "Update a user",
         "description": "Sent with the `version` the account was read with, a change of its name or address is made only if neither has changed since; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the account says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "nullable": true
+                  },
+                  "role": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The role's name."
+                  },
+                  "dailyTargetHours": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 24
+                  },
+                  "maxDailyHours": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 24
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version the account was read with; see the description."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Updated"
@@ -1256,6 +1717,25 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "role"
+                ],
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "description": "The role's name."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Assigned"
@@ -1424,6 +1904,38 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "dailyTargetHours": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 24,
+                    "description": "0 follows the installation's default."
+                  },
+                  "maxDailyHours": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 24,
+                    "description": "0 follows the installation's default."
+                  },
+                  "everyDayCountsFrom": {
+                    "type": "string",
+                    "format": "date",
+                    "nullable": true,
+                    "description": "Left out, it stays; empty takes it off again."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -1455,6 +1967,16 @@
           "roles"
         ],
         "summary": "Create a role",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Created"
@@ -1493,6 +2015,16 @@
           "roles"
         ],
         "summary": "Update a role",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Updated"
@@ -1567,6 +2099,136 @@
         ],
         "summary": "Save branding",
         "description": "Sent with the `brandingVersion` GET /branding answered, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now. Under its own name because that answer's `version` is the application's, so a client sending the answer back sends the right one.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "tabTitle": {
+                    "type": "string",
+                    "description": "What the browser tab says, where it should say something shorter than the header. Empty is the title."
+                  },
+                  "banner": {
+                    "type": "string"
+                  },
+                  "logo": {
+                    "type": "string",
+                    "description": "A PNG or a JPEG as a data URI, or empty for none."
+                  },
+                  "logoHeader": {
+                    "type": "string",
+                    "description": "Passed over: derived from the logo when it is saved. Taken so that the answer of GET /branding can be sent back as it came."
+                  },
+                  "logoBanner": {
+                    "type": "string",
+                    "description": "Passed over, as logoHeader is."
+                  },
+                  "footerText": {
+                    "type": "string"
+                  },
+                  "companyName": {
+                    "type": "string"
+                  },
+                  "companyUrl": {
+                    "type": "string"
+                  },
+                  "legalNotice": {
+                    "type": "string"
+                  },
+                  "translations": {
+                    "type": "object",
+                    "description": "The same texts per language, by its code. A language the interface has no words for is passed over.",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "tabTitle": {
+                          "type": "string"
+                        },
+                        "banner": {
+                          "type": "string"
+                        },
+                        "footerText": {
+                          "type": "string"
+                        },
+                        "legalNotice": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "crops": {
+                    "type": "object",
+                    "description": "Which part of the logo the header and the banner draw, as fractions of the whole. A place left out draws all of it.",
+                    "properties": {
+                      "header": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "w": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "h": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        }
+                      },
+                      "banner": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "w": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "h": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "brandingVersion": {
+                    "type": "string",
+                    "description": "The `brandingVersion` GET /branding answered; see the description."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -1659,6 +2321,57 @@
         ],
         "summary": "Set the operational limits",
         "description": "Send only the fields to override; omitting one makes it follow the configuration file again, and an empty object resets everything. Values are bounded on save, because this screen can otherwise lock out its own administrator. Takes effect within seconds, without a restart. Administrator only. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionLifetimeHours": {
+                    "type": "number",
+                    "minimum": 0.25,
+                    "maximum": 336,
+                    "description": "How long a sign-in lasts; applies to the next one."
+                  },
+                  "sessionIdleMinutes": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1440,
+                    "description": "Ends a session unused for this long. 0 switches it off; otherwise 5 to 1440."
+                  },
+                  "maxDailyHours": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 24,
+                    "description": "The most anybody may book on one day."
+                  },
+                  "rateLimit": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "description": "Sign-in attempts and token calls a client may make in a window."
+                  },
+                  "rateLimitWindowSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600
+                  },
+                  "ldapSyncMaxDeleteRatio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "The largest share of the directory's accounts one synchronisation may remove. 0 switches the check off."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "What the card was read with; see the description."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -1688,6 +2401,16 @@
         ],
         "summary": "Choose the installation's public holidays",
         "description": "Body: {\"place\": \"DE-BY\"} - a place (see /me/holidays), \"none\", or empty. Refused as PUT /me/holidays refuses, and region read where place is absent as it is there.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HolidayChoice"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -1713,6 +2436,25 @@
         ],
         "summary": "Set the instance-wide timezone",
         "description": "Decides which calendar day a booking falls on for every user who has not set their own. Administrator only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "timezone"
+                ],
+                "properties": {
+                  "timezone": {
+                    "type": "string",
+                    "description": "An IANA name such as Europe/Berlin."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -1738,6 +2480,59 @@
         ],
         "summary": "Save the database connection; applied on the next restart",
         "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers. What it holds is read as well, the way the next start would meet it: a newer version of TimePulse (`datasourceNewerSchema`), tables that are not TimePulse's (`datasourceForeign`) and an empty database while the one its connection reached up to v0.4.63 holds the installation (`datasourceElsewhere`) are refused, because that start could not use them or would refuse them; any other empty database (`datasourceEmpty`), or a SQLite file that does not exist yet (`datasourceFileMissing`), is kept only with `\"confirmEmpty\": true`, because that start sets up a new, empty installation there. The answer's `contents` says what was found: `current`, `older` - brought up to this version at the next start - `empty` or `missing`. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now. It is asked about before the database is, so the questions below come only for a save that is not over somebody else's.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "dialect"
+                ],
+                "properties": {
+                  "dialect": {
+                    "type": "string",
+                    "enum": [
+                      "sqlite",
+                      "postgres",
+                      "mysql"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The database's name, or for SQLite the file's path."
+                  },
+                  "host": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "string",
+                    "description": "As text, the way the configuration file holds it."
+                  },
+                  "user": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Empty keeps the one in force, and only for the same type, host, port and user."
+                  },
+                  "sslMode": {
+                    "type": "string",
+                    "description": "PostgreSQL's, as lib/pq spells it: disable, allow, prefer, require, verify-ca or verify-full. Empty is disable."
+                  },
+                  "confirmEmpty": {
+                    "type": "boolean",
+                    "description": "Says the sender was asked and agreed: an empty database, or a SQLite file that is not there yet, is kept only with this set."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "What the card was read with; see the description."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -1767,6 +2562,55 @@
         ],
         "summary": "Set the logging, metrics and tracing settings; applied on the next restart",
         "description": "Send only the fields to administer; an empty object makes everything follow the configuration file again. \"logLevel\" is DEBUG, INFO, NOTICE, WARN, ERROR or FATAL. \"traceExporter\" is \"otlp\", \"jaeger\" or \"\" for off, and needs \"tracerUrl\" as host:port when it names an exporter, with https:// in front to encrypt the export or http:// or nothing for plaintext - another scheme or a path is refused, because the exporter speaks OTLP over gRPC. \"metricsOff\": true stops the metrics endpoint being served; the port itself stays in the configuration file, because GoFr refuses to start when something already holds it. The log level takes effect on the next line written; the rest is applied when the application is restarted, because GoFr binds the port and builds the exporter while starting up. Administrator only. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "logLevel": {
+                    "type": "string",
+                    "enum": [
+                      "DEBUG",
+                      "INFO",
+                      "NOTICE",
+                      "WARN",
+                      "ERROR",
+                      "FATAL"
+                    ]
+                  },
+                  "metricsOff": {
+                    "type": "boolean"
+                  },
+                  "traceExporter": {
+                    "type": "string",
+                    "enum": [
+                      "otlp",
+                      "jaeger",
+                      ""
+                    ],
+                    "description": "Empty switches tracing off."
+                  },
+                  "tracerUrl": {
+                    "type": "string",
+                    "description": "host:port, with https:// in front to encrypt the export."
+                  },
+                  "tracerRatio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "The share of traces sampled."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "What the card was read with; see the description."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -1784,6 +2628,51 @@
         ],
         "summary": "Probe a database connection without saving or switching to it",
         "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. What the database holds comes back as `contents` - `current`, `older`, `empty` or `missing` - and one a save would refuse whatever it was told - a newer version of TimePulse, another application's tables, or an empty database while the one its connection reached up to v0.4.63 holds the installation - comes back as a failure with its code. A SQLite file that does not exist is reported, not made.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "dialect"
+                ],
+                "properties": {
+                  "dialect": {
+                    "type": "string",
+                    "enum": [
+                      "sqlite",
+                      "postgres",
+                      "mysql"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The database's name, or for SQLite the file's path."
+                  },
+                  "host": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "string",
+                    "description": "As text, the way the configuration file holds it."
+                  },
+                  "user": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Empty keeps the one in force, and only for the same type, host, port and user."
+                  },
+                  "sslMode": {
+                    "type": "string",
+                    "description": "PostgreSQL's, as lib/pq spells it: disable, allow, prefer, require, verify-ca or verify-full. Empty is disable."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Result; the `ok` field tells success from failure"
@@ -1810,6 +2699,16 @@
         ],
         "summary": "Save the LDAP configuration; takes effect immediately",
         "description": "An empty bindPassword keeps the stored one. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LDAPSettings"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -1839,6 +2738,16 @@
         ],
         "summary": "Configure the provider people sign in through",
         "description": "Body: {\"enabled\", \"issuer\", \"clientId\", \"clientSecret\", \"label\"}. An empty clientSecret keeps the stored one. The issuer is the provider's address exactly as its tokens name it - Keycloak's realm address, an Entra ID tenant's v2.0 address, https://accounts.google.com - and has to be reached over HTTPS unless it is on this machine (openidNeedsHttps). The secret is sealed with SECRET_KEY where it is stored. Applies from the next sign-in. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenIDSettings"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The stored provider, as GET answers"
@@ -1856,6 +2765,16 @@
         ],
         "summary": "Read a provider's discovery document without saving anything",
         "description": "Body: {\"issuer\": \"...\"}. Answers {\"ok\": true}, or {\"ok\": false, \"error\": {\"code\", \"message\", \"detail\"}} with what the provider said in detail.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenIDSettings"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Result; the `ok` field tells success from failure"
@@ -1869,6 +2788,16 @@
           "settings"
         ],
         "summary": "Probe an LDAP connection without saving it",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LDAPSettings"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Result; the `ok` field tells success from failure"
@@ -1895,6 +2824,16 @@
         ],
         "summary": "Start the clock",
         "description": "Body is optional: {\"projectId\": 3, \"description\": \"...\"}, both of which may be left out and settled later. Starting again replaces a clock already running - somebody who does that has changed their mind about what they are doing, and refusing would leave them to stop a clock measuring the wrong thing. To book the running clock first and carry on with something else, use /me/timer/switch. Always the caller's own clock; there is no route for anybody else's.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Running"
@@ -1907,6 +2846,25 @@
         ],
         "summary": "Correct when the running clock started",
         "description": "Body: {\"startedAt\": \"2026-10-19T08:52:00Z\"} for a moment with its offset, or {\"startedAt\": \"2026-10-19T08:52\"} for a time on the wall clock, which is read in the caller's own timezone. For somebody who started work before pressing the button. Earlier or later, but never after now (timerStartInFuture). A start more than a day back makes a clock that can only be stopped with an end time, like any forgotten one; moving it across midnight moves the day the entry will land on. Refused with noTimerRunning when nothing runs.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "startedAt"
+                ],
+                "properties": {
+                  "startedAt": {
+                    "type": "string",
+                    "description": "A moment with its offset, or a time on the wall clock, read in your own timezone."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The clock with its corrected start"
@@ -1933,6 +2891,22 @@
         ],
         "summary": "Stop the clock and book what it measured",
         "description": "Creates an ordinary time entry through the same service a typed booking goes through, so it meets the same rules: the daily cap, the project having to exist, be active and be visible, the description length. The duration is the measured one, to the second and rounded to nothing. The entry lands on the day the clock was *started*, in the caller's own timezone - somebody who starts at half past eleven at night and stops after midnight worked that evening.\n\nBody is optional. Without one the clock is stopped now. {\"endedAt\": \"2026-10-19T17:30\"} books it up to the time the work ended instead - for the clock somebody forgot - read like startedAt on PUT /me/timer: with its offset as given, without one in the caller's timezone. The end may not lie in the future (timerEndInFuture) or before the start (timerEndBeforeStart).\n\nRefused when what was measured is less than the smallest bookable duration (discard it instead) or more than one entry can hold (timerTooLong, with the hours measured); a forgotten clock is booked by saying when the work ended. A refusal leaves the clock running, so the time is not lost to it.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "endedAt": {
+                    "type": "string",
+                    "description": "When the work ended: a moment with its offset, or a time on the wall clock, read in your own timezone. Left out, now."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "The entry that was created"
@@ -1947,6 +2921,16 @@
         ],
         "summary": "Book the running clock and carry on with something else",
         "description": "Body as when starting: {\"projectId\": 4, \"description\": \"...\"}, both optional. Books what the running clock measured up to now, exactly as a stop would, and starts the next clock at that same second, so the two entries meet without a gap. Checked before anything is written: the next project is held to the rules a start is, and a booking that would be refused leaves the running clock as it was and starts nothing. Answers {\"booked\": <the entry>, \"timer\": <the clock now running>}. Refused with noTimerRunning when nothing runs.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimerInput"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "The entry booked and the clock now running"
@@ -1973,6 +2957,38 @@
         ],
         "summary": "Plan a week from a day on",
         "description": "Body: {\"validFrom\": \"2026-10-19\", \"hours\": [8, 8, 8, 8, 6, 0, 0]} - exactly seven figures, Monday first. Replaces a plan starting on the same day; the days before keep the plan that was in force then, so going part time does not rewrite last month. Each figure is between 0 and 24, and none may exceed your own daily maximum (targetOverMaximum).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "validFrom",
+                  "hours"
+                ],
+                "properties": {
+                  "validFrom": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The first day the plan is in force."
+                  },
+                  "hours": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 24
+                    },
+                    "minItems": 7,
+                    "maxItems": 7,
+                    "description": "The hours planned for each day of the week, Monday first."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "The planned week"
@@ -2027,6 +3043,48 @@
         ],
         "summary": "Keep a picture",
         "description": "Body: {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}} - a PNG or a JPEG as a data URI (pictureNotRaster), smaller than 1024 KB (pictureTooLarge) and of at most 16 megapixels (pictureTooManyPixels), and the part to show as fractions of the whole; no crop is the whole image. The part is scaled to fit 192 pixels and written out again as a PNG. The picture itself is kept beside it, so that another part can be chosen later: written out again no larger than 1024 pixels a side, in the format it came in, so whatever its camera wrote into the file is not kept. A body with a crop and no image chooses another part of the picture you have, and answers 404 when you have none. Replaces the picture you had, and answers as GET does. Refused where the installation runs without sign-in (noAuthNoPicture).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "description": "A PNG or a JPEG as a data URI. Left out, crop chooses another part of the picture already kept."
+                  },
+                  "crop": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "y": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "w": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "h": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "description": "The part to show, as fractions of the whole. Left out, the whole image."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The picture kept"
@@ -2082,6 +3140,32 @@
         ],
         "summary": "Keep a booking you make often as a template",
         "description": "Body: {\"projectId\": 7, \"durationHours\": 0.25, \"description\": \"Daily\"} - any of the three, at least one (templateEmpty). Held to what a booking is held to: hours between 0.01 and 24, a description no longer than one, and a project you can book on (projectClosedForBooking; one you cannot see answers 404). Saving one that fills the form exactly like a template you already have answers with that one rather than keeping a second, and says so with `\"alreadyKept\": true`. At most 50 per person (tooManyTemplates).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "projectId": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "durationHours": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0.01,
+                    "maximum": 24
+                  },
+                  "description": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "The template"
@@ -2132,6 +3216,43 @@
         ],
         "summary": "Record the working days of a range as away",
         "description": "Body: {\"from\": \"2026-10-12\", \"to\": \"2026-10-23\", \"kind\": \"vacation\"}. Only the days your planned week asks something of are recorded - a fortnight of leave is its ten working days - and a day already recorded takes the new kind. A range with no working day in it is refused (noWorkingDays). Answers with the days recorded, in the shape GET answers.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "from",
+                  "to",
+                  "kind"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The first day of the range."
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The last day of the range, which is included."
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "vacation",
+                      "halfVacation",
+                      "sick",
+                      "flexDay",
+                      "localHoliday"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "The days recorded"
@@ -2183,6 +3304,30 @@
         ],
         "summary": "Give yourself days of leave a year from a year on",
         "description": "Body: {\"fromYear\": 2026, \"days\": 30} - between 0 and 366 days, in force from that year until the next entitlement's. Replaces an entitlement from the same year; the years before keep what they gave, so what they carried stays what it was. Answers with the account of fromYear, in the shape GET answers.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "fromYear",
+                  "days"
+                ],
+                "properties": {
+                  "fromYear": {
+                    "type": "integer"
+                  },
+                  "days": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 366
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The year's account"
@@ -2408,6 +3553,30 @@
         ],
         "summary": "Set the bounds you keep your running balance within",
         "description": "Takes {\"upperBound\": 40, \"lowerBound\": -20} in hours, both at once: null, or a bound left out, is none. An upper bound lies at zero or above and a lower one at zero or below, neither further out than 10000 hours (invalidFields upperBound or lowerBound), because a bound on the wrong side of zero would put every balance outside it from the first day. Answers what GET /me/notices answers. Needs settings:write:own, like the rest of your own figures.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "upperBound": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "lowerBound": {
+                    "type": "number",
+                    "nullable": true,
+                    "minimum": -10000,
+                    "maximum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -2487,6 +3656,34 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "start",
+                  "end"
+                ],
+                "properties": {
+                  "start": {
+                    "type": "string",
+                    "description": "As the clock showed it: 08:00."
+                  },
+                  "end": {
+                    "type": "string",
+                    "description": "As the clock showed it, 24:00 for a day that ends at midnight."
+                  },
+                  "breakMinutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Recorded"
@@ -2655,6 +3852,32 @@
         ],
         "summary": "Book one of your weeks like another",
         "description": "Body: {\"from\": \"2026-10-12\", \"to\": \"2026-10-19\"} - two Mondays, the week to copy and the week to copy it into. Each entry of the first is booked on the same weekday of the second, with its project, hours and description, but only on days of the second week that have nothing booked yet: a day you have booked is left as it is. An entry whose project no longer takes bookings is left out. Everything else is held to the rules a booking is - the floor, the description, the daily maximum counting what the copy itself puts on a day - and written all at once or not at all. Answers {\"copied\": 9, \"hours\": 38.5, \"kept\": 1, \"closed\": 2}: the entries written and their hours, the days left as they were, and the entries left out. A first week with nothing in it is refused (nothingToCopy).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The Monday of the week to copy."
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The Monday of the week to copy it into."
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "What the copy did"
@@ -3656,6 +4879,10 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 365
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version GET /settings/backups answered; see the description."
                   }
                 }
               }
@@ -4337,6 +5564,151 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "TimerInput": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Optional, as on a booking: time can be recorded first and categorised afterwards."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "RoleInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Needed when creating; a system role cannot be renamed."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The permissions the role grants, at least one."
+          },
+          "version": {
+            "type": "string",
+            "description": "The version the role was read with, for PUT /roles/{id}; creating a role passes it over."
+          }
+        }
+      },
+      "HolidayChoice": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string",
+            "nullable": true,
+            "description": "A country by its ISO 3166-1 code, with its region after a dash where it has one - AT, DE-BY - or `none`, or empty."
+          },
+          "region": {
+            "type": "string",
+            "description": "The same choice as it was written before there were countries: a German state's code alone, `none`, or empty. Read only where `place` is absent."
+          }
+        }
+      },
+      "LDAPSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "host": {
+            "type": "string",
+            "description": "Needed where the directory is switched on."
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "1 to 65535 where the directory is switched on."
+          },
+          "startTls": {
+            "type": "boolean"
+          },
+          "useTls": {
+            "type": "boolean"
+          },
+          "skipVerify": {
+            "type": "boolean",
+            "description": "Accepts a certificate that cannot be verified."
+          },
+          "bindDn": {
+            "type": "string"
+          },
+          "bindPassword": {
+            "type": "string",
+            "description": "Write-only: never sent back. Empty keeps the stored one."
+          },
+          "baseDn": {
+            "type": "string",
+            "description": "Needed where the directory is switched on."
+          },
+          "userFilter": {
+            "type": "string",
+            "description": "Holds %s, which stands for the name somebody signs in with; needed where the directory is switched on."
+          },
+          "nameAttribute": {
+            "type": "string"
+          },
+          "emailAttribute": {
+            "type": "string"
+          },
+          "idAttribute": {
+            "type": "string",
+            "description": "The identifier that survives a rename. Without it the synchronisation matches on the mail address, and a renamed mailbox reads as a departure that takes the person's recorded hours with it."
+          },
+          "defaultRole": {
+            "type": "string",
+            "description": "The role an account from the directory is given, by its name. A role that administers the installation is refused."
+          },
+          "syncSchedule": {
+            "type": "string",
+            "description": "A cron expression for the automatic synchronisation, or empty for none. Unlike the rest it applies at the next start."
+          },
+          "version": {
+            "type": "string",
+            "description": "What the card was read with, compared by a save and passed over by a test."
+          }
+        }
+      },
+      "OpenIDSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The provider's address exactly as its tokens name it."
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "Write-only: never sent back. Empty keeps the stored one."
+          },
+          "label": {
+            "type": "string",
+            "description": "Names the provider on the sign-in form, \"Sign in with\" it."
+          },
+          "version": {
+            "type": "string",
+            "description": "What the card was read with, compared by a save and passed over by a test."
           }
         }
       }
