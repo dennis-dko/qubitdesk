@@ -110,6 +110,12 @@ func Now() error {
 	// Status zero, because this is a deliberate stop rather than a failure. It is
 	// also the one status "on-failure" does not restart on, which is the case the
 	// screen warns about.
+	//
+	// The line the handler logged just before may not reach the log: it is still
+	// in the log sink's pipe, and nothing drains that before the exit - missing in
+	// two runs of three when measured on 2026-09-28. Left so, the maintainer's
+	// choice of 2026-12-14: a flush in the path every line takes would be new risk
+	// for one line, and the process the restart policy brings back logs its start.
 	if hosting.InContainer() {
 		os.Exit(0)
 	}

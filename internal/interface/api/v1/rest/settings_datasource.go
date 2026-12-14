@@ -333,7 +333,10 @@ func (h *SettingsHandler) connectionInForce() appconfig.Datasource {
 // container's is. A binary keeping its connection in configs/.env reads that file
 // again at the next start, so a connection edited there by hand is not the one
 // answered here: the start asks it first, and ends on one that does not work with
-// the reason on the console of whoever edited the file.
+// the reason on the console of whoever edited the file. Left so on purpose, the
+// maintainer's choice of 2026-12-14: reading the file here would be a second
+// reading of GoFr's precedence, for a refusal on a screen that somebody already
+// holding that console does not need.
 func nextConnection(running appconfig.Datasource) appconfig.Datasource {
 	if stored, ok := appconfig.LoadDatasource(appconfig.DatasourceFile); ok {
 		return stored

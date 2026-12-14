@@ -580,6 +580,10 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 	go func() {
 		time.Sleep(restartGrace)
 
+		// Said here and to the page that pressed, and to no other screen, unlike
+		// an update's restart. The maintainer's choice of 2026-12-14: this is an
+		// administrator's deliberate act, behind a confirmation saying that
+		// whoever is working is affected, and it is gone for seconds.
 		logger.Warn("restarting on request from the Settings screen")
 
 		// Only returns if it failed, and then the process is still the one that
