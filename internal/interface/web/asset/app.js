@@ -10462,6 +10462,7 @@ function forgetTheTokenValue() {
   qr.hidden = true;
   qr.removeAttribute('src');
   $('#token-qr-hint').hidden = true;
+  stopRedrawing('tokenCode');
 }
 
 function wireTokens() {
@@ -10507,7 +10508,9 @@ function wireTokens() {
       // there is only the value.
       const qr = $('#token-qr');
       qr.hidden = !created.qr;
-      qr.alt = created.qr ? t('token.qrAlt', 'QR code with the address of this installation and the new token') : '';
+      redrawable('tokenCode', () => {
+        qr.alt = created.qr ? t('token.qrAlt', 'QR code with the address of this installation and the new token') : '';
+      });
       if (created.qr) qr.src = created.qr;
       $('#token-qr-hint').hidden = !created.qr;
 
@@ -10991,6 +10994,7 @@ function forgetTheFeedAddress() {
   qr.hidden = true;
   qr.removeAttribute('src');
   $('#feed-qr-hint').hidden = true;
+  stopRedrawing('feedCode');
 }
 
 /**
@@ -11038,7 +11042,9 @@ function wireCalendarFeed() {
       // server builds it from this page's own origin, so it is the text above.
       const qr = $('#feed-qr');
       qr.hidden = !feed.qr;
-      qr.alt = feed.qr ? t('feed.qrAlt', 'QR code of the calendar address') : '';
+      redrawable('feedCode', () => {
+        qr.alt = feed.qr ? t('feed.qrAlt', 'QR code of the calendar address') : '';
+      });
       if (feed.qr) qr.src = feed.qr;
       $('#feed-qr-hint').hidden = !feed.qr;
 
@@ -13990,6 +13996,7 @@ function renderTOTPState() {
   const qr = $('#totp-qr');
   qr.hidden = true;
   qr.removeAttribute('src');
+  stopRedrawing('totpCode');
   $('#totp-secret').textContent = '';
   $('#totp-uri').textContent = '';
   // Disabling also needs a current code, so the field stays visible for it.
@@ -14009,7 +14016,9 @@ function wireTOTP() {
     // machine with no camera, and for when a code will not scan.
     const qr = $('#totp-qr');
     qr.hidden = !setup.qr;
-    qr.alt = setup.qr ? t('totp.qrAlt', 'QR code for your authenticator app') : '';
+    redrawable('totpCode', () => {
+      qr.alt = setup.qr ? t('totp.qrAlt', 'QR code for your authenticator app') : '';
+    });
     if (setup.qr) qr.src = setup.qr;
 
     // Open again for every enrolment, as every fold starts: it was folded away
@@ -21217,7 +21226,9 @@ async function loadAndroidCode() {
     if (!answer?.qr) return;
 
     qr.src = answer.qr;
-    qr.alt = t('install.qrAlt', 'QR code that downloads the Android app');
+    redrawable('androidCode', () => {
+      qr.alt = t('install.qrAlt', 'QR code that downloads the Android app');
+    });
     qr.hidden = false;
   } catch {
     // The card leads to the newest release either way.
