@@ -200,14 +200,14 @@ its *Test connection* says what it found, and a database holding an
 installation is started on as it is - which is how a binary that has lost its
 connection file finds its installation again.
 
-PostgreSQL needs a password here even where the server asks for none - any value
-does then. The connection is written with the values as they are, and in that
-form an empty password takes the database's name for itself, so the server opens
-the database named after the account: measured, the tables went into `postgres`
-while the log named `DB_NAME`. The installer and *Settings* refuse such a
-connection, and one the driver would mangle in other ways, which
-[the operations manual](../deploy/OPERATION.md) lists; an installation already
-running on one keeps its data where it is and is told so at every start.
+An empty password is sent as an empty password, so a PostgreSQL server that asks
+for none needs none here. The installer and *Settings* refuse a value the driver
+would read otherwise than it was typed - one already in single quotes, or with a
+backslash before a space, a quote or a backslash, which the database layer passes
+on unchanged - and [the operations manual](../deploy/OPERATION.md) lists those,
+together with what an installation that ran on an empty password up to v0.4.63
+checks before it is updated. An installation already running on a connection the
+driver misreads keeps its data where it is and is told so at every start.
 
 On an installation configured through the environment — a compose deployment, or
 a container run with `DB_*` set — there is no such file, so the card is filled

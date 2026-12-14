@@ -10,11 +10,12 @@ import (
 // A connection is read back the way the driver will read it, and refused only
 // where that differs from what was typed.
 //
-// Each misreading below was measured with the driver's own parser before this
-// existed: an empty PostgreSQL password took "dbname=timepulse" for itself and left the
-// database unnamed, a backslash vanished, a space and a leading quote were refused
-// in the parser's English, and MySQL split a user at its colon, cut a database's
-// name at a question mark and dialled "[::1:3306]:3306" for "::1".
+// Measured against a PostgreSQL server that asks for the password, through GoFr
+// v1.65.0 itself: an empty password, a space, a backslash, a leading quote and a
+// name with a space all arrived as typed, while 'secret' and two\ words were
+// refused by the server, which had been given secret and two words. MySQL splits a
+// user at its colon, cuts a database's name at a question mark and dials
+// "[::1:3306]:3306" for "::1".
 func TestAConnectionIsReadBackTheWayTheDriverReadsIt(t *testing.T) {
 	postgres := func(user, password, name string) config.Datasource {
 		return config.Datasource{Dialect: "postgres", Host: "db", User: user, Password: password, Name: name}
@@ -32,12 +33,17 @@ func TestAConnectionIsReadBackTheWayTheDriverReadsIt(t *testing.T) {
 		{"an ordinary PostgreSQL connection", postgres("timepulse", "secret", "timepulse"), ""},
 		{"a PostgreSQL password with an equals sign", postgres("timepulse", "pa=ss", "timepulse"), ""},
 		{"a PostgreSQL password with a quote inside", postgres("timepulse", "it's", "timepulse"), ""},
-		{"no PostgreSQL password", postgres("postgres", "", "timepulse"), "passwordSwallowsName"},
-		{"a PostgreSQL password with a space", postgres("timepulse", "two words", "timepulse"), "postgresMisread"},
-		{"a PostgreSQL password with a backslash", postgres("timepulse", `back\slash`, "timepulse"), "postgresMisread"},
-		{"a PostgreSQL password opening with a quote", postgres("timepulse", "'quoted", "timepulse"), "postgresMisread"},
-		{"a PostgreSQL password carrying a setting", postgres("timepulse", "x sslmode=require", "timepulse"), "postgresMisread"},
-		{"a PostgreSQL database name with a space", postgres("timepulse", "secret", "time sheets"), "postgresMisread"},
+		{"no PostgreSQL password", postgres("postgres", "", "timepulse"), ""},
+		{"a PostgreSQL password with a space", postgres("timepulse", "two words", "timepulse"), ""},
+		{"a PostgreSQL password with a backslash", postgres("timepulse", `back\slash`, "timepulse"), ""},
+		{"a PostgreSQL password opening with a quote", postgres("timepulse", "'quoted", "timepulse"), ""},
+		{"a PostgreSQL password carrying a setting", postgres("timepulse", "x sslmode=require", "timepulse"), ""},
+		{"a PostgreSQL database name with a space", postgres("timepulse", "secret", "time sheets"), ""},
+		{"a PostgreSQL password quoted by hand", postgres("timepulse", "'secret'", "timepulse"), "postgresMisread"},
+		{"a PostgreSQL password escaping a space by hand", postgres("timepulse", `two\ words`, "timepulse"), "postgresMisread"},
+		{"a PostgreSQL password escaping a backslash by hand", postgres("timepulse", `back\\slash`, "timepulse"), "postgresMisread"},
+		{"a PostgreSQL user quoted by hand", postgres("'timepulse'", "secret", "timepulse"), "postgresMisread"},
+		{"a PostgreSQL database name escaping a space by hand", postgres("timepulse", "secret", `time\ sheets`), "postgresMisread"},
 		{"an ordinary MySQL connection", mysql("timepulse", "secret", "db", "timepulse"), ""},
 		{"a MySQL password of every awkward kind", mysql("timepulse", `p@ss:w/rd?)\ x`, "db", "timepulse"), ""},
 		{"no MySQL password", mysql("timepulse", "", "db", "timepulse"), ""},
@@ -66,30 +72,18 @@ func TestAConnectionIsReadBackTheWayTheDriverReadsIt(t *testing.T) {
 // say so.
 //
 // lib/pq refuses a handful of PG* variables, and the real connection fails on them
-// with words naming the variable; a PGDATABASE supplies the name an empty password
-// swallows, so that server does open the database on the form.
+// with words naming the variable, so calling what was typed misread would send
+// somebody to look at their password.
 func TestTheEnvironmentIsNotBlamedOnWhatWasTyped(t *testing.T) {
-	unnamed := config.Datasource{Dialect: "postgres", Host: "db", User: "postgres", Name: "timepulse"}
+	quotedByHand := config.Datasource{Dialect: "postgres", Host: "db", User: "timepulse", Password: "'secret'", Name: "timepulse"}
 
-	if err := config.Misreading(unnamed); err == nil {
-		t.Fatal("this case starts from an empty password being refused, and it was not")
+	if err := config.Misreading(quotedByHand); err == nil {
+		t.Fatal("this case starts from a password quoted by hand being refused, and it was not")
 	}
 
-	t.Run("a variable lib/pq refuses", func(t *testing.T) {
-		t.Setenv("PGGSSENCMODE", "disable")
+	t.Setenv("PGGSSENCMODE", "disable")
 
-		if err := config.Misreading(config.Datasource{
-			Dialect: "postgres", Host: "db", User: "timepulse", Password: "two words", Name: "timepulse",
-		}); err != nil {
-			t.Errorf("the connection was called misread: %v", err)
-		}
-	})
-
-	t.Run("PGDATABASE naming the database", func(t *testing.T) {
-		t.Setenv("PGDATABASE", "timepulse")
-
-		if err := config.Misreading(unnamed); err != nil {
-			t.Errorf("an empty password was refused: %v", err)
-		}
-	})
+	if err := config.Misreading(quotedByHand); err != nil {
+		t.Errorf("the connection was called misread: %v", err)
+	}
 }

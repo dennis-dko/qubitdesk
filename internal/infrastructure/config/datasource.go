@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -248,8 +247,8 @@ func (d Datasource) AsStored() Datasource {
 // SaveDatasource writes the connection for the next start.
 //
 // Not one the driver would read otherwise than it is written here: the next
-// start would open it, and on a PostgreSQL server that asks for no password that
-// is another database. See Misreading.
+// start would open it as the driver reads it, with another password or another
+// database than the one typed. See Misreading.
 func SaveDatasource(path string, ds Datasource) error {
 	if err := ds.Validate(); err != nil {
 		return err
@@ -363,20 +362,6 @@ func openDatabase(ds Datasource) (*sql.DB, error) {
 		}
 	}
 
-	// lib/pq reads the connection string only when it connects, and refuses one
-	// it cannot read in words that quote the piece after the space it split a
-	// value at - most often a piece of the password, a passphrase being the
-	// careful choice - which a start writes to its log and the restart card
-	// shows. Read first with the same parser and refused quoting nothing;
-	// Misreading says which values do not survive. Its refusals of the PG*
-	// environment variables quote no value and go on to the driver, which names
-	// the variable, as Misreading lets them.
-	if driver == "postgres" {
-		if _, err := pq.NewConfig(dsn); err != nil && !strings.HasPrefix(err.Error(), "pq: environment variable") {
-			return nil, errUnreadablePostgres
-		}
-	}
-
 	db, err := sql.Open(driver, dsn)
 	if err != nil {
 		return nil, fmt.Errorf("cannot open the connection: %w", err)
@@ -384,11 +369,6 @@ func openDatabase(ds Datasource) (*sql.DB, error) {
 
 	return db, nil
 }
-
-// errUnreadablePostgres is a PostgreSQL connection string lib/pq cannot read at
-// all, said without the driver's own words, which quote part of it.
-var errUnreadablePostgres = errors.New("cannot reach the database: PostgreSQL cannot read the " +
-	"connection string GoFr writes from these values")
 
 // openAndProbe opens the connection and runs a trivial query, and hands the
 // connection back open for whoever has more to ask of it.
@@ -474,7 +454,8 @@ func driverDSN(ds Datasource) (driver, dsn string, err error) {
 		// handshake has no deadline but this one. Without it a server that takes
 		// the connection and never answers held the probe for as long as it liked.
 		return "postgres", fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s connect_timeout=%d",
-			ds.Host, port, ds.User, ds.Password, ds.Name, sslMode, int(testTimeout/time.Second)), nil
+			quotePostgres(ds.Host), quotePostgres(port), quotePostgres(ds.User), quotePostgres(ds.Password),
+			quotePostgres(ds.Name), quotePostgres(sslMode), int(testTimeout/time.Second)), nil
 	case "mysql":
 		dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true",
 			ds.User, ds.Password, ds.Host, port, ds.Name)
@@ -492,21 +473,21 @@ func driverDSN(ds Datasource) (driver, dsn string, err error) {
 // Misreading refuses a connection the driver would read otherwise than it was
 // typed, and answers nil for one it reads as it stands.
 //
-// GoFr writes the values into its connection string as they are - no quoting, no
-// escaping - and driverDSN writes them the same way, because a probe that
+// driverDSN writes the connection string the way GoFr will, because a probe that
 // connected differently would not be a probe. So no probe can see this: it
 // connects exactly as wrongly as GoFr will, and succeeds where GoFr will. The
 // string is read back by the driver's own parser instead, and what comes out is
 // compared with what went in.
 //
-// Measured, and the reason this exists: with no password a PostgreSQL connection
-// reads "password= dbname=timepulse", the driver takes "dbname=timepulse" for the password,
-// and the server opens the database named after the account. Against a server
-// that asks for no password the probe and GoFr both succeeded - and the
-// application created its tables in "postgres" while its log named the database
-// it had been given. A space, a backslash or a leading quote is mangled the same
-// way; for MySQL, a colon in the user, a question mark in the database's name and
-// an IPv6 address without its brackets.
+// GoFr writes MySQL's values as they are, and a colon in the user, a question
+// mark in the database's name and an IPv6 address without its brackets do not
+// survive that. PostgreSQL's it has quoted since v1.65.0, apart from a value that
+// already looks quoted - see quotePostgres - so what is left to refuse there is a
+// value typed with quotes or escapes of its own. Up to v1.64.0 it quoted nothing,
+// which is why this exists: an empty password took "dbname=timepulse" for itself,
+// and against a server that asks for none the application created its tables in
+// the database named after the account while its log named the one it had been
+// given.
 //
 // The host is not compared for PostgreSQL: "h1,h2" is a list the driver fails
 // over between, and reads back as its first entry by design.
@@ -528,16 +509,7 @@ func Misreading(ds Datasource) error {
 			return nil
 		}
 
-		switch {
-		case err != nil || read.User != ds.User || ds.Password != "" && read.Password != ds.Password:
-			return postgresMisread()
-		case read.Database != ds.Name && ds.Password == "":
-			return apperror.Invalidf("without a password, PostgreSQL is not told the database %q "+
-				"and opens the one named after the account instead; give the account's password - "+
-				"any value if the server asks for none - or, where this installation's data is "+
-				"already in that database, give its name", ds.Name).
-				WithCode("passwordSwallowsName", ds.Name)
-		case read.Database != ds.Name:
+		if err != nil || read.User != ds.User || read.Password != ds.Password || read.Database != ds.Name {
 			return postgresMisread()
 		}
 	case "mysql":
@@ -558,9 +530,10 @@ func Misreading(ds Datasource) error {
 // postgresMisread is Misreading's refusal for a PostgreSQL value the driver
 // would read otherwise.
 func postgresMisread() error {
-	return apperror.Invalidf("PostgreSQL would not receive this connection as typed: GoFr " +
-		"writes it without quoting, and a space, a backslash or a leading quote in the " +
-		"user, the password or the database's name does not survive that").
+	return apperror.Invalidf("PostgreSQL would not receive this connection as typed: where a " +
+		"user, a password or a database's name is in single quotes, or has a backslash before a " +
+		"space, a quote or a backslash, GoFr passes the value on unchanged and PostgreSQL reads " +
+		"it without those quotes and backslashes").
 		WithCode("postgresMisread")
 }
 

@@ -63,31 +63,13 @@ func TestTheKeptPasswordGoesOnlyToItsOwnServer(t *testing.T) {
 		t.Errorf("testing the stored connection unchanged sent %q, want the stored password", got)
 	}
 
-	// Another user on the same server is another account's password to know.
-	//
-	// So the box stays empty, and a PostgreSQL connection without a password is
-	// refused before anything is dialled, because the driver would read it with
-	// the database's name swallowed. The refusal is the evidence: had the stored
-	// password been put in, the connection would have been read as typed and
-	// dialled, and the listener would have caught it before the answer came back.
-	var probed struct {
-		Error struct {
-			Code string `json:"code"`
-		} `json:"error"`
-	}
-
+	// Another user on the same server is another account's password to know, so
+	// the box stays empty, and empty is what that server is sent.
 	admin.must(admin.api(http.MethodPost, "/settings/datasource/test", connection("someone", "")),
-		http.StatusOK, http.StatusCreated).Data(t, &probed)
+		http.StatusOK, http.StatusCreated)
 
-	if probed.Error.Code != "passwordSwallowsName" {
-		t.Errorf("testing a connection for another user was answered %q, so the box was "+
-			"not left empty", probed.Error.Code)
-	}
-
-	select {
-	case got := <-passwords:
-		t.Errorf("testing a connection for another user sent %q to it", got)
-	default:
+	if got := caught(t, passwords); got != "" {
+		t.Errorf("testing a connection for another user sent it %q, not the empty box", got)
 	}
 }
 

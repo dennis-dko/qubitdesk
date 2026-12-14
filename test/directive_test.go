@@ -76,9 +76,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 			contains:  "WHERE name = '%s') WHERE role_id IS NULL",
 		},
 		{
-			reference: "internal/infrastructure/config/datasource.go:126",
+			reference: "internal/infrastructure/config/datasource.go:125",
 			resolved:  "internal/infrastructure/config/datasource.go",
-			line:      126,
+			line:      125,
 			contains:  "const configLocation",
 		},
 		{
