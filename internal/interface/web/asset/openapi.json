@@ -87,6 +87,10 @@
                     "description": "Required when the account has two-factor authentication enabled."
                   }
                 }
+              },
+              "example": {
+                "email": "anna.berger@example.com",
+                "password": "correct horse battery staple"
               }
             }
           }
@@ -169,6 +173,22 @@
                     "description": "The assertion the browser's navigator.credentials.get answered, as its JSON."
                   }
                 }
+              },
+              "example": {
+                "token": "7Ll8icTBuvxOJeBWv8WdLDg9yVxnFc-m-3ExFwgE-y4",
+                "credential": {
+                  "id": "ljGPF3LlAE7Cg5dXYPGAEkZvqeE-CLkJdLsSPQ2mPSo",
+                  "rawId": "ljGPF3LlAE7Cg5dXYPGAEkZvqeE-CLkJdLsSPQ2mPSo",
+                  "type": "public-key",
+                  "authenticatorAttachment": "platform",
+                  "clientExtensionResults": {},
+                  "response": {
+                    "authenticatorData": "eiCO9UtsYug_u3OvH6rWFOoaokxBR_HQqFv4jd7nng8nx82mjA",
+                    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiZjJodkJnUmFfT3E3UGg4ZUE1SXhIZVRsSloxQUFzQ2RmanN0dVZIbDYtcyIsIm9yaWdpbiI6Imh0dHBzOi8vdGltZS5leGFtcGxlLmNvbSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+                    "signature": "MEUYY2qSu5eDCEznf4SOHiloadwpL1MqSMePTuUQOXeVKy1dDxsKyd0vgYfUB2t1PazZm-jIx3_V4AvRFPyMgMGF6Ch0zaA",
+                    "userHandle": "PZrQDzWf5MGxwYn5EemU8g"
+                  }
+                }
               }
             }
           }
@@ -219,6 +239,9 @@
                     "description": "Required when the account has two-factor authentication enabled."
                   }
                 }
+              },
+              "example": {
+                "totp": "492039"
               }
             }
           }
@@ -298,6 +321,10 @@
                     "description": "As the provider sent the browser back with it; traded for the identity token."
                   }
                 }
+              },
+              "example": {
+                "state": "fSjvAd8YgoJCDAlTnBtIXZ9euadnzIdDnh4il7pa06I",
+                "code": "SplxlOBeZQQYbYS6WxSbIA"
               }
             }
           }
@@ -410,6 +437,10 @@
                     "description": "At most 72 bytes, which is what bcrypt keeps."
                   }
                 }
+              },
+              "example": {
+                "currentPassword": "correct horse battery staple",
+                "newPassword": "a longer passphrase than the last one"
               }
             }
           }
@@ -445,6 +476,9 @@
                     "description": "The code of a language the interface has words for, such as en or de."
                   }
                 }
+              },
+              "example": {
+                "language": "de"
               }
             }
           }
@@ -483,6 +517,9 @@
                     "description": "Empty follows the time of day."
                   }
                 }
+              },
+              "example": {
+                "theme": "dark"
               }
             }
           }
@@ -520,6 +557,14 @@
                     "description": "The tiles' names in the order they are to stand, a name with a \"-\" before it put away."
                   }
                 }
+              },
+              "example": {
+                "tiles": [
+                  "week",
+                  "balance",
+                  "leave",
+                  "-recent"
+                ]
               }
             }
           }
@@ -559,6 +604,9 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/HolidayChoice"
+              },
+              "example": {
+                "place": "DE-HH"
               }
             }
           }
@@ -589,6 +637,9 @@
                     "description": "An IANA name such as Europe/Berlin, or empty to follow the instance."
                   }
                 }
+              },
+              "example": {
+                "timezone": "Europe/Berlin"
               }
             }
           }
@@ -618,6 +669,9 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "seen": true
               }
             }
           }
@@ -653,6 +707,10 @@
                     "description": "0 for never."
                   }
                 }
+              },
+              "example": {
+                "unbookedDay": true,
+                "timerAlertHours": 10
               }
             }
           }
@@ -724,6 +782,25 @@
                     "description": "The credential the browser's navigator.credentials.create answered, as its JSON."
                   }
                 }
+              },
+              "example": {
+                "token": "y8IBQ8JpRmakW6s6qPNDTQCcub5Cffe-2wgeloVoLD0",
+                "name": "Work laptop",
+                "credential": {
+                  "id": "ljGPF3LlAE7Cg5dXYPGAEkZvqeE-CLkJdLsSPQ2mPSo",
+                  "rawId": "ljGPF3LlAE7Cg5dXYPGAEkZvqeE-CLkJdLsSPQ2mPSo",
+                  "type": "public-key",
+                  "authenticatorAttachment": "platform",
+                  "clientExtensionResults": {},
+                  "response": {
+                    "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVjF…",
+                    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoickNoTE56UDV2S2xiVkFFenczaHRrV1hDd3FKSl9EOGNWc2xtVUE1aC1uTSIsIm9yaWdpbiI6Imh0dHBzOi8vdGltZS5leGFtcGxlLmNvbSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+                    "transports": [
+                      "internal",
+                      "hybrid"
+                    ]
+                  }
+                }
               }
             }
           }
@@ -781,6 +858,9 @@
                     "description": "A current code from the authenticator app."
                   }
                 }
+              },
+              "example": {
+                "code": "492039"
               }
             }
           }
@@ -855,6 +935,10 @@
                     "description": "0 means the token does not expire on its own."
                   }
                 }
+              },
+              "example": {
+                "name": "Build server",
+                "expiresInDays": 90
               }
             }
           }
@@ -1006,6 +1090,12 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TimesheetInput"
+              },
+              "example": {
+                "projectId": 7,
+                "date": "2026-12-14",
+                "durationHours": 7.5,
+                "description": "Sprint review and planning"
               }
             }
           }
@@ -1087,6 +1177,11 @@
                     "description": "The version the entry was read with; see the description."
                   }
                 }
+              },
+              "example": {
+                "durationHours": 6.25,
+                "description": "Sprint review",
+                "version": "efc516ca75656fa2"
               }
             }
           }
@@ -1144,6 +1239,9 @@
                     "description": "The project to move the entry onto, one of its owner's."
                   }
                 }
+              },
+              "example": {
+                "projectId": 9
               }
             }
           }
@@ -1201,6 +1299,16 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ProjectInput"
+              },
+              "example": {
+                "name": "Website relaunch",
+                "description": "New shop front and the content moved across",
+                "startDate": "2027-01-04",
+                "status": "active",
+                "budgetHours": 320,
+                "billable": true,
+                "hourlyRate": 95,
+                "currency": "EUR"
               }
             }
           }
@@ -1314,6 +1422,11 @@
                     "description": "The version the project was read with; see the description."
                   }
                 }
+              },
+              "example": {
+                "status": "completed",
+                "endDate": "2026-12-11",
+                "version": "ba803217cef0b35a"
               }
             }
           }
@@ -1593,6 +1706,13 @@
                     "description": "0 follows the installation's default."
                   }
                 }
+              },
+              "example": {
+                "name": "Anna Berger",
+                "email": "anna.berger@example.com",
+                "role": "user",
+                "dailyTargetHours": 8,
+                "maxDailyHours": 10
               }
             }
           }
@@ -1673,6 +1793,11 @@
                     "description": "The version the account was read with; see the description."
                   }
                 }
+              },
+              "example": {
+                "name": "Anna Weber",
+                "email": "anna.weber@example.com",
+                "version": "dcb060eeba274fee"
               }
             }
           }
@@ -1732,6 +1857,9 @@
                     "description": "The role's name."
                   }
                 }
+              },
+              "example": {
+                "role": "manager"
               }
             }
           }
@@ -1780,6 +1908,9 @@
                     "description": "At most 72 bytes, which is what bcrypt keeps; a longer one is refused."
                   }
                 }
+              },
+              "example": {
+                "password": "a passphrase only for today"
               }
             }
           }
@@ -1868,6 +1999,10 @@
                     "description": "The last day of a lock, today or later. Needed for locked, and ignored otherwise."
                   }
                 }
+              },
+              "example": {
+                "access": "locked",
+                "until": "2026-12-31"
               }
             }
           }
@@ -1932,6 +2067,11 @@
                     "description": "Left out, it stays; empty takes it off again."
                   }
                 }
+              },
+              "example": {
+                "dailyTargetHours": 6,
+                "maxDailyHours": 10,
+                "everyDayCountsFrom": "2027-01-04"
               }
             }
           }
@@ -1973,6 +2113,15 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RoleInput"
+              },
+              "example": {
+                "name": "Controller",
+                "description": "Reads the projects and its own reports",
+                "permissions": [
+                  "projects:read",
+                  "timesheets:read:own",
+                  "reports:read:own"
+                ]
               }
             }
           }
@@ -2021,6 +2170,16 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RoleInput"
+              },
+              "example": {
+                "name": "Controller",
+                "description": "Reads the projects and its own reports",
+                "permissions": [
+                  "projects:read",
+                  "timesheets:read:own",
+                  "reports:read:own"
+                ],
+                "version": "f8eb29a40a1a519b"
               }
             }
           }
@@ -2225,6 +2384,23 @@
                     "description": "The `brandingVersion` GET /branding answered; see the description."
                   }
                 }
+              },
+              "example": {
+                "title": "Acme hours",
+                "tabTitle": "Acme",
+                "banner": "Please book the week by Friday noon.",
+                "logo": "",
+                "footerText": "Acme GmbH, for internal use",
+                "companyName": "Acme GmbH",
+                "companyUrl": "https://www.example.com",
+                "legalNotice": "Acme GmbH, Hamburg, HRB 123456",
+                "translations": {
+                  "de": {
+                    "title": "Acme Stunden",
+                    "banner": "Bitte die Woche bis Freitagmittag buchen."
+                  }
+                },
+                "brandingVersion": "6ea89f42e3ae1441"
               }
             }
           }
@@ -2368,6 +2544,12 @@
                     "description": "What the card was read with; see the description."
                   }
                 }
+              },
+              "example": {
+                "sessionLifetimeHours": 12,
+                "sessionIdleMinutes": 60,
+                "maxDailyHours": 10,
+                "version": "797fee9bec9561d6"
               }
             }
           }
@@ -2407,6 +2589,9 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/HolidayChoice"
+              },
+              "example": {
+                "place": "DE-BY"
               }
             }
           }
@@ -2451,6 +2636,9 @@
                     "description": "An IANA name such as Europe/Berlin."
                   }
                 }
+              },
+              "example": {
+                "timezone": "Europe/Berlin"
               }
             }
           }
@@ -2529,6 +2717,16 @@
                     "description": "What the card was read with; see the description."
                   }
                 }
+              },
+              "example": {
+                "dialect": "postgres",
+                "name": "timepulse",
+                "host": "db.example.internal",
+                "port": "5432",
+                "user": "timepulse",
+                "password": "the database password",
+                "sslMode": "verify-full",
+                "version": "8169384160764966"
               }
             }
           }
@@ -2607,6 +2805,14 @@
                     "description": "What the card was read with; see the description."
                   }
                 }
+              },
+              "example": {
+                "logLevel": "INFO",
+                "metricsOff": false,
+                "traceExporter": "otlp",
+                "tracerUrl": "collector.example.internal:4317",
+                "tracerRatio": 0.1,
+                "version": "0671d5d7a39c26b8"
               }
             }
           }
@@ -2669,6 +2875,14 @@
                     "description": "PostgreSQL's, as lib/pq spells it: disable, allow, prefer, require, verify-ca or verify-full. Empty is disable."
                   }
                 }
+              },
+              "example": {
+                "dialect": "mysql",
+                "name": "timepulse",
+                "host": "db.example.internal",
+                "port": "3306",
+                "user": "timepulse",
+                "password": "the database password"
               }
             }
           }
@@ -2705,6 +2919,24 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LDAPSettings"
+              },
+              "example": {
+                "enabled": true,
+                "host": "ldap.example.com",
+                "port": 636,
+                "useTls": true,
+                "startTls": false,
+                "skipVerify": false,
+                "bindDn": "cn=timepulse,ou=services,dc=example,dc=com",
+                "bindPassword": "the service account password",
+                "baseDn": "ou=people,dc=example,dc=com",
+                "userFilter": "(&(objectClass=person)(uid=%s))",
+                "nameAttribute": "cn",
+                "emailAttribute": "mail",
+                "idAttribute": "entryUUID",
+                "defaultRole": "user",
+                "syncSchedule": "0 2 * * *",
+                "version": "869421ed9cf0ca9e"
               }
             }
           }
@@ -2744,6 +2976,14 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/OpenIDSettings"
+              },
+              "example": {
+                "enabled": true,
+                "issuer": "https://id.example.com/realms/staff",
+                "clientId": "timepulse",
+                "clientSecret": "the client secret",
+                "label": "Company account",
+                "version": "e45d3bca433cac69"
               }
             }
           }
@@ -2771,6 +3011,13 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/OpenIDSettings"
+              },
+              "example": {
+                "enabled": true,
+                "issuer": "https://id.example.com/realms/staff",
+                "clientId": "timepulse",
+                "clientSecret": "the client secret",
+                "label": "Company account"
               }
             }
           }
@@ -2794,6 +3041,23 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LDAPSettings"
+              },
+              "example": {
+                "enabled": true,
+                "host": "ldap.example.com",
+                "port": 636,
+                "useTls": true,
+                "startTls": false,
+                "skipVerify": false,
+                "bindDn": "cn=timepulse,ou=services,dc=example,dc=com",
+                "bindPassword": "the service account password",
+                "baseDn": "ou=people,dc=example,dc=com",
+                "userFilter": "(&(objectClass=person)(uid=%s))",
+                "nameAttribute": "cn",
+                "emailAttribute": "mail",
+                "idAttribute": "entryUUID",
+                "defaultRole": "user",
+                "syncSchedule": "0 2 * * *"
               }
             }
           }
@@ -2830,6 +3094,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TimerInput"
+              },
+              "example": {
+                "projectId": 7,
+                "description": "Code review"
               }
             }
           }
@@ -2861,6 +3129,9 @@
                     "description": "A moment with its offset, or a time on the wall clock, read in your own timezone."
                   }
                 }
+              },
+              "example": {
+                "startedAt": "2026-12-14T08:52"
               }
             }
           }
@@ -2903,6 +3174,9 @@
                     "description": "When the work ended: a moment with its offset, or a time on the wall clock, read in your own timezone. Left out, now."
                   }
                 }
+              },
+              "example": {
+                "endedAt": "2026-12-14T17:30"
               }
             }
           }
@@ -2927,6 +3201,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TimerInput"
+              },
+              "example": {
+                "projectId": 9,
+                "description": "Customer call"
               }
             }
           }
@@ -2985,6 +3263,18 @@
                     "description": "The hours planned for each day of the week, Monday first."
                   }
                 }
+              },
+              "example": {
+                "validFrom": "2027-01-04",
+                "hours": [
+                  8,
+                  8,
+                  8,
+                  8,
+                  6,
+                  0,
+                  0
+                ]
               }
             }
           }
@@ -3081,6 +3371,15 @@
                     "description": "The part to show, as fractions of the whole. Left out, the whole image."
                   }
                 }
+              },
+              "example": {
+                "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1
+                }
               }
             }
           }
@@ -3162,6 +3461,11 @@
                     "nullable": true
                   }
                 }
+              },
+              "example": {
+                "projectId": 7,
+                "durationHours": 0.25,
+                "description": "Daily"
               }
             }
           }
@@ -3249,6 +3553,11 @@
                     ]
                   }
                 }
+              },
+              "example": {
+                "from": "2026-12-21",
+                "to": "2027-01-01",
+                "kind": "vacation"
               }
             }
           }
@@ -3324,6 +3633,10 @@
                     "maximum": 366
                   }
                 }
+              },
+              "example": {
+                "fromYear": 2027,
+                "days": 30
               }
             }
           }
@@ -3496,6 +3809,13 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/cEpJ5TQDFLEs7ricRNAEvA:APA91bLucMN4lpo92OMIEvEobP1qyRw6UctChLAwfLDU7lr-nrxcxN1EdO9bSjO95-odVg6SUpNRfPyKzheh-w6qQEnGLbFVZXlNGeU1N0LDq0XSy8Y0UztbD-uSw2oLNVFz6C",
+                "keys": {
+                  "p256dh": "BD4rX2czIGm2486Nwof5hspHPNUfCz68irvSGUP4UCO8NBMLJLnA0_GMPRhcNeSVWTyvopwrs_-8yWjcoG1e0Q4",
+                  "auth": "4EEZo5880jQTfJm4qa4SsQ"
+                }
               }
             }
           }
@@ -3532,6 +3852,9 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/cEpJ5TQDFLEs7ricRNAEvA:APA91bLucMN4lpo92OMIEvEobP1qyRw6UctChLAwfLDU7lr-nrxcxN1EdO9bSjO95-odVg6SUpNRfPyKzheh-w6qQEnGLbFVZXlNGeU1N0LDq0XSy8Y0UztbD-uSw2oLNVFz6C"
               }
             }
           }
@@ -3573,6 +3896,10 @@
                     "maximum": 0
                   }
                 }
+              },
+              "example": {
+                "upperBound": 40,
+                "lowerBound": -20
               }
             }
           }
@@ -3680,6 +4007,11 @@
                     "minimum": 0
                   }
                 }
+              },
+              "example": {
+                "start": "08:00",
+                "end": "16:30",
+                "breakMinutes": 30
               }
             }
           }
@@ -3874,6 +4206,10 @@
                     "description": "The Monday of the week to copy it into."
                   }
                 }
+              },
+              "example": {
+                "from": "2026-12-07",
+                "to": "2026-12-14"
               }
             }
           }
@@ -3922,6 +4258,58 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DocumentRequest"
+              },
+              "example": {
+                "title": "Time report",
+                "subtitle": "1 to 31 December 2026",
+                "sections": [
+                  {
+                    "heading": "Hours by project",
+                    "caption": "Booked hours, rounded to the minute",
+                    "table": {
+                      "columns": [
+                        "Project",
+                        "Hours"
+                      ],
+                      "numeric": [
+                        false,
+                        true
+                      ],
+                      "rows": [
+                        [
+                          "Website relaunch",
+                          "62.50"
+                        ],
+                        [
+                          "Support",
+                          "18.25"
+                        ]
+                      ],
+                      "figures": [
+                        [
+                          null,
+                          62.5
+                        ],
+                        [
+                          null,
+                          18.25
+                        ]
+                      ]
+                    }
+                  }
+                ],
+                "summary": [
+                  {
+                    "label": "Total",
+                    "value": "80.75"
+                  }
+                ],
+                "summaryFigures": [
+                  80.75
+                ],
+                "colours": {
+                  "accent": "#2f6feb"
+                }
               }
             }
           }
@@ -3960,6 +4348,58 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DocumentRequest"
+              },
+              "example": {
+                "title": "Time report",
+                "subtitle": "1 to 31 December 2026",
+                "sections": [
+                  {
+                    "heading": "Hours by project",
+                    "caption": "Booked hours, rounded to the minute",
+                    "table": {
+                      "columns": [
+                        "Project",
+                        "Hours"
+                      ],
+                      "numeric": [
+                        false,
+                        true
+                      ],
+                      "rows": [
+                        [
+                          "Website relaunch",
+                          "62.50"
+                        ],
+                        [
+                          "Support",
+                          "18.25"
+                        ]
+                      ],
+                      "figures": [
+                        [
+                          null,
+                          62.5
+                        ],
+                        [
+                          null,
+                          18.25
+                        ]
+                      ]
+                    }
+                  }
+                ],
+                "summary": [
+                  {
+                    "label": "Total",
+                    "value": "80.75"
+                  }
+                ],
+                "summaryFigures": [
+                  80.75
+                ],
+                "colours": {
+                  "accent": "#2f6feb"
+                }
               }
             }
           }
@@ -4095,6 +4535,10 @@
                     "description": "The rows to leave out, by their line in the file and separated by commas: `3,7,12`. Sent, every other row is written, and a refused row that is left out no longer refuses the file; leaving out every row is refused with `importNothingChosen`. Not sent, every row is written and a single refused row refuses the file, as before there was a choice."
                   }
                 }
+              },
+              "example": {
+                "file": "entries.xlsx",
+                "dryRun": "true"
               }
             }
           }
@@ -4197,6 +4641,10 @@
                     "description": "The rows to leave out, by their line in the file and separated by commas: `3,7,12`. Sent, every other row is written, and a refused row that is left out no longer refuses the file; leaving out every row is refused with `importNothingChosen`. Not sent, every row is written and a single refused row refuses the file, as before there was a choice."
                   }
                 }
+              },
+              "example": {
+                "file": "projects.xlsx",
+                "dryRun": "true"
               }
             }
           }
@@ -4299,6 +4747,11 @@
                     "description": "The rows to leave out, by their line in the file and separated by commas: `3,7,12`. Sent, every other row is written, and a refused row that is left out no longer refuses the file; leaving out every row is refused with `importNothingChosen`. Not sent, every row is written and a single refused row refuses the file, as before there was a choice."
                   }
                 }
+              },
+              "example": {
+                "file": "users.xlsx",
+                "dryRun": "false",
+                "skip": "3,7"
               }
             }
           }
@@ -4401,6 +4854,10 @@
                     "description": "The rows to leave out, by their line in the file and separated by commas: `3,7,12`. Sent, every other row is written, and a refused row that is left out no longer refuses the file; leaving out every row is refused with `importNothingChosen`. Not sent, every row is written and a single refused row refuses the file, as before there was a choice."
                   }
                 }
+              },
+              "example": {
+                "file": "roles.xlsx",
+                "dryRun": "true"
               }
             }
           }
@@ -4459,6 +4916,11 @@
                     "description": "The version the card was read with, from GET /maintenance."
                   }
                 }
+              },
+              "example": {
+                "enabled": true,
+                "message": "The database is being upgraded until 18:00.",
+                "version": "942554b5779d812c"
               }
             }
           }
@@ -4885,6 +5347,11 @@
                     "description": "The version GET /settings/backups answered; see the description."
                   }
                 }
+              },
+              "example": {
+                "schedule": "0 2 * * *",
+                "keep": 14,
+                "version": "17016779bd9d381c"
               }
             }
           }
@@ -5042,6 +5509,9 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "enabled": true
               }
             }
           }
@@ -5089,6 +5559,9 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "enabled": true
               }
             }
           }
@@ -5159,6 +5632,12 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "managerIds": [
+                  4,
+                  9
+                ]
               }
             }
           }
