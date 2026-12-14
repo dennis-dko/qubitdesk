@@ -430,3 +430,74 @@ func TestASignOutTakesItsNoticesWithIt(t *testing.T) {
 		t.Errorf("the sign-in screen still carries the last session's notice: %q", left)
 	}
 }
+
+// What the installation's cards said they found goes with the account that asked.
+//
+// A connection test writes its verdict under its card, and a directory preview
+// its counts, and nothing took either away: the sign-out resets the fields, the
+// next account's load fills them with the running connection, and the line under
+// them went on saying what the last account's typed connection had answered - a
+// file "not there yet", under the database the installation runs on - beside a
+// preview's "would be deleted" over a table the sign-out had emptied.
+func TestASignOutTakesWhatTheInstallationsCardsFoundWithIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
+		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
+	p.waitForFilled("#datasource-active")
+
+	// Typed and the refill forced, as in TestTheDatabaseCardAsksBeforeItKeepsANewInstallation.
+	p.run("name a file that is not there", chromedp.Evaluate(`(() => {
+		const name = document.querySelector('#form-datasource').elements.name;
+
+		name.value = 'elsewhere';
+		name.dispatchEvent(new Event('input', { bubbles: true }));
+	})()`, nil))
+	p.run("reload the card underneath it", chromedp.Evaluate(`loadAdmin()`, nil, awaitPromise))
+	p.run("test it", p.click("#datasource-test"))
+	p.waitForText("#datasource-test-result", "The file does not exist yet")
+
+	// The preview answered as a directory would, because no directory is there.
+	p.run("a directory to preview", chromedp.Evaluate(`(() => {
+		const real = window.fetch;
+
+		window.fetch = async (input, init) => {
+			if (String(input).includes('/settings/ldap/sync/preview')) {
+				return new Response(JSON.stringify({ data: {
+					dryRun: true, directoryUsers: 5, localExternal: 6, created: [],
+					candidates: [{ userId: 9, name: 'Somebody gone', email: 'gone@example.com', timesheets: 3 }],
+				} }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+			}
+
+			return real(input, init);
+		};
+
+		return true;
+	})()`, nil))
+	p.showTabOf("#sync-preview")
+	p.run("preview the synchronisation", p.click("#sync-preview"))
+	p.waitForText("#sync-status", "Would be deleted: 1")
+
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	var left []string
+
+	p.run("read what the next account would find", chromedp.Evaluate(`(() => {
+		const left = ['#datasource-test-result', '#ldap-test-result', '#openid-test-result', '#sync-status']
+			.map((said) => document.querySelector(said))
+			.filter((said) => said.textContent.trim())
+			.map((said) => '#' + said.id + ' says ' + said.textContent.trim());
+
+		if (!document.querySelector('#sync-result').hidden) left.push('#sync-result is up');
+
+		return left;
+	})()`, &left))
+
+	for _, what := range left {
+		t.Errorf("after the sign-out %s", what)
+	}
+}

@@ -13755,6 +13755,18 @@ function forgetTheLastAccount() {
   // writes it.
   forgetEveryImport();
 
+  // And what the installation's cards said they found for this account: a
+  // connection test's verdict and a directory preview's counts. The next
+  // account's load fills the fields with the running connection, and the line
+  // under them went on saying what the last account's typed one had answered - a
+  // file "not there yet", under the database the installation runs on.
+  for (const said of $$('#datasource-test-result, #ldap-test-result, #openid-test-result, #sync-status')) {
+    said.replaceChildren();
+    said.className = 'muted';
+  }
+
+  $('#sync-result').hidden = true;
+
   // And what it evaluated, which nothing asks for again at the next sign-in.
   forgetEveryEvaluation();
 
