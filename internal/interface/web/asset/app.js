@@ -23087,13 +23087,14 @@ function wireBarFitting() {
 // ------------------------------------------------------------- screen tabs
 
 /**
- * Sorts the two long screens, My account and Settings, into their tabs.
+ * Sorts every screen with a row of tabs into its tabs.
  *
- * Each had grown to sixteen cards in one column - Settings to well over six
- * thousand pixels - which is a page somebody scrolls through rather than reads.
- * A card says which tab it is on with data-tab and keeps its place in the
- * markup; this moves it into its tab's panel once, in the order the markup has
- * them, so the order of the markup is still the order on screen within a tab.
+ * My account and Settings were the first: each had grown to sixteen cards in one
+ * column - Settings to well over six thousand pixels - which is a page somebody
+ * scrolls through rather than reads. A card says which tab it is on with data-tab
+ * and keeps its place in the markup; this moves it into its tab's panel once, in
+ * the order the markup has them, so the order of the markup is still the order on
+ * screen within a tab.
  *
  * A tab is offered while something on it is shown. Whether a card is shown, and
  * to whom, is decided by the code that loads it and by the account's rights,
