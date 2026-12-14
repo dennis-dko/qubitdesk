@@ -18,11 +18,11 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-One, raised by the second audit of 2026-12-13.
+One, raised by the audit of 2026-12-14.
 
 | | Question |
 | --- | --- |
-| D23 | **The running balance reads an account's whole history after every booking.** `OvertimeService.running` works the balance out from the first day that counts to today through `Balance`, which reads every entry in that range; `/me/notices` asks for it after every save the page makes (`reloadTimeViews` calls `loadNotices`), on the dashboard, and from the Android app, which asks for the notices itself. Measured on SQLite on this machine: 3,132 entries over three years cost 10.4 ms a read. The remedy would be the hours of each day totalled in SQL rather than every entry read, written for three dialects on the path that totals somebody's hours, or a balance kept and recomputed on every write. Held back as a fix that buys little: ten milliseconds after a save somebody has just waited for, against a second way of totalling hours beside the one the overtime screen uses. Leave it as it is, or take the per-day total? |
+| D24 | **Stopwatch entries booked east of UTC before v0.1.65 read back as the day before.** From v0.1.0 (2026-08-09) to v0.1.64 the stopwatch stored the day it was started as midnight in the user's own zone - 15 July in Berlin is 14 July, 22:00 UTC - until `5e5c9e4d` made it write midnight UTC like every other date. Every reader takes the calendar day of the stored moment in UTC, so such an entry stands on 14 July. Measured on 2026-12-14 on all three databases: SQLite, PostgreSQL and MySQL (in a process on Berlin time, opened with GoFr's `loc=Local`) each read the value back as 14 July, while one written west of UTC - Los Angeles, 07:00 UTC - comes back as its own day. `5e5c9e4d` grouped the two shapes by calendar day, which merges them only while the value still carries its zone, and none read from a database does. So the entry is a day early in the list, the calendar, the exports and the balance; under the rule that counts only the days booked on, a day whose only entry moved drops out and the day before is measured with both days' hours, a day's target off. Whether any installation holds such rows is unmeasured: only one that ran v0.1.64 or earlier with the stopwatch east of UTC can, and the Pi's database is not read without the maintainer's word. The remedy would be a data migration moving each stored date that is not a midnight UTC to midnight UTC of the day it was meant - a change to the dates of recorded hours, which makes it a critical decision. May the Pi's database be read to count such rows, and should the migration be written? |
 
 ## Measurements reading cannot make
 

@@ -122,6 +122,24 @@ func (r *TimesheetRepository) HoursByProject(_ context.Context, userID uint) (ma
 	return totals, nil
 }
 
+// HoursByDay totals the matching entries' hours on each calendar day.
+func (r *TimesheetRepository) HoursByDay(
+	_ context.Context,
+	filter repository.TimesheetFilter,
+) (map[time.Time]float64, error) {
+	filter = filter.OverWholeDays()
+
+	totals := map[time.Time]float64{}
+
+	for _, ts := range r.store.all() {
+		if matchesFilter(ts, filter) {
+			totals[model.CalendarDay(ts.Date)] += ts.DurationHours
+		}
+	}
+
+	return totals, nil
+}
+
 func (r *TimesheetRepository) FirstDay(_ context.Context, userID uint) (time.Time, bool, error) {
 	var first time.Time
 

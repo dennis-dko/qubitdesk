@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -145,5 +146,117 @@ func TestAStopwatchPastTheChosenHoursIsMentionedOnce(t *testing.T) {
 	if len(notified) != 1 || !p.visible("#timer-banner") {
 		t.Errorf("after loading the clock again %d notification(s) were asked for and the banner shows: %v, "+
 			"want still one and the banner", len(notified), p.visible("#timer-banner"))
+	}
+}
+
+// A manager's own unbooked day, followed from its banner while the screens show
+// somebody they look after, is booked as the manager's own.
+//
+// The banner is about the reader's own plan, and it stays while the screens show
+// another account's time, because it stays true. Its link opened the booking form
+// as it stood - booking for the account on screen - so the manager's missing day
+// went into the time of the person they were looking at.
+func TestAManagersUnbookedDayIsBookedAsTheirOwnWhileTheyLookAfterSomebody(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	ann, _ := p.lookingAfterTwo()
+
+	var day struct {
+		ISO string `json:"iso"`
+	}
+
+	// Mona's own first booking a week earlier, made without naming anybody, so the
+	// day after it with nothing on it is hers to be reminded of.
+	p.awaitJSON(`(async () => {
+		const at = new Date(todayISO() + 'T00:00:00Z');
+		at.setUTCDate(at.getUTCDate() - 1);
+		while ([0, 6].includes(at.getUTCDay())) at.setUTCDate(at.getUTCDate() - 1);
+
+		const earlier = new Date(at);
+		earlier.setUTCDate(earlier.getUTCDate() - 7);
+
+		await api('/timesheets', {
+			method: 'POST', body: JSON.stringify({ date: earlier.toISOString().slice(0, 10), durationHours: 8 }),
+		});
+		await loadNotices();
+
+		return { iso: at.toISOString().slice(0, 10) };
+	})()`, &day)
+
+	p.waitShown("#unbooked-banner")
+
+	p.run("follow the banner", p.click("#unbooked-banner-open"),
+		chromedp.WaitVisible("#form-timesheet", chromedp.ByID))
+	p.waitFor("the booking form to hold the unbooked day", func() bool {
+		return p.value(`#form-timesheet input[name="date"]`) == day.ISO
+	})
+	p.settled()
+
+	p.run("book the day", chromedp.SetValue(`#form-timesheet input[name="durationHours"]`, "8", chromedp.ByQuery),
+		p.click("#timesheet-submit"))
+
+	var booked struct {
+		Mona int `json:"mona"`
+		Ann  int `json:"ann"`
+	}
+
+	p.waitFor("the day to be booked for somebody", func() bool {
+		// Mona's own without naming her, as every request of hers is.
+		p.awaitJSON(`(async () => {
+			const day = { from: '`+day.ISO+`', to: '`+day.ISO+`' };
+			return {
+				mona: (await everyTimesheet(day)).length,
+				ann: (await everyTimesheet({ ...day, userId: `+strconv.Itoa(int(ann))+` })).length,
+			};
+		})()`, &booked)
+
+		return booked.Mona+booked.Ann > 0
+	})
+
+	if booked.Mona != 1 || booked.Ann != 0 {
+		t.Errorf("following Mona's own reminder booked %d entr(ies) for Mona and %d for Ann, want one, Mona's",
+			booked.Mona, booked.Ann)
+	}
+
+	if p.visible("#viewing-banner") {
+		t.Error("the screens still show Ann's time after Mona followed the reminder about her own day")
+	}
+}
+
+// A manager's own stopwatch, past the hours they chose, is reached from its banner
+// while the screens show somebody they look after.
+//
+// The stopwatch is always one's own and is put away while another account's time
+// is on screen, but its banner stays, because the clock goes on running. Its link
+// led to the time entries as they stood - the other account's, with no stopwatch
+// on them.
+func TestAManagersStopwatchIsReachedFromItsBannerWhileTheyLookAfterSomebody(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.lookingAfterTwo()
+
+	var ready bool
+
+	p.awaitJSON(`(async () => {
+		await api('/me/reminders', { method: 'PUT', body: JSON.stringify({ unbookedDay: false, timerAlertHours: 1 }) });
+		await api('/me/timer', { method: 'POST', body: '{}' });
+		const startedAt = new Date(Date.now() - 2 * 3600e3).toISOString().replace(/\.\d+Z$/, 'Z');
+		await api('/me/timer', { method: 'PUT', body: JSON.stringify({ startedAt }) });
+		await loadMe();
+		await loadTimer();
+		return true;
+	})()`, &ready)
+
+	p.waitShown("#timer-banner")
+	p.run("follow the banner", p.click("#timer-banner-open"))
+
+	p.waitFor("the stopwatch to be on screen", func() bool {
+		return p.visible("#timer-card")
+	})
+
+	if p.visible("#viewing-banner") {
+		t.Error("the screens still show Ann's time after Mona followed the banner about her own stopwatch")
 	}
 }

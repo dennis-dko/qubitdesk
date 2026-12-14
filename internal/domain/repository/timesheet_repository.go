@@ -129,6 +129,18 @@ type TimesheetRepository interface {
 	// zero - enforcement switched off - is shown everywhere else.
 	HoursByProject(ctx context.Context, userID uint) (map[uint]float64, error)
 
+	// HoursByDay totals the matching entries' hours on each day they were booked
+	// on, keyed by the calendar day - model.CalendarDay of the stored date as it
+	// is read back - and matched as CountByFilter matches, Limit and Offset ignored.
+	//
+	// Keyed by the calendar day rather than by the value in the column, because a
+	// database that has been in use holds both shapes: every stopwatch entry
+	// written before the booking day was corrected carries the zone it was
+	// recorded in. West of UTC that reads back as a moment later on the same day,
+	// and grouped by the raw value it would be a day of its own beside the same day
+	// typed by hand, charging a full target to each.
+	HoursByDay(ctx context.Context, filter TimesheetFilter) (map[time.Time]float64, error)
+
 	// FirstDay is the earliest day somebody booked on, and false when they have
 	// booked nothing yet: where a balance that runs from the beginning begins.
 	FirstDay(ctx context.Context, userID uint) (time.Time, bool, error)
