@@ -384,11 +384,7 @@ func TestTheKeysCanStandOnTheControlsAlways(t *testing.T) {
 
 	const search = `#form-ticket-filter input[name="q"]`
 
-	// From the top: the time recording this was cloned from passed through a
-	// screen shorter than the window on its way, which took the page back up,
-	// and the legend is far enough down My account to leave the search above
-	// the window otherwise.
-	p.run("open the tickets", chromedp.Evaluate(`switchView('tickets'); window.scrollTo(0, 0); true`, nil))
+	p.run("open the tickets", chromedp.Evaluate(`switchView('tickets'); true`, nil))
 	p.waitFor("the search's key", shown("/"))
 
 	onTheSearch := func() bool {

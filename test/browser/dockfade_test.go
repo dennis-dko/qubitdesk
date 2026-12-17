@@ -248,10 +248,8 @@ func TestOnAPhoneATapOnTheDockLeavesItWhereItIs(t *testing.T) {
 	}
 
 	p.run("watch the dock", chromedp.Evaluate(fadesWatched, nil))
-	// The greeting, which holds no tiles for an agent, because it is shorter than
-	// the window: what scrolls the page here is the screen ending above the place
-	// the list was scrolled to. The overview and the knowledge base are long
-	// enough to stay where they were.
+	// A screen a tap opens opens at its top, so the page scrolls itself after
+	// the tap.
 	p.run("tap the greeting in the dock", tapped(`#dock .dock-item[data-view="welcome"]`))
 	p.waitShown("#view-welcome")
 

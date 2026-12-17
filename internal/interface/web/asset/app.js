@@ -24482,8 +24482,16 @@ function switchView(name) {
   // In the top layer, where the screen it belonged to going away would leave it.
   closeRowMenu();
 
+  const arriving = Boolean($(`#view-${name}`)?.hidden);
+
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current', String(tab.dataset.view === name)));
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
+
+  // A screen opens at its top. The screens are one page shown in turn, so the
+  // page kept the place the last one was scrolled to, and a long screen opened
+  // mid-way. Only on arrival: the screen already showing, asked for again,
+  // stays where it is.
+  if (arriving) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 
   // The dock says the same, and More stands for every place in the navigation
   // the dock does not show, so a telephone always marks where it is - the
