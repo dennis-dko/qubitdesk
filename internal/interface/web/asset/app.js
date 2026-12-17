@@ -13743,7 +13743,10 @@ function roleNameOf(roleId) {
  * Fills the queue card from the queues the screen just read.
  *
  * Not over a queue somebody is part way through: refilling the parent list and
- * the access would put a half-chosen form back to what it was.
+ * the access would put a half-chosen form back to what it was. Nor over one
+ * opened for correcting, before anybody has typed: the refill is a new queue's,
+ * so it put the level back to none and every role to no access, and the next
+ * save wrote both.
  */
 function loadQueueCard(queues) {
   cache.queues = queues;
@@ -13760,7 +13763,7 @@ function loadQueueCard(queues) {
   }
 
   const form = $('#form-queue');
-  if (form && !beingEdited(form)) {
+  if (form && !beingEdited(form) && !form.elements.id.value) {
     fillFollowUps(form);
     fillParents(form, null);
     fillLevelChoices(form.elements.serviceLevelId, null, t('sla.none', 'none'));
