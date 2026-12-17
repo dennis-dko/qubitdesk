@@ -20,7 +20,6 @@
   --accent-text: #ffffff;
   --danger: #c0392b;
   --state-new: #157a43;
-  --state-repeat: #8a5a00;
   --violet: #8b46ec;
   --sheen: rgb(255 255 255 / 0.35);
   --float: 0 4px 14px rgb(4 10 24 / 8%);
@@ -117,7 +116,6 @@
     --danger: #e06c5c;
     --danger-ground: #b4473a;
     --state-new: #4cc38a;
-    --state-repeat: #d8a657;
     --violet: #9a6cff;
     --sheen: rgb(255 255 255 / 0.07);
     --float: 0 4px 14px rgb(0 0 0 / 30%);
@@ -144,7 +142,6 @@
   --danger: #e06c5c;
   --danger-ground: #b4473a;
   --state-new: #4cc38a;
-  --state-repeat: #d8a657;
   --violet: #9a6cff;
   --sheen: rgb(255 255 255 / 0.07);
   --float: 0 4px 14px rgb(0 0 0 / 30%);
@@ -169,7 +166,6 @@
   --accent-text: #ffffff;
   --danger: #c0392b;
   --state-new: #157a43;
-  --state-repeat: #8a5a00;
   --violet: #8b46ec;
   --sheen: rgb(255 255 255 / 0.35);
   --float: 0 4px 14px rgb(4 10 24 / 8%);
@@ -1693,20 +1689,18 @@ tbody tr.rejected td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
 
 /* What each row of a checked import would do, in a colour of its own: on the
    row's edge, on the mark in its last cell and in the line over the table that
-   counts them. Green creates, the accent changes, amber repeats an earlier row
-   of the file, grey writes nothing new and cannot be ticked, red cannot be
-   written - asked for by the maintainer on 2026-11-30, who asked whether the
-   rows were marked in colour at all. A mark mixes its colour with the text's,
-   which keeps it readable on a light card and on a dark one. */
+   counts them. Green creates, the accent changes, grey writes nothing new and
+   cannot be ticked, red cannot be written - asked for by the maintainer on
+   2026-11-30, who asked whether the rows were marked in colour at all. A mark
+   mixes its colour with the text's, which keeps it readable on a light card
+   and on a dark one. */
 .state-new { --state: var(--state-new); }
 .state-changes { --state: var(--accent); }
-.state-duplicate { --state: var(--state-repeat); }
-.state-unchanged, .state-exists { --state: var(--muted); }
+.state-unchanged { --state: var(--muted); }
 .state-refused { --state: var(--danger); }
 
 tbody tr[class*="state-"] td:first-child { box-shadow: inset 3px 0 0 var(--state); }
-tbody tr.state-duplicate td { background: color-mix(in srgb, var(--state-repeat) 8%, transparent); }
-tbody tr:is(.state-unchanged, .state-exists) td { color: var(--muted); }
+tbody tr.state-unchanged td { color: var(--muted); }
 
 .import-state {
   background: color-mix(in srgb, var(--state) 14%, transparent);

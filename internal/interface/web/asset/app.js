@@ -21112,32 +21112,25 @@ function rowProblem(row) {
  * What writing a row of an import would do, in the reader's words.
  *
  * The server says it of every row it could write: that it would create
- * something, change something or change nothing - and of a time entry, which
- * has no name to be matched by, that it is recorded already, or that an
- * earlier row of the same file says it too. Each has a colour of its own,
- * which the row's edge and the line over the table carry as well.
+ * something, change something or change nothing. Each has a colour of its
+ * own, which the row's edge and the line over the table carry as well.
  */
 const IMPORT_STATES = {
   new: () => t('import.state.new', 'new'),
   changes: () => t('import.state.changes', 'changes'),
-  duplicate: () => t('import.state.duplicate', 'repeated in the file'),
   unchanged: () => t('import.state.unchanged', 'unchanged'),
-  exists: () => t('import.state.exists', 'already recorded'),
   refused: () => t('import.state.refused', 'cannot be imported'),
 };
 
 /** The kinds of row in the order the line over the table counts them. */
-const IMPORT_KINDS = ['new', 'changes', 'duplicate', 'unchanged', 'exists', 'refused'];
+const IMPORT_KINDS = ['new', 'changes', 'unchanged', 'refused'];
 
 /**
- * What a row of a checked file is: the first of refused, recorded already,
- * changing nothing, repeating an earlier row of the file, changing something
- * and creating something that is true of it.
+ * What a row of a checked file is: refused where it cannot be written, and
+ * otherwise what writing it would do.
  */
 function importKind(row) {
   if (row.problem) return 'refused';
-  if (row.state === 'exists' || row.state === 'unchanged') return row.state;
-  if (row.sameAs) return 'duplicate';
 
   return row.state || 'new';
 }
@@ -21145,15 +21138,12 @@ function importKind(row) {
 /**
  * Whether a row of a kind can be ticked.
  *
- * Not a refused one, which cannot be written, and not one that would write
- * nothing new: an entry recorded already would be recorded twice, and a row
- * that changes nothing has nothing to import. The maintainer asked on
- * 2026-11-30 for both to be shown and not imported. A row repeating an earlier
- * one can be ticked, because two identical entries can be two meetings - it
- * only starts unticked.
+ * Not a refused one, which cannot be written, and not one that changes
+ * nothing, which has nothing to import: the maintainer asked on 2026-11-30
+ * for both to be shown and not imported.
  */
 function importable(kind) {
-  return kind !== 'refused' && kind !== 'exists' && kind !== 'unchanged';
+  return kind !== 'refused' && kind !== 'unchanged';
 }
 
 /** What a row's last cell says: why it is refused, or what writing it would do. */
@@ -21161,7 +21151,6 @@ function importRowSays(row) {
   const kind = importKind(row);
 
   if (kind === 'refused') return rowProblem(row);
-  if (kind === 'duplicate') return fillIn(t('import.repeats', 'repeats row {0} of the file'), [row.sameAs]);
 
   return IMPORT_STATES[kind]();
 }
@@ -21185,25 +21174,23 @@ function importRowClass(kind) {
  * Which rows of a checked file are to be written, and the tick boxes saying so.
  *
  * A row starts ticked if writing it would do something new. One that would
- * change nothing, or record an entry a second time, cannot be ticked at all, so
- * that importing a file again writes nothing twice; one repeating an earlier
- * row of the file starts unticked. A refused row cannot be ticked, but keeps
- * the tick it was given: a time entry refused because a day is full comes back
- * ticked once unticking another row has made room. A row that cannot be ticked
- * shows no box at all rather than a greyed one, at the maintainer's request on
- * 2026-12-01: a box nobody can tick offers nothing, and its row already says
- * why. The import is sent the other side - the rows left out - and the old
- * rule, one refused row refusing the whole file, is what a client that sends
- * none still gets.
+ * change nothing cannot be ticked at all, so that importing a file again
+ * writes nothing twice. A refused row cannot be ticked, but keeps the tick it
+ * was given, for a later check of the same file that finds it writable. A row
+ * that cannot be ticked shows no box at all rather than a greyed one, at the
+ * maintainer's request on 2026-12-01: a box nobody can tick offers nothing,
+ * and its row already says why. The import is sent the other side - the rows
+ * left out - and the old rule, one refused row refusing the whole file, is
+ * what a client that sends none still gets.
  *
  * changed is called whenever a tick changes.
  */
 function importChoice(result, changed) {
   // By what the row would do rather than by whether it can be ticked now: a
-  // refused entry still says it would be new, and keeps that tick for when the
-  // day has room for it.
+  // refused row still says it would be new, and keeps that tick for a later
+  // check that finds it writable.
   const chosen = new Set((result?.rows ?? [])
-    .filter((row) => (row.state === 'new' || row.state === 'changes' || (!row.state && !row.problem)) && !row.sameAs)
+    .filter((row) => row.state === 'new' || row.state === 'changes' || (!row.state && !row.problem))
     .map((row) => row.row));
   const drawn = new Map();
   let all = null;
