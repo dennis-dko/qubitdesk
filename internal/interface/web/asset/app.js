@@ -6230,7 +6230,7 @@ async function loadUsers() {
     // sign-in screen for an account that no longer exists.
     // Not a directory account either: removing it here removes a person, and the
     // next synchronisation creates them again from the entry that is still
-    // there - so the hours are gone and nothing else has changed.
+    // there - so the account is new, and nothing it held comes back.
     if (can('users:delete') && !u.isSystem && !u.isExternal && u.id !== me.user?.id) {
       actions.append(deleteButton({
         label: `${u.name} <${u.email}>`,
@@ -6238,9 +6238,10 @@ async function loadUsers() {
         message: t('msg.userDeleted', 'User deleted'),
         things: THINGS.users,
         after: refreshAll,
-        // Deleting one account asks something extra - whether to keep its
-        // entries or purge them - so the row keeps its own dialog. A batch takes
-        // the plain deletion, the answer that keeps the history.
+        // Deleting one account asks something extra - what to do instead, and
+        // whether its tickets may lose their owner - so the row keeps its own
+        // dialog. A batch takes the plain deletion, which the server refuses for
+        // an account owning tickets.
         ask: () => deleteUser(u),
       }));
     }
@@ -16393,20 +16394,32 @@ const removeAfterConfirm = async (what, path, msg, after) => {
 };
 
 /**
- * Deletes a user, asking first when it would leave tickets without an owner.
+ * Deletes a user, asking first, and asking again when it would leave tickets
+ * without an owner.
  *
- * The server refuses that deletion rather than performing it, and its refusal
- * carries the number of unfinished tickets the account owns. So the question put
- * to the administrator has the real number in it rather than a general warning:
- * "42 tickets" is a different decision from "some tickets may be affected", and
- * only the server knows which it is.
+ * Deleting erases the account for good - its tokens, its passkeys, the queues it
+ * follows, and its name on everything it wrote - so the first question says what
+ * keeps somebody out without that: taking the account out of use, which can be
+ * undone. Every account is asked about, as every other deletion is; one owning no
+ * unfinished ticket went on the first press until 2026-12-17.
  *
- * An account owning no unfinished ticket is deleted straight away. Asking about
- * something with no consequence trains people to click through the dialog that
- * does have one.
+ * The server refuses the deletion of an account owning unfinished tickets rather
+ * than performing it, and its refusal carries how many. So the second question
+ * has the real number in it rather than a general warning: "42 tickets" is a
+ * different decision from "some tickets may be affected", and only the server
+ * knows which it is.
  */
 async function deleteUser(user) {
   const done = t('msg.userDeleted', 'User deleted');
+
+  const asked = await confirmDialog({
+    title: t('confirm.deleteTitle', 'Delete for good?'),
+    text: `${user.name} <${user.email}> ${t('confirm.deleteText', 'will be deleted. This cannot be undone.')} ${
+      t('user.deleteInstead', 'To keep somebody out, take the account out of use under “access” instead. It keeps everything it wrote and every ticket it owns, and can be made active again.')}`,
+    confirmLabel: t('action.delete', 'delete'),
+  });
+
+  if (!asked) return;
 
   try {
     await api(`/users/${user.id}`, { method: 'DELETE' });

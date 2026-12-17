@@ -2324,6 +2324,7 @@
   "update.willRestart": "Der Download wird gegen die Prüfsumme des Releases geprüft. Die Anwendung startet sich danach selbst neu.",
   "user.create": "Benutzer anlegen",
   "user.deleteConfirm": "Trotzdem löschen? Die Tickets des Kontos bleiben erhalten, ohne Besitzer.",
+  "user.deleteInstead": "Um jemanden nur auszusperren, stelle das Konto stattdessen unter „Zugang“ außer Dienst. Es behält alles, was es geschrieben hat, und jedes Ticket, das ihm gehört, und kann wieder aktiv werden.",
   "user.directoryHint": "Wird im LDAP verwaltet. Das Passwort liegt dort, und das Entfernen des Eintrags dort entfernt auch dieses Konto.",
   "user.edit": "Benutzer bearbeiten",
   "user.empty": "Noch keine Benutzer angelegt.",
