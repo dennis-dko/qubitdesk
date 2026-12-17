@@ -1,7 +1,7 @@
 # Build a single self-contained binary: the web UI is embedded via go:embed
 # and the SQLite driver is pure Go, so CGO is not needed and the result runs
 # on a scratch-like base.
-FROM --platform=$BUILDPLATFORM golang:1.27.4 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5 AS build
 
 ARG VERSION=dev
 
@@ -35,7 +35,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH} go build \
     -ldflags "-s -w -X main.version=${VERSION}" \
     -o /out/qubitdesk-web ./cmd
 
-FROM alpine:3.24
+FROM alpine:3.25
 
 # The version again: ARG does not cross a FROM, and the labels below want it.
 ARG VERSION=dev
@@ -94,12 +94,20 @@ VOLUME /data
 # the image, with nothing to say so. The ports come from configs/.env now, and
 # `docker run -e HTTP_PORT=...` still wins over that.
 #
+# BACKUP_DIR is here for the reason DB_NAME is: left to its default, the backups
+# went to /app/backups, inside the container, and an update took them with it.
+# Being a real variable it also beats a BACKUP_DIR in a mounted configs/.env,
+# which the ports above were taken out for - kept anyway, because the backup card
+# names the folder it writes to, so the override is seen where a lost folder is
+# not, and `docker run -e BACKUP_DIR=...` still names another.
+#
 # Set DB_DIALECT to skip the installer, which is what deploy/compose.yaml does.
-ENV DB_NAME=/data/qubitdesk
+ENV DB_NAME=/data/qubitdesk BACKUP_DIR=/data/backups
 
 USER app
 
-# 8000 serves the API and the UI; 2121 serves Prometheus metrics.
+# 8000 serves the API and the UI; 2121 serves Prometheus metrics, Go's profiling
+# endpoints and a /health naming the database - for monitoring, never the internet.
 EXPOSE 8000 2121
 
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \

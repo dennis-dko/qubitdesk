@@ -36,7 +36,7 @@ func TestTheRoleFormNamesTheRoleItHasOpen(t *testing.T) {
 	const named = "Cellar keeper"
 
 	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
-		chromedp.WaitVisible(`#form-role`, chromedp.ByID))
+		p.startCreating("role"))
 	p.settled()
 
 	p.run("name it", chromedp.SendKeys(
@@ -105,7 +105,7 @@ func TestTheRoleFormNamesTheRoleItHasOpen(t *testing.T) {
 
 	// The creating heading, for comparison: the one the markup's own key would
 	// have put back over it.
-	p.run("start a new role", p.click(`#role-reset`))
+	p.run("start a new role", p.click(`#role-reset`), p.startCreating("role"))
 
 	creating := title("while creating, in German")
 

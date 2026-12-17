@@ -32,7 +32,7 @@ func TestEveryOnOffControlIsASwitch(t *testing.T) {
 	views := []string{"users", "roles", "settings", "admin"}
 
 	for _, view := range views {
-		p.run("open "+view, p.click(`.tab[data-view="`+view+`"]`))
+		p.run("open "+view, p.openScreen(view))
 		p.settleWelcome()
 
 		var stray []string
@@ -77,7 +77,7 @@ func TestPressingASwitchChangesTheStateUnderneath(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#form-maintenance", chromedp.ByID))
 

@@ -2,6 +2,7 @@ package rest
 
 import (
 	"context"
+	"sync"
 
 	"gofr.dev/pkg/gofr"
 
@@ -37,6 +38,11 @@ type SettingsHandler struct {
 	// connected to rather than an empty form.
 	running appconfig.Datasource
 
+	// chain is what this binary's migrations say about a database, which a
+	// changed connection is measured against before it is kept; see
+	// WithMigrationChain.
+	chain appconfig.Chain
+
 	// activeTelemetry is the metrics and tracing configuration this process
 	// started with, for the same reason: what is stored takes effect at the next
 	// start, and only this says what is happening now.
@@ -66,9 +72,22 @@ type SettingsHandler struct {
 	// start uses for every telemetry setting nobody has stored.
 	fileTelemetry appconfig.Telemetry
 
+	// fileSchedule is the directory schedule the configuration file gives, which
+	// is what runs while none is saved.
+	fileSchedule string
+
 	// openidCheck reads a sign-in provider's discovery document; see
 	// WithOpenIDCheck. Nil where nothing can, which the test answers as a fault.
 	openidCheck func(ctx context.Context, issuer string) error
+
+	// saving lets one save of a card through at a time, from the card as it stands
+	// to the write, so two saves sent with the version it was read with cannot
+	// both pass the check before either has written. A card's version is the
+	// common.Version of the values the card changes, as its GET answers them -
+	// what the form was filled from. What the GET shows beside them, from the
+	// environment or the running process, is left out because no save changes
+	// it, and a secret the GET never shows is in it only as whether there is one.
+	saving sync.Mutex
 }
 
 // WithFileTelemetry attaches what the configuration file says about telemetry.
@@ -79,6 +98,13 @@ type SettingsHandler struct {
 // restart change anything" about the wrong pair.
 func (h *SettingsHandler) WithFileTelemetry(fromFile appconfig.Telemetry) *SettingsHandler {
 	h.fileTelemetry = fromFile
+
+	return h
+}
+
+// WithFileSchedule attaches the directory schedule the configuration file gives.
+func (h *SettingsHandler) WithFileSchedule(schedule string) *SettingsHandler {
+	h.fileSchedule = schedule
 
 	return h
 }
@@ -149,6 +175,16 @@ func NewSettingsHandler(
 // the next start, with nothing on screen saying so.
 func (h *SettingsHandler) WithRunningConnection(running appconfig.Datasource) *SettingsHandler {
 	h.running = running
+
+	return h
+}
+
+// WithMigrationChain attaches what this binary's migrations say about a
+// database. A connection that answers can still hold something the next start
+// cannot use - a newer version's schema, or another application's tables - and
+// only the chain can tell those from this version's own.
+func (h *SettingsHandler) WithMigrationChain(chain appconfig.Chain) *SettingsHandler {
+	h.chain = chain
 
 	return h
 }

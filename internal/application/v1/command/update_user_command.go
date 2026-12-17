@@ -10,6 +10,10 @@ type UpdateUserCommand struct {
 
 	// Role is the role name to move the user to.
 	Role *string
+
+	// Version is the account's common.AccountVersion as the editor read it, empty
+	// to change it whatever it says now.
+	Version string
 }
 
 // UpdateUserCommandResult command to get update result of existing user

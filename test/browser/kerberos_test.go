@@ -100,7 +100,7 @@ func ticketsReady(t *testing.T) *page {
 func (p *page) signOutToANewTab() {
 	p.t.Helper()
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID),
 		chromedp.Evaluate(`sessionStorage.clear()`, nil))
 }
@@ -231,7 +231,7 @@ func TestATicketSignsThePageInAndSigningOutHoldsItBack(t *testing.T) {
 	}
 
 	p.markTourSeen()
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.reloadSignedOut()

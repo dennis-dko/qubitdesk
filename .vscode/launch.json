@@ -62,7 +62,7 @@
         "DB_DIALECT": "postgres",
         "DB_NAME": "qubitdesk",
         "DB_HOST": "localhost",
-        "DB_PORT": "55432",
+        "DB_PORT": "25432",
         "DB_USER": "qubitdesk",
         "DB_PASSWORD": "qubitdesk-test-password",
         "DB_SSL_MODE": "disable"
@@ -163,7 +163,7 @@
       //
       // For PostgreSQL or MySQL, start the container with
       // `task env:up PROFILE=postgres` and set QUBITDESK_TEST_DSN below to
-      // postgres://qubitdesk:qubitdesk-test-password@localhost:55432/qubitdesk?sslmode=disable
+      // postgres://qubitdesk:qubitdesk-test-password@localhost:25432/qubitdesk?sslmode=disable
       "name": "Test (integration): one case, on SQLite",
       "type": "go",
       "request": "launch",

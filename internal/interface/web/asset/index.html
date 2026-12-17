@@ -26,16 +26,22 @@
   <script src="/theme.js"></script>
 </head>
 <body>
+  <!-- The same backdrop, quieter, behind every page: it shows round the cards
+       and through the bar. Drawn by drawBackdrop like the sign-in screen's. -->
+  <svg class="backdrop calm" id="page-backdrop" preserveAspectRatio="none"
+       aria-hidden="true" focusable="false"></svg>
   <!-- The loading strip, above everything and outside the layout: it must not
        move anything when it appears, or every request would nudge the page. -->
   <div id="progress" class="progress" hidden aria-hidden="true"><span></span></div>
 
   <!-- The navigation's marks, drawn once and used by reference.
 
-       One family: the same 24-unit box, the same stroke weight, the same round
-       ends, so nine tabs read as one row rather than as nine borrowed pictures.
-       They carry the text colour, which is what makes them right in both
-       appearances and white in the tab that is current, without a second rule.
+       One family: the same 24-unit box, each a filled shape with what it shows
+       cut out of it, so ten tabs read as one row rather than as ten borrowed
+       pictures - the maintainer's choice on 2026-12-02 of three looks drawn side
+       by side, over the lines they had been drawn with. They carry the colour of
+       the words beside them, which is what makes them right in both appearances
+       and white in the tab that is current, without a second rule.
 
        Marked hidden from assistive technology: the tab already says what it is,
        and a tab that announces "image, calendar, Calendar" is worse than one
@@ -60,115 +66,199 @@
         </g>
       </symbol>
 
+      <!-- Drawn filled, each a shape with what it shows cut out of it: the
+           perforation of a ticket, the bars of a chart, the rim of a tray. A cut
+           is a hole through a mask rather than white paint, so it shows whatever
+           the mark stands on - glass, the neon of the current tab, the dark look -
+           where white paint would be a white detail on all of them. -->
       <symbol id="icon-users" viewBox="0 0 24 24">
-        <rect x="2.5" y="5" width="19" height="14" rx="2.6"/>
-        <circle cx="8.2" cy="11" r="2.2"/>
-        <path d="M4.8 16.4a3.6 3.6 0 0 1 6.8 0"/>
-        <path d="M14.6 10h4.6M14.6 14h3.2"/>
+        <g fill="currentColor">
+          <circle cx="9" cy="8.6" r="3.6"/><path d="M3 19.6a6 6 0 0 1 12 0z"/>
+          <circle cx="17" cy="9.6" r="2.8"/><path d="M15.4 19.6h5.8a4.6 4.6 0 0 0-6.4-4.3 7.3 7.3 0 0 1 .6 4.3z"/>
+        </g>
       </symbol>
       <symbol id="icon-roles" viewBox="0 0 24 24">
-        <path d="M12 2.8 20 6v6.1c0 4.5-3.2 7.8-8 9.1-4.8-1.3-8-4.6-8-9.1V6z"/>
-        <path d="m8.8 11.9 2.3 2.4 4.3-4.7"/>
+        <mask id="icon-roles-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="m8.7 12 2.4 2.5 4.5-4.8" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <path d="M12 2.8 19.8 5.8v5.8c0 4.8-3.2 8.2-7.8 9.8-4.6-1.6-7.8-5-7.8-9.8V5.8z" fill="currentColor" mask="url(#icon-roles-cut)"/>
       </symbol>
       <symbol id="icon-overview" viewBox="0 0 24 24">
-        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>
+        <mask id="icon-overview-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M8 16.2v-3M12 16.2V8.4M16 16.2v-5.6" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4.8" fill="currentColor" mask="url(#icon-overview-cut)"/>
       </symbol>
       <symbol id="icon-tickets" viewBox="0 0 24 24">
-        <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z"/>
-        <path d="M14 5v14" stroke-dasharray="2 2"/>
+        <mask id="icon-tickets-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M14.6 7.6v1.2M14.6 11.4v1.2M14.6 15.2v1.2" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round"/>
+        </mask>
+        <path d="M2.8 7.8A2.8 2.8 0 0 1 5.6 5h12.8a2.8 2.8 0 0 1 2.8 2.8v1.6a2.6 2.6 0 0 0 0 5.2v1.6a2.8 2.8 0 0 1-2.8 2.8H5.6a2.8 2.8 0 0 1-2.8-2.8v-1.6a2.6 2.6 0 0 0 0-5.2z" fill="currentColor" mask="url(#icon-tickets-cut)"/>
       </symbol>
       <symbol id="icon-customers" viewBox="0 0 24 24">
-        <circle cx="9" cy="8" r="3.2"/>
-        <path d="M3 19.5a6 6 0 0 1 12 0"/>
-        <path d="M15.5 4.8a3.2 3.2 0 0 1 0 6.4M21 19.5a6 6 0 0 0-3.6-5.5"/>
+        <mask id="icon-customers-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <g fill="#000">
+            <circle cx="8.6" cy="9.9" r="2.2"/><path d="M4.8 16.9a3.8 3.8 0 0 1 7.6 0z"/>
+          </g>
+          <path d="M14.6 10h3.6M14.6 13.6h2.4" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round"/>
+        </mask>
+        <rect x="2.4" y="4.6" width="19.2" height="14.8" rx="3.4" fill="currentColor" mask="url(#icon-customers-cut)"/>
       </symbol>
       <symbol id="icon-faq" viewBox="0 0 24 24">
-        <path d="M5 4.5h10.5a2.5 2.5 0 0 1 2.5 2.5v13H7.5A2.5 2.5 0 0 1 5 17.5z"/>
-        <path d="M5 17.5A2.5 2.5 0 0 1 7.5 15H18"/>
-        <path d="M9 8.5h5M9 11.5h3.5"/>
+        <mask id="icon-faq-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <g fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7.8 17.6h12.6"/>
+            <path d="M10.1 8.3a2.2 2.2 0 1 1 3 2.1c-.7.3-1.1.8-1.1 1.5"/>
+          </g>
+          <circle cx="12" cy="14.8" r="1.05" fill="#000"/>
+        </mask>
+        <rect x="4.4" y="2.8" width="15.2" height="18.4" rx="3.4" fill="currentColor" mask="url(#icon-faq-cut)"/>
       </symbol>
       <symbol id="icon-assets" viewBox="0 0 24 24">
-        <path d="M4 7.5 12 3.5l8 4-8 4z"/>
-        <path d="M4 12l8 4 8-4"/>
-        <path d="M4 16.5l8 4 8-4"/>
+        <path d="M12 2.8 20.6 7.4 12 12 3.4 7.4z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+        <path d="M3.8 12.2 12 16.6l8.2-4.4M3.8 16.6 12 21l8.2-4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
       </symbol>
       <symbol id="icon-communication" viewBox="0 0 24 24">
-        <path d="M4 5.5h16v10H9l-5 4z"/>
-        <path d="M8 9.5h8M8 12.5h5"/>
+        <mask id="icon-communication-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M7.8 9h8.4M7.8 12.4h5.2" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round"/>
+        </mask>
+        <path d="M6.8 3.8h10.4a3.4 3.4 0 0 1 3.4 3.4v6.8a3.4 3.4 0 0 1-3.4 3.4H10l-4.6 3.8v-4.1A3.4 3.4 0 0 1 3.4 14V7.2a3.4 3.4 0 0 1 3.4-3.4z" fill="currentColor" mask="url(#icon-communication-cut)"/>
       </symbol>
       <symbol id="icon-changes" viewBox="0 0 24 24">
-        <path d="M4 8h14"/>
-        <path d="m15 5 3 3-3 3"/>
-        <path d="M20 16H6"/>
-        <path d="m9 13-3 3 3 3"/>
+        <g fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
+          <path d="M14.8 3.6 20.6 8l-5.8 4.4z"/>
+          <path d="M9.2 11.6 3.4 16l5.8 4.4z"/>
+        </g>
+        <path d="M4.2 8h11M19.8 16h-11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
       </symbol>
       <symbol id="icon-ticketsetup" viewBox="0 0 24 24">
-        <path d="M4 7h9M17 7h3M4 17h3M11 17h9"/>
-        <circle cx="15" cy="7" r="2"/>
-        <circle cx="9" cy="17" r="2"/>
+        <mask id="icon-ticketsetup-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M3.2 13.4h4.2l1.6 2.8h6l1.6-2.8h4.2" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4.4" fill="currentColor" mask="url(#icon-ticketsetup-cut)"/>
       </symbol>
       <symbol id="icon-automation" viewBox="0 0 24 24">
-        <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/>
-        <path d="M19.5 4.5v3.6h-3.6"/>
-        <path d="m10 8.8 5 3.2-5 3.2z"/>
+        <path d="M13.6 2.6 5 13.4h6l-1.4 8 8.8-11h-6.2z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
       </symbol>
       <symbol id="icon-account" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="9"/>
-        <circle cx="12" cy="9.8" r="3.2"/>
-        <path d="M5.9 19.1a7 7 0 0 1 12.2 0"/>
+        <mask id="icon-account-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <g fill="#000">
+            <circle cx="12" cy="10" r="3.4"/><path d="M6.4 18.6a7.4 7.4 0 0 1 11.2 0 9 9 0 0 1-11.2 0z"/>
+          </g>
+        </mask>
+        <circle cx="12" cy="12" r="9.4" fill="currentColor" mask="url(#icon-account-cut)"/>
       </symbol>
       <symbol id="icon-admin" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="4"/>
-        <path d="M12 5.6V2.8M12 21.2v-2.8M18.4 12H21.2M2.8 12h2.8"/>
-        <path d="m16.5 7.5 2-2M5.5 18.5l2-2M16.5 16.5l2 2M5.5 5.5l2 2"/>
+        <mask id="icon-admin-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <g fill="#000">
+            <circle cx="14" cy="7" r="1.1"/><circle cx="9" cy="12" r="1.1"/><circle cx="16" cy="17" r="1.1"/>
+          </g>
+        </mask>
+        <g mask="url(#icon-admin-cut)">
+          <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          <g fill="currentColor">
+            <circle cx="14" cy="7" r="2.8"/><circle cx="9" cy="12" r="2.8"/><circle cx="16" cy="17" r="2.8"/>
+          </g>
+        </g>
       </symbol>
-      <!-- The marks a notice opens with: done, and something that went wrong - a
-           shape as well as a colour, so the two are told apart without either. -->
+      <!-- What a telephone's dock adds to the navigation's own marks: the
+           greeting, and the way to every other place. -->
+      <symbol id="icon-home" viewBox="0 0 24 24">
+        <mask id="icon-home-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M10 20.4v-4a2 2 0 0 1 4 0v4" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </mask>
+        <path d="M3.6 10.2 12 3.4l8.4 6.8v8.7a2.2 2.2 0 0 1-2.2 2.2H5.8a2.2 2.2 0 0 1-2.2-2.2z" fill="currentColor" mask="url(#icon-home-cut)"/>
+      </symbol>
+      <symbol id="icon-more" viewBox="0 0 24 24">
+        <g fill="currentColor">
+          <rect x="4" y="4" width="6.8" height="6.8" rx="2.2"/><rect x="13.2" y="4" width="6.8" height="6.8" rx="2.2"/>
+          <rect x="4" y="13.2" width="6.8" height="6.8" rx="2.2"/><rect x="13.2" y="13.2" width="6.8" height="6.8" rx="2.2"/>
+        </g>
+      </symbol>
+      <!-- The eye a tile on the greeting is put away with, and the closed one
+           that brings it back: lines, as the pair of a switch, not places to
+           go. -->
+      <symbol id="icon-eye" viewBox="0 0 24 24">
+        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>
+      </symbol>
+      <symbol id="icon-eye-off" viewBox="0 0 24 24">
+        <path d="M3 12.5c2.2 2.6 5.2 4.2 9 4.2s6.8-1.6 9-4.2M5.8 15.3l-1.6 2.2M10 16.6l-.5 2.6M14 16.6l.5 2.6M18.2 15.3l1.6 2.2"/>
+      </symbol>
+      <!-- The marks a notice opens with: done, something that went wrong, and
+           something worth knowing - a shape as well as a colour, so they are told
+           apart without either: the information's dot stands above its line, the
+           error's below. -->
       <symbol id="icon-toast-ok" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.8 2.8L16.5 9.5"/>
       </symbol>
       <symbol id="icon-toast-error" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>
       </symbol>
+      <symbol id="icon-toast-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>
+      </symbol>
       <symbol id="icon-close" viewBox="0 0 24 24">
         <path d="M7 7l10 10M17 7L7 17"/>
+      </symbol>
+      <!-- A row's ⋯, and the marks of the actions its menu holds: filled, in the
+           colour of the word beside them, with what they show cut out. -->
+      <symbol id="icon-row-more" viewBox="0 0 24 24">
+        <g fill="currentColor"><circle cx="5.5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="18.5" cy="12" r="2.1"/></g>
+      </symbol>
+      <symbol id="icon-action-edit" viewBox="0 0 24 24">
+        <path fill="currentColor" d="M4 16.9 14.6 6.3l3.1 3.1L7.1 20H4zM15.9 5l1.5-1.5a1.6 1.6 0 0 1 2.2 0l.9.9a1.6 1.6 0 0 1 0 2.2L19 8.1z"/>
+      </symbol>
+      <symbol id="icon-action-view" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd" d="M12 5.5c4.6 0 8.3 3 9.8 6.5-1.5 3.5-5.2 6.5-9.8 6.5S3.7 15.5 2.2 12C3.7 8.5 7.4 5.5 12 5.5zm0 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/>
+        <circle fill="currentColor" cx="12" cy="12" r="1.6"/>
+      </symbol>
+      <symbol id="icon-action-key" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd" d="M8 7.5a4.5 4.5 0 0 1 4.2 2.9H21v3.2h-1.8v2.3h-2.6v-2.3H15v2.3h-2.6v-2.3h-.2A4.5 4.5 0 1 1 8 7.5zm0 2.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z"/>
+      </symbol>
+      <symbol id="icon-action-factor" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd" d="M12 2.5 4.5 5.6v5.5c0 4.7 3.2 9 7.5 10.4 4.3-1.4 7.5-5.7 7.5-10.4V5.6zM8.2 11h7.6v2.2H8.2z"/>
+      </symbol>
+      <symbol id="icon-action-access" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd" d="M7 10.2V8.3a5 5 0 0 1 10 0v1.9h.6c.9 0 1.6.7 1.6 1.6v7.6c0 .9-.7 1.6-1.6 1.6H6.4c-.9 0-1.6-.7-1.6-1.6v-7.6c0-.9.7-1.6 1.6-1.6zm2.3 0h5.4V8.3a2.7 2.7 0 0 0-5.4 0zM12 13.4a1.6 1.6 0 0 0-.9 2.9v1.6h1.8v-1.6a1.6 1.6 0 0 0-.9-2.9z"/>
+      </symbol>
+      <symbol id="icon-action-portal-give" viewBox="0 0 24 24">
+        <g fill="currentColor">
+          <circle cx="9.5" cy="8" r="3.6"/><path d="M2.8 19.8c0-3.7 3-6.2 6.7-6.2s6.7 2.5 6.7 6.2v.6H2.8z"/>
+          <path d="M18.3 7.2h1.8v2.6h2.6v1.8h-2.6v2.6h-1.8v-2.6h-2.6V9.8h2.6z"/>
+        </g>
+      </symbol>
+      <symbol id="icon-action-portal-take" viewBox="0 0 24 24">
+        <g fill="currentColor">
+          <circle cx="9.5" cy="8" r="3.6"/><path d="M2.8 19.8c0-3.7 3-6.2 6.7-6.2s6.7 2.5 6.7 6.2v.6H2.8z"/>
+          <path d="M15.7 9.8h7v1.8h-7z"/>
+        </g>
+      </symbol>
+      <symbol id="icon-action-download" viewBox="0 0 24 24">
+        <path fill="currentColor" d="M10.8 3.5h2.4v8.6l3.1-3.1 1.7 1.7-6 6-6-6 1.7-1.7 3.1 3.1zM4.5 18.2h15v2.4h-15z"/>
+      </symbol>
+      <symbol id="icon-action-delete" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd" d="M9.2 3.2h5.6l.9 1.3h4v2.3H4.3V4.5h4zM5.6 8.2h12.8l-.9 11.3c-.1.9-.8 1.6-1.7 1.6H8.2c-.9 0-1.6-.7-1.7-1.6zm3.8 2.3v8h1.6v-8zm3.6 0v8h1.6v-8z"/>
       </symbol>
     </defs>
   </svg>
 
   <header class="topbar">
-    <!-- Two rows, and the navigation has the second one to itself.
-
-         With nine points it cannot share a line: the row of them alone is wider
-         than a laptop, so beside an identity on the left and four controls on
-         the right it wrapped - and a wrapped row is not centred, it is a block
-         growing from the left. Its own line costs about forty pixels of a bar
-         that stays at the top of every screen, and buys a navigation that is in
-         the same place whoever is signed in, however long their name is, and
-         whether or not a logo sits beside the title. -->
-    <!-- Three columns: the installation's own logo at the left end, what this
-         application is called in the middle, and the account with its controls
-         at the right.
-
-         The two were the other way round. This puts the picture where a reader's
-         eye starts and the name over the navigation below it, on one line down
-         the middle of the bar.
-
-         The left column is empty on an installation that has uploaded no logo,
-         which costs nothing: an empty column of automatic width takes no room,
-         and the name simply sits in the middle of the bar on its own. -->
+    <!-- The mark and the title, the places to go, and the account, in the order
+         a reader and a keyboard meet them: on one line where they fit and with
+         the places to go on a line of their own where they do not, which
+         fitTheBar decides and the stylesheet describes at .topbar. -->
     <div class="topbar-row">
       <span class="topbar-side">
-        <!-- The way to what the bar folds away on a screen too narrow to hold
-             it: the navigation, and the appearance, language and sign-out
-             beside it. Hidden above the breakpoint, where all of it is simply
-             there. -->
-        <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false"
-                aria-controls="tabs topbar-controls" data-i18n-aria="nav.menu" aria-label="Menu">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M4 7h16M4 12h16M4 17h16"/>
-          </svg>
-        </button>
         <!-- What stands where a logo would, until one is uploaded.
         
              It was this application's own mark, and only one of it and the one
@@ -179,7 +269,7 @@
         
              So the two columns say their own things now, both at once: the
              middle one is the application, always, and this one is the
-             installation. With no logo uploaded it is a chip carrying the G of
+             installation. With no logo uploaded it is a chip carrying the Q of
              QubitDesk, the name every installation has; the title only adds
              to that name, so its first letter would name the addition. Filled by
              showBrandMark.
@@ -204,52 +294,81 @@
                     focusable="false"><use href="#icon-mark"/></svg><span id="app-title-text">QubitDesk</span></button></h1>
       </span>
 
+      <!-- The places to go, on the bar's own line beside the title where they
+           fit there and on a line of their own under it where they do not: see
+           fitTheBar. Here, between the title and the account, so that the order
+           on screen is the order for the keyboard too. -->
+      <nav id="tabs">
+        <button class="tab" data-view="portal" data-perm="portal:use" data-i18n="nav.portal">My tickets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
+        <button class="tab" data-view="overview" data-perm="tickets:read,reports:read" data-i18n="nav.overview">Overview<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-overview"/></svg></button>
+        <button class="tab" data-view="tickets" data-perm="tickets:read" data-i18n="nav.tickets">Tickets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
+        <button class="tab" data-view="customers" data-perm="customers:read" data-i18n="nav.customers">Customers<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-customers"/></svg></button>
+        <button class="tab" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">Knowledge base<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
+        <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
+        <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
+        <button class="tab" data-view="ticketsetup" data-perm="queues:write" data-i18n="nav.ticketSetup">Ticket setup<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-ticketsetup"/></svg></button>
+        <button class="tab" data-view="assets" data-perm="assets:read,catalog:write" data-i18n="nav.assets">Assets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-assets"/></svg></button>
+        <button class="tab" data-view="communication" data-perm="communication:write" data-i18n="nav.communication">Communication<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-communication"/></svg></button>
+        <button class="tab" data-view="changes" data-perm="changes:read" data-i18n="nav.changes">Changes<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-changes"/></svg></button>
+        <button class="tab" data-view="automation" data-perm="automation:write" data-i18n="nav.automation">Automation<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-automation"/></svg></button>
+        <!-- The account's controls at the foot of More's sheet on a telephone,
+             moved here from under its round mark by placeTheAccount and back on
+             a wide screen; empty there, and then not drawn. -->
+        <div id="sheet-account" class="sheet-account"></div>
+      </nav>
+
       <span class="topbar-side topbar-side-end">
-        <div class="who" id="who"></div>
-        <!-- The appearance, the language and the way out, which fold away with
-             the navigation on a screen too narrow to hold them.
-
-             Three controls beside a name, and the longest of them reads
-             "Automatic (by time of day)": wider than a telephone on their own,
-             so they wrapped into further lines of a bar that is at the top of
-             every screen and stays there. Measured on a 390px screen before
-             this: 229px of a 760px window, on a screen whose navigation had
-             already been folded away for the same reason. They go behind the
-             same burger, which is what the burger is for.
-
-             A group rather than three siblings, for two reasons: one rule folds
-             all three, and the burger can name what it opens. Spaced like the
-             bar around it, so a wide screen looks exactly as it did.
-
-             The account's name stays outside it. That is the one thing on this
-             bar that answers a question without being pressed. -->
-        <div id="topbar-controls" class="topbar-controls">
-          <select id="theme-picker" class="lang" data-i18n-aria="app.theme" aria-label="Appearance">
-            <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
-            <option value="light" data-i18n="theme.light">Light</option>
-            <option value="dark" data-i18n="theme.dark">Dark</option>
-          </select>
-          <select id="language-picker" class="lang" data-i18n-aria="app.language" aria-label="Language"></select>
-          <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
+        <!-- The account: its name, and behind the name its own places and the
+             way out, which open under it when it is pressed, on a wide screen.
+             On a telephone the round stands in More's place in the dock instead
+             and these open in More's sheet - variant A, the maintainer's choice
+             on 2026-12-03; see placeTheAccount. Controls beside a name made the
+             bar too wide to hold the navigation on the same line; the name
+             answers a question without being pressed, so it is what stays in
+             view - as its initials on a telephone, see .who there. The
+             appearance and the language were behind it too until 2026-12-04,
+             when the maintainer moved them to My account's profile. -->
+        <div class="account" id="account">
+          <button type="button" class="who" id="who" aria-expanded="false"
+                  aria-controls="topbar-controls"></button>
+          <div id="topbar-controls" class="topbar-controls">
+            <!-- Whose account it is, the bar showing only its round mark.
+                 Filled by loadMe, and empty while sign-in is switched off. -->
+            <p id="account-head" class="account-head"></p>
+            <!-- The account's own places rather than the bar's: My account, and
+                 Settings where the role may open them - the maintainer's choice
+                 on 2026-12-03, to keep the bar to the places work is done in.
+                 Still tabs, so the screen on show is marked and a right still
+                 hides what it gates, wherever they stand. -->
+            <nav id="account-places" class="account-places" data-i18n-aria="nav.accountPlaces" aria-label="Your account">
+              <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
+              <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+            </nav>
+            <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
+          </div>
         </div>
       </span>
     </div>
 
-    <nav id="tabs">
-      <button class="tab" data-view="portal" data-perm="portal:use" data-i18n="nav.portal">My tickets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
-      <button class="tab" data-view="overview" data-perm="tickets:read,reports:read" data-i18n="nav.overview">Overview<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-overview"/></svg></button>
-      <button class="tab" data-view="tickets" data-perm="tickets:read" data-i18n="nav.tickets">Tickets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
-      <button class="tab" data-view="customers" data-perm="customers:read" data-i18n="nav.customers">Customers<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-customers"/></svg></button>
-      <button class="tab" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">Knowledge base<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
-      <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
-      <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
-      <button class="tab" data-view="ticketsetup" data-perm="queues:write" data-i18n="nav.ticketSetup">Ticket setup<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-ticketsetup"/></svg></button>
-      <button class="tab" data-view="assets" data-perm="assets:read,catalog:write" data-i18n="nav.assets">Assets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-assets"/></svg></button>
-      <button class="tab" data-view="communication" data-perm="communication:write" data-i18n="nav.communication">Communication<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-communication"/></svg></button>
-      <button class="tab" data-view="changes" data-perm="changes:read" data-i18n="nav.changes">Changes<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-changes"/></svg></button>
-      <button class="tab" data-view="automation" data-perm="automation:write" data-i18n="nav.automation">Automation<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-automation"/></svg></button>
-      <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
-      <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+    <!-- The places to go on a screen too narrow to hold them on the bar: a dock
+         at the foot of the screen, where a thumb reaches, the way a telephone's
+         own applications keep theirs. The greeting, the places a day's work is
+         done in - the tickets, or the portal's for a customer, the overview and
+         the knowledge base - and More for every other place, which opens the
+         navigation above, so there is one list of places and one rule for who
+         sees which. More carries the account's round and its sheet the
+         account's controls too. Chosen by the maintainer on 2026-12-01 from four
+         drawn ways to do it, in place of the burger. Hidden above the
+         breakpoint, where the navigation is on the bar; in the bar's markup so
+         that it stands in the bar's layer, above the page and under every
+         window. -->
+    <nav id="dock" class="dock" data-i18n-aria="dock.label" aria-label="Main places">
+      <button type="button" class="dock-item" data-view="welcome" data-i18n="dock.start">Start<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg></button>
+      <button type="button" class="dock-item" data-view="portal" data-perm="portal:use" data-i18n="nav.portal">My tickets<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
+      <button type="button" class="dock-item" data-view="tickets" data-perm="tickets:read" data-i18n="nav.tickets">Tickets<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
+      <button type="button" class="dock-item" data-view="overview" data-perm="tickets:read,reports:read" data-i18n="nav.overview">Overview<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-overview"/></svg></button>
+      <button type="button" class="dock-item" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">Knowledge base<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
+      <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg><span id="dock-account" class="dock-account" aria-hidden="true"></span></button>
     </nav>
   </header>
 
@@ -451,12 +570,24 @@
     </div>
   </div>
 
+  <!-- The keys on the controls, while Ctrl is held or always: drawn over
+       everything by the script, never in the way of a press, and kept from
+       assistive technology, which hears each key from aria-keyshortcuts. -->
+  <div id="key-caps" class="key-caps" aria-hidden="true"></div>
+
   <!-- Covers the application until a session is confirmed, so it never flashes
        into view before we know whether anyone is signed in.
        It starts in "checking": the cover is up but the form is not shown, so a
        returning user with a valid session sees a quiet screen for a moment
        rather than a sign-in form that is snatched away again. -->
   <div id="login-screen" class="login-screen checking">
+    <!-- The backdrop behind the card: a clock and a pulse, drawn by drawBackdrop
+         for the window's own shape, so that a telephone shows both whole. Chosen
+         by the maintainer on 2026-11-27, for every screen somebody signs in,
+         sets up or connects on: the installer and the Android app's connect
+         screen draw the same, and test/backdrop_test.go holds them together. -->
+    <svg class="backdrop" id="login-backdrop" preserveAspectRatio="none"
+         aria-hidden="true" focusable="false"></svg>
     <!-- The notice again, inside the sign-in screen.
          The banner at the top of the page cannot be seen from here: this screen
          is position:fixed over the whole viewport with an opaque background, so
@@ -466,7 +597,7 @@
     <!-- Who may still sign in, beside the installation's own notice. Without it
          somebody refused reads "back at 14:00" and tries their password again,
          because nothing on the screen says the refusal is not about them. -->
-    <p id="login-maintenance-who" class="muted" hidden data-i18n="maint.signInWho">Only administrators can sign in while this lasts.</p>
+    <p id="login-maintenance-who" class="callout" hidden data-i18n="maint.signInWho">Only administrators can sign in while this lasts.</p>
     <!-- That the installation cannot be reached, where that is why nobody is
          signed in: the installed application opens from what sw.js kept, and
          without this the form would read as a session that ended. -->
@@ -585,6 +716,81 @@
           <button type="button" class="secondary" id="welcome-tour" data-i18n="welcome.tour">Show me around</button>
         </div>
       </div>
+
+      <!-- The tiles under the greeting, each a card of its own and each where its
+           owner put it: dragged by its handle, or moved with the arrow keys on the
+           handle, and kept on the account, so the phone shows the order chosen at
+           the desk. The handles are the script's, one per tile. A tile is shown
+           to whoever may read what it holds, with a sentence where it holds
+           nothing yet; the greeting above stays where it is.
+
+           The order here is the order the screen ships with. A tile added in a
+           later release joins an arrangement after the tiles it names, and a
+           name the screen no longer has is passed over.
+
+           The handles, the crosses and what is said about them are there only
+           while the dashboard is being customized: the screen is opened to read
+           figures, and arranging them is the exception. The link that starts it
+           stands where the pointer or the keyboard is, and always on a touch
+           screen, which has no pointer resting anywhere. -->
+      <div class="dashboard-area" id="dashboard-area">
+        <div class="dashboard-bar">
+          <button type="button" class="link" id="dashboard-edit" hidden
+                  data-i18n="dashboard.edit">Customize dashboard</button>
+        </div>
+        <div class="dashboard" id="dashboard">
+          <!-- How the installation stands, for whoever may run it: the version it
+               runs, its newest backup and the latest changes in the words of the
+               log, each leading to the card that keeps it. -->
+          <section class="card tile glance-tile" id="glance-version" data-tile="version" hidden
+                   aria-labelledby="glance-version-title">
+            <div class="welcome-recent-head">
+              <h3 id="glance-version-title" data-i18n="update.title">Version</h3>
+            </div>
+            <span class="glance-value" id="glance-version-value"></span>
+            <span class="glance-note" id="glance-version-note"></span>
+            <button type="button" class="link" id="glance-version-open"
+                    data-i18n="admin.tab.operation">Operation</button>
+          </section>
+
+          <section class="card tile glance-tile" id="glance-backup" data-tile="backup" hidden
+                   aria-labelledby="glance-backup-title">
+            <div class="welcome-recent-head">
+              <h3 id="glance-backup-title" data-i18n="welcome.operation.backup">Newest backup</h3>
+            </div>
+            <span class="glance-value" id="glance-backup-value"></span>
+            <span class="glance-note" id="glance-backup-note"></span>
+            <button type="button" class="link" id="glance-backup-open"
+                    data-i18n="backup.title">Backups</button>
+          </section>
+
+          <section class="card tile glance-tile" id="glance-changes" data-tile="changes" hidden
+                   aria-labelledby="glance-changes-title">
+            <div class="welcome-recent-head">
+              <h3 id="glance-changes-title" data-i18n="welcome.operation.changes">Latest changes</h3>
+            </div>
+            <ul class="glance-list" id="glance-changes-list"></ul>
+            <p class="glance-note" id="glance-changes-empty" hidden
+               data-i18n="changes.empty">Nothing has been changed yet.</p>
+            <button type="button" class="link" id="glance-changes-open"
+                    data-i18n="admin.tab.logs">Logs</button>
+          </section>
+        </div>
+
+        <!-- While the dashboard is being customized: how the tiles are moved and
+             put away, said once under them, and the way back to the arrangement
+             the screen ships with, offered only once there is another. A tile
+             put away keeps its place meanwhile, under a pale ground with the
+             closed eye that brings it back. -->
+        <div class="dashboard-foot" id="dashboard-foot" hidden>
+          <p class="callout" data-i18n="dashboard.hint">Move a tile by dragging it – with a finger, by its handle – or with the arrow keys on its handle. Put away one you do not need with its eye; it keeps its place here, and a press on the closed eye brings it back.</p>
+          <button type="button" class="link" id="dashboard-reset" hidden
+                  data-i18n="dashboard.reset">Back to the original arrangement</button>
+        </div>
+        <!-- What a move or a put-away did, for a screen reader: whoever can see the
+             tiles sees the tile go, and a sentence saying so beside it is noise. -->
+        <p class="visually-hidden" id="dashboard-said" role="status"></p>
+      </div>
     </section>
 
     <!-- The customer portal: the tickets of the contact the account signs in
@@ -632,10 +838,8 @@
           <div class="grid">
             <label class="wide" data-i18n="field.body">Text<textarea name="body" rows="5" required></textarea></label>
             <div class="wide row">
-              <label class="file-pick">
-                <span data-i18n="ticket.chooseFiles">Attach files…</span>
-                <input type="file" name="files" multiple>
-              </label>
+              <button type="button" class="secondary" data-file="portal-answer-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
+              <input type="file" id="portal-answer-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
             </div>
           </div>
           <div class="row">
@@ -674,10 +878,8 @@
             <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="255" required></label>
             <label class="wide" data-i18n="portal.describe">What happened<textarea name="body" rows="6" required></textarea></label>
             <div class="wide row">
-              <label class="file-pick">
-                <span data-i18n="ticket.chooseFiles">Attach files…</span>
-                <input type="file" name="files" multiple>
-              </label>
+              <button type="button" class="secondary" data-file="portal-ticket-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
+              <input type="file" id="portal-ticket-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
             </div>
           </div>
           <div class="row">
@@ -747,7 +949,7 @@
           <span><span class="chart-key chart-key-closed"></span><span data-i18n="overview.closed">Finished</span></span>
         </div>
         <div class="overview-chart" id="overview-chart"></div>
-        <details class="overview-table">
+        <details class="overview-table" open>
           <summary data-i18n="overview.asTable">As a table</summary>
           <div class="table-wrap">
             <table id="table-overview-days">
@@ -800,7 +1002,7 @@
           <span><span class="chart-key chart-key-closed"></span><span data-i18n="overview.closed">Finished</span></span>
         </div>
         <div class="overview-chart" id="report-chart"></div>
-        <details class="overview-table">
+        <details class="overview-table" open>
           <summary data-i18n="overview.asTable">As a table</summary>
           <div class="table-wrap">
             <table id="table-report-days">
@@ -848,11 +1050,14 @@
             <label data-i18n="field.queue">Queue<select name="queue"></select></label>
             <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.searchHint" placeholder="title or number"></label>
           </div>
-          <label class="switch"><input type="checkbox" name="unfinished" checked><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.unfinished">Only what is still to do</span></label>
-          <label class="switch"><input type="checkbox" name="mine"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.mine">Only my tickets</span></label>
-          <!-- The search: everything else a ticket can be found by, kept folded
-               away until somebody needs more than the queue and the words. -->
-          <details class="ticket-search" id="ticket-search">
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="unfinished" checked><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.unfinished">Only what is still to do</span></label>
+            <label class="switch"><input type="checkbox" name="mine"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.mine">Only my tickets</span></label>
+          </div>
+          <!-- The search: everything else a ticket can be found by, out from the
+               start as every fold is, and folded away by whoever needs no more
+               than the queue and the words. -->
+          <details class="ticket-search" id="ticket-search" open>
             <summary data-i18n="ticket.searchMore">More criteria</summary>
             <div class="grid">
               <label data-i18n="field.state">State<select name="state"></select></label>
@@ -881,8 +1086,10 @@
                 <option value="priority" data-i18n="ticket.sortUrgent">most urgent first</option>
               </select></label>
             </div>
-            <label class="switch"><input type="checkbox" name="watched"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.watchedOnly">Only tickets I watch</span></label>
-            <label class="switch"><input type="checkbox" name="overdue"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.overdueOnly">Only overdue tickets</span></label>
+            <div class="grid">
+              <label class="switch"><input type="checkbox" name="watched"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.watchedOnly">Only tickets I watch</span></label>
+              <label class="switch"><input type="checkbox" name="overdue"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.overdueOnly">Only overdue tickets</span></label>
+            </div>
             <div class="row">
               <button type="button" class="link" id="ticket-search-clear" data-i18n="ticket.searchClear">clear the criteria</button>
             </div>
@@ -902,7 +1109,7 @@
           </div>
         </form>
         <div class="table-wrap">
-          <table id="table-tickets">
+          <table id="table-tickets" data-pager="off">
             <thead>
               <tr>
                 <th data-i18n="ticket.number">Number</th>
@@ -966,19 +1173,19 @@
             <label class="wide" data-i18n="field.subject">Subject<input type="text" name="subject" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label class="wide" data-i18n="field.body">Text<textarea name="body" rows="5" required></textarea></label>
             <div class="wide row">
-              <label class="file-pick">
-                <span data-i18n="ticket.chooseFiles">Attach files…</span>
-                <input type="file" name="files" multiple>
-              </label>
+              <button type="button" class="secondary" data-file="article-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
+              <input type="file" id="article-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
               <span class="muted" id="article-files"></span>
             </div>
           </div>
-          <label class="switch"><input type="checkbox" name="customerVisible"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">The customer sees it</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="customerVisible"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">The customer sees it</span></label>
+          </div>
           <div class="row">
             <button type="submit" data-i18n="ticket.writeSubmit">Write</button>
           </div>
         </form>
-        <details class="ticket-history" id="ticket-history">
+        <details class="ticket-history" id="ticket-history" open>
           <summary data-i18n="ticket.history">What happened</summary>
           <ol id="ticket-history-list"></ol>
         </details>
@@ -1033,7 +1240,9 @@
           <label class="ticket-new-only" data-i18n="field.minutes">Minutes<input type="number" name="minutes" min="0" max="1440" value="0"></label>
           <label class="wide ticket-new-only" data-i18n="field.body">Text<textarea name="body" rows="5" required></textarea></label>
         </div>
-        <label class="switch ticket-new-only"><input type="checkbox" name="customerVisible"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">The customer sees it</span></label>
+        <div class="grid">
+          <label class="switch ticket-new-only"><input type="checkbox" name="customerVisible"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">The customer sees it</span></label>
+        </div>
         <div class="row">
           <button type="submit" id="ticket-submit" data-i18n="ticket.open">Open the ticket</button>
           <button type="button" class="link" id="ticket-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1074,7 +1283,9 @@
             <label class="wide" data-i18n="field.address">Address<input type="text" name="address" maxlength="1000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label class="wide" data-i18n="field.note">Note<input type="text" name="note" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="customer.offered">Offered for tickets</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="customer.offered">Offered for tickets</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="organisation-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="organisation-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1119,8 +1330,10 @@
             <label data-i18n="field.organisationId">Organisation<select name="organisationId"></select></label>
             <label class="wide" data-i18n="field.note">Note<input type="text" name="note" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="customer.offered">Offered for tickets</span></label>
-          <label class="switch"><input type="checkbox" name="seesOrganisation"><span class="switch-track"></span><span class="switch-label" data-i18n="customer.seesOrganisation">Sees the organisation's tickets in the portal as well</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="customer.offered">Offered for tickets</span></label>
+            <label class="switch"><input type="checkbox" name="seesOrganisation"><span class="switch-track"></span><span class="switch-label" data-i18n="customer.seesOrganisation">Sees the organisation's tickets in the portal as well</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="contact-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="contact-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1183,7 +1396,9 @@
           <label data-i18n="field.keywords">Keywords<input type="text" name="keywords" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           <label class="wide" data-i18n="field.body">Text<textarea name="body" rows="8" maxlength="100000" required></textarea></label>
         </div>
-        <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="faq.offered">Still true</span></label>
+        <div class="grid">
+          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="faq.offered">Still true</span></label>
+        </div>
         <div class="row">
           <button type="submit" id="faq-article-submit" data-i18n="action.create">Create</button>
           <button type="button" class="link" id="faq-article-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1214,7 +1429,9 @@
             <label data-i18n="field.parentId">Under<select name="parentId"></select></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="faq.categoryOffered">Offered for new articles</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="faq.categoryOffered">Offered for new articles</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="faq-category-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="faq-category-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1233,14 +1450,15 @@
            disagreeing. A password is not set for somebody else from an
            administration screen at all. So both are put away while an existing
            account is open, and come back with the form. -->
-      <form method="post" id="form-user" class="card form" data-perm="users:write">
+      <form method="post" id="form-user" class="card form popup-form" data-perm="users:write">
         <h2 id="user-form-title" data-i18n="user.create">Add user</h2>
         <input type="hidden" name="id">
+        <input type="hidden" name="version">
         <div class="grid">
           <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
           <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" required></label>
           <label id="user-role-field" data-i18n="field.role">Role<select name="role" required></select></label>
-          <label id="user-password-field" data-i18n="field.password">Password<input type="password" name="password" minlength="8"
+          <label id="user-password-field" data-i18n="field.password">Password<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72"
                    data-i18n-placeholder="user.initialPassword" placeholder="empty = initial password">
           </label>
         </div>
@@ -1251,14 +1469,19 @@
       </form>
 
       <div class="card">
-        <h2 data-i18n="nav.users">Users</h2>
+        <div class="card-head">
+          <h2 data-i18n="nav.users">Users</h2>
+          <div class="row">
+            <button type="button" id="user-new" data-perm="users:write" data-i18n="user.new">+ New user</button>
+          </div>
+        </div>
         <div class="table-wrap">
           <table id="table-users">
             <thead>
               <tr>
                 <th data-i18n="field.name">Name</th>
                 <th data-i18n="field.email">Email</th>
-                <th data-i18n="field.role">Role</th>
+                <th data-filter data-i18n="field.role">Role</th>
                 <!-- Where the account is kept, which decides what may be done to
                      it here: a directory account's name and address are copied
                      from the entry on every synchronisation, and removing it here
@@ -1271,13 +1494,40 @@
           </table>
         </div>
       </div>
+
+      <!-- Whether an account may be used, asked in a window from its row: active,
+           deactivated until somebody activates it again, or locked to the end
+           of a day. The maintainer's choice on 2026-12-06, so that somebody can
+           be kept out without deleting the account, which cannot be undone and
+           releases every ticket it owns. The last day is asked for only for a
+           lock. -->
+      <form method="post" id="form-access" class="form" data-popup="narrow" hidden>
+        <h3 id="access-title" data-i18n="access.title">Access</h3>
+        <p class="muted" id="access-who"></p>
+        <div class="grid">
+          <label data-i18n="field.access">Access
+            <select name="access">
+              <option value="active" data-i18n="access.active">Active</option>
+              <option value="deactivated" data-i18n="access.deactivated">Deactivated</option>
+              <option value="locked" data-i18n="access.locked">Locked</option>
+            </select>
+          </label>
+          <label id="access-until-field" data-i18n="access.lastDay">Last locked day<input type="date" name="until"></label>
+        </div>
+        <p class="muted" data-i18n="access.hint">An account out of use keeps everything it wrote and every ticket it owns. It cannot sign in, and its sessions and personal tokens stop working until it is active again.</p>
+        <div class="form-actions">
+          <button type="submit" data-i18n="action.save">Save</button>
+          <button type="button" class="link" id="access-cancel" data-i18n="action.cancel">Cancel</button>
+        </div>
+      </form>
     </section>
 
     <!-- Roles -->
     <section id="view-roles" class="view" hidden>
-      <form method="post" id="form-role" class="card form" data-perm="roles:write">
+      <form method="post" id="form-role" class="card form popup-form" data-perm="roles:write" data-popup="wide">
         <h2 id="role-form-title" data-i18n="role.create">Create role</h2>
         <input type="hidden" name="id">
+        <input type="hidden" name="version">
         <div class="grid">
           <label data-i18n="field.name">Name<input type="text" name="name" maxlength="64" required></label>
           <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
@@ -1304,8 +1554,9 @@
              role: the switches are fixed while a shipped role is open, and the
              button that unlocks them was nowhere on screen. -->
         <div class="row">
-          <button type="submit" data-i18n="action.save">Save</button>
-          <button type="button" class="secondary" id="role-reset" data-i18n="action.new">New role</button>
+          <button type="submit" id="role-submit" data-i18n="action.create">Create</button>
+          <button type="button" id="role-done" hidden data-i18n="action.done">Done</button>
+          <button type="button" class="link" id="role-reset" data-i18n="action.cancel">Cancel</button>
         </div>
 
         <!-- What each right actually allows. Open rather than folded away: it is
@@ -1318,7 +1569,12 @@
       </form>
 
       <div class="card">
-        <h2 data-i18n="nav.roles">Roles</h2>
+        <div class="card-head">
+          <h2 data-i18n="nav.roles">Roles</h2>
+          <div class="row">
+            <button type="button" id="role-new" data-perm="roles:write" data-i18n="role.new">+ New role</button>
+          </div>
+        </div>
         <div class="table-wrap">
           <table id="table-roles">
             <thead>
@@ -1378,8 +1634,10 @@
             <legend data-i18n="field.access">Access</legend>
             <div id="queue-access-list" class="grid"></div>
           </fieldset>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offeredQueue">Tickets can be put into it</span></label>
-          <label class="switch"><input type="checkbox" name="portal"><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.portalQueue">Customers open tickets in it from the portal</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offeredQueue">Tickets can be put into it</span></label>
+            <label class="switch"><input type="checkbox" name="portal"><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.portalQueue">Customers open tickets in it from the portal</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="queue-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="queue-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1412,7 +1670,9 @@
             <label id="state-next" data-i18n="field.nextStateId" hidden>Moves on to<select name="nextStateId"></select></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offered">Offered for tickets</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offered">Offered for tickets</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="state-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="state-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1454,7 +1714,9 @@
             <label data-i18n="field.level">Level<input type="number" name="level" min="1" max="99" required></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offered">Offered for tickets</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offered">Offered for tickets</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="priority-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="priority-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1484,7 +1746,9 @@
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offered">Offered for tickets</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offered">Offered for tickets</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="type-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="type-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1527,7 +1791,9 @@
           <h4 data-i18n="field.freeDays">Free days</h4>
           <div id="calendar-free-days"></div>
           <button type="button" class="secondary" id="calendar-add-day" data-i18n="calendar.addDay">Add a free day</button>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="calendar.offered">Offered for service levels</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="calendar.offered">Offered for service levels</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="calendar-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="calendar-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1567,7 +1833,9 @@
             <label data-i18n="field.solutionMinutes">Solution (minutes)<input type="number" name="solutionMinutes" min="0" max="527040" step="1" value="0" required></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="sla.offered">Offered for queues and tickets</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="sla.offered">Offered for queues and tickets</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="sla-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="sla-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1638,9 +1906,11 @@
             <p class="muted" data-i18n="notification.messagesHint">A subject and a text for each language it speaks: an agent is sent theirs, or the English, or the first there is. &lt;KIX_TICKET_Title&gt;, &lt;KIX_TICKET_NUMBER&gt;, &lt;KIX_TICKET_State&gt;, &lt;KIX_TICKET_Priority&gt;, &lt;KIX_TICKET_Queue&gt; and &lt;KIX_TICKET_Owner&gt; put in what the ticket says, in each agent's words.</p>
             <div id="notification-messages"></div>
           </fieldset>
-          <label class="switch"><input type="checkbox" name="oncePerDay"><span class="switch-track"></span><span class="switch-label" data-i18n="notification.oncePerDay">At most once a day to each agent about a ticket</span></label>
-          <label class="switch"><input type="checkbox" name="optional"><span class="switch-track"></span><span class="switch-label" data-i18n="notification.optional">Agents may switch it off for themselves</span></label>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="notification.offered">Sent</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="oncePerDay"><span class="switch-track"></span><span class="switch-label" data-i18n="notification.oncePerDay">At most once a day to each agent about a ticket</span></label>
+            <label class="switch"><input type="checkbox" name="optional"><span class="switch-track"></span><span class="switch-label" data-i18n="notification.optional">Agents may switch it off for themselves</span></label>
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="notification.offered">Sent</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="notification-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="notification-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1674,7 +1944,9 @@
             <label class="wide" data-i18n="field.subject">Subject<input type="text" name="subject" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label class="wide" data-i18n="field.body">Text<textarea name="body" rows="6" maxlength="10000" required></textarea></label>
           </div>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="template.offered">Offered</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="template.offered">Offered</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="template-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="template-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1703,7 +1975,7 @@
           <button type="button" id="configitem-new" data-i18n="configitem.new">Add an item</button>
         </div>
         <div class="table-wrap">
-          <table id="table-configitem">
+          <table id="table-configitem" data-pager="off">
             <thead>
               <tr>
                 <th data-i18n="configitem.number">Number</th>
@@ -1805,7 +2077,9 @@
             <label id="catalog-functionality" data-i18n="field.functionality">Functionality<select name="functionality"></select></label>
             <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="gencatalog.offered">Offered to pick</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="gencatalog.offered">Offered to pick</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="catalog-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="catalog-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1862,7 +2136,7 @@
           <button type="button" id="itsmchange-new" data-i18n="itsmchange.new">Add a change</button>
         </div>
         <div class="table-wrap">
-          <table id="table-itsmchange">
+          <table id="table-itsmchange" data-pager="off">
             <thead>
               <tr>
                 <th data-i18n="itsmchange.number">Number</th>
@@ -2025,7 +2299,9 @@
             <label data-i18n="macro.stepKind">Add a step<select id="macro-step-kind" data-not-an-edit></select></label>
             <button type="button" class="secondary" id="macro-add-step" data-i18n="macro.addStep">Add</button>
           </div>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="automation.offered">Offered for jobs</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="automation.offered">Offered for jobs</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="macro-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="macro-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -2069,7 +2345,9 @@
             <legend data-i18n="field.events">Events</legend>
             <div class="perm-grid" id="plan-events"></div>
           </fieldset>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="automation.offered">Offered for jobs</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="automation.offered">Offered for jobs</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="plan-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="plan-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -2134,7 +2412,9 @@
             <p class="muted" data-i18n="job.plansHint">A job no execution plan starts runs only when somebody runs it here.</p>
             <div class="perm-grid" id="job-plans"></div>
           </fieldset>
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="job.offered">Started by its execution plans</span></label>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="job.offered">Started by its execution plans</span></label>
+          </div>
           <div class="row">
             <button type="submit" id="job-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="job-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -2179,38 +2459,107 @@
            nothing in them yet, is not offered. -->
       <div id="settings-tabs" class="screen-tabs" role="tablist" aria-label="Parts of My account"
            data-i18n-aria="settings.tabs">
-        <button type="button" role="tab" id="settings-tab-general" class="screen-tab" data-card-tab="general"
-                aria-controls="settings-panel-general" aria-selected="true"
-                data-i18n="settings.tab.general">General</button>
+        <button type="button" role="tab" id="settings-tab-profile" class="screen-tab" data-card-tab="profile"
+                aria-controls="settings-panel-profile" aria-selected="true"
+                data-i18n="settings.tab.profile">Profile</button>
+        <button type="button" role="tab" id="settings-tab-notices" class="screen-tab" data-card-tab="notices"
+                aria-controls="settings-panel-notices" aria-selected="false" tabindex="-1"
+                data-i18n="settings.tab.notices">Notices</button>
         <button type="button" role="tab" id="settings-tab-signin" class="screen-tab" data-card-tab="signin"
                 aria-controls="settings-panel-signin" aria-selected="false" tabindex="-1"
                 data-i18n="settings.tab.signin">Sign-in</button>
         <button type="button" role="tab" id="settings-tab-apps" class="screen-tab" data-card-tab="apps"
                 aria-controls="settings-panel-apps" aria-selected="false" tabindex="-1"
-                data-i18n="settings.tab.apps">Apps &amp; tokens</button>
+                data-i18n="settings.tab.apps">Apps</button>
+        <button type="button" role="tab" id="settings-tab-api" class="screen-tab" data-card-tab="api"
+                aria-controls="settings-panel-api" aria-selected="false" tabindex="-1"
+                data-i18n="settings.tab.api">API</button>
         <button type="button" role="tab" id="settings-tab-privacy" class="screen-tab" data-card-tab="privacy"
                 aria-controls="settings-panel-privacy" aria-selected="false" tabindex="-1"
                 data-i18n="settings.tab.privacy">Privacy &amp; help</button>
       </div>
-      <div id="settings-panel-general" class="screen-panel" role="tabpanel"
-           aria-labelledby="settings-tab-general" data-card-panel="general"></div>
+      <div id="settings-panel-profile" class="screen-panel" role="tabpanel"
+           aria-labelledby="settings-tab-profile" data-card-panel="profile"></div>
+      <div id="settings-panel-notices" class="screen-panel" role="tabpanel"
+           aria-labelledby="settings-tab-notices" data-card-panel="notices" hidden></div>
       <div id="settings-panel-signin" class="screen-panel" role="tabpanel"
            aria-labelledby="settings-tab-signin" data-card-panel="signin" hidden></div>
       <div id="settings-panel-apps" class="screen-panel" role="tabpanel"
            aria-labelledby="settings-tab-apps" data-card-panel="apps" hidden></div>
+      <div id="settings-panel-api" class="screen-panel" role="tabpanel"
+           aria-labelledby="settings-tab-api" data-card-panel="api" hidden></div>
       <div id="settings-panel-privacy" class="screen-panel" role="tabpanel"
            aria-labelledby="settings-tab-privacy" data-card-panel="privacy" hidden></div>
+
+      <!-- The picture the bar shows in place of the account's initials, the
+           maintainer's choice on 2026-12-02, with the logo's options since
+           2026-12-06: a file, then the part of it to show, in the same chooser,
+           and the preview pressed to choose another part at any time. The part
+           is cut on the server from the picture kept for it, so a second choice
+           sends the part alone. Seen by nobody but its owner. What is chosen or
+           removed is kept when the card is saved, as the logo is with the
+           branding - the maintainer's decision on 2026-12-07. Nothing in it is
+           a draft: a picture is not a value a reload could put back. -->
+      <form method="post" class="card form" id="picture-card" data-tab="profile" data-before-password data-no-draft>
+        <h2 data-i18n="picture.title">Profile picture</h2>
+        <p class="muted" data-i18n="picture.hint">Shown on the bar in place of your initials, and to nobody but you. Choose a PNG or a JPEG, then the part of it to show.</p>
+        <div class="row">
+          <button type="button" class="secondary" id="picture-choose" data-file="picture-file"
+                  data-i18n="picture.choose">Choose a picture…</button>
+          <button type="button" class="secondary" id="picture-remove" hidden data-i18n="picture.remove">Remove picture</button>
+        </div>
+        <input type="file" id="picture-file" class="file-input" tabindex="-1" aria-hidden="true"
+               accept="image/png,image/jpeg">
+        <p class="muted" id="picture-crop-hint" data-i18n="picture.cropHint" hidden>This shows the part of the picture the bar draws. Press it to choose another part.</p>
+        <div class="crop-uses">
+          <figure class="crop-use">
+            <!-- Turned off rather than hidden while there is no picture: it shows
+                 the initials the bar draws then, and there is no part to choose. -->
+            <button type="button" class="crop-use-button" id="picture-recrop" disabled
+                    data-i18n-aria="picture.recrop" aria-label="Choose another part of the picture">
+              <span class="picture-preview" id="picture-preview" aria-hidden="true"></span>
+            </button>
+            <figcaption class="muted" data-i18n="picture.onTheBar">On the bar</figcaption>
+          </figure>
+        </div>
+        <button type="submit" data-i18n="action.save">Save</button>
+      </form>
+
+      <!-- How the screen looks and which language it speaks: settings of the
+           account like its picture, kept with it and put back on every device it
+           signs in on. Under the account's round until 2026-12-04, when the
+           maintainer moved them here - the menu is for going somewhere. A choice
+           takes hold when the card is saved, as every setting does: it took hold
+           at once until 2026-12-07, when the maintainer asked for a Save button
+           here like everywhere else. -->
+      <form method="post" class="card form" id="appearance-card" data-tab="profile" data-before-password>
+        <h2 data-i18n="appearance.title">Appearance and language</h2>
+        <p class="muted" data-i18n="appearance.hint">Kept with your account, so every device you sign in on looks the same and speaks your language.</p>
+        <div class="grid">
+          <label data-i18n="app.theme">Appearance
+            <select id="theme-picker" name="theme" data-i18n-aria="app.theme" aria-label="Appearance">
+              <option value="auto" data-i18n="theme.auto">Automatic (by time of day)</option>
+              <option value="light" data-i18n="theme.light">Light</option>
+              <option value="dark" data-i18n="theme.dark">Dark</option>
+            </select>
+          </label>
+          <label data-i18n="app.language">Language
+            <select id="language-picker" name="language" data-i18n-aria="app.language" aria-label="Language"></select>
+          </label>
+        </div>
+        <button type="submit" data-i18n="action.save">Save</button>
+      </form>
 
       <!-- What reaches somebody without their asking. The application says it on
            the screen while a page is open; this card is about the two ways past
            that - a notification of this browser, and a push where the
            installation allows one - because a banner cannot reach somebody who is
            looking at another window, and neither can reach a closed one. -->
-      <div class="card" id="notify-card" data-tab="general">
+      <div class="card" id="notify-card" data-tab="notices">
         <h2 data-i18n="notify.title">Notifications</h2>
         <p class="muted" data-i18n="notify.hint">What happens to the tickets you look after is said on the screen while a page is open. This browser can also show it as a notification, so it reaches you while you are looking at another window.</p>
         <div class="row">
-          <button type="button" class="secondary" id="notify-allow" hidden data-i18n="notify.allow">Allow notifications in this browser</button>
+          <button type="button" class="secondary" id="notify-allow" hidden data-i18n="notify.allow">Allow in this browser</button>
         </div>
         <p class="muted" id="notify-state"></p>
         <div class="row" id="push-mine" hidden>
@@ -2235,22 +2584,22 @@
       <!-- The way in, from the plainest to the most particular: the password
            everybody has, the second factor anybody can add, then passkeys and the
            organisation's sign-in, which are only offered where they work. -->
-      <form method="post" id="form-password" class="card form" data-tab="signin">
+      <form method="post" id="form-password" class="card form" data-tab="signin" data-before-password>
         <h2 data-i18n="settings.changePassword">Change password</h2>
         <div class="grid">
-          <label data-i18n="settings.currentPassword">Current password<input type="password" name="currentPassword" required></label>
-          <label data-i18n="settings.newPassword">New password<input type="password" name="newPassword" minlength="8" required></label>
+          <label data-i18n="settings.currentPassword">Current password<input type="password" name="currentPassword" autocomplete="current-password" required></label>
+          <label data-i18n="settings.newPassword">New password<input type="password" name="newPassword" autocomplete="new-password" minlength="8" maxlength="72" required></label>
         </div>
         <button type="submit" data-i18n="settings.changePassword">Change password</button>
       </form>
 
-      <div class="card" id="totp-card" data-tab="signin">
-        <h2 data-i18n="totp.title">Two-factor authentication</h2>
+      <div class="card" id="totp-card" data-tab="signin" data-popup="narrow" data-before-password>
+        <h2 id="totp-title" data-i18n="totp.title">Two-factor authentication</h2>
         <p class="muted" id="totp-state"></p>
         <div id="totp-setup" hidden>
           <p class="muted" data-i18n="totp.instructions">Scan this code with your authenticator app, or add the key by hand, and confirm the code it shows:</p>
           <img id="totp-qr" class="qr" alt="" hidden>
-          <details id="totp-manual">
+          <details id="totp-manual" open>
             <summary data-i18n="totp.manual">Enter the key by hand instead</summary>
             <pre class="secret" id="totp-secret"></pre>
             <pre class="secret" id="totp-uri"></pre>
@@ -2270,6 +2619,7 @@
             <button type="button" id="totp-begin" data-i18n="totp.enable">Enable</button>
             <button type="submit" id="totp-confirm" hidden data-i18n="totp.confirm">Confirm</button>
             <button type="submit" id="totp-disable" class="secondary" hidden data-i18n="totp.disable">Disable</button>
+            <button type="button" class="link" id="totp-cancel" hidden data-i18n="action.cancel">Cancel</button>
           </div>
         </form>
       </div>
@@ -2329,10 +2679,27 @@
         <button type="button" class="secondary" id="tour-restart" data-i18n="tour.card.start">Show the tour</button>
       </div>
 
+      <!-- The keyboard's shortcuts, drawn from SHORTCUTS - the table the keys are
+           read by, so that the legend and the keys cannot disagree - with the
+           places this account has under their digits. Those of a single key can
+           be switched off, for speech input and a screen reader's own keys, which
+           press letters nobody meant as a shortcut; kept for the account in this
+           browser. -->
+      <form method="post" class="card form" id="shortcuts-card" data-tab="privacy" data-no-draft>
+        <h2 data-i18n="keys.title">Keyboard shortcuts</h2>
+        <p class="muted" data-i18n="keys.hint">They act anywhere in the application, except while you type in a field or a window is open.</p>
+        <dl class="shortcut-legend" id="shortcut-legend"></dl>
+        <div class="grid">
+          <label class="switch"><input type="checkbox" name="singleKeys" checked><span class="switch-track"></span><span class="switch-label" data-i18n="keys.singleKeys">Shortcuts of a single key</span></label>
+          <label class="switch"><input type="checkbox" name="keyCapsAlways"><span class="switch-track"></span><span class="switch-label" data-i18n="keys.capsAlways">Always show the keys on the controls</span></label>
+        </div>
+        <button type="submit" data-i18n="action.save">Save</button>
+      </form>
+
       <!-- The Android app, which every release carries: a code for a phone's
-           camera that downloads the one of the release this installation runs,
-           and that release's page. The server draws the code and names the
-           release, because the page has no QR encoder; until it answers, the link
+           camera that downloads the newest app that fits this installation, and
+           that release's page. The server chooses the release, draws the code and
+           names it, because the page has no QR encoder; until it answers, the link
            names the newest release. Not shown inside the app, which is what the
            card offers. -->
       <div class="card" id="install-card" data-tab="apps">
@@ -2346,7 +2713,7 @@
         </div>
       </div>
 
-      <form method="post" id="form-my-timezone" class="card form" data-tab="general">
+      <form method="post" id="form-my-timezone" class="card form" data-tab="profile" data-before-password>
         <h2 data-i18n="tz.myTitle">My timezone</h2>
         <p class="muted" data-i18n="tz.myHint">The zone moments are written in for you: when a ticket arrived, when a deadline falls. Leave it on "follow the instance" unless you work from another country.</p>
         <div class="grid">
@@ -2358,7 +2725,7 @@
         <button type="submit" data-i18n="action.save">Save</button>
       </form>
 
-      <div class="card" id="token-card" data-tab="apps">
+      <div class="card" id="token-card" data-tab="api">
         <div class="card-head">
           <h2 data-i18n="token.title">API tokens</h2>
           <!-- rel="opener", which a new tab no longer gets by default: the
@@ -2376,15 +2743,24 @@
           </div>
           <button type="submit" data-i18n="token.create">Create token</button>
         </form>
-        <div id="token-secret" hidden>
-          <p class="muted plus" data-i18n="token.copyNow">Copy it now — this value is never shown again:</p>
-          <pre class="secret" id="token-secret-value"></pre>
-          <div id="token-address" hidden>
-            <p class="muted" data-i18n="token.address">The address of this installation, which goes with it:</p>
-            <pre class="value" id="token-address-value"></pre>
+        <!-- A new token's value, over the screen: it exists once, in the answer
+             that made it, and an app scans the code beside it. Done forgets
+             both; see wireTokens. -->
+        <div id="token-secret" class="overlay token-overlay" hidden>
+          <div class="overlay-card" role="dialog" aria-modal="true" aria-labelledby="token-secret-title">
+            <h2 id="token-secret-title" data-i18n="token.made">Your new token</h2>
+            <p class="muted plus" data-i18n="token.copyNow">Copy it now — this value is never shown again:</p>
+            <pre class="secret" id="token-secret-value"></pre>
+            <div id="token-address" hidden>
+              <p class="muted" data-i18n="token.address">The address of this installation, which goes with it:</p>
+              <pre class="value" id="token-address-value"></pre>
+            </div>
+            <p class="muted" id="token-qr-hint" data-i18n="token.qrHint" hidden>An app scans this code instead: it holds the address of this installation and the token.</p>
+            <img id="token-qr" class="qr" alt="" hidden>
+            <div class="row">
+              <button type="button" id="token-secret-done" data-i18n="token.done">Done</button>
+            </div>
           </div>
-          <p class="muted" id="token-qr-hint" data-i18n="token.qrHint" hidden>An app scans this code instead: it holds the address of this installation and the token.</p>
-          <img id="token-qr" class="qr" alt="" hidden>
         </div>
         <div class="table-wrap">
           <table id="table-tokens">
@@ -2401,15 +2777,30 @@
             <tbody></tbody>
           </table>
         </div>
+        <!-- An assistant such as Claude reaches this installation through the
+             Model Context Protocol with one of these tokens, and its tools reach
+             the tickets and the knowledge base the owner reaches and nothing
+             else - so this is for whoever may read tickets. The three values are
+             written by the script from the page's own address, which is right
+             wherever the installation runs. -->
+        <div class="token-assistant" id="token-assistant" data-perm="tickets:read">
+          <h3 data-i18n="token.assistantTitle">Connecting an AI assistant</h3>
+          <p class="muted" data-i18n="token.assistantHint">An assistant such as Claude can read, open and answer tickets through the Model Context Protocol (MCP). It signs in with one of these tokens and can do exactly what you could do with it, on the tickets and in the knowledge base you reach and nothing else. Give it a token of its own, which can be taken back without disconnecting anything else. Its address:</p>
+          <pre class="value" id="token-assistant-address"></pre>
+          <p class="muted" data-i18n="token.assistantHeader">The token travels in this header, with every message:</p>
+          <pre class="value" id="token-assistant-header"></pre>
+          <p class="muted" data-i18n="token.assistantExample">In Claude Code, for example:</p>
+          <pre class="value" id="token-assistant-command"></pre>
+        </div>
       </div>
 
       <!-- Everything this installation holds about the account, for anybody signed
            in whatever their role: the right of access is the person's, not a
            permission. Last on the screen, because it is about the whole of it. -->
-      <div class="card" id="export-card" data-tab="privacy">
+      <div class="card" id="export-card" data-tab="privacy" data-before-password>
         <h2 data-i18n="export.title">Everything about me</h2>
         <p class="muted" data-i18n="export.hint">Everything this installation keeps about your account, as a ZIP with a JSON file for each part: the account itself, the tickets you own, answer for and watch, what you were told about, and where and when you wrote in tickets. Passwords, second factors, tokens and keys are not in it – only when they were made and last used – and neither is the text of what you wrote, which quotes the customers you answered.</p>
-        <button type="button" class="secondary" id="export-me" data-i18n="export.download">Download everything about me</button>
+        <button type="button" class="secondary" id="export-me" data-i18n="export.download">Download my data</button>
       </div>
     </section>
     <!-- Settings (built-in administrator only) -->
@@ -2422,22 +2813,37 @@
         <button type="button" role="tab" id="admin-tab-general" class="screen-tab" data-card-tab="general"
                 aria-controls="admin-panel-general" aria-selected="true"
                 data-i18n="admin.tab.general">General</button>
+        <button type="button" role="tab" id="admin-tab-appearance" class="screen-tab" data-card-tab="appearance"
+                aria-controls="admin-panel-appearance" aria-selected="false" tabindex="-1"
+                data-i18n="admin.tab.appearance">Appearance</button>
         <button type="button" role="tab" id="admin-tab-signin" class="screen-tab" data-card-tab="signin"
                 aria-controls="admin-panel-signin" aria-selected="false" tabindex="-1"
                 data-i18n="admin.tab.signin">Sign-in</button>
+        <button type="button" role="tab" id="admin-tab-directory" class="screen-tab" data-card-tab="directory"
+                aria-controls="admin-panel-directory" aria-selected="false" tabindex="-1"
+                data-i18n="admin.tab.directory">Directory</button>
         <button type="button" role="tab" id="admin-tab-operation" class="screen-tab" data-card-tab="operation"
                 aria-controls="admin-panel-operation" aria-selected="false" tabindex="-1"
                 data-i18n="admin.tab.operation">Operation</button>
+        <button type="button" role="tab" id="admin-tab-data" class="screen-tab" data-card-tab="data"
+                aria-controls="admin-panel-data" aria-selected="false" tabindex="-1"
+                data-i18n="admin.tab.data">Data</button>
         <button type="button" role="tab" id="admin-tab-logs" class="screen-tab" data-card-tab="logs"
                 aria-controls="admin-panel-logs" aria-selected="false" tabindex="-1"
                 data-i18n="admin.tab.logs">Logs</button>
       </div>
       <div id="admin-panel-general" class="screen-panel" role="tabpanel"
            aria-labelledby="admin-tab-general" data-card-panel="general"></div>
+      <div id="admin-panel-appearance" class="screen-panel" role="tabpanel"
+           aria-labelledby="admin-tab-appearance" data-card-panel="appearance" hidden></div>
       <div id="admin-panel-signin" class="screen-panel" role="tabpanel"
            aria-labelledby="admin-tab-signin" data-card-panel="signin" hidden></div>
+      <div id="admin-panel-directory" class="screen-panel" role="tabpanel"
+           aria-labelledby="admin-tab-directory" data-card-panel="directory" hidden></div>
       <div id="admin-panel-operation" class="screen-panel" role="tabpanel"
            aria-labelledby="admin-tab-operation" data-card-panel="operation" hidden></div>
+      <div id="admin-panel-data" class="screen-panel" role="tabpanel"
+           aria-labelledby="admin-tab-data" data-card-panel="data" hidden></div>
       <div id="admin-panel-logs" class="screen-panel" role="tabpanel"
            aria-labelledby="admin-tab-logs" data-card-panel="logs" hidden></div>
 
@@ -2486,7 +2892,7 @@
         <p class="muted minus" id="update-problem" hidden></p>
       </div>
 
-      <div id="backup-card" class="card" data-tab="operation" hidden>
+      <div id="backup-card" class="card" data-tab="data" hidden>
         <h2 data-i18n="backup.title">Backups</h2>
         <p class="muted" data-i18n="backup.hint">A backup is the whole installation - every account, every ticket, every setting - sealed with BACKUP_PASSPHRASE. It is restored through the installer, into an empty database, with this passphrase - and with the SECRET_KEY it was made under, which the installer asks for where its own is another, or without the secrets that key seals.</p>
         <p class="muted" id="backup-off" hidden></p>
@@ -2495,6 +2901,7 @@
           <button type="button" id="backup-now" data-i18n="backup.now">Back up now</button>
         </div>
         <form method="post" id="form-backup-plan" class="form row-apart">
+          <input type="hidden" name="version">
           <div class="grid">
             <label data-i18n="backup.schedule">Schedule<input type="text" name="schedule" maxlength="255" placeholder="0 3 * * *" autocomplete="off"></label>
             <label data-i18n="backup.keep">Backups kept<input type="number" name="keep" min="1" max="365" step="1" required></label>
@@ -2502,15 +2909,18 @@
           <p class="muted" data-i18n="backup.scheduleHint">Five fields - minute, hour, day of the month, month, day of the week - in the installation's timezone. Empty makes no backup on its own; after each backup the oldest go until this many are left.</p>
           <button type="submit" data-i18n="action.save">Save</button>
         </form>
-        <table id="table-backups">
-          <thead>
-            <tr><th data-i18n="backup.made">Made</th><th class="num" data-i18n="backup.size">Size</th><th></th></tr>
-          </thead>
-          <tbody></tbody>
-        </table>
+        <div class="table-wrap">
+          <table id="table-backups">
+            <thead>
+              <tr><th data-i18n="backup.made">Made</th><th class="num" data-i18n="backup.size">Size</th><th></th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </div>
 
       <form method="post" id="form-maintenance" class="card form" data-tab="operation">
+        <input type="hidden" name="version">
         <h2 data-i18n="maint.title">Maintenance mode</h2>
         <p class="muted" data-i18n="maint.hint">Turns everyone else away with a notice while the installation stays running. Use it before restoring or moving the database: what is written during that window is lost when the snapshot goes back, and whoever wrote it has no way to know.</p>
         <p class="muted minus" data-i18n="maint.who">While it is on, only people who may administer this installation can work: this built-in account and anyone holding the administrator role. Everyone else is turned away — that is the point.</p>
@@ -2522,7 +2932,8 @@
         <button type="submit" data-i18n="action.save">Save</button>
       </form>
 
-      <form method="post" id="form-branding" class="card form" data-tab="general">
+      <form method="post" id="form-branding" class="card form" data-tab="appearance">
+        <input type="hidden" name="brandingVersion">
         <h2 data-i18n="admin.branding">Appearance</h2>
         <p class="muted" data-i18n="admin.brandingHint">Title, banner, logo and footer of this installation.</p>
         <div class="grid">
@@ -2550,7 +2961,7 @@
           </label>
           <label data-i18n="admin.company">Company<input type="text" name="companyName" maxlength="120">
           </label>
-          <label data-i18n="admin.companyUrl">Company website<input type="url" name="companyUrl" placeholder="https://">
+          <label data-i18n="admin.companyUrl">Company website<input type="url" name="companyUrl" maxlength="2000" pattern="https?://.+" placeholder="https://">
           </label>
           <label class="wide" data-i18n="admin.footer">Footer<input type="text" name="footerText" maxlength="200">
           </label>
@@ -2577,10 +2988,8 @@
         </div>
         <p class="muted" id="logo-hint" data-i18n="admin.logo">Logo (PNG or JPEG, max. 256 KB)</p>
         <div class="row">
-          <label class="file-pick">
-            <span data-i18n="admin.logoChoose">Choose an image…</span>
-            <input type="file" id="logo-file" accept="image/png,image/jpeg" aria-describedby="logo-hint">
-          </label>
+          <button type="button" class="secondary" id="logo-pick" data-file="logo-file" aria-describedby="logo-hint" data-i18n="admin.logoChoose">Choose an image…</button>
+          <input type="file" id="logo-file" class="file-input" tabindex="-1" aria-hidden="true" accept="image/png,image/jpeg">
           <button type="button" class="secondary" id="logo-clear" data-i18n="admin.logoClear">Remove logo</button>
         </div>
         <!-- The one place the logo is drawn, at the size it is drawn there: the left
@@ -2590,9 +2999,9 @@
              sign-in card used to draw, so this place's part of the logo is the one
              the API calls the banner's. -->
         <p class="muted" id="logo-crop-hint" data-i18n="admin.logoCropHint" hidden>This shows the part of the logo the header draws. Press it to choose another part.</p>
-        <div class="logo-uses" id="logo-preview-uses" hidden>
-          <figure class="logo-use">
-            <button type="button" class="logo-use-button" data-crop="banner">
+        <div class="crop-uses" id="logo-preview-uses" hidden>
+          <figure class="crop-use">
+            <button type="button" class="crop-use-button" data-crop="banner">
               <img id="logo-preview" class="logo-preview" alt="">
             </button>
             <figcaption class="muted" data-i18n="admin.logoInHeader">In the header</figcaption>
@@ -2618,8 +3027,9 @@
       </form>
 
       <form method="post" id="form-operational" class="card form" data-tab="operation">
+        <input type="hidden" name="version">
         <h2 data-i18n="ops.title">Operation and limits</h2>
-        <p class="muted" data-i18n="ops.hint">Leave a field empty to keep the value from the configuration file. Changes take effect within a few seconds, without a restart - except the session lifetime, which applies from the next sign-in.</p>
+        <p class="muted" data-i18n="ops.hint">Each field holds the value in force: the configuration file's, unless it was changed here. A value set back to the file's, or emptied, follows the file again. Changes take effect within a few seconds, without a restart - except the session lifetime, which applies from the next sign-in.</p>
         <div class="grid">
           <label data-i18n="ops.sessionLifetime">Session lifetime (hours)
             <input type="number" name="sessionLifetimeHours" step="any" min="0.25" max="336">
@@ -2646,7 +3056,7 @@
         <p class="muted" id="operational-effective"></p>
         <div class="row">
           <button type="submit" data-i18n="action.save">Save</button>
-          <button type="button" class="secondary" id="operational-reset" data-i18n="ops.reset">Reset all to the configuration file</button>
+          <button type="button" class="secondary" id="operational-reset" data-i18n="ops.reset">Reset to the file</button>
         </div>
       </form>
 
@@ -2676,7 +3086,8 @@
         <button type="submit" data-i18n="action.save">Save</button>
       </form>
 
-      <form method="post" id="form-datasource" class="card form" data-tab="operation">
+      <form method="post" id="form-datasource" class="card form" data-tab="data">
+        <input type="hidden" name="version">
         <h2 data-i18n="admin.database">Database connection</h2>
         <p class="muted" id="datasource-active"></p>
         <p class="muted" data-i18n="admin.databaseHint">The connection is saved and used the next time the application starts. Switching it while running would not be safe.</p>
@@ -2707,7 +3118,7 @@
             </label>
             <label data-i18n="admin.dbUser">User<input type="text" name="user">
             </label>
-            <label data-i18n="admin.dbPassword">Password<input type="password" name="password" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
+            <label data-i18n="admin.dbPassword">Password<input type="password" name="password" autocomplete="new-password" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
             </label>
           </div>
           <label id="ds-ssl-label" data-i18n="admin.dbSsl">SSL mode<input type="text" name="sslMode" placeholder="disable">
@@ -2720,58 +3131,8 @@
         <p class="muted" id="datasource-test-result"></p>
       </form>
 
-      <form method="post" id="form-telemetry" class="card form" data-tab="operation">
-        <h2 data-i18n="tel.title">Logging, metrics and tracing</h2>
-        <p class="muted" id="telemetry-active"></p>
-        <p class="muted" data-i18n="tel.hint">The log level applies at once. The metrics port is bound and the trace exporter is built while the application starts, so those are saved here and applied the next time it starts; the restart card lists what is waiting. A field left following the configuration file keeps its value from there.</p>
-        <p class="muted minus" data-i18n="tel.warn">The metrics port asks for no sign-in, is not covered by TLS, and serves Go's profiling endpoints beside the metrics — anywhere it is reachable, so is a heap dump. Expose it to your monitoring only.</p>
-        <div class="grid">
-          <label data-i18n="tel.logLevel">Log level
-            <select name="logLevel">
-              <option value="" data-i18n="tel.follow">Follow the configuration file</option>
-              <option value="DEBUG">DEBUG</option>
-              <option value="INFO">INFO</option>
-              <option value="NOTICE">NOTICE</option>
-              <option value="WARN">WARN</option>
-              <option value="ERROR">ERROR</option>
-              <option value="FATAL">FATAL</option>
-            </select>
-          </label>
-          <label data-i18n="tel.metrics">Metrics endpoint
-            <select name="metricsOff">
-              <option value="" data-i18n="tel.follow">Follow the configuration file</option>
-              <option value="off" data-i18n="tel.metricsOff">Do not serve it</option>
-            </select>
-          </label>
-          <label data-i18n="tel.exporter">Trace exporter
-            <select name="traceExporter">
-              <option value="" data-i18n="tel.follow">Follow the configuration file</option>
-              <option value="off" data-i18n="tel.tracesOff">Export nowhere</option>
-              <option value="otlp">OTLP</option>
-              <option value="jaeger">Jaeger</option>
-            </select>
-          </label>
-          <label data-i18n="tel.url">Collector as host:port, encrypted with https:// in front
-            <input type="text" name="tracerUrl" placeholder="jaeger:4317">
-          </label>
-          <label data-i18n="tel.ratio">Share of traces recorded (0–1)
-            <input type="number" name="tracerRatio" step="any" min="0" max="1">
-          </label>
-        </div>
-        <!-- Named rather than filled in. The collector this repository ships an
-             overlay for is the obvious answer, but storing it by default would
-             make an installation without that overlay try to export at every
-             start and write failures nobody asked for. -->
-        <!-- Filled by showTracingHint rather than by data-i18n: the address it
-             names is this installation's own, which no dictionary knows. -->
-        <p class="muted" id="tel-tracing-hint"></p>
-        <div class="row">
-          <button type="submit" data-i18n="action.save">Save</button>
-          <button type="button" class="secondary" id="telemetry-reset" data-i18n="tel.reset">Reset all to the configuration file</button>
-        </div>
-      </form>
-
-      <form method="post" id="form-ldap" class="card form" data-tab="signin">
+      <form method="post" id="form-ldap" class="card form" data-tab="directory">
+        <input type="hidden" name="version">
         <h2 data-i18n="admin.ldap">LDAP connection</h2>
         <p class="muted" data-i18n="admin.ldapHint">When enabled, passwords are checked against the directory. Unknown users are created locally on their first successful sign-in.</p>
         <div class="perm-grid switch-row">
@@ -2785,9 +3146,9 @@
           <label data-i18n="admin.dbPort">Port<input type="number" name="port" min="1" max="65535"></label>
           <label class="wide" data-i18n="admin.baseDn">Base DN<input type="text" name="baseDn" placeholder="dc=example,dc=com"></label>
           <label class="wide" data-i18n="admin.bindDn">Bind DN (optional)<input type="text" name="bindDn"></label>
-          <label data-i18n="admin.bindPassword">Bind password<input type="password" name="bindPassword" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
+          <label data-i18n="admin.bindPassword">Bind password<input type="password" name="bindPassword" autocomplete="new-password" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
           </label>
-          <label class="wide" data-i18n="admin.userFilter">User filter (%s = login name)<input type="text" name="userFilter">
+          <label class="wide" data-i18n="admin.userFilter">User filter (%s = login name)<input type="text" name="userFilter" pattern=".*%s.*">
           </label>
           <label data-i18n="admin.nameAttr">Name attribute<input type="text" name="nameAttribute"></label>
           <label data-i18n="admin.mailAttr">Email attribute<input type="text" name="emailAttribute"></label>
@@ -2803,9 +3164,9 @@
         <p class="muted" id="ldap-test-result"></p>
       </form>
 
-      <div class="card" id="sync-card" data-tab="signin">
+      <div class="card" id="sync-card" data-tab="directory">
         <h2 data-i18n="sync.title">Directory synchronisation</h2>
-        <p class="muted" data-i18n="sync.hint">Reconciles the users with the directory. LDAP is only ever read, never changed.</p>
+        <p class="muted" data-i18n="sync.hint">Reconciles the users with the directory. LDAP is only ever read, never changed. An account Active Directory has switched off is deactivated here, and active again once it is switched on there.</p>
         <p class="muted minus" data-i18n="sync.warning">Careful: accounts missing from the directory are deleted here, together with their tokens and sessions, and the tickets they owned are left without an owner. This cannot be undone. Always run the preview first.</p>
 
         <form method="post" id="form-sync-schedule" class="form">
@@ -2863,6 +3224,7 @@
       <!-- The provider people may sign in through instead of with a password.
            Read at every sign-in, so a change here holds from the next one. -->
       <form method="post" id="form-openid" class="card form" data-tab="signin">
+        <input type="hidden" name="version">
         <h2 data-i18n="admin.openid">Sign-in provider (OpenID Connect)</h2>
         <p class="muted" data-i18n="admin.openidHint">People can sign in through your organisation’s provider – Keycloak, Authentik, Entra ID, Google – instead of with a password, once each of them has linked their account to it under My account. Nobody is signed in by an address alone, and no account is ever made for somebody the provider knows. Register this installation at the provider with the address below to send people back to.</p>
         <div class="perm-grid switch-row">
@@ -2871,7 +3233,7 @@
         <div class="grid">
           <label class="wide" data-i18n="admin.openidIssuer">Issuer address<input type="url" name="issuer" maxlength="255" placeholder="https://id.example.com/realms/acme"></label>
           <label data-i18n="admin.openidClientId">Client ID<input type="text" name="clientId" maxlength="255"></label>
-          <label data-i18n="admin.openidClientSecret">Client secret<input type="password" name="clientSecret" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
+          <label data-i18n="admin.openidClientSecret">Client secret<input type="password" name="clientSecret" autocomplete="new-password" data-i18n-placeholder="admin.keepStored" placeholder="leave unchanged">
           </label>
           <label data-i18n="admin.openidLabel">Name on the sign-in form<input type="text" name="label" maxlength="60" placeholder="Keycloak"></label>
           <label class="wide" data-i18n="admin.openidRedirect">Address to send people back to<input type="text" id="openid-redirect" readonly></label>
@@ -2907,9 +3269,11 @@
           <h3 id="sysconfig-form-title" data-i18n="sysconfig.formTitle">Change an option</h3>
           <input type="hidden" name="id">
           <p class="muted" id="sysconfig-description"></p>
-          <label class="sysconfig-text" data-i18n="field.value">Value<input type="text" name="text" maxlength="255"></label>
-          <label class="switch sysconfig-switch" hidden><input type="checkbox" name="enabled"><span class="switch-track"></span><span class="switch-label" data-i18n="sysconfig.on">On</span></label>
-          <label class="sysconfig-calendar" data-i18n="field.calendarId" hidden>Calendar<select name="calendar"></select></label>
+          <div class="grid">
+            <label class="sysconfig-text" data-i18n="field.value">Value<input type="text" name="text" maxlength="255"></label>
+            <label class="switch sysconfig-switch" hidden><input type="checkbox" name="enabled"><span class="switch-track"></span><span class="switch-label" data-i18n="sysconfig.on">On</span></label>
+            <label class="sysconfig-calendar" data-i18n="field.calendarId" hidden>Calendar<select name="calendar"></select></label>
+          </div>
           <div class="row">
             <button type="submit" id="sysconfig-submit" data-i18n="action.save">Save</button>
             <button type="button" class="secondary" id="sysconfig-default" data-i18n="sysconfig.putBack" hidden>Put back to the default</button>
@@ -2924,11 +3288,30 @@
       <div class="card" id="changes-card" data-perm="settings:manage" data-tab="logs">
         <h2 data-i18n="changes.title">Changes to the installation</h2>
         <p class="muted" data-i18n="changes.hint">Who created, changed or deleted an account or a role, saved a setting, switched maintenance mode or restarted the application, newest first. An account erased since appears by its number.</p>
+        <!-- Searched on the server, the one place every change can be searched:
+             the log keeps ids and reads names when it is shown, so a page here
+             holds the names of fifty changes, not of all of them. A form so that
+             signing out resets it with every other form. -->
+        <form method="post" id="form-changes-filters" class="grid">
+          <label class="wide" data-i18n="changes.search">Search the changes<input type="search" id="filter-changes-q" name="q" maxlength="255" autocomplete="off" data-i18n-placeholder="changes.searchHint" placeholder="a name, a role, a setting"></label>
+          <label data-i18n="changes.area">Made to<select id="filter-changes-area" name="area">
+              <option value="" data-i18n="changes.areaAll">Everything</option>
+              <option value="accounts" data-i18n="changes.areaAccounts">Accounts</option>
+              <option value="roles" data-i18n="changes.areaRoles">Roles</option>
+              <option value="settings" data-i18n="changes.areaSettings">Settings</option>
+              <option value="installation" data-i18n="changes.areaInstallation">The installation</option>
+              <option value="directory" data-i18n="changes.areaDirectory">The directory</option>
+              <option value="ticketsetup" data-i18n="changes.areaTicketSetup">Ticket setup</option>
+              <option value="catalog" data-i18n="changes.areaCatalog">The catalog and its classes</option>
+              <option value="communication" data-i18n="changes.areaCommunication">Communication</option>
+              <option value="automation" data-i18n="changes.areaAutomation">Automation</option>
+            </select></label>
+        </form>
         <div class="table-wrap">
-          <table id="table-changes">
+          <table id="table-changes" data-pager="server">
             <thead>
               <tr>
-                <th data-i18n="changes.when">When</th>
+                <th data-sort="at" data-i18n="changes.when">When</th>
                 <th data-i18n="changes.who">Who</th>
                 <th data-i18n="changes.what">What</th>
               </tr>
@@ -2936,17 +3319,68 @@
             <tbody></tbody>
           </table>
         </div>
-        <button type="button" class="secondary" id="changes-more" hidden data-i18n="changes.more">Show older changes</button>
       </div>
+
+      <form method="post" id="form-telemetry" class="card form" data-tab="logs">
+        <input type="hidden" name="version">
+        <h2 data-i18n="tel.title">Logging, metrics and tracing</h2>
+        <p class="muted" id="telemetry-active"></p>
+        <p class="muted" data-i18n="tel.hint">The log level applies at once. The metrics port is bound and the trace exporter is built while the application starts, so those are saved here and applied the next time it starts; the restart card lists what is waiting. A field following the configuration file shows its value from there and keeps it; a value set back to the file's follows the file again.</p>
+        <p class="muted minus" data-i18n="tel.warn">The metrics port asks for no sign-in, is not covered by TLS, and serves Go's profiling endpoints beside the metrics — anywhere it is reachable, so is a heap dump. Expose it to your monitoring only.</p>
+        <div class="grid">
+          <label data-i18n="tel.logLevel">Log level
+            <select name="logLevel">
+              <option value="">Follow the configuration file</option>
+              <option value="DEBUG">DEBUG</option>
+              <option value="INFO">INFO</option>
+              <option value="NOTICE">NOTICE</option>
+              <option value="WARN">WARN</option>
+              <option value="ERROR">ERROR</option>
+              <option value="FATAL">FATAL</option>
+            </select>
+          </label>
+          <label data-i18n="tel.metrics">Metrics endpoint
+            <select name="metricsOff">
+              <option value="">Follow the configuration file</option>
+              <option value="off" data-i18n="tel.metricsOff">Do not serve it</option>
+            </select>
+          </label>
+          <label data-i18n="tel.exporter">Trace exporter
+            <select name="traceExporter">
+              <option value="">Follow the configuration file</option>
+              <option value="off" data-i18n="tel.tracesOff">Export nowhere</option>
+              <option value="otlp">OTLP</option>
+              <option value="jaeger">Jaeger</option>
+            </select>
+          </label>
+          <label data-i18n="tel.url">Collector as host:port, encrypted with https:// in front
+            <input type="text" name="tracerUrl" placeholder="jaeger:4317">
+          </label>
+          <label data-i18n="tel.ratio">Share of traces recorded (0–1)
+            <input type="number" name="tracerRatio" step="any" min="0" max="1">
+          </label>
+        </div>
+        <!-- Named rather than filled in. The collector this repository ships an
+             overlay for is the obvious answer, but storing it by default would
+             make an installation without that overlay try to export at every
+             start and write failures nobody asked for. -->
+        <!-- Filled by showTracingHint rather than by data-i18n: the address it
+             names is this installation's own, which no dictionary knows. -->
+        <p class="muted" id="tel-tracing-hint"></p>
+        <div class="row">
+          <button type="submit" data-i18n="action.save">Save</button>
+          <button type="button" class="secondary" id="telemetry-reset" data-i18n="tel.reset">Reset to the file</button>
+        </div>
+      </form>
 
       <!-- The process log. Last in the administration screen because it is
            what you scroll to when something already went wrong. -->
       <div class="card" id="log-card" data-tab="logs">
         <h2 data-i18n="log.title">Live log</h2>
-        <p class="muted" data-i18n="log.hint">What this process has written, newest at the bottom. Only what the log level admits reaches here, so ticking a level below it shows nothing — the level is set under "Logging, metrics and tracing" on the Operation tab. Held in memory only: what was captured is gone after a restart, and this is no substitute for collecting logs.</p>
+        <p class="muted" data-i18n="log.hint">What this process has written, newest at the bottom. Only what the log level admits reaches here, so ticking a level below it shows nothing — the level is set under "Logging, metrics and tracing" just above. Held in memory only: what was captured is gone after a restart, and this is no substitute for collecting logs.</p>
 
         <div class="log-controls">
-          <div class="log-levels" id="log-levels" role="group" aria-label="Log levels"></div>
+          <div class="log-levels" id="log-levels" role="group" aria-label="Log levels" data-i18n-aria="log.levels"></div>
           <!-- Filled in only when a ticked level is below what the process is
                writing, which is the one case where this control looks broken
                rather than empty. -->

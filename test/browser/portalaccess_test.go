@@ -30,7 +30,7 @@ func TestAContactIsGivenThePortalFromTheirRow(t *testing.T) {
 		p.click("#contact-submit"))
 	p.waitForText("#table-contact tbody", "Ann Anders")
 
-	p.run("open her for correcting", p.click(`#table-contact tbody td.actions button:first-child`))
+	p.run("open her for correcting", p.click(`#table-contact tbody [data-action="edit"]`))
 	p.waitForText("#contact-form-title", "Ann Anders")
 
 	var sees bool
@@ -59,7 +59,7 @@ func TestAContactIsGivenThePortalFromTheirRow(t *testing.T) {
 	p.run("give it", p.click(".confirm-card button.confirm-proceed"))
 	p.waitForText("#toast", "Portal access given")
 	p.run("her row offers a new password",
-		chromedp.WaitVisible(`#table-contact tbody button[data-action="portal-password"]`, chromedp.ByQuery))
+		chromedp.WaitReady(`#table-contact tbody button[data-action="portal-password"]`, chromedp.ByQuery))
 
 	p.run("give her a new one", p.click(`#table-contact tbody button[data-action="portal-password"]`),
 		chromedp.WaitVisible("#portal-password-field", chromedp.ByID))
@@ -73,9 +73,9 @@ func TestAContactIsGivenThePortalFromTheirRow(t *testing.T) {
 		p.click(".confirm-actions button.danger"))
 	p.waitForText("#toast", "Portal access taken away")
 	p.run("her row offers the portal again",
-		chromedp.WaitVisible(`#table-contact tbody button[data-action="portal-give"]`, chromedp.ByQuery))
+		chromedp.WaitReady(`#table-contact tbody button[data-action="portal-give"]`, chromedp.ByQuery))
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn("ann@acme.example", generated)
 	p.run("she is turned away", chromedp.WaitVisible("#login-error", chromedp.ByID))

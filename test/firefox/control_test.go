@@ -50,10 +50,13 @@ func TestTheSelectionBoxesAreVisibleInFirefox(t *testing.T) {
 	b.settle()
 
 	b.eval(`(() => { document.querySelector('.tab[data-view="users"]').click(); return 1; })()`)
-	b.settle()
+
+	// Waited for: the accounts are loaded after everything else a reload loads,
+	// which in Firefox took longer than the moment settle sleeps.
+	b.waitFor(`document.querySelector('#table-users').tBodies[0].rows.length >= 2`,
+		"the accounts table never held the administrator and somebody deletable")
 
 	var table struct {
-		Rows     int `json:"rows"`
 		Boxes    int `json:"boxes"`
 		Smallest struct {
 			Width  float64 `json:"width"`
@@ -71,18 +74,12 @@ func TestTheSelectionBoxesAreVisibleInFirefox(t *testing.T) {
 		});
 
 		return JSON.stringify({
-			rows: el.tBodies[0].rows.length,
 			boxes: boxes.length,
 			smallest: sizes.reduce((least, one) =>
 				(one.width * one.height < least.width * least.height ? one : least),
 				{ width: Infinity, height: Infinity }),
 		});
 	})()`, &table)
-
-	if table.Rows < 2 {
-		t.Fatalf("the accounts table holds %d row(s); this case needs the "+
-			"administrator and somebody deletable", table.Rows)
-	}
 
 	if table.Boxes == 0 {
 		t.Fatal("no account can be ticked, so several cannot be deleted at once")
@@ -204,19 +201,7 @@ func TestNoControlIsOnScreenAtNoSize(t *testing.T) {
 func signIn(t *testing.T, b *browser) {
 	t.Helper()
 
-	b.eval(fmt.Sprintf(`(() => {
-		const form = document.querySelector('#form-login');
-		form.querySelector('input[name="email"]').value = %q;
-		form.querySelector('input[name="password"]').value = %q;
-		form.querySelector('button[type="submit"]').click();
-		return 1;
-	})()`, harness.AdminEmail, harness.AdminPassword))
-
-	// Waited for rather than slept through. A fixed wait is a guess about the
-	// machine running this, and on a loaded runner the guess was short - which
-	// this reported as a sign-in that does not work in Firefox.
-	b.waitFor(`document.querySelector('#login-screen').hidden === true`,
-		"the sign-in screen never went away in Firefox")
+	signInAs(b, harness.AdminEmail, harness.AdminPassword)
 
 	post(t, b, "/api/v1/settings/timezone", `{"timezone":"Europe/Berlin"}`, "PUT")
 	post(t, b, "/api/v1/setup/complete", "null")
@@ -231,6 +216,25 @@ func signIn(t *testing.T, b *browser) {
 		if (wizard) wizard.hidden = true;
 		return 1;
 	})()`)
+}
+
+// signInAs signs in through the form, as whoever the address and password are.
+func signInAs(b *browser, email, password string) {
+	b.t.Helper()
+
+	b.eval(fmt.Sprintf(`(() => {
+		const form = document.querySelector('#form-login');
+		form.querySelector('input[name="email"]').value = %q;
+		form.querySelector('input[name="password"]').value = %q;
+		form.querySelector('button[type="submit"]').click();
+		return 1;
+	})()`, email, password))
+
+	// Waited for rather than slept through. A fixed wait is a guess about the
+	// machine running this, and on a loaded runner the guess was short - which
+	// this reported as a sign-in that does not work in Firefox.
+	b.waitFor(`document.querySelector('#login-screen').hidden === true`,
+		"the sign-in screen never went away in Firefox")
 }
 
 // createAccount adds an ordinary account, so tables have a row that may be

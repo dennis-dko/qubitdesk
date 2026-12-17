@@ -15,6 +15,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/dennis-dko/qubitdesk/internal/support/spreadsheet"
+	"github.com/dennis-dko/qubitdesk/test/harness"
 )
 
 // An import checked by one account leaves nothing behind for the next.
@@ -66,15 +67,20 @@ func TestASignOutTakesAnImportsFileAndVerdictWithIt(t *testing.T) {
 		chromedp.WaitVisible(peopleCard, chromedp.ByQuery),
 		chromedp.SetUploadFiles(peopleCard+` input[type="file"]`, []string{peoplePath}, chromedp.ByQuery),
 		p.click(peopleCard+` button[data-i18n="wb.preview"]`))
-	p.waitForText(peopleCard+" tbody", "A name of somebody else's")
+	p.waitForText(peopleCard+" table.import-preview tbody", "A name of somebody else's")
+
+	// The check opens over the screen; closed, its verdict and the file stay behind
+	// for the sign-out to take away.
+	p.run("close the check", chromedp.KeyEvent("\u001b"))
 
 	p.run("check a file of roles", p.click(`.tab[data-view="roles"]`),
 		chromedp.WaitVisible(rolesCard, chromedp.ByQuery),
 		chromedp.SetUploadFiles(rolesCard+` input[type="file"]`, []string{rolesPath}, chromedp.ByQuery),
 		p.click(rolesCard+` button[data-i18n="wb.preview"]`))
-	p.waitForText(rolesCard+" tbody", "A role of somebody else's")
+	p.waitForText(rolesCard+" table.import-preview tbody", "A role of somebody else's")
+	p.run("close that check too", chromedp.KeyEvent("\u001b"))
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left struct {
 		Rows, Files int
@@ -86,7 +92,7 @@ func TestASignOutTakesAnImportsFileAndVerdictWithIt(t *testing.T) {
 		const cards = ['`+peopleCard+`', '`+rolesCard+`'].map((s) => document.querySelector(s));
 
 		return {
-			rows: cards.filter((c) => /somebody else's/.test(c.querySelector('tbody').textContent)).length,
+			rows: cards.filter((c) => /somebody else's/.test(c.querySelector('table.import-preview tbody').textContent)).length,
 			files: cards.reduce((n, c) => n + c.querySelector('input[type="file"]').files.length, 0),
 			offered: cards.some((c) => !c.querySelector('button[data-i18n="wb.import"]').hidden),
 			said: cards.map((c) => c.querySelector('p.muted:not([data-i18n])')?.textContent ?? '').join(''),
@@ -249,7 +255,15 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		t.FailNow()
 	}
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	// Through doLogout, which the way out calls: the corrections stand over the
+	// bar it is on. A session the server ends - expired, or taken back - reaches
+	// the same handBackTheScreen with the windows still open, which is why they
+	// have to close on the way out.
+	p.run("sign out", chromedp.Evaluate(`doLogout(); true`, nil), chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	if overlays := p.count(".form-overlay"); overlays != 0 {
+		t.Errorf("%d correction window(s) still stand over the sign-in after signing out", overlays)
+	}
 
 	// What the next account would find: an id, a way to cancel the editing, and
 	// a heading drawn from the record rather than read from its key.
@@ -271,6 +285,94 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 	for _, what := range left {
 		t.Errorf("after the sign-out %s", what)
 	}
+}
+
+// A question still open when the session ends goes with it, answered no.
+//
+// A question is an overlay like the windows, and handing the screen back hid it
+// and left it standing: in the document with whatever had been typed into it - a
+// password chosen for somebody else, when it asked about a reset - and with its
+// Escape still listened for, so the next account's first Escape anywhere answered
+// the last account's question, and its caller went on under somebody else.
+func TestAQuestionOpenWhenTheSessionEndsGoesWithIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	// Asked as resetPassword asks it, by the page, with the answer kept where the
+	// case can read it.
+	p.run("ask", chromedp.Evaluate(`window.answered = 'not yet';
+		confirmDialog({
+			title: 'Reset password', text: 'Give Wilma a password to sign in with once.',
+			confirmLabel: 'Reset password', danger: false,
+			field: { id: 'case-password', label: 'New password', minLength: 8 },
+		}).then((answer) => { window.answered = answer; });
+		true`, nil),
+		chromedp.WaitVisible("#case-password", chromedp.ByID),
+		chromedp.SendKeys("#case-password", "chosen-for-wilma", chromedp.ByID))
+
+	// Through doLogout, as the windows' case above: the question stands over the
+	// way out, and a session the server ends reaches the same handBackTheScreen.
+	p.run("sign out", chromedp.Evaluate(`doLogout(); true`, nil), chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	if left := p.count(".confirm-overlay"); left != 0 {
+		t.Errorf("%d question(s) still in the document after the sign-out, with what was typed into them", left)
+	}
+
+	p.waitEvaluates("the question's answer", `String(window.answered)`, "false")
+}
+
+// The access window a session ended under opens again for the next account.
+//
+// A sign-out reaches the ways out of the windows that create or correct a
+// record and the second factor's, and in the time recording this was cloned from
+// it did not reach the access window's. Handing the screen back hid it with the
+// form inside it, still counted as open, and a window counted as open is not
+// opened a second time: whoever pressed Access next, on any account's row, was
+// shown nothing until the page was loaded again.
+func TestTheAccessWindowASessionEndedUnderOpensAgain(t *testing.T) {
+	t.Parallel()
+
+	const email = "leaver@example.com"
+
+	p := open(t)
+	p.readyAdmin()
+	p.createOrdinaryAccount(t, email, "leavers-password-1")
+
+	p.run("open the accounts", p.openScreen("users"), chromedp.Evaluate(`refreshAll()`, nil, awaitPromise))
+	p.atRest()
+
+	var id int
+
+	p.evalJSON(fmt.Sprintf(`JSON.stringify(cache.users.find((u) => u.email === %q)?.id ?? 0)`, email), &id)
+
+	if id == 0 {
+		t.Fatal("the new account is not in the list")
+	}
+
+	access := fmt.Sprintf(`#table-users tr[data-record="%d"] [data-action="access"]`, id)
+
+	p.run("open its access", p.click(access))
+	p.waitShown("#form-access")
+
+	// Through doLogout, as the windows' case above: the window stands over the
+	// way out.
+	p.run("sign out", chromedp.Evaluate(`doLogout(); true`, nil), chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	if overlays := p.count(".form-overlay"); overlays != 0 {
+		t.Errorf("%d window(s) still stand behind the sign-in after signing out", overlays)
+	}
+
+	p.signIn(harness.AdminEmail, adminPassword)
+	p.waitGone("#login-screen")
+	p.settled()
+	p.settleWelcome()
+
+	p.run("open the accounts again", p.openScreen("users"), chromedp.Evaluate(`refreshAll()`, nil, awaitPromise))
+	p.atRest()
+	p.run("open its access again", p.click(access))
+	p.waitShown("#form-access")
 }
 
 // The ticket an account had open goes with it.
@@ -306,7 +408,7 @@ func TestASignOutTakesTheOpenTicketWithIt(t *testing.T) {
 		chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
 	p.waitForText("#ticket-articles", "It jams on page two.")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if left := p.text("#ticket-detail"); strings.Contains(left, "Printer") || strings.Contains(left, "It jams") {
 		t.Errorf("the open ticket is still in the document under the sign-in screen: %q", left)
@@ -358,7 +460,7 @@ func TestASignOutTakesTheTicketListBackToItsFirstPage(t *testing.T) {
 	p.run("turn to the second page", p.click("#tickets-next"))
 	p.waitEvaluates("the second page", `String(document.querySelectorAll('#table-tickets tbody tr').length)`, "1")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.readyAdminAgain()
 
 	p.run("open the tickets again", p.click(`.tab[data-view="tickets"]`),
@@ -394,7 +496,7 @@ func TestASignOutTakesTheOverviewWithIt(t *testing.T) {
 	p.run("wait for the statistics", chromedp.WaitVisible("#report-tiles", chromedp.ByID))
 	p.waitForText("#table-report-rows tbody", "Service Desk")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if left := p.text("#view-overview"); strings.Contains(left, "Service Desk") || p.count(".overview-tile") > 0 {
 		t.Errorf("the overview is still in the document under the sign-in screen: %q", left)
@@ -420,7 +522,7 @@ func TestASignOutTakesTheGreetingWithIt(t *testing.T) {
 	p.run("be greeted", p.click("#app-title"))
 	p.waitForFilled("#welcome-title")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if said := p.text("#welcome-title"); said != "" {
 		t.Errorf("after the sign-out the greeting still says %q", said)
@@ -444,10 +546,130 @@ func TestASignOutTakesItsNoticesWithIt(t *testing.T) {
 		`toast('Something only this account was told')`, nil))
 	p.waitShown("#toast .toast-note")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if left := p.text("#toast"); left != "" {
 		t.Errorf("the sign-in screen still carries the last session's notice: %q", left)
+	}
+}
+
+// What the installation's cards said they found goes with the account that asked.
+//
+// A connection test writes its verdict under its card, and a directory preview
+// its counts, and nothing took either away: the sign-out resets the fields, the
+// next account's load fills them with the running connection, and the line under
+// them went on saying what the last account's typed connection had answered - a
+// file "not there yet", under the database the installation runs on - beside a
+// preview's "would be deleted" over a table the sign-out had emptied.
+func TestASignOutTakesWhatTheInstallationsCardsFoundWithIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
+		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
+	p.waitForFilled("#datasource-active")
+
+	// Typed and the refill forced, as in TestTheDatabaseCardAsksBeforeItKeepsANewInstallation.
+	p.run("name a file that is not there", chromedp.Evaluate(`(() => {
+		const name = document.querySelector('#form-datasource').elements.name;
+
+		name.value = 'elsewhere';
+		name.dispatchEvent(new Event('input', { bubbles: true }));
+	})()`, nil))
+	p.run("reload the card underneath it", chromedp.Evaluate(`loadAdmin()`, nil, awaitPromise))
+	p.run("test it", p.click("#datasource-test"))
+	p.waitForText("#datasource-test-result", "The file does not exist yet")
+
+	// The preview answered as a directory would, because no directory is there.
+	p.run("a directory to preview", chromedp.Evaluate(`(() => {
+		const real = window.fetch;
+
+		window.fetch = async (input, init) => {
+			if (String(input).includes('/settings/ldap/sync/preview')) {
+				return new Response(JSON.stringify({ data: {
+					dryRun: true, directoryUsers: 5, localExternal: 6, created: [],
+					candidates: [{ userId: 9, name: 'Somebody gone', email: 'gone@example.com', tickets: 3 }],
+				} }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+			}
+
+			return real(input, init);
+		};
+
+		return true;
+	})()`, nil))
+	p.showTabOf("#sync-preview")
+	p.run("preview the synchronisation", p.click("#sync-preview"))
+	p.waitForText("#sync-status", "Would be deleted: 1")
+
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	var left []string
+
+	p.run("read what the next account would find", chromedp.Evaluate(`(() => {
+		const left = ['#datasource-test-result', '#ldap-test-result', '#openid-test-result', '#sync-status']
+			.map((said) => document.querySelector(said))
+			.filter((said) => said.textContent.trim())
+			.map((said) => '#' + said.id + ' says ' + said.textContent.trim());
+
+		if (!document.querySelector('#sync-result').hidden) left.push('#sync-result is up');
+
+		return left;
+	})()`, &left))
+
+	for _, what := range left {
+		t.Errorf("after the sign-out %s", what)
+	}
+}
+
+// A table sorted after a sign-out shows the rows of the account signed in, not
+// those of the account before.
+//
+// A heading's sort button is made once, the first time its table is drawn, and
+// stays on the heading - the sign-out forgets every table's paging and leaves the
+// headings alone. In the time recording this was cloned from the button kept the
+// paging it was made with, rows and all, so the next account to press it sorted
+// the last account's rows into its own table; on a list the server pages the same
+// press did nothing at all, because it sorted the forgotten paging and the loader
+// asked the new one. Here with personal tokens, which are each account's own.
+func TestATableSortedAfterASignOutShowsOnlyTheNewAccountsRows(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		await api('/me/tokens', { method: 'POST', body: JSON.stringify({ name: 'The administrator alone' }) });
+		await loadTokens();
+		return true;
+	})()`, &made)
+
+	p.run("open the administrator's tokens", p.openFromTheAccount("settings"),
+		p.click(`#settings-tabs [data-card-tab="api"]`),
+		chromedp.WaitVisible("#table-tokens", chromedp.ByID))
+	p.waitForText("#table-tokens tbody", "The administrator alone")
+
+	p.becomeWorker()
+
+	p.awaitJSON(`(async () => {
+		await api('/me/tokens', { method: 'POST', body: JSON.stringify({ name: 'The agent alone' }) });
+		await loadTokens();
+		return true;
+	})()`, &made)
+
+	p.run("open the agent's tokens", p.openFromTheAccount("settings"),
+		p.click(`#settings-tabs [data-card-tab="api"]`),
+		chromedp.WaitVisible("#table-tokens", chromedp.ByID))
+	p.waitForText("#table-tokens tbody", "The agent alone")
+	p.run("sort them by name", p.click(`#table-tokens thead th.sortable .sort-toggle`))
+	p.atRest()
+
+	if rows := p.text("#table-tokens tbody"); strings.Contains(rows, "The administrator alone") {
+		t.Errorf("the agent's tokens, sorted, show the administrator's: %q", rows)
 	}
 }

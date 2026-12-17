@@ -68,8 +68,11 @@ func TestEveryTourStepTargetsSomethingThatExists(t *testing.T) {
 var notInTheTour = map[string]string{
 	"the card holding #welcome-title": "the welcome screen, which the first step - " +
 		"the title that leads there - describes",
-	"the card holding #table-roles": "the roles the form above it makes, which that " +
-		"form's step describes",
+	"glance-version":                 "a tile of the welcome screen, whose tiles the first step describes",
+	"glance-backup":                  "a tile of the welcome screen, whose tiles the first step describes",
+	"glance-changes":                 "a tile of the welcome screen, whose tiles the first step describes",
+	"form-user":                      "opens in a window from \"+ New user\" on the card of users, which a step shows",
+	"form-role":                      "opens in a window from \"+ New role\" on the card of roles, which a step shows",
 	"the card holding #tour-restart": "the walk through itself, started again from here",
 	"sync-card":                      "the directory's step describes the run below the directory",
 	"ticket-detail":                  "one ticket, shown only once it is opened from the list, whose step says how",
@@ -592,20 +595,14 @@ func TestTheRestartNoticeIsABannerAndTheControlIsACard(t *testing.T) {
 	}
 }
 
-// The footer says which platform the build is running on, beside the version.
-//
-// The same version is published for four platforms and they do not all behave
-// alike, so "v1.0" alone does not say what somebody is looking at - which is the
-// first question of a support conversation.
-func TestTheFooterNamesThePlatformBesideTheVersion(t *testing.T) {
+// The footer names the version and not the operating system beside it, as the
+// maintainer asked on 2026-11-30. The branding answer no longer carries the
+// platform either; this holds the page to not looking for it.
+func TestTheFooterLeavesTheOperatingSystemOut(t *testing.T) {
 	js := asset(t, "/app.js")
 
-	if !strings.Contains(js, "branding.os") {
-		t.Error("the footer never reads the platform the server reports")
-	}
-
-	if !strings.Contains(js, "${version} (${platform})") {
-		t.Error(`the footer does not render the platform as "version (platform)"`)
+	if strings.Contains(js, "branding.os") || strings.Contains(js, "${version} (${platform})") {
+		t.Error("the footer reads the platform the server reports and shows it beside the version")
 	}
 }
 

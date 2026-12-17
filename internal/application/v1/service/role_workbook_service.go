@@ -38,7 +38,7 @@ func NewRoleWorkbookService(
 }
 
 // Export writes the roles as a workbook, a column per right.
-func (s *RoleWorkbookService) Export(ctx context.Context, language string) ([]byte, error) {
+func (s *RoleWorkbookService) Export(ctx context.Context, language string, only RecordSet) ([]byte, error) {
 	all, err := s.roles.GetAll(ctx)
 	if err != nil {
 		return nil, err
@@ -47,6 +47,10 @@ func (s *RoleWorkbookService) Export(ctx context.Context, language string) ([]by
 	rows := make([]spreadsheet.RoleRow, 0, len(all))
 
 	for _, role := range all {
+		if !only.keeps(role.ID) {
+			continue
+		}
+
 		rows = append(rows, spreadsheet.RoleRow{
 			Name:        role.Name,
 			Description: role.Description,
@@ -103,6 +107,10 @@ func (s *RoleWorkbookService) PlanRoles(
 	plan := &RolePlan{}
 	plan.Columns = spreadsheet.RoleColumns(language, permissions)
 
+	// The first row to name each role, by the name it is matched on; see
+	// repeatedRow.
+	inFile := map[string]int{}
+
 	for _, problem := range problems {
 		plan.add(SheetRow{Number: problem.Number, Problem: problem.Reason,
 			Code: problem.Code, Values: problem.Values})
@@ -131,13 +139,30 @@ func (s *RoleWorkbookService) PlanRoles(
 			continue
 		}
 
+		if first, twice := inFile[strings.ToLower(row.Name)]; twice {
+			plan.add(problemRow(row.Number, cells, repeatedRow(row.Name, first)))
+
+			continue
+		}
+
+		inFile[strings.ToLower(row.Name)] = row.Number
+
 		planned := plannedRole{row: row}
+		state := RowNew
+
 		if found != nil {
 			planned.id = found.ID
+
+			// What the write sets: the description and the rights. The name is
+			// what the row was matched on, and the write leaves it as it is.
+			state = RowChanges
+			if row.Description == found.Description && sameRights(row.Granted, found.Permissions) {
+				state = RowUnchanged
+			}
 		}
 
 		plan.writable = append(plan.writable, planned)
-		plan.add(SheetRow{Number: row.Number, Cells: cells})
+		plan.add(SheetRow{Number: row.Number, Cells: cells, State: state})
 	}
 
 	plan.sorted()
@@ -191,6 +216,10 @@ func (s *RoleWorkbookService) ApplyRoles(ctx context.Context, plan *RolePlan) (i
 	written := 0
 
 	for _, planned := range plan.writable {
+		if !plan.keeps(planned.row.Number) {
+			continue
+		}
+
 		var err error
 
 		if planned.id == 0 {
@@ -198,7 +227,7 @@ func (s *RoleWorkbookService) ApplyRoles(ctx context.Context, plan *RolePlan) (i
 				planned.row.Name, planned.row.Description, planned.row.Granted)
 		} else {
 			description := planned.row.Description
-			_, err = s.admin.UpdateRole(ctx, planned.id, nil, &description, planned.row.Granted)
+			_, err = s.admin.UpdateRole(ctx, planned.id, nil, &description, planned.row.Granted, "")
 		}
 
 		if err != nil {

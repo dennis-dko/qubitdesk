@@ -102,11 +102,7 @@ func (s *RecoveryService) RecoverSystemUser(ctx context.Context) (string, error)
 		return "", fmt.Errorf("make the new password: %w", err)
 	}
 
-	user.PasswordHash = hash
-	user.MustChangePassword = true
-	user.TOTPSecret, user.TOTPEnabled = "", false
-
-	if _, err := s.users.Update(ctx, user); err != nil {
+	if err := s.users.SetPassword(ctx, user.ID, hash, true); err != nil {
 		return "", fmt.Errorf("give %s its new password: %w", SystemUserEmail, err)
 	}
 

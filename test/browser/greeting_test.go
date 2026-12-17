@@ -24,7 +24,7 @@ func TestTheGreetingIsAScreenReachableFromTheTitle(t *testing.T) {
 
 	p.run("create a user",
 		chromedp.Click(`.tab[data-view="users"]`, chromedp.ByQuery),
-		chromedp.WaitVisible("#form-user", chromedp.ByID),
+		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Sven", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "sven@example.com", chromedp.ByQuery),
 		p.chooseOption(`#form-user select[name="role"]`, "agent"),
@@ -34,7 +34,7 @@ func TestTheGreetingIsAScreenReachableFromTheTitle(t *testing.T) {
 
 	time.Sleep(500 * time.Millisecond)
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("sven@example.com", "sven-password-1")
 	p.waitGone("#login-screen")
@@ -46,7 +46,7 @@ func TestTheGreetingIsAScreenReachableFromTheTitle(t *testing.T) {
 	// Somewhere else entirely, so that arriving at the greeting is a navigation
 	// rather than where the page happened to be.
 	p.run("go to My account",
-		chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+		p.openFromTheAccount("settings"),
 		chromedp.WaitVisible("#view-settings", chromedp.ByID))
 
 	p.run("press the title", p.click("#app-title"),

@@ -21,6 +21,17 @@ import (
 // knows nothing of SQL.
 type Dumper func(ctx context.Context, w io.Writer) (int64, error)
 
+// BackupFolder is where the backups are kept: backup.Directory, on the
+// server's disk. It is an interface so that a test can make the folder refuse
+// to remove the oldest backup once the newest has been kept.
+type BackupFolder interface {
+	Path() string
+	List() ([]backup.Stored, error)
+	Keep(name string, file []byte) error
+	Read(name string) ([]byte, error)
+	Remove(name string) error
+}
+
 // BackupService makes backups of the installation, keeps them in a folder on the
 // server, and removes the oldest past the number its plan keeps.
 //
@@ -31,14 +42,16 @@ type Dumper func(ctx context.Context, w io.Writer) (int64, error)
 type BackupService struct {
 	settings   repository.SettingsRepository
 	dump       Dumper
-	folder     backup.Directory
+	folder     BackupFolder
 	passphrase string
 	zone       func(ctx context.Context) *time.Location
 	now        func() time.Time
 
-	// making is held for the length of one backup, so a scheduled one and one
-	// asked for by hand in the same second do not both read the database and race
-	// for one name.
+	// making is held for the length of one backup, so two never read the
+	// database at once or race for one name. A backup asked for by hand waits its
+	// turn; a scheduled one does not, because the schedule is asked every minute,
+	// and one shorter than a backup takes would queue a run a minute behind the
+	// lock without end.
 	making sync.Mutex
 }
 
@@ -47,7 +60,7 @@ type BackupService struct {
 func NewBackupService(
 	settings repository.SettingsRepository,
 	dump Dumper,
-	folder backup.Directory,
+	folder BackupFolder,
 	passphrase string,
 	zone func(ctx context.Context) *time.Location,
 ) *BackupService {
@@ -92,19 +105,9 @@ func (s *BackupService) State(ctx context.Context) (BackupState, error) {
 // Plan is the stored plan, or the default one - no schedule, the default number
 // kept - where none has been saved.
 func (s *BackupService) Plan(ctx context.Context) (model.BackupPlan, error) {
-	raw, err := s.settings.Get(ctx, model.SettingBackupPlan)
+	plan, err := storedSetting(ctx, s.settings, model.SettingBackupPlan, model.BackupPlan{})
 	if err != nil {
-		return model.BackupPlan{}, err
-	}
-
-	var plan model.BackupPlan
-
-	if raw != "" {
-		if err := json.Unmarshal([]byte(raw), &plan); err != nil {
-			// The reading the other settings take of a stored value gone bad: the
-			// default, rather than a card that will not open.
-			plan = model.BackupPlan{}
-		}
+		return plan, err
 	}
 
 	return plan.Normalized(), nil
@@ -137,11 +140,13 @@ func (s *BackupService) SavePlan(ctx context.Context, plan model.BackupPlan) (mo
 
 // Make makes a backup now, keeps it in the folder, and removes the oldest past
 // the number the plan keeps.
+//
+// A backup kept whose oldest could not be removed is answered with the error and
+// the backup both, because it is in the folder: a caller that took the error for
+// "no backup" told the administrator one had failed beside one that was there.
 func (s *BackupService) Make(ctx context.Context) (backup.Stored, error) {
 	if !s.enabled() {
-		return backup.Stored{}, apperror.Conflictf(
-			"backups are sealed with BACKUP_PASSPHRASE, and the server has none of at least %d characters",
-			backup.MinPassphraseLength).WithCode("backupNeedsPassphrase", fmt.Sprint(backup.MinPassphraseLength))
+		return backup.Stored{}, needsPassphrase()
 	}
 
 	plan, err := s.Plan(ctx)
@@ -152,6 +157,23 @@ func (s *BackupService) Make(ctx context.Context) (backup.Stored, error) {
 	s.making.Lock()
 	defer s.making.Unlock()
 
+	return s.makeLocked(ctx, plan)
+}
+
+// needsPassphrase is the refusal of a backup on a server without a passphrase
+// that can seal one.
+func needsPassphrase() error {
+	return apperror.Conflictf(
+		"backups are sealed with BACKUP_PASSPHRASE, and the server has none of at least %d characters",
+		backup.MinPassphraseLength).WithCode("backupNeedsPassphrase", fmt.Sprint(backup.MinPassphraseLength))
+}
+
+// errBackupUnderWay is why a scheduled backup was not made while another was
+// being made.
+var errBackupUnderWay = errors.New("another backup was still being made")
+
+// makeLocked makes, keeps and prunes one backup; the caller holds making.
+func (s *BackupService) makeLocked(ctx context.Context, plan model.BackupPlan) (backup.Stored, error) {
 	file, err := backup.Seal(s.passphrase, func(w io.Writer) error {
 		_, err := s.dump(ctx, w)
 
@@ -168,12 +190,14 @@ func (s *BackupService) Make(ctx context.Context) (backup.Stored, error) {
 		return backup.Stored{}, apperror.Internal(fmt.Errorf("keep the backup: %w", err))
 	}
 
+	kept := backup.Stored{Name: name, Size: int64(len(file)), Made: made.UTC().Truncate(time.Second)}
+
 	if err := s.prune(plan.Keep); err != nil {
-		return backup.Stored{}, apperror.Internal(fmt.Errorf("the backup %s was kept, and removing the "+
+		return kept, apperror.Internal(fmt.Errorf("the backup %s was kept, and removing the "+
 			"oldest past %d failed: %w", name, plan.Keep, err))
 	}
 
-	return backup.Stored{Name: name, Size: int64(len(file)), Made: made.UTC().Truncate(time.Second)}, nil
+	return kept, nil
 }
 
 // Read is the backup of that name, for downloading.
@@ -205,9 +229,11 @@ func (s *BackupService) Delete(name string) error {
 }
 
 // RunDue makes a backup if the plan's schedule names the minute at falls in, in
-// the installation's timezone, and says whether it did. It is asked every
-// minute, which is what lets a schedule saved on the card apply at once: the
-// framework's scheduler takes its jobs once, when the process starts.
+// the installation's timezone, and says whether it did - which it did whenever
+// one was kept, even if an error comes with it. It is asked every minute, which
+// is what lets a schedule saved on the card apply at once: the framework's
+// scheduler takes its jobs once, when the process starts. A minute whose backup
+// would have to wait for another is left out and says so; see making.
 func (s *BackupService) RunDue(ctx context.Context, at time.Time) (bool, error) {
 	plan, err := s.Plan(ctx)
 	if err != nil {
@@ -218,11 +244,18 @@ func (s *BackupService) RunDue(ctx context.Context, at time.Time) (bool, error) 
 		return false, nil
 	}
 
-	if _, err := s.Make(ctx); err != nil {
-		return false, err
+	if !s.enabled() {
+		return false, needsPassphrase()
 	}
 
-	return true, nil
+	if !s.making.TryLock() {
+		return false, errBackupUnderWay
+	}
+	defer s.making.Unlock()
+
+	kept, err := s.makeLocked(ctx, plan)
+
+	return kept.Name != "", err
 }
 
 // prune removes the oldest backups until keep are left.

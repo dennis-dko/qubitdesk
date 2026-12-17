@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -56,6 +57,12 @@ func SupportedDialects() []string {
 	return []string{"sqlite", "postgres", "mysql"}
 }
 
+// postgresSSLModes are the SSL modes lib/pq takes, spelt as it spells them.
+var postgresSSLModes = []string{
+	string(pq.SSLModeDisable), string(pq.SSLModeAllow), string(pq.SSLModePrefer),
+	string(pq.SSLModeRequire), string(pq.SSLModeVerifyCA), string(pq.SSLModeVerifyFull),
+}
+
 // Validate reports why the connection cannot be used, if it cannot.
 //
 // The complaints name themselves rather than being prose. This is the one
@@ -102,6 +109,17 @@ func (d Datasource) Validate() error {
 		// needed two attempts to learn both.
 		if len(missing) > 0 {
 			return apperror.InvalidFields(missing...)
+		}
+
+		// lib/pq takes these words, in lower case, and a mode it does not take
+		// failed only when the connection string was read back, where Misreading
+		// blamed quotes and backslashes in values that held neither. MySQL's mode
+		// is GoFr's to read, and what it does not know of it means no TLS.
+		if strings.EqualFold(d.Dialect, "postgres") && d.SSLMode != "" && !slices.Contains(postgresSSLModes, d.SSLMode) {
+			modes := strings.Join(postgresSSLModes, ", ")
+
+			return apperror.Invalidf("PostgreSQL knows no SSL mode %q; use one of %s", d.SSLMode, modes).
+				WithCode("unsupportedSSLMode", d.SSLMode, modes)
 		}
 
 		return nil
@@ -183,7 +201,7 @@ func InstallerSettings() Installer {
 	cfg := gofrConfig()
 
 	return Installer{
-		HTTPPort:   valueOr(cfg, "HTTP_PORT", "8000"),
+		HTTPPort:   strconv.Itoa(ServedPort(cfg)),
 		SetupToken: strings.TrimSpace(cfg.Get("SETUP_TOKEN")),
 		Prefill: Datasource{
 			Dialect: strings.TrimSpace(cfg.Get("DB_DIALECT")),
@@ -194,14 +212,6 @@ func InstallerSettings() Installer {
 			SSLMode: strings.TrimSpace(cfg.Get("DB_SSL_MODE")),
 		},
 	}
-}
-
-func valueOr(cfg Provider, key, fallback string) string {
-	if value := strings.TrimSpace(cfg.Get(key)); value != "" {
-		return value
-	}
-
-	return fallback
 }
 
 // gofrConfig reads the .env layering the way GoFr will, with a logger that
@@ -255,8 +265,8 @@ func (d Datasource) AsStored() Datasource {
 // SaveDatasource writes the connection for the next start.
 //
 // Not one the driver would read otherwise than it is written here: the next
-// start would open it, and on a PostgreSQL server that asks for no password that
-// is another database. See Misreading.
+// start would open it as the driver reads it, with another password or another
+// database than the one typed. See Misreading.
 func SaveDatasource(path string, ds Datasource) error {
 	if err := ds.Validate(); err != nil {
 		return err
@@ -319,27 +329,12 @@ func SaveDatasource(path string, ds Datasource) error {
 	return os.Rename(staged.Name(), path)
 }
 
-// TestDatasource tells the administrator whether the settings work before they
-// restart into them: it refuses a connection the driver would read otherwise
-// than it was typed, which no query can show, and then probes it.
-func TestDatasource(ctx context.Context, ds Datasource) error {
-	if err := ds.Validate(); err != nil {
-		return err
-	}
-
-	if err := Misreading(ds); err != nil {
-		return err
-	}
-
-	return ProbeDatasource(ctx, ds)
-}
-
 // ProbeDatasource opens the connection and runs a trivial query.
 //
-// TestDatasource without Misreading, for the start: an installation that has
-// been running on a misread connection keeps its data where that connection
-// took it, and refusing to start would cut it off from that data - so main says
-// it instead. Everywhere a connection is being chosen, TestDatasource refuses.
+// All the start asks, and Misreading is not part of it: an installation that has
+// been running on a misread connection keeps its data where that connection took
+// it, and refusing to start would cut it off from that data - so main says it
+// instead. Everywhere a connection is being chosen, ChooseDatasource refuses it.
 //
 // The connection is opened and closed here rather than handed to the
 // application: this is a probe, not a switch.
@@ -348,32 +343,77 @@ func ProbeDatasource(ctx context.Context, ds Datasource) error {
 		return err
 	}
 
-	driver, dsn, err := driverDSN(ds)
+	db, err := openAndProbe(ctx, ds)
 	if err != nil {
 		return err
 	}
 
-	db, err := sql.Open(driver, dsn)
+	return db.Close()
+}
+
+// openDatabase opens the connection with the driver GoFr will use, after making
+// a SQLite file that is not there yet readable only by the user the process
+// runs as.
+//
+// On SQLite the file is the installation - every account, every password hash,
+// every recorded hour - and the driver makes a new one 0644, and its -wal and
+// -shm after it, so anybody with an account on the machine could copy it while
+// the file naming a server's password is written 0600. An empty file is a
+// database the driver opens as new, and the two beside it take its mode - both
+// measured with modernc.org/sqlite v1.64.0. Made before the driver opens it
+// rather than tightened afterwards, because whoever opens a file in between
+// keeps reading it however its mode changes later.
+func openDatabase(ds Datasource) (*sql.DB, error) {
+	driver, dsn, err := driverDSN(ds)
 	if err != nil {
-		return fmt.Errorf("cannot open the connection: %w", err)
+		return nil, err
 	}
 
-	defer func() { _ = db.Close() }()
+	// O_EXCL, so a file already there - an installation in use - is never
+	// touched. A name holding ? or # may be cut there by the driver, which would
+	// then open another file than this one names, so that one is left to the
+	// driver; so is any failure to make the file, which the driver meets in
+	// turn and reports in the words it always has.
+	if driver == "sqlite" && !strings.ContainsAny(ds.Name, "?#") {
+		if made, err := os.OpenFile(ds.SQLiteFile(), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600); err == nil {
+			_ = made.Close()
+		}
+	}
+
+	db, err := sql.Open(driver, dsn)
+	if err != nil {
+		return nil, fmt.Errorf("cannot open the connection: %w", err)
+	}
+
+	return db, nil
+}
+
+// openAndProbe opens the connection and runs a trivial query, and hands the
+// connection back open for whoever has more to ask of it.
+func openAndProbe(ctx context.Context, ds Datasource) (*sql.DB, error) {
+	db, err := openDatabase(ds)
+	if err != nil {
+		return nil, err
+	}
 
 	probeCtx, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
 
 	if err := db.PingContext(probeCtx); err != nil {
-		return fmt.Errorf("cannot reach the database: %w", err)
+		_ = db.Close()
+
+		return nil, fmt.Errorf("cannot reach the database: %w", err)
 	}
 
 	// A ping can succeed against a server while the named database is missing
 	// or unreadable, so a real statement is issued too.
 	if _, err := db.ExecContext(probeCtx, "SELECT 1"); err != nil {
-		return fmt.Errorf("connected, but the database is not usable: %w", err)
+		_ = db.Close()
+
+		return nil, fmt.Errorf("connected, but the database is not usable: %w", err)
 	}
 
-	return nil
+	return db, nil
 }
 
 // testTimeout keeps an unreachable host from holding the request open.
@@ -385,14 +425,9 @@ const testTimeout = 8 * time.Second
 // already holds. It pings before handing the connection over, so an unreachable
 // database is said at once rather than at the first statement.
 func OpenDatasource(ctx context.Context, ds Datasource) (*sql.DB, error) {
-	driver, dsn, err := driverDSN(ds)
+	db, err := openDatabase(ds)
 	if err != nil {
 		return nil, err
-	}
-
-	db, err := sql.Open(driver, dsn)
-	if err != nil {
-		return nil, fmt.Errorf("cannot open the connection: %w", err)
 	}
 
 	pingCtx, cancel := context.WithTimeout(ctx, testTimeout)
@@ -424,15 +459,21 @@ func driverDSN(ds Datasource) (driver, dsn string, err error) {
 
 	switch strings.ToLower(ds.Dialect) {
 	case "sqlite":
-		return "sqlite", fmt.Sprintf("file:%s.db", strings.TrimSuffix(ds.Name, ".db")), nil
+		return "sqlite", "file:" + ds.SQLiteFile(), nil
 	case "postgres":
 		sslMode := ds.SSLMode
 		if sslMode == "" {
 			sslMode = "disable"
 		}
 
-		return "postgres", fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s",
-			ds.Host, port, ds.User, ds.Password, ds.Name, sslMode), nil
+		// connect_timeout, which GoFr's string does not carry, because it is the
+		// only bound lib/pq puts on connecting: its Driver has no OpenConnector, so
+		// database/sql connects through it without the probe's context, and the
+		// handshake has no deadline but this one. Without it a server that takes
+		// the connection and never answers held the probe for as long as it liked.
+		return "postgres", fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s connect_timeout=%d",
+			quotePostgres(ds.Host), quotePostgres(port), quotePostgres(ds.User), quotePostgres(ds.Password),
+			quotePostgres(ds.Name), quotePostgres(sslMode), int(testTimeout/time.Second)), nil
 	case "mysql":
 		dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true",
 			ds.User, ds.Password, ds.Host, port, ds.Name)
@@ -450,21 +491,21 @@ func driverDSN(ds Datasource) (driver, dsn string, err error) {
 // Misreading refuses a connection the driver would read otherwise than it was
 // typed, and answers nil for one it reads as it stands.
 //
-// GoFr writes the values into its connection string as they are - no quoting, no
-// escaping - and driverDSN writes them the same way, because a probe that
+// driverDSN writes the connection string the way GoFr will, because a probe that
 // connected differently would not be a probe. So no probe can see this: it
 // connects exactly as wrongly as GoFr will, and succeeds where GoFr will. The
 // string is read back by the driver's own parser instead, and what comes out is
 // compared with what went in.
 //
-// Measured, and the reason this exists: with no password a PostgreSQL connection
-// reads "password= dbname=qubitdesk", the driver takes "dbname=qubitdesk" for the password,
-// and the server opens the database named after the account. Against a server
-// that asks for no password the probe and GoFr both succeeded - and the
-// application created its tables in "postgres" while its log named the database
-// it had been given. A space, a backslash or a leading quote is mangled the same
-// way; for MySQL, a colon in the user, a question mark in the database's name and
-// an IPv6 address without its brackets.
+// GoFr writes MySQL's values as they are, and a colon in the user, a question
+// mark in the database's name and an IPv6 address without its brackets do not
+// survive that. PostgreSQL's it has quoted since v1.65.0, apart from a value that
+// already looks quoted - see quotePostgres - so what is left to refuse there is a
+// value typed with quotes or escapes of its own. Up to v1.64.0 it quoted nothing,
+// which is why this exists: an empty password took "dbname=qubitdesk" for itself,
+// and against a server that asks for none the application created its tables in
+// the database named after the account while its log named the one it had been
+// given.
 //
 // The host is not compared for PostgreSQL: "h1,h2" is a list the driver fails
 // over between, and reads back as its first entry by design.
@@ -486,16 +527,7 @@ func Misreading(ds Datasource) error {
 			return nil
 		}
 
-		switch {
-		case err != nil || read.User != ds.User || ds.Password != "" && read.Password != ds.Password:
-			return postgresMisread()
-		case read.Database != ds.Name && ds.Password == "":
-			return apperror.Invalidf("without a password, PostgreSQL is not told the database %q "+
-				"and opens the one named after the account instead; give the account's password - "+
-				"any value if the server asks for none - or, where this installation's data is "+
-				"already in that database, give its name", ds.Name).
-				WithCode("passwordSwallowsName", ds.Name)
-		case read.Database != ds.Name:
+		if err != nil || read.User != ds.User || read.Password != ds.Password || read.Database != ds.Name {
 			return postgresMisread()
 		}
 	case "mysql":
@@ -516,9 +548,10 @@ func Misreading(ds Datasource) error {
 // postgresMisread is Misreading's refusal for a PostgreSQL value the driver
 // would read otherwise.
 func postgresMisread() error {
-	return apperror.Invalidf("PostgreSQL would not receive this connection as typed: GoFr " +
-		"writes it without quoting, and a space, a backslash or a leading quote in the " +
-		"user, the password or the database's name does not survive that").
+	return apperror.Invalidf("PostgreSQL would not receive this connection as typed: where a " +
+		"user, a password or a database's name is in single quotes, or has a backslash before a " +
+		"space, a quote or a backslash, GoFr passes the value on unchanged and PostgreSQL reads " +
+		"it without those quotes and backslashes").
 		WithCode("postgresMisread")
 }
 

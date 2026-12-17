@@ -26,12 +26,15 @@ import "context"
 // the collector and a list of who works here, published on a port that asks for
 // no password.
 const (
-	// MetricSignInFailures counts refused sign-ins, labelled "reason" with a
-	// fixed handful of values.
+	// MetricSignInFailures counts refused sign-ins with a password or a ticket,
+	// labelled "reason" with a fixed handful of values - the two ways in that end
+	// in what somebody typed or in a directory's answer. A passkey and a token
+	// cannot be guessed, and a provider refuses for itself, so those sign-ins are
+	// not counted here.
 	MetricSignInFailures = "qubitdesk_signin_failures_total"
 
 	// MetricDirectoryAccounts counts what a synchronisation did, labelled
-	// "action" with "created" or "deleted".
+	// "action" with "created", "deleted", "switchedOff" or "switchedOn".
 	MetricDirectoryAccounts = "qubitdesk_directory_accounts_total"
 
 	// MetricDirectoryRuns counts what each scheduled synchronisation came to,

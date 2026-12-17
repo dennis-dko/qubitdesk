@@ -25,7 +25,7 @@ import (
 // So this one exports to a real Jaeger and reads the trace back out of it.
 //
 //	docker compose --profile traces up -d --wait      (from test/)
-//	QUBITDESK_TEST_JAEGER=localhost:54317 go test -tags integration ./test/integration
+//	QUBITDESK_TEST_JAEGER=localhost:24317 go test -tags integration ./test/integration
 //
 // Or `task test:traces`, which does both.
 
@@ -38,7 +38,7 @@ const (
 	// jaegerQueryEnv overrides where the trace is read back from. It has a
 	// default because test/docker-compose.yml fixes the port.
 	jaegerQueryEnv     = "QUBITDESK_TEST_JAEGER_QUERY"
-	defaultJaegerQuery = "http://localhost:51686"
+	defaultJaegerQuery = "http://localhost:26686"
 )
 
 // jaegerQueryURL is where the exported trace is read back from.

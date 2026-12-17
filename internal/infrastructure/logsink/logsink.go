@@ -36,7 +36,8 @@ type Record struct {
 	unlevelled bool
 
 	// request is what a line the framework wrote for a request says about it,
-	// and empty for any other line. See QuietRequestsTo.
+	// and empty for any other line - and in the ring, which Append keeps it out
+	// of. See QuietRequestsTo.
 	request requestLine
 }
 
@@ -304,8 +305,13 @@ func (s *Sink) SetPassthroughRenderer(render func(Record) string) {
 //
 // A line longer than maxKeptBytes is kept cut, and cut into a string of its own:
 // a slice of the original would hold every byte of it in memory for as long as
-// the record stays in the ring, which is the thing the cut is for.
+// the record stays in the ring, which is the thing the cut is for. The request a
+// line was written for is not kept at all: it has decided whether the line is
+// kept by the time it gets here, and its address is the whole of what the
+// request asked for, uncut.
 func (s *Sink) Append(r Record) {
+	r.request = requestLine{}
+
 	if len(r.Message) > maxKeptBytes {
 		cut := maxKeptBytes
 		for cut > 0 && !utf8.RuneStart(r.Message[cut]) {

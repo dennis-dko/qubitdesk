@@ -3,6 +3,7 @@ package sqldb
 import (
 	"context"
 	"strconv"
+	"sync"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -12,11 +13,16 @@ import (
 // RoleRepository stores roles and their permissions in a SQL database.
 type RoleRepository struct {
 	base
+
+	// handingOut is what Hold and DeleteUnassigned share. In the process rather
+	// than in the database, as the other locks keeping two requests apart are:
+	// one process serves an installation, and main makes one of these for it.
+	handingOut sync.RWMutex
 }
 
 // NewRoleRepository creates a role repository for the given dialect.
 func NewRoleRepository(db DB, dialect string) *RoleRepository {
-	return &RoleRepository{base{db: db, dialect: dialect}}
+	return &RoleRepository{base: base{db: db, dialect: dialect}}
 }
 
 var _ repository.RoleRepository = (*RoleRepository)(nil)
@@ -146,13 +152,32 @@ func (r *RoleRepository) Update(ctx context.Context, role *model.Role) (*model.R
 	return r.GetByID(ctx, role.ID)
 }
 
-// Delete removes a role and its permissions.
+func (r *RoleRepository) Hold() (release func()) {
+	r.handingOut.RLock()
+
+	return sync.OnceFunc(r.handingOut.RUnlock)
+}
+
+// DeleteUnassigned removes a role nobody holds, and its permissions.
 //
-// One transaction, because it is two tables. The order matters and so does the
-// atomicity: permissions gone with the role still there is a role that grants
-// nothing while everyone assigned to it keeps pointing at it.
-func (r *RoleRepository) Delete(ctx context.Context, id uint) error {
-	return r.withTx(ctx, func(tx base) error {
+// One transaction for the deletion, because it is two tables. The order matters
+// and so does the atomicity: permissions gone with the role still there is a
+// role that grants nothing while everyone assigned to it keeps pointing at it.
+func (r *RoleRepository) DeleteUnassigned(ctx context.Context, id uint) (assigned int, err error) {
+	r.handingOut.Lock()
+	defer r.handingOut.Unlock()
+
+	err = r.db.QueryRowContext(ctx,
+		r.rebind("SELECT COUNT(*) FROM users WHERE role_id = ?"), id).Scan(&assigned)
+	if err != nil {
+		return 0, apperror.Internal(err)
+	}
+
+	if assigned > 0 {
+		return assigned, nil
+	}
+
+	return 0, r.withTx(ctx, func(tx base) error {
 		if _, err := tx.exec(ctx, "DELETE FROM role_permissions WHERE role_id = ?", id); err != nil {
 			return apperror.Internal(err)
 		}
@@ -168,18 +193,6 @@ func (r *RoleRepository) Delete(ctx context.Context, id uint) error {
 
 		return nil
 	})
-}
-
-func (r *RoleRepository) CountUsers(ctx context.Context, roleID uint) (int, error) {
-	var count int
-
-	err := r.db.QueryRowContext(ctx,
-		r.rebind("SELECT COUNT(*) FROM users WHERE role_id = ?"), roleID).Scan(&count)
-	if err != nil {
-		return 0, apperror.Internal(err)
-	}
-
-	return count, nil
 }
 
 func (r *RoleRepository) permissionsOf(ctx context.Context, roleID uint) ([]string, error) {

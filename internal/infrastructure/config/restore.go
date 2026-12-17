@@ -2,8 +2,6 @@ package config
 
 import (
 	"context"
-	"database/sql"
-	"fmt"
 
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
 )
@@ -16,14 +14,9 @@ import (
 // A database with no tables yet holds none. Opened and closed here, for the
 // reason ProbeDatasource gives: this is a question, not a switch.
 func HoldsAccounts(ctx context.Context, ds Datasource) (bool, error) {
-	driver, dsn, err := driverDSN(ds)
+	db, err := openDatabase(ds)
 	if err != nil {
 		return false, err
-	}
-
-	db, err := sql.Open(driver, dsn)
-	if err != nil {
-		return false, fmt.Errorf("cannot open the connection: %w", err)
 	}
 
 	defer func() { _ = db.Close() }()

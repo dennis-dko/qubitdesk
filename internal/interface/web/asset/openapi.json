@@ -107,6 +107,10 @@
                     "description": "Required when the account has two-factor authentication enabled."
                   }
                 }
+              },
+              "example": {
+                "email": "anna.berger@example.com",
+                "password": "correct horse battery staple"
               }
             }
           }
@@ -117,6 +121,9 @@
           },
           "401": {
             "description": "Invalid credentials"
+          },
+          "409": {
+            "description": "The password matched an account taken out of use: deactivated (`accountDeactivated`), or locked to the end of a day (`accountLocked`, the day under \"values\")"
           },
           "429": {
             "description": "Too many attempts"
@@ -148,8 +155,11 @@
         "security": [],
         "description": "Returns a challenge. No username is asked for: the browser offers whichever credentials it holds for this site, and the one that signs names its own owner.",
         "responses": {
-          "200": {
+          "201": {
             "description": "Challenge"
+          },
+          "409": {
+            "description": "The installation was reached by its address rather than its name, for which no browser uses a passkey (`passkeyNeedsAName`)"
           },
           "429": {
             "description": "Too many attempts"
@@ -162,10 +172,56 @@
         ],
         "summary": "Finish a passwordless sign-in",
         "security": [],
-        "description": "Verifies the signature and opens a session, exactly as a password sign-in does - same cookie, same lifetime, same CSRF rotation. Every failure answers alike.",
+        "description": "Verifies the signature and opens a session, exactly as a password sign-in does - same cookie, same lifetime, same CSRF rotation. Every failure of the passkey answers alike; an account it proves to be taken out of use is told so, as a password sign-in is.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "credential"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The token POST /auth/passkey/login answered with the challenge."
+                  },
+                  "credential": {
+                    "type": "object",
+                    "description": "The assertion the browser's navigator.credentials.get answered, as its JSON."
+                  }
+                }
+              },
+              "example": {
+                "token": "7Ll8icTBuvxOJeBWv8WdLDg9yVxnFc-m-3ExFwgE-y4",
+                "credential": {
+                  "id": "ljGPF3LlAE7Cg5dXYPGAEkZvqeE-CLkJdLsSPQ2mPSo",
+                  "rawId": "ljGPF3LlAE7Cg5dXYPGAEkZvqeE-CLkJdLsSPQ2mPSo",
+                  "type": "public-key",
+                  "authenticatorAttachment": "platform",
+                  "clientExtensionResults": {},
+                  "response": {
+                    "authenticatorData": "eiCO9UtsYug_u3OvH6rWFOoaokxBR_HQqFv4jd7nng8nx82mjA",
+                    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uZ2V0IiwiY2hhbGxlbmdlIjoiZjJodkJnUmFfT3E3UGg4ZUE1SXhIZVRsSloxQUFzQ2RmanN0dVZIbDYtcyIsIm9yaWdpbiI6Imh0dHBzOi8vdGltZS5leGFtcGxlLmNvbSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+                    "signature": "MEUYY2qSu5eDCEznf4SOHiloadwpL1MqSMePTuUQOXeVKy1dDxsKyd0vgYfUB2t1PazZm-jIx3_V4AvRFPyMgMGF6Ch0zaA",
+                    "userHandle": "PZrQDzWf5MGxwYn5EemU8g"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
-          "201": {
+          "200": {
             "description": "Signed in"
+          },
+          "401": {
+            "description": "The passkey did not sign in, for whatever reason"
+          },
+          "409": {
+            "description": "The passkey's account is taken out of use: deactivated (`accountDeactivated`), or locked to the end of a day (`accountLocked`, the day under \"values\")"
           }
         }
       }
@@ -203,6 +259,9 @@
                     "description": "Required when the account has two-factor authentication enabled."
                   }
                 }
+              },
+              "example": {
+                "totp": "492039"
               }
             }
           }
@@ -215,7 +274,7 @@
             "description": "No ticket, a ticket that does not verify, or an owner the directory does not hold. Without a ticket the answer carries `WWW-Authenticate: Negotiate`."
           },
           "409": {
-            "description": "No keytab was read at start (`kerberosOff`), or no directory is configured to look a ticket's owner up in (`kerberosNeedsDirectory`)."
+            "description": "No keytab was read at start (`kerberosOff`), no directory is configured to look a ticket's owner up in (`kerberosNeedsDirectory`), or the ticket's owner is an account taken out of use (`accountDeactivated`, `accountLocked`)."
           },
           "429": {
             "description": "Too many attempts"
@@ -247,6 +306,9 @@
         "responses": {
           "201": {
             "description": "Where to send the browser"
+          },
+          "429": {
+            "description": "Too many attempts"
           }
         }
       }
@@ -259,6 +321,34 @@
         "summary": "Finish a round through the provider",
         "description": "Body: {\"state\": \"...\", \"code\": \"...\"}, as the browser came back with them. Only the browser holding the round's cookie can finish it, once, within ten minutes, and with the provider that was configured when it began (attemptExpired otherwise). The code is traded with the PKCE verifier the round was begun with, and the identity token is believed only when it is signed with the provider's published key, for this installation's client, not expired and carrying the round's nonce (openidRefused otherwise). A round begun by POST /me/openid links the account whose session began it and answers in the shape GET /me/openid does; any other signs in the account the identity is linked to and answers as POST /auth/login does, setting the session cookie. An identity nobody linked opens nothing (openidNotLinked): no account is ever matched on an address or made for an identity. The built-in administrator and an account the directory holds are never signed in this way (adminHasNoOpenID, directoryAccountHasNoOpenID).",
         "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "state",
+                  "code"
+                ],
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "description": "As the provider sent the browser back with it."
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "As the provider sent the browser back with it; traded for the identity token."
+                  }
+                }
+              },
+              "example": {
+                "state": "fSjvAd8YgoJCDAlTnBtIXZ9euadnzIdDnh4il7pa06I",
+                "code": "SplxlOBeZQQYbYS6WxSbIA"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Signed in, or the account linked"
@@ -292,17 +382,31 @@
           "auth"
         ],
         "summary": "Sign in to the web interface with a personal token",
-        "description": "The token travels as `Authorization: Bearer <token>` or `X-API-Token`, and the answer is a sign-in's: the session cookie, a new CSRF cookie and `{\"user\": {...}, \"permissions\": [...]}`. It is how the Android app signs in to the web interface it shows, connected by the code a new token is shown with. It grants nothing the token does not - the token already carries its owner's role through the API - and only the token decides who: a session cookie on the same request is not asked. The session ends with the token: revoking the token ends it, and it lasts no longer than the token does. A token that does not resolve is answered 401 as a wrong password is, one whose owner is still on the initial password 409 mustChangePasswordFirst, and during maintenance only an account that may end it gets a session.",
+        "description": "The token travels as `Authorization: Bearer <token>` or `X-API-Token`, and the answer is a sign-in's: the session cookie, a new CSRF cookie and `{\"user\": {...}, \"permissions\": [...]}`. It is how the Android app signs in to the web interface it shows, connected by the code a new token is shown with. It grants nothing the token does not - the token already carries its owner's role through the API - and only the token decides who: a session cookie on the same request is not asked. The session ends with the token: revoking the token ends it, and it lasts no longer than the token does. A token that does not resolve is answered 401 as a wrong password is, one whose owner is still on the initial password 409 mustChangePasswordFirst, and during maintenance only an account that may end it gets a session. The Android app also says which contract with an installation it speaks: an app outside the range this installation serves is refused 409 appTooOld or appTooNew before any session exists, and a sign-in that goes ahead answers the range served as appContracts, {\"oldest\": 1, \"newest\": 1}. A request saying no contract is served as before.",
         "security": [],
+        "parameters": [
+          {
+            "name": "X-QubitDesk-App-Contract",
+            "in": "header",
+            "required": false,
+            "description": "The contract the Android app speaks, a whole number. Left out by anything that is not the app.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "201": {
             "description": "Signed in; a session cookie is set"
+          },
+          "400": {
+            "description": "X-QubitDesk-App-Contract is not a whole number"
           },
           "401": {
             "description": "The token is not one this installation knows"
           },
           "409": {
-            "description": "The token's owner has to change the initial password first"
+            "description": "The token's owner has to change the initial password first, has been taken out of use (`accountDeactivated`, `accountLocked`), or the app speaks a contract this installation does not serve: appTooOld, appTooNew"
           }
         }
       }
@@ -313,7 +417,7 @@
           "auth"
         ],
         "summary": "The signed-in user and their permissions",
-        "description": "Answers {\"user\", \"permissions\", \"authEnabled\", \"permissionsRevision\"}. permissionsRevision changes exactly when what the account may do changes; every response carries the current one in the X-Permissions-Revision header, and this is the baseline to compare it against.",
+        "description": "Answers {\"user\", \"permissions\", \"authEnabled\", \"permissionsRevision\", \"pictureVersion\": 0}. permissionsRevision changes exactly when what the account may do changes; every response carries the current one in the X-Permissions-Revision header, and this is the baseline to compare it against. pictureVersion is when your picture last changed, in milliseconds, and 0 while you have none; the picture itself is GET /me/picture.",
         "responses": {
           "200": {
             "description": "Identity and permissions"
@@ -330,6 +434,37 @@
           "auth"
         ],
         "summary": "Change your own password; ends every session you have",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "description": "At most 72 bytes, which is what bcrypt keeps."
+                  }
+                }
+              },
+              "example": {
+                "currentPassword": "correct horse battery staple",
+                "newPassword": "a longer passphrase than the last one"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Changed"
@@ -346,6 +481,28 @@
           "auth"
         ],
         "summary": "Set your interface language",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "language"
+                ],
+                "properties": {
+                  "language": {
+                    "type": "string",
+                    "description": "The code of a language the interface has words for, such as en or de."
+                  }
+                }
+              },
+              "example": {
+                "language": "de"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -363,12 +520,80 @@
         ],
         "summary": "Set the appearance you read in, or clear it to follow the time of day",
         "description": "\"light\", \"dark\", or an empty value. Empty is meaningful rather than an omission: it is how somebody goes back to the screen following the time of day. The appearance is stored on the account rather than in the browser, so a shared machine does not hand the next person the last one's.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "theme": {
+                    "type": "string",
+                    "enum": [
+                      "light",
+                      "dark",
+                      ""
+                    ],
+                    "description": "Empty follows the time of day."
+                  }
+                }
+              },
+              "example": {
+                "theme": "dark"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
           },
           "400": {
             "description": "Unknown appearance"
+          }
+        }
+      }
+    },
+    "/me/dashboard": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Arrange the tiles of your welcome screen, or go back to the order it ships with",
+        "description": "Body: {\"tiles\": [\"changes\", \"version\", \"backup\"]} - the tiles' names in the order they are to stand; GET /me answers the order as dashboard. A tile not named keeps its place after the named ones, in the order the screen ships with, and a name the screen no longer has is passed over, so an arrangement outlives a release that adds or removes a tile. An empty list goes back to the shipped order. A name with a \"-\" before it is a tile put away: it keeps its place in the arrangement and is not shown, and naming it without the \"-\" brings it back. Names are lower-case letters, none twice and at most 24 of them; anything else is refused naming tiles. Kept on the account rather than in the browser, so the phone shows the order chosen at the desk.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tiles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 24,
+                    "description": "The tiles' names in the order they are to stand, a name with a \"-\" before it put away."
+                  }
+                }
+              },
+              "example": {
+                "tiles": [
+                  "changes",
+                  "version",
+                  "-backup"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; answers {\"tiles\": [...]}"
+          },
+          "400": {
+            "description": "Not an arrangement of tiles"
           }
         }
       }
@@ -380,6 +605,25 @@
         ],
         "summary": "Set your own timezone, or clear it to follow the instance",
         "description": "An IANA name such as \"Europe/Berlin\". An empty value is meaningful: it clears the personal setting so the account follows the instance-wide zone again. An unknown name is rejected rather than stored, because it would otherwise fall back to UTC at every use and write every moment in a zone nobody chose.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timezone": {
+                    "type": "string",
+                    "description": "An IANA name such as Europe/Berlin, or empty to follow the instance."
+                  }
+                }
+              },
+              "example": {
+                "timezone": "Europe/Berlin"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -394,6 +638,24 @@
         ],
         "summary": "Record whether you have been shown the guided tour",
         "description": "Stored on the user rather than in the browser, so someone who has been introduced to the application is not introduced again on their next device. Settable both ways: sending false offers the tour again, which is how the \"Show the tour\" button works.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "seen": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "example": {
+                "seen": true
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -421,10 +683,13 @@
           "me"
         ],
         "summary": "Start registering a passkey",
-        "description": "Refused for the built-in administrator: it is the guaranteed way back into an installation, and a guarantee that depends on a particular device still existing is not one.",
+        "description": "Refused for the built-in administrator: it is the guaranteed way back into an installation, and a guarantee that depends on a particular device still existing is not one. Refused as well for an account from the directory, which signs in through the directory so that the directory can end it, and over an IP address, for which no browser makes a passkey.",
         "responses": {
-          "200": {
+          "201": {
             "description": "Challenge"
+          },
+          "409": {
+            "description": "The built-in administrator (`adminHasNoPasskey`), an account from the directory (`directoryAccountHasNoPasskey`), or an installation reached by its address rather than its name (`passkeyNeedsAName`)"
           }
         }
       },
@@ -434,6 +699,53 @@
         ],
         "summary": "Finish registering a passkey",
         "description": "Verifies what the authenticator created and stores the public half.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token",
+                  "credential"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The token POST /me/passkeys/register answered with the challenge."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "What the passkey is called in your list of them."
+                  },
+                  "credential": {
+                    "type": "object",
+                    "description": "The credential the browser's navigator.credentials.create answered, as its JSON."
+                  }
+                }
+              },
+              "example": {
+                "token": "y8IBQ8JpRmakW6s6qPNDTQCcub5Cffe-2wgeloVoLD0",
+                "name": "Work laptop",
+                "credential": {
+                  "id": "ljGPF3LlAE7Cg5dXYPGAEkZvqeE-CLkJdLsSPQ2mPSo",
+                  "rawId": "ljGPF3LlAE7Cg5dXYPGAEkZvqeE-CLkJdLsSPQ2mPSo",
+                  "type": "public-key",
+                  "authenticatorAttachment": "platform",
+                  "clientExtensionResults": {},
+                  "response": {
+                    "attestationObject": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVjF…",
+                    "clientDataJSON": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoickNoTE56UDV2S2xiVkFFenczaHRrV1hDd3FKSl9EOGNWc2xtVUE1aC1uTSIsIm9yaWdpbiI6Imh0dHBzOi8vdGltZS5leGFtcGxlLmNvbSIsImNyb3NzT3JpZ2luIjpmYWxzZX0",
+                    "transports": [
+                      "internal",
+                      "hybrid"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Registered"
@@ -449,7 +761,7 @@
         "summary": "Revoke a passkey",
         "description": "Scoped to the owner, so an id from somewhere else deletes nothing. Allowed even for the last one: a passkey is an addition to the password, never a replacement, so removing it cannot lock anyone out.",
         "responses": {
-          "200": {
+          "204": {
             "description": "OK"
           }
         }
@@ -472,6 +784,28 @@
           "auth"
         ],
         "summary": "Confirm two-factor with a current code",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "A current code from the authenticator app."
+                  }
+                }
+              },
+              "example": {
+                "code": "492039"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Enabled"
@@ -497,7 +831,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Disabled"
           },
           "400": {
@@ -542,6 +876,10 @@
                     "description": "0 means the token does not expire on its own."
                   }
                 }
+              },
+              "example": {
+                "name": "Build server",
+                "expiresInDays": 90
               }
             }
           }
@@ -574,7 +912,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Revoked"
           },
           "404": {
@@ -616,6 +954,45 @@
           "users"
         ],
         "summary": "Create a user",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "email"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "role": {
+                    "type": "string",
+                    "description": "The role's name; empty is the agent role."
+                  },
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "description": "Left out, the account starts with the initial password and has to replace it at its first sign-in. At most 72 bytes, which is what bcrypt keeps."
+                  }
+                }
+              },
+              "example": {
+                "name": "Anna Berger",
+                "email": "anna.berger@example.com",
+                "role": "agent"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Created"
@@ -643,12 +1020,48 @@
           "users"
         ],
         "summary": "Update a user",
+        "description": "Sent with the `version` the account was read with, a change of its name or address is made only if neither has changed since; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the account says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "nullable": true
+                  },
+                  "role": {
+                    "type": "string",
+                    "nullable": true,
+                    "description": "The role's name."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version the account was read with; see the description."
+                  }
+                }
+              },
+              "example": {
+                "name": "Anna Weber",
+                "email": "anna.weber@example.com",
+                "version": "dcb060eeba274fee"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Updated"
           },
           "409": {
-            "description": "The built-in administrator must keep a role that can administer, an account from the directory keeps its name and address, and an account a contact signs in to the portal with is given no role that administers"
+            "description": "The built-in administrator must keep a role that can administer, an account from the directory keeps its name and address, and an account a contact signs in to the portal with is given no role that administers; or the address is another account's (emailTaken), or the name or address changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       },
@@ -658,7 +1071,7 @@
         ],
         "summary": "Delete a user",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "409": {
@@ -694,6 +1107,28 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "role"
+                ],
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "description": "The role's name."
+                  }
+                }
+              },
+              "example": {
+                "role": "agent"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Assigned"
@@ -733,9 +1168,14 @@
                 "properties": {
                   "password": {
                     "type": "string",
-                    "minLength": 8
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "description": "At most 72 bytes, which is what bcrypt keeps; a longer one is refused."
                   }
                 }
+              },
+              "example": {
+                "password": "a passphrase only for today"
               }
             }
           }
@@ -771,7 +1211,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Removed"
           },
           "404": {
@@ -779,6 +1219,71 @@
           },
           "409": {
             "description": "Your own account, or one with no second factor"
+          }
+        }
+      }
+    },
+    "/users/{id}/access": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Take an account out of use, or put it back",
+        "description": "Whether the account may be used: active, deactivated until somebody activates it again, or locked to the end of a day – read where the account keeps its days – after which it is active again by itself. An account out of use keeps everything it wrote and every ticket it owns, which is how somebody is kept out without erasing their account: none of its sessions or personal tokens opens anything, the directory synchronisation never removes it, and a sign-in with its password is answered accountDeactivated or accountLocked. Needs users:write. Refused for the built-in administrator and for the caller’s own account. Recorded in the administration log.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "access"
+                ],
+                "properties": {
+                  "access": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "deactivated",
+                      "locked"
+                    ]
+                  },
+                  "until": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The last day of a lock, today or later. Needed for locked, and ignored otherwise."
+                  }
+                }
+              },
+              "example": {
+                "access": "locked",
+                "until": "2026-12-31"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account as it now stands"
+          },
+          "400": {
+            "description": "A lock without its last day, a last day already over, or an access there is none of"
+          },
+          "404": {
+            "description": "No such account"
+          },
+          "409": {
+            "description": "The built-in administrator, or your own account"
           }
         }
       }
@@ -800,6 +1305,25 @@
           "roles"
         ],
         "summary": "Create a role",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              },
+              "example": {
+                "name": "Reader",
+                "description": "Reads the tickets and the knowledge base",
+                "permissions": [
+                  "tickets:read",
+                  "faq:read",
+                  "reports:read"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Created"
@@ -828,15 +1352,35 @@
           "roles"
         ],
         "summary": "Update a role",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleInput"
+              },
+              "example": {
+                "name": "Reader",
+                "description": "Reads the tickets and the knowledge base",
+                "permissions": [
+                  "tickets:read",
+                  "faq:read",
+                  "reports:read"
+                ],
+                "version": "f8eb29a40a1a519b"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Updated"
           },
           "409": {
-            "description": "System roles cannot be renamed or weakened, and a role accounts of contacts hold is given no right that administers"
+            "description": "System roles cannot be renamed or weakened, and a role accounts of contacts hold is given no right that administers; or the role changed since the `version` sent was read (changedMeanwhile)"
           }
         },
-        "description": "A system role may be described differently and nothing else: not renamed, and its permissions not changed in either direction. It is the role the built-in administrator holds, and an installation that could weaken it could lock itself out of its own administration."
+        "description": "A system role may be described differently and nothing else: not renamed, and its permissions not changed in either direction. It is the role the built-in administrator holds, and an installation that could weaken it could lock itself out of its own administration. Sent with the `version` the role was read with, the change is made only if the role still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the role says now."
       },
       "delete": {
         "tags": [
@@ -844,7 +1388,7 @@
         ],
         "summary": "Delete a role",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "409": {
@@ -887,7 +1431,7 @@
         ],
         "summary": "What the installation adds to its name, its logo and footer",
         "security": [],
-        "description": "Public on purpose: the sign-in screen needs it before anyone is authenticated. Every installation is called QubitDesk; title is what follows it after a bar (QubitDesk | title), and tabTitle what follows it in the browser tab, the title's where tabTitle is empty. Empty adds nothing.",
+        "description": "Public on purpose: the sign-in screen needs it before anyone is authenticated. Every installation is called QubitDesk; title is what follows it after a bar (QubitDesk | title), and tabTitle what follows it in the browser tab, the title's where tabTitle is empty. Empty adds nothing. brandingVersion is the version the branding card sends back with a save (see PUT /settings/branding).",
         "responses": {
           "200": {
             "description": "Branding"
@@ -901,12 +1445,163 @@
           "settings"
         ],
         "summary": "Save branding",
+        "description": "Sent with the `brandingVersion` GET /branding answered, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now. Under its own name because that answer's `version` is the application's, so a client sending the answer back sends the right one.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "tabTitle": {
+                    "type": "string",
+                    "description": "What the browser tab says, where it should say something shorter than the header. Empty is the title."
+                  },
+                  "banner": {
+                    "type": "string"
+                  },
+                  "logo": {
+                    "type": "string",
+                    "description": "A PNG or a JPEG as a data URI, or empty for none."
+                  },
+                  "logoHeader": {
+                    "type": "string",
+                    "description": "Passed over: derived from the logo when it is saved. Taken so that the answer of GET /branding can be sent back as it came."
+                  },
+                  "logoBanner": {
+                    "type": "string",
+                    "description": "Passed over, as logoHeader is."
+                  },
+                  "footerText": {
+                    "type": "string"
+                  },
+                  "companyName": {
+                    "type": "string"
+                  },
+                  "companyUrl": {
+                    "type": "string"
+                  },
+                  "legalNotice": {
+                    "type": "string"
+                  },
+                  "translations": {
+                    "type": "object",
+                    "description": "The same texts per language, by its code. A language the interface has no words for is passed over.",
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "tabTitle": {
+                          "type": "string"
+                        },
+                        "banner": {
+                          "type": "string"
+                        },
+                        "footerText": {
+                          "type": "string"
+                        },
+                        "legalNotice": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "crops": {
+                    "type": "object",
+                    "description": "Which part of the logo the header and the banner draw, as fractions of the whole. A place left out draws all of it.",
+                    "properties": {
+                      "header": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "w": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "h": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        }
+                      },
+                      "banner": {
+                        "type": "object",
+                        "properties": {
+                          "x": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "y": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "w": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "h": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "brandingVersion": {
+                    "type": "string",
+                    "description": "The `brandingVersion` GET /branding answered; see the description."
+                  }
+                }
+              },
+              "example": {
+                "title": "Acme Service Desk",
+                "tabTitle": "Acme",
+                "banner": "Planned maintenance on Saturday from 8 to 10.",
+                "logo": "",
+                "footerText": "Acme GmbH, for internal use",
+                "companyName": "Acme GmbH",
+                "companyUrl": "https://www.example.com",
+                "legalNotice": "Acme GmbH, Hamburg, HRB 123456",
+                "translations": {
+                  "de": {
+                    "title": "Acme Service-Desk",
+                    "banner": "Geplante Wartung am Samstag von 8 bis 10 Uhr."
+                  }
+                },
+                "brandingVersion": "6ea89f42e3ae1441"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
           },
           "403": {
             "description": "Built-in administrator only"
+          },
+          "409": {
+            "description": "The card changed since the `brandingVersion` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -917,7 +1612,7 @@
           "setup"
         ],
         "summary": "What a fresh installation still has to settle",
-        "description": "Each step reports whether it is done, worked out from what is actually configured rather than from a record of the wizard having been shown - so a setting that is undone makes its step outstanding again. Two steps are required (the administrator password and the timezone); the rest are optional. Built-in administrator only, because a list of what is not yet configured is a useful thing for an attacker to read. Deliberately reachable while the initial password blocks the rest of the API.",
+        "description": "Each step reports whether it is done, worked out from what is actually configured rather than from a record of the wizard having been shown - so a setting that is undone makes its step outstanding again. Two steps are required (the administrator password and the timezone); the rest are optional. `show` says whether the wizard belongs on screen - until it is dismissed, and again afterwards while a required step is outstanding - and `outstandingRequired` how many required steps are still to settle, so a client asks rather than working the rule out itself. Built-in administrator only, because a list of what is not yet configured is a useful thing for an attacker to read. Deliberately reachable while the initial password blocks the rest of the API.",
         "responses": {
           "200": {
             "description": "OK"
@@ -931,7 +1626,7 @@
           "setup"
         ],
         "summary": "Dismiss the wizard",
-        "description": "Records that the wizard was dismissed, which settles the optional steps only. It reappears by itself while any required step is outstanding, so this cannot be used to run an installation without a timezone.",
+        "description": "Records that the wizard was dismissed, which settles the optional steps only. It reappears by itself while any required step is outstanding, so this cannot be used to run an installation without a timezone. Answers the state as GET /setup does.",
         "responses": {
           "201": {
             "description": "Dismissed"
@@ -959,7 +1654,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "A session cookie is set"
           },
           "401": {
@@ -989,10 +1684,62 @@
           "settings"
         ],
         "summary": "Set the operational limits",
-        "description": "Send only the fields to override; omitting one makes it follow the configuration file again, and an empty object resets everything. Values are bounded on save, because this screen can otherwise lock out its own administrator. Takes effect within seconds, without a restart. Administrator only.",
+        "description": "Send only the fields to override; omitting one makes it follow the configuration file again, and an empty object resets everything. Values are bounded on save, because this screen can otherwise lock out its own administrator. Takes effect within seconds, without a restart. Administrator only. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sessionLifetimeHours": {
+                    "type": "number",
+                    "minimum": 0.25,
+                    "maximum": 336,
+                    "description": "How long a sign-in lasts; applies to the next one."
+                  },
+                  "sessionIdleMinutes": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1440,
+                    "description": "Ends a session unused for this long. 0 switches it off; otherwise 5 to 1440."
+                  },
+                  "rateLimit": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "description": "Sign-in attempts and token calls a client may make in a window."
+                  },
+                  "rateLimitWindowSeconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3600
+                  },
+                  "ldapSyncMaxDeleteRatio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "The largest share of the directory's accounts one synchronisation may remove. 0 switches the check off."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "What the card was read with; see the description."
+                  }
+                }
+              },
+              "example": {
+                "sessionLifetimeHours": 12,
+                "sessionIdleMinutes": 60,
+                "version": "797fee9bec9561d6"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1016,6 +1763,19 @@
         ],
         "summary": "Choose the installation's public holidays",
         "description": "Body: {\"place\": \"DE-BY\"} - a place as GET names them, \"none\", or empty. A country the rules do not know is refused naming the field country, and a region its country does not have - or a country that needs one, without - naming the field region.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HolidayChoice"
+              },
+              "example": {
+                "place": "DE-BY"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -1041,6 +1801,28 @@
         ],
         "summary": "Set the instance-wide timezone",
         "description": "The zone a ticket's number takes its day from and the service hours are read in, and the one a moment is written in for every account that has not set its own. Administrator only.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "timezone"
+                ],
+                "properties": {
+                  "timezone": {
+                    "type": "string",
+                    "description": "An IANA name such as Europe/Berlin."
+                  }
+                }
+              },
+              "example": {
+                "timezone": "Europe/Berlin"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
@@ -1065,10 +1847,76 @@
           "settings"
         ],
         "summary": "Save the database connection; applied on the next restart",
-        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given.",
+        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. A connection other than the one in use is tried first and only kept when the database answers. What it holds is read as well, the way the next start would meet it: a newer version of QubitDesk (`datasourceNewerSchema`), tables that are not QubitDesk's (`datasourceForeign`) and an empty database while the one its connection reached up to v0.4.63 holds the installation (`datasourceElsewhere`) are refused, because that start could not use them or would refuse them; any other empty database (`datasourceEmpty`), or a SQLite file that does not exist yet (`datasourceFileMissing`), is kept only with `\"confirmEmpty\": true`, because that start sets up a new, empty installation there. The answer's `contents` says what was found: `current`, `older` - brought up to this version at the next start - `empty` or `missing`. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now. It is asked about before the database is, so the questions below come only for a save that is not over somebody else's.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "dialect"
+                ],
+                "properties": {
+                  "dialect": {
+                    "type": "string",
+                    "enum": [
+                      "sqlite",
+                      "postgres",
+                      "mysql"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The database's name, or for SQLite the file's path."
+                  },
+                  "host": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "string",
+                    "description": "As text, the way the configuration file holds it."
+                  },
+                  "user": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Empty keeps the one in force, and only for the same type, host, port and user."
+                  },
+                  "sslMode": {
+                    "type": "string",
+                    "description": "PostgreSQL's, as lib/pq spells it: disable, allow, prefer, require, verify-ca or verify-full. Empty is disable."
+                  },
+                  "confirmEmpty": {
+                    "type": "boolean",
+                    "description": "Says the sender was asked and agreed: an empty database, or a SQLite file that is not there yet, is kept only with this set."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "What the card was read with; see the description."
+                  }
+                }
+              },
+              "example": {
+                "dialect": "postgres",
+                "name": "qubitdesk",
+                "host": "db.example.internal",
+                "port": "5432",
+                "user": "qubitdesk",
+                "password": "the database password",
+                "sslMode": "verify-full",
+                "version": "8169384160764966"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The database does not answer (`datasourceUnreachable`, with what the driver said under \"detail\"), holds what the next start could not use (`datasourceNewerSchema`, `datasourceForeign`), is empty while the one reached up to v0.4.63 holds the installation (`datasourceElsewhere`), or is empty and was not confirmed (`datasourceEmpty`, `datasourceFileMissing`); nothing was saved, or the card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1079,7 +1927,7 @@
           "settings"
         ],
         "summary": "Read the logging, metrics and tracing settings",
-        "description": "Returns what has been administered under \"configured\" and what this process is actually writing, serving and exporting under \"active\". The two disagree until the next restart. An absent field under \"configured\" follows the configuration file; \"traceExporter\": \"\" is an administered off, which is a different thing. Administrator only.",
+        "description": "Returns what has been administered under \"configured\" and what this process is actually writing, serving and exporting under \"active\". The two disagree until the next restart. An absent field under \"configured\" follows the configuration file; \"traceExporter\": \"\" is an administered off, which is a different thing. What the configuration file itself says is under \"file\", in the shape of \"active\": the value an absent field follows. Administrator only.",
         "responses": {
           "200": {
             "description": "OK"
@@ -1091,10 +1939,70 @@
           "settings"
         ],
         "summary": "Set the logging, metrics and tracing settings; applied on the next restart",
-        "description": "Send only the fields to administer; an empty object makes everything follow the configuration file again. \"logLevel\" is DEBUG, INFO, NOTICE, WARN, ERROR or FATAL. \"traceExporter\" is \"otlp\", \"jaeger\" or \"\" for off, and needs \"tracerUrl\" as host:port when it names an exporter, with https:// in front to encrypt the export or http:// or nothing for plaintext - another scheme or a path is refused, because the exporter speaks OTLP over gRPC. \"metricsOff\": true stops the metrics endpoint being served; the port itself stays in the configuration file, because GoFr refuses to start when something already holds it. The log level takes effect on the next line written; the rest is applied when the application is restarted, because GoFr binds the port and builds the exporter while starting up. Administrator only.",
+        "description": "Send only the fields to administer; an empty object makes everything follow the configuration file again. \"logLevel\" is DEBUG, INFO, NOTICE, WARN, ERROR or FATAL. \"traceExporter\" is \"otlp\", \"jaeger\" or \"\" for off, and needs \"tracerUrl\" as host:port when it names an exporter, with https:// in front to encrypt the export or http:// or nothing for plaintext - another scheme or a path is refused, because the exporter speaks OTLP over gRPC. \"metricsOff\": true stops the metrics endpoint being served; the port itself stays in the configuration file, because GoFr refuses to start when something already holds it. The log level takes effect on the next line written; the rest is applied when the application is restarted, because GoFr binds the port and builds the exporter while starting up. Administrator only. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "logLevel": {
+                    "type": "string",
+                    "enum": [
+                      "DEBUG",
+                      "INFO",
+                      "NOTICE",
+                      "WARN",
+                      "ERROR",
+                      "FATAL"
+                    ]
+                  },
+                  "metricsOff": {
+                    "type": "boolean"
+                  },
+                  "traceExporter": {
+                    "type": "string",
+                    "enum": [
+                      "otlp",
+                      "jaeger",
+                      ""
+                    ],
+                    "description": "Empty switches tracing off."
+                  },
+                  "tracerUrl": {
+                    "type": "string",
+                    "description": "host:port, with https:// in front to encrypt the export."
+                  },
+                  "tracerRatio": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "The share of traces sampled."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "What the card was read with; see the description."
+                  }
+                }
+              },
+              "example": {
+                "logLevel": "INFO",
+                "metricsOff": false,
+                "traceExporter": "otlp",
+                "tracerUrl": "collector.example.internal:4317",
+                "tracerRatio": 0.1,
+                "version": "0671d5d7a39c26b8"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1105,7 +2013,60 @@
           "settings"
         ],
         "summary": "Probe a database connection without saving or switching to it",
-        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given.",
+        "description": "An empty password keeps the one in force, and only for the same type, host, port and user: a connection naming another server or user is sent no password it was not given. What the database holds comes back as `contents` - `current`, `older`, `empty` or `missing` - and one a save would refuse whatever it was told - a newer version of QubitDesk, another application's tables, or an empty database while the one its connection reached up to v0.4.63 holds the installation - comes back as a failure with its code. A SQLite file that does not exist is reported, not made.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "dialect"
+                ],
+                "properties": {
+                  "dialect": {
+                    "type": "string",
+                    "enum": [
+                      "sqlite",
+                      "postgres",
+                      "mysql"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The database's name, or for SQLite the file's path."
+                  },
+                  "host": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "string",
+                    "description": "As text, the way the configuration file holds it."
+                  },
+                  "user": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Empty keeps the one in force, and only for the same type, host, port and user."
+                  },
+                  "sslMode": {
+                    "type": "string",
+                    "description": "PostgreSQL's, as lib/pq spells it: disable, allow, prefer, require, verify-ca or verify-full. Empty is disable."
+                  }
+                }
+              },
+              "example": {
+                "dialect": "mysql",
+                "name": "qubitdesk",
+                "host": "db.example.internal",
+                "port": "3306",
+                "user": "qubitdesk",
+                "password": "the database password"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Result; the `ok` field tells success from failure"
@@ -1119,6 +2080,7 @@
           "settings"
         ],
         "summary": "Read the LDAP configuration; the bind password is never returned",
+        "description": "Answers the stored directory configuration without the bind password, with hasPassword saying whether one is stored, and fileSyncSchedule: the reconciliation schedule the configuration file gives, which runs while syncSchedule is empty. Administrator only.",
         "responses": {
           "200": {
             "description": "Configuration"
@@ -1130,9 +2092,41 @@
           "settings"
         ],
         "summary": "Save the LDAP configuration; takes effect immediately",
+        "description": "An empty bindPassword keeps the stored one. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LDAPSettings"
+              },
+              "example": {
+                "enabled": true,
+                "host": "ldap.example.com",
+                "port": 636,
+                "useTls": true,
+                "startTls": false,
+                "skipVerify": false,
+                "bindDn": "cn=qubitdesk,ou=services,dc=example,dc=com",
+                "bindPassword": "the service account password",
+                "baseDn": "ou=people,dc=example,dc=com",
+                "userFilter": "(&(objectClass=person)(uid=%s))",
+                "nameAttribute": "cn",
+                "emailAttribute": "mail",
+                "idAttribute": "entryUUID",
+                "defaultRole": "user",
+                "syncSchedule": "0 2 * * *",
+                "version": "869421ed9cf0ca9e"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Saved"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1155,10 +2149,31 @@
           "settings"
         ],
         "summary": "Configure the provider people sign in through",
-        "description": "Body: {\"enabled\", \"issuer\", \"clientId\", \"clientSecret\", \"label\"}. An empty clientSecret keeps the stored one. The issuer is the provider's address exactly as its tokens name it - Keycloak's realm address, an Entra ID tenant's v2.0 address, https://accounts.google.com - and has to be reached over HTTPS unless it is on this machine (openidNeedsHttps). The secret is sealed with SECRET_KEY where it is stored. Applies from the next sign-in.",
+        "description": "Body: {\"enabled\", \"issuer\", \"clientId\", \"clientSecret\", \"label\"}. An empty clientSecret keeps the stored one. The issuer is the provider's address exactly as its tokens name it - Keycloak's realm address, an Entra ID tenant's v2.0 address, https://accounts.google.com - and has to be reached over HTTPS unless it is on this machine (openidNeedsHttps). The secret is sealed with SECRET_KEY where it is stored. Applies from the next sign-in. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenIDSettings"
+              },
+              "example": {
+                "enabled": true,
+                "issuer": "https://id.example.com/realms/staff",
+                "clientId": "qubitdesk",
+                "clientSecret": "the client secret",
+                "label": "Company account",
+                "version": "e45d3bca433cac69"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The stored provider, as GET answers"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1170,6 +2185,23 @@
         ],
         "summary": "Read a provider's discovery document without saving anything",
         "description": "Body: {\"issuer\": \"...\"}. Answers {\"ok\": true}, or {\"ok\": false, \"error\": {\"code\", \"message\", \"detail\"}} with what the provider said in detail.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenIDSettings"
+              },
+              "example": {
+                "enabled": true,
+                "issuer": "https://id.example.com/realms/staff",
+                "clientId": "qubitdesk",
+                "clientSecret": "the client secret",
+                "label": "Company account"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Result; the `ok` field tells success from failure"
@@ -1183,9 +2215,145 @@
           "settings"
         ],
         "summary": "Probe an LDAP connection without saving it",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LDAPSettings"
+              },
+              "example": {
+                "enabled": true,
+                "host": "ldap.example.com",
+                "port": 636,
+                "useTls": true,
+                "startTls": false,
+                "skipVerify": false,
+                "bindDn": "cn=qubitdesk,ou=services,dc=example,dc=com",
+                "bindPassword": "the service account password",
+                "baseDn": "ou=people,dc=example,dc=com",
+                "userFilter": "(&(objectClass=person)(uid=%s))",
+                "nameAttribute": "cn",
+                "emailAttribute": "mail",
+                "idAttribute": "entryUUID",
+                "defaultRole": "user",
+                "syncSchedule": "0 2 * * *"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Result; the `ok` field tells success from failure"
+          }
+        }
+      }
+    },
+    "/me/picture": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Your picture",
+        "description": "Answers {\"image\": \"data:image/png;base64,...\", \"version\": 1764700000000}: the copy the bar draws in place of your initials, at most 192 pixels a side. There is no route to anybody else's.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "You have no picture"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Keep a picture",
+        "description": "Body: {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}} - a PNG or a JPEG as a data URI (pictureNotRaster), smaller than 1024 KB (pictureTooLarge) and of at most 16 megapixels (pictureTooManyPixels), and the part to show as fractions of the whole; no crop is the whole image. The part is scaled to fit 192 pixels and written out again as a PNG. The picture itself is kept beside it, so that another part can be chosen later: written out again no larger than 1024 pixels a side, in the format it came in, so whatever its camera wrote into the file is not kept. A body with a crop and no image chooses another part of the picture you have, and answers 404 when you have none. Replaces the picture you had, and answers as GET does. Refused where the installation runs without sign-in (noAuthNoPicture).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "image": {
+                    "type": "string",
+                    "description": "A PNG or a JPEG as a data URI. Left out, crop chooses another part of the picture already kept."
+                  },
+                  "crop": {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "y": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "w": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "h": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    },
+                    "description": "The part to show, as fractions of the whole. Left out, the whole image."
+                  }
+                }
+              },
+              "example": {
+                "image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+                "crop": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1,
+                  "h": 1
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The picture kept"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Take your picture away",
+        "description": "The bar draws your initials again. Having none is not an error.",
+        "responses": {
+          "204": {
+            "description": "Taken away"
+          }
+        }
+      }
+    },
+    "/me/picture/source": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "What another part of your picture is chosen from",
+        "description": "Answers {\"image\": \"data:image/jpeg;base64,...\", \"crop\": {\"x\": 0.1, \"y\": 0, \"w\": 0.8, \"h\": 1}}: the picture your picture's part was cut from, at most 1024 pixels a side, and the part shown now - null for the whole. A picture kept before pictures were kept beside their part answers its own copy, whole. A route of its own, because it is many times the size of GET /me/picture, which every device asks whenever your picture changes.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "You have no picture"
           }
         }
       }
@@ -1222,7 +2390,7 @@
         "summary": "Unlink your account from the provider",
         "description": "The provider signs this account in no more. 404 when it is linked to nothing.",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           }
         }
@@ -1286,12 +2454,19 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/cEpJ5TQDFLEs7ricRNAEvA:APA91bLucMN4lpo92OMIEvEobP1qyRw6UctChLAwfLDU7lr-nrxcxN1EdO9bSjO95-odVg6SUpNRfPyKzheh-w6qQEnGLbFVZXlNGeU1N0LDq0XSy8Y0UztbD-uSw2oLNVFz6C",
+                "keys": {
+                  "p256dh": "BD4rX2czIGm2486Nwof5hspHPNUfCz68irvSGUP4UCO8NBMLJLnA0_GMPRhcNeSVWTyvopwrs_-8yWjcoG1e0Q4",
+                  "auth": "4EEZo5880jQTfJm4qa4SsQ"
+                }
               }
             }
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "description": "The caller's push state, with this browser among the endpoints"
           },
           "400": {
@@ -1322,12 +2497,15 @@
                     "type": "string"
                   }
                 }
+              },
+              "example": {
+                "endpoint": "https://fcm.googleapis.com/fcm/send/cEpJ5TQDFLEs7ricRNAEvA:APA91bLucMN4lpo92OMIEvEobP1qyRw6UctChLAwfLDU7lr-nrxcxN1EdO9bSjO95-odVg6SUpNRfPyKzheh-w6qQEnGLbFVZXlNGeU1N0LDq0XSy8Y0UztbD-uSw2oLNVFz6C"
               }
             }
           }
         },
         "responses": {
-          "200": {
+          "204": {
             "description": "The browser is not pushed to"
           },
           "401": {
@@ -1358,8 +2536,8 @@
         "tags": [
           "me"
         ],
-        "summary": "Where the Android app of this installation is downloaded, and the same as a QR code",
-        "description": "Answers {\"release\": \"https://github.com/dennis-dko/qubitdesk/releases/tag/v0.4.8\", \"download\": \"https://github.com/dennis-dko/qubitdesk/releases/download/v0.4.8/qubitdesk-mobile_v0.4.8.apk\", \"version\": \"v0.4.8\", \"qr\": \"data:image/svg+xml;base64,...\"}. The app belongs to the release it was built with, so these are the release this installation runs; an installation that runs no release - a build from source - is given the newest release's page and neither a download nor a version. version is what the Android app compares its own with at every start, offering to download and install the app at download where it is newer. The code is of the download, or of the page where there is none, for a phone's camera. Needs nothing beyond being signed in.",
+        "summary": "Where the Android app this installation offers is downloaded, and the same as a QR code",
+        "description": "Answers {\"release\": \"https://github.com/dennis-dko/qubitdesk/releases/tag/v0.4.8\", \"download\": \"https://github.com/dennis-dko/qubitdesk/releases/download/v0.4.8/qubitdesk-mobile_v0.4.8.apk\", \"version\": \"v0.4.8\", \"qr\": \"data:image/svg+xml;base64,...\"}. These are the newest release's, where the installation may look for releases, that release is newer than its own, and its app speaks a contract this installation serves - so a phone gets the newest app that fits before the installation is updated. Otherwise they are the release this installation runs, whose app always fits; an installation that runs no release - a build from source - is given the newest release's page and neither a download nor a version. version is what the Android app compares its own with at every start, offering to download and install the app at download where it is newer. The code is of the download, or of the page where there is none, for a phone's camera. Needs nothing beyond being signed in.",
         "responses": {
           "200": {
             "description": "OK"
@@ -1385,6 +2563,14 @@
               "type": "string"
             },
             "description": "Language for the column headings and the values inside them, e.g. `de`. Unknown or absent means English. The importer reads a file in any of these languages whatever this was set to, because the heading row is skipped by position and translated values are recognised in every language."
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "A comma-separated list of ids: exports only those records - the page of the table on screen - of the ones you may see. Absent, the export holds every one; a list that is not one is refused (invalidFields)."
           }
         ],
         "responses": {
@@ -1441,18 +2627,24 @@
                       "false"
                     ],
                     "description": "`true` previews without writing anything. Send the file twice - once to look, once to write - rather than relying on a plan held between requests."
+                  },
+                  "skip": {
+                    "type": "string",
+                    "description": "The rows to leave out, by their line in the file and separated by commas: `3,7,12`. Sent, every other row is written, and a refused row that is left out no longer refuses the file; leaving out every row is refused with `importNothingChosen`. Not sent, every row is written and a single refused row refuses the file, as before there was a choice."
                   }
                 }
+              },
+              "example": {
+                "file": "users.xlsx",
+                "dryRun": "false",
+                "skip": "3,7"
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "What the file would do, or what it did"
-          },
           "201": {
-            "description": "What the file would do, or what it did"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
           "400": {
             "description": "Not a readable workbook of this kind"
@@ -1478,6 +2670,14 @@
               "type": "string"
             },
             "description": "Language for the column headings and the values inside them, e.g. `de`. Unknown or absent means English. The importer reads a file in any of these languages whatever this was set to, because the heading row is skipped by position and translated values are recognised in every language."
+          },
+          {
+            "name": "ids",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "A comma-separated list of ids: exports only those records - the page of the table on screen - of the ones you may see. Absent, the export holds every one; a list that is not one is refused (invalidFields)."
           }
         ],
         "responses": {
@@ -1534,18 +2734,23 @@
                       "false"
                     ],
                     "description": "`true` previews without writing anything. Send the file twice - once to look, once to write - rather than relying on a plan held between requests."
+                  },
+                  "skip": {
+                    "type": "string",
+                    "description": "The rows to leave out, by their line in the file and separated by commas: `3,7,12`. Sent, every other row is written, and a refused row that is left out no longer refuses the file; leaving out every row is refused with `importNothingChosen`. Not sent, every row is written and a single refused row refuses the file, as before there was a choice."
                   }
                 }
+              },
+              "example": {
+                "file": "roles.xlsx",
+                "dryRun": "true"
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "What the file would do, or what it did"
-          },
           "201": {
-            "description": "What the file would do, or what it did"
+            "description": "What the file would do, or what it did - each row that can be written with its `state`: `new`, `changes` or `unchanged`. A row naming what an earlier row of the same file names is refused (`duplicateInFile`), because the two cannot both be written"
           },
           "400": {
             "description": "Not a readable workbook of this kind, or a permission column naming a right this application does not enforce - that one answers `unknownPermissionColumn` with the offending heading, since the file itself reads perfectly well"
@@ -1577,7 +2782,7 @@
           "settings"
         ],
         "summary": "Turn maintenance mode on or off",
-        "description": "While it is on, everything but signing in and the settings themselves is refused, so an administrator cannot lock themselves out of turning it off again.",
+        "description": "While it is on, everything but signing in and the settings themselves is refused, so an administrator cannot lock themselves out of turning it off again. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1591,8 +2796,17 @@
                   "message": {
                     "type": "string",
                     "description": "Shown on the sign-in screen."
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version the card was read with, from GET /maintenance."
                   }
                 }
+              },
+              "example": {
+                "enabled": true,
+                "message": "The database is being upgraded until 18:00.",
+                "version": "942554b5779d812c"
               }
             }
           }
@@ -1600,6 +2814,9 @@
         "responses": {
           "200": {
             "description": "The state as it now stands"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -1622,7 +2839,7 @@
           "settings"
         ],
         "summary": "Restart the process",
-        "description": "Only where the platform can do it: the process replaces itself, which needs exec, so it is refused on Windows with a reason naming what to do instead. And only into a database that answers: the connection the next start opens - the stored one, or the environment's where none is stored - is probed first, the way the start probes it, because a start ends on one that does not answer and nothing would be left to put it right from. The refusal carries what the driver said as `detail`.",
+        "description": "Only where the platform can do it: the process replaces itself, which needs exec, so it is refused on Windows with a reason naming what to do instead. And only into a database that answers: the connection the next start opens - the stored one, or where none is stored the one this process opened - is probed first, the way the start probes it, because a start ends on one that does not answer and nothing would be left to put it right from. The refusal carries what the driver said as `detail`. What that database holds is read too: tables that are not QubitDesk's are refused, because the start would end on its first migration; so is an empty database while the one its connection reached up to v0.4.63 holds the installation, which the start refuses; and so is a newer version of QubitDesk, which this binary would use blind.",
         "responses": {
           "201": {
             "description": "Restarting"
@@ -1631,7 +2848,7 @@
             "description": "The platform cannot restart in place (`restartUnsupported`)"
           },
           "409": {
-            "description": "The database the next start would open does not answer (`restartWouldNotStart`); nothing was restarted"
+            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not QubitDesk's (`restartForeignDatabase`) or a newer version of QubitDesk (`restartNewerDatabase`), or is empty while the one reached up to v0.4.63 holds the installation (`restartInstallationElsewhere`); or a directory synchronisation is under way (`restartDuringSync`); nothing was restarted"
           }
         }
       }
@@ -1642,9 +2859,9 @@
           "settings"
         ],
         "summary": "What a directory synchronisation would do",
-        "description": "Changes nothing, so an administrator can see which accounts a run would remove, and how many unfinished tickets each of them owns and would leave without an owner, before committing to it.",
+        "description": "Changes nothing, so an administrator can see which accounts a run would remove, and how many unfinished tickets each of them owns and would leave without an owner, before committing to it - and, in `switchedOff` and `switchedOn`, which accounts it would take out of use or put back because Active Directory switched them off or on.",
         "responses": {
-          "200": {
+          "201": {
             "description": "The report a run would produce"
           }
         }
@@ -1656,7 +2873,7 @@
           "settings"
         ],
         "summary": "Synchronise accounts with the directory",
-        "description": "Matches on the directory-side identifier rather than the mail address, so a renamed mailbox is not read as a departure. `aborted` carries the reason a guard stopped the run, and `abortCode` with `abortValues` the same reason for a client to put in its reader's language, as with any refusal.",
+        "description": "Matches on the directory-side identifier rather than the mail address, so a renamed mailbox is not read as a departure. `aborted` carries the reason a guard stopped the run, and `abortCode` with `abortValues` the same reason for a client to put in its reader's language, as with any refusal. `switchedOff` lists the accounts it took out of use because Active Directory switched them off - `userAccountControl` saying disabled, or `accountExpires` passed - ending their sessions, and `switchedOn` those it put back because the directory switched them on again. Only an account a run took out of use is put back that way; one an administrator deactivated stays deactivated.",
         "parameters": [
           {
             "name": "confirmed",
@@ -1668,7 +2885,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "201": {
             "description": "What the run did"
           }
         }
@@ -1694,7 +2911,85 @@
           "settings"
         ],
         "summary": "Who changed how the installation is run",
-        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\"}, newest first, fifty at a time; ?before= the id of the oldest entry already shown reads the page before it. Every change that went through to an account (user.created, user.updated, user.deleted, user.role, user.password, users.imported), a role (role.created, role.updated, role.deleted, roles.imported), a setting (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry) or the installation (directory.synchronised, installation.restart, installation.update, installation.setup) is recorded with the account that made it. Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through to an account (user.created, user.updated, user.deleted, user.role, user.password, users.imported), a role (role.created, role.updated, role.deleted, roles.imported), a setting (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry) or the installation (directory.synchronised, installation.restart, installation.update, installation.setup) is recorded with the account that made it. Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "description": "Only the changes made by or to an account or a role whose name contains this text as it is called now, or whose action or detail contains it, whatever its case, umlauts included. Matched as written: a percent sign or an underscore is a character, not a wildcard. Longer than 255 characters, a detail's length, is refused."
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "accounts",
+                "roles",
+                "settings",
+                "installation",
+                "directory",
+                "ticketsetup",
+                "catalog",
+                "communication",
+                "automation"
+              ]
+            },
+            "description": "Only the changes to one part of the installation: accounts (user.*, users.*, contact.portalGiven, contact.portalTaken), roles (role.*, roles.*), settings (settings.*, sysconfig.*), installation (installation.*), directory (directory.*), ticketsetup (queue.*, state.*, priority.*, type.*, calendar.*, serviceLevel.*, unlockStateTypes.*), catalog (catalog.*, classDefinition.*), communication (template.*, notification.*) or automation (macro.*, execPlan.*, job.*). Any other value is refused rather than answered with an empty log, which would read as nothing having changed."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 500,
+              "default": 50
+            },
+            "description": "Changes per page. Default 50, maximum 500; above that the request is refused."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "How many matching changes to skip, newest first."
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Only the changes older than the one with this id: paging by the last entry shown, which cannot skip or repeat one while new changes arrive."
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "desc",
+                "asc"
+              ]
+            },
+            "description": "`desc`, the newest change first (the default), or `asc`, the oldest first - how an audit reads a period. Any other value is refused."
+          },
+          {
+            "name": "actions",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Comma-separated actions, such as `user.created,role.created`, whose sentence on screen contains `q`: a change of one of them matches `q` as well. The log is worded by the screen, in its reader's language, and kept here as codes, so only the screen can say which codes its words mean. Not asked without `q`. Anything not shaped like an action, and more than 64 of them, are refused."
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -1766,7 +3061,7 @@
           "settings"
         ],
         "summary": "What version is running, and whether a newer one exists",
-        "description": "Answers on every deployment, and says which kind it is. `available` is the only field a button should key on: it means a newer version exists, it published a binary for this platform, this deployment is one where installing lasts, and it has not already been downloaded. `installable` is false in a container - a binary swapped inside one is undone by the next recreate, so the image is what gets updated there. `pending` names a version already on disk and waiting for a restart. A lookup that failed comes back as `problem` with a 200 rather than as an error: the release feed being unreachable is not this application being broken. Needs the rights the built-in administrator has, not merely settings:manage.",
+        "description": "Answers on every deployment, and says which kind it is. `available` is the only field a button should key on: it means a newer version exists, it published a binary for this platform, this deployment is one where installing lasts, and it has not already been downloaded. `installable` is false in a container - a binary swapped inside one is undone by the next recreate, so the image is what gets updated there - unless the updater of deploy/compose.update.yaml runs beside it, which `byImage` says. `pending` names a version already on disk and waiting for a restart. A lookup that failed comes back as `problem` with a 200 rather than as an error: the release feed being unreachable is not this application being broken. Needs the rights the built-in administrator has, not merely settings:manage.",
         "responses": {
           "200": {
             "description": "The running version and what is available"
@@ -1781,16 +3076,19 @@
           "settings"
         ],
         "summary": "Download and install the newest release",
-        "description": "Downloads the release's binary for this platform, checks it against the SHA256SUMS published beside it, and puts it where this process's own file is. Nothing is written into place until the hash matches - this is code that will be executed as the application on the next start. It does not restart: replacing the file and replacing the process are separate acts, and Windows cannot do the second at all, so the answer says which case this is. Refused in a container and when the check is switched off.",
+        "description": "Downloads the release's binary for this platform, checks it against the SHA256SUMS published beside it, and puts it where this process's own file is. Nothing is written into place until the hash matches - this is code that will be executed as the application on the next start. It does not restart: replacing the file and replacing the process are separate acts, and Windows cannot do the second at all, so the answer says which case this is. In a container a swapped binary is undone by the next recreate, so there it is refused - unless the updater of deploy/compose.update.yaml runs beside it, and then the press hands it the release instead: it pulls the image and recreates the container, and the answer comes before that. Refused as well when the check is switched off. Before anything is announced, the database the next start would open is asked what the restart asks it.",
         "responses": {
-          "200": {
+          "201": {
             "description": "In place; the answer says whether a restart is needed or possible"
           },
           "400": {
-            "description": "Already current, switched off, or running in a container"
+            "description": "Already current, switched off, or running in a container without the updater beside it"
           },
           "403": {
             "description": "Not an administrator of this installation"
+          },
+          "409": {
+            "description": "The database the next start would open does not answer (`restartWouldNotStart`), holds tables that are not QubitDesk's (`restartForeignDatabase`), or is empty while the one reached up to v0.4.63 holds the installation (`restartInstallationElsewhere`); an update is already being installed (`updateInstalling`); or this version is downloaded already and starts with the next restart (`updateAlreadyInstalled`). Nothing was installed"
           },
           "500": {
             "description": "The download or the checksum failed"
@@ -1883,7 +3181,7 @@
         "summary": "Make a backup now",
         "description": "Reads every table but the sessions in one moment, seals it with BACKUP_PASSPHRASE, keeps it in BACKUP_DIR and removes the oldest past the number the plan keeps. Answers with the backup kept, to be downloaded. Refused as backupNeedsPassphrase where the server has no passphrase. Recorded in the administration log.",
         "responses": {
-          "200": {
+          "201": {
             "description": "Made and kept",
             "content": {
               "application/json": {
@@ -1917,7 +3215,7 @@
           "settings"
         ],
         "summary": "Save when backups are made",
-        "description": "A five-field cron expression read in the installation’s timezone - empty makes no backup on its own - and how many backups are kept. A schedule the scheduler could not read is refused rather than stored. Answers with the whole card. Recorded in the administration log.",
+        "description": "A five-field cron expression read in the installation’s timezone - empty makes no backup on its own - and how many backups are kept. A schedule the scheduler could not read is refused rather than stored. Answers with the whole card. Recorded in the administration log. Sent with the `version` the card was read with, the save is made only if the card still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the save is made whatever the card says now.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1933,8 +3231,17 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 365
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version GET /settings/backups answered; see the description."
                   }
                 }
+              },
+              "example": {
+                "schedule": "0 2 * * *",
+                "keep": 14,
+                "version": "17016779bd9d381c"
               }
             }
           }
@@ -1990,6 +3297,9 @@
           },
           "400": {
             "description": "A schedule that would never run, or a number outside 1 to 365"
+          },
+          "409": {
+            "description": "The card changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       }
@@ -2047,7 +3357,7 @@
           }
         ],
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "404": {
@@ -2089,6 +3399,9 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "enabled": true
               }
             }
           }
@@ -2132,6 +3445,23 @@
           "409": {
             "description": "Another state already has the name"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketStateInput"
+              },
+              "example": {
+                "name": "waiting for the supplier",
+                "description": "Comes back by itself after the wait",
+                "type": "pending-auto",
+                "nextStateId": 2,
+                "valid": true
+              }
+            }
+          }
         }
       }
     },
@@ -2169,6 +3499,23 @@
           },
           "409": {
             "description": "Shipped, or another state already has the name"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketStateInput"
+              },
+              "example": {
+                "name": "waiting for the supplier",
+                "description": "Comes back by itself after the wait",
+                "type": "pending-auto",
+                "nextStateId": 2,
+                "valid": false
+              }
+            }
           }
         }
       },
@@ -2220,6 +3567,22 @@
           "409": {
             "description": "Another priority already has the name"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketPriorityInput"
+              },
+              "example": {
+                "name": "critical",
+                "description": "Business stands still",
+                "level": 1,
+                "valid": true
+              }
+            }
+          }
         }
       }
     },
@@ -2257,6 +3620,22 @@
           },
           "409": {
             "description": "Shipped, or another priority already has the name"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketPriorityInput"
+              },
+              "example": {
+                "name": "critical",
+                "description": "The business stands still",
+                "level": 1,
+                "valid": true
+              }
+            }
           }
         }
       },
@@ -2308,6 +3687,21 @@
           "409": {
             "description": "Another type already has the name"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketTypeInput"
+              },
+              "example": {
+                "name": "Service request",
+                "description": "Something asked for rather than broken",
+                "valid": true
+              }
+            }
+          }
         }
       }
     },
@@ -2345,6 +3739,21 @@
           },
           "409": {
             "description": "Shipped, or another type already has the name"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketTypeInput"
+              },
+              "example": {
+                "name": "Service request",
+                "description": "Something asked for rather than broken",
+                "valid": false
+              }
+            }
           }
         }
       },
@@ -2396,6 +3805,32 @@
           "409": {
             "description": "Another queue already has the name"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueInput"
+              },
+              "example": {
+                "name": "Second level",
+                "parentId": 1,
+                "description": "What the first level hands on",
+                "followUp": "reopen",
+                "unlockMinutes": 240,
+                "portal": false,
+                "access": [
+                  {
+                    "roleId": 2,
+                    "level": "write"
+                  }
+                ],
+                "serviceLevelId": 1,
+                "valid": true
+              }
+            }
+          }
         }
       }
     },
@@ -2433,6 +3868,32 @@
           },
           "409": {
             "description": "Another queue already has the name"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueInput"
+              },
+              "example": {
+                "name": "Second level",
+                "clearParent": true,
+                "description": "What the first level hands on",
+                "followUp": "new-ticket",
+                "unlockMinutes": 0,
+                "portal": false,
+                "access": [
+                  {
+                    "roleId": 2,
+                    "level": "write"
+                  }
+                ],
+                "clearServiceLevel": true,
+                "valid": true
+              }
+            }
           }
         }
       },
@@ -2490,6 +3951,100 @@
           "409": {
             "description": "The queue is only read, or something chosen is no longer offered"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "queueId",
+                  "body"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "queueId": {
+                    "type": "integer"
+                  },
+                  "stateId": {
+                    "type": "integer",
+                    "description": "new where it is left out"
+                  },
+                  "priorityId": {
+                    "type": "integer",
+                    "description": "normal where it is left out"
+                  },
+                  "typeId": {
+                    "type": "integer",
+                    "description": "unclassified where it is left out"
+                  },
+                  "pendingUntil": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When a pending state waits for; a moment still to come"
+                  },
+                  "ownerId": {
+                    "type": "integer"
+                  },
+                  "responsibleId": {
+                    "type": "integer"
+                  },
+                  "contactId": {
+                    "type": "integer"
+                  },
+                  "organisationId": {
+                    "type": "integer"
+                  },
+                  "serviceLevelId": {
+                    "type": "integer",
+                    "description": "Left out, the queue's service level"
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "note",
+                      "phone"
+                    ],
+                    "description": "How the first article arrived; note where it is left out"
+                  },
+                  "customerVisible": {
+                    "type": "boolean",
+                    "description": "Whether the customer sees the first article in the portal"
+                  },
+                  "subject": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "The first article's; the title where it is left out"
+                  },
+                  "body": {
+                    "type": "string",
+                    "description": "The first article"
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "The time worked for it"
+                  }
+                }
+              },
+              "example": {
+                "title": "Printer on the third floor jams",
+                "queueId": 1,
+                "priorityId": 3,
+                "contactId": 1,
+                "organisationId": 1,
+                "channel": "phone",
+                "customerVisible": true,
+                "body": "Called at 9:10 - the printer jams on every second page since this morning.",
+                "minutes": 5
+              }
+            }
+          }
         }
       }
     },
@@ -2521,6 +4076,35 @@
           },
           "409": {
             "description": "The caller keeps a search of that name already, or keeps 50"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "query"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "query": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "The ticket list's query, as its address carries it"
+                  }
+                }
+              },
+              "example": {
+                "name": "Open in second level",
+                "query": "queue=2&state=open"
+              }
+            }
           }
         }
       }
@@ -2625,6 +4209,87 @@
           "409": {
             "description": "Something chosen is no longer offered"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "queueId": {
+                    "type": "integer"
+                  },
+                  "stateId": {
+                    "type": "integer",
+                    "description": "new where it is left out"
+                  },
+                  "priorityId": {
+                    "type": "integer",
+                    "description": "normal where it is left out"
+                  },
+                  "typeId": {
+                    "type": "integer",
+                    "description": "unclassified where it is left out"
+                  },
+                  "pendingUntil": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When a pending state waits for; a moment still to come"
+                  },
+                  "ownerId": {
+                    "type": "integer"
+                  },
+                  "responsibleId": {
+                    "type": "integer"
+                  },
+                  "contactId": {
+                    "type": "integer"
+                  },
+                  "organisationId": {
+                    "type": "integer"
+                  },
+                  "serviceLevelId": {
+                    "type": "integer"
+                  },
+                  "clearOwner": {
+                    "type": "boolean",
+                    "description": "true takes the owner off; an absent ownerId leaves it"
+                  },
+                  "clearResponsible": {
+                    "type": "boolean",
+                    "description": "true takes the responsible agent off"
+                  },
+                  "clearContact": {
+                    "type": "boolean",
+                    "description": "true takes the contact off"
+                  },
+                  "clearOrganisation": {
+                    "type": "boolean",
+                    "description": "true takes the organisation off"
+                  },
+                  "clearServiceLevel": {
+                    "type": "boolean",
+                    "description": "true takes the service level off"
+                  },
+                  "locked": {
+                    "type": "boolean",
+                    "description": "Locks the ticket to its owner, or frees it"
+                  }
+                }
+              },
+              "example": {
+                "stateId": 4,
+                "pendingUntil": "2026-12-18T09:00:00Z",
+                "ownerId": 3,
+                "locked": true
+              }
+            }
+          }
         }
       },
       "delete": {
@@ -2674,6 +4339,9 @@
                     "type": "integer"
                   }
                 }
+              },
+              "example": {
+                "intoId": 42
               }
             }
           }
@@ -2716,6 +4384,23 @@
           },
           "404": {
             "description": "Not found, or not worked in"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleInput"
+              },
+              "example": {
+                "channel": "note",
+                "customerVisible": false,
+                "subject": "Spare part ordered",
+                "body": "Ordered a new fuser unit; arrives on Thursday.",
+                "minutes": 10
+              }
+            }
           }
         }
       }
@@ -2801,6 +4486,24 @@
           "409": {
             "description": "Another organisation already has the number"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganisationInput"
+              },
+              "example": {
+                "name": "Nordwind Logistik GmbH",
+                "number": "K-10482",
+                "url": "https://www.example.com",
+                "address": "Am Hafen 4\n20457 Hamburg",
+                "note": "Support contract until 2027",
+                "valid": true
+              }
+            }
+          }
         }
       }
     },
@@ -2837,6 +4540,24 @@
           },
           "409": {
             "description": "Another organisation already has the number"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrganisationInput"
+              },
+              "example": {
+                "name": "Nordwind Logistik GmbH",
+                "number": "K-10482",
+                "url": "https://www.example.com",
+                "address": "Am Hafen 6\n20457 Hamburg",
+                "note": "Support contract until 2027",
+                "valid": true
+              }
+            }
           }
         }
       },
@@ -2891,6 +4612,25 @@
           "409": {
             "description": "Another contact already has the address, or the organisation is no longer offered"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactInput"
+              },
+              "example": {
+                "name": "Jana Krüger",
+                "email": "jana.krueger@example.com",
+                "phone": "+49 40 1234567",
+                "note": "Prefers to be called back",
+                "organisationId": 1,
+                "seesOrganisation": false,
+                "valid": true
+              }
+            }
+          }
         }
       }
     },
@@ -2928,6 +4668,24 @@
           },
           "409": {
             "description": "Another contact or another account already has the address, the address of a contact with portal access was taken away, or the organisation is no longer offered"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactInput"
+              },
+              "example": {
+                "name": "Jana Krüger",
+                "email": "jana.krueger@example.com",
+                "phone": "+49 40 1234568",
+                "note": "Prefers to be called back",
+                "clearOrganisation": true,
+                "valid": true
+              }
+            }
           }
         }
       },
@@ -2969,6 +4727,31 @@
           },
           "409": {
             "description": "The contact is retired or has no address, an account already has the address, or the contact's account works on the staff side or comes from the directory"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "password"
+                ],
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "format": "password",
+                    "minLength": 8,
+                    "maxLength": 72,
+                    "description": "The initial password, replaced at the first sign-in"
+                  }
+                }
+              },
+              "example": {
+                "password": "Ostsee-Morgen-42"
+              }
+            }
           }
         }
       },
@@ -3040,6 +4823,9 @@
                 "required": [
                   "value"
                 ]
+              },
+              "example": {
+                "value": "false"
               }
             }
           }
@@ -3128,6 +4914,29 @@
           },
           "413": {
             "description": "A request larger than one file of 20 MB"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "At most 10 MB"
+                  }
+                }
+              },
+              "example": {
+                "file": "screenshot.png"
+              }
+            }
           }
         }
       }
@@ -3254,6 +5063,47 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "name": "Hamburg office",
+                "description": "The hours the first level is staffed",
+                "zone": "Europe/Berlin",
+                "holidayPlace": "DE-HH",
+                "hours": [
+                  {
+                    "weekday": 1,
+                    "from": "08:00",
+                    "to": "17:00"
+                  },
+                  {
+                    "weekday": 2,
+                    "from": "08:00",
+                    "to": "17:00"
+                  },
+                  {
+                    "weekday": 3,
+                    "from": "08:00",
+                    "to": "17:00"
+                  },
+                  {
+                    "weekday": 4,
+                    "from": "08:00",
+                    "to": "17:00"
+                  },
+                  {
+                    "weekday": 5,
+                    "from": "08:00",
+                    "to": "17:00"
+                  }
+                ],
+                "freeDays": [
+                  {
+                    "day": "2026-12-24",
+                    "recurring": true,
+                    "name": "Christmas Eve"
+                  }
+                ],
+                "valid": true
               }
             }
           }
@@ -3356,6 +5206,41 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "name": "Hamburg office",
+                "description": "The hours the first level is staffed",
+                "zone": "Europe/Berlin",
+                "holidayPlace": "DE-HH",
+                "hours": [
+                  {
+                    "weekday": 1,
+                    "from": "08:00",
+                    "to": "18:00"
+                  },
+                  {
+                    "weekday": 2,
+                    "from": "08:00",
+                    "to": "18:00"
+                  },
+                  {
+                    "weekday": 3,
+                    "from": "08:00",
+                    "to": "18:00"
+                  },
+                  {
+                    "weekday": 4,
+                    "from": "08:00",
+                    "to": "18:00"
+                  },
+                  {
+                    "weekday": 5,
+                    "from": "08:00",
+                    "to": "18:00"
+                  }
+                ],
+                "freeDays": [],
+                "valid": true
               }
             }
           }
@@ -3449,6 +5334,15 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "name": "Gold",
+                "description": "For contracts with a hotline",
+                "calendarId": 1,
+                "firstResponseMinutes": 60,
+                "updateMinutes": 240,
+                "solutionMinutes": 480,
+                "valid": true
               }
             }
           }
@@ -3521,6 +5415,15 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "name": "Gold",
+                "description": "For contracts with a hotline",
+                "clearCalendar": true,
+                "firstResponseMinutes": 30,
+                "updateMinutes": 240,
+                "solutionMinutes": 480,
+                "valid": true
               }
             }
           }
@@ -3720,6 +5623,26 @@
                     "description": "The steps in the order they are taken; sent, they take the place of every step the macro had"
                   }
                 }
+              },
+              "example": {
+                "name": "Hand on to the second level",
+                "description": "With a note saying why",
+                "valid": true,
+                "actions": [
+                  {
+                    "type": "TeamSet",
+                    "parameters": {
+                      "queueId": "2"
+                    }
+                  },
+                  {
+                    "type": "ArticleCreate",
+                    "parameters": {
+                      "channel": "note",
+                      "body": "Handed on: needs an administrator."
+                    }
+                  }
+                ]
               }
             }
           }
@@ -3796,6 +5719,24 @@
                     "description": "The steps in the order they are taken; sent, they take the place of every step the macro had"
                   }
                 }
+              },
+              "example": {
+                "name": "Hand on to the second level",
+                "valid": true,
+                "actions": [
+                  {
+                    "type": "TeamSet",
+                    "parameters": {
+                      "queueId": "2"
+                    }
+                  },
+                  {
+                    "type": "PrioritySet",
+                    "parameters": {
+                      "priorityId": "2"
+                    }
+                  }
+                ]
               }
             }
           }
@@ -3904,6 +5845,22 @@
                     "description": "An event-based plan's events, as `events` in the list names them"
                   }
                 }
+              },
+              "example": {
+                "name": "Weekday mornings",
+                "description": "Before the first level starts",
+                "valid": true,
+                "type": "TimeBased",
+                "weekdays": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  5
+                ],
+                "times": [
+                  "07:30"
+                ]
               }
             }
           }
@@ -3991,6 +5948,14 @@
                     "description": "An event-based plan's events, as `events` in the list names them"
                   }
                 }
+              },
+              "example": {
+                "name": "When a ticket arrives",
+                "valid": true,
+                "type": "EventBased",
+                "events": [
+                  "TicketCreate"
+                ]
               }
             }
           }
@@ -4074,6 +6039,13 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "types": [
+                  "new",
+                  "open",
+                  "pending-reminder"
+                ]
               }
             }
           }
@@ -4178,6 +6150,25 @@
                     "description": "The execution plans that say when the job runs; none runs it only by hand"
                   }
                 }
+              },
+              "example": {
+                "name": "Close what waited too long",
+                "description": "Every weekday morning",
+                "valid": true,
+                "criteria": {
+                  "stateIds": [
+                    4
+                  ],
+                  "queueIds": [
+                    1
+                  ]
+                },
+                "macroIds": [
+                  1
+                ],
+                "planIds": [
+                  1
+                ]
               }
             }
           }
@@ -4282,6 +6273,21 @@
                     "description": "The execution plans that say when the job runs; none runs it only by hand"
                   }
                 }
+              },
+              "example": {
+                "name": "Close what waited too long",
+                "valid": false,
+                "criteria": {
+                  "stateIds": [
+                    4
+                  ]
+                },
+                "macroIds": [
+                  1
+                ],
+                "planIds": [
+                  1
+                ]
               }
             }
           }
@@ -4325,7 +6331,7 @@
         "summary": "Run a job now",
         "description": "Runs the job once on the tickets its criteria take now - the oldest first, at most 500 - taking its macros through each as the application, so that every step meets the rules a person's change meets and is written into the history as the system's. A ticket whose step is refused is left there and the refusal kept among the run's `lines`, with its `code` and `values`; a retired macro is passed over and said so. Answers what the run did. Takes `automation:write`.",
         "responses": {
-          "200": {
+          "201": {
             "description": "What the run did"
           },
           "404": {
@@ -4434,6 +6440,31 @@
                     "description": "What it says, at most once per language the installation speaks"
                   }
                 }
+              },
+              "example": {
+                "name": "New ticket in my queues",
+                "description": "For the agents who follow a queue",
+                "valid": true,
+                "events": [
+                  "TicketCreate"
+                ],
+                "criteria": {
+                  "queueIds": [
+                    1
+                  ]
+                },
+                "recipients": [
+                  "AgentMyQueues"
+                ],
+                "oncePerDay": false,
+                "optional": true,
+                "messages": [
+                  {
+                    "language": "en",
+                    "subject": "New ticket: <KIX_TICKET_Title>",
+                    "body": "A ticket arrived in <KIX_TICKET_Queue>."
+                  }
+                ]
               }
             }
           }
@@ -4534,6 +6565,27 @@
                     "description": "What it says, at most once per language the installation speaks"
                   }
                 }
+              },
+              "example": {
+                "name": "New ticket in my queues",
+                "valid": true,
+                "events": [
+                  "TicketCreate"
+                ],
+                "criteria": {},
+                "recipients": [
+                  "AgentMyQueues",
+                  "AgentWatcher"
+                ],
+                "oncePerDay": true,
+                "optional": true,
+                "messages": [
+                  {
+                    "language": "en",
+                    "subject": "New ticket: <KIX_TICKET_Title>",
+                    "body": "A ticket arrived in <KIX_TICKET_Queue>."
+                  }
+                ]
               }
             }
           }
@@ -4560,7 +6612,7 @@
         "summary": "Delete a notification",
         "description": "What it already told somebody stays told. Takes `communication:write`.",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "404": {
@@ -4679,6 +6731,15 @@
                     }
                   }
                 }
+              },
+              "example": {
+                "switchedOff": [
+                  3
+                ],
+                "followed": [
+                  1,
+                  2
+                ]
               }
             }
           }
@@ -4743,6 +6804,13 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "name": "Password reset",
+                "subject": "Your new password",
+                "body": "Hello <KIX_CONTACT_Firstname>, your password has been reset.",
+                "queueId": 1,
+                "valid": true
               }
             }
           }
@@ -4810,6 +6878,13 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "name": "Password reset",
+                "subject": "Your new password",
+                "body": "Hello <KIX_CONTACT_Firstname>, your password has been reset.",
+                "clearQueue": true,
+                "valid": true
               }
             }
           }
@@ -4836,7 +6911,7 @@
         "summary": "Delete an answer template",
         "description": "Takes `communication:write`.",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "404": {
@@ -4909,6 +6984,12 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "name": "Working remotely",
+                "description": "VPN, video calls and the like",
+                "parentId": 1,
+                "valid": true
               }
             }
           }
@@ -4958,6 +7039,12 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "name": "Working remotely",
+                "description": "VPN, video calls and the like",
+                "clearParent": true,
+                "valid": true
               }
             }
           }
@@ -4984,7 +7071,7 @@
         "summary": "Delete a category of the knowledge base",
         "description": "One with articles or categories under it is refused with how many. Takes `faq:write`.",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "404": {
@@ -5070,6 +7157,15 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "categoryId": 1,
+                "title": "Connecting to the VPN",
+                "body": "Open the VPN client and sign in with your usual password.",
+                "keywords": "vpn remote",
+                "visibility": "external",
+                "language": "en",
+                "valid": true
               }
             }
           }
@@ -5142,6 +7238,15 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "categoryId": 1,
+                "title": "Connecting to the VPN",
+                "body": "Open the VPN client, choose Hamburg and sign in with your usual password.",
+                "keywords": "vpn remote",
+                "visibility": "external",
+                "language": "en",
+                "valid": true
               }
             }
           }
@@ -5165,7 +7270,7 @@
         "summary": "Delete an article of the knowledge base",
         "description": "Takes `faq:write`.",
         "responses": {
-          "200": {
+          "204": {
             "description": "Deleted"
           },
           "404": {
@@ -5231,6 +7336,39 @@
           },
           "409": {
             "description": "The account signs in as no contact, the contact is retired, or the portal offers no queue"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "body"
+                ],
+                "properties": {
+                  "queueId": {
+                    "type": "integer",
+                    "description": "Which of the queues offered in the portal; needed only where there is more than one"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "body": {
+                    "type": "string",
+                    "description": "What happened"
+                  }
+                }
+              },
+              "example": {
+                "queueId": 1,
+                "title": "Cannot sign in to the VPN",
+                "body": "Since this morning the VPN client says my password is wrong."
+              }
+            }
           }
         }
       }
@@ -5319,6 +7457,32 @@
           "409": {
             "description": "The ticket is finished and its queue takes no answer, or the contact is retired"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "body"
+                ],
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "maxLength": 255
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                }
+              },
+              "example": {
+                "subject": "Still not working",
+                "body": "I restarted the laptop, and it says the same."
+              }
+            }
+          }
         }
       }
     },
@@ -5358,6 +7522,29 @@
           },
           "404": {
             "description": "Not a ticket the caller follows, or not an article they wrote"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "At most 10 MB"
+                  }
+                }
+              },
+              "example": {
+                "file": "screenshot.png"
+              }
+            }
           }
         }
       }
@@ -5538,6 +7725,23 @@
           "409": {
             "description": "The class already holds the name"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogEntryInput"
+              },
+              "example": {
+                "class": "ITSM::ConfigItem::DeploymentState",
+                "name": "Under maintenance",
+                "comment": "Running, with work planned on it",
+                "functionality": "productive",
+                "valid": true
+              }
+            }
+          }
         }
       }
     },
@@ -5571,6 +7775,23 @@
           },
           "409": {
             "description": "The class already holds the name"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogEntryInput"
+              },
+              "example": {
+                "class": "ITSM::ConfigItem::DeploymentState",
+                "name": "Under maintenance",
+                "comment": "Running, with work planned on it",
+                "functionality": "productive",
+                "valid": false
+              }
+            }
           }
         }
       }
@@ -5652,6 +7873,62 @@
           "404": {
             "description": "No such class"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "attributes"
+                ],
+                "properties": {
+                  "attributes": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ClassAttribute"
+                    },
+                    "description": "The class's whole definition, kept as its next version"
+                  }
+                }
+              },
+              "example": {
+                "attributes": [
+                  {
+                    "key": "SerialNumber",
+                    "name": "Serial number",
+                    "type": "Text",
+                    "countMin": 0,
+                    "countMax": 1,
+                    "countDefault": 1,
+                    "searchable": true,
+                    "maxLength": 50
+                  },
+                  {
+                    "key": "NIC",
+                    "name": "Network interface",
+                    "type": "Text",
+                    "countMin": 0,
+                    "countMax": 4,
+                    "countDefault": 1,
+                    "maxLength": 50,
+                    "sub": [
+                      {
+                        "key": "IPAddress",
+                        "name": "IP address",
+                        "type": "Text",
+                        "countMin": 0,
+                        "countMax": 8,
+                        "countDefault": 1,
+                        "maxLength": 40
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
         }
       }
     },
@@ -5723,6 +8000,41 @@
           },
           "403": {
             "description": "Not permitted"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigItemInput"
+              },
+              "example": {
+                "classId": 1,
+                "name": "Laptop HH-0187",
+                "deploymentStateId": 3,
+                "incidentStateId": 1,
+                "data": {
+                  "SerialNumber": [
+                    {
+                      "value": "5CG1234XYZ"
+                    }
+                  ],
+                  "NIC": [
+                    {
+                      "value": "eth0",
+                      "sub": {
+                        "IPAddress": [
+                          {
+                            "value": "10.0.4.17"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -5847,6 +8159,29 @@
           "404": {
             "description": "No such item"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigItemInput"
+              },
+              "example": {
+                "classId": 1,
+                "name": "Laptop HH-0187",
+                "deploymentStateId": 4,
+                "incidentStateId": 1,
+                "data": {
+                  "SerialNumber": [
+                    {
+                      "value": "5CG1234XYZ"
+                    }
+                  ]
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -5953,13 +8288,20 @@
                     ]
                   }
                 }
+              },
+              "example": {
+                "sourceObject": "ticket",
+                "sourceId": 12,
+                "targetObject": "configitem",
+                "targetId": 3,
+                "type": "DependsOn"
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "201": {
+            "description": "Created"
           }
         }
       }
@@ -6112,13 +8454,23 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "title": "Replace the core switch in Hamburg",
+                "description": "The switch is out of support.",
+                "justification": "Two outages in a month.",
+                "managerId": 2,
+                "builderId": 3,
+                "categoryId": 1,
+                "impactId": 2,
+                "requestedAt": "2027-01-15T18:00:00Z"
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "OK"
+          "201": {
+            "description": "Created"
           }
         }
       }
@@ -6225,6 +8577,11 @@
                     "type": "boolean"
                   }
                 }
+              },
+              "example": {
+                "title": "Replace the core switch in Hamburg",
+                "stateId": 2,
+                "clearBuilder": true
               }
             }
           }
@@ -6355,6 +8712,15 @@
                     "type": "integer"
                   }
                 }
+              },
+              "example": {
+                "title": "Move the uplinks",
+                "instruction": "One uplink at a time.",
+                "workOrderTypeId": 1,
+                "agentId": 3,
+                "plannedStartAt": "2027-01-15T18:00:00Z",
+                "plannedEndAt": "2027-01-15T20:00:00Z",
+                "plannedMinutes": 120
               }
             }
           }
@@ -6463,6 +8829,11 @@
                     "type": "integer"
                   }
                 }
+              },
+              "example": {
+                "report": "Both uplinks moved, no loss of service.",
+                "stateId": 3,
+                "minutes": 95
               }
             }
           }
@@ -6523,50 +8894,524 @@
       }
     },
     "schemas": {
-      "DocumentTable": {
+      "RoleInput": {
         "type": "object",
-        "description": "A set of figures as the screen showed them.",
         "properties": {
-          "columns": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Needed when creating; a system role cannot be renamed."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "permissions": {
             "type": "array",
             "items": {
               "type": "string"
-            }
-          },
-          "numeric": {
-            "type": "array",
-            "items": {
-              "type": "boolean"
             },
-            "description": "Which columns are set flush right. The interface knows, because its own headings carry a class saying so."
+            "description": "The permissions the role grants, at least one."
           },
-          "rows": {
-            "type": "array",
-            "items": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
+          "version": {
+            "type": "string",
+            "description": "The version the role was read with, for PUT /roles/{id}; creating a role passes it over."
           }
         }
       },
-      "DocumentSection": {
+      "HolidayChoice": {
         "type": "object",
-        "description": "One heading, with a chart and a table under it. Both are optional: the statistics screen is two charts and no table, and overtime is neither.",
         "properties": {
-          "heading": {
-            "type": "string"
-          },
-          "caption": {
-            "type": "string"
-          },
-          "chart": {
+          "place": {
             "type": "string",
-            "description": "A PNG as a data URI, beginning `data:image/png;base64,`. Anything else is refused - a URL would be this server fetching whatever address a request named."
+            "nullable": true,
+            "description": "A country by its ISO 3166-1 code, with its region after a dash where it has one - AT, DE-BY - or `none`, or empty."
+          }
+        }
+      },
+      "LDAPSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
           },
-          "table": {
-            "$ref": "#/components/schemas/DocumentTable"
+          "host": {
+            "type": "string",
+            "description": "Needed where the directory is switched on."
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535,
+            "description": "1 to 65535 where the directory is switched on."
+          },
+          "startTls": {
+            "type": "boolean"
+          },
+          "useTls": {
+            "type": "boolean"
+          },
+          "skipVerify": {
+            "type": "boolean",
+            "description": "Accepts a certificate that cannot be verified."
+          },
+          "bindDn": {
+            "type": "string"
+          },
+          "bindPassword": {
+            "type": "string",
+            "description": "Write-only: never sent back. Empty keeps the stored one."
+          },
+          "baseDn": {
+            "type": "string",
+            "description": "Needed where the directory is switched on."
+          },
+          "userFilter": {
+            "type": "string",
+            "description": "Holds %s, which stands for the name somebody signs in with; needed where the directory is switched on."
+          },
+          "nameAttribute": {
+            "type": "string"
+          },
+          "emailAttribute": {
+            "type": "string"
+          },
+          "idAttribute": {
+            "type": "string",
+            "description": "The identifier that survives a rename. Without it the synchronisation matches on the mail address, and a renamed mailbox reads as a departure: the account is erased and its tickets are left without an owner."
+          },
+          "defaultRole": {
+            "type": "string",
+            "description": "The role an account from the directory is given, by its name. A role that administers the installation is refused."
+          },
+          "syncSchedule": {
+            "type": "string",
+            "description": "A cron expression for the automatic synchronisation, or empty for none. Unlike the rest it applies at the next start."
+          },
+          "version": {
+            "type": "string",
+            "description": "What the card was read with, compared by a save and passed over by a test."
+          }
+        }
+      },
+      "OpenIDSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The provider's address exactly as its tokens name it."
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "type": "string",
+            "description": "Write-only: never sent back. Empty keeps the stored one."
+          },
+          "label": {
+            "type": "string",
+            "description": "Names the provider on the sign-in form, \"Sign in with\" it."
+          },
+          "version": {
+            "type": "string",
+            "description": "What the card was read with, compared by a save and passed over by a test."
+          }
+        }
+      },
+      "OrganisationInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "number": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "Unique where given; empty keeps none"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Its website, an http or https address, shown as a link"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "valid": {
+            "type": "boolean",
+            "description": "false retires it: kept where it is used, offered nowhere new"
+          }
+        }
+      },
+      "ContactInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 255,
+            "description": "Unique where given; empty keeps none"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "organisationId": {
+            "type": "integer",
+            "description": "The organisation the contact belongs to"
+          },
+          "clearOrganisation": {
+            "type": "boolean",
+            "description": "true takes the organisation away; an absent organisationId leaves it"
+          },
+          "seesOrganisation": {
+            "type": "boolean",
+            "description": "Whether the contact reads their organisation's tickets in the portal as well as their own; off unless turned on"
+          },
+          "valid": {
+            "type": "boolean",
+            "description": "false retires it: kept where it is used, offered nowhere new"
+          }
+        }
+      },
+      "QueueInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "parentId": {
+            "type": "integer",
+            "description": "The queue it stands under"
+          },
+          "clearParent": {
+            "type": "boolean",
+            "description": "true moves it to the top; an absent parentId leaves it where it is"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "followUp": {
+            "type": "string",
+            "enum": [
+              "reopen",
+              "reject",
+              "new-ticket"
+            ],
+            "description": "What a customer's answer to a finished ticket does: opens it again, is refused, or becomes a new ticket"
+          },
+          "unlockMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "How long a lock lasts before it frees itself, in the installation's calendar; 0 never"
+          },
+          "portal": {
+            "type": "boolean",
+            "description": "Offered in the portal, where customers open tickets"
+          },
+          "access": {
+            "type": "array",
+            "description": "Every role that reaches the queue and how; sent, it takes the place of the access the queue had",
+            "items": {
+              "type": "object",
+              "required": [
+                "roleId",
+                "level"
+              ],
+              "properties": {
+                "roleId": {
+                  "type": "integer"
+                },
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "read",
+                    "write"
+                  ]
+                }
+              }
+            }
+          },
+          "serviceLevelId": {
+            "type": "integer",
+            "description": "The service level its tickets start with"
+          },
+          "clearServiceLevel": {
+            "type": "boolean",
+            "description": "true takes the service level away; an absent serviceLevelId leaves it"
+          },
+          "valid": {
+            "type": "boolean",
+            "description": "false retires it: kept where it is used, offered nowhere new"
+          }
+        }
+      },
+      "TicketStateInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "new",
+              "open",
+              "pending-reminder",
+              "pending-auto",
+              "closed",
+              "removed"
+            ],
+            "description": "What the state means to the code; merged is reached by merging and never chosen"
+          },
+          "nextStateId": {
+            "type": "integer",
+            "description": "For a pending-auto state, the state a ticket moves on to once its moment has come"
+          },
+          "valid": {
+            "type": "boolean",
+            "description": "false retires it: kept where it is used, offered nowhere new"
+          }
+        }
+      },
+      "TicketPriorityInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 99,
+            "description": "Orders the priorities, 1 the most urgent"
+          },
+          "valid": {
+            "type": "boolean",
+            "description": "false retires it: kept where it is used, offered nowhere new"
+          }
+        }
+      },
+      "TicketTypeInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "valid": {
+            "type": "boolean",
+            "description": "false retires it: kept where it is used, offered nowhere new"
+          }
+        }
+      },
+      "CatalogEntryInput": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "type": "string",
+            "description": "The list it is a value of, such as ITSM::ConfigItem::DeploymentState; a value stays in the class it was added to"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "functionality": {
+            "type": "string",
+            "description": "What it means to the code, one its class allows - a deployment state is preproductive, productive or postproductive, an incident state operational, warning or incident - and empty in every other class"
+          },
+          "valid": {
+            "type": "boolean",
+            "description": "false retires it: kept where it is used, offered nowhere new"
+          }
+        }
+      },
+      "AttributeValue": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "Written as a string whatever its type: a date as 2006-01-02, a moment in RFC 3339, and a list value, an item, a contact or an organisation by its id"
+          },
+          "sub": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AttributeValue"
+              }
+            },
+            "description": "The values of the attributes beneath this one, by their keys"
+          }
+        }
+      },
+      "ConfigItemInput": {
+        "type": "object",
+        "properties": {
+          "classId": {
+            "type": "integer",
+            "description": "The class an item is made in; named only when the item is made"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "deploymentStateId": {
+            "type": "integer"
+          },
+          "incidentStateId": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/AttributeValue"
+              }
+            },
+            "description": "Every occurrence of every attribute by its key, as the class's definition allows"
+          }
+        }
+      },
+      "ClassAttribute": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "type"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Names it among its siblings, and is what an item's values are kept under: a letter, then letters and digits"
+          },
+          "name": {
+            "type": "string",
+            "description": "What a screen calls it"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "Section",
+              "Text",
+              "TextArea",
+              "Date",
+              "DateTime",
+              "GeneralCatalog",
+              "CIClassReference",
+              "Contact",
+              "Organisation"
+            ]
+          },
+          "countMin": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "countMax": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "countDefault": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "required": {
+            "type": "boolean",
+            "description": "A value given may not be empty"
+          },
+          "searchable": {
+            "type": "boolean",
+            "description": "Offered to a search for items"
+          },
+          "maxLength": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Bounds a text; 0 for every other type"
+          },
+          "catalog": {
+            "type": "string",
+            "description": "The general catalog class a GeneralCatalog attribute picks from"
+          },
+          "classes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The classes a CIClassReference attribute may name an item of"
+          },
+          "sub": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassAttribute"
+            },
+            "description": "The attributes that belong to each occurrence of this one"
+          }
+        }
+      },
+      "ArticleInput": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "enum": [
+              "note",
+              "phone"
+            ],
+            "description": "Mail and the portal have ways of their own"
+          },
+          "customerVisible": {
+            "type": "boolean",
+            "description": "Whether the customer sees it in the portal"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "body": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The time worked for it"
           }
         }
       }

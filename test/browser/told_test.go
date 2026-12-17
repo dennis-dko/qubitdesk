@@ -39,7 +39,7 @@ func TestAnAgentReadsWhatTheyWereToldOnTheTicketsScreen(t *testing.T) {
 		t.Fatal("could not set the notification up and open the tickets")
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn(workerEmail, workerPassword)
 	p.waitGone("#login-screen")
 	p.settled()

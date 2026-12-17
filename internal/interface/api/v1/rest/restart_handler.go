@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"gofr.dev/pkg/gofr"
@@ -44,6 +45,10 @@ type RestartHandler struct {
 	// environment and never comes back.
 	running appconfig.Datasource
 
+	// chain is what this binary's migrations say about a database; see
+	// WithMigrationChain.
+	chain appconfig.Chain
+
 	// liveLogLevel says whether a saved log level is already in force, which it
 	// is wherever the process output is captured. Kept as a flag rather than
 	// inferred, because "the sink exists" is main's knowledge and this card's job
@@ -67,6 +72,29 @@ type RestartHandler struct {
 	// misses that gap reports success without anything having happened. A value
 	// that is different afterwards is the only honest signal.
 	startedAt time.Time
+
+	// directory is the directory synchronisation; see WithDirectorySync.
+	directory runHolder
+
+	// replace replaces the process: restart.Now, or in a test a stand-in, where
+	// replacing the process would replace the test.
+	replace func() error
+
+	// pressing serialises what a press decides, so two presses at once cannot
+	// both decide, and one refused cannot be heard by the other as a restart on
+	// its way.
+	pressing sync.Mutex
+
+	// restarting is true from the press that holds the directory's runs off until
+	// replacing the process fails, so a second press is answered as the first
+	// was rather than asking the directory again and hearing of the restart's
+	// own hold as a run under way.
+	restarting bool
+}
+
+// runHolder is as much of the directory synchronisation as a restart asks of it.
+type runHolder interface {
+	HoldOff() (release func(), held bool)
 }
 
 // NewRestartHandler creates the handler.
@@ -86,7 +114,35 @@ func NewRestartHandler(
 		liveLogLevel: liveLogLevel,
 		fromFile:     fromFile,
 		startedAt:    time.Now(),
+		replace:      restart.Now,
 	}
+}
+
+// WithDirectorySync attaches the directory synchronisation, whose runs a restart
+// must not cut off.
+func (h *RestartHandler) WithDirectorySync(runs runHolder) *RestartHandler {
+	h.directory = runs
+
+	return h
+}
+
+// holdTheDirectory holds the directory's runs off for a restart, or reports one
+// under way. With no synchronisation attached there is nothing to hold.
+func (h *RestartHandler) holdTheDirectory() (release func(), held bool) {
+	if h.directory == nil {
+		return func() {}, true
+	}
+
+	return h.directory.HoldOff()
+}
+
+// WithMigrationChain attaches what this binary's migrations say about a
+// database, which the restart asks of the next start's before replacing the
+// process; see theNextStartWouldStart.
+func (h *RestartHandler) WithMigrationChain(chain appconfig.Chain) *RestartHandler {
+	h.chain = chain
+
+	return h
 }
 
 // WithFileSchedule attaches the directory schedule the configuration file gives.
@@ -421,9 +477,15 @@ func formatRatio(ratio float64) string {
 //
 // The port is defaulted through the same function that fills it in for GoFr, so
 // a connection that leaves it empty and one that spells out the default it would
-// have been given are the same connection here as well as in fact.
+// have been given are the same connection here as well as in fact. So are an SSL
+// mode left empty and "disable", which GoFr puts in its place, and a SQLite name
+// with and without the .db the start opens it with.
 func connectionSummary(ds appconfig.Datasource) string {
 	dialect := strings.ToLower(ds.Dialect)
+
+	if dialect == "sqlite" {
+		return dialect + " " + ds.SQLiteFile()
+	}
 
 	// A file on disk: host, port and user say nothing about it, and the name is
 	// the path.
@@ -442,7 +504,7 @@ func connectionSummary(ds appconfig.Datasource) string {
 	summary := fmt.Sprintf("%s %s%s:%s/%s",
 		dialect, user, ds.Host, appconfig.DefaultPortFor(ds.Dialect, ds.Port), ds.Name)
 
-	if ds.SSLMode != "" {
+	if ds.SSLMode != "" && !strings.EqualFold(ds.SSLMode, "disable") {
 		summary += " (" + ds.SSLMode + ")"
 	}
 
@@ -469,8 +531,17 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 
 	// Ahead of the platform's own refusal, so that a restart that could not go
 	// ahead anyway does not depend on which of the two is asked first.
-	if err := theNextStartWouldStart(c, h.running); err != nil {
+	contents, err := theNextStartWouldStart(c, h.running, h.chain)
+	if err != nil {
 		return nil, err
+	}
+
+	// A restart starts this binary again, which can only use a later version's
+	// schema blind. An update is let past this, because what it installs may be
+	// the version that schema came from.
+	if contents == appconfig.ContentsNewer {
+		return nil, toHTTPError(apperror.Conflictf("the database the next start would open holds a newer " +
+			"version of QubitDesk than this one; nothing was restarted").WithCode("restartNewerDatabase"))
 	}
 
 	if !restart.Supported() {
@@ -482,27 +553,55 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 			WithCode("restartUnsupported"))
 	}
 
+	answer := map[string]any{
+		"status":  "restarting",
+		"message": "The application is restarting.",
+	}
+
+	h.pressing.Lock()
+	defer h.pressing.Unlock()
+
+	if h.restarting {
+		return answer, nil
+	}
+
+	// Last, because only a restart that goes ahead may hold the directory's runs
+	// off: from here until the process is gone none starts, and one under way
+	// is not cut off - see HoldOff for what a run cut off leaves behind.
+	release, held := h.holdTheDirectory()
+	if !held {
+		return nil, toHTTPError(apperror.Conflictf("a directory synchronisation is under way; nothing was " +
+			"restarted - restart once it has finished").WithCode("restartDuringSync"))
+	}
+
+	h.restarting = true
 	logger := c.Logger
 
 	go func() {
 		time.Sleep(restartGrace)
 
+		// Said here and to the page that pressed, and to no other screen, unlike
+		// an update's restart. The maintainer's choice of 2026-12-14: this is an
+		// administrator's deliberate act, behind a confirmation saying that
+		// whoever is working is affected, and it is gone for seconds.
 		logger.Warn("restarting on request from the Settings screen")
 
 		// Only returns if it failed, and then the process is still the one that
 		// was running - so this is a message rather than an exit: the
 		// installation is still up, and whoever pressed the button needs to know
 		// their change has not been applied.
-		if err := restart.Now(); err != nil {
+		if err := h.replace(); err != nil {
+			h.pressing.Lock()
+			h.restarting = false
+			release()
+			h.pressing.Unlock()
+
 			logger.Errorf("the restart failed and the application is still running the "+
 				"settings it started with: %v", err)
 		}
 	}()
 
-	return map[string]any{
-		"status":  "restarting",
-		"message": "The application is restarting.",
-	}, nil
+	return answer, nil
 }
 
 // theNextStartWouldStart asks the connection the next start opens what main asks
@@ -510,16 +609,39 @@ func (h *RestartHandler) Restart(c *gofr.Context) (any, error) {
 // update that recreates the container.
 //
 // main probes that connection before anything else and ends on one that does not
-// answer. Saving a connection does not try it, so a typo saved and then
-// restarted into was an installation that did not come back, with nothing left
+// answer. Saving a changed connection tries it, but only at that moment: a server
+// that has gone away since, or a connection written by something other than the
+// Settings screen, would be restarted into and not come back, with nothing left
 // in a browser to put it right. A connection the driver would misread is let
-// through, because main lets it through too.
-func theNextStartWouldStart(ctx context.Context, running appconfig.Datasource) error {
-	if err := appconfig.ProbeDatasource(ctx, nextConnection(running)); err != nil {
-		return refusedRestart(err)
+// through, because main lets it through too. Which connection the next start
+// opens is nextConnection's answer, and it does not see configs/.env edited by
+// hand since this start.
+//
+// What the database holds is asked as well, and two answers are refused here for
+// every caller. Another application's tables: whatever version starts, its first
+// migration creates a table under a name already taken and the start ends there.
+// And an empty database while the one its connection reached up to v0.4.63 holds
+// an installation, which main refuses to start on, and every later version with
+// it. What else was found is handed back for the caller to judge.
+func theNextStartWouldStart(ctx context.Context, running appconfig.Datasource, chain appconfig.Chain) (appconfig.Contents, error) {
+	contents, err := appconfig.InspectDatasource(ctx, nextConnection(running), chain)
+	if err != nil {
+		return "", refusedRestart(err)
 	}
 
-	return nil
+	if contents == appconfig.ContentsForeign {
+		return "", toHTTPError(apperror.Conflictf("the database the next start would open holds tables " +
+			"that are not QubitDesk's, so the start would end on its first migration; nothing was " +
+			"restarted").WithCode("restartForeignDatabase"))
+	}
+
+	if contents == appconfig.ContentsElsewhere {
+		return "", toHTTPError(apperror.Conflictf("the database the next start would open is empty, " +
+			"while the one its connection reached up to v0.4.63 holds a QubitDesk installation, so the " +
+			"start would refuse it; nothing was restarted").WithCode("restartInstallationElsewhere"))
+	}
+
+	return contents, nil
 }
 
 // refusedRestart answers a restart into a database that does not answer: the
@@ -528,24 +650,25 @@ func refusedRestart(cause error) error {
 	refusal := apperror.Conflictf("the database the next start would open does not answer, so the " +
 		"application would not come back; nothing was restarted").WithCode("restartWouldNotStart")
 
-	return restartRefusal{reason: reasonOf(refusal), detail: cause.Error()}
+	return causedRefusal{reason: reasonOf(refusal), detail: cause.Error()}
 }
 
-// restartRefusal is a refused restart carrying the words that made it necessary,
-// as an internal error carries its original ones.
-type restartRefusal struct {
+// causedRefusal is a refusal carrying the words that made it necessary, as an
+// internal error carries its original ones: a restart, an update or a saved
+// connection that the database did not answer.
+type causedRefusal struct {
 	reason
 
 	detail string
 }
 
-func (e restartRefusal) Error() string { return e.message + ": " + e.detail }
+func (e causedRefusal) Error() string { return e.message + ": " + e.detail }
 
 // StatusCode is what GoFr's responder reads to pick the HTTP status.
-func (restartRefusal) StatusCode() int { return http.StatusConflict }
+func (causedRefusal) StatusCode() int { return http.StatusConflict }
 
 // Response is GoFr's ResponseMarshaller.
-func (e restartRefusal) Response() map[string]any {
+func (e causedRefusal) Response() map[string]any {
 	out := e.response()
 	out["detail"] = e.detail
 

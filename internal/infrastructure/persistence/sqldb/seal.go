@@ -2,7 +2,9 @@ package sqldb
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -103,8 +105,14 @@ func LeaveStoredSecretsBehind(ctx context.Context, db DB, dialect string) (int, 
 
 	var pushKey string
 
-	_ = db.QueryRowContext(ctx,
-		Rebind(dialect, "SELECT value FROM settings WHERE key_name = ?"), model.SettingWebPushKey).Scan(&pushKey)
+	// No row is a key that was never made. Any other failure is not that, and
+	// taken for it, every subscription would go with a key that may well still
+	// be there - kept in the clear, on an installation with no SECRET_KEY.
+	if err := db.QueryRowContext(ctx,
+		Rebind(dialect, "SELECT value FROM settings WHERE key_name = ?"), model.SettingWebPushKey).
+		Scan(&pushKey); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return left, fmt.Errorf("reading the push key: %w", err)
+	}
 
 	if pushKey == "" {
 		if _, err := db.ExecContext(ctx, "DELETE FROM push_subscriptions"); err != nil {

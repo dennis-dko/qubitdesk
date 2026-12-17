@@ -77,7 +77,7 @@ func TestTheSignInsCodeIsCheckedBeforeItIsSent(t *testing.T) {
 	p.readyWorker()
 	p.enableTOTP(t)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn(workerEmail, workerPassword)
 	p.waitShown("#login-totp-field")

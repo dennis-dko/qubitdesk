@@ -25,7 +25,7 @@ func TestTheInstallCardOffersTheAndroidAppAsACode(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("open my account", p.click(`.tab[data-view="settings"]`),
+	p.run("open my account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="apps"]`),
 		chromedp.WaitVisible("#install-card", chromedp.ByID))
 	p.waitShown("#install-qr")
@@ -65,12 +65,23 @@ func TestTheInstallCardIsNotInTheAndroidApp(t *testing.T) {
 	p.settled()
 	p.showView("settings")
 
-	// On the tab the card would be on, with a card beside it shown, so that the
-	// card not being there is the card's doing rather than the tab's.
-	p.showTabOf("#install-card")
-	p.waitShown("#token-card")
+	// The card stands alone on its tab, so the tab goes with it. Asked of the card
+	// itself as well, so that its not being there is the card's doing rather than
+	// the tab's.
+	var state struct {
+		Hidden bool `json:"hidden"`
+		Tab    bool `json:"tab"`
+	}
 
-	if p.visible("#install-card") {
-		t.Error("inside the Android app the card offers the Android app")
+	p.evalJSON(`JSON.stringify((() => {
+		const card = document.querySelector('#install-card');
+		const panel = card.closest('[role="tabpanel"]');
+		const tab = panel && document.getElementById(panel.getAttribute('aria-labelledby'));
+		return { hidden: card.hidden, tab: Boolean(tab) && tab.getBoundingClientRect().width > 0 };
+	})())`, &state)
+
+	if !state.Hidden || state.Tab {
+		t.Errorf("inside the Android app the card is put away %v and its tab offered %v, want the card away and no tab",
+			state.Hidden, state.Tab)
 	}
 }

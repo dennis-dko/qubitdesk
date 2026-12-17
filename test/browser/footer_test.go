@@ -29,28 +29,12 @@ func TestTheFooterShowsTheRunningVersion(t *testing.T) {
 		t.Fatal("the footer shows no version")
 	}
 
-	// And the platform beside it, as "v1.2.0 (linux)". The same version is
-	// published for four platforms and they do not all behave alike - restarting
-	// from the interface works here and cannot on Windows - so the version alone
-	// does not say what somebody is looking at.
-	//
-	// Against the platform this test is running on rather than a hard-coded
-	// "linux". CI is Linux and a developer's machine is whatever it is - asserting
-	// the former made the suite fail on Windows for saying something true, which
-	// trains whoever runs it locally to expect red and stop reading it.
-	if !strings.Contains(version, "(") || !strings.Contains(version, ")") {
-		t.Errorf("the footer shows %q, without the platform in brackets", version)
-	}
-
-	if want := "(" + runtime.GOOS + ")"; !strings.Contains(version, want) {
-		t.Errorf("the footer shows %q, want %s - the platform the application is "+
-			"actually running on", version, want)
-	}
-
-	// The version itself is still in front of it, rather than having been
-	// replaced by the platform.
-	if strings.HasPrefix(version, "(") {
-		t.Errorf("the footer shows only the platform: %q", version)
+	// The version alone. It had the platform beside it, as "v1.2.0 (linux)",
+	// until the maintainer asked on 2026-11-30 for the footer not to name the
+	// operating system. Against the platform this test is running on, so the
+	// case asks about the one that would be shown.
+	if strings.Contains(version, "(") || strings.Contains(version, runtime.GOOS) {
+		t.Errorf("the footer shows %q, which names the operating system beside the version", version)
 	}
 }
 
@@ -133,7 +117,8 @@ func TestTheFooterLinksToTheSource(t *testing.T) {
 // "My account" is a few short cards, and the footer followed them - which reads
 // as the page having stopped early, with a band of empty ground under it. And it
 // was as tall as whatever happened to be in it, so it was a different strip on
-// every screen.
+// every screen. Since 2026-11-30 it is a pill floating its own margin above the
+// window's edge, which is the one gap under it there is meant to be.
 func TestTheFooterStaysAtTheBottomAtOneHeight(t *testing.T) {
 	t.Parallel()
 
@@ -144,17 +129,23 @@ func TestTheFooterStaysAtTheBottomAtOneHeight(t *testing.T) {
 		Bottom float64 `json:"bottom"`
 		Height float64 `json:"height"`
 		Window float64 `json:"window"`
+		Float  float64 `json:"float"`
 	} {
 		var out struct {
 			Bottom float64 `json:"bottom"`
 			Height float64 `json:"height"`
 			Window float64 `json:"window"`
+			Float  float64 `json:"float"`
 		}
 
 		p.evalJSON(`JSON.stringify((() => {
-			const r = document.querySelector('#site-footer').getBoundingClientRect();
+			const footer = document.querySelector('#site-footer');
+			const r = footer.getBoundingClientRect();
 
-			return { bottom: r.bottom, height: r.height, window: window.innerHeight };
+			return {
+				bottom: r.bottom, height: r.height, window: window.innerHeight,
+				float: parseFloat(getComputedStyle(footer).marginBottom),
+			};
 		})())`, &out)
 
 		return out
@@ -165,7 +156,7 @@ func TestTheFooterStaysAtTheBottomAtOneHeight(t *testing.T) {
 	// both, and every layout looks right.
 	p.run("a tall window", chromedp.EmulateViewport(1280, 1600))
 
-	p.run("open the shortest screen", p.click(`.tab[data-view="settings"]`),
+	p.run("open the shortest screen", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID))
 
@@ -175,14 +166,14 @@ func TestTheFooterStaysAtTheBottomAtOneHeight(t *testing.T) {
 		t.Fatalf("the window is only %.0fpx tall, so this proves nothing", short.Window)
 	}
 
-	if short.Bottom < short.Window-2 {
+	if short.Bottom < short.Window-short.Float-2 {
 		t.Errorf("on a short screen the footer ends %.0fpx down a %.0fpx window, "+
-			"leaving empty ground under it", short.Bottom, short.Window)
+			"leaving more ground under it than its own %.0fpx", short.Bottom, short.Window, short.Float)
 	}
 
 	// And the same strip on a screen with plenty on it.
-	p.run("open a longer one", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="general"]`),
+	p.run("open a longer one", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	long := measure()
@@ -257,6 +248,39 @@ func TestTheSignInScreenShowsTheFooter(t *testing.T) {
 	}
 }
 
+// The sign-in screen's footer is the pages' own pill.
+//
+// Asked for by the maintainer on 2026-12-01: on the screen everybody sees first
+// the footer was a strip across the whole screen, without the line of light the
+// pages' footer floats under, so the application changed its look at the moment
+// somebody signed in.
+func TestTheSignInFooterIsThePagesPill(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.run("a desktop", chromedp.EmulateViewport(1280, 900))
+	p.run("wait for the sign-in form", chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	read := `JSON.stringify((() => {
+		const footer = document.querySelector('#site-footer');
+		const style = getComputedStyle(footer);
+		const line = getComputedStyle(footer, '::before');
+
+		return [style.borderTopLeftRadius, style.backgroundColor, style.boxShadow, style.maxWidth,
+			String(Math.round(footer.getBoundingClientRect().width)), line.display, line.backgroundImage].join(' | ');
+	})())`
+
+	var signIn, page string
+
+	p.evalJSON(read, &signIn)
+	p.readyAdmin()
+	p.evalJSON(read, &page)
+
+	if signIn != page {
+		t.Errorf("on the sign-in screen the footer is\n  %s\nand on every other page\n  %s", signIn, page)
+	}
+}
+
 // On a telephone the mark keeps to its own place beside the footer's text.
 //
 // The corners are taken out of the flow on a wide screen and put back into it on
@@ -328,7 +352,7 @@ func TestOnAShortWindowTheFooterComesAfterTheSignInForm(t *testing.T) {
 		legalNotice: 'Example Ltd, Main Street 1, 12345 Sample Town. Registered at the district court of Sample Town, HRB 12345.',
 	})}).then(() => true)`, nil)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// Loaded again, as the next person to arrive finds it: the page read the
@@ -392,7 +416,9 @@ func TestOnAShortWindowTheFooterComesAfterTheSignInForm(t *testing.T) {
 		}
 	}
 
-	// And a window with room keeps the footer at its bottom edge, where it was.
+	// And a window with room keeps the footer at its foot - floating the 12
+	// pixels above the window's edge that the pages' footer does, since the
+	// sign-in screen's footer became their pill on 2026-12-01.
 	p.run("a laptop", chromedp.EmulateViewport(1280, 800))
 
 	var bottom struct {
@@ -405,7 +431,8 @@ func TestOnAShortWindowTheFooterComesAfterTheSignInForm(t *testing.T) {
 		window: window.innerHeight,
 	})`, &bottom)
 
-	if math.Abs(bottom.Footer-bottom.Window) > 1 {
-		t.Errorf("on a laptop the footer ends at %.0fpx of a %.0fpx window", bottom.Footer, bottom.Window)
+	if math.Abs(bottom.Window-bottom.Footer-12) > 1 {
+		t.Errorf("on a laptop the footer ends at %.0fpx of a %.0fpx window, want it 12px above the edge",
+			bottom.Footer, bottom.Window)
 	}
 }

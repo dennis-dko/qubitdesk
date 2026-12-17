@@ -6,7 +6,6 @@ import (
 	"errors"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -491,12 +490,4 @@ func cut(value string) string {
 	}
 
 	return string(runes[:255])
-}
-
-// likeEscaped makes what somebody searched for match itself: % and _ are LIKE's
-// wildcards, and a search for "100%" is a search for that text. The escape is a
-// character of its own, named in the statement with ESCAPE, because the three
-// databases do not agree on a default one - SQLite has none at all.
-func likeEscaped(search string) string {
-	return strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(search)
 }

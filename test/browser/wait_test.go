@@ -310,3 +310,42 @@ func (p *page) atRest() {
 	p.t.Fatalf("the page never came to rest: %d request(s) in flight, strip visible: %v"+
 		"\n\napplication log:\n%s", inFlight, p.visible("#progress"), p.app.Log())
 }
+
+// waitForRows waits until exactly n elements match.
+func (p *page) waitForRows(selector string, n int) {
+	p.t.Helper()
+
+	deadline := time.Now().Add(waitPatience)
+
+	for time.Now().Before(deadline) {
+		if p.count(selector) == n {
+			return
+		}
+
+		time.Sleep(200 * time.Millisecond)
+	}
+
+	p.t.Fatalf("%s matched %d time(s), never %d; the table reads %q",
+		selector, p.count(selector), n, p.text(selector))
+}
+
+// waitUntil polls until a script says true.
+func (p *page) waitUntil(what, script string) {
+	p.t.Helper()
+
+	deadline := time.Now().Add(waitPatience)
+
+	for time.Now().Before(deadline) {
+		var done bool
+
+		p.run(what, chromedp.Evaluate(script, &done))
+
+		if done {
+			return
+		}
+
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	p.t.Fatalf("%s: never happened\n\napplication log:\n%s", what, p.app.Log())
+}

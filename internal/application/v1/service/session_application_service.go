@@ -195,6 +195,14 @@ func (s *SessionService) Login(ctx context.Context, email, password, totpCode st
 		return nil, err
 	}
 
+	// Before the second factor: the password has proved who this is, and asking
+	// an account that cannot be used for a code would only put a step in front
+	// of the same refusal. Not counted as a failed sign-in, which is a password,
+	// a directory or a database failing, and this is none of them.
+	if err := s.auth.refuseOutOfUse(ctx, user); err != nil {
+		return nil, err
+	}
+
 	if err := s.secondFactor(ctx, user, totpCode); err != nil {
 		return nil, err
 	}
@@ -325,6 +333,13 @@ func (s *SessionService) OpenSessionForToken(
 // open builds every session there is, for the reason OpenSession gives; apiToken
 // is nil for every sign-in but a token's.
 func (s *SessionService) open(ctx context.Context, user *model.User, apiToken *model.APIToken) (*LoginResult, error) {
+	// Before anything is written: an account out of use is refused here however
+	// its owner proved who they are, and leaves no session behind.
+	principal, err := s.auth.principalFor(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+
 	token, err := security.NewSessionToken()
 	if err != nil {
 		return nil, apperror.Internal(err)
@@ -351,11 +366,6 @@ func (s *SessionService) open(ctx context.Context, user *model.User, apiToken *m
 	}
 
 	if err := s.sessions.Save(ctx, session); err != nil {
-		return nil, err
-	}
-
-	principal, err := s.auth.principalFor(ctx, user)
-	if err != nil {
 		return nil, err
 	}
 
@@ -499,7 +509,14 @@ func (s *SessionService) resolve(ctx context.Context, token string, inUse bool) 
 		return nil, missingOr(err, noSession)
 	}
 
-	return s.auth.principalFor(ctx, user)
+	principal, err := s.auth.principalFor(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+
+	principal.SignedInAt = session.CreatedAt
+
+	return principal, nil
 }
 
 // idleTimeout is how long a session may go unused, or zero for no limit.

@@ -69,7 +69,11 @@ func TestNothingMarkedSecretSurvivesTheSignOut(t *testing.T) {
 			}
 		}
 
-		p.run("sign out "+round, p.click("#logout"),
+		// Through doLogout, which is what the way out calls, rather than by
+		// pressing it: a new token's value stands in a window of its own over the
+		// screen, and the session has to end while it is still there for this to
+		// ask anything about it.
+		p.run("sign out "+round, chromedp.Evaluate(`doLogout(); true`, nil),
 			chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 		for id, value := range filled("after signing out " + round) {
@@ -83,8 +87,8 @@ func TestNothingMarkedSecretSurvivesTheSignOut(t *testing.T) {
 	}
 
 	p.run("make a token",
-		p.click(`.tab[data-view="settings"]`),
-		p.click(`#settings-tabs [data-card-tab="apps"]`),
+		p.openFromTheAccount("settings"),
+		p.click(`#settings-tabs [data-card-tab="api"]`),
 		chromedp.SendKeys(`#form-token input[name="name"]`, "Reader", chromedp.ByQuery),
 		p.click(`#form-token button[type="submit"]`),
 		chromedp.WaitVisible("#token-secret", chromedp.ByID))
@@ -99,7 +103,7 @@ func TestNothingMarkedSecretSurvivesTheSignOut(t *testing.T) {
 	p.waitGone("#login-screen")
 
 	p.run("start an enrolment",
-		p.click(`.tab[data-view="settings"]`),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#totp-card", chromedp.ByID),
 		p.click("#totp-begin"),

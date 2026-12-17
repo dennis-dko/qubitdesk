@@ -171,6 +171,8 @@ type etags map[string]string
 func buildETags(sub fs.FS) etags {
 	tags := etags{}
 
+	// Cannot fail: the function answers nil to everything, so a file that cannot
+	// be read is served without a tag rather than stopping the start.
 	_ = fs.WalkDir(sub, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() {
 			return nil //nolint:nilerr // an asset that cannot be read is simply not tagged

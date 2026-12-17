@@ -3,6 +3,7 @@ package directory
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/go-ldap/ldap/v3"
 
@@ -44,7 +45,7 @@ func TestAnEntryWithoutAnAddressIsListedByItsIdentifier(t *testing.T) {
 		{ID: "c-1", Name: "Carol", Role: model.RoleAgent},
 	}
 
-	if got := listed(entries, config); !slices.Equal(got, want) {
+	if got := listed(entries, config, time.Now()); !slices.Equal(got, want) {
 		t.Errorf("the answer was listed as %+v, want %+v", got, want)
 	}
 }

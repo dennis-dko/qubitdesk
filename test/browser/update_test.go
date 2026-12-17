@@ -31,7 +31,7 @@ func TestTheUpdateCardOffersWhatThisDeploymentCanDo(t *testing.T) {
 	p := openWith(t, "UPDATE_FEED="+feed.URL)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#update-card", chromedp.ByID))
 
@@ -83,7 +83,7 @@ func TestTheUpdateCardIsOfferedToEverybodyWhoAdministers(t *testing.T) {
 	p.readyAdmin()
 	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "admin")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("bothe@example.com", "both-jobs-password-1")
@@ -92,7 +92,7 @@ func TestTheUpdateCardIsOfferedToEverybodyWhoAdministers(t *testing.T) {
 
 	// The tab the version card is on, with maintenance beside it shown, so that the
 	// card missing would be the card's doing rather than the tab's.
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#form-maintenance", chromedp.ByID))
 
@@ -114,7 +114,7 @@ func TestTheUpdateCardSaysWhenCheckingIsOff(t *testing.T) {
 	p := openWith(t, "UPDATE_CHECK=false")
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#update-card", chromedp.ByID))
 
@@ -154,7 +154,7 @@ func TestPressingCheckForUpdatesRaisesTheBannerAsWell(t *testing.T) {
 	// is answering behind this case, and its answer takes the banner down.
 	p.settleReleaseWatch()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#update-card", chromedp.ByID))
 

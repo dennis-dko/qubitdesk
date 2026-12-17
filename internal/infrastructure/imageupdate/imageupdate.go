@@ -98,6 +98,7 @@ func (u *Updater) Available() bool {
 		return false
 	}
 
+	// Best effort: an empty probe left behind is written over by the next look.
 	_ = os.Remove(probe)
 
 	return u.heard()

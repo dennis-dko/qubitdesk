@@ -73,10 +73,7 @@ func (s *CustomerApplicationService) GivePortalAccess(
 			return nil, err
 		}
 
-		account.PasswordHash = hash
-		account.MustChangePassword = true
-
-		if _, err := s.accounts.Users.Update(ctx, account); err != nil {
+		if err := s.accounts.Users.SetPassword(ctx, account.ID, hash, true); err != nil {
 			return nil, err
 		}
 

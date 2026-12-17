@@ -59,23 +59,29 @@ func TestChoosingAnotherFileDoesNotBringTheOldVerdictBack(t *testing.T) {
 
 	const card = `#view-users .card:has(input[type="file"])`
 
+	// The verdict's table is in the window the check opens, and named by it: the
+	// card holds the accounts' own table as well, in a box of the same kind, and
+	// that one never goes.
+	const verdict = card + " .import-overlay .table-wrap"
+
 	p.run("check the first file", p.click(`.tab[data-view="users"]`),
 		chromedp.WaitVisible(card, chromedp.ByQuery),
 		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{first}, chromedp.ByQuery),
 		p.click(card+` button[data-i18n="wb.preview"]`))
 
-	p.waitShown(card + " .table-wrap")
+	p.waitShown(verdict)
 
 	p.run("choose a different file",
 		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{second}, chromedp.ByQuery))
 
-	p.waitGone(card + " .table-wrap")
+	p.waitGone(verdict)
 
 	// The real trigger: a language change redraws every card that registered one.
 	p.run("read the page in German", chromedp.Evaluate(`(() => {
 		const picker = document.querySelector('#language-picker');
 		picker.value = 'de';
 		picker.dispatchEvent(new Event('change', { bubbles: true }));
+		picker.form.requestSubmit();
 
 		return picker.value;
 	})()`, nil))
@@ -83,7 +89,7 @@ func TestChoosingAnotherFileDoesNotBringTheOldVerdictBack(t *testing.T) {
 	// Long enough for the redraw to have happened if it was going to.
 	time.Sleep(2 * time.Second)
 
-	if p.visible(card + " .table-wrap") {
+	if p.visible(verdict) {
 		t.Errorf("a language change put the previous file's verdict back on screen " +
 			"while a different, unchecked file is chosen. The change handler hides the " +
 			"preview without calling stopRedrawing, which the card's reset has")

@@ -26,7 +26,7 @@ func TestAFileCardForgetsThePreviewItNoLongerDescribes(t *testing.T) {
 	js := asset(t, "/app.js")
 
 	const (
-		what    = "the card buildSheetCard makes for accounts and roles"
+		what    = "the import addExportsAndImport adds for accounts and roles"
 		marker  = "file.addEventListener('change'"
 		forgets = "stopRedrawing(`sheetPreview:${spec.key}`)"
 	)

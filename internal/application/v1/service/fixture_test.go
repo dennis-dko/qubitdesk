@@ -33,6 +33,7 @@ type fixture struct {
 	userRepo    *memory.UserRepository
 	roleRepo    *memory.RoleRepository
 	contactRepo *memory.ContactRepository
+	sessionRepo *memory.SessionRepository
 
 	// owned is how many unfinished tickets each account owns, for the cases
 	// about what an account leaves behind.
@@ -94,6 +95,7 @@ func newFixture(t *testing.T) *fixture {
 		sessions:    service.NewSessionService(userRepo, roleRepo, sessionRepo, auth, time.Hour),
 		userDomain:  domainservice.NewUserDomainService(userRepo, roleRepo, contactRepo),
 		userRepo:    userRepo,
+		sessionRepo: sessionRepo,
 		roleRepo:    roleRepo,
 		contactRepo: contactRepo,
 		owned:       owned,

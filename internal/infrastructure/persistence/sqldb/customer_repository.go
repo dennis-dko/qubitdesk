@@ -313,7 +313,7 @@ func customerConditions(filter repository.CustomerFilter, search string) (string
 	var args []any
 
 	if words := strings.TrimSpace(filter.Search); words != "" {
-		pattern := "%" + strings.ToLower(likeEscaped(words)) + "%"
+		pattern := "%" + strings.ToLower(likeLiteral(words)) + "%"
 		where = append(where, search)
 		args = append(args, pattern, pattern)
 	}

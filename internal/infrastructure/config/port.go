@@ -29,28 +29,32 @@ import (
 func PortInUse(ctx context.Context) error {
 	p := gofrConfig()
 
-	served := portOr(p.Get("HTTP_PORT"), defaultHTTPPort)
+	served := ServedPort(p)
 	if answers(ctx, served) {
 		return fmt.Errorf("port %d, where the application is served, is already in use", served)
 	}
 
-	// "0" switches the metrics endpoint off, and then there is nothing to claim.
-	if raw := p.Get("METRICS_PORT"); raw != "0" {
-		metrics := portOr(raw, defaultMetricPort)
-		if answers(ctx, metrics) {
-			return fmt.Errorf("port %d, where the metrics are served, is already in use", metrics)
-		}
+	// 0 is the endpoint switched off, and then there is nothing to claim.
+	if metrics := metricsPort(p.Get("METRICS_PORT")); metrics != 0 && answers(ctx, metrics) {
+		return fmt.Errorf("port %d, where the metrics are served, is already in use", metrics)
 	}
 
 	return nil
 }
 
-// defaultHTTPPort and defaultMetricPort are GoFr's own defaults, which it
-// applies to a value that is missing, unreadable or not positive.
-const (
-	defaultHTTPPort   = 8000
-	defaultMetricPort = 2121
-)
+// ServedPort is the port GoFr serves the application on, read the way GoFr reads
+// HTTP_PORT: a value that is missing, unreadable or not positive is its default.
+//
+// Everything that needs the port asks this rather than reading HTTP_PORT. A
+// reading of its own disagrees with GoFr on every value GoFr discards, and then
+// the installer listens, or the HTTPS front end proxies, where nothing is served.
+func ServedPort(p Provider) int {
+	return portOr(p.Get("HTTP_PORT"), defaultHTTPPort)
+}
+
+// defaultHTTPPort is GoFr's own default, which it applies to a value that is
+// missing, unreadable or not positive.
+const defaultHTTPPort = 8000
 
 // portCheckTimeout is how long GoFr waits for its own check to connect.
 const portCheckTimeout = 2 * time.Second

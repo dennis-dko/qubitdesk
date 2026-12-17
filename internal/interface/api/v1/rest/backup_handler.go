@@ -1,11 +1,13 @@
 package rest
 
 import (
+	"sync"
 	"time"
 
 	"gofr.dev/pkg/gofr"
 	"gofr.dev/pkg/gofr/http/response"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/backup"
@@ -21,6 +23,10 @@ import (
 type BackupHandler struct {
 	backups *service.BackupService
 	authz   *Authorizer
+
+	// saving lets one save of the plan through at a time, from the plan as it
+	// stands to the write; see SettingsHandler.saving, which this is for this card.
+	saving sync.Mutex
 }
 
 // NewBackupHandler serves the backups the service keeps.
@@ -50,12 +56,20 @@ type BackupStateResponse struct {
 	Keep     int              `json:"keep"`
 	MaxKeep  int              `json:"maxKeep"`
 	Backups  []BackupResponse `json:"backups"`
+
+	// Version is what the card sends back with a save of the plan: of the
+	// schedule and the number kept, which is all that save changes, and not of the
+	// backups listed beside them, which a scheduled run adds to on its own.
+	Version string `json:"version"`
 }
 
 // BackupPlanRequest is a plan as the card saves it.
 type BackupPlanRequest struct {
 	Schedule string `json:"schedule"`
 	Keep     int    `json:"keep"`
+
+	// Version is what the card was filled with; see BackupStateResponse.Version.
+	Version string `json:"version"`
 }
 
 // State handles GET /api/v1/settings/backups.
@@ -69,13 +83,22 @@ func (h *BackupHandler) State(c *gofr.Context) (any, error) {
 
 // Make handles POST /api/v1/settings/backups: a backup now, kept with the others
 // and answered like one of them, so the card can download it.
+//
+// A backup kept whose oldest could not be removed is answered as made, because
+// it is, and the folder that would not let the oldest go is written to the log
+// at ERROR - where the scheduled backup writes the same failure every night it
+// meets it.
 func (h *BackupHandler) Make(c *gofr.Context) (any, error) {
 	if _, err := h.authz.RequireInstallationAdmin(c); err != nil {
 		return nil, err
 	}
 
 	made, err := h.backups.Make(c)
-	if err != nil {
+
+	switch {
+	case err != nil && made.Name != "":
+		c.Logger.Errorf("made a backup by hand, and then: %v", err)
+	case err != nil:
 		return nil, toHTTPError(err)
 	}
 
@@ -121,6 +144,18 @@ func (h *BackupHandler) SavePlan(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	current, err := h.backups.State(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := common.RequireUnchanged(req.Version, planVersion(current.Plan)); err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	if _, err := h.backups.SavePlan(c, model.BackupPlan{Schedule: req.Schedule, Keep: req.Keep}); err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -138,6 +173,7 @@ func (h *BackupHandler) state(c *gofr.Context) (BackupStateResponse, error) {
 		Enabled: state.Enabled, MinPassphraseLength: backup.MinPassphraseLength, Folder: state.Folder,
 		Schedule: state.Plan.Schedule, Keep: state.Plan.Keep, MaxKeep: model.MaxBackupsKept,
 		Backups: make([]BackupResponse, 0, len(state.Stored)),
+		Version: planVersion(state.Plan),
 	}
 
 	for _, stored := range state.Stored {
@@ -149,4 +185,9 @@ func (h *BackupHandler) state(c *gofr.Context) (BackupStateResponse, error) {
 
 func backupResponse(stored backup.Stored) BackupResponse {
 	return BackupResponse{Name: stored.Name, Size: stored.Size, Made: stored.Made}
+}
+
+// planVersion is the backup plan's version.
+func planVersion(plan model.BackupPlan) string {
+	return common.Version(plan.Schedule, plan.Keep)
 }

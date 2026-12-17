@@ -27,16 +27,38 @@ type UserRepository interface {
 
 	GetAll(ctx context.Context) ([]*model.User, error)
 
-	Update(ctx context.Context, user *model.User) (*model.User, error)
+	// Every writer below writes the columns it names and nothing else, and there
+	// is no writer of the whole row. Read the row, change one field, write it all
+	// back, and whatever somebody changed in between is gone - which is not
+	// theoretical: recording the guided tour as seen erased a two-factor secret
+	// issued a moment earlier, and a password changed while an administrator moved
+	// the account to another role put the old role back, because each had read
+	// the same row. Each writer takes the account rather than its fields where two
+	// of those share a type, so they cannot be transposed without a word.
 
-	// SetPreference writes one of the settings a person changes in passing, and
-	// nothing else.
-	//
-	// Update writes every column, which is correct for editing an account and wrong
-	// for these: read the row, change one field, write it all back, and any change
-	// somebody made in between is gone. That is not theoretical - recording the
-	// guided tour as seen erased a two-factor secret that had been issued a
-	// moment earlier, because both had read the same row.
+	// SetIdentity writes the account's name and address.
+	SetIdentity(ctx context.Context, user *model.User) error
+
+	// SetRole writes the account's role. Whoever calls it holds RoleRepository.Hold
+	// from finding the role to this write, so the role cannot be deleted in
+	// between; TestEveryWriteOfAnAccountsRoleHoldsTheRoles says so of every caller.
+	SetRole(ctx context.Context, user *model.User) error
+
+	// SetPassword writes the password's hash and whether it must be replaced at the
+	// next sign-in - one fact, so one statement.
+	SetPassword(ctx context.Context, id uint, hash string, mustChange bool) error
+
+	// SetDirectoryEntry writes what the directory decides about an account: its
+	// name and address, whether the directory owns it and the identifier it gave
+	// it, and the local password, which an account the directory takes over gives
+	// up.
+	SetDirectoryEntry(ctx context.Context, user *model.User) error
+
+	// RestoreSystemUser makes the account the built-in administrator again and
+	// the installation's own rather than the directory's.
+	RestoreSystemUser(ctx context.Context, id uint) error
+
+	// SetPreference writes one of the settings a person changes in passing.
 	//
 	// The field is named by the enum rather than by a column name, so a caller
 	// cannot reach a column this was not meant to touch.
@@ -50,6 +72,13 @@ type UserRepository interface {
 	// account nobody can sign in to. Two statements could be interleaved into
 	// either of those.
 	SetTOTP(ctx context.Context, id uint, secret string, enabled bool) error
+
+	// SetAccess writes whether the account may be used - its DeactivatedAt,
+	// LockedUntil and DeactivatedByDirectory, in one statement - and nothing else.
+	// It is their only writer, so a change made from a row read before the account
+	// was taken out of use cannot put it back into use. The account rather than
+	// the two moments, which would be transposed without a word.
+	SetAccess(ctx context.Context, user *model.User) error
 
 	Delete(ctx context.Context, id uint) error
 }
@@ -73,6 +102,11 @@ const (
 
 	// PreferenceTheme is light or dark, empty meaning the time of day decides.
 	PreferenceTheme
+
+	// PreferenceDashboard is the order of the tiles on this person's overview,
+	// the tiles' names separated by commas, empty meaning the order the screen
+	// ships with.
+	PreferenceDashboard
 )
 
 // ExportedPart is one part of an account's export: what it is called and its rows,

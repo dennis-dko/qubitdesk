@@ -1,10 +1,9 @@
 package rest
 
 import (
-	"runtime"
-
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
@@ -64,6 +63,10 @@ type BrandingTextResponse struct {
 
 // InstanceResponse is the branding plus the build serving it.
 //
+// Not the platform the build runs on: that stood beside the version until the
+// maintainer asked on 2026-11-30 for it to go, from the footer and then from
+// this answer, which anybody may ask for without signing in.
+//
 // Embedded rather than nested, so the JSON stays the flat object the interface
 // already reads. It is the GET shape only: SaveBranding still binds
 // BrandingResponse, which is what keeps a PUT from carrying a version field
@@ -77,14 +80,11 @@ type InstanceResponse struct {
 	// version number is not what keeps an installation safe.
 	Version string `json:"version"`
 
-	// OS is what this build runs on, shown beside the version as "v1.0 (windows)".
-	//
-	// The same version is published for four platforms and they do not all behave
-	// alike - restarting from the interface works on Linux and cannot on Windows -
-	// so "which version" is only half of what a support conversation needs. Public
-	// for the same reason the version is: it is on a page anyone can reach, and an
-	// installation that depends on nobody knowing its platform was not safe anyway.
-	OS string `json:"os"`
+	// BrandingVersion is what the branding card sends back with a save, under
+	// the same name: see SettingsHandler.saving. A name of its own, because
+	// version is the build above, which the footer and the update card read -
+	// and a client sending this answer back would send that as the card's.
+	BrandingVersion string `json:"brandingVersion"`
 }
 
 // Branding handles GET /api/v1/branding.
@@ -100,7 +100,7 @@ func (h *SettingsHandler) Branding(c *gofr.Context) (any, error) {
 	return InstanceResponse{
 		BrandingResponse: newBrandingResponse(branding),
 		Version:          h.version,
-		OS:               runtime.GOOS,
+		BrandingVersion:  brandingVersion(branding),
 	}, nil
 }
 
@@ -110,12 +110,29 @@ func (h *SettingsHandler) SaveBranding(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	var req BrandingResponse
+	var req struct {
+		BrandingResponse
+
+		BrandingVersion string `json:"brandingVersion"`
+	}
+
 	if err := bind(c, &req); err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	err := h.settings.SaveBranding(c, model.Branding{
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	current, err := h.settings.Branding(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := common.RequireUnchanged(req.BrandingVersion, brandingVersion(current)); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	err = h.settings.SaveBranding(c, model.Branding{
 		Title:       req.Title,
 		TabTitle:    req.TabTitle,
 		Banner:      req.Banner,
@@ -167,7 +184,7 @@ func (h *SettingsHandler) SaveBranding(c *gofr.Context) (any, error) {
 	return InstanceResponse{
 		BrandingResponse: newBrandingResponse(branding),
 		Version:          h.version,
-		OS:               runtime.GOOS,
+		BrandingVersion:  brandingVersion(branding),
 	}, nil
 }
 
@@ -214,7 +231,7 @@ func newBrandingResponse(b model.Branding) BrandingResponse {
 func cropsOf(b model.Branding) map[string]CropResponse {
 	out := map[string]CropResponse{}
 
-	for name, crop := range map[string]model.LogoCrop{
+	for name, crop := range map[string]model.Crop{
 		"header": b.HeaderCrop,
 		"banner": b.BannerCrop,
 	} {
@@ -235,6 +252,11 @@ func cropsOf(b model.Branding) map[string]CropResponse {
 // cropFrom reads one back. An absent one is the whole image, which is both the
 // default and the answer for anything that makes no sense - the scaler clamps
 // what it is given rather than trusting it.
-func cropFrom(c CropResponse) model.LogoCrop {
-	return model.LogoCrop{X: c.X, Y: c.Y, W: c.W, H: c.H}
+func cropFrom(c CropResponse) model.Crop {
+	return model.Crop{X: c.X, Y: c.Y, W: c.W, H: c.H}
+}
+
+// brandingVersion is the branding card's version: everything the card shows.
+func brandingVersion(b model.Branding) string {
+	return common.Version(newBrandingResponse(b))
 }

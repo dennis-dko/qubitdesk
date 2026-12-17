@@ -23,8 +23,8 @@ var keptUnread = map[string]string{}
 // the composite literal that sets the field as a use, and deadcode follows
 // functions rather than fields. There were six when this was written, every one
 // a constructor demanding an argument its type never touched - and one of them,
-// the time entries ProjectDomainService was given, the residue of a rule retired
-// in b50276d whose doc comment still promised it.
+// the time entries the project domain service was given, the residue of a rule
+// retired in b50276d whose doc comment still promised it.
 //
 // A read is a selector x.f that is not the target of a plain assignment, in a
 // production file of the same package. It counts for every type with a field of

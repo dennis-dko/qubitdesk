@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/support/security"
 )
 
 // Every limit the form can set is one the server describes.
@@ -145,6 +146,13 @@ func TestTheFormLimitsAreTheOnesTheServerEnforces(t *testing.T) {
 		// The form took 120 characters and the server any number, while an
 		// expression listing every minute of an hour is about 170.
 		"form-sync-schedule/syncSchedule": model.MaxScheduleLength,
+		// bcrypt takes 72 bytes and the server refuses one more, while both forms
+		// that set a password took any length and said so only on pressing Save.
+		"form-user/password":        security.MaxPasswordLength,
+		"form-password/newPassword": security.MaxPasswordLength,
+		// Bounded nowhere: an address of any length was stored and sent to every
+		// screen's footer.
+		"form-branding/companyUrl": model.MaxCompanyURLLength,
 
 		"form-ticket/title":    model.MaxTicketTitleLength,
 		"form-article/subject": model.MaxTicketTitleLength,
@@ -233,5 +241,38 @@ func TestTheRowsAFormAddsStopWhereTheServerDoes(t *testing.T) {
 		if written, _ := strconv.Atoi(found[1]); written != limit {
 			t.Errorf("%s is %d and the server keeps %d", name, written, limit)
 		}
+	}
+}
+
+// The shortest password the forms take is the shortest the server hashes. The
+// longest was held to bcrypt's limit above while the shortest was the same
+// number written in three places nothing compared - both forms' minlength and
+// the account form's reset in app.js - so raising the server's would have left
+// them taking a password the server then refused, which is the drift the test
+// above was written against, in the other direction.
+func TestThePasswordFormsAskForTheLengthTheServerDoes(t *testing.T) {
+	html := asset(t, "/")
+	want := strconv.Itoa(security.MinPasswordLength)
+
+	for _, field := range []string{"password", "newPassword"} {
+		match := regexp.MustCompile(`name="` + field + `"[^>]*minlength="(\d+)"`).FindStringSubmatch(html)
+		if match == nil {
+			t.Errorf("the %s field sets no minlength, so the form takes what the server refuses", field)
+
+			continue
+		}
+
+		if match[1] != want {
+			t.Errorf("the %s field asks for %s characters and the server for %s", field, match[1], want)
+		}
+	}
+
+	match := regexp.MustCompile(`const MIN_PASSWORD_LENGTH = (\d+);`).FindStringSubmatch(asset(t, "/app.js"))
+	if match == nil {
+		t.Fatal("app.js no longer declares MIN_PASSWORD_LENGTH, so this test reads nothing there")
+	}
+
+	if match[1] != want {
+		t.Errorf("app.js asks for %s characters and the server for %s", match[1], want)
 	}
 }

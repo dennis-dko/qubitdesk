@@ -65,11 +65,41 @@ func TestAnEntryActiveDirectoryHasSwitchedOffArrivesSwitchedOff(t *testing.T) {
 // nobody requested would hold in every case built from a made-up entry and never
 // once in a real one.
 func TestASignInAsksForWhatSaysAnAccountIsSwitchedOff(t *testing.T) {
-	asked := signInAttributes(model.LDAPConfig{EmailAttribute: "mail", IDAttribute: "objectGUID", NameAttribute: "cn"})
+	asked := entryAttributes(model.LDAPConfig{EmailAttribute: "mail", IDAttribute: "objectGUID", NameAttribute: "cn"})
 
 	for _, name := range []string{"userAccountControl", "accountExpires"} {
 		if !slices.Contains(asked, name) {
 			t.Errorf("a sign-in does not ask the directory for %s: %v", name, asked)
 		}
+	}
+}
+
+// A synchronisation lists every entry with whether Active Directory has switched
+// it off, so that a run can take the account here out of use as well - and asks
+// the directory for the two attributes, without which a real entry would never
+// say so and every account would be listed as on.
+func TestASynchronisationListsWhetherAnAccountIsSwitchedOff(t *testing.T) {
+	config := model.LDAPConfig{EmailAttribute: "mail", IDAttribute: "objectGUID", NameAttribute: "cn",
+		UserFilter: "(sAMAccountName=%s)"}
+
+	asked := listingRequest(config).Attributes
+
+	for _, name := range []string{"userAccountControl", "accountExpires"} {
+		if !slices.Contains(asked, name) {
+			t.Errorf("a synchronisation does not ask the directory for %s: %v", name, asked)
+		}
+	}
+
+	users := listed([]*ldap.Entry{
+		ldap.NewEntry("cn=on,dc=example,dc=com", map[string][]string{
+			"mail": {"on@example.com"}, "userAccountControl": {"512"},
+		}),
+		ldap.NewEntry("cn=off,dc=example,dc=com", map[string][]string{
+			"mail": {"off@example.com"}, "userAccountControl": {"514"},
+		}),
+	}, config, time.Now())
+
+	if len(users) != 2 || users[0].Disabled || !users[1].Disabled {
+		t.Errorf("the listing says on/off as %+v, want the first on and the second off", users)
 	}
 }

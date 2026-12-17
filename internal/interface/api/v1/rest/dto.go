@@ -152,10 +152,14 @@ func parseUint(raw, field string) (uint, error) {
 // rather than letting it surface as an unexplained 500.
 func bind(c *gofr.Context, target any) error {
 	if err := c.Bind(target); err != nil {
-		return apperror.Invalidf("request body is not valid JSON: %v", err).WithCode("bodyNotJSON")
+		return bodyNotJSON(err)
 	}
 
 	return nil
+}
+
+func bodyNotJSON(err error) error {
+	return apperror.Invalidf("request body is not valid JSON: %v", err).WithCode("bodyNotJSON")
 }
 
 // listResponse is the envelope for collection endpoints. GoFr wraps it again

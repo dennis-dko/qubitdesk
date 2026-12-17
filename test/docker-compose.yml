@@ -16,6 +16,12 @@
 #
 # Profiles keep it to what is needed: starting three databases to test one is
 # a slow way to find out the third does not fit in memory.
+#
+# Every port published on the host is below 32768. Above it, Linux and Windows
+# hand ports out to connections of their own, and Hyper-V reserves ranges there
+# at every boot, so a port up there is free most of the time and taken some of
+# the time - a CI run once failed before a single test because the collector's
+# port was in use. test/testport_test.go holds every port here to that.
 
 name: qubitdesk-test
 
@@ -28,7 +34,7 @@ services:
       POSTGRES_USER: qubitdesk
       POSTGRES_PASSWORD: qubitdesk-test-password
     ports:
-      - "55432:5432"
+      - "25432:5432"
     healthcheck:
       # pg_isready alone reports the socket is up while the server is still
       # replaying its bootstrap, so a real query is the check.
@@ -46,7 +52,7 @@ services:
       MYSQL_PASSWORD: qubitdesk-test-password
       MYSQL_ROOT_PASSWORD: qubitdesk-test-root
     ports:
-      - "53306:3306"
+      - "23306:3306"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uqubitdesk", "-pqubitdesk-test-password"]
       interval: 3s
@@ -138,12 +144,12 @@ services:
       retries: 20
 
     ports:
-      # 4317 is where the application exports to; 51686 serves the query API the
+      # 4317 is where the application exports to; 26686 serves the query API the
       # tests read back from, and the trace browser for looking at one by hand.
       # Unusual on purpose, like the rest here, so a Jaeger already running on
       # the default ports is left alone.
-      - "54317:4317"
-      - "51686:16686"
+      - "24317:4317"
+      - "26686:16686"
 
   # The application itself, built from the image that actually ships.
   #

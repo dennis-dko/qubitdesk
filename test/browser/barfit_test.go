@@ -4,18 +4,19 @@ package browser
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
 )
 
-// barReading is where the four things on the bar's first row are, and how wide
-// the page has become.
+// barReading is whether any of the four things on the bar's row - the mark, the
+// title, the places to go and the account's name - lies over another, and how
+// wide the page has become.
 type barReading struct {
 	Overlaps  []string `json:"overlaps"`
 	PageWidth float64  `json:"pageWidth"`
 	Screen    float64  `json:"screen"`
-	Folded    bool     `json:"folded"`
 }
 
 // readBar measures the bar once the page has drawn at its new width.
@@ -35,8 +36,8 @@ func (p *page) readBar() barReading {
 		const parts = {
 			'the mark': mark,
 			'the title': document.querySelector('#app-title'),
+			'the places to go': document.querySelector('#tabs'),
 			'the name': document.querySelector('#who'),
-			'the controls': document.querySelector('#topbar-controls'),
 		};
 
 		const boxes = Object.entries(parts)
@@ -61,7 +62,6 @@ func (p *page) readBar() barReading {
 			overlaps,
 			pageWidth: document.documentElement.scrollWidth,
 			screen: document.documentElement.clientWidth,
-			folded: !visible(document.querySelector('#topbar-controls')),
 		};
 	})())`, &reading)
 
@@ -70,17 +70,14 @@ func (p *page) readBar() barReading {
 
 // Nothing on the bar is drawn over anything else, at any width a desktop has.
 //
-// The bar's first row is three columns, the outer two equal so that the title
-// sits in the middle. The right one holds the account's name and three
-// controls, and it needs more than its share on any window narrower than about
-// 1,300 pixels - which is most laptops. It was allowed to shrink below what it
-// holds, so what it holds hung out of it to the left, where the title is: the
-// name was drawn over the title, letter on letter. Measured at 1,100 pixels in
-// German, the whole of the name lay inside the title's box.
-//
-// A telephone was never affected, because below 900 pixels the controls fold
-// away behind the burger. Between that and a wide screen is where nothing had
-// looked.
+// The bar is one line where the places to go fit beside the title and the
+// account's name, and two where they do not, which fitTheBar decides. In
+// between is where an overlap would show: the places to go running under the
+// name before they are given a line of their own, or, on two lines, the name
+// hanging out of its column over the title - which the bar before this one did
+// from 901 to 1,280 pixels, the whole name inside the title's box at 1,100 in
+// German. A telephone is not asked, because below 900 pixels the places to go
+// are in the drawer.
 func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 	t.Parallel()
 
@@ -88,7 +85,7 @@ func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 	p.readyAdmin()
 	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "admin")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("bothe@example.com", "both-jobs-password-1")
@@ -176,18 +173,16 @@ func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 	measure("a wide logo")
 }
 
-// The account's name and role stay on one line of the bar, cut short where there
-// is no room, and whole in the tooltip.
+// A long name takes no more of the bar than a short one: the account is its
+// round mark at every width, whatever it is called, and the whole name and role
+// stay in the button for a screen reader and in its tooltip.
 //
-// The right-hand column of the bar holds the account and three controls, and its
-// share of a laptop's width is little more than the controls need. The account
-// was allowed to wrap, so it took what was left - the width of its longest word -
-// and stood as a column of words: "System / Administrator / · / Administrator" at
-// 1,024 pixels, six lines for a long name, and the bar that stays on top of every
-// screen grew to 255 pixels. It keeps to one line now, at most 12em wide, which is
-// what kept the bar no taller than before at every width measured; decided on
-// 2026-10-17.
-func TestTheAccountStaysOneLineOnTheBar(t *testing.T) {
+// The account written out was allowed to wrap once, and stood as a column of
+// words - six lines for a long name, and a bar 255 pixels tall; then it kept to
+// one line at most 12em wide and was cut short, which in German at 1,280 pixels
+// left the role at "Benu...". Since 2026-12-02 it is its initials or its picture
+// in a circle, and the name and the role head the menu it opens.
+func TestALongNameTakesNoMoreOfTheBar(t *testing.T) {
 	t.Parallel()
 
 	const long = "Maximiliane Freifrau von und zu Beispielhausen"
@@ -214,7 +209,7 @@ func TestTheAccountStaysOneLineOnTheBar(t *testing.T) {
 		t.Fatalf("could not create the account: HTTP %s", status)
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("long@example.com", "a-long-enough-password")
@@ -229,31 +224,27 @@ func TestTheAccountStaysOneLineOnTheBar(t *testing.T) {
 			p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 800))
 
 			var who struct {
-				Lines float64 `json:"lines"`
-				Cut   bool    `json:"cut"`
-				Said  string  `json:"said"`
-				Title string  `json:"title"`
+				Width  float64 `json:"width"`
+				Height float64 `json:"height"`
+				Said   string  `json:"said"`
+				Title  string  `json:"title"`
 			}
 
 			p.evalJSON(`JSON.stringify((() => {
 				const who = document.querySelector('#who');
-				const line = parseFloat(getComputedStyle(who).lineHeight) || 16;
+				const box = who.getBoundingClientRect();
 
-				return {
-					lines: who.getBoundingClientRect().height / line,
-					cut: who.scrollWidth > who.clientWidth + 1,
-					said: who.textContent,
-					title: who.title,
-				};
+				return { width: box.width, height: box.height, said: who.textContent, title: who.title };
 			})())`, &who)
 
-			if who.Lines > 1.5 {
-				t.Errorf("%s, %dpx: the account takes %.1f lines of the bar: %q", language, width, who.Lines, who.Said)
+			if who.Width > 45 || who.Height > 45 {
+				t.Errorf("%s, %dpx: the account takes %.0f by %.0f pixels of the bar for %q, want its round mark",
+					language, width, who.Width, who.Height, who.Said)
 			}
 
-			if who.Cut && who.Title != who.Said {
-				t.Errorf("%s, %dpx: the account is cut short and its tooltip says %q rather than %q",
-					language, width, who.Title, who.Said)
+			if !strings.Contains(who.Said, long) || who.Title != who.Said {
+				t.Errorf("%s, %dpx: the button says %q with the tooltip %q, want the whole name in both",
+					language, width, who.Said, who.Title)
 			}
 		}
 	}
@@ -299,44 +290,53 @@ func TestNothingPressedOnTheBarBreaksItsWords(t *testing.T) {
 	}
 }
 
-// Where the bar has room, the account is shown whole.
+// The menu the account opens names it whole: its name and its role, uncut, at a
+// laptop's width and at a wide screen's.
 //
-// The account is held to one line and cut short where the bar has no room for it
-// - at 12em, which is what keeps a laptop's bar from growing. Held to 12em
-// everywhere, it was cut on a wide screen as well, where the room was plainly
-// there: "Erika · Benutzer & Admini…" at 1,920 and at 2,560 pixels. From 1,800
-// pixels it may take 20em - not from 1,440, where the room was there in this
-// machine's face and not in the CI runner's, and the title left the middle.
-func TestWhereTheBarHasRoomTheAccountIsShownWhole(t *testing.T) {
+// In the time recording this was cloned from, the bar cut the role short where it
+// had no room - "Erika · Benutzer & Admini..." at 1,920 pixels until the bar was
+// allowed 22em there, and "Benu..." in German at 1,280 pixels - which is why the
+// bar shows the account's round mark since 2026-12-02 and the name and the role
+// moved into the menu it opens. That is where they have to be whole now.
+func TestTheMenuNamesTheAccountWhole(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 	p.createAccount(t, "erika@example.com", "a-long-enough-password", "admin")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn("erika@example.com", "a-long-enough-password")
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 	p.chooseLanguage("de")
 
-	for _, width := range []int64{2560, 1920} {
-		p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 900))
+	var role string
 
-		var who struct {
+	p.evalJSON(`JSON.stringify(roleTitle('admin'))`, &role)
+
+	for _, width := range []int64{1280, 1920} {
+		p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 900))
+		p.run("open the account", p.click("#who"))
+		p.waitShown("#account-head")
+
+		var head struct {
 			Cut  bool   `json:"cut"`
 			Said string `json:"said"`
 		}
 
 		p.evalJSON(`JSON.stringify((() => {
-			const who = document.querySelector('#who');
+			const head = document.querySelector('#account-head');
+			const cut = [...head.children].some((part) => part.scrollWidth > part.clientWidth + 1);
 
-			return { cut: who.scrollWidth > who.clientWidth + 1, said: who.textContent };
-		})())`, &who)
+			return { cut, said: head.innerText };
+		})())`, &head)
 
-		if who.Cut {
-			t.Errorf("at %dpx the bar cuts the account short although it has room: %q", width, who.Said)
+		if head.Cut || !strings.Contains(head.Said, "Erika") || !strings.Contains(head.Said, role) {
+			t.Errorf("at %dpx the open account says %q (cut %v), want the name and %q whole", width, head.Said, head.Cut, role)
 		}
+
+		p.run("close the account", chromedp.KeyEvent("\u001b"))
 	}
 }

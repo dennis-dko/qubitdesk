@@ -108,6 +108,11 @@ func (h *AuthHandler) KerberosLogin(c *gofr.Context) (any, error) {
 			return nil, toHTTPError(err)
 		}
 
+		// And an account out of use, which the ticket has just proved is theirs.
+		if service.OutOfUse(err) {
+			return nil, toHTTPError(err)
+		}
+
 		switch {
 		case apperror.KindOf(err) == apperror.KindInternal:
 			c.Logger.Errorf("Kerberos sign-in for %s@%s could not be completed: %v", who.Name, who.Realm, err)

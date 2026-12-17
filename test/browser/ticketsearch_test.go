@@ -39,12 +39,11 @@ func TestTheTicketListIsSearchedByWhatTicketsSay(t *testing.T) {
 		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
 	p.waitForText("#table-tickets tbody", "Printer jams")
 
-	if p.visible(`#form-ticket-filter [name="text"]`) {
-		t.Error("the search's criteria are out before anybody asked for them")
+	if !p.visible(`#form-ticket-filter [name="text"]`) {
+		t.Error("the search's further criteria start folded away, where every fold starts open")
 	}
 
-	p.run("fold the criteria out", p.click("#ticket-search > summary"),
-		chromedp.WaitVisible(`#form-ticket-filter [name="text"]`, chromedp.ByQuery),
+	p.run("search for what a ticket says",
 		chromedp.SendKeys(`#form-ticket-filter [name="text"]`, "basement", chromedp.ByQuery))
 	p.waitEvaluates("the list narrowed to what said it",
 		`String(document.querySelectorAll('#table-tickets tbody tr').length)`, "1")
@@ -62,7 +61,7 @@ func TestTheTicketListIsSearchedByWhatTicketsSay(t *testing.T) {
 	p.waitEvaluates("the list narrowed again",
 		`String(document.querySelectorAll('#table-tickets tbody tr').length)`, "1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.readyAdminAgain()
 
 	var left struct {
@@ -106,7 +105,7 @@ func TestASearchIsSavedAndRunAgainFromTheTicketList(t *testing.T) {
 	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
 		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
 	p.waitEvaluates("both tickets listed", rows, "2")
-	p.run("search for the printer", p.click("#ticket-search > summary"),
+	p.run("search for the printer",
 		chromedp.SendKeys(`#form-ticket-filter [name="text"]`, "printer", chromedp.ByQuery))
 	p.waitEvaluates("the printer alone", rows, "1")
 
@@ -154,7 +153,7 @@ func TestASearchIsSavedAndRunAgainFromTheTicketList(t *testing.T) {
 	p.waitEvaluates("one search kept",
 		`String(document.querySelectorAll('#form-ticket-saved [name="saved"] option[value]:not([value=""])').length)`, "1")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var left struct {
 		Options int `json:"options"`

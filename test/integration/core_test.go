@@ -280,6 +280,58 @@ func TestSetupWizardCompletesAndStaysAway(t *testing.T) {
 	}
 }
 
+// The wizard's state says whether the wizard belongs on screen and how many
+// required steps are still to settle, so the page asks the server rather than
+// working the rule out again: dismissing settles the optional steps only, and a
+// required step still outstanding brings the wizard back.
+//
+// The rule lived in the model, tested, while nothing but the tests called it,
+// and the page decided with a copy of its own - so the test held a rule up that
+// no screen followed, and a change to it would have passed while the wizard
+// went on doing the old thing.
+func TestTheWizardSaysWhetherItBelongsOnScreen(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+
+	type wizard struct {
+		Completed           bool  `json:"completed"`
+		Show                *bool `json:"show"`
+		OutstandingRequired *int  `json:"outstandingRequired"`
+	}
+
+	expect := func(when string, r response, show bool, outstanding int) {
+		t.Helper()
+
+		var state wizard
+
+		r.Data(t, &state)
+
+		if state.Show == nil || *state.Show != show {
+			t.Errorf("%s: show is %v, want %v", when, state.Show, show)
+		}
+
+		if state.OutstandingRequired == nil || *state.OutstandingRequired != outstanding {
+			t.Errorf("%s: outstandingRequired is %v, want %d", when, state.OutstandingRequired, outstanding)
+		}
+	}
+
+	fresh := a.newClient()
+	fresh.signIn(adminEmail, adminPassword)
+	expect("on a fresh installation", fresh.must(fresh.api(http.MethodGet, "/setup", nil), http.StatusOK), true, 2)
+
+	c := a.signInAsAdmin("a-much-better-password")
+	expect("with the password chosen", c.must(c.api(http.MethodGet, "/setup", nil), http.StatusOK), true, 1)
+
+	expect("dismissed with the zone still to choose",
+		c.must(c.api(http.MethodPost, "/setup/complete", nil), http.StatusCreated, http.StatusOK), true, 1)
+
+	c.must(c.api(http.MethodPut, "/settings/timezone",
+		map[string]string{"timezone": "Europe/Berlin"}), http.StatusOK)
+	expect("dismissed with everything required settled",
+		c.must(c.api(http.MethodGet, "/setup", nil), http.StatusOK), false, 0)
+}
+
 // The wizard is a list of what is not configured yet, which is a useful thing
 // for an attacker to read.
 func TestSetupWizardIsAdministratorOnly(t *testing.T) {

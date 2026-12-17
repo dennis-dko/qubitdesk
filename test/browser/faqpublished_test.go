@@ -36,7 +36,7 @@ func TestTheKnowledgeBaseIsReadFromOutsideTheStaff(t *testing.T) {
 			body: 'How to deal with `+strings.ToLower(title)+`.', visibility: '`+visibility+`' }) })`, nil)
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.run("look something up", chromedp.WaitVisible("#login-faq-open", chromedp.ByID), p.click("#login-faq-open"),
 		chromedp.WaitVisible("#public-faq", chromedp.ByID))

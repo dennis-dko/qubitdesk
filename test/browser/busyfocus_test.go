@@ -13,9 +13,9 @@ import (
 // A button turned off while its request runs gives the focus back afterwards.
 //
 // A focused button that becomes disabled loses the focus to the page. Somebody
-// who pressed "Check for updates" or an export from the keyboard was afterwards
-// nowhere, and the next Tab began again at the top of the page. The installer
-// had the same fault, found first.
+// who pressed "Check for updates" from the keyboard was afterwards nowhere, and
+// the next Tab began again at the top of the page. The installer had the same
+// fault, found first.
 
 // focusAfterPressing presses a button from the keyboard and answers where the
 // focus is once the button is back in service.
@@ -25,6 +25,14 @@ func (p *page) focusAfterPressing(button string) string {
 	p.run("press "+button+" from the keyboard",
 		chromedp.Focus(button, chromedp.ByQuery),
 		chromedp.KeyEvent(kb.Enter))
+
+	return p.focusOnceBack(button)
+}
+
+// focusOnceBack waits for a button to come back into service and answers where
+// the focus is then.
+func (p *page) focusOnceBack(button string) string {
+	p.t.Helper()
 
 	var back bool
 
@@ -45,10 +53,21 @@ func (p *page) focusAfterPressing(button string) string {
 		p.t.Fatalf("%s never came back into service", button)
 	}
 
+	return p.whereFocusIs(button)
+}
+
+// whereFocusIs answers where the focus is: button itself while the element it
+// selects holds it, and otherwise the id or the tag of whatever does.
+func (p *page) whereFocusIs(button string) string {
+	p.t.Helper()
+
 	var focused string
 
-	p.run("where is the focus", chromedp.Evaluate(
-		`document.activeElement ? '#' + document.activeElement.id : ''`, &focused))
+	p.run("where is the focus", chromedp.Evaluate(`(() => {
+		const focused = document.activeElement;
+		if (focused && focused === document.querySelector('`+button+`')) return '`+button+`';
+		return focused?.id ? '#' + focused.id : (focused?.tagName ?? '').toLowerCase();
+	})()`, &focused))
 
 	return focused
 }
@@ -60,7 +79,7 @@ func TestCheckingForUpdatesGivesTheFocusBack(t *testing.T) {
 	p.readyAdmin()
 	p.settleReleaseWatch()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#update-check", chromedp.ByID))
 

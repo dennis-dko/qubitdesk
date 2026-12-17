@@ -5,7 +5,6 @@ package integration
 import (
 	"fmt"
 	"net/http"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -386,31 +385,29 @@ func contains(values []string, want string) bool {
 	return false
 }
 
-// The branding endpoint names the platform beside the version.
+// The branding endpoint names the version and not the platform.
 //
-// The same version is published for four platforms and they do not all behave
-// alike - restarting from the interface works on Linux and cannot on Windows - so
-// the version alone does not say what somebody is looking at. Public, like the
-// version it sits next to: it is in the footer of a page anyone can reach.
-func TestBrandingNamesTheVersionAndThePlatform(t *testing.T) {
+// It named the platform beside the version, for the footer, until the
+// maintainer asked on 2026-11-30 for the footer to leave the operating system
+// out and then for the answer to stop carrying it: it is asked without a
+// sign-in, and nothing else read it. The version stays, in the footer of a page
+// anyone can reach.
+func TestBrandingNamesTheVersionAndNotThePlatform(t *testing.T) {
 	t.Parallel()
 
 	a := start(t)
 	c := a.newClient()
 
-	var instance struct {
-		Version string `json:"version"`
-		OS      string `json:"os"`
-	}
+	var instance map[string]any
 
 	// No sign-in: the sign-in screen shows the footer before there is a session.
 	c.must(c.api(http.MethodGet, "/branding", nil), http.StatusOK).Data(t, &instance)
 
-	if instance.OS != runtime.GOOS {
-		t.Errorf("the instance reports the platform %q, want %q", instance.OS, runtime.GOOS)
+	if platform, said := instance["os"]; said {
+		t.Errorf("the instance still reports its platform, %v, to whoever asks", platform)
 	}
 
-	if instance.Version == "" {
+	if version, _ := instance["version"].(string); version == "" {
 		t.Error("the instance reports no version at all")
 	}
 }

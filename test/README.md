@@ -17,10 +17,10 @@ exercise one is a slow way to discover the third does not fit in memory.
 cd test
 
 docker compose --profile dev      up -d      # PostgreSQL, the directory and Jaeger
-docker compose --profile postgres up -d      # PostgreSQL on localhost:55432
-docker compose --profile mysql    up -d      # MySQL      on localhost:53306
+docker compose --profile postgres up -d      # PostgreSQL on localhost:25432
+docker compose --profile mysql    up -d      # MySQL      on localhost:23306
 docker compose --profile ldap     up -d      # OpenLDAP   on localhost:5389, browser on :5080
-docker compose --profile traces   up -d      # Jaeger     on localhost:54317, browser on :51686
+docker compose --profile traces   up -d      # Jaeger     on localhost:24317, browser on :26686
 docker compose --profile all      up -d      # everything
 docker compose --profile stage    up -d      # the shipped image, and the three
                                              # services it runs against
@@ -45,7 +45,7 @@ binary's driver can authenticate with these settings.
 # From the host
 go run ./test/probe \
   --db postgres \
-  --dsn "postgres://qubitdesk:qubitdesk-test-password@localhost:55432/qubitdesk?sslmode=disable"
+  --dsn "postgres://qubitdesk:qubitdesk-test-password@localhost:25432/qubitdesk?sslmode=disable"
 
 go run ./test/probe \
   --ldap ldap://localhost:5389 \
@@ -91,7 +91,7 @@ real deployment image. Both are described in [the development guide](../doc/deve
 The settings, for running it some other way:
 
 ```bash
-DB_DIALECT=postgres DB_HOST=localhost DB_PORT=55432 \
+DB_DIALECT=postgres DB_HOST=localhost DB_PORT=25432 \
 DB_NAME=qubitdesk DB_USER=qubitdesk DB_PASSWORD=qubitdesk-test-password \
 DB_SSL_MODE=disable ./qubitdesk-web
 ```
@@ -120,10 +120,10 @@ saved it:
 | Field | Value |
 | --- | --- |
 | Trace exporter | `OTLP` (or `Jaeger` — the same code path in this GoFr version) |
-| Collector | `localhost:54317`, with **no** `http://` in front of it |
+| Collector | `localhost:24317`, with **no** `http://` in front of it |
 | Share of traces recorded | `1` |
 
-Restart, make a request, and the trace appears at http://localhost:51686 under
+Restart, make a request, and the trace appears at http://localhost:26686 under
 this instance's `APP_NAME`. Spans are batched, so give it a few seconds.
 
 ## Run the shipped image against all of it
@@ -146,7 +146,7 @@ and only the second one is worth starting to click through.
 | --- | --- |
 | Application | <http://localhost:8080>, as `admin@local` / `changeme123` |
 | Metrics | <http://localhost:8021/metrics> |
-| Traces | <http://localhost:51686> |
+| Traces | <http://localhost:26686> |
 | Directory browser | <http://localhost:5080> |
 
 Tracing is configured through the environment there, so spans arrive from the

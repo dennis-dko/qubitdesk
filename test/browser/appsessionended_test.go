@@ -44,7 +44,7 @@ func TestThePageTellsTheAppItsSessionEnded(t *testing.T) {
 	p.waitGone("#login-screen")
 	p.settled()
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.settled()
 

@@ -23,21 +23,9 @@ const (
 // OpenID returns the provider people sign in through, as stored, with its client
 // secret opened.
 func (s *SettingsService) OpenID(ctx context.Context) (model.OpenIDConfig, error) {
-	raw, err := s.settings.Get(ctx, model.SettingOpenID)
+	config, err := storedSetting(ctx, s.settings, model.SettingOpenID, model.OpenIDConfig{})
 	if err != nil {
-		return model.OpenIDConfig{}, err
-	}
-
-	var config model.OpenIDConfig
-
-	if raw == "" {
-		return config, nil
-	}
-
-	if err := json.Unmarshal([]byte(raw), &config); err != nil {
-		// As with the directory: a corrupt entry must not lock the administrator out
-		// of the screen that would let them repair it.
-		return model.OpenIDConfig{}, nil
+		return config, err
 	}
 
 	secret, err := s.secrets.Open(config.ClientSecret)

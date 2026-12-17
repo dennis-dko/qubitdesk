@@ -37,7 +37,7 @@ func TestAPasskeySignsInWithoutATwoFactorCodeEvenWhenTOTPIsOn(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, "hanna@example.com", "hanna-password-1")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("hanna@example.com", "hanna-password-1")
@@ -47,7 +47,7 @@ func TestAPasskeySignsInWithoutATwoFactorCodeEvenWhenTOTPIsOn(t *testing.T) {
 	secret := p.enableTOTP(t)
 
 	// Two-factor really is on: the password alone now stops at the code field.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("hanna@example.com", "hanna-password-1")
@@ -66,7 +66,7 @@ func TestAPasskeySignsInWithoutATwoFactorCodeEvenWhenTOTPIsOn(t *testing.T) {
 	p.waitGone("#login-screen")
 
 	// Now register a passkey for the same account.
-	p.run("open My account", chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+	p.run("open My account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#passkey-card", chromedp.ByID))
 
@@ -76,7 +76,7 @@ func TestAPasskeySignsInWithoutATwoFactorCodeEvenWhenTOTPIsOn(t *testing.T) {
 
 	p.waitForText("#table-passkeys tbody", "Hanna's laptop")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// And the passkey gets in with no code asked for.
@@ -186,7 +186,7 @@ func TestTheTwoFactorQRCodeIsShown(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("start two-factor enrolment",
-		chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#totp-card", chromedp.ByID),
 		p.click("#totp-begin"),
@@ -219,12 +219,17 @@ func TestTheTwoFactorQRCodeIsShown(t *testing.T) {
 	// Leaving the screen and coming back must not leave the secret on it: the code
 	// encodes it, and the enrolment it belonged to is over.
 	//
-	// Away via Users, because this is the built-in administrator and the time screens
-	// are not its. Any other screen would do; the point is only to leave this one.
+	// The enrolment stands in a window over the screen, so the way away from it
+	// starts with a press beside the window - on the dimmed screen at its edge,
+	// because the bar's places stand wherever the bar's width puts them, and here
+	// Users stood under the window, which took the press itself. Away via Users
+	// then; any other screen would do, the point is only to leave this one.
+	p.run("press beside the window", chromedp.MouseClickXY(4, 450))
+	p.waitGone(".form-overlay")
 	p.run("leave and come back",
-		chromedp.Click(`.tab[data-view="users"]`, chromedp.ByQuery),
+		p.click(`.tab[data-view="users"]`),
 		chromedp.Sleep(200*time.Millisecond),
-		chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.Sleep(400*time.Millisecond),
 	)

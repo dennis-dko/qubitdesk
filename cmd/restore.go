@@ -2,25 +2,18 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
-	"maps"
-	"slices"
+	"io/fs"
 
 	"gofr.dev/pkg/gofr"
 
-	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/migration"
+	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
 	"github.com/dennis-dko/qubitdesk/internal/support/backup"
 	"github.com/dennis-dko/qubitdesk/internal/support/security"
 )
-
-// newestSchema is the newest migration this binary carries, which the installer
-// holds an uploaded backup's schema to. The chain is the same for every dialect;
-// only what each step runs differs.
-func newestSchema() int64 {
-	return slices.Max(slices.Collect(maps.Keys(migration.All(sqldb.DialectSQLite))))
-}
 
 // restoreRequest is the backup the installer was given and what came with it:
 // the passphrase it opens with, and what to do with secrets sealed under a
@@ -32,6 +25,21 @@ type restoreRequest struct {
 	passphrase     string
 	secretKey      string
 	withoutSecrets bool
+}
+
+// restoreFailed takes the saved connection away after a restore that failed, so
+// that the next start serves the installer again instead of an empty
+// installation on the database the backup was for, and says so - or says that
+// it could not, because then the next start opens that database.
+func restoreFailed(err error, remove func(name string) error) error {
+	if removal := remove(appconfig.DatasourceFile); removal != nil && !errors.Is(removal, fs.ErrNotExist) {
+		return fmt.Errorf("the backup was not restored, and %s could not be removed (%v), so the next "+
+			"start opens the database it names instead of serving the installer - remove it before "+
+			"starting again: %w", appconfig.DatasourceFile, removal, err)
+	}
+
+	return fmt.Errorf("the backup was not restored, and the installer is served again "+
+		"at the next start: %w", err)
 }
 
 // restoreBackup puts the backup the installer was given into the database the

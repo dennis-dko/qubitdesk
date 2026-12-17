@@ -279,8 +279,9 @@ function refusalFrom(res, body) {
  * dropped - throws the browser's own exception, worded in its language and its
  * own way: "Failed to fetch" in one, "NetworkError when attempting to fetch
  * resource." in another. The sentence is ours; the browser's words go where a
- * refusal's original words go, under it. Every request goes through here, api()
- * and the three that cannot use it, so none of them can forget.
+ * refusal's original words go, under it. Every request goes through here - api(),
+ * and the four that want something api() does not give, which reach_test.go
+ * names - so none of them can forget.
  *
  * An aborted request goes back as it came: whoever aborted it asked for it, and
  * api() tells its own timeout from a caller's.
@@ -356,7 +357,12 @@ function writeKey(url, options) {
  */
 async function api(path, options = {}) {
   const method = (options.method ?? 'GET').toUpperCase();
-  const headers = { 'Content-Type': 'application/json', ...(options.headers ?? {}) };
+
+  // A file goes as multipart, whose Content-Type only the browser can write:
+  // only it knows the boundary it generated.
+  const headers = options.body instanceof FormData
+    ? { ...(options.headers ?? {}) }
+    : { 'Content-Type': 'application/json', ...(options.headers ?? {}) };
 
   if (!SAFE_METHODS.has(method)) {
     headers['X-CSRF-Token'] = readCookie('qubitdesk_csrf');
@@ -461,10 +467,15 @@ function errorMessage(body) {
 const FIELD_NAMES = {
   access: 'Access',
   address: 'Address',
+  area: 'Made to',
+  article: 'Article',
+  attachment: 'Attachment',
   banner: 'Banner text',
   body: 'Text',
   builderId: 'Change builder',
   baseDn: 'Base DN',
+  before: 'Older than',
+  category: 'Category',
   channel: 'Channel',
   class: 'Class',
   classId: 'Class',
@@ -504,7 +515,9 @@ const FIELD_NAMES = {
   note: 'Note',
   number: 'Number',
   object: 'Kind of record',
+  organisation: 'Organisation',
   organisationId: 'Organisation',
+  order: 'Direction',
   ownerId: 'Owner',
   page: 'Page',
   parentId: 'Under',
@@ -513,8 +526,10 @@ const FIELD_NAMES = {
   phone: 'Phone',
   port: 'Port',
   priorityId: 'Priority',
+  q: 'Search',
   queue: 'Queue',
   queueId: 'Queue',
+  record: 'Record',
   region: 'State or region',
   requestedAt: 'Requested for',
   responsibleId: 'Responsible',
@@ -522,14 +537,19 @@ const FIELD_NAMES = {
   rateLimitWindowSeconds: 'Rate limit window (seconds)',
   role: 'Role',
   schedule: 'Schedule',
+  skip: 'Rows left out',
+  ids: 'Records on the page',
+  sort: 'Sorted by',
   sessionIdleMinutes: 'Sign out after inactivity (minutes)',
   sessionLifetimeHours: 'Session lifetime (hours)',
+  state: 'State',
   stateId: 'State',
   subject: 'Subject',
   syncSchedule: 'Schedule',
   tabTitle: 'Browser tab',
   targetObject: 'To',
   theme: 'Appearance',
+  tiles: 'Tiles',
   timezone: 'Timezone',
   title: 'Title',
   traceExporter: 'Trace exporter',
@@ -586,8 +606,6 @@ const FIELD_NAMES = {
   createdTo: 'Opened until',
   changedTo: 'Changed until',
   text: 'Words in the ticket',
-  sort: 'Order',
-  order: 'Direction',
   from: 'From',
   to: 'To',
   by: 'Counted by',
@@ -676,11 +694,17 @@ function refusalDetail(err) {
   return parts.join('\n\n');
 }
 
-/** A fold-away block of text that is not in the reader's language. */
+/**
+ * A block of text that is not in the reader's language, open to begin with as
+ * every fold is since the maintainer asked on 2026-12-04, and folded away by
+ * whoever does not want it.
+ */
 function detailDisclosure(detail) {
   const box = el('details', { class: 'refusal-detail' },
     el('summary', { text: t('detail.show', 'Technical details') }),
     el('pre', { class: 'refusal-text', text: detail }));
+
+  box.open = true;
 
   return box;
 }
@@ -695,7 +719,7 @@ function detailDisclosure(detail) {
 function showRefusal(target, err) {
   if (!target) return;
 
-  target.replaceChildren(el('span', { text: describeRefusal(err) }));
+  target.replaceChildren(el('span', { class: 'refusal-sentence', text: describeRefusal(err) }));
 
   const detail = refusalDetail(err);
   if (detail) target.append(detailDisclosure(detail));
@@ -718,6 +742,7 @@ function showRefusal(target, err) {
  * on one this does not name.
  */
 const REFUSAL_VALUES = {
+  accountLocked: { 0: fmtDate },
   notFound: { 0: entityName },
   stateShipped: { 0: statusName },
   stateInUse: { 0: statusName },
@@ -808,7 +833,21 @@ const LANGUAGES = (() => {
 function can(...permissions) {
   if (!me.authEnabled) return true;
 
+  // None while the initial password stands: the server refuses every right until
+  // it is replaced (Authorizer.permittedPrincipal), and a place or a button that
+  // answers only with that refusal is worse than none - see holdForTheInitialPassword.
+  if (initialPasswordPending()) return false;
+
   return permissions.some((p) => me.permissions.includes(p));
+}
+
+/**
+ * Whether the account signed in still has the password it was given rather than
+ * one of its own: an account created without one, or one whose password an
+ * administrator reset.
+ */
+function initialPasswordPending() {
+  return Boolean(me.authEnabled && me.user?.mustChangePassword);
 }
 
 /**
@@ -1148,11 +1187,7 @@ function drawReleaseBanner(state) {
 
 /** Takes whoever pressed it to the card that installs the new version. */
 function openTheVersionCard() {
-  switchView('admin');
-
-  const card = $('#update-card');
-  openTheTabOf(card);
-  if (card) card.scrollIntoView({ block: 'center' });
+  bringIntoView('admin', $('#update-card'), 'center');
 }
 
 // --------------------------------------------------------------- announcements
@@ -1307,7 +1342,7 @@ function applyAnnouncement(announcement) {
   // answering while everything else is refused.
   if (announcement.kind === 'instance.maintenance') {
     void checkWhetherStillWelcome();
-    void loadMaintenance();
+    void loadMaintenance({ background: true });
 
     return;
   }
@@ -1379,6 +1414,89 @@ function duringARestart() {
 }
 
 /**
+ * Where a sentence ends inside a banner's words: its mark, with any closing quote
+ * after it, and the space before a capital, a figure or an opening quote. The
+ * space stays with the sentence it follows, so a banner's text reads the same to
+ * anything that reads it as text.
+ */
+const SENTENCE_END = /([.!?…][“”"»’)]*)(\s+)(?=[\p{Lu}\p{N}„"“«‚(])/gu;
+
+/**
+ * A full stop that ends nothing: after a figure, a single letter or an
+ * abbreviation a banner may carry. "am 3. Dezember", "z. B. Projekte" and
+ * "8 Std. Mehrarbeit" are each one sentence, and breaking one wrongly cuts it in
+ * two where leaving one together only puts two sentences on a line.
+ */
+const NOT_A_SENTENCE_END = /(?:^|[\s(„"“])(?:\p{N}+|\p{L}|std|min|nr|ca|bzw|ggf|usw|vgl|inkl|evtl|etc|vs|approx)\.$/iu;
+
+/**
+ * breakBannerSentences puts every sentence of a banner on a line of its own, as
+ * the maintainer asked on 2026-12-02: running on, a notice of three sentences
+ * read as one long one. Text inside the banner's controls is left alone.
+ */
+function breakBannerSentences(banner) {
+  const walker = document.createTreeWalker(banner, NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) => (node.parentElement?.closest('button, select, option, code')
+      ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
+  const texts = [];
+
+  while (walker.nextNode()) texts.push(walker.currentNode);
+
+  for (const text of texts) {
+    const cuts = [];
+
+    for (const end of text.data.matchAll(SENTENCE_END)) {
+      if (end[1].startsWith('.') && NOT_A_SENTENCE_END.test(text.data.slice(0, end.index + 1))) continue;
+
+      cuts.push(end.index + end[0].length);
+    }
+
+    let rest = text;
+    let taken = 0;
+
+    for (const cut of cuts) {
+      rest = rest.splitText(cut - taken);
+      taken = cut;
+      rest.before(el('br', { class: 'sentence-break' }));
+    }
+  }
+}
+
+/**
+ * wireBannerSentences breaks every banner's sentences now and again whenever
+ * anything writes into it, so a banner filled by any of the dozen places that
+ * fill one - a translation, a count, the administrator's announcement - is
+ * broken without that place having to know.
+ */
+function wireBannerSentences() {
+  const watch = { characterData: true, childList: true, subtree: true };
+  const banners = () => document.querySelectorAll('.banner');
+
+  const observer = new MutationObserver((records) => {
+    // Not watching while it breaks them: its own line breaks are writes too.
+    observer.disconnect();
+
+    const written = new Set();
+
+    for (const record of records) {
+      const at = record.target.nodeType === Node.ELEMENT_NODE ? record.target : record.target.parentElement;
+      const banner = at?.closest('.banner');
+
+      if (banner) written.add(banner);
+    }
+
+    for (const banner of written) breakBannerSentences(banner);
+    for (const banner of banners()) observer.observe(banner, watch);
+  });
+
+  for (const banner of banners()) {
+    breakBannerSentences(banner);
+    observer.observe(banner, watch);
+  }
+}
+
+/**
  * Reports news in a notice that floats over the page for as long as it takes to
  * read: what was saved, what was sent, what failed. A state that goes on being
  * true is a banner instead, in #standing-notices.
@@ -1390,9 +1508,13 @@ function duringARestart() {
  * and goes at once when it is closed. The line along its foot runs down for the
  * time it stays, so how long that is can be seen.
  *
- * The same sentence again while it is still up is counted on it rather than
- * stacked under it: a loop of failures used to fill the corner with one
+ * The same sentence again while it is still up takes its place rather than
+ * being stacked under it: a loop of failures used to fill the corner with one
  * sentence four times, which reads as four different things having gone wrong.
+ * Nor is it counted. A "×3" beside the answer to a button pressed three times
+ * made a tally out of one piece of news, and the maintainer asked on 2026-12-01
+ * that the repeat overwrite the notice instead - its detail with it, so what is
+ * shown is what happened last.
  */
 function toast(message, kind = 'ok', detail = '') {
   const stack = $('#toast');
@@ -1402,7 +1524,7 @@ function toast(message, kind = 'ok', detail = '') {
     && other.dataset.kind === kind && !other.classList.contains('leaving'));
 
   if (twin) {
-    twin.bumpToast?.();
+    twin.renewToast?.(detail);
 
     return;
   }
@@ -1415,13 +1537,11 @@ function toast(message, kind = 'ok', detail = '') {
 
   const body = el('div', { class: 'toast-body' }, el('span', { class: 'toast-text', text: message }));
 
-  // The words of whatever actually failed, folded away. Shown open it would be a
-  // paragraph of somebody else's English across the corner of the screen for
-  // every reader who cannot use it; left out altogether it would be gone by the
-  // time the person who can use it is asked.
+  // The words of whatever actually failed, under the sentence. Left out
+  // altogether they would be gone by the time the person who can use them is
+  // asked. Open, as every fold is since the maintainer asked on 2026-12-04, even
+  // though they are somebody else's English: the reader folds them away.
   if (detail) body.append(detailDisclosure(detail));
-
-  const count = el('span', { class: 'toast-count', hidden: true });
 
   const dismiss = el('button', {
     class: 'toast-close',
@@ -1432,8 +1552,9 @@ function toast(message, kind = 'ok', detail = '') {
 
   const timer = el('span', { class: 'toast-timer', 'aria-hidden': 'true' });
 
-  note.append(spriteIcon(kind === 'error' ? 'icon-toast-error' : 'icon-toast-ok', 'toast-icon'),
-    body, count, dismiss, timer);
+  const mark = { error: 'icon-toast-error', info: 'icon-toast-info' }[kind] ?? 'icon-toast-ok';
+
+  note.append(spriteIcon(mark, 'toast-icon'), body, dismiss, timer);
   stack.append(note);
 
   // Stacked rather than replaced. A single slot meant two failures in a row
@@ -1461,14 +1582,10 @@ function toast(message, kind = 'ok', detail = '') {
 
   function run() {
     since = Date.now();
-    pending = setTimeout(() => {
-      // Not while somebody is reading the detail they just opened. The timer is
-      // there so a notice nobody is looking at goes away by itself, and one that
-      // has been unfolded is the opposite of that.
-      if (note.querySelector('details[open]')) return;
-
-      leave();
-    }, remaining);
+    // Whether its detail is open says nothing about whether anybody is reading
+    // it, now that every detail starts open; the pointer and the keyboard on the
+    // notice do, and hold it.
+    pending = setTimeout(leave, remaining);
   }
 
   function hold() {
@@ -1490,13 +1607,11 @@ function toast(message, kind = 'ok', detail = '') {
     run();
   }
 
-  // The same news again: counted here, and given its full time again.
-  note.bumpToast = () => {
-    const seen = Number(note.dataset.count ?? '1') + 1;
-
-    note.dataset.count = String(seen);
-    count.hidden = false;
-    count.textContent = `×${seen}`;
+  // The same news again: its detail in place of the last one's, and its full
+  // time again.
+  note.renewToast = (again) => {
+    body.querySelector('details')?.remove();
+    if (again) body.append(detailDisclosure(again));
 
     clearTimeout(pending);
     remaining = linger;
@@ -1881,6 +1996,7 @@ function languageName(language) {
  */
 const CROP_SHAPES = {
   banner: { width: 656, height: 192, label: () => t('admin.logoInHeader', 'In the header') },
+  picture: { width: 1, height: 1, label: () => t('picture.title', 'Profile picture') },
 };
 
 /** What has been chosen, per place, while the form is open. */
@@ -1901,6 +2017,24 @@ let cropBox = { x: 0, y: 0, w: 1, h: 1 };
  */
 const MIN_CROP = 0.02;
 
+/**
+ * Places an opening's first selection once the chooser's image can be measured -
+ * at once where it already can - and leaves its load nothing else to do.
+ *
+ * Both choosers draw into the one image, and a data URI can be complete the
+ * moment it is set. An opening that placed its selection at once used to leave
+ * the handler an earlier opening had set, and the load that still followed ran
+ * that opening's selection over this one's: the picture's part chosen before was
+ * gone as its chooser opened, and the logo's chooser opened on the picture's
+ * square.
+ */
+function whenCropImageIsReady(image, begin) {
+  image.onload = null;
+
+  if (image.complete && image.naturalWidth) begin();
+  else image.onload = begin;
+}
+
 function openCropChooser(use) {
   const overlay = $('#crop-overlay');
   const image = $('#crop-image');
@@ -1909,6 +2043,9 @@ function openCropChooser(use) {
   croppingFor = use;
   image.src = pendingLogo;
 
+  // The logo's words, which a picture chosen before may have left.
+  swapTheLabel($('#crop-title'), 'crop.title', 'Which part of the logo?');
+  swapTheLabel($('#crop-whole'), 'crop.whole', 'Use the whole logo');
   $('#crop-text').textContent = fillIn(
     t('crop.text', 'Drag to choose the part of the logo used here: {0}.'),
     [CROP_SHAPES[use]?.label() ?? use]);
@@ -1924,19 +2061,46 @@ function openCropChooser(use) {
   // of this place's shape that fits, which for a wide header is the whole logo
   // and for a tab is a square of it. A starting point rather than a rule: it is
   // the one selection that needs no fitting, and every corner drags away from it.
-  const begin = () => {
+  whenCropImageIsReady(image, () => {
     cropBox = logoCrops[use] ?? largestBoxOfShape(use, image);
     drawCropBox();
-  };
-
-  if (image.complete && image.naturalWidth) begin();
-  else image.onload = begin;
+  });
 
   // Again on the next frame: the image may be decoded already while the overlay
   // it was just put into has not been laid out yet, and the first measurement
   // would then be of a box with no width.
   requestAnimationFrame(() => {
     if (croppingFor === use && image.naturalWidth) drawCropBox();
+  });
+}
+
+/**
+ * Opens the same chooser for the picture an account is shown by: its part is
+ * chosen as a logo's is, starting from the part chosen before where there is
+ * one, and otherwise from the largest square, which is what the round on the bar
+ * shows of it.
+ */
+function openPictureChooser(chosen = null) {
+  const overlay = $('#crop-overlay');
+  const image = $('#crop-image');
+  if (!overlay || !image || !pendingPicture) return;
+
+  croppingFor = 'picture';
+  image.src = pendingPicture.image;
+
+  swapTheLabel($('#crop-title'), 'crop.pictureTitle', 'Which part of the picture?');
+  swapTheLabel($('#crop-whole'), 'crop.pictureWhole', 'Use the whole picture');
+  $('#crop-text').textContent = t('crop.pictureText', 'Drag to choose the part of the picture that shows you.');
+
+  overlay.hidden = false;
+
+  whenCropImageIsReady(image, () => {
+    cropBox = chosen ?? largestBoxOfShape('picture', image);
+    drawCropBox();
+  });
+
+  requestAnimationFrame(() => {
+    if (croppingFor === 'picture' && image.naturalWidth) drawCropBox();
   });
 }
 
@@ -2014,11 +2178,16 @@ function wireCropChooser() {
   const handles = $$('.crop-handle');
   if (!overlay || !stage || !box || !handles.length) return;
 
-  for (const button of $$('.logo-use-button')) {
+  // The logo's previews. The picture's is wired with its card, because it asks
+  // the server for what another part is chosen from before the chooser opens.
+  for (const button of $$('.crop-use-button[data-crop]')) {
     button.addEventListener('click', () => openCropChooser(button.dataset.crop));
   }
 
   const close = () => {
+    // A picture not kept is forgotten; keepPicture has taken it if it was.
+    if (croppingFor === 'picture') pendingPicture = null;
+
     overlay.hidden = true;
     croppingFor = '';
   };
@@ -2026,6 +2195,13 @@ function wireCropChooser() {
   $('#crop-cancel').addEventListener('click', close);
 
   $('#crop-whole').addEventListener('click', () => {
+    if (croppingFor === 'picture') {
+      keepPicture(null);
+      close();
+
+      return;
+    }
+
     // The whole logo for this place, which for a square tab means as much of it
     // as a square can hold rather than a squashed wordmark.
     delete logoCrops[croppingFor];
@@ -2034,6 +2210,13 @@ function wireCropChooser() {
   });
 
   $('#crop-apply').addEventListener('click', () => {
+    if (croppingFor === 'picture') {
+      keepPicture({ ...cropBox });
+      close();
+
+      return;
+    }
+
     logoCrops[croppingFor] = { ...cropBox };
     setLogoPreview(pendingLogo);
     close();
@@ -2337,10 +2520,34 @@ function fmtShare(n) {
  */
 const fmtHours = (n) => `${fmtNumber(n)} ${t('unit.hours', 'h')}`;
 
-/** Replaces a tbody with rows, or a single "empty" row when there are none. */
+/**
+ * Replaces a tbody with rows, or a single "empty" row when there are none.
+ *
+ * A table that pages in the browser keeps every row it is given and shows a
+ * page of them; see pagerOf.
+ */
 function fillTable(tbody, rows, columnCount, emptyText) {
   // Before the rows go in, while they can still be read for delete buttons.
   const picking = prepareBulkDelete(tbody, rows);
+
+  const kept = rowMenuToKeep(tbody);
+  foldRowActions(rows);
+
+  const table = tbody.closest('table');
+  const pager = table ? pagerOf(table) : null;
+
+  if (table) sizeColumnsToTheirValues(table, rows);
+
+  if (pager && !pager.server) {
+    pager.rows = rows;
+    pager.texts = rows.map(searchTextOf);
+    pager.columnCount = columnCount + (picking ? 1 : 0);
+    pager.emptyText = emptyText;
+    showPage(table, pager);
+    reopenRowMenu(tbody, kept);
+
+    return;
+  }
 
   tbody.replaceChildren();
 
@@ -2351,11 +2558,289 @@ function fillTable(tbody, rows, columnCount, emptyText) {
     tbody.append(...rows);
   }
 
+  reopenRowMenu(tbody, kept);
+
   // Only now, with the new rows in the document. The bar reads how many checkboxes
   // are ticked out of the table, so refreshing it before this line counted the rows
   // of the previous render: delete two of three, and the bar stayed up saying
   // "3 selected" over a table where nothing was ticked at all.
-  if (picking) refreshBulkBar(tbody.closest('table'));
+  if (picking) refreshBulkBar(table);
+}
+
+/**
+ * The length up to which a value is short - a date, a figure, a status, a yes -
+ * and the most a column of text claims: a readable line for a cell, which keeps a
+ * column of descriptions from taking the whole card.
+ */
+const SHORT_VALUE = 14;
+const TEXT_MEASURE = 32;
+
+/**
+ * sizeColumnsToTheirValues works out the room each column of a table asks for, as
+ * the maintainer asked on 2026-12-02: a column of short values keeps each on one
+ * line, and a column whose longest value wraps claims that value's length, up to
+ * a readable measure. Every row is read rather than the page on screen, so a
+ * column keeps its width from page to page. Whether the claims are made is
+ * fitOrClaim's to say.
+ */
+function sizeColumnsToTheirValues(table, rows) {
+  const columns = table.tHead?.rows[0]?.cells.length ?? 0;
+  if (!columns) return;
+
+  const whole = rows.filter((row) => row.cells.length === columns);
+  const longest = Array.from({ length: columns }, () => '');
+
+  for (const row of whole) {
+    [...row.cells].forEach((cell, i) => {
+      if (cell.matches('.actions, .pick') || cell.querySelector('input, select, textarea, button')) return;
+
+      const value = cell.textContent.trim();
+      if (value.length > longest[i].length) longest[i] = value;
+    });
+  }
+
+  // On the cells rather than the heading, whose letters are smaller: a ch is the
+  // width of a character in the face it is measured in.
+  for (const row of whole) {
+    [...row.cells].forEach((cell, i) => {
+      const value = longest[i];
+      const text = value.length > SHORT_VALUE && /\s/.test(value);
+
+      cell.classList.toggle('claims', text);
+      if (text) cell.style.setProperty('--claim', `${Math.min(value.length, TEXT_MEASURE)}ch`);
+      cell.classList.toggle('short', value.length > 0 && value.length <= SHORT_VALUE);
+    });
+  }
+
+  watchTableWidth(table);
+  requestAnimationFrame(() => fitOrClaim(table));
+}
+
+/**
+ * fitOrClaim lets a table that has to scroll anyway give its columns of text the
+ * room their words ask for, and leaves one that fits its card by folding its text
+ * folding, as decided on 2026-10-17 for tables of ordinary data. A table wider
+ * than its window stands every column at its narrowest, its longest word: the
+ * check of a file of roles stood each description in a hundred pixels beside
+ * twenty columns of yes and no. Asked again whenever the box it scrolls in
+ * changes width, which is also when a table on a hidden tab comes into view.
+ */
+function fitOrClaim(table) {
+  const wrap = table.closest('.table-wrap');
+  if (!wrap?.clientWidth) return;
+
+  table.classList.remove('claiming');
+  table.classList.toggle('claiming', table.scrollWidth > wrap.clientWidth + 1);
+}
+
+/** The width each table's box was last asked about at, so a change of height alone asks nothing. */
+const tableWidths = new WeakMap();
+
+const tableWidthWatch = new ResizeObserver((entries) => {
+  for (const entry of entries) {
+    const width = Math.round(entry.contentRect.width);
+    if (tableWidths.get(entry.target) === width) continue;
+
+    tableWidths.set(entry.target, width);
+
+    const table = entry.target.querySelector('table');
+    if (table) fitOrClaim(table);
+  }
+});
+
+/** Asks fitOrClaim about a table again whenever the box it scrolls in changes width. */
+function watchTableWidth(table) {
+  const wrap = table.closest('.table-wrap');
+  if (wrap) tableWidthWatch.observe(wrap);
+}
+
+// ------------------------------------------------------------------ long tables
+
+/**
+ * The page sizes a long table offers. The first is also the length from which it
+ * offers them: a table of ten rows or fewer is shown whole, because a search box
+ * and a row of page buttons over something that fits in a glance are furniture.
+ */
+const PAGE_SIZES = [10, 25, 50, 100];
+
+/** The page size a table starts on until its reader chooses another. */
+const DEFAULT_PAGE_SIZE = 25;
+
+/**
+ * The paging of each table that pages, by table.
+ *
+ * Every table filled through fillTable pages, so a list nobody expected to grow
+ * cannot become an endless card - unless it says data-pager="off", because its
+ * length is fixed: twelve months are twelve rows whatever happens, and a pager
+ * over them would offer to split a year in two. A table whose rows live on the
+ * server says data-pager="server": its loader asks pageWindow which part to
+ * fetch and reports what matched with pagedOnServer, and its own form does the
+ * searching, because only the server can search what it has not sent. Every
+ * other table is given all its rows and searches, filters and pages them here.
+ */
+const pagers = new Map();
+
+/**
+ * What reloads a server-paged table, by its id, for a page button or a page
+ * size to call. Each loader reads pageWindow itself.
+ */
+const SERVER_PAGE_LOADERS = {};
+
+function pagerOf(table) {
+  if (table.dataset.pager === 'off') return null;
+
+  let pager = pagers.get(table);
+
+  if (!pager) {
+    pager = {
+      server: table.dataset.pager === 'server',
+      rows: [],
+      texts: [],
+      columnCount: 1,
+      emptyText: '',
+      query: '',
+      choice: '',
+      page: 0,
+      size: storedPageSize(table),
+      total: 0,
+      tools: null,
+      nav: null,
+      sort: null,
+    };
+
+    pagers.set(table, pager);
+  }
+
+  return pager;
+}
+
+/**
+ * The page size this reader chose for a table, per account like the screen they
+ * were last on, so two people sharing a browser do not inherit each other's.
+ * Storage that refuses costs nothing but the choice.
+ */
+function storedPageSize(table) {
+  try {
+    const size = Number(localStorage.getItem(pageSizeKey(table)));
+
+    return PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE;
+  } catch {
+    return DEFAULT_PAGE_SIZE;
+  }
+}
+
+function pageSizeKey(table) {
+  return `qubitdesk_pagesize_${me.user?.id ?? 0}_${table.id}`;
+}
+
+/** Text as a search compares it: lower case, and without accents. */
+function folded(text) {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+/**
+ * What a row is found by: the text of its cells, without its tick box and its
+ * buttons. With the buttons, every row of a list would contain "delete", and a
+ * search for it would find them all.
+ */
+function searchTextOf(row) {
+  return folded(cellsOf(row)
+    .filter((cell) => !cell.classList.contains('actions'))
+    .map((cell) => cell.textContent)
+    .join(' '));
+}
+
+/** A row's own cells, without the tick box the selection puts in front of them. */
+function cellsOf(row) {
+  return [...(row.cells ?? [])].filter((cell) => !cell.classList.contains('pick'));
+}
+
+/**
+ * The column a table can be narrowed by, which its heading names with
+ * data-filter: the kind of value a list is sorted into, such as a role or a
+ * status. -1 for a table with none, which is searched only.
+ */
+function filterColumnOf(table) {
+  const headings = cellsOf(table.tHead?.rows[0] ?? {});
+
+  return headings.findIndex((heading) => heading.hasAttribute('data-filter'));
+}
+
+function filterValueOf(row, column) {
+  return cellsOf(row)[column]?.textContent.trim() ?? '';
+}
+
+/** Whether a table is long enough to search and page. */
+function pagesAtAll(pager) {
+  return (pager.server ? pager.total : pager.rows.length) > PAGE_SIZES[0];
+}
+
+/** The rows a table's search and filter let through, on every page. */
+function matchingRows(table, pager) {
+  const column = filterColumnOf(table);
+
+  return pager.rows.filter((row, i) => (!pager.query || pager.texts[i].includes(pager.query))
+    && (!pager.choice || column < 0 || filterValueOf(row, column) === pager.choice));
+}
+
+/**
+ * The rows in the order the table's sorted heading asks for, or as they came.
+ *
+ * Read from what each cell says, in the reader's own conventions, rather than
+ * from a value every loader would have to attach: a column whose every filled
+ * cell begins with a date sorts by date, one whose every filled cell is a
+ * figure sorts by figure - 1.234,50 € and 8.25 h alike - one of file sizes by
+ * what they weigh, and anything else as text, numbers inside it counted as
+ * numbers. An empty cell or a dash comes
+ * last either way, and equal cells keep the list's own order.
+ */
+function sortedRows(pager, rows) {
+  if (!pager.sort || pager.server) return rows;
+
+  const { column, descending } = pager.sort;
+  const texts = rows.map((row) => cellsOf(row)[column]?.textContent.trim() ?? '');
+  const { keyOf, compare } = sortKeys(texts);
+
+  return rows
+    .map((row, i) => ({ row, i, key: keyOf(texts[i]) }))
+    .sort((a, b) => {
+      if (a.key === null || b.key === null) {
+        return Number(a.key === null) - Number(b.key === null) || a.i - b.i;
+      }
+
+      return (descending ? -compare(a.key, b.key) : compare(a.key, b.key)) || a.i - b.i;
+    })
+    .map(({ row }) => row);
+}
+
+/** What a column of texts is sorted as, and how two of its keys compare. */
+function sortKeys(texts) {
+  const filled = texts.filter((text) => !blankCell(text));
+  const order = dateOrder();
+  const separators = numberSeparators();
+  const byNumber = (a, b) => a - b;
+
+  if (filled.length && filled.every((text) => dateKey(text, order) !== null)) {
+    return { keyOf: (text) => (blankCell(text) ? null : dateKey(text, order)), compare: byNumber };
+  }
+
+  if (filled.length && filled.every((text) => numberKey(text, separators) !== null)) {
+    return { keyOf: (text) => (blankCell(text) ? null : numberKey(text, separators)), compare: byNumber };
+  }
+
+  const units = sizeUnits();
+
+  if (filled.length && filled.every((text) => sizeKey(text, separators, units) !== null)) {
+    return { keyOf: (text) => (blankCell(text) ? null : sizeKey(text, separators, units)), compare: byNumber };
+  }
+
+  const collator = new Intl.Collator(activeLocale(), { numeric: true, sensitivity: 'base' });
+
+  return { keyOf: (text) => (blankCell(text) ? null : text), compare: collator.compare };
+}
+
+function blankCell(text) {
+  return text === '' || text === '–' || text === '-' || text === '—';
 }
 
 /**
@@ -2365,9 +2850,9 @@ function fillTable(tbody, rows, columnCount, emptyText) {
  * second table later cannot end up driving the wrong bar.
  */
 function bulkBarOf(table) {
-  const card = table.parentElement && table.parentElement.parentElement;
+  const home = table.closest('.card') ?? tableAnchor(table).parentElement;
 
-  return card ? card.querySelector(`.bulk-bar[data-for="${table.id}"]`) : null;
+  return home ? home.querySelector(`.bulk-bar[data-for="${table.id}"]`) : null;
 }
 
 /**
@@ -2401,8 +2886,12 @@ function prepareBulkDelete(tbody, rows) {
     }
   }
 
+  // This selection's column is the one holding its select-all box. An import's
+  // preview ticks its rows too, for what to write rather than what to delete,
+  // and took its heading for this column's: it was removed, and the headings
+  // stood one column to the left of their cells.
   const head = table.tHead && table.tHead.rows[0];
-  const column = head && head.querySelector('th.pick');
+  const column = head?.querySelector('.pick-all')?.closest('th') ?? null;
 
   if (deletions.size === 0) {
     // Nothing deletable this time round - a filter that matched only other
@@ -2442,10 +2931,14 @@ function prepareBulkDelete(tbody, rows) {
   }
 
   if (!column && head) {
+    // Made once and kept by every later fill, so the key goes with it: the label
+    // is translated with the page rather than staying in the first fill's words.
     head.prepend(el('th', { class: 'pick' }, el('label', { class: 'pick-hit' }, el('input', {
       type: 'checkbox',
       class: 'pick-all',
       'aria-label': t('bulk.pickAll', 'Select all'),
+      'data-i18n-aria': 'bulk.pickAll',
+      'data-i18n-aria-source': 'Select all',
       onchange: (event) => {
         for (const box of table.querySelectorAll('tbody .row-pick')) {
           box.checked = event.target.checked;
@@ -2470,24 +2963,43 @@ function ensureBulkBar(table) {
   const existing = bulkBarOf(table);
   if (existing) return existing;
 
-  const wrap = table.parentElement;
-  if (!wrap || !wrap.parentElement) return null;
+  const anchor = tableAnchor(table);
+  if (!anchor.parentElement) return null;
 
+  // No words here: refreshBulkBar writes them, and writes them again every time
+  // the bar is refreshed. Set once at creation they survived a language change
+  // as the old language's, over a count beside them in the new one.
   const bar = el('div', { class: 'bulk-bar', 'data-for': table.id },
-    el('span', { class: 'bulk-count' }),
-    el('button', {
-      // No text here: refreshBulkBar writes it, and writes it again every time
-      // the bar is refreshed. Set once at creation it survived a language change
-      // as the old language's word, over a count beside it in the new one.
-      class: 'danger',
-      onclick: () => runBulkDelete(table),
-    }));
+    el('button', { type: 'button', class: 'secondary bulk-clear', onclick: () => clearBulkSelection(table) },
+      spriteIcon('icon-close')),
+    el('span', { class: 'bulk-count' }));
 
-  // Above the table rather than below it: in a long table the bar would be off
-  // the screen, and the rows being ticked start at the top.
-  wrap.parentElement.insertBefore(bar, wrap);
+  // The destructive answer last, at the end of the bar, away from the way out.
+  bar.append(el('button', { type: 'button', class: 'danger', onclick: () => runBulkDelete(table) }));
+
+  // Under the table rather than above it. Above, it came in with the first tick
+  // and pushed the table down under the pointer that had just ticked a row, which
+  // the maintainer asked to be rid of on 2026-12-06. A long table keeps it in view
+  // all the same, because it floats at the window's foot while the card reaches
+  // past it (see .bulk-bar). After the page steps where there are any, because it
+  // stands in for them while rows are ticked; a pager made later goes in directly
+  // after the table, so it still ends up before the bar.
+  const steps = anchor.nextElementSibling?.classList.contains('pager') ? anchor.nextElementSibling : null;
+  (steps ?? anchor).after(bar);
 
   return bar;
+}
+
+/**
+ * Unticks every row of a table: the bar's own way out. The focus goes to the box
+ * that ticks them all, because the button that had it goes with the bar, and a
+ * focus left on nothing starts the next Tab at the top of the page.
+ */
+function clearBulkSelection(table) {
+  for (const box of table.querySelectorAll('tbody .row-pick')) box.checked = false;
+
+  refreshBulkBar(table);
+  table.querySelector('thead .pick-all')?.focus();
 }
 
 function refreshBulkBar(table) {
@@ -2498,6 +3010,7 @@ function refreshBulkBar(table) {
   const picked = boxes.filter((box) => box.checked);
 
   bar.classList.toggle('shown', picked.length > 0);
+  bar.querySelector('.bulk-clear').setAttribute('aria-label', t('bulk.clear', 'Clear the selection'));
   bar.querySelector('.bulk-count').textContent = t('bulk.count', '{n} selected')
     .replace('{n}', String(picked.length));
   bar.querySelector('button.danger').textContent = t('bulk.delete', 'Delete selected');
@@ -2555,17 +3068,53 @@ async function runBulkDelete(table) {
     }
   }
 
+  // Both, when some went and some did not: reporting only the refusals left the
+  // rows that had gone unmentioned.
+  const things = (picked[0].things ?? THINGS.rows)();
+
+  if (done > 0) toast(fillIn(t('bulk.done', '{0} deleted: {1}'), [things, done]), 'ok');
+
   if (refused.length > 0) {
-    toast(`${t('bulk.refused', '{n} could not be deleted').replace('{n}', String(refused.length))}`
-      + ` – ${refused[0]}`, 'error');
-  } else {
-    toast(t('bulk.done', '{n} deleted').replace('{n}', String(done)), 'ok');
+    toast(`${fillIn(t('bulk.refused', '{0} not deleted: {1}'), [things, refused.length])} – ${refused[0]}`,
+      'error');
   }
 
   // One reload for the batch, along the row's own reload path: whatever a single
   // deletion refreshes is what a batch of them refreshes.
   if (picked[0].after) await picked[0].after();
 }
+
+/**
+ * What each table's rows are, in the plural, for a notice that counts them:
+ * "Templates deleted: 3". Counted as a label and a figure, the way the other
+ * notices that count are, so no language needs a rule for one and more than
+ * one. A function each, so the words are looked up in the language of the
+ * moment they are said.
+ */
+const THINGS = {
+  users: () => t('things.users', 'Users'),
+  roles: () => t('things.roles', 'Roles'),
+  tokens: () => t('things.tokens', 'Tokens'),
+  backups: () => t('things.backups', 'Backups'),
+  passkeys: () => t('things.passkeys', 'Passkeys'),
+  tickets: () => t('things.tickets', 'Tickets'),
+  queues: () => t('things.queues', 'Queues'),
+  states: () => t('things.states', 'States'),
+  priorities: () => t('things.priorities', 'Priorities'),
+  types: () => t('things.types', 'Types'),
+  calendars: () => t('things.calendars', 'Calendars'),
+  serviceLevels: () => t('things.serviceLevels', 'Service levels'),
+  macros: () => t('things.macros', 'Macros'),
+  plans: () => t('things.plans', 'Execution plans'),
+  jobs: () => t('things.jobs', 'Jobs'),
+  notifications: () => t('things.notifications', 'Notifications'),
+  templates: () => t('things.templates', 'Answer templates'),
+  faqArticles: () => t('things.faqArticles', 'Articles'),
+  faqCategories: () => t('things.faqCategories', 'Categories'),
+  organisations: () => t('things.organisations', 'Organisations'),
+  contacts: () => t('things.contacts', 'Contacts'),
+  rows: () => t('things.rows', 'Rows'),
+};
 
 /**
  * The "delete" button of a single row - and with it the row's ticket to being
@@ -2581,21 +3130,273 @@ async function runBulkDelete(table) {
  *
  * `ask` replaces the confirmation for a row whose single deletion asks something
  * extra; the batch still takes the plain path. `text` is for a table that calls
- * it something else, like revoking a token.
+ * it something else, like revoking a token. `things` is what the table's rows
+ * are, one of THINGS, so a batch of them says what it deleted.
  *
  * The details ride on the node as a property rather than an attribute, so
  * `after` can stay a function.
  */
-function deleteButton({ label, path, message, after, ask, text }) {
+function deleteButton({ label, path, message, after, ask, text, things }) {
   const button = el('button', {
     class: 'link danger',
+    'data-action': 'delete',
     text: text || t('action.delete', 'delete'),
     onclick: ask || (() => removeAfterConfirm(label, path, message, after)),
   });
 
-  button.deletes = { label, path, message, after };
+  button.deletes = { label, path, message, after, things };
 
   return button;
+}
+
+/**
+ * The mark each row action carries in a row's menu, by its data-action, from the
+ * sprite in the document. An action without one is drawn with an empty place, so
+ * the words of a menu still start in one line.
+ */
+const ROW_ACTION_ICONS = {
+  edit: 'icon-action-edit',
+  view: 'icon-action-view',
+  'reset-password': 'icon-action-key',
+  'remove-second-factor': 'icon-action-factor',
+  access: 'icon-action-access',
+  'portal-give': 'icon-action-portal-give',
+  'portal-password': 'icon-action-key',
+  'portal-take': 'icon-action-portal-take',
+  download: 'icon-action-download',
+  delete: 'icon-action-delete',
+};
+
+/**
+ * Folds a table's row actions behind one ⋯ per row where its rows offer more than
+ * one - the maintainer's choice on 2026-12-07 of five drawn on the running page,
+ * C, everything in the menu. The accounts table's four actions stood as words
+ * wrapped over three lines, 250 pixels of every row; the ⋯ takes 30. A table whose
+ * rows offer one action keeps it as a word, which is hardly wider than the ⋯ and
+ * one press shorter.
+ *
+ * Decided per table rather than per row, so that a column holds one kind of
+ * control: a row of a folded table that offers one thing offers it behind its ⋯
+ * as well.
+ *
+ * The buttons are moved rather than copied, so each keeps its listeners, its
+ * data-action and, for the delete, the deletes the selection column reads off it:
+ * that column asks the row for its red button, and the button is still in the
+ * row. Driven by what the rows contain, like that column, so a table that grows
+ * a second action is folded without being told.
+ */
+function foldRowActions(rows) {
+  const cells = rows.map((row) => [...(row.cells ?? [])].find((cell) => cell.classList.contains('actions')))
+    .filter(Boolean);
+  const actionsOf = (cell) => [...cell.children].filter((node) => node.matches('button'));
+
+  if (!cells.some((cell) => actionsOf(cell).length > 1)) return;
+
+  for (const cell of cells) {
+    const actions = actionsOf(cell);
+    if (actions.length) cell.append(...rowMenu(cell.closest('tr'), actions));
+  }
+}
+
+/**
+ * A row's ⋯ and the menu it opens: the actions in the order the row offered them,
+ * the destructive one last and apart, each with its mark and its word. The menu
+ * stands in the top layer the page draws popovers in, over the card and past the
+ * edge of the table's box, which cut a menu under the last row in half.
+ *
+ * Named after the row, read off the delete where there is one - which already
+ * says the row in words, "Robin Keller <robin@example.com>" - so that a screen
+ * reader going down the column hears whose actions each ⋯ opens.
+ */
+function rowMenu(row, actions) {
+  const said = actions.find((button) => button.deletes)?.deletes.label
+    ?? cellsOf(row).find((cell) => !cell.classList.contains('actions'))?.textContent.trim();
+
+  const more = el('button', {
+    type: 'button',
+    class: 'row-more',
+    'aria-haspopup': 'menu',
+    'aria-expanded': 'false',
+    'aria-label': said ? fillIn(t('rowMenu.label', 'Actions for {0}'), [said]) : t('rowMenu.plain', 'Actions'),
+  }, spriteIcon('icon-row-more'));
+
+  const menu = el('div', { class: 'row-menu', role: 'menu', popover: 'manual', hidden: true });
+  const safe = actions.filter((button) => !button.classList.contains('danger'));
+  const dangerous = actions.filter((button) => button.classList.contains('danger'));
+
+  for (const button of [...safe, ...dangerous]) {
+    if (dangerous.includes(button) && menu.childElementCount && !menu.querySelector('.row-menu-line')) {
+      menu.append(el('div', { class: 'row-menu-line', role: 'separator' }));
+    }
+
+    const word = el('span', { class: 'row-menu-word' }, ...button.childNodes);
+    const mark = ROW_ACTION_ICONS[button.dataset.action];
+
+    button.type = 'button';
+    button.setAttribute('role', 'menuitem');
+    button.tabIndex = -1;
+    button.replaceChildren(mark ? spriteIcon(mark) : el('span', { class: 'row-menu-blank', 'aria-hidden': 'true' }), word);
+    menu.append(button);
+  }
+
+  more.addEventListener('click', () => {
+    if (rowMenuOpen?.menu === menu) closeRowMenu({ focus: true });
+    else openRowMenu(more, menu);
+  });
+
+  more.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+
+    e.preventDefault();
+    openRowMenu(more, menu, e.key === 'ArrowUp' ? -1 : 0);
+  });
+
+  menu.addEventListener('keydown', (e) => walkRowMenu(e, menu));
+
+  // Before the action's own listener, and so before whatever it opens: the menu
+  // goes and the focus goes back to the ⋯, so that a window or a confirmation
+  // the action opens takes the focus from there, and gives it back there.
+  menu.addEventListener('click', (e) => {
+    if (e.target.closest('[role="menuitem"]')) closeRowMenu({ focus: true });
+  }, true);
+
+  return [more, menu];
+}
+
+/** The row menu that is open, with the ⋯ that opened it, or null. */
+let rowMenuOpen = null;
+
+function openRowMenu(more, menu, index = 0, focus = true) {
+  closeRowMenu();
+
+  menu.hidden = false;
+  if (typeof menu.showPopover === 'function') menu.showPopover();
+  more.setAttribute('aria-expanded', 'true');
+  rowMenuOpen = { more, menu };
+  placeRowMenu();
+
+  if (focus) rowMenuItems(menu).at(index)?.focus({ preventScroll: true });
+}
+
+/**
+ * What a table's redraw needs to keep a row's menu open across it: the record the
+ * menu was for, and the action the focus was on. A table is drawn again whenever
+ * what it shows may have changed - an answer arriving, a change announced - and
+ * the menu went with the old rows, from under the pointer, and the focus with it
+ * to the page. A row with no record cannot be found again, and its menu closes.
+ */
+function rowMenuToKeep(tbody) {
+  if (!rowMenuOpen || !tbody.contains(rowMenuOpen.menu)) return null;
+
+  const { more, menu } = rowMenuOpen;
+  const record = more.closest('tr')?.dataset.record;
+  const focused = menu.contains(document.activeElement) ? document.activeElement.dataset.action : null;
+
+  closeRowMenu();
+
+  return record ? { record, focused } : null;
+}
+
+/** Opens the menu of the redrawn row that rowMenuToKeep kept, where that row is on show. */
+function reopenRowMenu(tbody, kept) {
+  if (!kept) return;
+
+  const more = tbody.querySelector(`tr[data-record="${CSS.escape(kept.record)}"] .row-more`);
+  if (!more?.checkVisibility()) return;
+
+  const menu = more.nextElementSibling;
+  const index = rowMenuItems(menu).findIndex((item) => item.dataset.action === kept.focused);
+
+  openRowMenu(more, menu, Math.max(index, 0), kept.focused !== null);
+}
+
+/**
+ * Closes the row menu that is open. With focus, the focus goes back to its ⋯ -
+ * where it was in the menu, since an item that disappears leaves the focus on
+ * the page, and the next Tab would begin again at the top.
+ */
+function closeRowMenu({ focus = false } = {}) {
+  if (!rowMenuOpen) return;
+
+  const { more, menu } = rowMenuOpen;
+  const inside = menu.contains(document.activeElement);
+
+  rowMenuOpen = null;
+  if (typeof menu.hidePopover === 'function' && menu.matches(':popover-open')) menu.hidePopover();
+  menu.hidden = true;
+  more.setAttribute('aria-expanded', 'false');
+
+  if (focus && inside && more.isConnected) more.focus({ preventScroll: true });
+}
+
+function rowMenuItems(menu) {
+  return [...menu.querySelectorAll('[role="menuitem"]')];
+}
+
+/**
+ * Puts the open menu under its ⋯, its right edge on the ⋯'s, or over it where the
+ * window has no room below - and closes it once the ⋯ is out of sight, which a
+ * menu left standing in the top layer would no longer point at.
+ */
+function placeRowMenu() {
+  if (!rowMenuOpen) return;
+
+  const { more, menu } = rowMenuOpen;
+  const at = more.isConnected && more.checkVisibility() ? more.getBoundingClientRect() : null;
+
+  if (!at || at.bottom < 0 || at.top > window.innerHeight) {
+    closeRowMenu();
+
+    return;
+  }
+
+  const gap = 6;
+  const margin = 8;
+  const below = at.bottom + gap + menu.offsetHeight <= window.innerHeight - margin
+    || at.top - gap - menu.offsetHeight < margin;
+
+  menu.style.top = `${below ? at.bottom + gap : at.top - gap - menu.offsetHeight}px`;
+  menu.style.left = `${Math.max(margin, Math.min(at.right - menu.offsetWidth, window.innerWidth - margin - menu.offsetWidth))}px`;
+}
+
+/**
+ * The keys of an open row menu: the arrows walk its items round, Home and End go
+ * to either end, Escape closes it back to its ⋯ and nothing else - a window under
+ * it stays open - and Tab closes it and walks on from the ⋯.
+ */
+function walkRowMenu(e, menu) {
+  const items = rowMenuItems(menu);
+  const at = items.indexOf(document.activeElement);
+  const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 }[e.key];
+
+  if (to !== undefined) {
+    e.preventDefault();
+    items[(to + items.length) % items.length]?.focus();
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    e.stopPropagation();
+    closeRowMenu({ focus: true });
+  } else if (e.key === 'Tab') {
+    closeRowMenu({ focus: true });
+  }
+}
+
+/**
+ * What every row menu shares, listened for once rather than per row: a table of
+ * a hundred rows would otherwise leave two hundred listeners on the document at
+ * every redraw. A press anywhere but on the menu and its ⋯ closes it, and the
+ * menu follows its ⋯ while the page or a table's box scrolls.
+ */
+function wireRowMenus() {
+  document.addEventListener('pointerdown', (e) => {
+    if (rowMenuOpen && !rowMenuOpen.menu.contains(e.target) && !rowMenuOpen.more.contains(e.target)) {
+      closeRowMenu();
+    }
+  }, true);
+
+  for (const event of ['scroll', 'resize']) {
+    window.addEventListener(event, () => requestAnimationFrame(placeRowMenu), { capture: true, passive: true });
+  }
 }
 
 /** Fills a <select> with options, preserving the current selection if possible. */
@@ -2816,17 +3617,19 @@ function roleChoices() {
 /**
  * The roles an account from the directory may start with.
  *
- * None that administers the installation: the server refuses to store one as
- * the directory's default, because every entry anybody writes to the directory
- * would arrive holding the installation, so offering it would be offering a
- * refusal. The rights are the server's model.AdministeringPermissions, copied
- * because the page cannot ask for them and held to them by a test. Without the
- * role list - which somebody holding settings:manage but
- * not roles:read never loads - the ordinary role is the only one known not to
- * administer, so it is the one choice.
+ * None holding any of the administration - the accounts, the roles or the
+ * installation: the server refuses to store one as the directory's default,
+ * because every entry anybody writes to the directory would arrive holding it,
+ * so offering it would be offering a refusal. All six of the built-in
+ * administrator's rights since the maintainer's decision of 2026-12-03, a role
+ * of one's own that only reads the accounts included. The rights are the
+ * server's model.SystemAdminPermissions, copied because the page cannot ask for
+ * them and held to them by a test. Without the role list - which somebody
+ * holding settings:manage but not roles:read never loads - the ordinary role is
+ * the only one known not to administer, so it is the one choice.
  */
 function directoryRoleChoices() {
-  const administering = ['settings:manage', 'roles:write', 'users:write'];
+  const administering = ['users:read', 'users:write', 'users:delete', 'roles:read', 'roles:write', 'settings:manage'];
 
   const allowed = cache.roles.length > 0
     ? new Set(cache.roles
@@ -3208,6 +4011,9 @@ function beingEdited(form) {
   return form?.dataset.editing === 'yes';
 }
 
+/** The forms a person has pressed, typed, pasted or dropped something in; see watchForEditing. */
+const handledForms = new WeakSet();
+
 /**
  * Notices that somebody has started filling a form in.
  *
@@ -3218,6 +4024,11 @@ function beingEdited(form) {
  * touched.
  */
 function watchForEditing(form) {
+  // What a person does in a form before changing anything in it.
+  for (const event of ['keydown', 'pointerdown', 'paste', 'drop', 'compositionstart']) {
+    form.addEventListener(event, () => handledForms.add(form), true);
+  }
+
   for (const event of ['input', 'change']) {
     form.addEventListener(event, (e) => {
       // Unless the control only decides what the form shows. The appearance
@@ -3226,6 +4037,17 @@ function watchForEditing(form) {
       // somebody glanced at would otherwise stop following the server for as
       // long as they left the screen open.
       if (e.target?.dataset?.notAnEdit !== undefined) return;
+
+      // Nor when the browser filled the form in itself. Firefox's password
+      // manager puts the saved sign-in into every pair of a text field and a
+      // password field the moment the page loads, and announces it as typing is
+      // announced - so the directory, provider and database cards counted as
+      // being filled in, their loaders left them alone, and after every reload
+      // they showed nothing that was saved but the sign-in's address in one box.
+      // What the browser does is trusted and comes with no key, press, paste or
+      // drop first; what a script announces - a restored draft - is not trusted,
+      // and counts as it always did.
+      if (e.isTrusted && !handledForms.has(form)) return;
 
       form.dataset.editing = 'yes';
 
@@ -3311,8 +4133,11 @@ const HOURS_PATTERN = '\\d{2}:\\d{2}\\s*[\\-–]\\s*\\d{2}:\\d{2}(\\s*,\\s*\\d{2
 const PATTERN_MESSAGES = {
   [HOURS_PATTERN]: () => t('calendar.hoursFormat', 'Write the hours as 08:00–12:00, 13:00–17:00.'),
   '[0-9]{6}': () => t('valid.code', 'Please enter the six digits your authenticator app shows.'),
-  '[A-Za-z]{3}': () => t('valid.currency', 'Please enter the three letters of a currency, such as EUR.'),
   '[0-9]{2}:[0-9]{2}( *, *[0-9]{2}:[0-9]{2})*': () => t('plan.timesFormat', 'Write the times as 08:00, 12:30.'),
+  // A web address as the server takes it: the browser's url type also takes
+  // mailto: and ftp:, which the server refuses.
+  'https?://.+': () => t('valid.httpUrl', 'Please enter an address beginning with http:// or https://.'),
+  '.*%s.*': () => t('valid.userFilter', 'Please put %s where the login name goes.'),
 };
 
 /** What a field's rule says about its value, or nothing where it has no objection. */
@@ -3531,6 +4356,558 @@ function dateOrder() {
 }
 
 /**
+ * A text that begins with a date - a day, a moment, or the first day of a
+ * period - as a number that sorts by it; null for any other text. A twelve-hour
+ * clock's afternoon counts as the afternoon.
+ */
+function dateKey(text, order) {
+  const match = text.match(/^(\d{1,4})\D{1,3}(\d{1,4})\D{1,3}(\d{1,4})(?:\D{1,3}(\d{1,2})[:.](\d{2}))?/);
+  if (!match) return null;
+
+  const part = Object.fromEntries(order.map((name, i) => [name, Number(match[i + 1])]));
+
+  if (!(part.year >= 1000 && part.month >= 1 && part.month <= 12 && part.day >= 1 && part.day <= 31)) {
+    return null;
+  }
+
+  let hour = Number(match[4] ?? 0);
+
+  if (/\bpm\b/i.test(text) && hour < 12) hour += 12;
+  if (/\bam\b/i.test(text) && hour === 12) hour = 0;
+
+  return ((part.year * 100 + part.month) * 100 + part.day) * 10000 + hour * 100 + Number(match[5] ?? 0);
+}
+
+/**
+ * The characters this reader groups thousands and marks decimals with, and the
+ * word fmtHours writes after an hour for them.
+ */
+function numberSeparators() {
+  const parts = new Intl.NumberFormat(activeLocale()).formatToParts(12345.6);
+
+  return {
+    group: parts.find((part) => part.type === 'group')?.value ?? ',',
+    decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
+    hours: t('unit.hours', 'h'),
+  };
+}
+
+/**
+ * A figure as this reader writes it - signed, with a currency, an hour or a
+ * per cent beside it - as a number; null for anything that is not one.
+ *
+ * An hour in the reader's own word as well as "h": German writes "Std.", and
+ * every German hour was text - a column of balances sorted with a deficit of
+ * four hours after one of one and a half, and a workbook that could not add
+ * its hours up.
+ */
+function numberKey(text, { group, decimal, hours = '' }) {
+  const bare = hours && text.endsWith(` ${hours}`) ? text.slice(0, -hours.length - 1) : text;
+  const match = bare.match(/^([+\-−]?)\s*\p{Sc}?\s*(\d[\d\s  .,']*?)\s*(?:h|%|\p{Sc}|[A-Z]{3})?$/u);
+  if (!match) return null;
+
+  const value = Number(match[2].replace(/[\s  ']/g, '').split(group).join('').replace(decimal, '.'));
+  if (!Number.isFinite(value)) return null;
+
+  return match[1] === '-' || match[1] === '−' ? -value : value;
+}
+
+/** The words fmtFileSize ends a size with for this reader, and the bytes each stands for. */
+function sizeUnits() {
+  return new Map([['kilobyte', 1024], ['megabyte', 1024 * 1024]].map(([unit, bytes]) => [
+    new Intl.NumberFormat(activeLocale(), { style: 'unit', unit }).formatToParts(1)
+      .find((part) => part.type === 'unit')?.value,
+    bytes,
+  ]));
+}
+
+/**
+ * A file size as fmtFileSize writes it - 900 kB, 1,5 MB - as the bytes it
+ * stands for; null for anything else. As text, or as its figure alone, a
+ * backup of 900 kB came after one of 12 MB.
+ *
+ * For sorting only, never for numberKey: a workbook keeps the figure the reader
+ * was shown, and a count of bytes is not one.
+ */
+function sizeKey(text, separators, units) {
+  const match = text.match(/^(.*\d)\s*(\p{L}+)$/u);
+  const bytes = match && units.get(match[2]);
+  if (!bytes) return null;
+
+  const figure = numberKey(match[1], separators);
+
+  return figure === null ? null : figure * bytes;
+}
+
+/**
+ * The headings a table can be sorted by: every heading of a column of data in
+ * a table paged here, and in a table paged on the server the ones that name
+ * the server's word for their column with data-sort - the server can only
+ * sort by what it keeps.
+ */
+function sortableHeadings(table, pager) {
+  return cellsOf(table.tHead?.rows[0] ?? {})
+    .map((heading, column) => ({ heading, column }))
+    .filter(({ heading }) => !heading.classList.contains('actions')
+      && (pager.server ? Boolean(heading.dataset.sort) : heading.textContent.trim() !== ''));
+}
+
+/**
+ * Makes a table's headings sort it, once, and says on each which way it sorts.
+ *
+ * A press sorts ascending, the next descending, the third goes back to the
+ * list's own order. The button covers its heading, so the whole cell is what is
+ * pressed, and carries no text of its own: what a heading says is read for a
+ * document and for the filter's label, and an arrow there would be read too.
+ */
+function drawSortHeadings(table, pager) {
+  for (const { heading, column } of sortableHeadings(table, pager)) {
+    // Asked of the button rather than of a mark beside it: a heading the script
+    // writes itself - a weekday's name over a schedule - is written with
+    // textContent, which takes the button with it and leaves the mark behind.
+    if (!heading.querySelector(':scope > .sort-toggle')) {
+      heading.classList.add('sortable');
+      heading.append(el('button', {
+        type: 'button',
+        class: 'sort-toggle',
+        // The table's pager as it is at the press, never the one this button
+        // was made beside: a sign-out forgets every pager and keeps the
+        // buttons, and the forgotten one still holds the last account's rows.
+        onclick: () => {
+          const now = pagerOf(table);
+
+          turnPage(table, now, () => {
+            const current = now.sort?.column === column ? now.sort : null;
+
+            now.sort = !current ? { column, key: heading.dataset.sort ?? '', descending: false }
+              : current.descending ? null
+                : { ...current, descending: true };
+            now.page = 0;
+          });
+        },
+      }));
+    }
+
+    const sorted = pager.sort?.column === column;
+
+    if (sorted) heading.setAttribute('aria-sort', pager.sort.descending ? 'descending' : 'ascending');
+    else heading.removeAttribute('aria-sort');
+
+    heading.querySelector('.sort-toggle').setAttribute('aria-label',
+      fillIn(t('pager.sortBy', 'Sort by {0}'), [heading.textContent.trim()]));
+  }
+}
+
+/**
+ * What a server-paged table is sorted by, as the server's parameters: its
+ * column's word and the direction, or nothing for the list's own order.
+ */
+function serverSort(table) {
+  const sort = pagerOf(table).sort;
+
+  return sort ? { sort: sort.key, order: sort.descending ? 'desc' : 'asc' } : null;
+}
+
+/**
+ * Draws the page a browser-paged table is on.
+ *
+ * A changed search, filter, page or page size unticks every row first. A
+ * selection that outlived the page it was made on would delete rows nobody can
+ * see, which is the reason a reload drops one too.
+ */
+function showPage(table, pager) {
+  const tbody = table.tBodies[0];
+
+  // Short again - most of a list deleted - leaves nothing narrowed behind a
+  // search box that is about to disappear.
+  if (!pagesAtAll(pager)) {
+    pager.query = '';
+    pager.choice = '';
+    pager.page = 0;
+
+    const search = pager.tools?.querySelector('.pager-query');
+    if (search) search.value = '';
+  }
+
+  // A filter value the reloaded rows no longer hold - the last account of a
+  // role deleted - would narrow the list to nothing under a choice that is not
+  // offered any more.
+  if (pager.choice && !filterValuesOf(table, pager).includes(pager.choice)) pager.choice = '';
+
+  const matching = sortedRows(pager, pagesAtAll(pager) ? matchingRows(table, pager) : pager.rows);
+  const pages = Math.max(1, Math.ceil(matching.length / pager.size));
+
+  pager.page = Math.min(pager.page, pages - 1);
+
+  const shown = pagesAtAll(pager)
+    ? matching.slice(pager.page * pager.size, (pager.page + 1) * pager.size)
+    : matching;
+
+  tbody.replaceChildren();
+
+  if (shown.length === 0) {
+    const nothing = pager.rows.length === 0
+      ? pager.emptyText
+      : t('pager.none', 'Nothing in this list matches.');
+
+    tbody.append(el('tr', {}, el('td', { class: 'empty', colspan: pager.columnCount, text: nothing })));
+  } else {
+    tbody.append(...shown);
+  }
+
+  drawPager(table, pager, matching.length);
+
+  // After the rows are in, for the reason fillTable gives.
+  if (bulkBarOf(table)) refreshBulkBar(table);
+}
+
+/** Unticks every row a table holds, on every page. */
+function untickAll(pager) {
+  for (const row of pager.rows) {
+    for (const box of row.querySelectorAll?.('.row-pick') ?? []) box.checked = false;
+  }
+}
+
+/** Moves a table to another page, page size, search or filter. */
+function turnPage(table, pager, change) {
+  change();
+
+  if (pager.server) {
+    SERVER_PAGE_LOADERS[table.id]?.();
+
+    return;
+  }
+
+  untickAll(pager);
+  showPage(table, pager);
+}
+
+/**
+ * The part of a server-paged table to fetch: how many rows to skip and how
+ * many to ask for.
+ */
+function pageWindow(table) {
+  const pager = pagerOf(table);
+
+  return { offset: pager.page * pager.size, limit: pager.size };
+}
+
+/**
+ * Tells a server-paged table how many rows match altogether, once its page has
+ * been drawn. A page that came back empty although rows remain - the last few
+ * deleted from the last page - goes back to the page that is now last.
+ */
+function pagedOnServer(table, total) {
+  const pager = pagerOf(table);
+
+  pager.total = total;
+
+  const pages = Math.max(1, Math.ceil(total / pager.size));
+
+  if (pager.page > pages - 1) {
+    pager.page = pages - 1;
+    SERVER_PAGE_LOADERS[table.id]?.();
+
+    return;
+  }
+
+  drawPager(table, pager, total);
+}
+
+/** Starts a server-paged table again at its first page, for a changed filter. */
+function firstPage(table) {
+  pagerOf(table).page = 0;
+}
+
+/**
+ * Builds a table's controls the first time it is long enough to need them, and
+ * writes every word on them each time it is drawn - written once, they kept the
+ * language they were made in.
+ */
+function drawPager(table, pager, matched) {
+  const long = pagesAtAll(pager);
+
+  // Every table sorts, however short: ten rows are still easier to read in the
+  // order somebody is looking for.
+  drawSortHeadings(table, pager);
+
+  if (long) ensurePagerControls(table, pager);
+
+  const anchor = tableAnchor(table);
+
+  if (anchor !== table) {
+    anchor.classList.toggle('paged', long);
+    markScrollEdge(anchor);
+  }
+
+  if (pager.tools) {
+    pager.tools.hidden = !long;
+
+    const search = pager.tools.querySelector('.pager-query');
+    search.setAttribute('placeholder', t('pager.searchHint', 'a name, a word, a date'));
+    pager.tools.querySelector('.pager-query-label').textContent = t('pager.search', 'Search this list');
+
+    const choice = pager.tools.querySelector('.pager-choice');
+    if (choice) drawFilterChoices(table, pager, choice);
+  }
+
+  if (!pager.nav) return;
+
+  pager.nav.hidden = !long;
+  if (!long) return;
+
+  const pages = Math.max(1, Math.ceil(matched / pager.size));
+  const first = matched === 0 ? 0 : pager.page * pager.size + 1;
+  const last = Math.min(matched, (pager.page + 1) * pager.size);
+  const count = (n) => new Intl.NumberFormat(activeLocale()).format(n);
+
+  pager.nav.querySelector('.pager-size-label').textContent = t('pager.size', 'Per page');
+  pager.nav.querySelector('.pager-range').textContent = fillIn(t('pager.range', '{0}–{1} of {2}'),
+    [count(first), count(last), count(matched)]);
+  pager.nav.querySelector('.pager-page').textContent = fillIn(t('pager.page', 'Page {0} of {1}'),
+    [count(pager.page + 1), count(pages)]);
+  pager.nav.querySelector('.pager-size').value = String(pager.size);
+
+  // One page has nowhere to step to. The size stays, which is how somebody who
+  // wants fewer rows at a time asks for them, and so does the count.
+  pager.nav.querySelector('.pager-buttons').hidden = pages <= 1;
+
+  const buttons = {
+    first: [t('pager.first', 'First page'), pager.page === 0],
+    previous: [t('pager.previous', 'Previous page'), pager.page === 0],
+    next: [t('pager.next', 'Next page'), pager.page >= pages - 1],
+    last: [t('pager.last', 'Last page'), pager.page >= pages - 1],
+  };
+
+  for (const [which, [label, off]] of Object.entries(buttons)) {
+    const button = pager.nav.querySelector(`[data-page="${which}"]`);
+
+    button.setAttribute('aria-label', label);
+    button.title = label;
+    button.disabled = off;
+  }
+
+  fitThePager(pager.nav);
+}
+
+/**
+ * The search above a table and the pages below it.
+ *
+ * The search goes above the selection bar and the bar above the table, so what
+ * narrows the list, what acts on it and the list itself read in that order. A
+ * table whose rows live on the server has no search here: its own form is
+ * where it is searched.
+ */
+function ensurePagerControls(table, pager) {
+  const anchor = tableAnchor(table);
+  if (!anchor.parentElement) return;
+
+  if (!pager.tools && !pager.server) {
+    const search = el('input', {
+      type: 'search',
+      class: 'pager-query',
+      autocomplete: 'off',
+      oninput: (event) => turnPage(table, pager, () => {
+        pager.query = folded(event.target.value.trim());
+        pager.page = 0;
+      }),
+    });
+
+    const column = filterColumnOf(table);
+    const choice = column < 0 ? null : el('select', {
+      class: 'pager-choice',
+      onchange: (event) => turnPage(table, pager, () => {
+        pager.choice = event.target.value;
+        pager.page = 0;
+      }),
+    });
+
+    pager.tools = el('div', { class: 'list-tools' },
+      el('label', {}, el('span', { class: 'pager-query-label' }), search),
+      choice ? el('label', {}, el('span', { class: 'pager-choice-label' }), choice) : null);
+
+    anchor.before(pager.tools);
+    markShortcutKeys(pager.tools);
+  }
+
+  if (!pager.nav) {
+    const step = (which, sign) => el('button', {
+      type: 'button',
+      class: 'secondary',
+      'data-page': which,
+      text: sign,
+      onclick: () => turnPage(table, pager, () => {
+        const pages = Math.max(1, Math.ceil((pager.server ? pager.total
+          : matchingRows(table, pager).length) / pager.size));
+
+        pager.page = {
+          first: 0,
+          previous: Math.max(0, pager.page - 1),
+          next: Math.min(pages - 1, pager.page + 1),
+          last: pages - 1,
+        }[which];
+      }),
+    });
+
+    const size = el('select', {
+      class: 'pager-size',
+      onchange: (event) => turnPage(table, pager, () => {
+        pager.size = Number(event.target.value);
+        pager.page = 0;
+
+        try {
+          localStorage.setItem(pageSizeKey(table), String(pager.size));
+        } catch {
+          // The choice holds for this page; storage that refuses keeps no more.
+        }
+      }),
+    }, ...PAGE_SIZES.map((n) => el('option', { value: String(n), text: String(n) })));
+
+    pager.nav = el('div', { class: 'pager' },
+      el('label', {}, el('span', { class: 'pager-size-label' }), size),
+      el('span', { class: 'pager-range muted' }),
+      el('span', { class: 'pager-buttons' },
+        step('first', '«'), step('previous', '‹'),
+        el('span', { class: 'pager-page' }),
+        step('next', '›'), step('last', '»')));
+
+    anchor.after(pager.nav);
+    pagerUnder.set(anchor, pager.nav);
+    pagerFitWatch().observe(anchor);
+
+    // The fading edge follows the box: scrolled, shown on a tab that hid it, or
+    // narrowed with the window. Once per box, which outlives the controls a
+    // sign-out takes away.
+    if (anchor !== table && !watchedEdges.has(anchor)) {
+      watchedEdges.add(anchor);
+      anchor.addEventListener('scroll', () => markScrollEdge(anchor), { passive: true });
+      scrollEdgeWatch().observe(anchor);
+    }
+  }
+}
+
+/** Says whether a long table's box holds more rows below what it shows. */
+function markScrollEdge(box) {
+  box.classList.toggle('more-below',
+    box.classList.contains('paged') && box.scrollTop + box.clientHeight < box.scrollHeight - 1);
+}
+
+/** The boxes whose edge is already followed. */
+const watchedEdges = new WeakSet();
+
+let scrollEdges = null;
+
+/** The one observer that marks a box's edge again when the box changes size. */
+function scrollEdgeWatch() {
+  scrollEdges ??= new ResizeObserver((changed) => {
+    for (const { target } of changed) markScrollEdge(target);
+  });
+
+  return scrollEdges;
+}
+
+/**
+ * Puts a pager's page on a line of its own above the steps between pages where
+ * the steps and the page do not fit on one line, and leaves them one row where
+ * they do.
+ *
+ * The row stands at the pager's right, so a row wider than the pager ran out
+ * past its left edge, where nothing scrolls: on a telephone 320 pixels wide the
+ * first step stood half off the screen. Measured rather than given a width, as
+ * the bar is - the room the row needs depends on the language, the face and how
+ * many pages there are to count - and always measured on one line, so the
+ * answer cannot feed itself.
+ */
+function fitThePager(nav) {
+  const row = nav.querySelector('.pager-buttons');
+  if (!row) return;
+
+  row.classList.remove('stacked');
+
+  if (!row.hidden && row.getBoundingClientRect().width > nav.clientWidth + 0.5) row.classList.add('stacked');
+}
+
+/** The pager under each box, for the observer that fits it. */
+const pagerUnder = new WeakMap();
+
+let pagerFits = null;
+
+/**
+ * The one observer that fits a pager again when the box above it changes size:
+ * the window narrowed, or the tab it stands on shown. The box rather than the
+ * pager, because fitting changes the pager's height: an observer of the pager
+ * that fitted it in its own turn would set off the browser's "loop completed
+ * with undelivered notifications" error, and one that waited for the next frame
+ * left the row off the screen for that frame - measured, both.
+ */
+function pagerFitWatch() {
+  pagerFits ??= new ResizeObserver((changed) => {
+    for (const { target } of changed) {
+      const nav = pagerUnder.get(target);
+      if (nav) fitThePager(nav);
+    }
+  });
+
+  return pagerFits;
+}
+
+/**
+ * Fills a table's filter with the values its column holds now, keeping the one
+ * chosen while it is still among them.
+ */
+function drawFilterChoices(table, pager, choice) {
+  const heading = cellsOf(table.tHead.rows[0])[filterColumnOf(table)];
+
+  pager.tools.querySelector('.pager-choice-label').textContent = heading?.textContent.trim() ?? '';
+  choice.replaceChildren(
+    el('option', { value: '', text: t('pager.all', 'All') }),
+    ...filterValuesOf(table, pager).map((value) => el('option', { value, text: value })));
+  choice.value = pager.choice;
+}
+
+/** The values a table's filter column holds, each once, in the reader's order. */
+function filterValuesOf(table, pager) {
+  const column = filterColumnOf(table);
+  if (column < 0) return [];
+
+  const collator = new Intl.Collator(activeLocale(), { numeric: true, sensitivity: 'base' });
+
+  return [...new Set(pager.rows.map((row) => filterValueOf(row, column)))]
+    .filter(Boolean)
+    .sort(collator.compare);
+}
+
+/**
+ * Forgets every table's search, filter and page for whoever signs in next: what
+ * somebody searched for is theirs.
+ */
+function forgetPagers() {
+  for (const pager of pagers.values()) {
+    pager.tools?.remove();
+    pager.nav?.remove();
+  }
+
+  for (const wrap of $$('.table-wrap.paged')) wrap.classList.remove('paged', 'more-below');
+  for (const heading of $$('th[aria-sort]')) heading.removeAttribute('aria-sort');
+
+  pagers.clear();
+}
+
+/**
+ * What a table's bars stand beside: the box it scrolls in, or the table itself
+ * where it stands in its card directly.
+ *
+ * Never simply the table's parent. The backup table had no box, so its parent
+ * was the card, and a bar put above the parent stood between two cards on the
+ * page's background, with nothing beside it saying which list it counted.
+ */
+function tableAnchor(table) {
+  const wrap = table.parentElement;
+
+  return wrap && wrap.classList.contains('table-wrap') ? wrap : table;
+}
+
+/**
  * Reads a date somebody typed, in the order this locale writes them.
  *
  * Null for anything incomplete, which is what leaves a half-typed date alone
@@ -3601,6 +4978,47 @@ function calendarIcon() {
 function applyPermissionVisibility(root = document) {
   for (const node of $$('[data-perm]', root)) {
     node.hidden = !can(...node.dataset.perm.split(','));
+  }
+}
+
+/**
+ * Holds back what cannot be used before the initial password is replaced, and
+ * gives it back once it is - asked for by the maintainer on 2026-12-07.
+ *
+ * An account signing in on the password somebody gave it was offered every place
+ * and card its role opens, and each answered with the refusal that the password
+ * has to be changed first. What a right gates goes with can(), which holds none
+ * meanwhile. This is for what no right gates: the greeting's place in the dock,
+ * and the cards on My account that are refused (a token) or never filled before
+ * the password is replaced (the holidays, the managers, the app) - and any card
+ * still showing what the account signed in before had. A card that works before
+ * the password is replaced says so with data-before-password; one that does not
+ * waits, so a card added later is held back until somebody decides otherwise.
+ *
+ * Only what is shown is held, and marked as held, so giving it back shows nothing
+ * that something else had hidden: a passkey card in a browser without passkeys,
+ * the app's card inside the app.
+ */
+function holdForTheInitialPassword() {
+  if (!initialPasswordPending()) {
+    for (const node of $$('[data-held-for-password]')) {
+      node.hidden = false;
+      delete node.dataset.heldForPassword;
+    }
+
+    return;
+  }
+
+  const held = [
+    ...$$('#dock [data-view]').filter((place) => place.dataset.view !== 'settings'),
+    ...$$('#view-settings [data-tab]').filter((card) => !('beforePassword' in card.dataset)),
+  ];
+
+  for (const node of held) {
+    if (node.hidden) continue;
+
+    node.hidden = true;
+    node.dataset.heldForPassword = '';
   }
 }
 
@@ -3800,6 +5218,13 @@ function forgetEveryRedraw() {
 function redrawAll() {
   for (const draw of redraws.values()) draw();
 
+  // The words on a long table's search and pages, for a table no draw above
+  // refills: they are written when the table is drawn, and some tables are drawn
+  // only when their own data changes.
+  for (const [table, pager] of pagers) {
+    drawPager(table, pager, pager.server ? pager.total : matchingRows(table, pager).length);
+  }
+
   // The greeting is written entirely by the script and is drawn on arrival
   // rather than by any loader, so nothing else would put it back into the
   // language now in force. Only while it is the screen somebody is looking at:
@@ -3812,19 +5237,44 @@ function redrawAll() {
  * Reads the label text of a node, ignoring any nested elements.
  *
  * Labels wrap their input, so the text lives in the first text node; using
- * textContent would pull the field's own content in as well.
+ * textContent would pull the field's own content in as well. A banner's words
+ * are a text node a sentence with a line break between - see
+ * breakBannerSentences - and that run is the one text it was written as: read as
+ * its first piece, a translation took the place of the first sentence and left
+ * the rest of the English after it.
  */
 function leadingText(node) {
-  const first = node.firstChild;
+  const run = leadingRun(node);
 
-  return first && first.nodeType === Node.TEXT_NODE ? first.nodeValue : node.textContent;
+  return run.length ? run.map((piece) => piece.nodeValue ?? '').join('') : node.textContent;
 }
 
 function setLeadingText(node, value) {
-  const first = node.firstChild;
+  const [first, ...rest] = leadingRun(node);
 
-  if (first && first.nodeType === Node.TEXT_NODE) first.nodeValue = value;
-  else node.textContent = value;
+  if (!first) {
+    node.textContent = value;
+
+    return;
+  }
+
+  first.nodeValue = value;
+  for (const piece of rest) piece.remove();
+}
+
+/** The text a node opens with, and the line breaks between its sentences. */
+function leadingRun(node) {
+  const run = [];
+
+  if (node.firstChild?.nodeType !== Node.TEXT_NODE) return run;
+
+  for (let at = node.firstChild; at; at = at.nextSibling) {
+    if (at.nodeType !== Node.TEXT_NODE && !at.matches?.('br.sentence-break')) break;
+
+    run.push(at);
+  }
+
+  return run;
 }
 
 /**
@@ -4050,24 +5500,363 @@ async function adoptBrowserDefaults() {
 
 // -------------------------------------------------------------------- views
 
-async function loadMe() {
-  me = await api('/me');
-  me.permissions = me.permissions ?? [];
+/**
+ * initialsOf is what stands for an account on a bar with no room for its name:
+ * the first letters of its first and last word, or of the one word there is.
+ * Array.from rather than an index, so a name beginning outside the basic plane
+ * is not cut in half.
+ */
+function initialsOf(name) {
+  const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
 
+  const letter = (word) => Array.from(word)[0].toLocaleUpperCase();
+
+  return words.length === 1 ? letter(words[0]) : letter(words[0]) + letter(words[words.length - 1]);
+}
+
+/**
+ * drawAccount writes the account into the bar: its name and role, kept for a
+ * screen reader, the initials or the picture the bar draws in their place, and
+ * the head of its controls, which shows the name and the role.
+ */
+function drawAccount() {
   const who = $('#who');
+  const head = $('#account-head');
+  if (!who || !me) return;
+
   if (me.authEnabled) {
-    who.replaceChildren(
-      el('strong', { text: me.user.name }),
-      el('span', {
-        text: ` · ${roleTitle(me.user.role) || t('role.none', 'no role')}`,
-      }),
-    );
+    const role = roleTitle(me.user.role) || t('role.none', 'no role');
+
+    who.replaceChildren(el('strong', { text: me.user.name }), el('span', { text: ` · ${role}` }));
+    head?.replaceChildren(
+      el('span', { class: 'account-head-mark', 'aria-hidden': 'true' }),
+      el('span', { class: 'account-head-words' }, el('strong', { text: me.user.name }), el('span', { text: role })));
   } else {
     who.replaceChildren(el('span', { text: t('auth.disabled', 'Authentication disabled') }));
+    head?.replaceChildren();
   }
 
   // The bar cuts the line short where it has no room; the whole of it is here.
   who.title = who.textContent;
+
+  // What the bar draws in place of the name: an attribute the stylesheet draws
+  // from, so the button's words stay the whole name - and the picture over it
+  // where the account has one.
+  const initials = me.authEnabled ? initialsOf(me.user.name) : '';
+  if (initials) who.dataset.initials = initials;
+  else delete who.dataset.initials;
+
+  if (initials && accountPicture) {
+    who.dataset.picture = 'yes';
+    who.prepend(el('img', { class: 'who-picture', src: accountPicture, alt: '' }));
+  } else {
+    delete who.dataset.picture;
+  }
+
+  // And the same round where a telephone keeps the account: in More's place in
+  // the dock, and at the head of the sheet More opens.
+  drawAccountMark($('#dock-account'), initials);
+  drawAccountMark(head?.querySelector('.account-head-mark'), initials);
+
+  drawPictureCard();
+}
+
+/**
+ * drawAccountMark draws the account's round into node: the picture where the
+ * account has one, its initials otherwise, which the stylesheet draws from the
+ * attribute as it does on the bar - and nothing where nobody is signed in.
+ */
+function drawAccountMark(node, initials) {
+  if (!node) return;
+
+  node.replaceChildren();
+
+  if (initials) node.dataset.initials = initials;
+  else delete node.dataset.initials;
+
+  if (initials && accountPicture) {
+    node.dataset.picture = 'yes';
+    node.append(el('img', { class: 'who-picture', src: accountPicture, alt: '' }));
+  } else {
+    delete node.dataset.picture;
+  }
+}
+
+/**
+ * The picture this account is shown by, as the data URI the server keeps, and
+ * the version of it on screen - so the picture is asked for once, and again only
+ * when /me says it has changed.
+ */
+let accountPicture = '';
+let accountPictureVersion = 0;
+
+/** Asks for the account's picture where /me says it has a newer one than the one shown. */
+async function loadAccountPicture() {
+  const version = me.authEnabled ? Number(me.pictureVersion) || 0 : 0;
+
+  if (version === accountPictureVersion) return;
+
+  if (version === 0) {
+    accountPicture = '';
+  } else {
+    try {
+      accountPicture = (await api('/me/picture'))?.image ?? '';
+    } catch {
+      // The initials stand in for a picture that could not be read just now.
+      accountPicture = '';
+    }
+  }
+
+  accountPictureVersion = version;
+  drawAccount();
+}
+
+/** Forgets the picture of an account that has signed out. */
+function forgetTheAccountPicture() {
+  accountPicture = '';
+  accountPictureVersion = 0;
+  pendingPicture = null;
+  chosenPicture = null;
+}
+
+/**
+ * Draws the picture on My account - the one chosen there while it waits for the
+ * card to be saved, and otherwise the one saved - or the initials where there is
+ * none, which leave no part to choose, so the preview is pressable only beside a
+ * picture.
+ */
+function drawPictureCard() {
+  const preview = $('#picture-preview');
+  if (!preview) return;
+
+  const shown = chosenPicture ? chosenPicture.image ?? '' : accountPicture;
+
+  if (shown) {
+    const picture = el('img', { alt: '' });
+
+    // A chosen part is cut here, as the logo's is, because the server has not
+    // seen it yet.
+    picture.src = chosenPicture ? cropPreview(shown, chosenPicture.crop, picture) : shown;
+    preview.replaceChildren(picture);
+  } else {
+    preview.replaceChildren(me?.authEnabled && me.user ? initialsOf(me.user.name) : '');
+  }
+
+  $('#picture-remove').hidden = !shown;
+  $('#picture-crop-hint').hidden = !shown;
+  $('#picture-recrop').disabled = !shown;
+}
+
+/**
+ * The largest side a picture is sent at, and the size past which a PNG is sent
+ * as a JPEG instead. A photograph leaves a telephone at several megabytes, more
+ * than an installation takes; drawn through a canvas it arrives at a few
+ * hundred kilobytes, and leaves its camera's notes behind on the way.
+ */
+const PICTURE_SEND_SIDE = 1024;
+const PICTURE_SEND_BYTES = 900 * 1024;
+
+/**
+ * The picture whose part is being chosen, while it is: its image, and whether it
+ * is the picture the server already keeps. Null while nothing is being chosen.
+ */
+let pendingPicture = null;
+
+/**
+ * What saving the picture card will do, once something was chosen on it: keep a
+ * picture with the part chosen of it - the part alone where the picture is the
+ * one the server keeps - or, where it says removed, take the picture away. Null
+ * while the card shows what is saved.
+ */
+let chosenPicture = null;
+
+/** Reads a file of a picture as a copy small enough to send. */
+async function pictureToSend(file) {
+  const read = await new Promise((done, fail) => {
+    const reader = new FileReader();
+
+    reader.onload = () => done(String(reader.result));
+    reader.onerror = () => fail(reader.error);
+    reader.readAsDataURL(file);
+  });
+
+  const image = await new Promise((done, fail) => {
+    const img = new Image();
+
+    img.onload = () => done(img);
+    img.onerror = () => fail(new Error(t('err.pictureNotRaster', 'A picture must be a PNG or a JPEG.')));
+    img.src = read;
+  });
+
+  const scale = Math.min(1, PICTURE_SEND_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+
+  if (file.type === 'image/png') {
+    const png = canvas.toDataURL('image/png');
+    if (png.length <= PICTURE_SEND_BYTES) return png;
+  }
+
+  // A JPEG has nothing to see through, so what was see-through stands on white
+  // rather than on the black a canvas would give it.
+  const flat = document.createElement('canvas');
+  flat.width = canvas.width;
+  flat.height = canvas.height;
+
+  const ground = flat.getContext('2d');
+  ground.fillStyle = '#ffffff';
+  ground.fillRect(0, 0, flat.width, flat.height);
+  ground.drawImage(canvas, 0, 0);
+
+  return flat.toDataURL('image/jpeg', 0.9);
+}
+
+/** Takes the part chosen of the picture being chosen from as what saving the card keeps, and shows it there. */
+function keepPicture(crop) {
+  const chosen = pendingPicture;
+  if (!chosen) return;
+
+  pendingPicture = null;
+  chosenPicture = { image: chosen.image, crop, kept: chosen.kept };
+  drawPictureCard();
+}
+
+/**
+ * Saves what was chosen on the picture card. Another part of the picture already
+ * kept is sent alone: the server cuts it from the picture it keeps, and sending
+ * that again would only have it written out a second time. The choice stays on
+ * the card until the save has landed, so a refused one can be saved again.
+ */
+function savePictureCard(form) {
+  const chosen = chosenPicture;
+
+  if (!chosen) {
+    delete form.dataset.editing;
+    toast(t('picture.unchanged', 'Nothing to save: the picture is as it was.'), 'info');
+
+    return;
+  }
+
+  // Forgotten only while it is still what was sent: a picture chosen while the
+  // save was on its way is the next thing to save.
+  const saved = (kept) => {
+    if (chosenPicture === chosen) chosenPicture = null;
+
+    accountPicture = kept?.image ?? '';
+    accountPictureVersion = Number(kept?.version) || 0;
+    me.pictureVersion = accountPictureVersion;
+    drawAccount();
+  };
+
+  if (chosen.removed) {
+    saveForm(form, () => api('/me/picture', { method: 'DELETE' }), t('picture.removed', 'Picture removed'),
+      () => saved(null));
+
+    return;
+  }
+
+  const body = chosen.kept ? { crop: chosen.crop } : { image: chosen.image, crop: chosen.crop };
+
+  saveForm(form, () => api('/me/picture', { method: 'PUT', body: JSON.stringify(body) }),
+    t('picture.saved', 'Picture saved'), saved);
+}
+
+function wirePictureCard() {
+  // Opened by the button naming it in data-file, as every file chooser is.
+  const picker = $('#picture-file');
+  const form = $('#picture-card');
+  if (!picker || !form) return;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    savePictureCard(form);
+  });
+
+  // A sign-out resets every form, and what was chosen here was the account's.
+  form.addEventListener('reset', () => {
+    pendingPicture = null;
+    chosenPicture = null;
+    drawPictureCard();
+  });
+
+  picker.addEventListener('change', async () => {
+    const chosen = picker.files?.[0];
+    picker.value = '';
+    if (!chosen) return;
+
+    // The accept list on the input is a filter in the file dialog and nothing
+    // more, as on the logo: a file can be chosen past it.
+    if (!['image/png', 'image/jpeg'].includes(chosen.type)) {
+      toast(t('err.pictureNotRaster', 'A picture must be a PNG or a JPEG.'), 'error');
+
+      return;
+    }
+
+    try {
+      pendingPicture = { image: await pictureToSend(chosen), kept: false };
+    } catch (err) {
+      toastFailure(err);
+
+      return;
+    }
+
+    openPictureChooser();
+  });
+
+  // Pressed to choose another part, as the logo's preview is, from the picture
+  // the server keeps for it - asked for only now, because it is many times the
+  // size of what the bar draws and only the chooser wants it.
+  $('#picture-recrop').addEventListener('click', async () => {
+    // A picture not saved yet is chosen from as it is on the card: the server has
+    // not seen it, so it has nothing to cut another part from.
+    if (chosenPicture?.image) {
+      pendingPicture = { image: chosenPicture.image, kept: chosenPicture.kept };
+      openPictureChooser(chosenPicture.crop ?? null);
+
+      return;
+    }
+
+    if (chosenPicture || !accountPicture) return;
+
+    let kept;
+
+    try {
+      kept = await api('/me/picture/source');
+    } catch (err) {
+      toastFailure(err);
+
+      return;
+    }
+
+    if (!kept?.image) return;
+
+    pendingPicture = { image: kept.image, kept: true };
+    openPictureChooser(kept.crop ?? null);
+  });
+
+  // Taken off the card, and off the account once the card is saved. Where
+  // nothing is saved yet, removing what was chosen is only putting it back.
+  $('#picture-remove').addEventListener('click', () => {
+    chosenPicture = accountPicture ? { removed: true } : null;
+    drawPictureCard();
+  });
+}
+
+async function loadMe() {
+  me = await api('/me');
+  me.permissions = me.permissions ?? [];
+
+  // Drawn again on a change of language, because the role is a word in it.
+  // Written once, before the new language's words had arrived, the bar went on
+  // naming the role in the language just left until the next reload.
+  redrawable('account', drawAccount);
+
+  // Not waited for: the bar has the initials until the picture arrives.
+  loadAccountPicture();
 
   $("#password-banner").hidden = !me.user.mustChangePassword;
   $("#logout").hidden = !me.authEnabled;
@@ -4075,6 +5864,12 @@ async function loadMe() {
   await applyLanguage(activeLanguage());
   applyAccountTheme();
   applyPermissionVisibility();
+  holdForTheInitialPassword();
+
+  // The legend after the rights and the initial password, because the digits
+  // count the places those two leave, and again on a change of language, which
+  // renames them.
+  redrawable('shortcuts', drawShortcuts);
 
   // Not over an enrolment under way. The account is not enrolled until its first
   // code is confirmed, so drawn from it the card went back to "not enabled" -
@@ -4179,18 +5974,21 @@ function showSignInOffline(unreachable) {
   }, REACH_AGAIN_MS);
 }
 
-// ------------------------------------------------------- push notifications
-
-/** Whether the installation pushes notifications, as the server last said it - unless it is being changed. */
-async function loadPushSwitch() {
-  const form = $('#form-push');
+/**
+ * One of the installation's switches - managers, push - as the server at path
+ * last said it, unless its form is being changed.
+ */
+async function loadSwitch(selector, path) {
+  const form = $(selector);
   if (!form || beingEdited(form)) return;
 
-  const state = await api('/settings/push');
+  const state = await api(path);
 
   form.elements.enabled.checked = Boolean(state.enabled);
   form.elements.enabled.defaultChecked = Boolean(state.enabled);
 }
+
+// ------------------------------------------------------- push notifications
 
 /**
  * Whether this browser can be pushed to at all: a service worker to show what
@@ -4388,6 +6186,20 @@ async function loadUsers() {
       }));
     }
 
+    // Whether the account may be used - active, deactivated, locked to a day -
+    // which keeps its tickets where deleting it releases them. Neither the
+    // built-in administrator nor your own, which the server refuses: the one is
+    // the way back into the installation, and the other would lock out whoever
+    // pressed it.
+    if (can('users:write') && !u.isSystem && u.id !== me.user?.id) {
+      actions.append(el('button', {
+        class: 'link',
+        'data-action': 'access',
+        text: t('access.action', 'access'),
+        onclick: () => openAccessForm(u),
+      }));
+    }
+
     // Not your own, which the server refuses too: deleting it would end the
     // session the request arrived on and leave whoever pressed it looking at a
     // sign-in screen for an account that no longer exists.
@@ -4399,6 +6211,7 @@ async function loadUsers() {
         label: `${u.name} <${u.email}>`,
         path: `/users/${u.id}`,
         message: t('msg.userDeleted', 'User deleted'),
+        things: THINGS.users,
         after: refreshAll,
         // Deleting one account asks something extra - whether to keep its
         // entries or purge them - so the row keeps its own dialog. A batch takes
@@ -4424,7 +6237,6 @@ async function loadUsers() {
       }));
     }
 
-
     const roleCell = el('td', {});
 
     // The built-in account's role is shown as text rather than as a control that
@@ -4443,7 +6255,7 @@ async function loadUsers() {
       // the first letter of the purpose anyway.
       const select = el('select', {
         onchange: (e) => patch(`/users/${u.id}/role`, { role: e.target.value },
-          t('msg.roleChanged', 'Role changed'), refreshAll),
+          fillIn(t('msg.roleChanged', 'Role changed for {0}'), [u.name]), refreshAll),
       });
       fillSelect(select, roleChoices().map((role) => ({ ...role, label: roleTitle(role.name) })),
         { labelKey: 'label', valueKey: 'name' });
@@ -4453,18 +6265,19 @@ async function loadUsers() {
       roleCell.textContent = roleTitle(u.role) || '–';
     }
 
-    return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '' },
-      el('td', { class: 'text', text: u.name }),
+    return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '', 'data-record': String(u.id) },
+      el('td', { class: 'text' }, u.name, ...accessNote(u)),
       el('td', {}, ...foldableAddress(u.email)),
       roleCell,
       // Where the account is kept. It decides what may be done to it here, and
       // was only visible as a note beside the buttons - which is the wrong place
-      // for the thing that explains why two of them are missing.
+      // for the thing that explains why two of them are missing. Both answers in
+      // the table's ink: the directory's came along from the note still grey, and
+      // read as a lesser answer to the same question.
       el('td', {
         text: u.isExternal
           ? t('user.fromDirectory', 'Directory')
           : t('user.local', 'Local'),
-        class: u.isExternal ? 'muted' : '',
         title: u.isExternal
           ? t('user.directoryHint',
             'Managed in LDAP. The password lives there, and removing the entry there removes this account.')
@@ -4475,6 +6288,20 @@ async function loadUsers() {
   });
 
   fillTable($('#table-users tbody'), rows, 5, t('user.empty', 'No users yet.'));
+}
+
+/**
+ * accessNote is how an account out of use stands, under its name, and nothing
+ * for one in use. Under the name rather than in a column of its own, because the
+ * accounts table was already as wide as its card with German words and the
+ * fonts a Linux browser draws them in - a column more pushed it 236 pixels past
+ * the card - and because nearly every account is in use and a column would say
+ * so on every row.
+ */
+function accessNote(user) {
+  if (!user.access || user.access === 'active') return [];
+
+  return [el('span', { class: 'access-state', text: accessLabel(user) })];
 }
 
 /**
@@ -4512,7 +6339,7 @@ async function resetPassword(user) {
   if (!chosen) return;
 
   await patch(`/users/${user.id}/password`, { password: chosen },
-    t('msg.passwordReset', 'Password reset'), refreshAll);
+    fillIn(t('msg.passwordReset', 'Password reset for {0}'), [user.name]), refreshAll);
 }
 
 /**
@@ -4536,7 +6363,180 @@ async function removeSecondFactor(user) {
   if (!sure) return;
 
   await mutate(() => api(`/users/${user.id}/second-factor`, { method: 'DELETE' }),
-    t('msg.secondFactorRemoved', 'Second factor removed'), refreshAll);
+    fillIn(t('msg.secondFactorRemoved', 'Second factor removed for {0}'), [user.name]), refreshAll);
+}
+
+/**
+ * Opens a form that corrects a record over the screen, and puts it back in its
+ * place once the correction is saved or given up.
+ *
+ * Asked for by the maintainer on 2026-12-01, after the import's window: popups
+ * like it wherever they make sense. A correction opened from a list is where -
+ * the form stood elsewhere on its screen, so correcting a row took somebody
+ * away from the list they were working through, and back to the top of it
+ * afterwards. The same element moves, every handler with it, so it is still one
+ * form with two jobs, and startCreating opens it here for the other one. An
+ * overlay like every question the application asks, under the notices, so a
+ * refusal is read where it happens; Escape gives the correction up as the
+ * form's own cancel does. The form's reset is what puts it back, so a save, a
+ * cancel and a sign-out all close it.
+ */
+function openFormPopup(form, giveUp) {
+  if (!form || formPopups.has(form)) return;
+
+  const place = document.createComment(`the place of ${form.id}`);
+  const title = form.querySelector('h2[id], h3[id]');
+
+  // As wide as what it asks: a form says so with data-popup, narrow for a short
+  // question and wide for the role's columns of switches.
+  const size = form.dataset.popup ? ` ${form.dataset.popup}` : '';
+  const holder = el('div', { class: `form-popup${size}`, role: 'dialog', 'aria-modal': 'true' });
+
+  // A card in the window, as every form there is: a form that stands inside
+  // another card on its screen is no card of its own.
+  const madeACard = !form.classList.contains('card');
+  if (madeACard) form.classList.add('card');
+  const overlay = el('div', { class: 'overlay form-overlay', 'data-escape': '' }, holder);
+
+  if (title) holder.setAttribute('aria-labelledby', title.id);
+
+  // The window on top only: a correction opened from a day's window stands over
+  // it, a question asked from either stands over both, and one Escape closed
+  // every window listening for it.
+  const onKey = (e) => {
+    if (e.key === 'Escape' && overlay === topmostOverlay()) giveUp();
+  };
+
+  // Not once something has been typed into it, which a press that missed the
+  // form would throw away; Escape is a deliberate key, and stays as it was.
+  pressBeside(overlay, () => {
+    if (!beingEdited(form)) giveUp();
+  });
+
+  form.before(place);
+  holder.append(form);
+  document.body.append(overlay);
+  document.addEventListener('keydown', onKey);
+
+  formPopups.set(form, { place, overlay, onKey, madeACard, giveUp, opener: document.activeElement });
+}
+
+/**
+ * pressBeside calls close for a press on the dimmed screen around a window, as
+ * the maintainer asked on 2026-12-01: a window closes with a press beside it as
+ * well as with its own way out. Only a press that began there too - one that
+ * began in a field and ended beside the window is a selection that overshot.
+ */
+function pressBeside(overlay, close) {
+  let began = null;
+
+  overlay.addEventListener('pointerdown', (e) => {
+    began = e.target;
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay && began === overlay) close();
+  });
+}
+
+/** closeFormPopup puts a form opened over the screen back in its place, and the focus where it was. */
+function closeFormPopup(form) {
+  const popup = formPopups.get(form);
+  if (!popup) return;
+
+  formPopups.delete(form);
+  document.removeEventListener('keydown', popup.onKey);
+  popup.place.replaceWith(form);
+  popup.overlay.remove();
+  if (popup.madeACard) form.classList.remove('card');
+
+  if (popup.opener instanceof HTMLElement && popup.opener.isConnected && popup.opener.offsetParent !== null) {
+    popup.opener.focus();
+  }
+}
+
+/** The forms open over the screen, each with its place, its overlay, its way out and what had the focus. */
+const formPopups = new Map();
+
+/** The window drawn over every other, the one last put on the page. */
+function topmostOverlay() {
+  return [...document.querySelectorAll('.overlay')].filter((overlay) => !overlay.hidden).at(-1) ?? null;
+}
+
+/**
+ * Keeps Tab inside the window on top, both ways round.
+ *
+ * Every window says it is modal - aria-modal on its card - and a screen reader
+ * keeps to it, but the keyboard did not: Tab from a window's last control
+ * walked on into the page under the dimming, to controls nobody could see, and
+ * Enter pressed whatever it had found there. One listener for every window,
+ * because which window is on top is already one question. A window the tour
+ * has sealed is left alone: inert, it has nowhere to stop, and the keys belong
+ * to the tour's bubble then.
+ */
+function keepTabInTheWindowOnTop() {
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+
+    const top = topmostOverlay();
+    if (!top || top.closest('[inert]') || top.getClientRects().length === 0) return;
+
+    const stops = tabStopsIn(top);
+    const at = document.activeElement;
+    const first = stops[0];
+    const last = stops.at(-1);
+
+    if (!first) {
+      e.preventDefault();
+    } else if (!top.contains(at) || at === (e.shiftKey ? first : last)) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    }
+  });
+}
+
+/**
+ * The controls Tab stops at inside an element, in order.
+ *
+ * A group of radio buttons is one stop - the one ticked, or the first while
+ * none is - because that is where the browser's Tab goes; counting the others
+ * would put the last stop on a button Tab never reaches, and the walk out of
+ * the window would happen from the one before it.
+ */
+function tabStopsIn(root) {
+  return [...root.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+    .filter((stop) => !stop.disabled && stop.tabIndex >= 0 && !stop.closest('[inert]')
+      && stop.getClientRects().length > 0)
+    .filter((stop) => {
+      if (stop.type !== 'radio' || !stop.name) return true;
+
+      const group = [...root.querySelectorAll(`input[type="radio"][name="${CSS.escape(stop.name)}"]`)];
+
+      return stop.checked || (!group.some((radio) => radio.checked) && group[0] === stop);
+    });
+}
+
+/**
+ * startCreating opens a form that creates a record, empty, over the screen,
+ * from the button on the card listing the records - asked for by the
+ * maintainer on 2026-12-01 from pictures of both: the form stood above the list
+ * and pushed it half off the screen. Its way out says Cancel rather than "cancel
+ * editing", because nothing is being edited yet.
+ */
+function startCreating(form, reset, cancel) {
+  if (!form) return;
+
+  // A new record somebody had begun - a draft brought back after a reload -
+  // opens as it was left rather than emptied.
+  if (!beingEdited(form) || form.elements.id?.value) reset();
+
+  if (cancel) {
+    swapTheLabel(cancel, 'action.cancel', 'Cancel');
+    cancel.hidden = false;
+  }
+
+  openFormPopup(form, reset);
+  form.querySelector('input:not([type="hidden"]), select, textarea')?.focus();
 }
 
 /** Opens an existing account in the form above the table. */
@@ -4545,6 +6545,7 @@ function editUser(user) {
   if (!form) return;
 
   form.elements.id.value = String(user.id);
+  form.elements.version.value = user.version ?? '';
   form.elements.name.value = user.name;
   form.elements.email.value = user.email;
 
@@ -4552,10 +6553,10 @@ function editUser(user) {
 
   swapTheLabel($('#user-form-title'), 'user.edit', 'Edit user');
   swapTheLabel($('#user-submit'), 'action.save', 'Save');
+  swapTheLabel($('#user-cancel'), 'action.cancelEdit', 'cancel editing');
   $('#user-cancel').hidden = false;
 
-  switchView('users');
-  form.scrollIntoView({ block: 'nearest' });
+  openFormPopup(form, resetUserForm);
   form.elements.name.focus();
 }
 
@@ -4566,12 +6567,14 @@ function resetUserForm() {
 
   form.reset();
   form.elements.id.value = '';
+  form.elements.version.value = '';
 
   showUserCreationFields(true);
 
   swapTheLabel($('#user-form-title'), 'user.create', 'Add user');
   swapTheLabel($('#user-submit'), 'action.create', 'Create');
   $('#user-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -4634,6 +6637,7 @@ async function loadRoles() {
     if (can('roles:write')) {
       actions.append(el('button', {
         class: 'link',
+        'data-action': shipped ? 'view' : 'edit',
         text: shipped ? t('action.view', 'view') : t('action.edit', 'edit'),
         onclick: () => editRole(role),
       }));
@@ -4646,6 +6650,7 @@ async function loadRoles() {
           label: `${t('field.role', 'Role')} "${roleTitle(role.name)}"`,
           path: `/roles/${role.id}`,
           message: t('msg.roleDeleted', 'Role deleted'),
+          things: THINGS.roles,
           after: refreshAll,
         }));
       }
@@ -4660,7 +6665,7 @@ async function loadRoles() {
       }));
     }
 
-    return el('tr', {},
+    return el('tr', { 'data-record': String(role.id) },
       // The title, and the identifier under it for the three that have both: the
       // identifier is what the API takes and what the directory configuration stores,
       // so the screen that administers roles is the one place it has to stay visible.
@@ -4749,10 +6754,13 @@ function renderPermissionLegend() {
     const detail = permissionDetail(permission);
     if (!detail) continue;
 
-    list.append(el('dt', {},
-      el('span', { text: permissionTitle(permission) }),
-      el('code', { class: 'perm-id', text: permission })));
-    list.append(el('dd', { text: detail }));
+    // A right and its sentence as one item, one cell of the legend's rows, so a
+    // name is never parted from what it allows.
+    list.append(el('div', {},
+      el('dt', {},
+        el('span', { text: permissionTitle(permission) }),
+        el('code', { class: 'perm-id', text: permission })),
+      el('dd', { text: detail })));
   }
 }
 
@@ -4765,6 +6773,7 @@ function editRole(role) {
   const shipped = role.isSystem || role.isDefault;
 
   form.elements.id.value = String(role.id);
+  form.elements.version.value = role.version ?? '';
 
   // Shown in the reader's language, because this is a reading screen. The
   // identifier and the English description in the database are what a role is
@@ -4782,8 +6791,9 @@ function editRole(role) {
 
   // Nothing to save, so nothing offering to. The way out is "New", which is
   // still there beside it.
-  const save = $('#form-role button[type="submit"]');
+  const save = $('#role-submit');
   if (save) save.hidden = shipped;
+  swapTheLabel(save, 'action.save', 'Save');
 
   // Drawn again on a language change rather than declared with a key, which is
   // how the other form titles do it: this message carries the role's name, and
@@ -4805,33 +6815,31 @@ function editRole(role) {
       : t('role.edit', 'Edit role {0}').replace('{0}', roleTitle(role.name));
   });
 
-  switchView('roles');
+  // A shipped role is only read, so its window closes with Done, as the other
+  // windows that change nothing do, rather than offering to give up a change
+  // nobody can make.
+  $('#role-done').hidden = !shipped;
+  swapTheLabel($('#role-reset'), 'action.cancelEdit', 'cancel editing');
+  $('#role-reset').hidden = shipped;
 
-  // Straight to the rights, which is what somebody pressed the button for.
-  //
-  // The form is a long way down a screen that starts with the table of roles,
-  // and the legend under the rights made it longer still - so opening a role
-  // used to leave the reader at the top of the table they were already looking
-  // at, with the thing they asked for somewhere below the fold.
-  //
-  // On the next frame, because the view is only just unhidden and an element in
-  // a hidden one has nowhere to be scrolled to. The offset for the sticky bar is
-  // the page's own: html carries scroll-padding-top, which every scroll into
-  // view respects.
-  requestAnimationFrame(() => {
-    $('#form-role .perms')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  });
+  // Over the screen, the rights just under the name, which is what somebody
+  // pressed the button for: the form stood a long way down a screen that starts
+  // with the table of roles, and opening a role scrolled down to them.
+  openFormPopup(form, resetRoleForm);
 }
 
 function resetRoleForm() {
   const form = $('#form-role');
   form.reset();
   form.elements.id.value = '';
+  form.elements.version.value = '';
   form.elements.name.readOnly = false;
   form.elements.description.readOnly = false;
 
-  const save = $('#form-role button[type="submit"]');
+  // Made with Create, as every other new record is; Save is for one that exists.
+  const save = $('#role-submit');
   if (save) save.hidden = false;
+  swapTheLabel(save, 'action.create', 'Create');
 
   renderPermissionCheckboxes();
 
@@ -4839,6 +6847,8 @@ function resetRoleForm() {
   // and stops being drawn from a role that is no longer open.
   stopRedrawing('roleFormTitle');
   swapTheLabel($('#role-form-title'), 'role.create', 'Create role');
+  $('#role-done').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -4917,12 +6927,13 @@ function calendarRow(calendar) {
     el('td', { class: 'text', text: calendarHolidays(calendar.holidayPlace) }),
     el('td', { text: calendar.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editCalendar(calendar) }),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editCalendar(calendar) }),
       deleteButton({
         label: `${t('entity.calendar', 'Calendar')} "${calendar.name}"`,
         path: `/calendars/${calendar.id}`,
         message: t('msg.calendarDeleted', 'Calendar deleted'),
         after: refreshAll,
+        things: THINGS.calendars,
       })),
   );
 }
@@ -5109,12 +7120,13 @@ function loadSlaCard() {
     el('td', { text: minutes(level.solutionMinutes) }),
     el('td', { text: level.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editSla(level) }),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editSla(level) }),
       deleteButton({
         label: `${t('entity.sla', 'Service level')} "${level.name}"`,
         path: `/service-levels/${level.id}`,
         message: t('msg.slaDeleted', 'Service level deleted'),
         after: refreshAll,
+        things: THINGS.serviceLevels,
       })),
   )), 6, t('sla.empty', 'No service levels yet.'));
 
@@ -5312,12 +7324,13 @@ function macroRow(macro) {
     el('td', { class: 'text', text: steps || t('macro.noSteps', 'none') }),
     el('td', { text: macro.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editMacro(macro) }),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editMacro(macro) }),
       deleteButton({
         label: `${t('entity.macro', 'Macro')} "${macro.name}"`,
         path: `/macros/${macro.id}`,
         message: t('msg.macroDeleted', 'Macro deleted'),
         after: refreshAll,
+        things: THINGS.macros,
       })),
   );
 }
@@ -5745,12 +7758,13 @@ function planRow(plan) {
     el('td', { class: 'text', text: planWhen(plan) }),
     el('td', { text: plan.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editPlan(plan) }),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editPlan(plan) }),
       deleteButton({
         label: `${t('entity.plan', 'Execution plan')} "${plan.name}"`,
         path: `/exec-plans/${plan.id}`,
         message: t('msg.planDeleted', 'Execution plan deleted'),
         after: refreshAll,
+        things: THINGS.plans,
       })),
   );
 }
@@ -5894,13 +7908,14 @@ function jobRow(job) {
     el('td', { text: fmtMoment(job.lastRunAt) }),
     el('td', { text: job.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editJob(job) }),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editJob(job) }),
       el('button', { class: 'link', text: t('job.run', 'run now'), onclick: (e) => runJob(job, e.currentTarget) }),
       deleteButton({
         label: `${t('entity.job', 'Job')} "${job.name}"`,
         path: `/jobs/${job.id}`,
         message: t('msg.jobDeleted', 'Job deleted'),
         after: refreshAll,
+        things: THINGS.jobs,
       })),
   );
 }
@@ -6237,12 +8252,13 @@ function notificationRow(definition) {
     el('td', { class: 'text', text: definition.recipients.map(recipientName).join(', ') }),
     el('td', { text: definition.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editNotification(definition) }),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editNotification(definition) }),
       deleteButton({
         label: `${t('entity.notification', 'Notification')} "${definition.name}"`,
         path: `/notification-definitions/${definition.id}`,
         message: t('msg.notificationDeleted', 'Notification deleted'),
         after: refreshAll,
+        things: THINGS.notifications,
       })),
   );
 }
@@ -6404,12 +8420,13 @@ function drawTemplates(page, queues) {
     el('td', { class: 'text', text: queueName(template.queueId) }),
     el('td', { text: template.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editTemplate(template) }),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editTemplate(template) }),
       deleteButton({
         label: `${t('entity.template', 'Answer template')} "${template.name}"`,
         path: `/response-templates/${template.id}`,
         message: t('msg.templateDeleted', 'Answer template deleted'),
         after: refreshAll,
+        things: THINGS.templates,
       })),
   )), 4, t('template.empty', 'No answer templates yet.'));
 
@@ -6609,12 +8626,13 @@ async function loadFAQArticles() {
     el('td', { text: fmtMoment(article.updatedAt) }),
     el('td', { class: 'actions' }, ...(can('faq:write')
       ? [
-        el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editFAQArticle(article) }),
+        el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editFAQArticle(article) }),
         deleteButton({
           label: `${t('entity.faqarticle', 'Article')} "${article.title}"`,
           path: `/faq/articles/${article.id}`,
           message: t('msg.faqArticleDeleted', 'Article deleted'),
           after: async () => { closeFAQArticle(); await loadFAQ(); },
+          things: THINGS.faqArticles,
         }),
       ]
       : [])),
@@ -6757,12 +8775,13 @@ function drawFAQCategories() {
       el('td', { class: 'text', text: category.description }),
       el('td', { text: category.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
       el('td', { class: 'actions' },
-        el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editFAQCategory(category) }),
+        el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editFAQCategory(category) }),
         deleteButton({
           label: `${t('entity.faqcategory', 'Category')} "${category.name}"`,
           path: `/faq/categories/${category.id}`,
           message: t('msg.faqCategoryDeleted', 'Category deleted'),
           after: loadFAQ,
+          things: THINGS.faqCategories,
         })),
     )), 4, t('faq.categoriesEmpty', 'No categories yet.'));
 
@@ -6923,7 +8942,7 @@ function sysconfigRow(option) {
     el('td', { class: 'text', text: option.modified ? `${value} · ${t('sysconfig.changed', 'changed')}` : value }),
     el('td', { class: 'text', text: configShown(option, option.default) }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editSysConfig(option) })),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editSysConfig(option) })),
   );
 }
 
@@ -7230,12 +9249,13 @@ function organisationRow(organisation) {
       : '–'),
     el('td', { text: organisation.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editCustomer('organisation', organisation) }),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editCustomer('organisation', organisation) }),
       deleteButton({
         label: `${t('field.organisationId', 'Organisation')} "${organisation.name}"`,
         path: `/organisations/${organisation.id}`,
         message: t('msg.organisationDeleted', 'Organisation deleted'),
         after: refreshAll,
+        things: THINGS.organisations,
       })),
   );
 }
@@ -7267,7 +9287,7 @@ function contactRow(contact) {
     el('td', { text: contact.hasPortalAccount ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { text: contact.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editCustomer('contact', contact) }),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editCustomer('contact', contact) }),
       ...(can('customers:write') ? portalActions(contact) : []),
       deleteButton({
         label: `${t('field.contactId', 'Contact')} "${contact.name}"`,
@@ -7275,6 +9295,7 @@ function contactRow(contact) {
         message: t('msg.contactDeleted', 'Contact deleted'),
         after: refreshAll,
         ask: () => deleteContact(contact),
+        things: THINGS.contacts,
       })),
   );
 }
@@ -7739,7 +9760,7 @@ async function loadGeneralCatalogItems() {
     el('td', { class: 'text', text: item.comment || '–' }),
     el('td', { text: item.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editGeneralCatalogItem(item) })),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editGeneralCatalogItem(item) })),
   )), 5, t('gencatalog.empty', 'No values.'));
 }
 
@@ -9896,7 +11917,8 @@ function drawQueueLoads(loads) {
 /**
  * Opens the ticket list searched for what a tile or a queue counts: the search
  * put back to asking for nothing, then given the one thing asked, and folded out
- * where that thing is one of its further criteria.
+ * again where that thing is one of its further criteria and the reader had
+ * folded them away. The script never folds them in: every fold starts open.
  */
 function showSearchedTickets(search) {
   const filter = $('#form-ticket-filter');
@@ -9906,8 +11928,10 @@ function showSearchedTickets(search) {
   search(filter);
 
   const further = $('#ticket-search');
-  further.open = $$('select, input', further).some((field) =>
-    (field.type === 'checkbox' ? field.checked : field.value !== '' && field.name !== 'sort'));
+  if ($$('select, input', further).some((field) =>
+    (field.type === 'checkbox' ? field.checked : field.value !== '' && field.name !== 'sort'))) {
+    further.open = true;
+  }
 
   ticketPaging.page = 1;
   switchView('tickets');
@@ -10352,8 +12376,10 @@ function applySavedSearch(filter, query) {
   filter.elements.sort.value = [given.get('sort') ?? 'changed', given.get('order') === 'asc' ? 'asc' : '']
     .filter(Boolean).join('-');
 
-  $('#ticket-search').open = ['state', 'priority', 'type', 'serviceLevel', 'responsible', 'locked', 'createdFrom',
-    'createdTo', 'changedFrom', 'changedTo', 'text', 'watched', 'overdue', 'sort'].some((name) => given.has(name));
+  if (['state', 'priority', 'type', 'serviceLevel', 'responsible', 'locked', 'createdFrom', 'createdTo',
+    'changedFrom', 'changedTo', 'text', 'watched', 'overdue', 'sort'].some((name) => given.has(name))) {
+    $('#ticket-search').open = true;
+  }
 
   ticketPaging.page = 1;
   loadTicketPage().catch((err) => toastFailure(err));
@@ -10817,6 +12843,7 @@ function drawTicketDetail(ticket, articles, history) {
     path: `/tickets/${ticket.id}`,
     message: t('msg.ticketDeleted', 'Ticket deleted'),
     after: async () => { closeTicket(); await refreshAll(); },
+    things: THINGS.tickets,
   }));
 
   $('#ticket-articles').replaceChildren(...articles.map((article) => el('li', {},
@@ -11132,34 +13159,12 @@ async function attachFiles(ticketID, articleID, files, area = 'tickets') {
   }
 }
 
-/**
- * Sends one file for an article. Not api(), which sends JSON: only the browser
- * knows the multipart boundary it generated, so the request carries no
- * Content-Type of its own.
- */
+/** Sends one file for an article, as the multipart body api() leaves the browser to write. */
 async function uploadAttachment(ticketID, articleID, file, area = 'tickets') {
   const form = new FormData();
   form.append('file', file);
 
-  const res = await reach(`${API}/${area}/${ticketID}/articles/${articleID}/attachments`, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'X-CSRF-Token': readCookie('qubitdesk_csrf') },
-    body: form,
-  });
-
-  noticePermissionChange(res.headers.get('X-Permissions-Revision'));
-
-  if (res.ok) return;
-
-  let refusal = null;
-  try {
-    refusal = await res.json();
-  } catch {
-    // An error page rather than JSON; the status carries the meaning.
-  }
-
-  throw refusalFrom(res, refusal);
+  await api(`/${area}/${ticketID}/articles/${articleID}/attachments`, { method: 'POST', body: form });
 }
 
 /** Fetches a file of a ticket and saves it under the name it came with. */
@@ -11318,6 +13323,7 @@ function stateTypeName(type) {
 const CATALOGS = {
   state: {
     path: '/ticket-states',
+    things: 'states',
     columns: 5,
     create: ['catalog.stateCreate', 'Add a state'],
     title: (name) => statusName(name),
@@ -11340,6 +13346,7 @@ const CATALOGS = {
   },
   priority: {
     path: '/ticket-priorities',
+    things: 'priorities',
     columns: 5,
     create: ['catalog.priorityCreate', 'Add a priority'],
     title: (name) => priorityName(name),
@@ -11356,6 +13363,7 @@ const CATALOGS = {
   },
   type: {
     path: '/ticket-types',
+    things: 'types',
     columns: 4,
     create: ['catalog.typeCreate', 'Add a type'],
     title: (name) => ticketTypeName(name),
@@ -11516,6 +13524,7 @@ function catalogRow(kind, entry) {
   } else {
     actions.append(el('button', {
       class: 'link',
+      'data-action': 'edit',
       text: t('action.edit', 'edit'),
       onclick: () => editCatalogEntry(kind, entry),
     }));
@@ -11525,6 +13534,7 @@ function catalogRow(kind, entry) {
       path: `${catalog.path}/${entry.id}`,
       message: catalog.deleted(),
       after: refreshAll,
+      things: THINGS[catalog.things],
     }));
   }
 
@@ -11625,6 +13635,86 @@ function accessName(level) {
 }
 
 /**
+ * accessLabel says how an account stands, a lock with its last day - and one the
+ * directory switched off says so, because it comes back when the directory
+ * switches it on, where one an administrator deactivated waits for them.
+ */
+function accessLabel(user) {
+  if (user.access === 'deactivated' && user.deactivatedByDirectory) {
+    return t('access.switchedOff', 'Switched off in the directory');
+  }
+
+  if (user.access === 'locked' && user.lockedUntil) {
+    return fillIn(t('access.lockedUntil', 'Locked until {0}'), [fmtDate(user.lockedUntil)]);
+  }
+
+  return accessName(user.access);
+}
+
+/**
+ * Asks whether an account may be used, in a window over its row: active,
+ * deactivated until somebody activates it again, or locked to the end of a day,
+ * after which it is active again by itself. Taking an account out of use keeps
+ * its hours, which deleting it does not - the maintainer's choice on 2026-12-06.
+ */
+function openAccessForm(user) {
+  const form = $('#form-access');
+  if (!form) return;
+
+  form.reset();
+  form.dataset.user = String(user.id);
+  $('#access-who').textContent = user.name;
+  form.elements.access.value = user.access || 'active';
+  setDateField(form.elements.until, user.lockedUntil || '');
+  showAccessUntil(form);
+  form.hidden = false;
+  openFormPopup(form, closeAccessForm);
+  form.elements.access.focus();
+}
+
+/** closeAccessForm puts the access form back where it stands, out of sight. */
+function closeAccessForm() {
+  const form = $('#form-access');
+  if (!form) return;
+
+  closeFormPopup(form);
+  form.hidden = true;
+}
+
+/**
+ * showAccessUntil shows the lock's last day only for a lock, and only then asks
+ * for it: a hidden field that is still required cannot be submitted past, and
+ * the form would silently do nothing.
+ */
+function showAccessUntil(form) {
+  const locked = form.elements.access.value === 'locked';
+
+  $('#access-until-field').hidden = !locked;
+  form.elements.until.required = locked;
+}
+
+/** wireAccessForm saves the access chosen for an account, and closes the window. */
+function wireAccessForm() {
+  const form = $('#form-access');
+  if (!form) return;
+
+  form.elements.access.addEventListener('change', () => showAccessUntil(form));
+  $('#access-cancel')?.addEventListener('click', closeAccessForm);
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    const access = form.elements.access.value;
+    const body = { access, until: access === 'locked' ? form.elements.until.value : null };
+
+    mutate(
+      () => api(`/users/${form.dataset.user}/access`, { method: 'PUT', body: JSON.stringify(body) }),
+      t('access.saved', 'Access changed'),
+      async () => { closeAccessForm(); await refreshAll(); });
+  });
+}
+
+/**
  * A queue's place in the tree: its parents' names before its own.
  *
  * Stops at a queue it has passed, as the server's walk up the tree does, so a
@@ -11705,12 +13795,13 @@ function queueRow(queue, byId) {
     el('td', { class: 'text', text: access || t('catalog.onlySetup', 'only whoever sets up queues') }),
     el('td', { text: queue.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', text: t('action.edit', 'edit'), onclick: () => editQueue(queue) }),
+      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editQueue(queue) }),
       deleteButton({
         label: `${t('field.queue', 'Queue')} "${queue.name}"`,
         path: `/queues/${queue.id}`,
         message: t('msg.queueDeleted', 'Queue deleted'),
         after: refreshAll,
+        things: THINGS.queues,
       })),
   );
 }
@@ -12072,6 +14163,7 @@ async function loadTokens() {
       label: `${t('token.name', 'Label')} "${token.name}"`,
       path: `/me/tokens/${token.id}`,
       message: t('token.revoked', 'Token revoked'),
+      things: THINGS.tokens,
       after: loadTokens,
     })),
   ));
@@ -12109,9 +14201,22 @@ function forgetTheTokenValue() {
   qr.hidden = true;
   qr.removeAttribute('src');
   $('#token-qr-hint').hidden = true;
+  stopRedrawing('tokenCode');
 }
 
 function wireTokens() {
+  // How an assistant connects, from this page's own address: the server answers
+  // the protocol under the API, and the token travels the way every API call
+  // carries one. A placeholder rather than a token, because the card says it for
+  // any of them, and a value is shown once, where it was made.
+  const assistant = `${location.origin}${API}/mcp`;
+  const header = 'Authorization: Bearer <token>';
+
+  $('#token-assistant-address').textContent = assistant;
+  $('#token-assistant-header').textContent = header;
+  $('#token-assistant-command').textContent =
+    `claude mcp add --transport http qubitdesk ${assistant} --header "${header}"`;
+
   $('#form-token').addEventListener('submit', (e) => {
     e.preventDefault();
 
@@ -12142,14 +14247,30 @@ function wireTokens() {
       // there is only the value.
       const qr = $('#token-qr');
       qr.hidden = !created.qr;
-      qr.alt = created.qr ? t('token.qrAlt', 'QR code with the address of this installation and the new token') : '';
+      redrawable('tokenCode', () => {
+        qr.alt = created.qr ? t('token.qrAlt', 'QR code with the address of this installation and the new token') : '';
+      });
       if (created.qr) qr.src = created.qr;
       $('#token-qr-hint').hidden = !created.qr;
 
+      // Over the screen, the way out taking the focus: the value exists once, in
+      // this answer, and the code beside it is held up to a telephone - a window
+      // of its own rather than a block between the form and the list of tokens,
+      // asked for by the maintainer on 2026-12-01. Done forgets both, as leaving
+      // the screen and signing out always have.
       $('#token-secret').hidden = false;
+      $('#token-secret-done').focus();
       e.target.reset();
       await loadTokens();
     }, null, null);
+  });
+
+  $('#token-secret-done').addEventListener('click', forgetTheTokenValue);
+  pressBeside($('#token-secret'), forgetTheTokenValue);
+  $('#token-secret').dataset.escape = '';
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('#token-secret').hidden) forgetTheTokenValue();
   });
 }
 
@@ -12310,13 +14431,15 @@ async function loadOpenIDSettings() {
   // reached it - written whatever is being typed below, since nobody types it.
   $('#openid-redirect').value = config.redirectUri ?? '';
 
+  keepSecret(form.elements.clientSecret, config.hasSecret, !beingEdited(form));
+
   if (beingEdited(form)) return;
 
   form.elements.enabled.checked = Boolean(config.enabled);
   form.elements.issuer.value = config.issuer ?? '';
   form.elements.clientId.value = config.clientId ?? '';
   form.elements.label.value = config.label ?? '';
-  form.elements.clientSecret.value = '';
+  form.elements.version.value = config.version ?? '';
 }
 
 function openIDPayload() {
@@ -12326,8 +14449,9 @@ function openIDPayload() {
     enabled: form.elements.enabled.checked,
     issuer: form.elements.issuer.value.trim(),
     clientId: form.elements.clientId.value.trim(),
-    clientSecret: form.elements.clientSecret.value,
+    clientSecret: secretOf(form.elements.clientSecret),
     label: form.elements.label.value.trim(),
+    version: form.elements.version.value,
   };
 }
 
@@ -12349,14 +14473,14 @@ function wireOpenID() {
     if (!unlink) return;
 
     mutate(() => api('/me/openid', { method: 'DELETE' }),
-      t('openid.unlinked', 'Unlinked'),
+      t('openid.unlinked', 'Unlinked from the sign-in provider'),
       loadOpenIDLink);
   });
 
   $('#form-openid').addEventListener('submit', (e) => {
     e.preventDefault();
     saveForm(e.target,
-      () => api('/settings/openid', { method: 'PUT', body: JSON.stringify(openIDPayload()) }),
+      () => putOpened($('#form-openid'), '/settings/openid', openIDPayload()),
       t('admin.saved', 'Settings saved'),
       async () => { await loadAdmin(); await loadOpenIDOffer(); });
   });
@@ -12508,14 +14632,12 @@ function drawBranding(branding) {
   // conversation, and guessing it from a container tag is not an answer.
   const versionEl = $('#footer-version');
   if (versionEl) {
-    // The platform beside the version, as "v1.0 (windows)". The same version is
-    // published for four of them and they do not all behave alike - restarting
-    // from the interface works on Linux and cannot on Windows - so the version
-    // alone does not say what somebody is looking at.
+    // The version alone. The operating system stood beside it, as "v1.0
+    // (windows)", until the maintainer asked on 2026-11-30 for it to go - from
+    // the footer and from the branding answer it was read from.
     const version = branding.version || '';
-    const platform = branding.os || '';
 
-    versionEl.textContent = version && platform ? `${version} (${platform})` : version;
+    versionEl.textContent = version;
     versionEl.title = version
       ? t('footer.versionTitle', 'Running version of this installation')
       : '';
@@ -12598,6 +14720,61 @@ function showRunningConnection(form, ds) {
  * same one again fills it back, so the box says what saving will do.
  */
 const KEPT_PASSWORD = '\u2022'.repeat(8);
+
+/**
+ * keepSecret makes a box stand for a secret the server keeps, where stored says
+ * there is one - the directory's bind password and the provider's client secret,
+ * as the database card does for its password: the stand-in while nobody types
+ * in it, empty for typing once clicked into, and the stand-in again when left
+ * empty. The maintainer asked on 2026-12-03 for every field to show what was
+ * saved, and an empty box beside a stored secret read as "none stored"; the
+ * secret itself never reaches the page. reset puts a box somebody typed in back
+ * to the stand-in, which is right once their secret has been saved and wrong
+ * while they are still filling the card in.
+ */
+function keepSecret(box, stored, reset) {
+  if (!box) return;
+
+  if (stored) box.dataset.keptSecret = 'yes';
+  else delete box.dataset.keptSecret;
+
+  if (reset && document.activeElement !== box) box.value = '';
+
+  showKeptSecret(box);
+}
+
+/** showKeptSecret fills an untouched box with the stand-in where a secret is kept, and shuts its eye. */
+function showKeptSecret(box) {
+  const typed = box.value !== '' && box.value !== KEPT_PASSWORD;
+  const eye = box.closest('.password-field')?.querySelector('button');
+
+  if (!typed && document.activeElement !== box) {
+    box.value = box.dataset.keptSecret === 'yes' ? KEPT_PASSWORD : '';
+  }
+
+  // Nothing behind the dots to reveal.
+  if (eye) eye.disabled = box.value === KEPT_PASSWORD;
+}
+
+/** secretOf is what a box standing for a kept secret sends: nothing for the stand-in, which keeps the one stored. */
+function secretOf(box) {
+  return box.value === KEPT_PASSWORD ? '' : box.value;
+}
+
+/** wireKeptSecrets empties a kept secret's box for typing when it is clicked into, and fills it again when left empty. */
+function wireKeptSecrets() {
+  for (const box of [$('#form-ldap')?.elements.bindPassword, $('#form-openid')?.elements.clientSecret]) {
+    if (!box) continue;
+
+    box.addEventListener('focus', () => {
+      if (box.value !== KEPT_PASSWORD) return;
+
+      box.value = '';
+      showKeptSecret(box);
+    });
+    box.addEventListener('blur', () => showKeptSecret(box));
+  }
+}
 
 /** The port a database type is reached on when none is given. */
 function defaultPortOf(dialect) {
@@ -12727,6 +14904,12 @@ function syncDatasourceFields() {
   $('#ds-server-fields').hidden = !server;
   $('#ds-ssl-label').hidden = form.elements.dialect.value !== 'postgres';
 
+  // What the server refuses a database server's connection without, required
+  // while it is on screen and only then: a field hidden while required stops
+  // the form from being sent at all, and says nothing anybody can see.
+  form.elements.host.required = server;
+  form.elements.user.required = server;
+
   // The key travels with the words. This label says two different things
   // depending on the type, and only the text was being changed - so the element
   // went on declaring itself as one of them while showing the other, and a
@@ -12743,6 +14926,9 @@ function syncDatasourceFields() {
   if (server && !form.elements.port.value) {
     form.elements.port.value = defaultPortOf(form.elements.dialect.value);
   }
+
+  // The server type the fields were last shown for, whose port may be in the box.
+  if (server) form.dataset.serverShown = form.elements.dialect.value;
 }
 
 async function loadAdmin() {
@@ -12752,7 +14938,7 @@ async function loadAdmin() {
   if (!can('settings:manage')) return;
 
   await loadMaintenance();
-  await loadPushSwitch();
+  await loadSwitch('#form-push', '/settings/push');
 
   const branding = await api('/branding');
   const form = $('#form-branding');
@@ -12765,6 +14951,8 @@ async function loadAdmin() {
   // Skipped as one block. Filling half of it would leave the boxes showing one
   // thing and the draft holding another, which is worse than either.
   if (!beingEdited(form)) {
+    form.elements.brandingVersion.value = branding.brandingVersion ?? '';
+
     // The two that are the same in every language. A logo, an address and a link
     // do not translate - translating a link would be translating where it goes.
     for (const field of ['companyName', 'companyUrl']) {
@@ -12861,6 +15049,7 @@ async function loadAdmin() {
     for (const field of ['dialect', 'name', 'host', 'port', 'user', 'sslMode']) {
       dsForm.elements[field].value = source[field] ?? '';
     }
+    dsForm.elements.version.value = ds.version ?? '';
   }
 
   showRunningConnection(dsForm, ds);
@@ -12919,7 +15108,12 @@ async function loadAdmin() {
     // it through, which sets a <select> to a value none of its options carry and
     // leaves it showing nothing at all.
     ldapForm.elements.defaultRole.value = ldap.defaultRole || ORDINARY_ROLE;
+    ldapForm.elements.version.value = ldap.version ?? '';
   }
+
+  keepSecret(ldapForm.elements.bindPassword, ldap.hasPassword, !beingEdited(ldapForm));
+
+  holdTheDirectoryToTheServersRules(ldapForm);
 
   // Whatever happened above, something is selected. A <select> set to a value
   // none of its options carry selects nothing and draws an empty box, which is
@@ -12949,15 +15143,25 @@ async function loadAdmin() {
     // next time somebody saved the connection.
     //
     // Not over one being typed, for the same reason as every other card here.
+    // The configuration file's schedule where none is saved, as a value: it is
+    // the one that runs, and an empty field said there was none. Saved unchanged
+    // it stays the file's - see ldapPayload.
     if (!beingEdited(schedule)) {
-      schedule.elements.syncSchedule.value = ldap.syncSchedule ?? '';
+      schedule.elements.syncSchedule.value = ldap.syncSchedule || ldap.fileSyncSchedule || '';
     }
+
+    schedule.elements.syncSchedule.dataset.file = ldap.fileSyncSchedule ?? '';
 
     // What this process is actually scheduled to do, which is not the stored
     // value until the next start - and the restart card is what says so.
-    $('#sync-schedule-active').textContent = ldap.syncSchedule
-      ? `${t('sync.scheduleStored', 'Saved')}: ${ldap.syncSchedule}`
-      : t('sync.scheduleManual', 'Runs only when the button below is pressed.');
+    if (ldap.syncSchedule) {
+      $('#sync-schedule-active').textContent = `${t('sync.scheduleStored', 'Saved')}: ${ldap.syncSchedule}`;
+    } else if (ldap.fileSyncSchedule) {
+      $('#sync-schedule-active').textContent =
+        `${t('sync.scheduleFromFile', 'From the configuration file')}: ${ldap.fileSyncSchedule}`;
+    } else {
+      $('#sync-schedule-active').textContent = t('sync.scheduleManual', 'Runs only when the button below is pressed.');
+    }
   }
 
   // Last, so a log that cannot be read leaves every card above it filled.
@@ -12966,42 +15170,124 @@ async function loadAdmin() {
 
 // ------------------------------------------------------- administration log
 
-/** The changes shown so far, oldest last, and whether older ones remain. */
-let adminChanges = { entries: [], more: false };
+/**
+ * The page of the log on screen, how many changes match altogether, and whether
+ * the card's search or area narrowed them - which decides what an empty page
+ * says.
+ */
+let adminChanges = { entries: [], total: 0, narrowed: false };
+
+/** How many loads of the log have begun, so an answer can tell it was overtaken. */
+let changeLoads = 0;
 
 /**
- * Reads the administration log: the newest page, or the page before the oldest
- * change shown when older ones are asked for.
+ * The changes whose sentence on screen holds a search, in the reader's language,
+ * as the actions the server keeps them under.
+ *
+ * Only the screen can work this out: the server keeps user.created and words
+ * nothing, and the screen says "Konto Greta Grün angelegt". Searched by the server
+ * alone, the words somebody reads in the log were the ones that found nothing -
+ * a name in it was found, "Konto" and "angelegt" were not. Matched as the tables
+ * search, without case or accents, and with the sentence's blanks for names left
+ * out, since the names are the server's to find.
  */
-async function loadChanges(older = false) {
-  if (!can('settings:manage') || !$('#changes-card')) return;
+function actionsSaying(search) {
+  const words = folded(search);
 
-  const before = older ? adminChanges.entries.at(-1)?.id : null;
-  const page = await api(`/admin/changes${before ? `?before=${before}` : ''}`);
+  return Object.entries(CHANGE_SENTENCES)
+    .filter(([, sentence]) => folded(sentence().replace(/\{\d+\}/g, ' ')).includes(words))
+    .map(([action]) => action);
+}
+
+/**
+ * Reads the page of the administration log its pager is on, narrowed by the
+ * card's search and area.
+ *
+ * On the server rather than here: the log keeps ids and reads names when it is
+ * shown, so the browser holds the names of one page of changes, and a search
+ * of that page would miss every change made to somebody further back.
+ *
+ * Only the newest load's answer is kept: the search asks once its typing
+ * pauses, and an older answer arriving last would leave its page under the
+ * newer search's words.
+ */
+async function loadChanges() {
+  const table = $('#table-changes');
+  if (!can('settings:manage') || !table) return;
+
+  // Read where the document reads them, so the two cannot come to disagree
+  // about which changes the card is showing.
+  const params = changeFilters();
+  const narrowed = params.has('q') || params.has('area');
+  const { offset, limit } = pageWindow(table);
+
+  params.set('offset', String(offset));
+  params.set('limit', String(limit));
+
+  changeLoads += 1;
+  const asked = changeLoads;
+
+  const page = await api(`/admin/changes?${params}`);
+
+  if (asked !== changeLoads) return;
 
   adminChanges = {
-    entries: older ? [...adminChanges.entries, ...page.entries] : page.entries,
-    more: page.more,
+    entries: page?.entries ?? [],
+    total: page?.totalCount ?? 0,
+    narrowed,
   };
 
   redrawable('changes', drawChanges);
 }
 
-function drawChanges() {
-  // Nobody's account made a change numbered zero: that is the recover command,
-  // run on the server where no request and so no account is involved.
-  const changedBy = (actor) => (actor.id === 0
+/**
+ * Who made a change, as the log names them. Nobody's account made a change
+ * numbered zero: that is the recover command, run on the server where no
+ * request and so no account is involved.
+ */
+function changedBy(actor) {
+  return actor.id === 0
     ? t('changes.byCommand', 'The command line on the server')
-    : actor.name || `#${actor.id}`);
+    : actor.name || `#${actor.id}`;
+}
 
+/**
+ * The search, the area and the order the log's card is read in now, as the
+ * server reads them - for the card and its document alike, so the document is
+ * the reading on screen rather than the log's own order.
+ */
+function changeFilters() {
+  const params = new URLSearchParams();
+  const search = $('#filter-changes-q')?.value.trim() ?? '';
+  const area = $('#filter-changes-area')?.value ?? '';
+
+  if (search) {
+    params.set('q', search);
+
+    const actions = actionsSaying(search);
+    if (actions.length) params.set('actions', actions.join(','));
+  }
+
+  if (area) params.set('area', area);
+
+  // The log sorts by when alone, so only the direction travels.
+  const sort = serverSort($('#table-changes'));
+  if (sort) params.set('order', sort.order);
+
+  return params;
+}
+
+function drawChanges() {
   const rows = adminChanges.entries.map((entry) => el('tr', {},
     el('td', { text: fmtMoment(entry.at) }),
     el('td', { text: changedBy(entry.actor) }),
     el('td', { text: describeChange(entry) }),
   ));
 
-  fillTable($('#table-changes tbody'), rows, 3, t('changes.empty', 'Nothing has been changed yet.'));
-  $('#changes-more').hidden = !adminChanges.more;
+  fillTable($('#table-changes tbody'), rows, 3, adminChanges.narrowed
+    ? t('changes.none', 'No change matches this search.')
+    : t('changes.empty', 'Nothing has been changed yet.'));
+  pagedOnServer($('#table-changes'), adminChanges.total);
 }
 
 /**
@@ -13016,6 +15302,7 @@ const CHANGE_SENTENCES = {
   'user.role': () => t('change.userRole', 'Gave {0} the role {1}'),
   'user.password': () => t('change.userPassword', 'Set a new password for {0}'),
   'user.secondFactor': () => t('change.userSecondFactor', 'Removed the second factor of {0}'),
+  'user.access': () => t('change.userAccess', 'Set the access of {0} to {1}'),
   'user.recovered': () => t('change.userRecovered', 'Recovered {0}: a new password, no second factor'),
   'users.imported': () => t('change.usersImported', 'Imported accounts from a spreadsheet'),
   'contact.portalGiven': () => t('change.contactPortalGiven', 'Gave {0} access to the customer portal'),
@@ -13050,7 +15337,7 @@ const CHANGE_SENTENCES = {
   'settings.datasource': () => t('change.datasource', 'Changed the database connection'),
   'settings.telemetry': () => t('change.telemetry', 'Changed logging, metrics and tracing'),
   'settings.push': () => t('change.push', 'Switched push notifications {1}'),
-  'installation.restart': () => t('change.restart', 'Restarted the application'),
+  'installation.restart': () => t('change.restart', 'Asked for a restart'),
   'installation.update': () => t('change.update', 'Started an update'),
   'installation.setup': () => t('change.setup', 'Completed the setup'),
   'installation.backup': () => t('change.backup', 'Made a backup'),
@@ -13094,6 +15381,7 @@ function describeChange(entry) {
     : '';
   const detail = {
     'user.role': () => roleTitle(entry.detail),
+    'user.access': () => accessName(entry.detail),
     'settings.maintenance': () => (entry.detail === 'true'
       ? t('change.on', 'on') : t('change.off', 'off')),
     'settings.push': () => (entry.detail === 'true'
@@ -13198,7 +15486,33 @@ function cropPreview(dataURI, crop, into) {
 }
 
 function wireAdmin() {
-  $('#changes-more').addEventListener('click', () => mutate(() => loadChanges(true), null, null));
+  // The log's pages, and its search and area: an area at once, the search once
+  // the typing pauses, Enter without waiting - each from the first page, because
+  // a page of the old answer is not a page of the new one.
+  SERVER_PAGE_LOADERS['table-changes'] = () => mutate(loadChanges, null, null);
+
+  const changeFilters = $('#form-changes-filters');
+  const searchChanges = () => {
+    firstPage($('#table-changes'));
+    mutate(loadChanges, null, null);
+  };
+
+  let changeSearchPause = null;
+
+  changeFilters.addEventListener('change', (event) => {
+    if (event.target.id !== 'filter-changes-q') searchChanges();
+  });
+
+  $('#filter-changes-q').addEventListener('input', () => {
+    clearTimeout(changeSearchPause);
+    changeSearchPause = setTimeout(searchChanges, 300);
+  });
+
+  changeFilters.addEventListener('submit', (event) => {
+    event.preventDefault();
+    clearTimeout(changeSearchPause);
+    searchChanges();
+  });
 
   $('#logo-file').addEventListener('change', (e) => {
     const file = e.target.files?.[0];
@@ -13266,8 +15580,7 @@ function wireAdmin() {
     // the one place the logo is drawn is redrawn by loadBranding like everything
     // else on the page.
     saveForm(e.target, async () => {
-      const saved = await api('/settings/branding',
-        { method: 'PUT', body: JSON.stringify(body) });
+      const saved = await putOpened(e.target, '/settings/branding', body, 'brandingVersion');
 
       // The copy the language chooser fills its boxes from, brought up to date
       // from what was just sent rather than from the load that follows: between
@@ -13295,6 +15608,15 @@ function wireAdmin() {
     // that is the script speaking rather than somebody choosing.
     if (e.isTrusted) e.target.dataset.chosen = 'yes';
 
+    // A port left at the default of the server type chosen before is that type's:
+    // it gives way to this one's, where a port somebody typed is kept. Only for a
+    // person choosing; a restored draft brings back the port it had.
+    const { form } = e.target;
+
+    if (e.isTrusted && form.elements.port.value === defaultPortOf(form.dataset.serverShown)) {
+      form.elements.port.value = '';
+    }
+
     syncDatasourceFields();
   });
 
@@ -13318,18 +15640,29 @@ function wireAdmin() {
     const body = datasourcePayload(e.target);
 
     saveForm(e.target,
-      () => api('/settings/datasource', { method: 'PUT', body: JSON.stringify(body) }),
+      () => saveDatasourceAskingAboutEmpty(e.target, body),
       null,
       // loadAdmin ends with loadRestart, so the card follows - and announceSave
       // reads what that just worked out, rather than promising a restart on
       // every press of a form somebody only opened to look at.
-      async () => { await loadAdmin(); announceSave(); });
+      async (saved) => {
+        await loadAdmin();
+        announceSave();
+
+        if (saved?.contents === 'older') {
+          toast(t('admin.dsOlderSaved',
+            'The database holds an earlier version of QubitDesk; the next start brings it up to this one.'), 'info');
+        }
+      });
   });
+
+  $('#form-ldap').elements.enabled.addEventListener('change',
+    () => holdTheDirectoryToTheServersRules($('#form-ldap')));
 
   $('#form-ldap').addEventListener('submit', (e) => {
     e.preventDefault();
     saveForm(e.target,
-      () => api('/settings/ldap', { method: 'PUT', body: JSON.stringify(ldapPayload()) }),
+      () => putOpened($('#form-ldap'), '/settings/ldap', ldapPayload()),
       t('admin.saved', 'Settings saved'),
       loadAdmin);
   });
@@ -13337,7 +15670,7 @@ function wireAdmin() {
   $('#form-sync-schedule').addEventListener('submit', (e) => {
     e.preventDefault();
     saveForm(e.target,
-      () => api('/settings/ldap', { method: 'PUT', body: JSON.stringify(ldapPayload()) }),
+      () => putOpened($('#form-ldap'), '/settings/ldap', ldapPayload()),
       null,
       // The restart card too: the schedule is the one directory setting that
       // waits, because a scheduler is built while the application starts - and
@@ -13357,6 +15690,52 @@ function wireAdmin() {
 }
 
 /**
+ * Saves the database card, and asks first where the database is empty or the
+ * SQLite file is not there yet: the next start sets up a new, empty installation
+ * there, and the maintainer chose on 2026-12-03 for that to be confirmed rather
+ * than only said. A missing file is named, because a mistyped name looks exactly
+ * like one to be made. Declined, nothing is saved and nothing more is said.
+ */
+async function saveDatasourceAskingAboutEmpty(form, body) {
+  try {
+    return await putOpened(form, '/settings/datasource', body);
+  } catch (err) {
+    const code = err.refusal?.code;
+    if (code !== 'datasourceEmpty' && code !== 'datasourceFileMissing') throw err;
+
+    const why = code === 'datasourceFileMissing'
+      ? fillIn(t('admin.dsMissingText', 'The file {0} does not exist yet. The next start creates it and sets up a new, empty installation in it: without the accounts, tickets and customers of this one, and with the built-in administrator on its initial password.'),
+        [`${String(body.name ?? '').replace(/\.db$/, '')}.db`])
+      : t('admin.dsEmptyText', 'The database is empty. The next start sets up a new, empty installation in it: without the accounts, tickets and customers of this one, and with the built-in administrator on its initial password.');
+
+    const yes = await confirmDialog({
+      title: t('admin.dsEmptyTitle', 'Set up a new installation?'),
+      // The reassurance is part of the question rather than its detail, which the
+      // dialog draws in the colour of a failure.
+      text: `${why} ${t('admin.dsEmptyKept', 'Nothing is deleted: the data of this installation stays in the database it uses now.')}`,
+      confirmLabel: t('admin.dsEmptyConfirm', 'Save anyway'),
+    });
+
+    if (!yes) throw Object.assign(new Error('an empty database not saved'), { declined: true });
+
+    // Without the version, which the first send was asked about already: sent
+    // again, a save the reader chose to make over somebody else's would be
+    // refused for it a second time.
+    const { version: _, ...asked } = body;
+
+    return putOpened(form, '/settings/datasource', { ...asked, confirmEmpty: true });
+  }
+}
+
+/** What Test connection says it found in a database, by the server's word for it. */
+const DATABASE_FOUND = {
+  current: () => t('admin.dsFoundCurrent', 'It holds an installation of this version.'),
+  older: () => t('admin.dsFoundOlder', 'It holds an earlier version of QubitDesk, which the next start brings up to this one.'),
+  empty: () => t('admin.dsFoundEmpty', 'It is empty: saved, it becomes a new installation at the next start.'),
+  missing: () => t('admin.dsFoundMissing', 'The file does not exist yet: saved, it is created as a new installation at the next start.'),
+};
+
+/**
  * Tries a connection and reports the outcome under the card that asked for it.
  *
  * The waiting line has to be taken back by whichever way the attempt ends. It used
@@ -13368,10 +15747,21 @@ function wireAdmin() {
  *
  * A failure now says why in the same place a success does, because that is where
  * somebody who just pressed the button is looking.
+ *
+ * Drawn again on a change of language, as the directory preview is: the verdict
+ * stays under its card for as long as the page does, and written once it went on
+ * speaking the language of the moment it was asked in.
  */
 async function runConnectionTest(result, attempt) {
-  result.textContent = t('admin.testing', 'Testing the connection …');
-  result.className = 'muted';
+  const say = (draw) => redrawable(`connectionTest:${result.id}`, () => {
+    draw();
+    sayAtLeastSomething(result);
+  });
+
+  say(() => {
+    result.textContent = t('admin.testing', 'Testing the connection …');
+    result.className = 'muted';
+  });
 
   try {
     const outcome = await attempt();
@@ -13383,22 +15773,29 @@ async function runConnectionTest(result, attempt) {
     // which nobody can anticipate and nobody can translate: that gets a generic
     // sentence in the reader's language, with the driver's own words folded away
     // underneath for whoever is going to act on them.
-    if (outcome.ok) {
-      // A success is named here rather than by the server, which wrote it in
-      // English and had it shown in preference to this sentence.
-      result.replaceChildren(el('span', {
-        text: t('admin.testOk', 'The connection works.'),
-      }));
-    } else {
-      showRefusal(result, outcome.error ?? { message: outcome.message });
-    }
+    say(() => {
+      if (outcome.ok) {
+        // A success is named here rather than by the server, which wrote it in
+        // English and had it shown in preference to this sentence.
+        result.replaceChildren(el('span', {
+          text: t('admin.testOk', 'The connection works.'),
+        }));
 
-    result.className = outcome.ok ? 'muted plus' : 'muted minus';
-    sayAtLeastSomething(result);
+        // And what the database holds, where the answer says: whether saving it
+        // keeps an installation, brings an earlier one up or starts a new one.
+        const found = DATABASE_FOUND[outcome.contents]?.();
+        if (found) result.append(' ', el('span', { text: found }));
+      } else {
+        showRefusal(result, outcome.error ?? { message: outcome.message });
+      }
+
+      result.className = outcome.ok ? 'muted plus' : 'muted minus';
+    });
   } catch (err) {
-    showRefusal(result, err.refusal ?? { message: err.message });
-    result.className = 'muted minus';
-    sayAtLeastSomething(result);
+    say(() => {
+      showRefusal(result, err.refusal ?? { message: err.message });
+      result.className = 'muted minus';
+    });
 
     toastFailure(err);
   }
@@ -13473,6 +15870,23 @@ function wireDirectorySync() {
       parts.push(`${t('sync.created', 'Created')}: ${report.created.length}`);
     }
 
+    // Accounts Active Directory switched off or on again, only where there are
+    // any: most runs switch nobody, and a line of noughts is read past.
+    const switchedOff = report.switchedOff ?? [];
+    const switchedOn = report.switchedOn ?? [];
+
+    if (switchedOff.length) {
+      parts.push(`${report.dryRun
+        ? t('sync.wouldSwitchOff', 'Would be deactivated')
+        : t('sync.switchedOff', 'Deactivated')}: ${switchedOff.length}`);
+    }
+
+    if (switchedOn.length) {
+      parts.push(`${report.dryRun
+        ? t('sync.wouldSwitchOn', 'Would be active again')
+        : t('sync.switchedOn', 'Active again')}: ${switchedOn.length}`);
+    }
+
     status.textContent = parts.join(' · ');
     status.className = 'muted';
   };
@@ -13543,6 +15957,17 @@ function wireDirectorySync() {
   });
 }
 
+/**
+ * Asks of the directory's fields what the server asks of them: a host, a base DN
+ * and a filter while the directory is switched on - the filter's %s held by its
+ * pattern - and none of them while it is off, which the server does not check.
+ */
+function holdTheDirectoryToTheServersRules(form) {
+  for (const name of ['host', 'baseDn', 'userFilter']) {
+    form.elements[name].required = form.elements.enabled.checked;
+  }
+}
+
 /** Reads the LDAP form, including its checkboxes and numeric port. */
 function ldapPayload() {
   const form = $('#form-ldap');
@@ -13551,7 +15976,7 @@ function ldapPayload() {
     port: Number(form.elements.port.value || 389),
     baseDn: form.elements.baseDn.value.trim(),
     bindDn: form.elements.bindDn.value.trim(),
-    bindPassword: form.elements.bindPassword.value,
+    bindPassword: secretOf(form.elements.bindPassword),
     userFilter: form.elements.userFilter.value.trim(),
     nameAttribute: form.elements.nameAttribute.value.trim(),
     emailAttribute: form.elements.emailAttribute.value.trim(),
@@ -13567,13 +15992,75 @@ function ldapPayload() {
   // it schedules, but it is stored with the rest of the directory settings and
   // travels on the same request - so it has to be in every payload or saving the
   // connection would clear it.
+  //
+  // The configuration file's schedule, which the field holds where none is
+  // saved, goes as no schedule: saved, it would go on running after the file
+  // changed or dropped it.
   const schedule = $('#form-sync-schedule');
-  body.syncSchedule = schedule ? schedule.elements.syncSchedule.value.trim() : '';
+  const typed = schedule ? schedule.elements.syncSchedule.value.trim() : '';
+  body.syncSchedule = theFilesOwn(typed, schedule?.elements.syncSchedule.dataset.file) ? '' : typed;
+
+  // Both cards save the whole directory, so both send the version the
+  // connection's card was filled with; see putOpened.
+  body.version = form.elements.version.value;
 
   return body;
 }
 
 // ------------------------------------------------------------- mutations
+
+/**
+ * putOpened saves a change of something a form was opened on, and asks before
+ * writing it over a newer version.
+ *
+ * The form keeps the version it was opened on in a hidden field, and the change
+ * carries it. A save made elsewhere in between used to be written over without a
+ * word; now the server refuses a change of a version that is no longer the
+ * record's (changedMeanwhile), and the reader decides. Saving theirs anyway sends
+ * the change again without a version; declining writes nothing and leaves what
+ * they typed in the form.
+ *
+ * The question names both ways the save in between comes about, because here
+ * both are ordinary: the settings, the accounts and the roles are shared by
+ * every administrator, and any one of them may also have the same card open on
+ * a telephone or in a second tab.
+ *
+ * A hidden field rather than a mark on the form, because a draft keeps every
+ * named field: what somebody typed comes back after a reload with the version it
+ * was typed against, and is asked about rather than saved over what the reload
+ * fetched.
+ *
+ * field names the version in the form, the change and the answer alike: version,
+ * but for the branding, whose answer's version is the application's.
+ */
+async function putOpened(form, path, body, field = 'version') {
+  const send = (sent) => api(path, { method: 'PUT', body: JSON.stringify(sent) });
+
+  let answer;
+
+  try {
+    answer = await send(body);
+  } catch (err) {
+    if (err.refusal?.code !== 'changedMeanwhile') throw err;
+
+    const overwrite = await confirmDialog({
+      title: t('changed.title', 'Changed in the meantime'),
+      text: t('changed.text', 'This was saved while you had it open - by somebody else, or by you on another device or in another tab. Save your version anyway?'),
+      detail: t('changed.detail', 'Cancel saves nothing and leaves what you typed in the form.'),
+      confirmLabel: t('changed.overwrite', 'Save mine'),
+    });
+
+    if (!overwrite) throw Object.assign(new Error('a newer version kept'), { declined: true });
+
+    const { [field]: _, ...unconditional } = body;
+
+    answer = await send(unconditional);
+  }
+
+  if (form?.elements[field] && answer?.[field]) form.elements[field].value = answer[field];
+
+  return answer;
+}
 
 /**
  * Wraps a mutating call so every failure surfaces as a toast, not a crash.
@@ -13604,8 +16091,9 @@ async function mutate(fn, successMessage, after) {
     result = await fn();
   } catch (err) {
     // A second press of a write still on its way: the first one is the answer,
-    // and it is still coming.
-    if (err.repeated) return;
+    // and it is still coming. Or a write somebody was asked about and declined,
+    // which is an answer too.
+    if (err.repeated || err.declined) return;
 
     // Silent while the application is restarting into a new version. Every
     // request fails for those few seconds, and each one would raise its own red
@@ -13643,6 +16131,9 @@ const patch = (path, body, msg, after) => mutate(
 const remove = (path, msg, after) => mutate(
   () => api(path, { method: 'DELETE' }), msg, after);
 
+/** The questions confirmDialog has open, each by the way it is withdrawn. */
+const openQuestions = new Set();
+
 /**
  * Asks a yes-or-no question, and resolves to the answer.
  *
@@ -13654,6 +16145,9 @@ const remove = (path, msg, after) => mutate(
  * The markup is built rather than written into index.html, because a question
  * differs only in its words - and reusing .overlay and .overlay-card means this
  * needs no new styling at all.
+ *
+ * A question still open when the screen is handed back is withdrawn, answered
+ * no; see handBackTheScreen.
  */
 function confirmDialog({
   title, text, detail, confirmLabel, danger = true, field = null, choices = null, empty = '',
@@ -13740,16 +16234,23 @@ function confirmDialog({
       if (field.hint) card.append(el('p', { class: 'muted', text: field.hint }));
     }
 
-    const overlay = el('div', { class: 'overlay confirm-overlay' }, card);
+    const overlay = el('div', { class: 'overlay confirm-overlay', 'data-escape': '' }, card);
 
-    const close = (answer) => {
+    const close = (answer, { giveFocusBack = true } = {}) => {
+      openQuestions.delete(withdraw);
       document.removeEventListener('keydown', onKey);
       overlay.remove();
 
-      if (previous instanceof HTMLElement) previous.focus();
+      if (giveFocusBack && previous instanceof HTMLElement) previous.focus();
 
       resolve(answer);
     };
+
+    // When the screen is handed back: given back then, the focus would land on the
+    // screen being put away behind the sign-in.
+    const withdraw = () => close(false, { giveFocusBack: false });
+
+    openQuestions.add(withdraw);
 
     // Escape cancels, which is what a dialog with a destructive option should
     // do with an ambiguous keypress.
@@ -13914,6 +16415,162 @@ async function deleteUser(user) {
     refreshAll);
 }
 
+// -------------------------------------------------------------- the backdrop
+
+/**
+ * The backdrop behind the sign-in screen and, quieter, behind every page: a
+ * clock and a pulse, the two halves of the name, chosen by the maintainer on
+ * 2026-11-27 from a gallery of designs. On a dark ground they are lines of
+ * light. On a light one, where light has nothing to shine against, they are
+ * tubes of coloured glass with a bright core. The installer carries the same
+ * drawing and test/backdrop_test.go holds the two together; the Android app's
+ * connect screen draws it in Kotlin.
+ *
+ * Drawn for the window's own shape rather than stretched: the clock and the
+ * pulse stand beside the card on a wide screen and above and below it on an
+ * upright one, so a telephone shows both whole. Both themes are drawn and the
+ * stylesheet shows the one in force, so a change of theme needs no drawing.
+ * Behind the pages it is drawn without its glow and shadows, which are blur
+ * filters a screen would otherwise keep painting under everything on it.
+ */
+const BACKDROP = {
+  dark: {
+    top: '#0c2350', bottom: '#040a18', glow: '#2a66dc', glowA: 0.5, dot: '#cfe0ff',
+    calmTop: '#0b1630', calmBottom: '#070e1f', calmGlowA: 0.2,
+    pulse: '#9a6cff', beat: '#df5cf0', clock: '#4f8bff', hands: '#3ad8f4', core: '#c4f5ff',
+    light: 0.55, calmLight: 0.28,
+  },
+  light: {
+    top: '#eef3fd', bottom: '#dce6f8', glow: '#ffffff', glowA: 0.9, dot: '#2a3a58',
+    calmTop: '#f7f9fc', calmBottom: '#edf1f8', calmGlowA: 0.55,
+    pulse: '#8b46ec', beat: '#c026d3', clock: '#2c63e4', hands: '#0b98c2',
+    pulseCore: '#f3e8ff', beatCore: '#fdf0ff', clockCore: '#e3edff', handsCore: '#e2f8ff',
+    light: 0.57, calmLight: 0.27,
+  },
+};
+
+/** backdropBeat is one beat of a pulse at v, from 0 to 1 across it, as a share of the ring: up is negative. */
+function backdropBeat(v) {
+  if (v < 0.14) return -0.012 * Math.sin(Math.PI * v / 0.14);
+  if (v < 0.3) return 0;
+  if (v < 0.35) return 0.02 * (v - 0.3) / 0.05;
+  if (v < 0.41) return 0.02 - 0.2 * (v - 0.35) / 0.06;
+  if (v < 0.47) return -0.18 + 0.25 * (v - 0.41) / 0.06;
+  if (v < 0.53) return 0.07 - 0.07 * (v - 0.47) / 0.06;
+  if (v < 0.68) return 0;
+  if (v < 0.88) return -0.028 * Math.sin(Math.PI * (v - 0.68) / 0.2);
+
+  return 0;
+}
+
+/**
+ * backdropPlaces are where the pulse and the clock stand on a screen w by h, as
+ * centre and radius: beside the card on a wide screen, the pulse lower left and
+ * the clock upper right; on an upright one the clock above the card and the
+ * pulse below it, where a telephone shows both.
+ */
+function backdropPlaces(w, h) {
+  const s = Math.min(w, h);
+
+  if (w < h) return { pulse: [w * 0.32, h - s * 0.34, s * 0.21], clock: [w * 0.68, s * 0.25, s * 0.19] };
+
+  const x = Math.max(s * 0.3, w * 0.14);
+
+  return { pulse: [x, h * 0.64, s * 0.22], clock: [w - x, h * 0.36, s * 0.22] };
+}
+
+/** backdropScene is the drawing for one theme on a screen w by h, its ids starting with p. */
+function backdropScene(p, w, h, dark, calm) {
+  const c = dark ? BACKDROP.dark : BACKDROP.light;
+  const s = Math.min(w, h);
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const at = (cx, cy, r, turns) => `${r1(cx + r * Math.sin(turns * 2 * Math.PI))} ${r1(cy - r * Math.cos(turns * 2 * Math.PI))}`;
+  const ring = (cx, cy, r) => `M${r1(cx - r)} ${r1(cy)}a${r1(r)} ${r1(r)} 0 1 0 ${r1(2 * r)} 0a${r1(r)} ${r1(r)} 0 1 0 ${r1(-2 * r)} 0`;
+  const { pulse: [ax, ay, aR], clock: [bx, by, bR] } = backdropPlaces(w, h);
+  const strength = calm ? c.calmLight : c.light;
+  const gap = Math.max(16, s / 36);
+
+  let trace = '';
+  for (let j = 0; j <= 160; j++) {
+    trace += `${j ? 'L' : 'M'}${r1(ax - aR * 0.8 + (j / 160) * aR * 1.6)} ${r1(ay + backdropBeat(j / 160) * aR * 3.4)}`;
+  }
+
+  let ticks = '';
+  for (let i = 0; i < 12; i++) ticks += `M${at(bx, by, bR * (i % 3 ? 0.76 : 0.66), i / 12)}L${at(bx, by, bR * 0.86, i / 12)}`;
+
+  const hands = `M${at(bx, by, bR * 0.46, 10 / 12)}L${r1(bx)} ${r1(by)}L${at(bx, by, bR * 0.68, 2 / 12)}`;
+  const round = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
+
+  // A line of light on a dark ground: wide and blurred beneath, sharp on top.
+  // A tube of coloured glass on a light one: a shadow, the glass and its core.
+  const stroke = (d, colour, core, width) => {
+    if (dark) {
+      return (calm ? '' : `<path d="${d}" ${round} stroke="${colour}" stroke-width="${r1(width * 3.2)}" stroke-opacity="0.45" filter="url(#${p}f)"/>`)
+        + `<path d="${d}" ${round} stroke="${c.core}" stroke-width="${r1(width)}" stroke-opacity="${calm ? 0.32 : 0.95}"/>`;
+    }
+
+    return (calm ? '' : `<path d="${d}" ${round} stroke="#1b2550" stroke-width="${r1(width * 2.6)}" stroke-opacity="0.2" transform="translate(0 ${r1(width * 1.6)})" filter="url(#${p}f)"/>`)
+      + `<path d="${d}" ${round} stroke="${colour}" stroke-width="${r1(width * 2.4)}" stroke-opacity="${calm ? 0.35 : 1}"/>`
+      + `<path d="${d}" ${round} stroke="${core}" stroke-width="${r1(width * 0.8)}" stroke-opacity="${calm ? 0.45 : 0.95}"/>`;
+  };
+
+  const lwA = Math.max(1.8, aR / 60);
+  const lwB = Math.max(1.8, bR / 60);
+  const light = (id, x, y, r, colour) => `<radialGradient id="${p}${id}" gradientUnits="userSpaceOnUse" cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}">`
+    + `<stop offset="0" stop-color="${colour}" stop-opacity="${strength}"/><stop offset="1" stop-color="${colour}" stop-opacity="0"/></radialGradient>`;
+
+  return `<defs><linearGradient id="${p}b" x1="0" y1="0" x2="0" y2="1">`
+    + `<stop offset="0" stop-color="${calm ? c.calmTop : c.top}"/><stop offset="1" stop-color="${calm ? c.calmBottom : c.bottom}"/></linearGradient>`
+    + `<radialGradient id="${p}g" cx="0.5" cy="0" r="0.7"><stop offset="0" stop-color="${c.glow}" stop-opacity="${calm ? c.calmGlowA : c.glowA}"/>`
+    + `<stop offset="1" stop-color="${c.glow}" stop-opacity="0"/></radialGradient>`
+    + light('la', ax, ay, aR * 2.4, c.pulse) + light('lb', bx, by, bR * 2.4, c.clock)
+    + `<pattern id="${p}d" width="${r1(gap)}" height="${r1(gap)}" patternUnits="userSpaceOnUse">`
+    + `<circle cx="${r1(gap / 2)}" cy="${r1(gap / 2)}" r="${r1(Math.max(0.7, gap * 0.05))}" fill="${c.dot}" fill-opacity="${calm ? 0.08 : 0.16}"/></pattern>`
+    + `<filter id="${p}f" filterUnits="userSpaceOnUse" x="0" y="0" width="${r1(w)}" height="${r1(h)}"><feGaussianBlur stdDeviation="${r1(s / 140)}"/></filter></defs>`
+    + `<rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}b)"/><rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}g)"/>`
+    + `<rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}la)"/><rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}lb)"/>`
+    + `<rect width="${r1(w)}" height="${r1(h)}" fill="url(#${p}d)"/>`
+    + `<g class="backdrop-pulse">${stroke(ring(ax, ay, aR), c.pulse, c.pulseCore, lwA)}${stroke(trace, c.beat, c.beatCore, lwA * 1.1)}</g>`
+    + `<g class="backdrop-clock">${stroke(ring(bx, by, bR), c.clock, c.clockCore, lwB)}${stroke(ticks, c.clock, c.clockCore, lwB * 0.7)}`
+    + `${stroke(hands, c.hands, c.handsCore, lwB * 1.15)}`
+    + `<circle cx="${r1(bx)}" cy="${r1(by)}" r="${r1(lwB * (dark ? 1.8 : 2.6))}" fill="${dark ? c.core : c.hands}" fill-opacity="${calm ? 0.4 : 1}"/></g>`;
+}
+
+/** drawBackdrop draws the backdrop into an svg for the window as it is now, in both themes. */
+function drawBackdrop(svg) {
+  if (!svg) return;
+
+  const w = Math.max(1, Math.round(window.innerWidth));
+  const h = Math.max(1, Math.round(window.innerHeight));
+  const calm = svg.classList.contains('calm');
+
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = `<g class="backdrop-dark">${backdropScene(`${svg.id}-d-`, w, h, true, calm)}</g>`
+    + `<g class="backdrop-light">${backdropScene(`${svg.id}-l-`, w, h, false, calm)}</g>`;
+}
+
+/** wireBackdrops draws both backdrops now, and again once a frame whenever the window changes shape. */
+function wireBackdrops() {
+  const draw = () => {
+    drawBackdrop($('#login-backdrop'));
+    drawBackdrop($('#page-backdrop'));
+  };
+
+  let asked = false;
+
+  window.addEventListener('resize', () => {
+    if (asked) return;
+
+    asked = true;
+    requestAnimationFrame(() => {
+      asked = false;
+      draw();
+    });
+  });
+
+  draw();
+}
+
 // ------------------------------------------------------------------ sign-in
 
 /**
@@ -14040,10 +16697,26 @@ async function submitLogin(e) {
 
   try {
     result = await api('/auth/login', { method: 'POST', body: JSON.stringify(body) });
-  } catch {
+  } catch (err) {
+    // A second press while the first is on its way: the first is the answer,
+    // and it is still coming. Answered here, it would empty the password that
+    // the step asking for a code sends again.
+    if (err.repeated) return;
+
     // The server deliberately does not say which part was wrong, so neither
-    // does the interface.
-    showLogin(t('login.failed', 'Email address or password is not correct.'));
+    // does the interface - but only where it said something was, which it says
+    // with a 401 and nothing else. Everything else is said as itself, as the
+    // ticket and the passkey say it, because "not correct" sends somebody to
+    // reset a password that works: the installation out of service, the account
+    // taken out of use (told only once its password has matched), the rate
+    // limit's window still running, or no answer at all.
+    if (err.status === 503 && err.refusal?.maintenance) {
+      showLogin(t('login.maintenance', 'Your sign-in is right, but only administrators can sign in while the installation is out of service.'));
+    } else if (err.status === 401) {
+      showLogin(t('login.failed', 'Email address or password is not correct.'));
+    } else {
+      showLogin(err.message);
+    }
     form.elements.password.value = '';
 
     return;
@@ -14431,6 +17104,10 @@ function forgetTheLastAccount() {
   // empty table offering to delete three things.
   for (const bar of $$('.bulk-bar')) bar.remove();
 
+  // And the long tables' searches, filters and pages, with the counts beside
+  // them: "1-25 of 312" is how much the last account had.
+  forgetPagers();
+
   // And the ticket that was open, which is neither.
   forgetTheOpenTicket();
 
@@ -14466,6 +17143,12 @@ function forgetTheLastAccount() {
   // And the greeting, which names whoever it greeted and is drawn again only
   // when somebody arrives on it.
   $('#welcome-title').textContent = '';
+  // And the tiles that said how the installation stood for whoever ran it, and
+  // where that account had put them.
+  forgetTheGlance();
+
+  // And the picture the bar showed the last account by.
+  forgetTheAccountPicture();
 
   // And each form's own reset, which resetting the form does not reach: a hidden
   // field keeps its value through one, so a form left correcting a record kept
@@ -14490,10 +17173,30 @@ function forgetTheLastAccount() {
   resetFAQCategoryForm();
   resetTicketForm();
 
+  // And any window still open over the screen, by its own way out. The account's
+  // and the role's forms close theirs with their resets above, and the second
+  // factor closes its own on the way out as well; the access window had nothing
+  // to close it. Hidden with the overlays, it stayed counted as open, and a
+  // window counted as open is not opened again - the next press of Access, on any
+  // row, showed nothing.
+  for (const { giveUp } of [...formPopups.values()]) giveUp();
+
   // And the imports this account had checked. The cards are not forms, so the
   // reset of every form never reached the file, the verdict or the button that
   // writes it.
   forgetEveryImport();
+
+  // And what the installation's cards said they found for this account: a
+  // connection test's verdict and a directory preview's counts. The next
+  // account's load fills the fields with the running connection, and the line
+  // under them went on saying what the last account's typed one had answered - a
+  // file "not there yet", under the database the installation runs on.
+  for (const said of $$('#datasource-test-result, #ldap-test-result, #openid-test-result, #sync-status')) {
+    said.replaceChildren();
+    said.className = 'muted';
+  }
+
+  $('#sync-result').hidden = true;
 
   // Last, after the tables are emptied: the sign-out applies the language next,
   // and every draw still registered would put its account's rows back.
@@ -14593,6 +17296,13 @@ function handBackTheScreen(message) {
   // socket rather than answering 401, so nothing hands the screen back while it
   // is up. If anything ever did, the session would be genuinely gone and putting
   // the sign-in screen within reach is the right answer anyway.
+  //
+  // A question is an overlay too, and one hidden here stayed: in the document
+  // with whatever had been typed into it, and with its Escape still listened for,
+  // so the next account's first Escape answered the last account's question and
+  // its caller went on under somebody else. Withdrawn, it is answered no, which
+  // every caller takes as a cancel.
+  for (const withdraw of [...openQuestions]) withdraw();
   for (const overlay of $$('.overlay')) overlay.hidden = true;
   for (const history of $$('.history-overlay')) history.remove();
 
@@ -14690,6 +17400,7 @@ function renderTOTPState() {
   $('#totp-begin').hidden = enabled;
   $('#totp-disable').hidden = !enabled;
   $('#totp-confirm').hidden = true;
+  $('#totp-cancel').hidden = true;
   $('#totp-setup').hidden = true;
 
   // The code encodes the secret, so it must not survive the enrolment it belongs
@@ -14697,10 +17408,14 @@ function renderTOTPState() {
   const qr = $('#totp-qr');
   qr.hidden = true;
   qr.removeAttribute('src');
+  stopRedrawing('totpCode');
   $('#totp-secret').textContent = '';
   $('#totp-uri').textContent = '';
   // Disabling also needs a current code, so the field stays visible for it.
   showCodeField($('#totp-code-field'), enabled);
+
+  // And the setup is over, however it ended: its window goes with it.
+  closeFormPopup($('#totp-card'));
 }
 
 function wireTOTP() {
@@ -14709,21 +17424,34 @@ function wireTOTP() {
     $('#totp-secret').textContent = setup.secret;
     $('#totp-uri').textContent = setup.uri;
 
-    // The picture is the ordinary way in; the typed key stays folded away behind
-    // it for a machine with no camera, and for when a code will not scan.
+    // The picture is the ordinary way in, and the typed key stands beside it for a
+    // machine with no camera, and for when a code will not scan.
     const qr = $('#totp-qr');
     qr.hidden = !setup.qr;
-    qr.alt = setup.qr ? t('totp.qrAlt', 'QR code for your authenticator app') : '';
+    redrawable('totpCode', () => {
+      qr.alt = setup.qr ? t('totp.qrAlt', 'QR code for your authenticator app') : '';
+    });
     if (setup.qr) qr.src = setup.qr;
 
-    // Open on the key when there is no picture, or the screen would offer nothing.
-    $('#totp-manual').open = !setup.qr;
+    // Open again for every enrolment, as every fold starts: it was folded away
+    // behind the picture until the maintainer asked on 2026-12-04 for every fold
+    // to start open, and a reader may have folded it during the last one.
+    $('#totp-manual').open = true;
 
     $('#totp-setup').hidden = false;
     showCodeField($('#totp-code-field'), true);
     $('#totp-confirm').hidden = false;
+    $('#totp-cancel').hidden = false;
     $('#totp-begin').hidden = true;
+
+    // In a window of its own, as a new token's value is: a code to scan once,
+    // which then has nothing left to say on the card - asked for by the
+    // maintainer on 2026-12-01.
+    openFormPopup($('#totp-card'), renderTOTPState);
+    $('#totp-code').focus();
   }, null, null));
+
+  $('#totp-cancel').addEventListener('click', renderTOTPState);
 
   // Reached only once the browser has held the code to its rule. Which of the two
   // is meant is the account's to say rather than the button's: Enter in the field
@@ -14757,6 +17485,10 @@ async function loadLanguages() {
   const languages = (await api('/languages'))?.languages ?? [FALLBACK_LANGUAGE];
   const picker = $('#language-picker');
 
+  // A choice waiting for its card to be saved stays, as every loader leaves a
+  // form somebody is filling in.
+  const waiting = beingEdited(picker.form) && languages.includes(picker.value) ? picker.value : '';
+
   picker.replaceChildren();
   for (const language of languages) {
     picker.append(el('option', { value: language, text: language.toUpperCase() }));
@@ -14771,7 +17503,7 @@ async function loadLanguages() {
   // select given one of those shows nothing - a blank control on the topbar of
   // every account that had never chosen, which reads as a language that could
   // not be worked out rather than one that simply was not stored.
-  picker.value = me.user?.language || activeLanguage();
+  picker.value = waiting || me.user?.language || activeLanguage();
 }
 
 // ------------------------------------------------------------- guided tour
@@ -14798,21 +17530,31 @@ const TOUR_STEPS = [
       + 'screen can start this walk again.'),
   },
   {
+    target: '#dock',
+    view: null,
+    media: '(max-width: 900px)',
+    title: () => t('tour.dock.title', 'Everything lives down here'),
+    text: () => t('tour.dock.text',
+      'The places you use most are one press away, and More holds every other place. '
+      + 'You only see the ones your role allows.'),
+  },
+  {
     target: '#tabs',
     view: null,
+    media: '(min-width: 901px)',
     title: () => t('tour.nav.title', 'Everything lives up here'),
     text: () => t('tour.nav.text',
       'These tabs are the whole application. You only see the ones your role allows, '
       + 'so this bar is shorter for some people than for others.'),
   },
   {
-    target: '#form-user',
+    target: '#user-new',
     view: 'users',
     permission: 'users:write',
     title: () => t('tour.users.title', 'The people who work here'),
     text: () => t('tour.users.text',
-      'Add an account and give it a role: an agent works on tickets, a customer reaches the '
-      + 'portal and nothing else.'),
+      'Add an account and give it a role, in the window "+ New user" opens: an agent works on '
+      + 'tickets, a customer reaches the portal and nothing else.'),
   },
   {
     target: '#table-users',
@@ -14825,13 +17567,14 @@ const TOUR_STEPS = [
       + 'it cannot be deleted and its role cannot be moved, because it is the way back in.'),
   },
   {
-    target: '#form-role',
+    target: '#role-new',
     view: 'roles',
     permission: 'roles:write',
     title: () => t('tour.roles.title', 'Roles decide what is possible'),
     text: () => t('tour.roles.text',
       'A role is a set of rights, and each one is enforced by real code rather than by a '
-      + 'hidden button. Tick what the role may do; every account holding it changes with it.'),
+      + 'hidden button. "+ New role" opens one to tick what it may do; every account holding a '
+      + 'role changes with it.'),
   },
   {
     target: '#overview-tabs',
@@ -15045,17 +17788,25 @@ const TOUR_STEPS = [
     view: 'settings',
     title: () => t('tour.settingsTabs.title', 'My account, by subject'),
     text: () => t('tour.settingsTabs.text',
-      'What you are told and your timezone, how you sign in, apps and tokens, and your data '
-      + 'each have a tab of their own. You only see the tabs that have something for you.'),
+      'Your profile, what you are told and your timezone, how you sign in, apps and tokens, and '
+      + 'your data each have a tab of their own. You only see the tabs that have something for you.'),
   },
   {
-    target: '#notify-card',
+    target: '#picture-card',
     view: 'settings',
-    title: () => t('tour.notify.title', 'Being told'),
-    text: () => t('tour.notify.text',
-      'What happens to your tickets is said on the screen while a page is open. Here this '
-      + 'browser can say it as a notification as well, and receive it while it is closed '
-      + 'where the installation allows that.'),
+    title: () => t('tour.picture.title', 'Your picture'),
+    text: () => t('tour.picture.text',
+      'The picture the bar shows in place of your initials. It is kept with the part you choose - '
+      + 'without what your camera noted in it - so that pressing the preview chooses another part '
+      + 'at any time. Only you see it.'),
+  },
+  {
+    target: '#appearance-card',
+    view: 'settings',
+    title: () => t('tour.appearance.title', 'Light or dark, and your language'),
+    text: () => t('tour.appearance.text',
+      'How the screen looks and which language it speaks. Both are kept with your account, '
+      + 'so every device you sign in on follows them.'),
   },
   {
     target: '#form-my-timezone',
@@ -15065,6 +17816,15 @@ const TOUR_STEPS = [
       'Moments are written in it for you: when a ticket arrived, when a deadline falls. It is '
       + 'taken from your browser the first time you sign in, and this is where you disagree '
       + 'with that.'),
+  },
+  {
+    target: '#notify-card',
+    view: 'settings',
+    title: () => t('tour.notify.title', 'Being told'),
+    text: () => t('tour.notify.text',
+      'What happens to your tickets is said on the screen while a page is open. Here this '
+      + 'browser can say it as a notification as well, and receive it while it is closed '
+      + 'where the installation allows that.'),
   },
   {
     target: '#form-password',
@@ -15107,18 +17867,26 @@ const TOUR_STEPS = [
     view: 'settings',
     title: () => t('tour.install.title', 'The Android app'),
     text: () => t('tour.install.text',
-      'Scan this code with an Android phone to download the app of the release this '
-      + 'installation runs. It shows this interface, and at every start offers its new '
-      + 'version once this installation has been updated.'),
+      'Scan this code with an Android phone to download the newest app that fits this '
+      + 'installation. It shows this interface, and at every start offers a newer version as soon '
+      + 'as one fits, even before this installation is updated.'),
   },
   {
     target: '#token-card',
     view: 'settings',
-    title: () => t('tour.tokens.title', 'Tokens for scripts and the app'),
+    title: () => t('tour.tokens.title', 'Tokens for scripts, the app and assistants'),
     text: () => t('tour.tokens.text',
-      'A personal token lets a script use the API as you, and connects the Android app that '
-      + 'scans its code. It carries exactly the rights your role has when it is used, and is '
-      + 'shown once, when it is created.'),
+      'A personal token lets a script use the API as you, connects the Android app that scans '
+      + 'its code, and an AI assistant at the address the card names under the list. It carries '
+      + 'exactly the rights your role has when it is used, and is shown once, when it is created.'),
+  },
+  {
+    target: '#shortcuts-card',
+    view: 'settings',
+    title: () => t('tour.keys.title', 'Keyboard shortcuts'),
+    text: () => t('tour.keys.text',
+      'Keys for the places, for the search and for saving the form in hand, and ? to come back to '
+      + 'this legend. Those of a single key can be switched off here.'),
   },
   {
     target: '#export-card',
@@ -15134,18 +17902,9 @@ const TOUR_STEPS = [
     permission: 'settings:manage',
     title: () => t('tour.adminTabs.title', 'Settings, by subject'),
     text: () => t('tour.adminTabs.text',
-      'General settings, how people sign in, how the installation runs, and its logs each '
-      + 'have a tab of their own. The walk opens each one as it gets there.'),
-  },
-  {
-    target: '#form-branding',
-    view: 'admin',
-    permission: 'settings:manage',
-    title: () => t('tour.branding.title', 'What this installation looks like'),
-    text: () => t('tour.branding.text',
-      'What follows QubitDesk, banner, logo and footer. The logo stands at the left of '
-      + "the header once somebody has signed in; the browser tab and the sign-in screen always "
-      + "show QubitDesk's own."),
+      'General settings, the appearance, how people sign in, the directory, how the '
+      + 'installation runs, its data and its logs each have a tab of their own. The walk opens '
+      + 'each one as it gets there.'),
   },
   {
     target: '#form-push',
@@ -15185,13 +17944,13 @@ const TOUR_STEPS = [
       + 'Only what was changed is kept, and putting an option back to its default forgets it again.'),
   },
   {
-    target: '#form-ldap',
+    target: '#form-branding',
     view: 'admin',
     permission: 'settings:manage',
-    title: () => t('tour.ldap.title', 'Signing in against a directory'),
-    text: () => t('tour.ldap.text',
-      'Accounts can come from LDAP instead of being created here. Below it, the '
-      + 'reconciliation runs on a schedule, and can be previewed before it is run by hand.'),
+    title: () => t('tour.branding.title', 'What this installation looks like'),
+    text: () => t('tour.branding.text',
+      'What follows QubitDesk, banner, logo and footer. The logo stands at the left of the header once '
+      + "somebody has signed in; the browser tab and the sign-in screen always show QubitDesk's own."),
   },
   {
     target: '#form-openid',
@@ -15202,6 +17961,15 @@ const TOUR_STEPS = [
       'People can sign in through your organisation\'s provider instead of with a password, '
       + 'once each has linked their account to it. Nobody gets an account just because the '
       + 'provider knows them.'),
+  },
+  {
+    target: '#form-ldap',
+    view: 'admin',
+    permission: 'settings:manage',
+    title: () => t('tour.ldap.title', 'Signing in against a directory'),
+    text: () => t('tour.ldap.text',
+      'Accounts can come from LDAP instead of being created here. Below it, the '
+      + 'reconciliation runs on a schedule, and can be previewed before it is run by hand.'),
   },
   {
     target: '#restart-card',
@@ -15222,16 +17990,6 @@ const TOUR_STEPS = [
       + 'replace itself, it downloads and installs the new one from here.'),
   },
   {
-    target: '#backup-card',
-    view: 'admin',
-    permission: 'settings:manage',
-    title: () => t('tour.backup.title', 'Backups'),
-    text: () => t('tour.backup.text',
-      'The whole installation in one sealed file: made now and downloaded, or made on a '
-      + 'schedule and kept on the server, the oldest going past the number you set. It '
-      + 'comes back through the installer, into an empty database.'),
-  },
-  {
     target: '#form-maintenance',
     view: 'admin',
     permission: 'settings:manage',
@@ -15250,6 +18008,16 @@ const TOUR_STEPS = [
       + 'directory one synchronisation may remove.'),
   },
   {
+    target: '#backup-card',
+    view: 'admin',
+    permission: 'settings:manage',
+    title: () => t('tour.backup.title', 'Backups'),
+    text: () => t('tour.backup.text',
+      'The whole installation in one sealed file: made now and downloaded, or made on a '
+      + 'schedule and kept on the server, the oldest going past the number you set. It '
+      + 'comes back through the installer, into an empty database.'),
+  },
+  {
     target: '#form-datasource',
     view: 'admin',
     permission: 'settings:manage',
@@ -15259,15 +18027,6 @@ const TOUR_STEPS = [
       + 'saved, and the change applies at the next start.'),
   },
   {
-    target: '#form-telemetry',
-    view: 'admin',
-    permission: 'settings:manage',
-    title: () => t('tour.telemetry.title', 'Metrics and tracing'),
-    text: () => t('tour.telemetry.text',
-      'The log level, the metrics endpoint and where traces are exported to. The level applies '
-      + 'at once; the other two are read when the process starts, so they wait for the next one.'),
-  },
-  {
     target: '#changes-card',
     view: 'admin',
     permission: 'settings:manage',
@@ -15275,6 +18034,15 @@ const TOUR_STEPS = [
     text: () => t('tour.changes.text',
       'Every account, role and setting created, changed or deleted, every switch of '
       + 'maintenance mode and every restart, with who did it, newest first.'),
+  },
+  {
+    target: '#form-telemetry',
+    view: 'admin',
+    permission: 'settings:manage',
+    title: () => t('tour.telemetry.title', 'Metrics and tracing'),
+    text: () => t('tour.telemetry.text',
+      'The log level, the metrics endpoint and where traces are exported to. The level applies '
+      + 'at once; the other two are read when the process starts, so they wait for the next one.'),
   },
   {
     target: '#log-card',
@@ -15397,22 +18165,40 @@ const TOUR_STEPS = [
       + 'have been given.'),
   },
   {
-    target: '#theme-picker',
+    target: '#topbar-controls',
     view: null,
-    title: () => t('tour.theme.title', 'Appearance and language'),
-    text: () => t('tour.theme.text',
-      'Light or dark - automatic follows the time of day. The language follows your browser '
-      + 'until you choose one. That is everything; enjoy.'),
+    media: '(min-width: 901px)',
+    title: () => t('tour.menu.title', 'Your menu'),
+    text: () => t('tour.menu.text',
+      'Behind your picture: My account, Settings where your role allows them, and signing out. '
+      + 'That is everything; enjoy.'),
+  },
+  // The same on a telephone, where the picture stands in More's place and these
+  // are at the foot of its sheet.
+  {
+    target: '#sheet-account',
+    view: null,
+    media: '(max-width: 900px)',
+    title: () => t('tour.menu.title', 'Your menu'),
+    text: () => t('tour.menu.text',
+      'Behind your picture: My account, Settings where your role allows them, and signing out. '
+      + 'That is everything; enjoy.'),
   },
 ];
 
 /** Where we are in the tour, and the steps that apply to this person. */
 let tour = { steps: [], index: 0, active: false };
 
-/** Drops steps this person cannot reach, so the tour never points at nothing. */
+/**
+ * Drops steps this person cannot reach, so the tour never points at nothing - a
+ * step for a width this screen is not at among them: the places to go are a dock
+ * at the foot of a telephone and a row of tabs on a wide screen, and each has a
+ * step that says where it is.
+ */
 function applicableTourSteps() {
   return TOUR_STEPS.filter((step) => {
     if (step.permission && !can(...step.permission.split(','))) return false;
+    if (step.media && !window.matchMedia(step.media).matches) return false;
 
     return tourTargetIsReachable($(step.target));
   });
@@ -15516,12 +18302,12 @@ function placeTour(node) {
  * Opens the bar's fold when the step points inside it, and puts it back when
  * the step does not.
  *
- * On a screen too narrow to hold it the bar keeps its own things behind the
- * burger: the navigation, and beside it the appearance picker, the language and
- * the way out. An element in there has no box at all, and placeTour rings a
- * box - so the step about the navigation ringed twelve pixels in the top left
- * corner of a 390px screen while the bubble beside it explained what those
- * twelve pixels were for.
+ * The bar keeps some of its own things folded away: the account's own places
+ * and the way out behind the account's name, and on a screen too
+ * narrow to hold it the navigation behind the burger. An element in there has
+ * no box at all, and placeTour rings a box - so the step about the navigation
+ * ringed twelve pixels in the top left corner of a 390px screen while the
+ * bubble beside it explained what those twelve pixels were for.
  *
  * Only when the target has no box of its own. The rest of the bar - the title,
  * the account - is on screen at every width, and unfolding the whole navigation
@@ -15538,11 +18324,15 @@ function showWhatTheStepPointsAt(node) {
 
   if (!bar.contains(node)) {
     showNavigationMenu(false);
+    showAccountMenu(false);
 
     return;
   }
 
-  if (node.getBoundingClientRect().height === 0) showNavigationMenu(true);
+  if (node.getBoundingClientRect().height > 0) return;
+
+  if ($('#account')?.contains(node)) showAccountMenu(true);
+  else showNavigationMenu(true);
 }
 
 async function renderTourStep() {
@@ -15675,6 +18465,7 @@ function putTheTourAway() {
   // A fold the walk opened is a fold it puts back. Left open, the bar stays a
   // column of nine points over whatever screen the walk finished on.
   showNavigationMenu(false);
+  showAccountMenu(false);
 
   sealThePage(false);
 }
@@ -15867,6 +18658,579 @@ function renderWelcome() {
   // nothing left to walk through. Offering it anyway would open an empty tour, which
   // is a worse first impression than not offering one.
   $('#welcome-tour').hidden = applicableTourSteps().length === 0;
+
+  // Where this person put the tiles, before any of them is drawn into it - and
+  // not while a tile is in somebody's hand, which this would snap back.
+  if (!$('#dashboard')?.classList.contains('arranging')) arrangeDashboard(arrangedHere ?? me.user.dashboard);
+
+  // Not awaited with the rest: the greeting is readable without its tiles, and
+  // holding the screen for them would be holding it for a courtesy.
+  renderOperation();
+}
+
+/**
+ * A read for a tile on the greeting, or nothing where it fails. The screens the
+ * tiles lead to report anything that is really wrong, and one failed read must
+ * cost its own tile rather than the card.
+ */
+function readOrNothing(path) {
+  return api(path).catch(() => null);
+}
+
+/** Takes whoever pressed a tile to the card that keeps its figure, on its own tab. */
+function openTheCardOn(view, selector) {
+  bringIntoView(view, $(selector)?.closest('.card'), 'start');
+}
+
+/**
+ * Shows the view a target is on, the tab it stands on, and the target itself at
+ * block: what every banner's link and every tile does with what it points at.
+ * The banners centre what they point at, the tiles bring a card to the top.
+ */
+function bringIntoView(view, target, block) {
+  switchView(view);
+  openTheTabOf(target);
+  target?.scrollIntoView({ block });
+}
+
+/** Marks a tile whose figure deserves a look ('near') or is wrong ('over'). */
+function markTile(tile, mark) {
+  tile.classList.toggle('near', mark === 'near');
+  tile.classList.toggle('over', mark === 'over');
+}
+
+/** How many of the latest changes the changes tile names. */
+const GLANCE_CHANGES = 3;
+
+/** What the installation's tiles were last drawn from. */
+let glanceOperation = null;
+
+/**
+ * How the installation stands, a tile each, for whoever may run it: the version
+ * it runs and whether a newer one is out, its newest backup, and the latest
+ * changes in the words of the log - each tile leading to the card that keeps
+ * its figure.
+ *
+ * Every read stands alone, so one that fails costs its own tile's figure - the
+ * tile says it could not be read - rather than the others'.
+ */
+async function renderOperation() {
+  const tiles = $$('#glance-version, #glance-backup, #glance-changes');
+  if (tiles.length === 0) return;
+
+  if (!can('settings:manage')) {
+    for (const tile of tiles) tile.hidden = true;
+
+    return;
+  }
+
+  const [update, backups, changes] = await Promise.all([
+    readOrNothing('/settings/update'),
+    readOrNothing('/settings/backups'),
+    readOrNothing(`/admin/changes?limit=${GLANCE_CHANGES}`),
+  ]);
+
+  if (!me.user) return;
+
+  glanceOperation = { update, backups, changes: changes?.entries ?? [] };
+  redrawable('welcomeOperation', drawOperation);
+}
+
+/** Draws the installation's tiles, in the language now in force. */
+function drawOperation() {
+  const { update, backups, changes } = glanceOperation;
+  const unreadable = [t('welcome.operation.unreadable', 'could not be read'), ''];
+
+  const version = $('#glance-version');
+  const [versionNote, versionMark] = update ? versionAtAGlance(update) : unreadable;
+
+  version.hidden = false;
+  $('#glance-version-value').textContent = update?.running ?? '–';
+  $('#glance-version-note').textContent = versionNote;
+  markTile(version, versionMark);
+
+  const backup = $('#glance-backup');
+  // The newest first, as the folder lists them.
+  const newest = backups?.backups?.[0];
+  const [backupNote, backupMark] = backups ? backupsAtAGlance(backups) : unreadable;
+
+  backup.hidden = false;
+  $('#glance-backup-value').textContent = newest ? fmtMoment(newest.made)
+    : backups ? t('welcome.operation.noBackup', 'None yet') : '–';
+  $('#glance-backup-note').textContent = backupNote;
+  markTile(backup, backupMark);
+
+  $('#glance-changes').hidden = false;
+  $('#glance-changes-list').replaceChildren(...changes.map((entry) => el('li', {},
+    el('span', { class: 'glance-change', text: describeChange(entry) }),
+    el('span', { class: 'glance-when', text: `${fmtMoment(entry.at)} · ${changedBy(entry.actor)}` }))));
+  $('#glance-changes-empty').hidden = changes.length > 0;
+
+  showTheDashboardFoot();
+}
+
+/**
+ * The line under the version, and its mark: the version card's verdict in a
+ * few words, in the order that card asks - a check switched off says nothing
+ * about what is out, and a version already downloaded is not on offer again.
+ */
+function versionAtAGlance(update) {
+  if (!update.enabled) return [t('welcome.operation.unchecked', 'not checked for newer versions'), ''];
+
+  if (update.pending) {
+    return [fillIn(t('welcome.operation.pending', '{0} starts with the next restart'), [update.pending]), 'near'];
+  }
+
+  if (!update.comparable || !update.latest) return ['', ''];
+
+  return update.newer
+    ? [fillIn(t('welcome.operation.newer', '{0} is available'), [update.latest]), 'near']
+    : [t('welcome.operation.current', 'the newest version'), ''];
+}
+
+/**
+ * The line under the newest backup, and its mark: none can be made without the
+ * passphrase, and without a schedule none is made unless somebody remembers to.
+ */
+function backupsAtAGlance(backups) {
+  if (!backups.enabled) {
+    return [t('welcome.operation.backupOff', 'off until BACKUP_PASSPHRASE is set'), 'over'];
+  }
+
+  if (!backups.schedule) {
+    return [t('welcome.operation.unscheduled', 'made only by hand: no schedule is set'), 'near'];
+  }
+
+  return [fillIn(t('welcome.operation.kept', '{0} kept, made on a schedule'), [backups.backups?.length ?? 0]), ''];
+}
+
+/**
+ * Forgets the greeting's tiles, for an account that has signed out: what they
+ * said, and where that account had put them.
+ */
+function forgetTheGlance() {
+  glanceOperation = null;
+  arrangedHere = null;
+  // Still waiting, it would be sent as the next account's.
+  arrangementToSend = null;
+
+  for (const tile of dashboardTiles()) tile.hidden = true;
+  for (const list of $$('.glance-list')) list.replaceChildren();
+  // The spans the script writes; the sentences for an empty tile are the markup's.
+  for (const said of $$('span.glance-value, span.glance-note')) said.textContent = '';
+
+  $('#dashboard-foot').hidden = true;
+  $('#dashboard-said').textContent = '';
+  customizeDashboard(false);
+  arrangeDashboard([]);
+}
+
+// ------------------------------------------------------------ the dashboard
+
+/** The tiles' names in the order the screen ships with, read from the markup once. */
+let shippedTiles = [];
+
+/**
+ * The order this page last put the tiles in, which wins over the account's as
+ * it was read: every reading of the account draws the greeting again, and one
+ * read before a save had landed put the tiles back where they had just been
+ * moved from. Null until this page arranges them; forgotten at a sign-out.
+ */
+let arrangedHere = null;
+
+/** The tiles under the greeting, in the order they stand. */
+function dashboardTiles() {
+  return $$('#dashboard > .tile');
+}
+
+/**
+ * The tiles under the greeting that are on screen, in the order they stand: the
+ * ones this account may see and has not put away. The two are kept apart - the
+ * rights decide hidden, the owner decides put-away - because every reading of
+ * the account sets hidden again, and a tile put away came back with it.
+ */
+function shownTiles() {
+  return dashboardTiles().filter((tile) => !tile.hidden && !tile.classList.contains('put-away'));
+}
+
+/** The tiles this account may see and has put away, in the order they stand. */
+function putAwayTiles() {
+  return dashboardTiles().filter((tile) => !tile.hidden && tile.classList.contains('put-away'));
+}
+
+/**
+ * The tiles that stand on the board while it is being customized, in their
+ * order: every one this account may see, the ones put away included, because a
+ * tile put away keeps its place then. A move counts these, so that a tile
+ * moved by a place lands where it is seen to land.
+ */
+function standingTiles() {
+  return dashboardTiles().filter((tile) => !tile.hidden);
+}
+
+/**
+ * Puts the tiles in the order an arrangement names: the ones it names first, in
+ * its order, then every other in the order the screen ships with - and puts away
+ * the ones it names with a "-" before them. A name the screen does not have is
+ * passed over, which is what lets an arrangement saved by an earlier release
+ * outlive a tile being added or taken away.
+ */
+function arrangeDashboard(names) {
+  const board = $('#dashboard');
+  if (!board) return;
+
+  const entries = names ?? [];
+  const away = new Set(entries.filter((entry) => entry.startsWith('-')).map((entry) => entry.slice(1)));
+  const named = entries.map((entry) => entry.replace(/^-/, '')).filter((name) => shippedTiles.includes(name));
+
+  for (const name of new Set([...named, ...shippedTiles])) {
+    const tile = board.querySelector(`:scope > [data-tile="${name}"]`);
+    if (!tile) continue;
+
+    tile.classList.toggle('put-away', away.has(name));
+    board.append(tile);
+  }
+
+  offerTheShippedOrder();
+  showTheDashboardFoot();
+}
+
+/** The arrangement as it is kept: each tile by name, a "-" before one put away. */
+function arrangementOnScreen() {
+  return dashboardTiles().map((tile) => (tile.classList.contains('put-away') ? '-' : '') + tile.dataset.tile);
+}
+
+/** Offers the way back to the arrangement the screen ships with, once the tiles stand in another. */
+function offerTheShippedOrder() {
+  $('#dashboard-reset').hidden = arrangementOnScreen().join() === shippedTiles.join();
+}
+
+/** Whether the dashboard is being customized, which is when its tiles can be moved and put away. */
+let dashboardEditing = false;
+
+/**
+ * Starts customizing the dashboard, or finishes it: the handles, the eyes and
+ * what is said about them come and go with it, and the link that starts it says
+ * Done meanwhile. A new page starts with it finished, whatever the last one did.
+ */
+function customizeDashboard(on) {
+  dashboardEditing = on;
+
+  $('#dashboard-area')?.classList.toggle('editing', on);
+
+  // Each key written out, so the test that every key is translated can read it.
+  if (on) swapTheLabel($('#dashboard-edit'), 'dashboard.done', 'Done');
+  else swapTheLabel($('#dashboard-edit'), 'dashboard.edit', 'Customize dashboard');
+
+  showTheDashboardFoot();
+}
+
+/**
+ * Offers the dashboard to be customized once any tile is on screen or put away,
+ * and while it is says how the tiles are moved. A tile put away is brought back
+ * from where it stands, by the closed eye on it.
+ */
+function showTheDashboardFoot() {
+  const anything = shownTiles().length > 0 || putAwayTiles().length > 0;
+  const edit = $('#dashboard-edit');
+
+  if (edit) edit.hidden = !anything;
+  $('#dashboard-foot').hidden = !dashboardEditing || !anything;
+}
+
+/**
+ * Puts a tile away or brings it back, keeps that on the account, and says it for
+ * whoever cannot see it. The focus goes where the tile went - to the way to bring
+ * it back, or to its own handle - rather than to the page with the button gone.
+ */
+function putTheTileAway(tile, away) {
+  const name = tile.querySelector('h3')?.textContent.trim() ?? '';
+
+  tile.classList.toggle('put-away', away);
+  showTheDashboardFoot();
+  keepTheArrangement();
+
+  $('#dashboard-said').textContent = away
+    ? fillIn(t('dashboard.putAwaySaid', '{0}: put away'), [name])
+    : fillIn(t('dashboard.backSaid', '{0}: back on the screen'), [name]);
+
+  (away ? $(`#tile-show-${tile.dataset.tile}`) : $(`#tile-grip-${tile.dataset.tile}`))?.focus();
+}
+
+/**
+ * Keeps the arrangement on the account, so the phone shows what was arranged at
+ * the desk. Every tile is kept in its place, the ones this account does not see
+ * included - an administrator's tile keeps its place for the day the account
+ * administers - and a tile put away keeps its place too, so it comes back there.
+ */
+function keepTheArrangement() {
+  const tiles = arrangementOnScreen();
+
+  arrangedHere = tiles;
+  if (me.user) me.user.dashboard = tiles;
+  offerTheShippedOrder();
+
+  sendTheArrangement(tiles);
+}
+
+/** The arrangement still to be sent, the newest made here; see sendTheArrangement. */
+let arrangementToSend = null;
+
+/** Whether an arrangement is on its way to the account now. */
+let arrangementOnItsWay = false;
+
+/**
+ * Sends an arrangement to the account one save at a time: one made while another
+ * is on its way waits for it, and only the newest of those waiting is sent.
+ *
+ * Sent side by side, the saves could land in either order, and the account kept
+ * whichever came last; and an arrangement whose save was still on its way was not
+ * sent again, as no write on its way is (see reach) - so a tile moved down, up and
+ * down again inside one answer stood second on the screen and first on the
+ * account, and on the telephone.
+ */
+async function sendTheArrangement(tiles) {
+  arrangementToSend = tiles;
+  if (arrangementOnItsWay) return;
+
+  arrangementOnItsWay = true;
+
+  try {
+    while (arrangementToSend) {
+      const sent = arrangementToSend;
+      arrangementToSend = null;
+
+      await mutate(() => api('/me/dashboard', { method: 'PUT', body: JSON.stringify({ tiles: sent }) }), null, null);
+    }
+  } finally {
+    arrangementOnItsWay = false;
+  }
+}
+
+/**
+ * Moves a tile among the ones standing to the place where answers from its
+ * place and how many there are, and says nothing when it is already there.
+ */
+function moveTile(tile, where) {
+  const standing = standingTiles();
+  const from = standing.indexOf(tile);
+  const to = Math.max(0, Math.min(standing.length - 1, where(from, standing.length)));
+
+  if (from < 0 || to === from) return false;
+
+  if (to > from) standing[to].after(tile);
+  else standing[to].before(tile);
+
+  return true;
+}
+
+/** Says where a tile moved by the keyboard now stands, for whoever cannot see it. */
+function sayWhereTheTileIs(tile) {
+  const standing = standingTiles();
+
+  $('#dashboard-said').textContent = fillIn(t('dashboard.moved', '{0}: place {1} of {2}'),
+    [tile.querySelector('h3')?.textContent.trim() ?? '', standing.indexOf(tile) + 1, standing.length]);
+}
+
+/** What the arrow keys and the ends do to a tile, by key. */
+const TILE_KEYS = {
+  ArrowUp: (at) => at - 1,
+  ArrowLeft: (at) => at - 1,
+  ArrowDown: (at) => at + 1,
+  ArrowRight: (at) => at + 1,
+  Home: () => 0,
+  End: (_, count) => count - 1,
+};
+
+/**
+ * Drags a tile by its handle, or with a mouse by its face: it takes the place of
+ * the tile under the pointer as the pointer reaches it, and the order is kept
+ * when the button is let go - or put back, with Escape. Followed on the document
+ * rather than captured by the handle, because moving the tile takes the handle
+ * out of the document for a moment, and a capture ends with that.
+ */
+function dragTile(tile, start) {
+  const board = $('#dashboard');
+
+  // With the tiles put away marked, so that Escape puts back exactly this: put
+  // back by name alone, every tile put away came back with it.
+  const before = arrangementOnScreen();
+
+  // A copy of the tile under the pointer, where it was taken hold of, while the
+  // tile itself marks the place it will land. Lifted once the pointer moves, so
+  // that a press on a tile's face that moves nothing shows nothing. Without
+  // ids, which belong to the tile, and kept from a screen reader, which hears
+  // the tile.
+  const box = tile.getBoundingClientRect();
+  const hold = { x: start.clientX - box.left, y: start.clientY - box.top };
+  let ghost = null;
+
+  const lift = () => {
+    ghost = tile.cloneNode(true);
+    ghost.removeAttribute('id');
+    for (const node of ghost.querySelectorAll('[id]')) node.removeAttribute('id');
+    ghost.classList.add('tile-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.width = `${box.width}px`;
+    ghost.style.height = `${box.height}px`;
+    document.body.append(ghost);
+    tile.classList.add('dragging');
+  };
+
+  const follow = (move) => {
+    if (!ghost) {
+      if (Math.hypot(move.clientX - start.clientX, move.clientY - start.clientY) < 4) return;
+      lift();
+    }
+
+    ghost.style.left = `${move.clientX - hold.x}px`;
+    ghost.style.top = `${move.clientY - hold.y}px`;
+
+    const over = document.elementsFromPoint(move.clientX, move.clientY)
+      .map((node) => node.closest('#dashboard > .tile'))
+      .find((candidate) => candidate && candidate !== tile && !candidate.hidden);
+
+    if (!over) return;
+
+    const standing = standingTiles();
+    if (standing.indexOf(over) > standing.indexOf(tile)) over.after(tile);
+    else over.before(tile);
+  };
+
+  const finish = (putBack) => {
+    ghost?.remove();
+    document.removeEventListener('pointermove', follow);
+    document.removeEventListener('pointerup', letGo);
+    document.removeEventListener('pointercancel', letGo);
+    document.removeEventListener('keydown', escape);
+    board.classList.remove('arranging');
+    tile.classList.remove('dragging');
+
+    if (putBack) {
+      arrangeDashboard(before);
+    } else if (arrangementOnScreen().join() !== before.join()) {
+      keepTheArrangement();
+    }
+  };
+
+  const letGo = () => finish(false);
+
+  const escape = (event) => {
+    if (event.key === 'Escape') finish(true);
+  };
+
+  start.preventDefault();
+  board.classList.add('arranging');
+  document.addEventListener('pointermove', follow);
+  document.addEventListener('pointerup', letGo);
+  document.addEventListener('pointercancel', letGo);
+  document.addEventListener('keydown', escape);
+}
+
+/**
+ * Gives every tile its handle - named after the tile, through its heading, so
+ * the name follows a heading the script rewrites - and the way back to the
+ * order the screen ships with.
+ */
+function wireDashboard() {
+  if (!$('#dashboard')) return;
+
+  shippedTiles = dashboardTiles().map((tile) => tile.dataset.tile);
+
+  for (const tile of dashboardTiles()) {
+    // The English source given with it, which the translation of every label
+    // otherwise takes from the label it finds - German, on a page already
+    // German when the handles are made.
+    const grip = el('button', {
+      type: 'button',
+      class: 'tile-grip',
+      id: `tile-grip-${tile.dataset.tile}`,
+      'aria-label': t('dashboard.move', 'Move'),
+      'data-i18n-aria': 'dashboard.move',
+      'data-i18n-aria-source': 'Move',
+    });
+
+    grip.setAttribute('aria-labelledby', `${grip.id} ${tile.getAttribute('aria-labelledby')}`);
+
+    grip.addEventListener('keydown', (event) => {
+      const where = TILE_KEYS[event.key];
+      if (!where) return;
+
+      event.preventDefault();
+
+      if (moveTile(tile, where)) {
+        grip.focus();
+        sayWhereTheTileIs(tile);
+        keepTheArrangement();
+      }
+    });
+
+    grip.addEventListener('pointerdown', (event) => {
+      if (event.button === 0) dragTile(tile, event);
+    });
+
+    // Beside the handle, for a tile its owner does not need: it keeps its place
+    // under a pale ground while the dashboard is being customized, and leaves
+    // the greeting otherwise. Named after the tile as the handle is.
+    const hide = el('button', {
+      type: 'button',
+      class: 'tile-hide',
+      id: `tile-hide-${tile.dataset.tile}`,
+      'aria-label': t('dashboard.hide', 'Put away'),
+      'data-i18n-aria': 'dashboard.hide',
+      'data-i18n-aria-source': 'Put away',
+      title: t('dashboard.hide', 'Put away'),
+      'data-i18n-title': 'dashboard.hide',
+      'data-i18n-title-source': 'Put away',
+    });
+
+    hide.setAttribute('aria-labelledby', `${hide.id} ${tile.getAttribute('aria-labelledby')}`);
+    hide.append(spriteIcon('icon-eye', 'tile-eye'));
+    hide.addEventListener('click', () => putTheTileAway(tile, true));
+
+    tile.querySelector('.welcome-recent-head').append(grip, hide);
+
+    // On a tile put away, over its pale ground: the way to bring it back. First
+    // in the tile, which is where the keyboard reaches it before the rest, and
+    // so that the link stays the last thing in the tile, at its foot.
+    const show = el('button', {
+      type: 'button',
+      class: 'tile-show',
+      id: `tile-show-${tile.dataset.tile}`,
+      'aria-label': t('dashboard.show', 'Bring back'),
+      'data-i18n-aria': 'dashboard.show',
+      'data-i18n-aria-source': 'Bring back',
+      title: t('dashboard.show', 'Bring back'),
+      'data-i18n-title': 'dashboard.show',
+      'data-i18n-title-source': 'Bring back',
+    });
+
+    show.setAttribute('aria-labelledby', `${show.id} ${tile.getAttribute('aria-labelledby')}`);
+    show.append(spriteIcon('icon-eye-off', 'tile-eye'));
+    show.addEventListener('click', () => putTheTileAway(tile, false));
+    tile.prepend(show);
+
+    // A mouse moves a tile by its face too; a finger keeps to the handle, which
+    // scrolls nothing, because its drag on a face is how the page scrolls.
+    tile.addEventListener('pointerdown', (event) => {
+      if (!dashboardEditing || event.button !== 0 || event.pointerType !== 'mouse') return;
+      if (event.target.closest('button, a, input, select, textarea')) return;
+
+      dragTile(tile, event);
+    });
+  }
+
+  $('#dashboard-edit')?.addEventListener('click', () => customizeDashboard(!dashboardEditing));
+
+  $('#dashboard-reset').addEventListener('click', () => {
+    arrangeDashboard([]);
+    $('#dashboard-said').textContent = '';
+
+    arrangedHere = [];
+    if (me.user) me.user.dashboard = [];
+
+    sendTheArrangement([]);
+  });
 }
 
 /**
@@ -15893,6 +19257,17 @@ function wireWelcome() {
 
   $('#welcome-continue').addEventListener('click', () => switchView(onwardView()));
   $('#welcome-tour').addEventListener('click', startTour);
+
+  // Each tile to the card its figure comes from.
+  for (const [button, view, card] of [
+    ['#glance-version-open', 'admin', '#update-card'],
+    ['#glance-backup-open', 'admin', '#backup-card'],
+    ['#glance-changes-open', 'admin', '#changes-card'],
+  ]) {
+    $(button).addEventListener('click', () => openTheCardOn(view, card));
+  }
+
+  wireDashboard();
 }
 
 // ------------------------------------------------------------ setup wizard
@@ -15931,6 +19306,14 @@ const SETUP_STEPS = {
       // The session survives now: the server ends the other devices and keeps
       // this one, so the wizard carries straight on to its next step instead of
       // dropping the person at a sign-in screen half way through setting up.
+      //
+      // The account read again, though, as My account's form does: this page
+      // holds back every place while it believes the password stands, and the
+      // directory step's way to the Settings screen goes through one of them.
+      // Not refreshAll, which would draw the wizard again from the first step
+      // still to do just before nextSetupStep moves on from it - skipping one.
+      await loadMe();
+
       return {};
     },
   },
@@ -16053,7 +19436,9 @@ async function loadSetup() {
     return;
   }
 
-  if (!shouldShowSetup(setup.state)) {
+  // The server decides, because dismissing settles only the optional steps and
+  // the rule is its own: anything required and undone brings the wizard back.
+  if (!setup.state.show) {
     $('#setup-wizard').hidden = true;
 
     return;
@@ -16083,16 +19468,6 @@ async function loadSetup() {
   }
 
   $('#setup-wizard').hidden = false;
-}
-
-/**
- * Mirrors the server's rule: dismissing the wizard settles the optional steps,
- * not the required ones. Anything required and undone brings it back.
- */
-function shouldShowSetup(state) {
-  const outstanding = state.steps.some((s) => s.required && !s.done);
-
-  return !state.completed || outstanding;
 }
 
 function renderSetup() {
@@ -16278,9 +19653,7 @@ function wireSetup() {
   });
 
   $('#setup-dismiss').addEventListener('click', async () => {
-    const outstanding = setup.state.steps.filter((s) => s.required && !s.done);
-
-    if (outstanding.length > 0) {
+    if (setup.state.outstandingRequired > 0) {
       setupError(t('setup.stillRequired',
         'These steps have to be settled first; the wizard will keep coming back until they are.'));
 
@@ -16302,10 +19675,12 @@ const OPERATIONAL_FIELDS = [
 /**
  * Fills the operational form.
  *
- * An overridden value goes in the field; anything still following the
- * configuration file leaves the field empty and shows that file's value as the
- * placeholder. Prefilling every field instead would turn "not set here" into a
- * deliberate-looking choice the moment anyone pressed Save.
+ * Every field holds the value in force: the one set here, or the configuration
+ * file's, as the database connection's fields do. An empty field with the file's
+ * value as a placeholder read as "not configured" on an installation configured
+ * through its file. What keeps "not set here" from becoming a choice the moment
+ * somebody presses Save is the payload, which leaves out a value that is the
+ * file's - see operationalPayload.
  */
 function fillOperationalForm(data) {
   const form = $('#form-operational');
@@ -16334,6 +19709,8 @@ function fillOperationalForm(data) {
   // replace whatever had been typed with the server's copy.
   if (beingEdited(form)) return;
 
+  form.elements.version.value = data.version ?? '';
+
   for (const field of OPERATIONAL_FIELDS) {
     const input = form.elements[field];
 
@@ -16347,14 +19724,23 @@ function fillOperationalForm(data) {
       continue;
     }
 
-    const override = data.configured?.[field];
+    const fromFile = data.defaults?.[field];
 
-    input.value = override ?? '';
-    input.placeholder = String(data.defaults?.[field] ?? '');
+    input.value = String(data.configured?.[field] ?? fromFile ?? '');
+    input.dataset.file = String(fromFile ?? '');
+
+    // And as the placeholder, for a field somebody empties: it then says what
+    // applies once the file is followed again.
+    input.placeholder = String(fromFile ?? '');
   }
 }
 
-/** Reads the form, omitting empty fields so they keep following the file. */
+/**
+ * Reads the form, leaving out what keeps following the file: an emptied field,
+ * and one holding the file's own value. Sending that value would store it as a
+ * setting, and a later change to the file would then stop reaching this
+ * installation, for a field nobody had touched.
+ */
 function operationalPayload() {
   const form = $('#form-operational');
   const body = {};
@@ -16364,18 +19750,27 @@ function operationalPayload() {
     if (!input) continue;
 
     const raw = input.value.trim();
-    if (raw !== '') body[field] = Number(raw);
+    if (raw !== '' && !theFilesOwn(raw, input.dataset.file)) body[field] = Number(raw);
   }
 
   return body;
+}
+
+/** Whether what a field holds is the configuration file's own value for it. */
+function theFilesOwn(raw, file) {
+  if (file === undefined || file === '') return false;
+
+  const asNumbers = [Number(raw), Number(file)];
+
+  return asNumbers.every(Number.isFinite) ? asNumbers[0] === asNumbers[1] : raw === file;
 }
 
 function wireOperational() {
   $('#form-operational').addEventListener('submit', (e) => {
     e.preventDefault();
     saveForm(e.target,
-      () => api('/settings/operational', {
-        method: 'PUT', body: JSON.stringify(operationalPayload()),
+      () => putOpened(e.target, '/settings/operational', {
+        ...operationalPayload(), version: e.target.elements.version.value,
       }),
       t('ops.saved', 'Limits saved'),
       loadOperational);
@@ -16710,12 +20105,16 @@ async function settleAfterRestart(previous, done, patience, givenUp = async () =
  * A failure is not a version change. The application has only just come back and
  * one refused request is not evidence of anything; saying "no" leaves the screen
  * exactly as it was, which is the outcome that loses nothing.
+ *
+ * Asked as the page's own question: the stream asks it whenever it comes back,
+ * which on a network that drops for a moment now and then is often, and counted
+ * as somebody being there it kept the session of a screen nobody was at.
  */
 async function theVersionChanged() {
   if (!loadedVersion) return false;
 
   try {
-    const branding = await api('/branding');
+    const branding = await api('/branding', { background: true });
 
     return Boolean(branding?.version) && branding.version !== loadedVersion;
   } catch {
@@ -16824,6 +20223,7 @@ function drawBackups() {
   if (!beingEdited(form)) {
     form.elements.schedule.value = state.schedule ?? '';
     form.elements.keep.value = String(state.keep);
+    form.elements.version.value = state.version ?? '';
   }
 
   form.elements.keep.max = String(state.maxKeep);
@@ -16843,6 +20243,7 @@ function drawBackups() {
         label: kept.name,
         path: `/settings/backups/${encodeURIComponent(kept.name)}`,
         message: t('backup.deleted', 'Backup deleted'),
+        things: THINGS.backups,
         after: loadBackups,
       })),
   ));
@@ -16886,12 +20287,10 @@ function wireBackups() {
 
     const form = e.target;
 
-    saveForm(form, () => api('/settings/backups/plan', {
-      method: 'PUT',
-      body: JSON.stringify({
-        schedule: form.elements.schedule.value.trim(),
-        keep: Number(form.elements.keep.value),
-      }),
+    saveForm(form, () => putOpened(form, '/settings/backups/plan', {
+      schedule: form.elements.schedule.value.trim(),
+      keep: Number(form.elements.keep.value),
+      version: form.elements.version.value,
     }), t('admin.saved', 'Settings saved'), (state) => {
       backupState = state;
       redrawable('backups', drawBackups);
@@ -17366,7 +20765,6 @@ async function theInstallerAnswers() {
   }
 }
 
-
 /**
  * Takes whoever pressed it to the card that performs the restart.
  *
@@ -17375,11 +20773,7 @@ async function theInstallerAnswers() {
  * what stops the notice and the control drifting apart.
  */
 function openTheRestartCard() {
-  switchView('admin');
-
-  const card = $('#restart-card');
-  openTheTabOf(card);
-  if (card) card.scrollIntoView({ block: 'center' });
+  bringIntoView('admin', $('#restart-card'), 'center');
 }
 
 /**
@@ -17472,15 +20866,23 @@ function passwordToggleIcon() {
  *
  * The key is kept on the element as well as applied, so switching language
  * re-labels it through applyLanguage instead of leaving the last language's
- * word on a button nobody looks at twice.
+ * word on a button nobody looks at twice - for the tooltip as well as the
+ * label, and with the English of this state beside each: applyLanguage
+ * otherwise copies its English from whatever the button says the first time it
+ * is translated, which is the other state's word once it has been pressed, and
+ * German on a page that was German when the button was made.
  */
 function labelPasswordToggle(button, revealed) {
   const key = revealed ? 'password.hide' : 'password.reveal';
+  const english = revealed ? 'Hide the password' : 'Show the password';
   const label = revealed
     ? t('password.hide', 'Hide the password')
     : t('password.reveal', 'Show the password');
 
   button.dataset.i18nAria = key;
+  button.dataset.i18nAriaSource = english;
+  button.dataset.i18nTitle = key;
+  button.dataset.i18nTitleSource = english;
   button.setAttribute('aria-label', label);
   button.title = label;
   button.setAttribute('aria-pressed', String(revealed));
@@ -17668,12 +21070,356 @@ function rowProblem(row) {
   return fillIn(sentence, refusalValues(row.problemCode, row.problemValues));
 }
 
-/** The resets of the tables' import cards, which buildSheetCard builds. */
+/**
+ * What writing a row of an import would do, in the reader's words.
+ *
+ * The server says it of every row it could write: that it would create
+ * something, change something or change nothing - and of a time entry, which
+ * has no name to be matched by, that it is recorded already, or that an
+ * earlier row of the same file says it too. Each has a colour of its own,
+ * which the row's edge and the line over the table carry as well.
+ */
+const IMPORT_STATES = {
+  new: () => t('import.state.new', 'new'),
+  changes: () => t('import.state.changes', 'changes'),
+  duplicate: () => t('import.state.duplicate', 'repeated in the file'),
+  unchanged: () => t('import.state.unchanged', 'unchanged'),
+  exists: () => t('import.state.exists', 'already recorded'),
+  refused: () => t('import.state.refused', 'cannot be imported'),
+};
+
+/** The kinds of row in the order the line over the table counts them. */
+const IMPORT_KINDS = ['new', 'changes', 'duplicate', 'unchanged', 'exists', 'refused'];
+
+/**
+ * What a row of a checked file is: the first of refused, recorded already,
+ * changing nothing, repeating an earlier row of the file, changing something
+ * and creating something that is true of it.
+ */
+function importKind(row) {
+  if (row.problem) return 'refused';
+  if (row.state === 'exists' || row.state === 'unchanged') return row.state;
+  if (row.sameAs) return 'duplicate';
+
+  return row.state || 'new';
+}
+
+/**
+ * Whether a row of a kind can be ticked.
+ *
+ * Not a refused one, which cannot be written, and not one that would write
+ * nothing new: an entry recorded already would be recorded twice, and a row
+ * that changes nothing has nothing to import. The maintainer asked on
+ * 2026-11-30 for both to be shown and not imported. A row repeating an earlier
+ * one can be ticked, because two identical entries can be two meetings - it
+ * only starts unticked.
+ */
+function importable(kind) {
+  return kind !== 'refused' && kind !== 'exists' && kind !== 'unchanged';
+}
+
+/** What a row's last cell says: why it is refused, or what writing it would do. */
+function importRowSays(row) {
+  const kind = importKind(row);
+
+  if (kind === 'refused') return rowProblem(row);
+  if (kind === 'duplicate') return fillIn(t('import.repeats', 'repeats row {0} of the file'), [row.sameAs]);
+
+  return IMPORT_STATES[kind]();
+}
+
+/** drawImportSaid fills a row's last cell: a refusal as its sentence, anything else as a mark in its colour. */
+function drawImportSaid(cell, row) {
+  const kind = importKind(row);
+
+  cell.className = kind === 'refused' ? 'minus' : 'import-said';
+  cell.replaceChildren(kind === 'refused'
+    ? importRowSays(row)
+    : el('span', { class: `import-state state-${kind}`, text: importRowSays(row) }));
+}
+
+/** importRowClass is the class of a row of the preview: its kind, and rejected where it is refused. */
+function importRowClass(kind) {
+  return kind === 'refused' ? 'rejected state-refused' : `state-${kind}`;
+}
+
+/**
+ * Which rows of a checked file are to be written, and the tick boxes saying so.
+ *
+ * A row starts ticked if writing it would do something new. One that would
+ * change nothing, or record an entry a second time, cannot be ticked at all, so
+ * that importing a file again writes nothing twice; one repeating an earlier
+ * row of the file starts unticked. A refused row cannot be ticked, but keeps
+ * the tick it was given: a time entry refused because a day is full comes back
+ * ticked once unticking another row has made room. A row that cannot be ticked
+ * shows no box at all rather than a greyed one, at the maintainer's request on
+ * 2026-12-01: a box nobody can tick offers nothing, and its row already says
+ * why. The import is sent the other side - the rows left out - and the old
+ * rule, one refused row refusing the whole file, is what a client that sends
+ * none still gets.
+ *
+ * changed is called whenever a tick changes.
+ */
+function importChoice(result, changed) {
+  // By what the row would do rather than by whether it can be ticked now: a
+  // refused entry still says it would be new, and keeps that tick for when the
+  // day has room for it.
+  const chosen = new Set((result?.rows ?? [])
+    .filter((row) => (row.state === 'new' || row.state === 'changes' || (!row.state && !row.problem)) && !row.sameAs)
+    .map((row) => row.row));
+  const drawn = new Map();
+  let all = null;
+
+  const settle = () => {
+    for (const [number, { box }] of drawn) box.checked = !box.disabled && chosen.has(number);
+
+    if (all) {
+      const open = [...drawn.values()].filter(({ box }) => !box.disabled);
+
+      all.checked = open.length > 0 && open.every(({ box }) => box.checked);
+      all.disabled = open.length === 0;
+      all.hidden = all.disabled;
+    }
+  };
+
+  const picked = () => [...drawn].filter(([number, { box }]) => !box.disabled && chosen.has(number)).length;
+
+  const numbers = (left) => [...drawn].filter(left).map(([number]) => number).join(',');
+
+  return {
+    has: (number) => chosen.has(number),
+    settle,
+    picked,
+
+    /** Draws a row of the preview: its tick box, its cells, and what it says. */
+    row(row, cells) {
+      const box = el('input', {
+        type: 'checkbox',
+        class: 'import-pick',
+        'aria-label': fillIn(t('import.pick', 'Import row {0}'), [row.row]),
+      });
+
+      const kind = importKind(row);
+
+      box.disabled = !importable(kind);
+      box.hidden = box.disabled;
+
+      box.addEventListener('change', () => {
+        if (box.checked) chosen.add(row.row);
+        else chosen.delete(row.row);
+
+        settle();
+        changed();
+      });
+
+      const said = el('td');
+
+      drawImportSaid(said, row);
+
+      // In a label, as a table's selection is: the room around the box is what
+      // a finger hits.
+      const line = el('tr', { class: importRowClass(kind) },
+        el('td', { class: 'pick' }, el('label', { class: 'pick-hit' }, box)), ...cells, said);
+
+      drawn.set(row.row, { line, box, said, kind });
+
+      return line;
+    },
+
+    /** The heading over the tick boxes, which ticks or unticks every row that can be. */
+    head() {
+      all = el('input', {
+        type: 'checkbox',
+        class: 'import-pick-all',
+        'aria-label': t('import.pickAll', 'Import every row'),
+      });
+
+      all.addEventListener('change', () => {
+        for (const [number, { box }] of drawn) {
+          if (box.disabled) continue;
+
+          if (all.checked) chosen.add(number);
+          else chosen.delete(number);
+        }
+
+        settle();
+        changed();
+      });
+
+      return el('th', { class: 'pick' }, el('label', { class: 'pick-hit' }, all));
+    },
+
+    /** Takes a later check of the same file: what each row says, and whether it can be ticked. */
+    update(later) {
+      for (const row of later?.rows ?? []) {
+        const shown = drawn.get(row.row);
+        if (!shown) continue;
+
+        shown.kind = importKind(row);
+        shown.line.className = importRowClass(shown.kind);
+        drawImportSaid(shown.said, row);
+        shown.box.disabled = !importable(shown.kind);
+        shown.box.hidden = shown.box.disabled;
+      }
+
+      settle();
+    },
+
+    /** The rows a check is asked about leaving out: the ones nobody ticked. */
+    unticked: () => numbers(([number]) => !chosen.has(number)),
+
+    /** The rows an import leaves out: the ones nobody ticked, and the refused ones. */
+    leftOut: () => numbers(([number, { box }]) => box.disabled || !chosen.has(number)),
+
+    /**
+     * What is chosen, for the line over the table - counted against the rows
+     * that can be imported, and said differently where none can be or none is
+     * ticked: "0 of 2" over a file whose rows all change nothing read as though
+     * the ticks had gone wrong. Labels rather than verbs, so that the sentence
+     * reads the same for one row and for many.
+     */
+    summary() {
+      if (drawn.size === 0) return '';
+
+      const open = [...drawn.values()].filter(({ box }) => !box.disabled).length;
+
+      if (open === 0) {
+        return t('import.nothingImportable', 'No row of this file can be imported; the table says why for each.');
+      }
+
+      if (picked() === 0) return t('import.noneChosen', 'Nothing chosen to import yet: tick what should be imported.');
+
+      if (open === drawn.size) return fillIn(t('import.chosen', 'Chosen to import: {0} of {1}'), [picked(), open]);
+
+      return fillIn(t('import.chosenOf', 'Chosen to import: {0} · can be imported: {1} of {2}'),
+        [picked(), open, drawn.size]);
+    },
+
+    /** How many rows of each kind the file has, each in its colour: the key to the rows' colours. */
+    legend() {
+      const counts = new Map();
+
+      for (const { kind } of drawn.values()) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+
+      return IMPORT_KINDS.filter((kind) => counts.has(kind)).map((kind) => el('span', {
+        class: `import-state state-${kind}`,
+        text: `${counts.get(kind)} ${IMPORT_STATES[kind]()}`,
+      }));
+    },
+  };
+}
+
+/**
+ * Opens the check of a file over the screen: what the file would do, the rows to
+ * tick, and the import itself.
+ *
+ * Asked for by the maintainer on 2026-11-30: the check stood under the card's
+ * buttons, as long as the file was, on a card that already holds the list the
+ * file is going into. An overlay like every question this application asks, in
+ * the card it belongs to - a card is no frame for anything fixed, because its
+ * glass is drawn on a layer of its own - and under the notices, so a refusal is
+ * read where it happens. The way back takes the focus, not the import: a stray
+ * Enter should not write a file.
+ */
+function openImportDialog(dialog, fileName) {
+  if (!dialog) return;
+
+  const name = dialog.querySelector('.import-file');
+  if (name) name.textContent = fileName ?? '';
+
+  if (dialog.hidden) importDialogOpeners.set(dialog, document.activeElement);
+
+  dialog.hidden = false;
+  dialog.querySelector('.import-close')?.focus();
+}
+
+/** closeImportDialog puts the check away and gives the focus back to what opened it. */
+function closeImportDialog(dialog) {
+  if (!dialog || dialog.hidden) return;
+
+  dialog.hidden = true;
+
+  const opener = importDialogOpeners.get(dialog);
+  if (opener instanceof HTMLElement && opener.isConnected && opener.offsetParent !== null) opener.focus();
+}
+
+/** What had the focus when each check was opened, to be given it back. */
+const importDialogOpeners = new WeakMap();
+
+/**
+ * wireImportDialog gives a check its ways back - its own button, Escape and a
+ * press beside it - and each gives the file up as well, through giveUp, so the
+ * card stands as it did before a file was chosen. The file used to stay chosen
+ * for a second look, until the maintainer found on 2026-12-02 a card still
+ * offering to check a file he had given up.
+ */
+function wireImportDialog(dialog, giveUp) {
+  if (!dialog) return;
+
+  dialog.dataset.escape = '';
+
+  dialog.querySelector('.import-close')?.addEventListener('click', giveUp);
+  pressBeside(dialog, giveUp);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !dialog.hidden) giveUp();
+  });
+}
+
+/**
+ * importWords is how a check names what a file holds where the file holds only
+ * identifiers. A file of roles heads a column per right with the right's
+ * identifier and names a shipped role by the identifier it is stored under,
+ * with the English the database keeps for its purpose; the legend and the
+ * Roles screen give those their titles and purposes in the reader's language,
+ * and the check does the same, with the identifier as the tooltip because that
+ * is what the file says. A description the file changes is shown as written,
+ * being what the import would write.
+ */
+function importWords(spec) {
+  const plain = { heading: (column) => ({ text: column }), cell: (cells, i) => ({ text: cells[i] || '–' }) };
+  if (spec.key !== 'roles') return plain;
+
+  // The role sheet's own columns come first - name, description, system - and
+  // a column per right after them: see spreadsheet.RoleColumns.
+  const shipped = (name) => cache.roles.find((role) => role.name === name && (role.isSystem || role.isDefault));
+
+  return {
+    heading: (column) => (PERMISSION_TITLES[column] === undefined
+      ? { text: column }
+      : { text: permissionTitle(column), title: column }),
+    cell: (cells, i) => {
+      const role = shipped(cells[0]);
+
+      if (role && i === 0) return { text: roleTitle(role.name), title: role.name };
+      if (role && i === 1 && cells[1] === role.description) return { text: roleDescription(role), title: cells[1] };
+
+      return plain.cell(cells, i);
+    },
+  };
+}
+
+/** The resets of the tables' imports, which addExportsAndImport adds to their cards. */
 const sheetCardResets = [];
 
 /** Puts every import card back to its resting state. */
 function forgetEveryImport() {
   for (const reset of sheetCardResets) reset();
+}
+
+/**
+ * Opens the file input a button names in data-file.
+ *
+ * The input stays out of sight because the browser draws it in its own language
+ * rather than the reader's, and cannot be restyled; the button is what is seen and
+ * pressed, from the pointer and the keyboard alike, and is drawn as every other
+ * button on its row. A label dressed as a button did this before and was drawn as
+ * a box among pills.
+ */
+function wireFileButtons() {
+  for (const button of document.querySelectorAll('button[data-file]')) {
+    button.addEventListener('click', () => document.getElementById(button.dataset.file)?.click());
+  }
 }
 
 /**
@@ -17699,53 +21445,91 @@ const SHEET_CARDS = [
   {
     key: 'users',
     path: '/users',
-    view: '#view-users',
-    read: 'users:read',
+    table: '#table-users',
+    title: () => t('nav.users', 'Users'),
+    done: (n) => fillIn(t('sheet.users.done', 'Users changed: {0}'), [n]),
     write: 'users:write',
     reload: () => refreshAll(),
   },
   {
     key: 'roles',
     path: '/roles',
-    view: '#view-roles',
-    read: 'roles:read',
+    table: '#table-roles',
+    title: () => t('nav.roles', 'Roles'),
+    done: (n) => fillIn(t('sheet.roles.done', 'Roles imported: {0}'), [n]),
     write: 'roles:write',
     reload: () => refreshAll(),
   },
 ];
 
 /**
- * Builds the export/import card for one table.
+ * addExportsAndImport gives a table's card its export and its import: under the
+ * table, in the card's last row, where every card keeps them. They were a card of
+ * their own below the table's, which put a table and the way it leaves in two
+ * places.
  *
  * Built here rather than written into index.html once per table. The markup is
  * identical for every table - the only differences are the words and the endpoint -
- * and a copy of it per table is a place per table to fix the next time one of these
- * buttons needs to change.
+ * and a copy of it per table in the page is a place per table to fix the next
+ * time one of these buttons needs to change.
  *
  * The preview is driven by the answer: the server sends its column headings, already
- * translated, so this renders a file of roles and a file of people with the same code
- * and needs to know nothing about either.
+ * translated, so this renders a file of accounts and a file of roles with the same
+ * code and needs to know nothing about either.
  */
-function buildSheetCard(spec) {
-  const summary = el('p', { class: 'muted' });
+function addExportsAndImport(spec) {
+  const card = $(spec.table)?.closest('.card');
+  if (!card) return;
+
+  const summary = el('p', { class: 'muted import-summary' });
+  const chosenLine = el('p', { class: 'muted import-chosen' });
+  const legend = el('div', { class: 'import-legend' });
   const headRow = el('tr');
   const body = el('tbody');
 
   const wrap = el('div', { class: 'table-wrap' },
-    el('table', {}, el('thead', {}, headRow), body));
+    el('table', { class: 'import-preview' }, el('thead', {}, headRow), body));
   wrap.hidden = true;
 
   const file = el('input', {
-    type: 'file',
+    type: 'file', class: 'file-input', tabindex: '-1', 'aria-hidden': 'true',
     accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
 
   const check = el('button', {
     type: 'button', class: 'secondary',
-    'data-i18n': 'wb.preview', text: 'Check the file',
+    'data-i18n': 'wb.preview', text: 'Check the data',
   });
 
   const write = el('button', { type: 'button', 'data-i18n': 'wb.import', text: 'Import' });
+
+  // The check, over the screen; see openImportDialog.
+  const dialog = el('div', { class: 'overlay import-overlay' },
+    el('div', {
+      class: 'overlay-card import-card', role: 'dialog', 'aria-modal': 'true',
+      'aria-label': t('import.title', 'What the file would do'),
+      'data-i18n-aria': 'import.title',
+      'data-i18n-aria-source': 'What the file would do',
+    },
+    // Each with its English, as the window's own label: it is made once the
+    // browser's dictionary has been applied, so the copy applyLanguage takes of
+    // an element's English would be the browser's language, and an account that
+    // reads in English would keep it.
+    el('h2', {
+      'data-i18n': 'import.title', 'data-i18n-source': 'What the file would do',
+      text: t('import.title', 'What the file would do'),
+    }),
+    el('p', { class: 'muted import-file' }),
+    summary,
+    legend,
+    wrap,
+    el('div', { class: 'row import-actions' }, write, el('button', {
+      type: 'button', class: 'secondary import-close',
+      'data-i18n': 'action.cancel', 'data-i18n-source': 'Cancel', text: t('action.cancel', 'Cancel'),
+    }))));
+
+  dialog.hidden = true;
+  wireImportDialog(dialog, () => reset());
 
   const cancel = el('button', {
     type: 'button', class: 'link', 'data-i18n': 'wb.clear', text: 'cancel',
@@ -17762,89 +21546,71 @@ function buildSheetCard(spec) {
 
     wrap.hidden = true;
     summary.textContent = '';
+    chosenLine.textContent = '';
+    legend.replaceChildren();
     headRow.replaceChildren();
     body.replaceChildren();
+    closeImportDialog(dialog);
   };
 
-  const send = async (dryRun) => {
+  // What is ticked in the file last checked; see importChoice.
+  let choice = null;
+
+  const send = async (dryRun, skip) => {
     const chosen = file.files?.[0];
     if (!chosen) throw new Error(t('wb.noFile', 'Choose a file first.'));
 
     const form = new FormData();
     form.append('file', chosen);
     form.append('dryRun', dryRun ? 'true' : 'false');
+    if (skip) form.append('skip', skip);
 
-    // No Content-Type of our own: only the browser knows the multipart boundary
-    // it generated.
-    const res = await reach(`${API}${spec.path}/import`
-      + `?lang=${encodeURIComponent(activeLanguage())}`, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'X-CSRF-Token': readCookie('qubitdesk_csrf') },
-      body: form,
-    });
-
-    noticePermissionChange(res.headers.get('X-Permissions-Revision'));
-
-    let payload = null;
-    try {
-      payload = await res.json();
-    } catch {
-      // Falls through to the status below.
-    }
-
-    if (!res.ok) {
-      throw refusalFrom(res, payload);
-    }
-
-    return payload?.data ?? null;
+    return api(`${spec.path}/import?lang=${encodeURIComponent(activeLanguage())}`,
+      { method: 'POST', body: form });
   };
 
   const preview = (result) => {
     const columns = result?.columns ?? [];
+    const words = importWords(spec);
 
     headRow.replaceChildren(
+      choice.head(),
       el('th', { text: t('wb.row', 'Row') }),
-      ...columns.map((column) => el('th', { text: column })),
-      el('th', { text: t('wb.problem', 'Problem') }),
+      ...columns.map((column) => el('th', words.heading(column))),
+      el('th', { text: t('wb.outcome', 'Outcome') }),
     );
 
-    const rows = (result?.rows ?? []).map((row) => el('tr',
-      { class: row.problem ? 'rejected' : '' },
+    const rows = (result?.rows ?? []).map((row) => choice.row(row, [
       el('td', { class: 'num', text: String(row.row) }),
       // Padded to the column count, because a row the file could not be read at
       // all has no cells and would otherwise leave the table ragged.
-      ...columns.map((_, i) => el('td', { text: (row.cells ?? [])[i] || '–' })),
-      el('td', { class: row.problem ? 'minus' : 'muted', text: rowProblem(row) || '✓' }),
-    ));
+      ...columns.map((_, i) => el('td', words.cell(row.cells ?? [], i))),
+    ]));
 
-    fillTable(body, rows, columns.length + 2, t('wb.empty', 'The file has no entries in it.'));
+    fillTable(body, rows, columns.length + 3, t('wb.empty', 'The file has no entries in it.'));
+    choice.settle();
     wrap.hidden = false;
+    showChoice();
+  };
 
-    const writable = result?.writable ?? 0;
-    const rejected = result?.rejected ?? 0;
-
-    summary.textContent = rejected > 0
-      ? t('wb.someRejected',
-        '{0} of {1} rows can be imported. Nothing is written while any row is refused.')
-        .replace('{0}', String(writable)).replace('{1}', String(writable + rejected))
-      : t('wb.allReady', 'All {0} rows can be imported.').replace('{0}', String(writable));
-
-    // The import button only where it would do something: offering it for a file
-    // that would be refused is offering a failure.
-    write.hidden = rejected > 0 || writable === 0;
+  // What is ticked, and the import only while something is: offering it for a
+  // file with nothing ticked is offering a refusal.
+  const showChoice = () => {
+    summary.textContent = choice.summary();
+    legend.replaceChildren(...choice.legend());
+    write.hidden = choice.picked() === 0;
   };
 
   const exportButton = el('button', {
     type: 'button', class: 'secondary',
     'data-i18n': 'wb.export', text: 'Export as .xlsx',
-    onclick: () => mutate(
-      () => downloadSheet(`${spec.path}/export`, t(`sheet.${spec.key}.file`, spec.key)),
-      t('wb.exported', 'Export saved'), null),
   });
 
-  const picker = el('label', { class: 'file-pick', 'data-perm': spec.write },
-    el('span', { 'data-i18n': 'wb.choose', text: 'Choose a file…' }), file);
+  const picker = el('button', {
+    type: 'button', class: 'secondary', 'data-perm': spec.write,
+    'data-i18n': 'wb.importFrom', text: 'Import from .xlsx…',
+    onclick: () => file.click(),
+  });
 
   file.addEventListener('change', () => {
     const chosen = Boolean(file.files?.length);
@@ -17860,39 +21626,124 @@ function buildSheetCard(spec) {
     cancel.hidden = !chosen;
     write.hidden = true;
     wrap.hidden = true;
-    summary.textContent = chosen ? t('wb.chosen', 'Check the file to see what it would do.') : '';
+    summary.textContent = '';
+    chosenLine.textContent = chosen ? t('wb.chosen', 'Check the data to see what the file would do.') : '';
+    closeImportDialog(dialog);
   });
 
   // Keyed per card, so the cards this builds keep a preview each rather than
   // overwriting each other's.
   check.addEventListener('click', () => mutate(() => send(true), null,
-    (result) => redrawable(`sheetPreview:${spec.key}`, () => preview(result))));
+    (result) => {
+      choice = importChoice(result, () => showChoice());
+      redrawable(`sheetPreview:${spec.key}`, () => preview(result));
+      openImportDialog(dialog, file.files?.[0]?.name);
+    }));
 
-  write.addEventListener('click', () => mutate(() => send(false),
-    t('wb.imported', 'The file was imported'),
+  write.addEventListener('click', () => mutate(() => send(false, choice?.leftOut()),
+    null,
     async (result) => {
+      if (result?.imported) toast(spec.done(result.imported), 'ok');
+
       reset();
       await spec.reload();
-
-      if (result?.imported) {
-        toast(t(`sheet.${spec.key}.done`, '{0} rows written.')
-          .replace('{0}', String(result.imported)), 'ok');
-      }
     }));
 
   cancel.addEventListener('click', reset);
   sheetCardResets.push(reset);
 
-  return el('div', { class: 'card', 'data-perm': spec.read },
-    el('h2', { 'data-i18n': 'wb.title', text: 'Spreadsheet' }),
+  card.append(
     el('p', {
       class: 'muted',
       'data-i18n': `sheet.${spec.key}.text`,
       text: SHEET_TEXTS[spec.key],
     }),
-    el('div', { class: 'row' }, exportButton, picker, check, write, cancel),
-    summary,
-    wrap);
+    chosenLine,
+    dialog,
+    el('div', { class: 'file-actions' }, exportButton, picker, file, check, cancel));
+
+  wireExportScope(exportButton, (scope) => mutate(() => {
+    const only = scope === 'page' ? `?ids=${recordsOnPage($(spec.table))}` : '';
+
+    return downloadSheet(`${spec.path}/export${only}`, t(`sheet.${spec.key}.file`, spec.key));
+  }, t('wb.exported', 'Export saved'), null));
+}
+
+/**
+ * The ids of the records on the page of a table somebody has on screen, as an
+ * export's ids parameter: the rows the table is showing, each carrying its
+ * record in data-record.
+ */
+function recordsOnPage(table) {
+  return [...(table?.tBodies[0]?.rows ?? [])]
+    .map((row) => row.dataset.record)
+    .filter(Boolean)
+    .join(',');
+}
+
+/**
+ * Gives an export the choice of everything or the page on screen.
+ *
+ * Asked for by the maintainer on 2026-11-30, for every card that imports and
+ * exports: a list can run to many pages, and the page somebody has narrowed and
+ * is looking at is as often what they want to hand on as the whole of it.
+ * Pressing the export opens a small menu under it; choosing closes it and
+ * exports, and so do a press anywhere else and Escape, without exporting.
+ * Choosing gives the focus back to the export: the chosen item goes with the
+ * menu, and a focused element that goes leaves the focus on the page, where the
+ * export could not hold it while the file is made. run is given 'all' or 'page'.
+ */
+function wireExportScope(button, run) {
+  // With their English, because the menus are made once the browser's dictionary
+  // has been applied: see the import window in addExportsAndImport.
+  const menu = el('div', { class: 'export-menu', role: 'menu' },
+    el('button', {
+      type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'all',
+      'data-i18n': 'export.all', 'data-i18n-source': 'Everything', text: t('export.all', 'Everything'),
+    }),
+    el('button', {
+      type: 'button', class: 'link', role: 'menuitem', 'data-scope': 'page',
+      'data-i18n': 'export.page', 'data-i18n-source': 'Current page', text: t('export.page', 'Current page'),
+    }));
+  const holder = el('span', { class: 'export-scope' });
+
+  menu.hidden = true;
+  button.replaceWith(holder);
+  holder.append(button, menu);
+  button.setAttribute('aria-haspopup', 'menu');
+  button.setAttribute('aria-expanded', 'false');
+
+  const show = (open) => {
+    menu.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  };
+
+  button.addEventListener('click', (e) => {
+    e.stopPropagation();
+    show(menu.hidden);
+  });
+
+  menu.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-scope]');
+    if (!item) return;
+
+    const focusedHere = menu.contains(document.activeElement);
+
+    show(false);
+    if (focusedHere) button.focus();
+    run(item.dataset.scope);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!menu.hidden && !holder.contains(e.target)) show(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || menu.hidden) return;
+
+    show(false);
+    button.focus();
+  });
 }
 
 /**
@@ -17908,21 +21759,18 @@ const SHEET_TEXTS = {
     + 'is the grid you want when the question is what several roles may do. An import '
     + 'matches rows by name, creates a role that is not there yet, and refuses a '
     + 'heading naming a right this application does not enforce. A system role can be '
-    + 'described differently and nothing else.',
+    + 'described differently and nothing else. A row that would change nothing is shown '
+    + 'and not imported, and one naming a role an earlier row names is refused.',
   users: 'Exports every account: name, email, role, and whether its password lives in '
     + 'the directory. An import changes the name and the role, matched on the email '
     + 'address, and does not create accounts - a new one needs a password, which does '
     + 'not belong in a spreadsheet. Time zones are not here: they belong to whoever '
-    + 'they are about, who sets theirs under My account.',
+    + 'they are about, who sets theirs under My account. A row that would change nothing '
+    + 'is shown and not imported, and one naming an account an earlier row names is refused.',
 };
 
 function wireSheetCards() {
-  for (const spec of SHEET_CARDS) {
-    const view = $(spec.view);
-    if (!view) continue;
-
-    view.append(buildSheetCard(spec));
-  }
+  for (const spec of SHEET_CARDS) addExportsAndImport(spec);
 }
 
 // ------------------------------------------------------------ notifications
@@ -17987,7 +21835,9 @@ async function loadAndroidCode() {
     if (!answer?.qr) return;
 
     qr.src = answer.qr;
-    qr.alt = t('install.qrAlt', 'QR code that downloads the Android app');
+    redrawable('androidCode', () => {
+      qr.alt = t('install.qrAlt', 'QR code that downloads the Android app');
+    });
     qr.hidden = false;
   } catch {
     // The card leads to the newest release either way.
@@ -18038,7 +21888,10 @@ function fillTelemetryForm(data) {
   // which the comment over it calls the one thing here somebody wants to copy.
   // An administrator who types in this form and then restarts from the card below
   // came back to a description of the process that had gone.
-  if (!beingEdited(form)) fillTelemetryBoxes(form, configured);
+  if (!beingEdited(form)) {
+    fillTelemetryBoxes(form, configured, data.file ?? {});
+    form.elements.version.value = data.version ?? '';
+  }
 
   const active = data.active ?? {};
 
@@ -18066,8 +21919,28 @@ function fillTelemetryForm(data) {
   if (active.tracerUrl) form.elements.tracerUrl.placeholder = active.tracerUrl;
 }
 
-/** The stored settings, which are whoever is at the keyboard's to change. */
-function fillTelemetryBoxes(form, configured) {
+/**
+ * The stored settings, which are whoever is at the keyboard's to change, with
+ * what the configuration file says wherever nothing is stored - as values, as
+ * the database connection shows its own.
+ *
+ * A select keeps its option for following the file, because "the file's, until
+ * the file changes" and "this, whatever the file says" are different settings;
+ * the option names what the file says rather than only that it is followed. A
+ * text box holds the file's value, and telemetryPayload leaves out a value that
+ * is the file's, so saving it unchanged keeps following the file.
+ */
+function fillTelemetryBoxes(form, configured, file) {
+  const fromFile = (value) => fillIn(t('tel.fromFile', '{0} - from the configuration file'), [value]);
+
+  followOption(form.elements.logLevel).textContent = file.logLevel ? fromFile(file.logLevel) : t('tel.follow', 'Follow the configuration file');
+  followOption(form.elements.metricsOff).textContent = fromFile(file.metricsServed
+    ? fillIn(t('tel.servedOn', 'Served on port {0}'), [file.metricsPort])
+    : t('tel.notServed', 'Not served'));
+  followOption(form.elements.traceExporter).textContent = fromFile(file.traceExporter
+    ? file.traceExporter.toUpperCase()
+    : t('tel.notExported', 'Exported nowhere'));
+
   form.elements.logLevel.value = configured.logLevel ?? '';
   form.elements.metricsOff.value = configured.metricsOff ? TELEMETRY_OFF : '';
 
@@ -18078,8 +21951,15 @@ function fillTelemetryBoxes(form, configured) {
     form.elements.traceExporter.value = configured.traceExporter || TELEMETRY_OFF;
   }
 
-  form.elements.tracerUrl.value = configured.tracerUrl ?? '';
-  form.elements.tracerRatio.value = configured.tracerRatio ?? '';
+  form.elements.tracerUrl.value = configured.tracerUrl ?? file.tracerUrl ?? '';
+  form.elements.tracerUrl.dataset.file = file.tracerUrl ?? '';
+  form.elements.tracerRatio.value = String(configured.tracerRatio ?? file.tracerRatio ?? '');
+  form.elements.tracerRatio.dataset.file = String(file.tracerRatio ?? '');
+}
+
+/** A select's option for following the configuration file, its empty one. */
+function followOption(select) {
+  return select.querySelector('option[value=""]');
 }
 
 /**
@@ -18126,11 +22006,13 @@ function telemetryPayload() {
   if (exporter === TELEMETRY_OFF) body.traceExporter = '';
   else if (exporter !== '') body.traceExporter = exporter;
 
+  // The file's own value is left out like an empty box, so a box filled with it
+  // by the loader keeps following the file when the form is saved unchanged.
   const url = form.elements.tracerUrl.value.trim();
-  if (url !== '') body.tracerUrl = url;
+  if (url !== '' && !theFilesOwn(url, form.elements.tracerUrl.dataset.file)) body.tracerUrl = url;
 
   const ratio = form.elements.tracerRatio.value.trim();
-  if (ratio !== '') body.tracerRatio = Number(ratio);
+  if (ratio !== '' && !theFilesOwn(ratio, form.elements.tracerRatio.dataset.file)) body.tracerRatio = Number(ratio);
 
   return body;
 }
@@ -18139,8 +22021,8 @@ function wireTelemetry() {
   $('#form-telemetry').addEventListener('submit', (e) => {
     e.preventDefault();
     saveForm(e.target,
-      () => api('/settings/telemetry', {
-        method: 'PUT', body: JSON.stringify(telemetryPayload()),
+      () => putOpened(e.target, '/settings/telemetry', {
+        ...telemetryPayload(), version: e.target.elements.version.value,
       }),
       // Named afterwards rather than here: whether this needs a restart depends
       // on whether it changed anything the running process has not got.
@@ -18530,6 +22412,7 @@ async function loadPasskeys() {
       label: `${t('field.name', 'Name')} "${passkey.name}"`,
       path: `/me/passkeys/${passkey.id}`,
       message: t('passkey.removed', 'Passkey removed'),
+      things: THINGS.passkeys,
       after: loadPasskeys,
     })),
   ));
@@ -18940,7 +22823,7 @@ function warnAboutLevelsTheProcessDoesNotWrite() {
   warning.textContent = quieter.length
     ? t('log.levelTooQuiet',
       'This installation is writing {0} and above, so {1} will stay empty. '
-      + 'The log level is set under "Logging, metrics and tracing" on the Operation tab.')
+      + 'The log level is set under "Logging, metrics and tracing" just above.')
       .replace('{0}', logView.runningLevel)
       .replace('{1}', quieter.join(', '))
     : '';
@@ -18979,7 +22862,7 @@ function appendLogLines(records) {
     // typed into it.
     message.textContent = record.message;
 
-    if (record.traceId) line.title = `trace ${record.traceId}`;
+    if (record.traceId) line.title = fillIn(t('log.trace', 'Trace ID {0}'), [record.traceId]);
 
     line.append(time, level, message);
     batch.append(line);
@@ -19042,15 +22925,17 @@ function formatLogTime(iso) {
  *
  * Read on its own rather than as part of the branding, because it has to work on
  * the sign-in screen - where there is no session and most of the API is refused.
+ * background is for a read nobody on this screen asked for, which the stream's
+ * announcement is.
  */
-async function loadMaintenance() {
+async function loadMaintenance({ background = false } = {}) {
   const banner = $('#maintenance-banner');
   if (!banner) return false;
 
   let state = { enabled: false, message: '' };
 
   try {
-    state = await api('/maintenance');
+    state = await api('/maintenance', { background });
   } catch {
     // Not fatal. An installation whose settings cannot be read has a bigger
     // problem than a missing banner, and the request that needs them will say so.
@@ -19101,6 +22986,7 @@ async function loadMaintenance() {
     // an installation that is out of it.
     form.elements.enabled.defaultChecked = Boolean(state.enabled);
     form.elements.message.defaultValue = state.message ?? '';
+    form.elements.version.value = state.version ?? '';
   }
 
   return Boolean(state.enabled);
@@ -19148,9 +23034,8 @@ function wireMaintenance() {
     }
 
     saveForm(form,
-      () => api('/settings/maintenance', {
-        method: 'PUT',
-        body: JSON.stringify({ enabled, message: form.elements.message.value }),
+      () => putOpened(form, '/settings/maintenance', {
+        enabled, message: form.elements.message.value, version: form.elements.version.value,
       }),
       enabled
         ? t('maint.onSaved', 'The installation is now out of service.')
@@ -19330,7 +23215,7 @@ const THEME_RECHECK_MS = 60_000;
  * Applies an appearance and remembers it for the next first paint.
  *
  * The remembering is a cache, not the setting. The setting lives on the account
- * - see setThemeForAccount - and the copy in this browser exists for one reason:
+ * - see wireAppearanceCard - and the copy in this browser exists for one reason:
  * theme.js runs before anything has been asked of the server, and without it the
  * page paints in the wrong colours and corrects itself a moment later. It is
  * cleared on the way out, so the next person starts from the clock.
@@ -19350,50 +23235,70 @@ function setThemePreference(preference) {
 }
 
 /**
- * Chooses an appearance: on the account where there is one, on the page where
- * there is not.
+ * Saves the card the appearance and the language are chosen on, and puts both on
+ * the screen once they are kept.
  *
- * Signed out, the sign-in screen still has to be readable by whoever is looking
- * at it, so the choice holds for the page and is not written anywhere. Signed
- * in, it goes to the account - which is the whole point of moving it off the
- * device, where a shared machine handed the next person the last one's dark
- * mode.
- *
+ * The appearance goes to the account - which is the whole point of moving it off
+ * the device, where a shared machine handed the next person the last one's dark
+ * mode - and holds for the page alone where nobody is signed in to keep it.
  * "auto" is sent as an empty value, because on the account the absence of a
  * choice is what following the clock means.
+ *
+ * The language is sent only where another one was chosen, because a new one is
+ * followed by a reload of every screen, which draws everything in it. It is put
+ * on the screen before that reload, and the answer to the save is worked out
+ * after it, so that the answer is said in the language just chosen: worked out
+ * when the card was sent, it came in the language being left.
  */
-function setThemeForAccount(preference) {
-  setThemePreference(preference);
+function wireAppearanceCard() {
+  const form = $('#appearance-card');
+  if (!form) return;
 
-  if (!me.user) return;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
 
-  // Quietly: this is a preference, and a notice saying it was saved is a notice
-  // about something the person can already see happened.
-  api('/me/theme', {
-    method: 'PUT',
-    body: JSON.stringify({ theme: preference === 'auto' ? '' : preference }),
-  }).then(() => {
-    me.user.theme = preference === 'auto' ? '' : preference;
-  }).catch(() => {
-    // It holds for this page either way, which is what somebody just asked for.
+    const theme = form.elements.theme.value;
+    const stored = theme === 'auto' ? '' : theme;
+    const language = form.elements.language.value;
+    const another = Boolean(language) && language !== activeLanguage();
+
+    saveForm(form, async () => {
+      if (me.user) {
+        await api('/me/theme', { method: 'PUT', body: JSON.stringify({ theme: stored }) });
+        me.user.theme = stored;
+      }
+
+      if (another) {
+        await api('/me/language', { method: 'PUT', body: JSON.stringify({ language }) });
+        if (me.user) me.user.language = language;
+      }
+    }, null, async () => {
+      setThemePreference(theme);
+
+      // Before the reload, which would otherwise hold the answer back for as long
+      // as a dozen loads take: the language needs only its dictionary.
+      if (another) await applyLanguage(language);
+      toast(t('appearance.saved', 'Appearance and language saved'), 'ok');
+
+      if (another) await refreshAll();
+    });
   });
 }
 
-/** Puts the signed-in account's appearance on the screen. */
+/** Puts the signed-in account's appearance on the screen, and in its picker unless a choice there waits to be saved. */
 function applyAccountTheme() {
   setThemePreference(me.user?.theme || 'auto');
 
   const picker = $('#theme-picker');
-  if (picker) picker.value = me.user?.theme || 'auto';
+  if (picker && !beingEdited(picker.form)) picker.value = me.user?.theme || 'auto';
 }
 
-/** Wires the appearance picker and keeps "automatic" honest as the day passes. */
+/** Puts the appearance this device keeps in its picker, and keeps "automatic" honest as the day passes. */
 function wireTheme() {
   const picker = $('#theme-picker');
   const theme = window.qubitDeskTheme;
 
   picker.value = theme.stored();
-  picker.addEventListener('change', (e) => setThemeForAccount(e.target.value));
 
   setInterval(() => {
     if (document.documentElement.dataset.themePreference !== 'auto') return;
@@ -19429,8 +23334,10 @@ function wireNavigationMenu() {
     showNavigationMenu(!navigationMenuIsOpen());
   });
 
-  // Choosing one is the point of opening it.
-  tabs.addEventListener('click', () => showNavigationMenu(false));
+  // Choosing a point is the point of opening it.
+  tabs.addEventListener('click', (e) => {
+    if (e.target.closest('.tab')) showNavigationMenu(false);
+  });
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || !navigationMenuIsOpen()) return;
@@ -19442,8 +23349,11 @@ function wireNavigationMenu() {
     toggle.focus();
   });
 
+  // The shade around the menu is the bar's own ::after, so a press on it reaches
+  // here as a press on the bar: what keeps the menu open is a press in it or on
+  // More, not one anywhere in the bar.
   document.addEventListener('click', (e) => {
-    if (!navigationMenuIsOpen() || bar.contains(e.target)) return;
+    if (!navigationMenuIsOpen() || tabs.contains(e.target) || toggle.contains(e.target)) return;
 
     // Not while the walk through is running. It seals the page and opens this
     // fold itself, to point at something inside it - so the only press that can
@@ -19467,13 +23377,22 @@ function wireNavigationMenu() {
  * Out here rather than a closure inside the wiring because the walk through
  * opens the same fold before pointing into it. Two places setting the class
  * would be two places to remember that the control's aria-expanded says the
- * same thing - and a burger that claims to be closed over an open menu is the
+ * same thing - and a More that claims to be closed over an open menu is the
  * half a screen reader is given.
  */
 function showNavigationMenu(open) {
   const bar = $('.topbar');
   const toggle = $('#nav-toggle');
   if (!bar || !toggle) return;
+
+  // One of the two at a time: the account's controls open under the name, over
+  // the top of the drawer, and a drawer left open beneath them is a second menu
+  // somebody has to close. And the account where this width keeps it before the
+  // sheet shows: see wireAccountPlacing.
+  if (open) {
+    showAccountMenu(false);
+    placeTheAccount();
+  }
 
   bar.classList.toggle('nav-open', open);
   toggle.setAttribute('aria-expanded', String(open));
@@ -19484,10 +23403,285 @@ function navigationMenuIsOpen() {
   return $('.topbar')?.classList.contains('nav-open') === true;
 }
 
+/**
+ * wireDock makes a telephone's dock go where it says. More is the navigation's
+ * own toggle, wired with the fold; the places in the dock go through switchView,
+ * which asks of each the permission its tab carries.
+ */
+function wireDock() {
+  const dock = $('#dock');
+  if (!dock) return;
+
+  dock.addEventListener('click', (e) => {
+    const item = e.target.closest('.dock-item[data-view]');
+    if (item) switchView(item.dataset.view);
+  });
+}
+
+/** DOCK_REST_MS is how long the page has to be still, with no finger on it, before the dock comes back. */
+const DOCK_REST_MS = 450;
+
+/** DOCK_GESTURE_MS is how soon after a finger moving, a wheel or a key a scroll counts as theirs. */
+const DOCK_GESTURE_MS = 600;
+
+/** DOCK_PRESS_MS is how long a finger has to rest on the page before the dock gives way to it. */
+const DOCK_PRESS_MS = 500;
+
+/** The keys that scroll a page, which are a scroll somebody started as a finger is. */
+const SCROLLING_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' ']);
+
+/**
+ * wireDockFading fades the dock out while somebody scrolls the page and back in
+ * once the page has come to rest - asked for by the maintainer on 2026-12-03, for
+ * a telephone and the app, so that what is being scrolled to is not read through
+ * the dock.
+ *
+ * A scroll somebody started, and the glide that carries on after the finger has
+ * left the glass: never one the page makes itself, bringing a card into view or
+ * a new screen to its top - which every press on the dock does, so the dock went
+ * out and came back under the very finger that had pressed it. Only where the
+ * dock is drawn, which is a telephone's width; not while More's sheet is open,
+ * whose own list is what moves then; and not for somebody whose system asks for
+ * less motion, for whom a dock coming and going with every scroll is exactly the
+ * motion they asked to be spared - for them it stays.
+ *
+ * And away while a finger rests on the glass - asked for by the maintainer on
+ * 2026-12-07: a finger pressed on the page for DOCK_PRESS_MS makes the dock give
+ * way as a scroll does, and somebody who stops scrolling with the finger down is
+ * reading what they scrolled to, over which the dock came back. It waits for the
+ * finger to be lifted. Not for a finger pressing one of the dock's own places,
+ * which is somebody about to go there.
+ */
+function wireDockFading() {
+  const dock = $('#dock');
+  if (!dock) return;
+
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let gesture = -Infinity;
+  let held = false;
+  let press = null;
+  let rest = null;
+
+  const mayFade = () => !calm.matches && !navigationMenuIsOpen() && dock.checkVisibility();
+  const started = () => { gesture = performance.now(); };
+
+  const backAtRest = () => {
+    clearTimeout(rest);
+    rest = setTimeout(() => { if (!held) dock.classList.remove('faded'); }, DOCK_REST_MS);
+  };
+
+  // Captured, so that nothing on the page can keep a lifted finger from being
+  // heard and leave the dock away until the next touch.
+  window.addEventListener('touchstart', (e) => {
+    held = true;
+    clearTimeout(press);
+
+    if (dock.contains(e.target)) return;
+
+    press = setTimeout(() => { if (mayFade()) dock.classList.add('faded'); }, DOCK_PRESS_MS);
+  }, { passive: true, capture: true });
+
+  for (const event of ['touchend', 'touchcancel']) {
+    window.addEventListener(event, (e) => {
+      held = e.touches.length > 0;
+      if (held) return;
+
+      clearTimeout(press);
+      if (dock.classList.contains('faded')) backAtRest();
+    }, { passive: true, capture: true });
+  }
+
+  // A finger that moves, not one that lands: a tap lands and leaves, and counted
+  // as it landed, a tap on the dock faded it under the press after all.
+  for (const event of ['touchmove', 'wheel']) {
+    window.addEventListener(event, started, { passive: true });
+  }
+
+  // Not a key typed into a field, which moves the caret rather than the page.
+  window.addEventListener('keydown', (e) => {
+    if (SCROLLING_KEYS.has(e.key) && !e.target.closest?.('input, textarea, select, [contenteditable]')) started();
+  });
+
+  window.addEventListener('scroll', () => {
+    if (!mayFade()) return;
+
+    // Faded already means this is the same scroll gliding on.
+    if (!dock.classList.contains('faded') && performance.now() - gesture > DOCK_GESTURE_MS) return;
+
+    dock.classList.add('faded');
+    backAtRest();
+  }, { passive: true });
+}
+
+/**
+ * The account's name opens its own places - My account, and Settings where the
+ * role may open them - and the way out.
+ *
+ * They stand under the name on a wide screen, closed by the same things that
+ * close the drawer: a press anywhere else and Escape. The appearance and the
+ * language stood there too until 2026-12-04, when the maintainer moved them to
+ * My account's profile.
+ *
+ * On a telephone they shared the burger's drawer, under the places to go, and
+ * the name opened that drawer too. The maintainer asked for them apart on
+ * 2026-11-30, after the drawer had cut them off: an account with ten places to
+ * go filled it, and the controls broke into a second column past its edge.
+ */
+function wireAccountMenu() {
+  const account = $('#account');
+  const who = $('#who');
+  if (!account || !who) return;
+
+  who.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showAccountMenu(!accountMenuIsOpen());
+  });
+
+  // Not while the walk through points into it, as the drawer is not: the only
+  // press that reaches here then is on the tour's own bubble.
+  document.addEventListener('click', (e) => {
+    if (accountMenuIsOpen() && !account.contains(e.target) && !tour.active) showAccountMenu(false);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !accountMenuIsOpen()) return;
+
+    showAccountMenu(false);
+    who.focus();
+  });
+}
+
+/** showAccountMenu opens or closes what is behind the account's name, and says which. */
+function showAccountMenu(open) {
+  if (open) {
+    showNavigationMenu(false);
+    placeTheAccount();
+  }
+
+  $('#account')?.classList.toggle('open', open);
+  $('#who')?.setAttribute('aria-expanded', String(open));
+}
+
+/** accountMenuIsOpen answers whether what is behind the account's name is open. */
+function accountMenuIsOpen() {
+  return $('#account')?.classList.contains('open') === true;
+}
+
+/** TELEPHONE is the width the dock stands at the foot of the screen, and the account in it. */
+const TELEPHONE = window.matchMedia('(max-width: 900px)');
+
+/**
+ * placeTheAccount puts the account's controls where the width keeps the account:
+ * under its round mark on a wide screen, and in More's sheet on a telephone -
+ * its name at the head of the sheet above the places, its own places and the
+ * way out at the foot - so that More, carrying
+ * the account's round, opens one sheet with everything the dock does not show.
+ * Variant A of three drawn on the running page, the maintainer's choice on
+ * 2026-12-03: the round at the top right was out of a thumb's reach, and a place
+ * of its own in the dock would have taken one from the places.
+ *
+ * Moved rather than drawn twice, so each control keeps its listeners and its one
+ * id wherever it stands, and nothing that finds one by name needs to know where.
+ * The sheet scrolls rather than breaking into a second column, which is what cut
+ * the controls off the last time they shared it, on 2026-11-30.
+ */
+function placeTheAccount() {
+  const tabs = $('#tabs');
+  const controls = $('#topbar-controls');
+  const head = $('#account-head');
+  const foot = $('#sheet-account');
+  if (!tabs || !controls || !head || !foot) return;
+
+  const parts = ['#account-places', '#logout'].map((part) => $(part)).filter(Boolean);
+
+  if (TELEPHONE.matches) {
+    tabs.prepend(head);
+    foot.append(...parts);
+  } else {
+    controls.prepend(head);
+    controls.append(...parts);
+  }
+}
+
+/**
+ * wireAccountPlacing places the account now and again whenever the width crosses
+ * the telephone's - and the menus place it themselves as they open, because the
+ * page is told of a new width a moment after the window has it, and a sheet
+ * opened in that moment would have held the places without the account.
+ */
+function wireAccountPlacing() {
+  placeTheAccount();
+
+  TELEPHONE.addEventListener('change', () => {
+    // The account's menu has no round to hang from on a telephone.
+    if (TELEPHONE.matches) showAccountMenu(false);
+
+    placeTheAccount();
+  });
+}
+
+/**
+ * Puts the places to go on the bar's own line where they fit there, and on a
+ * line of their own under the title where they do not.
+ *
+ * Measured rather than given a width: how much room nine points take depends on
+ * the language, the face the words are set in, which points an account has and
+ * how long the installation's title is, none of which a breakpoint knows. So
+ * the bar is laid out on one line and asked whether the points ran over, and
+ * stacked when they did. Asked again whenever any of those can have changed -
+ * the window's width, a point shown or hidden, a word translated, a title or a
+ * name - and always measured on one line, so the answer cannot feed itself.
+ * Below the breakpoint the points are in the drawer and the question is moot.
+ */
+function fitTheBar() {
+  const row = $('.topbar-row');
+  const tabs = $('#tabs');
+  if (!row || !tabs) return;
+
+  row.classList.remove('stacked');
+
+  if (window.innerWidth <= 900) return;
+
+  if (tabs.scrollWidth > tabs.clientWidth + 1) row.classList.add('stacked');
+}
+
+/** Asks fitTheBar again whenever what decides it may have changed, once a frame. */
+function wireBarFitting() {
+  let asked = false;
+
+  const ask = () => {
+    if (asked) return;
+
+    asked = true;
+    requestAnimationFrame(() => {
+      asked = false;
+      fitTheBar();
+    });
+  };
+
+  window.addEventListener('resize', ask);
+
+  if (typeof MutationObserver === 'function') {
+    const watch = new MutationObserver(ask);
+
+    for (const part of ['#tabs', '#who', '#app-title', '#brand-logo']) {
+      const element = $(part);
+
+      if (element) {
+        watch.observe(element, {
+          attributes: true, attributeFilter: ['hidden', 'src'], characterData: true, childList: true, subtree: true,
+        });
+      }
+    }
+  }
+
+  fitTheBar();
+}
+
 // ------------------------------------------------------------- screen tabs
 
 /**
- * Sorts the two long screens, My account and Settings, into their tabs.
+ * Sorts every screen with a row of tabs into its tabs.
  *
  * Each had grown into one long column of cards - Settings to well over six
  * thousand pixels - which is a page somebody scrolls through rather than reads.
@@ -19529,9 +23723,10 @@ function arrangeScreenTabs() {
  * Shows one tab of a screen, and hides the panels of the others.
  *
  * Kept for the session, per screen, so a reload comes back to the same tab
- * rather than to the first one, which is seldom where somebody was working.
+ * rather than to the first one, which is seldom where somebody was working -
+ * unless remember is false, for a tab only standing in for an empty one.
  */
-function showScreenTab(view, key, { focus = false } = {}) {
+function showScreenTab(view, key, { focus = false, remember = true } = {}) {
   if (!key) return;
 
   for (const tab of $$('[role="tab"]', view)) {
@@ -19547,6 +23742,8 @@ function showScreenTab(view, key, { focus = false } = {}) {
     const shown = panel.dataset.cardPanel === key;
     if (panel.hidden === shown) panel.hidden = !shown;
   }
+
+  if (!remember) return;
 
   try {
     sessionStorage.setItem(`qubitdesk.tab.${view.id}`, key);
@@ -19596,6 +23793,13 @@ function rememberedScreenTab(view) {
  *
  * The chosen one moves to the first left when it empties, and the strip goes
  * when one tab is all there is: a choice of one says nothing the cards do not.
+ *
+ * The tab moved to only stands in, so it is not remembered as anybody's choice,
+ * and the one it stood in for comes back as soon as it holds something again.
+ * Before anybody signs in, the rights hide every card on the overview's first
+ * tab, as they do from a role that reads the statistics without the tickets:
+ * remembering the stand-in would open the overview on its statistics for the
+ * rest of the session, for a role that has the first tab as well.
  */
 function offerTheTabsThatHoldSomething(view) {
   const tabs = $$('[role="tab"]', view);
@@ -19615,7 +23819,16 @@ function offerTheTabsThatHoldSomething(view) {
   if (strip && strip.hidden === several) strip.hidden = !several;
 
   const chosen = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true');
-  if (first && (!chosen || chosen.hidden)) chooseScreenTab(view, first.dataset.cardTab);
+  const wantedKey = rememberedScreenTab(view) ?? tabs[0]?.dataset.cardTab;
+  const wanted = tabs.find((tab) => tab.dataset.cardTab === wantedKey);
+
+  if (wanted && !wanted.hidden) {
+    if (chosen !== wanted) chooseScreenTab(view, wantedKey, { remember: false });
+
+    return;
+  }
+
+  if (first && (!chosen || chosen.hidden)) chooseScreenTab(view, first.dataset.cardTab, { remember: false });
 }
 
 /** Moves along a strip with the arrow keys, Home and End, as any tab strip does. */
@@ -19648,6 +23861,569 @@ function onAHiddenTab(node) {
   return Boolean(node?.closest('[role="tabpanel"]')?.hidden);
 }
 
+/**
+ * The keyboard's shortcuts, asked for by the maintainer on 2026-12-07 with a
+ * legend on My account's Privacy & help. One table for the keys and the legend,
+ * so the legend cannot name a key that does nothing, nor a key act without the
+ * legend naming it.
+ *
+ * A key of its own acts only where nothing else wants it: not in a field
+ * somebody is typing into, not through a window, a menu or the tour, and not on
+ * the sign-in screen. Each action answers whether it did something, and a key
+ * that did nothing keeps what the browser does with it - Firefox's quick find on
+ * /, an arrow scrolling the page.
+ *
+ * Those keys can be switched off on the legend's card, as WCAG 2.1.4 asks of a
+ * shortcut that is a single character: speech input and a screen reader's own
+ * keys press letters nobody meant as a shortcut. Ctrl+S and Escape are no single
+ * character, and stay.
+ *
+ * `press` is what KeyboardEvent.key says, a letter in lower case; `keys` is what
+ * the legend draws; `marks` names the controls that carry a key as
+ * aria-keyshortcuts, so that a screen reader says it beside them; `caps` names
+ * what the key would act on now, each with the key its cap shows - see the key
+ * caps below.
+ */
+const SHORTCUTS = [
+  {
+    press: ['?'], keys: ['?'],
+    what: () => t('keys.legend', 'This legend'),
+    act: showTheShortcuts,
+  },
+  {
+    press: ['0'], keys: ['0'], marks: [['#app-title', '0']],
+    caps: () => [[$('#app-title'), '0']],
+    what: () => t('welcome.goTo', 'Welcome page'),
+    act: () => {
+      switchView('welcome');
+      return true;
+    },
+  },
+  {
+    press: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], places: true,
+    caps: () => offeredPlaces().slice(0, 9).map((tab, i) => [tab, String(i + 1)]),
+    act: (key) => goToPlace(Number(key)),
+  },
+  {
+    press: ['n'], keys: ['N'],
+    caps: () => [[$('#ticket-form-title'), 'N']],
+    what: () => t('ticket.create', 'Open a ticket'),
+    act: beginATicket,
+  },
+  {
+    press: ['/'], keys: ['/'], marks: [['input[type="search"]', '/']],
+    caps: () => [[searchForTheSlash(), '/']],
+    what: () => t('keys.search', 'Search on this screen'),
+    act: searchThisScreen,
+  },
+  {
+    chord: true, keys: () => [controlKey(), 'S'],
+    // Blue, as the one key that works with Ctrl held.
+    caps: () => [[defaultSubmit(formInHand(document.activeElement)),
+      APPLE_KEYBOARD ? '⌘S' : `${controlKey()}+S`, true]],
+    what: () => t('keys.save', 'Save the form you are in'),
+  },
+  {
+    chord: true, keys: ['Esc'],
+    caps: () => [[closedByEscape(), 'Esc']],
+    what: () => t('keys.close', 'Close a window, a menu or the tour'),
+  },
+  {
+    chord: true, keys: () => [controlKey()],
+    what: () => t('keys.held', 'Held a moment: shows the keys on the controls'),
+  },
+];
+
+/** What the legend and the caps call the key that saves: Ctrl, or ⌘ on an Apple keyboard. */
+function controlKey() {
+  return APPLE_KEYBOARD ? '⌘' : t('keys.control', 'Ctrl');
+}
+
+/** Whether the keyboard is an Apple one, whose Command key saves where Ctrl does on any other. */
+const APPLE_KEYBOARD = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform ?? '');
+
+/**
+ * Listens for the shortcuts. Ctrl+S is asked first and wherever the focus is,
+ * because it is for the field somebody is typing into - but not with Shift,
+ * which is Firefox's screenshot. A key of its own acts only where
+ * shortcutsMayAct allows it, and never with Ctrl, Alt or Command held, which
+ * are the browser's: Ctrl+2 is its second tab. A key held down acts once -
+ * none of them is one whose repeating is the point - and Ctrl+S least of all,
+ * which held over a form would save it once for every repeat. Its repeats are
+ * taken all the same, or the browser saves the page on the second.
+ */
+function wireShortcuts() {
+  document.addEventListener('keydown', (e) => {
+    // Answered already - by a row of tabs walking on with an arrow, say.
+    if (e.defaultPrevented) return;
+
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (!e.repeat) saveTheFormInHand(e.target);
+      return;
+    }
+
+    if (e.ctrlKey || e.metaKey || e.altKey || !singleKeysOn() || !shortcutsMayAct(e.target)) return;
+
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const shortcut = SHORTCUTS.find((entry) => entry.press?.includes(key));
+
+    if (!shortcut || e.repeat) return;
+    if (shortcut.act(key, e.target)) e.preventDefault();
+  });
+}
+
+/**
+ * Whether a key of its own may act: after a sign-in, with nothing open over the
+ * screen, and not in a field, where the key is what somebody is typing. The tour
+ * shows the screens itself, and a key moving the screen under it would leave
+ * its ring round nothing.
+ */
+function shortcutsMayAct(target) {
+  if (!$('#login-screen').hidden) return false;
+  if (topmostOverlay() || tour.active || navigationMenuIsOpen() || accountMenuIsOpen() || rowMenuOpen) return false;
+
+  return !target?.closest?.('input, textarea, select') && !target?.isContentEditable;
+}
+
+/**
+ * Submits the form somebody is in, as its Save button does - validation,
+ * refusals and all - and as Enter in one of its fields already does. A second
+ * press while the first is on its way is the api's to refuse, as a second press
+ * of the button is. Where there is no such form it says so, and saves nothing.
+ *
+ * Ctrl+S is never the browser's here, whose answer is to save the page: a page
+ * a script draws is saved as an empty frame, with nothing of what was typed in
+ * it. The maintainer met that in Firefox on 2026-12-07, in the window that adds
+ * an account, and it was no Firefox matter: a press on the window's heading had
+ * taken the focus out of the fields, and with the focus outside a form the key
+ * was left to whichever browser it was.
+ */
+function saveTheFormInHand(target) {
+  const form = formInHand(target);
+
+  if (form) {
+    form.requestSubmit();
+  } else {
+    toast(fillIn(t('keys.nothingToSave', 'Nothing to save here: {0}+S saves the form you are in.'), [controlKey()]), 'info');
+  }
+}
+
+/**
+ * The form Ctrl+S saves, from the first of three places that has one: the form
+ * the focus is in; with a window open, the form in that window, wherever in it
+ * the focus is - and never one under it, which the window is there to keep out
+ * of reach; with the focus on nothing, as a press beside the fields leaves it,
+ * the one form on the screen somebody has begun to fill in. Only a form with a
+ * submit button counts, so a filter is not sent off by a key, and two forms
+ * that could each be meant are neither.
+ */
+function formInHand(target) {
+  const over = topmostOverlay();
+  const focused = target?.closest?.('form');
+
+  if (focused && (!over || over.contains(focused))) return defaultSubmit(focused) ? focused : null;
+
+  const onNothing = !target || target === document.body || target === document.documentElement;
+  const candidates = over ? $$('form', over) : (onNothing ? $$('form').filter(beingEdited) : []);
+  const shown = candidates.filter((form) => defaultSubmit(form) && form.checkVisibility());
+
+  return shown.length === 1 ? shown[0] : null;
+}
+
+/** A form's default button, its first submit button - the one Enter in a field presses - or null. */
+function defaultSubmit(form) {
+  return form ? [...form.elements].find((control) => control.type === 'submit') ?? null : null;
+}
+
+/** The places the navigation offers this reader, in its order, which a digit counts in. */
+function offeredPlaces() {
+  return $$('#tabs .tab[data-view]').filter((tab) => !tab.hidden);
+}
+
+function goToPlace(position) {
+  const tab = offeredPlaces()[position - 1];
+  if (!tab) return false;
+
+  switchView(tab.dataset.view);
+
+  return true;
+}
+
+/** Takes whoever pressed ? to the legend. */
+function showTheShortcuts() {
+  const card = $('#shortcuts-card');
+  if (!card || card.hidden) return false;
+
+  switchView('settings');
+  openTheTabOf(card);
+  card.scrollIntoView({ block: 'center' });
+
+  return true;
+}
+
+/**
+ * beginATicket puts the focus in the title of the form a ticket is opened with.
+ *
+ * Where the form is correcting the ticket that is open, it is that ticket's:
+ * the key closes the ticket first, as its close button does, unless something
+ * has been typed into the correction - which is somebody in the middle of
+ * something, and the key leaves it to them rather than throwing it away.
+ */
+function beginATicket() {
+  const form = $('#form-ticket');
+  if (!form || !can('tickets:create')) return false;
+
+  if (form.elements.id.value) {
+    if (beingEdited(form)) return false;
+    closeTicket();
+  }
+
+  switchView('tickets');
+  openTheTabOf(form);
+
+  const field = form.elements.title;
+  if (!field?.checkVisibility()) return false;
+
+  field.focus({ preventScroll: true });
+  field.scrollIntoView({ block: 'center' });
+
+  return true;
+}
+
+/**
+ * Puts the focus in the search of the screen on show, opening its tab where it
+ * stands on another. One on show comes first - a table's own search among them -
+ * and a search held back by a right is never one.
+ */
+function searchThisScreen() {
+  const field = searchForTheSlash();
+  if (!field) return false;
+
+  openTheTabOf(field);
+  field.focus({ preventScroll: true });
+  field.select();
+  field.scrollIntoView({ block: 'center' });
+
+  return true;
+}
+
+/** The search searchThisScreen puts the focus in, or null. */
+function searchForTheSlash() {
+  const view = $('.view:not([hidden])');
+  if (!view) return null;
+
+  const fields = $$('input[type="search"]', view).filter((field) => !field.disabled);
+
+  return fields.find((node) => node.checkVisibility())
+    ?? fields.find((node) => onAHiddenTab(node) && !node.closest('[hidden]:not([role="tabpanel"])'))
+    ?? null;
+}
+
+/** Per account, so two people sharing a browser keep their own. */
+function shortcutsKey() {
+  return `qubitdesk_shortcuts_${me.user?.id ?? 0}`;
+}
+
+/** Whether the keys of their own act, which they do until the account switches them off here. */
+function singleKeysOn() {
+  try {
+    return localStorage.getItem(shortcutsKey()) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Draws the legend from SHORTCUTS, with the places this reader has under their
+ * digits, and marks each control with its key while the keys of their own act -
+ * a key switched off is no shortcut to announce.
+ */
+function drawShortcuts() {
+  const on = singleKeysOn();
+  const places = offeredPlaces().slice(0, 9);
+
+  for (const node of $$('[aria-keyshortcuts]')) node.removeAttribute('aria-keyshortcuts');
+
+  if (on) {
+    markShortcutKeys(document);
+    places.forEach((tab, i) => tab.setAttribute('aria-keyshortcuts', String(i + 1)));
+  }
+
+  const rows = SHORTCUTS.flatMap((shortcut) => (shortcut.places
+    ? places.map((tab, i) => ({ keys: [String(i + 1)], what: tab.textContent.trim() }))
+    : [{
+      keys: typeof shortcut.keys === 'function' ? shortcut.keys() : shortcut.keys,
+      joint: shortcut.chord ? ' + ' : ' ',
+      what: shortcut.what(),
+    }]));
+
+  $('#shortcut-legend')?.replaceChildren(...rows.map(({ keys, joint, what }) => el('div', {},
+    el('dt', {}, ...keys.flatMap((key, i) => [i ? joint : null, el('kbd', { text: key })])),
+    el('dd', { text: what }))));
+
+  const form = $('#shortcuts-card');
+
+  if (form && !beingEdited(form)) {
+    form.elements.singleKeys.checked = on;
+    form.elements.keyCapsAlways.checked = keyCapsAlways();
+  }
+
+  applyKeyCaps();
+}
+
+/**
+ * Marks every control under root that a key of its own acts on, while those keys
+ * act. The legend marks the whole document; a control made after it - a table's
+ * search, grown at its eleventh row - is marked where it is made.
+ */
+function markShortcutKeys(root) {
+  if (!singleKeysOn()) return;
+
+  for (const [selector, key] of SHORTCUTS.flatMap((shortcut) => shortcut.marks ?? [])) {
+    for (const node of $$(selector, root)) node.setAttribute('aria-keyshortcuts', key);
+  }
+}
+
+/** Keeps the legend card's switches when the card is saved, as every setting is kept. */
+function wireShortcutsCard() {
+  const form = $('#shortcuts-card');
+  if (!form) return;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+
+    const on = form.elements.singleKeys.checked;
+    const always = form.elements.keyCapsAlways.checked;
+
+    saveForm(form, async () => {
+      if (on) localStorage.removeItem(shortcutsKey());
+      else localStorage.setItem(shortcutsKey(), 'off');
+
+      if (always) localStorage.setItem(keyCapsKey(), 'always');
+      else localStorage.removeItem(keyCapsKey());
+    }, t('keys.saved', 'Keyboard shortcuts saved'), drawShortcuts);
+  });
+}
+
+// ---------------------------------------------------------------- key caps
+
+/**
+ * The keys on the controls - asked for by the maintainer on 2026-12-07 with the
+ * legend, and chosen from pictures of them over the real screens: each key in a
+ * cap at the corner of what it acts on, over everything, while Ctrl is held, and
+ * always for whoever switches that on at the legend.
+ *
+ * Held is Ctrl alone for 0.3 seconds, because a cap that came up on the way to
+ * Ctrl+C would flash at every copy - ⌘ on an Apple keyboard, which saves there.
+ * Let go, the caps stay until the next key or press, because the keys they show
+ * are pressed without it: Ctrl and a digit is the browser's tab, which no
+ * browser leaves to a page.
+ *
+ * A cap stands on what its key would act on now, as the row of SHORTCUTS that
+ * knows says - the search a slash goes to, the form Ctrl+S saves, the window
+ * Escape closes - and only where that can be seen and pressed: nothing under a
+ * window, scrolled away or behind a tab. Where the keys of a single character
+ * are switched off, or would not act, Ctrl+S and Escape are all there is.
+ * "Always" shows none on a screen worked with a finger, which has no keys.
+ *
+ * Drawn for the eye alone: assistive technology hears each key beside its
+ * control from aria-keyshortcuts.
+ */
+const keyCaps = { always: false, shown: false, timer: 0, frame: 0, watching: null };
+
+/**
+ * FINGER_ONLY is a screen worked with a finger, where "always" shows no keys.
+ * Only applyKeyCaps reads it, because it acts on what it reads: in Chromium a
+ * read of an object's matches between a change and its event takes the event
+ * away (measured), so anything else that wants to know asks matchMedia for an
+ * object of its own.
+ */
+const FINGER_ONLY = matchMedia('(hover: none) and (pointer: coarse)');
+
+/** Per account, as the keys of a single character are. */
+function keyCapsKey() {
+  return `qubitdesk_key_caps_${me.user?.id ?? 0}`;
+}
+
+/** Whether the account asked at the legend for the keys to stand on the controls always. */
+function keyCapsAlways() {
+  try {
+    return localStorage.getItem(keyCapsKey()) === 'always';
+  } catch {
+    return false;
+  }
+}
+
+/** Puts the keys on the controls for good, or takes them away until Ctrl is held. */
+function applyKeyCaps() {
+  keyCaps.always = keyCapsAlways() && !FINGER_ONLY.matches;
+
+  if (keyCaps.always) showKeyCaps();
+  else hideKeyCaps();
+}
+
+function showKeyCaps() {
+  keyCaps.shown = true;
+
+  // Whatever changes on the screen may move what a cap stands on, or put a new
+  // one up; the caps' own drawing is no such change.
+  keyCaps.watching ??= new MutationObserver((records) => {
+    if (!records.every((record) => $('#key-caps')?.contains(record.target))) placeKeyCapsSoon();
+  });
+  keyCaps.watching.observe(document.body, {
+    subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'disabled'],
+  });
+
+  drawKeyCaps();
+}
+
+function hideKeyCaps() {
+  keyCaps.shown = false;
+  keyCaps.watching?.disconnect();
+  cancelAnimationFrame(keyCaps.frame);
+  keyCaps.frame = 0;
+  $('#key-caps')?.replaceChildren();
+}
+
+/** Takes away the caps a held Ctrl brought up, and one on its way; the ones shown always stay. */
+function letGoOfKeyCaps() {
+  clearTimeout(keyCaps.timer);
+  keyCaps.timer = 0;
+
+  if (!keyCaps.always) hideKeyCaps();
+}
+
+/** Draws the caps again at the next frame, once, however much moved before it. */
+function placeKeyCapsSoon() {
+  if (keyCaps.shown && !keyCaps.frame) keyCaps.frame = requestAnimationFrame(drawKeyCaps);
+}
+
+function drawKeyCaps() {
+  keyCaps.frame = 0;
+
+  const layer = $('#key-caps');
+  if (!layer) return;
+
+  const caps = keyCaps.shown ? keyCapsInSight() : [];
+  const drawn = caps.map(([, key, withControl]) => el('span', {
+    class: withControl ? 'key-cap with-control' : 'key-cap', text: key,
+  }));
+
+  layer.replaceChildren(...drawn);
+  caps.forEach(([node], i) => placeKeyCap(drawn[i], node));
+}
+
+/** What each row of SHORTCUTS would act on now, with its key, where it can be seen. */
+function keyCapsInSight() {
+  if (!me.user || !$('#login-screen').hidden) return [];
+
+  const singles = singleKeysOn() && shortcutsMayAct(document.activeElement);
+
+  return SHORTCUTS.filter((shortcut) => shortcut.caps && (shortcut.chord || singles))
+    .flatMap((shortcut) => shortcut.caps())
+    .filter(([node]) => node && inSight(node));
+}
+
+/** Whether a control can be seen and pressed where it stands, rather than merely exists. */
+function inSight(node) {
+  if (!node.checkVisibility() || node.disabled) return false;
+
+  const r = node.getBoundingClientRect();
+  if (!r.width || !r.height) return false;
+
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+
+  return Boolean(hit) && (hit === node || node.contains(hit));
+}
+
+/**
+ * What Escape closes first, for its cap: the window on top, where Escape closes
+ * it, or the tour. Each window whose Escape closes it says so with data-escape,
+ * set where that Escape is listened for; a restart being waited out, or the
+ * first run's setup, closes with nothing.
+ */
+function closedByEscape() {
+  const over = topmostOverlay();
+  if (over) return 'escape' in over.dataset ? over.firstElementChild : null;
+
+  return tour.active ? $('#tour-bubble') : null;
+}
+
+/**
+ * Puts a cap on its control's top right corner - a field's inside its far end,
+ * where the corner would stand on the label above it, and a heading's just
+ * after its words, where the corner would stand on their last letters - and
+ * never past the window's edge.
+ */
+function placeKeyCap(cap, node) {
+  const { offsetWidth: width, offsetHeight: height } = cap;
+  let left;
+  let top;
+
+  if (node.matches('h1, h2, h3, h4, h5, h6')) {
+    // The words rather than the box, which may run on past them.
+    const words = document.createRange();
+    words.selectNodeContents(node);
+    const r = words.getBoundingClientRect();
+    left = r.right + 6;
+    top = r.top + (r.height - height) / 2;
+  } else if (node.matches('input, select, textarea')) {
+    const r = node.getBoundingClientRect();
+    left = r.right - width - 8;
+    top = r.top + (r.height - height) / 2;
+  } else {
+    const r = node.getBoundingClientRect();
+    left = r.right - width / 2 - 6;
+    top = r.top - height / 2 + 2;
+  }
+
+  cap.style.left = `${Math.round(Math.min(Math.max(left, 2), innerWidth - width - 2))}px`;
+  cap.style.top = `${Math.round(Math.min(Math.max(top, 2), innerHeight - height - 2))}px`;
+}
+
+/**
+ * Listens for Ctrl held alone, and for whatever moves what the caps stand on.
+ * In the capture phase, so that a key or a press some control keeps to itself
+ * takes the caps away as well.
+ */
+function wireKeyCaps() {
+  const hold = APPLE_KEYBOARD ? 'Meta' : 'Control';
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== hold || e.shiftKey || e.altKey) {
+      letGoOfKeyCaps();
+    } else if (!e.repeat && !keyCaps.shown && !keyCaps.timer) {
+      keyCaps.timer = setTimeout(() => {
+        keyCaps.timer = 0;
+        showKeyCaps();
+      }, 300);
+    }
+  }, true);
+
+  // Let go before the caps came up, it was no hold.
+  document.addEventListener('keyup', (e) => {
+    if (e.key !== hold) return;
+
+    clearTimeout(keyCaps.timer);
+    keyCaps.timer = 0;
+  }, true);
+
+  document.addEventListener('pointerdown', letGoOfKeyCaps, true);
+  window.addEventListener('blur', letGoOfKeyCaps);
+
+  // Ctrl and the wheel is the browser's zoom, and no hold.
+  document.addEventListener('wheel', () => {
+    clearTimeout(keyCaps.timer);
+    keyCaps.timer = 0;
+  }, { capture: true, passive: true });
+
+  for (const type of ['scroll', 'resize']) window.addEventListener(type, placeKeyCapsSoon, { capture: true, passive: true });
+  for (const type of ['focusin', 'focusout', 'transitionend', 'animationend']) document.addEventListener(type, placeKeyCapsSoon, true);
+
+  FINGER_ONLY.addEventListener('change', applyKeyCaps);
+}
+
 // --------------------------------------------------------------- bootstrap
 
 // viewTheReaderMayHave answers with the screen asked for, or the welcome screen
@@ -19673,6 +24449,10 @@ function onAHiddenTab(node) {
 // The permission comes off the tab, so there is one declaration of who may have
 // a screen rather than two that can disagree.
 function viewTheReaderMayHave(name) {
+  // While the initial password stands My account is the one screen there is:
+  // every other is filled from what the server refuses until it is replaced.
+  if (initialPasswordPending()) return 'settings';
+
   const tab = $(`.tab[data-view="${name}"]`);
   const needs = tab?.dataset.perm;
 
@@ -19684,8 +24464,25 @@ function viewTheReaderMayHave(name) {
 function switchView(name) {
   name = viewTheReaderMayHave(name);
 
+  // In the top layer, where the screen it belonged to going away would leave it.
+  closeRowMenu();
+
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current', String(tab.dataset.view === name)));
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
+
+  // The dock says the same, and More stands for every place in the navigation
+  // the dock does not show, so a telephone always marks where it is - the
+  // account's own places among them, since the account's round stands in More's
+  // place there. On a wide screen they are behind the round on the bar, which
+  // is marked instead.
+  const docked = $$('#dock [data-view]');
+  docked.forEach((item) => item.setAttribute('aria-current', String(item.dataset.view === name)));
+
+  const ownPlace = $$('#account-places .tab').some((tab) => tab.dataset.view === name);
+
+  $('#nav-toggle')?.classList.toggle('current',
+    !docked.some((item) => item.dataset.view === name && !item.hidden));
+  $('#who')?.classList.toggle('current', ownPlace);
 
   // In the address bar, so a reload comes back to the same screen and a link to
   // one can be sent to somebody. replaceState rather than assigning to
@@ -19700,7 +24497,6 @@ function switchView(name) {
   // Filled on arrival rather than once, because who it greets and what it
   // offers them may have changed since it was last drawn.
   if (name === 'welcome') renderWelcome();
-
 
   // And what the reader was told, which other people's changes add to while
   // nothing on this page moves.
@@ -19952,10 +24748,10 @@ function wireForms() {
       const correction = {
         name: form.elements.name.value.trim(),
         email: form.elements.email.value.trim(),
+        version: form.elements.version.value,
       };
 
-      mutate(() => api(`/users/${id}`,
-        { method: 'PUT', body: JSON.stringify(correction) }),
+      mutate(() => putOpened(form, `/users/${id}`, correction),
       t('msg.userSaved', 'User saved'),
       async () => { resetUserForm(); await refreshAll(); });
 
@@ -19983,14 +24779,15 @@ function wireForms() {
     };
 
     const request = id
-      ? api(`/roles/${id}`, { method: 'PUT', body: JSON.stringify(body) })
-      : api('/roles', { method: 'POST', body: JSON.stringify(body) });
+      ? () => putOpened(form, `/roles/${id}`, { ...body, version: form.elements.version.value })
+      : () => api('/roles', { method: 'POST', body: JSON.stringify(body) });
 
-    mutate(() => request, id ? t('msg.roleSaved', 'Role saved') : t('msg.roleCreated', 'Role created'),
+    mutate(request, id ? t('msg.roleSaved', 'Role saved') : t('msg.roleCreated', 'Role created'),
       async () => { resetRoleForm(); await refreshAll(); });
   });
 
   $('#role-reset').addEventListener('click', resetRoleForm);
+  $('#role-done').addEventListener('click', resetRoleForm);
 
   wireTickets();
   wireCustomers();
@@ -20010,6 +24807,14 @@ function wireForms() {
   wireTemplates();
   wireFAQ();
 
+  // Each list's card opens the form that adds to it.
+  $('#user-new')?.addEventListener('click', () => startCreating($('#form-user'), resetUserForm, $('#user-cancel')));
+  $('#role-new')?.addEventListener('click', () => startCreating($('#form-role'), resetRoleForm, $('#role-reset')));
+
+  // The same thing, offered where a shipped role is being read: the window
+  // stays, and holds a new role instead.
+  $('#role-start-new')?.addEventListener('click', () => startCreating($('#form-role'), resetRoleForm, $('#role-reset')));
+
   $('#form-queue').addEventListener('submit', (e) => {
     e.preventDefault();
     saveQueue(e.target);
@@ -20027,14 +24832,6 @@ function wireForms() {
   }
 
   $('#form-state').elements.type.addEventListener('change', (e) => showNextState(e.target.form));
-
-  // The same thing, offered where a shipped role is being read rather than at
-  // the end of a form that is a screen further down.
-  $('#role-start-new')?.addEventListener('click', () => {
-    resetRoleForm();
-    $('#form-role .perms')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    $('#form-role').elements.name.focus();
-  });
 
   $('#notify-allow').addEventListener('click', async () => {
     if ('Notification' in window) await Notification.requestPermission();
@@ -20074,6 +24871,16 @@ function wireForms() {
     if (tab) switchView(tab.dataset.view);
   });
 
+  // The account's own places, behind its round mark: going there is what the
+  // menu was opened for, so it closes.
+  $('#account-places')?.addEventListener('click', (e) => {
+    const tab = e.target.closest('.tab');
+    if (!tab) return;
+
+    switchView(tab.dataset.view);
+    showAccountMenu(false);
+  });
+
   // Following a link to another screen, or editing the address bar, moves the
   // screen rather than leaving the address disagreeing with what is shown.
   window.addEventListener('hashchange', () => {
@@ -20091,6 +24898,10 @@ async function init() {
   // submit handler was never attached, which would silently reload the page.
   $('#form-login').addEventListener('submit', submitLogin);
   wireKerberosSignIn();
+
+  // The screen's ground, before anything is asked of the server, so the backdrop
+  // is there while the session is being checked rather than arriving after it.
+  wireBackdrops();
 
   // Before anything can fail for want of a connection, so a page that cannot
   // reach the installation says so rather than only failing.
@@ -20123,9 +24934,15 @@ async function init() {
   // filling the cards after it. Forms nothing refills are unaffected by it.
   $$('form').forEach(watchForEditing);
 
-  // Appearance is a device setting and needs no session, so the picker works on
-  // the sign-in screen too.
+  // The appearance this device keeps, which holds until an account's is put on
+  // the screen.
   wireTheme();
+  wireAppearanceCard();
+  wireShortcuts();
+  wireShortcutsCard();
+  wireRowMenus();
+  keepTabInTheWindowOnTop();
+  wireKeyCaps();
 
   // Coming back to a tab is the moment somebody would find out anyway, so it is
   // the moment to ask - and it covers however long the tab was hidden in one go,
@@ -20176,6 +24993,7 @@ async function init() {
     wireUpdateCheck();
     wireBackups();
     wireCropChooser();
+    wirePictureCard();
 
     // The one control on the rights notice, and the whole of what there is to do
     // about it.
@@ -20185,24 +25003,29 @@ async function init() {
       showBrandingLanguage(e.target.value);
     });
     wireNavigationMenu();
+    wireDock();
+    wireDockFading();
+    wireAccountMenu();
+    wireAccountPlacing();
+    wireBannerSentences();
+    wireBarFitting();
     trackHeight('.topbar', '--topbar-height');
     trackHeight('#site-footer', '--footer-height');
     placeFooter();
     wireInstall();
+    wireFileButtons();
     wireSheetCards();
     wireSetup();
     wireTour();
     wireWelcome();
     wirePasskeys();
     wireOpenID();
+    wireKeptSecrets();
     wireLogViewer();
     wireMaintenance();
+    wireAccessForm();
     wirePush();
     $('#logout').addEventListener('click', doLogout);
-    $('#language-picker').addEventListener('change', (e) => mutate(
-      () => api('/me/language', { method: 'PUT', body: JSON.stringify({ language: e.target.value }) }),
-      null,
-      refreshAll));
   } catch (err) {
     toastFailure(err, t('msg.initFailed', 'Initialisation failed'));
   }

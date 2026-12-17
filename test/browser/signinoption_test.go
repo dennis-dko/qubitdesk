@@ -38,7 +38,7 @@ func TestEveryWayToSignInKeepsItsWordsOnOneLine(t *testing.T) {
 		enabled: true, issuer: `+strconv.Quote(provider.URL)+`, clientId: `+strconv.Quote(oidctest.ClientID)+`,
 		clientSecret: `+strconv.Quote(oidctest.ClientSecret)+`, label: ''})}).then(() => true)`, nil)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	for _, language := range []string{"en", "de"} {

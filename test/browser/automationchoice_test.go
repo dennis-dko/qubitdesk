@@ -30,7 +30,7 @@ func TestAnAutomatorIsOfferedWhatAStepCanName(t *testing.T) {
 		return true;
 	})()`, &made)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn("otto@example.com", "otto-password-1")
 	p.waitGone("#login-screen")
 	p.settled()

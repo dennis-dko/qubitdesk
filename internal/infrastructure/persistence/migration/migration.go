@@ -3,6 +3,8 @@ package migration
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"gofr.dev/pkg/gofr/migration"
@@ -10,6 +12,15 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
 )
+
+// Versions is every migration this binary carries, oldest first. The chain is
+// the same for every dialect; only what each step runs differs.
+func Versions() []int64 {
+	versions := slices.Collect(maps.Keys(All(sqldb.DialectSQLite)))
+	slices.Sort(versions)
+
+	return versions
+}
 
 // All returns the migration set for the given dialect, keyed by version.
 //
@@ -23,7 +34,7 @@ import (
 // back as a unit there. That is why an index is a migration of its own rather
 // than a second statement beside its table.
 func All(dialect string) map[int64]migration.Migrate {
-	return map[int64]migration.Migrate{
+	return everyStepRecorded(map[int64]migration.Migrate{
 		// Who may sign in, and what each may do.
 		20261112010000: {UP: func(d migration.Datasource) error { return createRoles(d, dialect) }},
 		20261112010100: {UP: func(d migration.Datasource) error { return createRolePermissions(d, dialect) }},
@@ -32,6 +43,7 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261112010400: {UP: func(d migration.Datasource) error {
 			return createIndex(d, "idx_users_external_id", "users", "external_id")
 		}},
+		20261112010450: {UP: func(d migration.Datasource) error { return createUserPictures(d, dialect) }},
 		20261112010500: {UP: func(d migration.Datasource) error { return createSessions(d, dialect) }},
 		20261112010600: {UP: func(d migration.Datasource) error {
 			return createIndex(d, "idx_sessions_user", "sessions", "user_id")
@@ -244,7 +256,37 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261121040300: {UP: func(d migration.Datasource) error { return createWorkOrderTransitions(d, dialect) }},
 		20261121040400: {UP: func(d migration.Datasource) error { return seedWorkOrderTransitions(d, dialect) }},
 		20261123010000: {UP: func(d migration.Datasource) error { return createTicketSearches(d, dialect) }},
+	})
+}
+
+// everyStepRecorded has every step ask the database a question before it runs,
+// so that GoFr writes the step down whatever it does.
+//
+// GoFr records a migration only in the datasources it touched, and a step that
+// is nothing on one dialect touches none: it runs, commits and is never written
+// down, and every later start reports it at ERROR as a migration below the last
+// applied one that will never run. Had it been the newest step, the database
+// card would also read the installation as older than it is, and a backup
+// would name the version before it. Asking is what GoFr counts as touching, and
+// asked by every step, the next step that is nothing somewhere needs nobody to
+// know this.
+func everyStepRecorded(steps map[int64]migration.Migrate) map[int64]migration.Migrate {
+	for version, step := range steps {
+		up := step.UP
+
+		step.UP = func(d migration.Datasource) error {
+			var one int
+			if err := d.SQL.QueryRow("SELECT 1").Scan(&one); err != nil {
+				return fmt.Errorf("reaching the database for migration %d: %w", version, err)
+			}
+
+			return up(d)
+		}
+
+		steps[version] = step
 	}
+
+	return steps
 }
 
 // createTicketSearches keeps the searches of the ticket list an agent saved
@@ -968,6 +1010,15 @@ func seedRoles(d migration.Datasource, dialect string) error {
 // An empty timezone, language and theme mean "follow the installation", "the
 // default" and "the time of day". Stored empty rather than resolved, so changing
 // the installation's choice moves everybody who never made their own.
+//
+// dashboard is the order of the account's tiles on the overview, empty for the
+// order the screen ships with - on the account rather than in the browser,
+// because the arrangement is somebody's, and the phone they work on should show
+// the order they chose at their desk. deactivated_at is when an administrator
+// took the account out of use and locked_until when that ends by itself, empty
+// for until somebody puts it back; deactivated_by_directory says a directory run
+// took it out of use because the directory switched it off, which a later run
+// may undo, where an administrator's taking it out of use stays.
 func createUsers(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE users (
 		%[1]s,
@@ -984,8 +1035,31 @@ func createUsers(d migration.Datasource, dialect string) error {
 		timezone VARCHAR(64) NOT NULL DEFAULT '',
 		tour_seen %[3]s NOT NULL DEFAULT %[4]s,
 		is_external %[3]s NOT NULL DEFAULT %[4]s,
-		external_id VARCHAR(128) NOT NULL DEFAULT ''
-	)`, primaryKey(dialect), foreignKeyID(dialect), boolean(dialect), falseLiteral(dialect)))
+		external_id VARCHAR(128) NOT NULL DEFAULT '',
+		dashboard VARCHAR(255) NOT NULL DEFAULT '',
+		deactivated_at %[5]s NULL,
+		locked_until %[5]s NULL,
+		deactivated_by_directory %[3]s NOT NULL DEFAULT %[4]s
+	)`, primaryKey(dialect), foreignKeyID(dialect), boolean(dialect), falseLiteral(dialect), timestamp(dialect)))
+}
+
+// createUserPictures keeps the picture each account chose to be shown by: one at
+// most, so the account is the key. image is the PNG data URI the interface
+// draws, the copy scaled to fit 192 pixels; source the picture its part was cut
+// from, written out again no larger than 1,024 pixels so that a camera's notes
+// are not kept with it, and so that another part can be chosen later as another
+// part of a logo can; crop the part the copy shows, written as a logo's part is,
+// empty for the whole. In a table of its own rather than on users, because every
+// request reads the account it comes from and a picture on the row would be read
+// with it.
+func createUserPictures(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE user_pictures (
+		user_id %[1]s PRIMARY KEY REFERENCES users(id),
+		image %[2]s NOT NULL,
+		source %[2]s NULL,
+		crop VARCHAR(64) NOT NULL DEFAULT '',
+		updated_at %[3]s NOT NULL
+	)`, foreignKeyID(dialect), longText(dialect), timestamp(dialect)))
 }
 
 // createSessions keeps who is signed in. The token's hash is the primary key:

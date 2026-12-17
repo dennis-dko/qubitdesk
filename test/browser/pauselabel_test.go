@@ -30,7 +30,7 @@ func TestAPausedLogViewerStillSaysSoInAnotherLanguage(t *testing.T) {
 	p := openWith(t, "LOG_LEVEL=INFO")
 	p.readyAdmin()
 
-	p.run("open the log viewer", p.click(`.tab[data-view="admin"]`),
+	p.run("open the log viewer", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#log-card", chromedp.ByID))
 

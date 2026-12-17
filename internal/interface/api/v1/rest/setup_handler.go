@@ -7,6 +7,7 @@ import (
 	"gofr.dev/pkg/gofr"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
@@ -40,6 +41,25 @@ func (h *SetupHandler) FromInstaller(token string, sessions *service.SessionServ
 	return h
 }
 
+// setupResponse is the wizard's state with the model's answers beside it:
+// whether the wizard belongs on screen, and how many required steps are still to
+// settle. The page asks these rather than working the rule out again - it did,
+// with a copy of its own, while the model's went uncalled.
+type setupResponse struct {
+	model.SetupState
+
+	Show                bool `json:"show"`
+	OutstandingRequired int  `json:"outstandingRequired"`
+}
+
+func newSetupResponse(state model.SetupState) setupResponse {
+	return setupResponse{
+		SetupState:          state,
+		Show:                state.ShouldShow(),
+		OutstandingRequired: state.OutstandingRequired(),
+	}
+}
+
 // State handles GET /api/v1/setup.
 //
 // Restricted to whoever administers the installation, and not because the
@@ -56,7 +76,7 @@ func (h *SetupHandler) State(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return state, nil
+	return newSetupResponse(state), nil
 }
 
 // Complete handles POST /api/v1/setup/complete, dismissing the wizard.
@@ -79,7 +99,7 @@ func (h *SetupHandler) Complete(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return state, nil
+	return newSetupResponse(state), nil
 }
 
 // Claim handles POST /api/v1/setup/claim.

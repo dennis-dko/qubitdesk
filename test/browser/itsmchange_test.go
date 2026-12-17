@@ -58,7 +58,7 @@ func TestAChangeIsCarriedOutInWorkOrdersOnTheChangesScreen(t *testing.T) {
 		t.Errorf("the change stands as %q; want it planned once its one work order is", standing)
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// Nothing of the change stays in the document under the sign-in screen,
 	// hidden or not, for whoever signs in next.

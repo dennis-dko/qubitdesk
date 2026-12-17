@@ -21,8 +21,8 @@ func TestTheDirectoryCardListsWhatRecentRunsChanged(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="signin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#sync-card", chromedp.ByID))
 
 	// A new installation has had no run, and says so rather than showing an

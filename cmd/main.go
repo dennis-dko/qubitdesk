@@ -42,6 +42,7 @@ import (
 	v1 "github.com/dennis-dko/qubitdesk/internal/interface/api/v1"
 	"github.com/dennis-dko/qubitdesk/internal/interface/api/v1/rest"
 	"github.com/dennis-dko/qubitdesk/internal/interface/installer"
+	"github.com/dennis-dko/qubitdesk/internal/interface/mcp"
 	"github.com/dennis-dko/qubitdesk/internal/interface/web"
 	"github.com/dennis-dko/qubitdesk/internal/support/backup"
 	"github.com/dennis-dko/qubitdesk/internal/support/hosting"
@@ -94,7 +95,7 @@ func runInstaller() (installer.Result, error) {
 		Token:          settings.SetupToken,
 		DatasourceFile: appconfig.DatasourceFile,
 		Prefill:        settings.Prefill,
-		Schema:         newestSchema(),
+		Chain:          appconfig.NewChain(migration.Versions()),
 		Secrets:        secrets,
 		Favicon:        web.Favicon(),
 		Logf:           logger.Infof,
@@ -148,8 +149,8 @@ func hostSuffix(ds appconfig.Datasource) string {
 
 // misreadLine is the line a failure message adds when the driver would misread
 // the connection, or nothing. Where it does, that is usually why the connection
-// failed, and the driver's own words do not say so: for a space in the password
-// they name the half after it as a setting with no value.
+// failed, and the driver's own words do not say so: for a password typed in
+// quotes of its own they say only that the password was wrong.
 func misreadLine(misread error) string {
 	if misread == nil {
 		return ""
@@ -406,6 +407,26 @@ func main() {
 			err, misreadLine(misread), ds.Dialect, ds.Name, hostSuffix(ds), appconfig.DatasourceFile)
 	}
 
+	// An installation that ran on an empty PostgreSQL password up to v0.4.63, or on
+	// one ending in a backslash, keeps its tables where that connection went, which
+	// is not the database it names. GoFr v1.65.0 opens the one it names, and an
+	// empty one would become a new installation with the data left in the other.
+	// Ended here instead, the maintainer's choice of 2026-12-14, before GoFr opens
+	// anything. A database that cannot be read is said once there is a logger, and
+	// the start goes on.
+	leftIn, leftErr := appconfig.LeftBehind(context.Background(), ds, appconfig.NewChain(migration.Versions()))
+	if leftIn != "" {
+		die(restoreOutput,
+			"the configured database is empty, but this installation is kept elsewhere.\n"+
+				"  DB_NAME names %q, which holds no installation, while %q holds a\n"+
+				"  QubitDesk installation: up to v0.4.63 this connection went there\n"+
+				"  instead, because its password - empty, or ending in a backslash -\n"+
+				"  took the database's name for itself.\n"+
+				"  Set DB_NAME=%s to go on with that installation, or connect as an\n"+
+				"  account of its own to set up a new one in %q.",
+			ds.Name, leftIn, leftIn, ds.Name)
+	}
+
 	if err := appconfig.ApplyDatasource(ds); err != nil {
 		die(restoreOutput, "cannot apply the configured datasource: %v", err)
 	}
@@ -477,17 +498,21 @@ func main() {
 		}
 	}
 
-	// Before gofr.New(), which opens the first connection: the hook has to be in
-	// place before there is anything to configure.
+	// Before gofr.New(), which opens the first connection: the hook and the
+	// function have to be in place before there is anything to configure.
 	makeSQLiteWait()
 
-	// The build's own version, where GoFr will look for it. GoFr puts APP_VERSION
-	// into the body of /.well-known/health, and the only place that variable was
-	// ever set is configs/.env, which ships "0.0.1" and is baked into the image -
-	// so every release answered a monitoring check with 0.0.1 while its footer
-	// correctly said v1.2.3. Exported rather than passed, because GoFr reads it
-	// from its configuration and lets the real environment win over the file, the
-	// same lever ApplyDatasource uses.
+	if err := sqldb.MakeSQLiteLowerEveryLetter(); err != nil {
+		die(restoreOutput, "cannot make SQLite's lower() lower every letter: %v", err)
+	}
+
+	// The build's own version, where GoFr will look for it. GoFr labels its
+	// app_info metric with APP_VERSION, which is where monitoring reads the
+	// running build from; set in configs/.env instead, as it once was, it was a
+	// constant, and every release reported 0.0.1 while its footer said the
+	// version that had been built. Exported rather than passed, because GoFr
+	// reads it from its configuration and lets the real environment win over the
+	// file, the same lever ApplyDatasource uses.
 	if err := os.Setenv("APP_VERSION", version); err != nil {
 		die(restoreOutput, "cannot publish the build version: %v", err)
 	}
@@ -524,6 +549,10 @@ func main() {
 	// this one corrects.
 	if misread != nil {
 		app.Logger().Warnf("database: %v", misread)
+	}
+	if leftErr != nil {
+		app.Logger().Warnf("database: could not tell whether this installation is kept in another "+
+			"database: %v", leftErr)
 	}
 	app.Logger().Infof("QubitDesk %s starting (dialect=%s)", version, cfg.Dialect)
 
@@ -582,6 +611,7 @@ func main() {
 	roleRepo := sqldb.NewRoleRepository(db, cfg.Dialect)
 	sessionRepo := sqldb.NewSessionRepository(db, cfg.Dialect)
 	settingsRepo := sqldb.NewSettingsRepository(db, cfg.Dialect)
+	pictureRepo := sqldb.NewPictureRepository(db, cfg.Dialect)
 	identityRepo := sqldb.NewOpenIDIdentityRepository(db, cfg.Dialect)
 	tokenRepo := sqldb.NewAPITokenRepository(db, cfg.Dialect)
 	passkeyRepo := sqldb.NewPasskeyRepository(db, cfg.Dialect)
@@ -603,6 +633,10 @@ func main() {
 	passkeys := appservice.NewPasskeyService(passkeyRepo, userRepo)
 	settingsService := appservice.NewSettingsService(settingsRepo, roleRepo, userRepo).
 		WithSecrets(secrets)
+
+	// The day a lock lasts to is read where the account keeps its days, which for
+	// most is the installation's zone, read per request like the handlers' own.
+	auth.WithInstanceTimezone(settingsService.Timezone)
 
 	// The administered directory schedule wins over the configuration file, the
 	// same way the administered database connection and log level do.
@@ -661,7 +695,7 @@ func main() {
 	// The account repository answers what an account would leave behind and
 	// removes it, so the two cannot disagree about which tickets are its own.
 	ldapSync := appservice.NewLDAPSyncService(ldapClient, userRepo, roleRepo, userRepo,
-		userRepo, directoryRunRepo, cfg.LDAPSyncMaxDeleteRatio, model.RoleAgent).
+		userRepo, sessionRepo, directoryRunRepo, cfg.LDAPSyncMaxDeleteRatio, model.RoleAgent).
 		WithLimits(limits).
 		WithMetrics(app.Metrics())
 
@@ -770,6 +804,7 @@ func main() {
 		return branding.NameIn(language)
 	}
 
+	pictures := appservice.NewPictureService(pictureRepo)
 	// Signing in through the provider configured under Settings, read per sign-in
 	// so a change there holds from the next one. Ten seconds for every request to
 	// the provider: a sign-in waits on them, and one that has stopped answering
@@ -815,15 +850,10 @@ func main() {
 	// there is always a way in even on a brand new database.
 	prepare := func(ctx *gofr.Context) error {
 		// The backup the installer was given, first: the key and the zone below are
-		// then asked of the installation as it was restored. A restore that fails
-		// takes the saved connection with it, so the next start serves the installer
-		// again instead of an empty installation on the database the backup was for.
+		// then asked of the installation as it was restored.
 		if backupToRestore != nil {
 			if err := restoreBackup(ctx, db, cfg.Dialect, *backupToRestore, secrets); err != nil {
-				_ = os.Remove(appconfig.DatasourceFile)
-
-				return fmt.Errorf("the backup was not restored, and the installer is served again "+
-					"at the next start: %w", err)
+				return restoreFailed(err, os.Remove)
 			}
 
 			backupToRestore = nil
@@ -998,18 +1028,12 @@ func main() {
 	//
 	// A second listener for the same signals GoFr handles. signal.Notify supports
 	// that, and the alternative is reaching into how GoFr shuts down.
-	//
-	// It ends a scheduled directory run as well, for the same kind of reason: GoFr
-	// gives a job a context nothing cancels. See scheduledSync.
-	stopping, stopped := context.WithCancel(context.Background())
-
 	go func() {
 		signals := make(chan os.Signal, 1)
 		signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 
 		<-signals
 		hub.Close()
-		stopped()
 	}()
 
 	// Outermost, because everything after it is written for traffic that arrived
@@ -1058,6 +1082,9 @@ func main() {
 	app.UseMiddleware(rest.NewRateLimiter(cfg.RateLimit, cfg.RateLimitWindow).
 		WithTrustedProxies(cfg.TrustedProxies).
 		WithLimits(limits.RateLimit).Middleware())
+	// A program speaking the Model Context Protocol with no token at all is told
+	// to authenticate, before the CSRF check below would call it a forgery.
+	app.UseMiddleware(mcp.Gate(rest.APITokenHeader))
 	// Before the authentication middleware, so a forged request is turned away
 	// without a session ever being resolved for it.
 	app.UseMiddleware(rest.CSRFMiddleware())
@@ -1149,15 +1176,20 @@ func main() {
 		setupHandler = setupHandler.FromInstaller(installerToken, sessions)
 	}
 
-	// A password reset has to reach the sessions as well as the password: a
-	// cookie is not re-checked against the password that opened it, so without
-	// this the account somebody was locked out of stays open wherever it already
-	// was. An account's own and a contact's portal account alike.
+	// A password reset, and an account taken out of use, have to reach the
+	// sessions as well: a cookie is not re-checked against the password that
+	// opened it, so without this the account somebody was locked out of stays
+	// open wherever it already was. An account's own and a contact's portal
+	// account alike.
 	resetEnds := rest.NewSessionEnder(func(ctx context.Context, userID uint) error {
 		return sessions.LogoutOthers(ctx, userID, "")
 	})
 
-	v1.RegisterRoutes(app, v1.Handlers{
+	// What this binary's migrations say about a database, which a connection is
+	// measured against before it is saved or restarted into.
+	chain := appconfig.NewChain(migration.Versions())
+
+	handlers := v1.Handlers{
 		Auth: rest.NewAuthHandler(sessions, authorizer, instanceName, instanceTimezone).
 			WithMaintenance(maintenanceState).
 			// The Android app's sign-in: it shows the web interface, and is
@@ -1174,22 +1206,26 @@ func main() {
 		Queues:   rest.NewQueueHandler(queues, authorizer),
 		Tickets:  rest.NewTicketHandler(tickets, authorizer),
 		Customer: rest.NewCustomerHandler(customers, authorizer).WithSessionEnder(resetEnds),
-		Me:       rest.NewMeHandler(auth, sessions, authorizer, instanceTimezone),
+		Me:       rest.NewMeHandler(auth, sessions, authorizer, instanceTimezone).WithPictures(pictures),
 		Push:     rest.NewPushHandler(push, authorizer),
 		Tokens:   rest.NewAPITokenHandler(apiTokens, authorizer),
 		LDAPSync: rest.NewLDAPSyncHandler(ldapSync, authorizer),
 		Setup:    setupHandler,
 		Logs:     rest.NewLogHandler(logs, authorizer),
 		Restart: rest.NewRestartHandler(settingsService, authorizer, cfg, ds, applyLogLevel != nil, fileTelemetry).
-			WithFileSchedule(fileSchedule),
+			WithFileSchedule(fileSchedule).
+			WithMigrationChain(chain).
+			WithDirectorySync(ldapSync),
 		Update: rest.NewUpdateHandler(authorizer,
 			selfupdate.New(cfg.UpdateFeed, cfg.UpdateToken), hub, version, cfg.UpdateCheck).
 			// Present only where the deployment added the overlay that runs it;
 			// see deploy/compose.update.yaml for what that grants and why the
 			// application is not the thing granted it.
 			WithImageUpdater(imageupdate.New(os.Getenv("QUBITDESK_UPDATE_REQUESTS"))).
-			WithConnection(ds),
+			WithConnection(ds).
+			WithMigrationChain(chain),
 		Backups:  rest.NewBackupHandler(backups, authorizer),
+		Pictures: rest.NewPictureHandler(pictures, authorizer),
 		Holidays: rest.NewHolidayHandler(settingsService, authorizer),
 		Sheets:   rest.NewSheetHandler(userSheets, roleSheets, authorizer),
 		Passkeys: rest.NewPasskeyHandler(passkeys, sessions, authorizer, instanceName).
@@ -1209,7 +1245,9 @@ func main() {
 			WithAnnouncements(hub).
 			WithLiveLogLevel(applyLogLevel, logs.Level).
 			WithRunningConnection(ds).
+			WithMigrationChain(chain).
 			WithFileTelemetry(fileTelemetry).
+			WithFileSchedule(fileSchedule).
 			WithOpenIDCheck(openIDSignIn.Check),
 
 		SysConfig: rest.NewSysConfigHandler(sysConfig, authorizer),
@@ -1235,7 +1273,20 @@ func main() {
 		ConfigItems: rest.NewConfigItemHandler(configItems, authorizer),
 		Links:       rest.NewLinkHandler(links, authorizer),
 		Changes:     rest.NewChangeHandler(changes, workOrders, authorizer),
-	})
+	}
+
+	v1.RegisterRoutes(app, handlers)
+
+	// The Model Context Protocol, for an assistant reading and working tickets
+	// with its user's token. Last in the chain, behind the interface, which hands
+	// every API path on: what comes before it - the limit, the token, the
+	// maintenance switch - is what an API request meets, and this is one.
+	assistant, err := mcp.Endpoint(v1.ToolRoutes(handlers), mcp.Server{Version: version, Logger: app.Logger()})
+	if err != nil {
+		die(restoreOutput, "cannot serve the MCP endpoint: %v", err)
+	}
+
+	app.UseMiddleware(assistant)
 
 	// What a ticket is owed without anybody asking: a wait that is over moves
 	// the ticket on, and a lock that has run its time is freed. Every minute, as
@@ -1312,29 +1363,17 @@ func main() {
 		}
 	})
 
-	// Backups on the plan saved on their card, asked every minute rather than
-	// handed to the scheduler: the scheduler takes its jobs once, at the start,
-	// and a schedule saved on the card has to apply without a restart.
-	app.AddCronJob("* * * * *", "backup", func(ctx *gofr.Context) {
-		made, err := backups.RunDue(ctx, time.Now())
-
-		switch {
-		case err != nil:
-			ctx.Logger.Errorf("the scheduled backup was not made: %v", err)
-		case made:
-			ctx.Logger.Infof("made the scheduled backup")
-		}
-	})
+	app.AddCronJob("* * * * *", "backup", scheduledBackup(backups, time.Now))
 
 	// Directory reconciliation. Off unless a schedule is configured, because a
 	// run deletes the accounts the directory no longer holds.
 	if cfg.LDAPSyncSchedule != "" {
 		app.Logger().Infof("directory reconciliation scheduled at %q", cfg.LDAPSyncSchedule)
 
-		app.AddCronJob(cfg.LDAPSyncSchedule, "ldap-sync", scheduledSync(stopping, ldapSync, app.Metrics()))
+		app.AddCronJob(cfg.LDAPSyncSchedule, "ldap-sync", scheduledSync(ldapSync, app.Metrics()))
 	}
 
-	if stop := startTLS(app, cfg); stop != nil {
+	if stop := startTLS(app.Logger(), appconfig.ServedPort(app.Config), cfg); stop != nil {
 		httpsFrontEnd.Store(true)
 
 		defer func() {
@@ -1404,7 +1443,7 @@ func registerBusinessMetrics(app *gofr.App) {
 	m := app.Metrics()
 
 	m.NewCounter(appservice.MetricSignInFailures,
-		"Refused sign-ins, by reason.")
+		"Refused sign-ins with a password or a Kerberos ticket, by reason.")
 	m.NewCounter(appservice.MetricDirectoryAccounts,
 		"Accounts the directory synchronisation created or deleted.")
 	m.NewCounter(appservice.MetricDirectoryRuns,
@@ -1421,30 +1460,20 @@ const tlsShutdownGrace = 10 * time.Second
 //
 // GoFr owns its listener and accepts only a static certificate pair, so
 // automatic certificates are terminated in front of it and proxied to
-// localhost. Returns nil when TLS is switched off.
-func startTLS(app *gofr.App, cfg appconfig.Config) func(context.Context) error {
+// localhost, at backendPort.
+//
+// Returns nil when TLS is switched off and when it cannot start, which is not
+// fatal: the process carries on over plain HTTP, and every way it can fail -
+// no way to a certificate among them, which tlsserver.Start refuses itself - is
+// reported in the one line the guides quote.
+func startTLS(logger logging.Logger, backendPort int, cfg appconfig.Config) func(context.Context) error {
 	if !cfg.TLSEnabled {
-		app.Logger().Warn(
+		logger.Warn(
 			"TLS_ENABLED is false: traffic is served over plain HTTP. " +
 				"Set TLS_ENABLED=true with TLS_DOMAINS to serve HTTPS with Let's Encrypt")
 
 		return nil
 	}
-
-	// Either a name Let's Encrypt can be asked about, or a certificate this
-	// installation already has. Without one of the two there is nothing to serve
-	// HTTPS with, and starting anyway would serve plain HTTP under a setting that
-	// says otherwise.
-	hasOwn := strings.TrimSpace(cfg.TLSCertFile) != "" && strings.TrimSpace(cfg.TLSKeyFile) != ""
-
-	if len(cfg.TLSDomains) == 0 && !hasOwn {
-		app.Logger().Errorf("TLS_ENABLED is true but neither TLS_DOMAINS nor " +
-			"TLS_CERT_FILE and TLS_KEY_FILE are set; continuing without HTTPS")
-
-		return nil
-	}
-
-	backendPort := app.Config.GetOrDefault("HTTP_PORT", "8000")
 
 	stop, err := tlsserver.Start(tlsserver.Config{
 		Domains:   cfg.TLSDomains,
@@ -1452,19 +1481,19 @@ func startTLS(app *gofr.App, cfg appconfig.Config) func(context.Context) error {
 		CacheDir:  cfg.TLSCacheDir,
 		HTTPSPort: cfg.TLSPort,
 		HTTPPort:  cfg.HTTPPort,
-		Backend:   "127.0.0.1:" + backendPort,
+		Backend:   fmt.Sprintf("127.0.0.1:%d", backendPort),
 		Staging:   cfg.TLSStaging,
 		CertFile:  cfg.TLSCertFile,
 		KeyFile:   cfg.TLSKeyFile,
-	}, app.Logger())
+	}, logger)
 	if err != nil {
-		app.Logger().Errorf("could not start HTTPS: %v; continuing without it", err)
+		logger.Errorf("could not start HTTPS: %v; continuing without HTTPS", err)
 
 		return nil
 	}
 
 	if cfg.TLSStaging {
-		app.Logger().Warn("TLS_STAGING is on: certificates come from Let's Encrypt's test " +
+		logger.Warn("TLS_STAGING is on: certificates come from Let's Encrypt's test " +
 			"authority and browsers will not trust them")
 	}
 

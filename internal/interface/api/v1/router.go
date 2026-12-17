@@ -1,9 +1,12 @@
 package v1
 
 import (
+	"net/http"
+
 	"gofr.dev/pkg/gofr"
 
 	"github.com/dennis-dko/qubitdesk/internal/interface/api/v1/rest"
+	"github.com/dennis-dko/qubitdesk/internal/interface/mcp"
 )
 
 // Handlers bundles the handlers a route registration needs.
@@ -34,6 +37,7 @@ type Handlers struct {
 	Exports        *rest.ExportHandler
 	AdminLog       *rest.AdminLogHandler
 	Push           *rest.PushHandler
+	Pictures       *rest.PictureHandler
 
 	SysConfig *rest.SysConfigHandler
 	Calendars *rest.CalendarHandler
@@ -176,8 +180,15 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.PUT(base+"/me/password", h.Me.ChangePassword)
 	app.PUT(base+"/me/language", h.Auth.SetLanguage)
 	app.PUT(base+"/me/theme", h.Auth.SetTheme)
+	app.PUT(base+"/me/dashboard", h.Auth.SetDashboard)
 	app.PUT(base+"/me/timezone", h.Auth.SetTimezone)
 	app.PUT(base+"/me/tour", h.Auth.SetTourSeen)
+
+	// The picture somebody is shown by, in place of their name on the bar.
+	app.GET(base+"/me/picture", h.Pictures.Get)
+	app.PUT(base+"/me/picture", h.Pictures.Save)
+	app.GET(base+"/me/picture/source", h.Pictures.Source)
+	app.DELETE(base+"/me/picture", h.Pictures.Delete)
 
 	// Everything held about one's own account, for handing over.
 	app.GET(base+"/me/export", h.Exports.Account)
@@ -226,6 +237,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.PUT(base+"/users/{id}/role", h.Users.AssignRole)
 	app.PUT(base+"/users/{id}/password", h.Users.SetPassword)
 	app.DELETE(base+"/users/{id}/second-factor", h.Users.RemoveSecondFactor)
+	app.PUT(base+"/users/{id}/access", h.Users.SetAccess)
 
 	// Ahead of the {id} routes, for the same reason the others are: "export" is
 	// not an id.
@@ -420,4 +432,28 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.POST(base+"/ticket-types", h.Catalog.CreateType)
 	app.PUT(base+"/ticket-types/{id}", h.Catalog.UpdateType)
 	app.DELETE(base+"/ticket-types/{id}", h.Catalog.DeleteType)
+}
+
+// ToolRoutes are the routes the MCP endpoint's tools call, with the handlers
+// RegisterRoutes serves them with: a tool calls exactly what the router would
+// have answered, and test/mcproute_test.go holds the two lists together.
+//
+// Only the work on tickets, never how the installation is run, which keeps
+// every route here off the administration log's table - a log a call made
+// in-process would pass round.
+func ToolRoutes(h Handlers) []mcp.Route {
+	const base = "/api/v1"
+
+	return []mcp.Route{
+		{Method: http.MethodGet, Path: base + "/me", Handler: h.Me.Me},
+		{Method: http.MethodGet, Path: base + "/queues", Handler: h.Queues.List},
+		{Method: http.MethodGet, Path: base + "/tickets", Handler: h.Tickets.List},
+		{Method: http.MethodGet, Path: base + "/tickets/overview", Handler: h.Tickets.Overview},
+		{Method: http.MethodGet, Path: base + "/tickets/{id}", Handler: h.Tickets.Get},
+		{Method: http.MethodGet, Path: base + "/tickets/{id}/articles", Handler: h.Tickets.Articles},
+		{Method: http.MethodPost, Path: base + "/tickets", Handler: h.Tickets.Create},
+		{Method: http.MethodPost, Path: base + "/tickets/{id}/articles", Handler: h.Tickets.AddArticle},
+		{Method: http.MethodPut, Path: base + "/tickets/{id}", Handler: h.Tickets.Update},
+		{Method: http.MethodGet, Path: base + "/faq/articles", Handler: h.FAQ.Articles},
+	}
 }

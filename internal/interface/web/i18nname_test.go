@@ -46,7 +46,7 @@ func TestATranslationNamesEveryFileCommandAndSettingItsEnglishDoes(t *testing.T)
 
 	var fromScript, fromMarkup []source
 
-	for _, call := range fallbackCall.FindAllStringSubmatch(withoutLineComments(asset(t, "/app.js")), -1) {
+	for _, call := range fallbackCall.FindAllStringSubmatch(withoutScriptComments(asset(t, "/app.js")), -1) {
 		var english strings.Builder
 		for _, part := range fallbackPart.FindAllStringSubmatch(call[2], -1) {
 			english.WriteString(part[1])

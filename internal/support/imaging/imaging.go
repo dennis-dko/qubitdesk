@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"image/draw"
+	"image/jpeg"
 	"image/png"
 	"strings"
 
@@ -186,12 +187,29 @@ func refuseTooManyPixels(body []byte) error {
 	return nil
 }
 
-// fitInto scales an image to fit inside a box.
+// fitInto scales an image to fit inside a box, as a PNG.
 //
 // The result is the image at its scaled size and nothing more - no transparent
 // margin out to the box, because the bar places the logo itself and a margin
 // would only fight it for room.
 func fitInto(body []byte, crop Crop, boxWidth, boxHeight int) ([]byte, error) {
+	scaled, err := scaledInto(body, crop, boxWidth, boxHeight)
+	if err != nil {
+		return nil, err
+	}
+
+	var out bytes.Buffer
+
+	if err := png.Encode(&out, scaled); err != nil {
+		return nil, fmt.Errorf("the logo could not be written: %w", err)
+	}
+
+	return out.Bytes(), nil
+}
+
+// scaledInto is the part of an image a crop names, scaled to fit inside a box,
+// for fitInto and Recode alike - so that both decode only past the pixel bound.
+func scaledInto(body []byte, crop Crop, boxWidth, boxHeight int) (*image.RGBA, error) {
 	if err := refuseTooManyPixels(body); err != nil {
 		return nil, err
 	}
@@ -231,13 +249,7 @@ func fitInto(body []byte, crop Crop, boxWidth, boxHeight int) ([]byte, error) {
 	// that ratio, which is exactly what a wordmark is made of.
 	xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), source, bounds, draw.Over, nil)
 
-	var out bytes.Buffer
-
-	if err := png.Encode(&out, scaled); err != nil {
-		return nil, fmt.Errorf("the logo could not be written: %w", err)
-	}
-
-	return out.Bytes(), nil
+	return scaled, nil
 }
 
 // decodeDataURI unpacks an inline image.
@@ -265,4 +277,41 @@ func decodeDataURI(uri string) (body []byte, contentType string, ok bool) {
 	}
 
 	return decoded, kind, true
+}
+
+// Recode writes a picture out again at no more than side pixels either way, to
+// be kept as what another part of it can be chosen from later.
+//
+// Decoded and written out rather than kept as it arrived, so that nothing of the
+// file survives but its pixels: none of what a camera notes beside them, which on
+// a telephone includes where the picture was taken. In the format it came in,
+// because a photograph written out as a PNG is several times the JPEG it was, and
+// a PNG written out as a JPEG loses whatever was see-through.
+func Recode(dataURI string, side int) (string, error) {
+	body, contentType, ok := decodeDataURI(dataURI)
+	if !ok {
+		return "", fmt.Errorf("the picture is not an inline image")
+	}
+
+	scaled, err := scaledInto(body, Crop{}, side, side)
+	if err != nil {
+		return "", err
+	}
+
+	var out bytes.Buffer
+
+	if contentType == "image/jpeg" {
+		// The quality the page writes a photograph at before sending it.
+		if err := jpeg.Encode(&out, scaled, &jpeg.Options{Quality: 90}); err != nil {
+			return "", fmt.Errorf("the picture could not be written: %w", err)
+		}
+
+		return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(out.Bytes()), nil
+	}
+
+	if err := png.Encode(&out, scaled); err != nil {
+		return "", fmt.Errorf("the picture could not be written: %w", err)
+	}
+
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(out.Bytes()), nil
 }

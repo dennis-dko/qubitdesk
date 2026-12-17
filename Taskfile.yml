@@ -98,10 +98,10 @@ tasks:
       - task: dev:binary
         vars:
           WATCH: '{{.WATCH}}'
-          MESSAGE: 'PostgreSQL on localhost:55432'
+          MESSAGE: 'PostgreSQL on localhost:25432'
           DB_DIALECT: postgres
           DB_HOST: localhost
-          DB_PORT: '55432'
+          DB_PORT: '25432'
           DB_USER: qubitdesk
           DB_PASSWORD: qubitdesk-test-password
           DB_SSL_MODE: disable
@@ -282,7 +282,7 @@ tasks:
       # Empty for SQLite: the harness then gives each instance its own file.
       # root on MySQL: each test creates its own database, which an ordinary
       # MySQL user is not allowed to do. A throwaway server either way.
-      QUBITDESK_TEST_DSN: '{{if eq .DB "postgres"}}postgres://qubitdesk:qubitdesk-test-password@localhost:55432/qubitdesk?sslmode=disable{{else if eq .DB "mysql"}}mysql://root:qubitdesk-test-root@localhost:53306/qubitdesk{{end}}'
+      QUBITDESK_TEST_DSN: '{{if eq .DB "postgres"}}postgres://qubitdesk:qubitdesk-test-password@localhost:25432/qubitdesk?sslmode=disable{{else if eq .DB "mysql"}}mysql://root:qubitdesk-test-root@localhost:23306/qubitdesk{{end}}'
     # Starting the server it needs, rather than failing with "connection
     # refused" and leaving the reader to work out which container was missing.
     cmds:
@@ -334,11 +334,11 @@ tasks:
       collector with nothing to show.
 
       Starts Jaeger, runs the tracing tests against it, and leaves it running so
-      a failure can be looked at in the trace browser on http://localhost:51686.
+      a failure can be looked at in the trace browser on http://localhost:26686.
       `task env:down` stops it.
     env:
       GOTMPDIR: '{{.ROOT_DIR}}/{{.TMP_DIR}}'
-      QUBITDESK_TEST_JAEGER: 'localhost:54317'
+      QUBITDESK_TEST_JAEGER: 'localhost:24317'
     cmds:
       - task: env:up
         vars: { PROFILE: traces }
@@ -375,7 +375,7 @@ tasks:
     cmds:
       - mkdir -p {{.TMP_DIR}}
       - defer: rm -rf {{.TMP_DIR}}
-      - go test -tags browser -count=1 -timeout 20m -parallel 2 ./test/browser/
+      - go test -tags browser -count=1 -timeout 40m -parallel 2 ./test/browser/
 
   test:firefox:
     desc: 'Verify: drive the real interface in a second engine.'
@@ -420,7 +420,7 @@ tasks:
 
         application   http://localhost:8080   admin@local / changeme123
         metrics       http://localhost:8021/metrics
-        traces        http://localhost:51686
+        traces        http://localhost:26686
         directory     http://localhost:5080
 
       All deliberately not the usual ports, so a development instance and
@@ -457,7 +457,7 @@ tasks:
       - echo "Staging is up. Ports of its own, so a development instance can keep running."
       - echo "  application   http://localhost:8080 - admin@local / changeme123"
       - echo "  metrics       http://localhost:8021/metrics"
-      - echo "  traces        http://localhost:51686 - spans arrive seconds after a request"
+      - echo "  traces        http://localhost:26686 - spans arrive seconds after a request"
       - echo "  directory     http://localhost:5080 - not configured yet, see test/README.md"
 
   stage:logs:

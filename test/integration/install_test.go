@@ -333,7 +333,7 @@ func waitForTheApplication(t *testing.T, c *installerClient) {
 // polls - and its markup carries `data-i18n="title"`, which is the exact string
 // the old check searched for. So the wait could be satisfied by the installer,
 // return while the handover had not begun, and hand the caller a port that was
-// about to close: the installer stops, and TestDatasource, ApplyDatasource,
+// about to close: the installer stops, and ProbeDatasource, ApplyDatasource,
 // gofr.New and the migrations all run before anything binds it again. The next
 // request in the test then met "connection refused".
 //

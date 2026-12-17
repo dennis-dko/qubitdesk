@@ -17,7 +17,7 @@ import (
 const userSelect = `SELECT u.id, u.name, u.email, u.role_id, COALESCE(r.name, ''),
 	u.password_hash, u.must_change_password, u.is_system,
 	u.totp_secret, u.totp_enabled, u.language, u.is_external, u.external_id, u.timezone,
-	u.tour_seen, u.theme
+	u.tour_seen, u.theme, u.dashboard, u.deactivated_at, u.locked_until, u.deactivated_by_directory
 	FROM users u LEFT JOIN roles r ON r.id = u.role_id`
 
 // UserRepository stores users in a SQL database.
@@ -150,30 +150,61 @@ func (r *UserRepository) GetAll(ctx context.Context) ([]*model.User, error) {
 	return users, nil
 }
 
-func (r *UserRepository) Update(ctx context.Context, user *model.User) (*model.User, error) {
-	secret, err := r.secrets.Seal(user.TOTPSecret)
-	if err != nil {
-		return nil, apperror.Internal(err)
-	}
+func (r *UserRepository) SetIdentity(ctx context.Context, user *model.User) error {
+	return r.set(ctx, user.Email, user.ID,
+		"UPDATE users SET name = ?, email = ? WHERE id = ?", user.Name, user.Email)
+}
 
-	found, err := r.update(ctx, "users",
-		"UPDATE users SET name = ?, email = ?, role_id = ?, password_hash = ?, "+
-			"must_change_password = ?, "+
-			"totp_secret = ?, totp_enabled = ?, language = ?, is_external = ?, "+
-			"external_id = ?, timezone = ?, tour_seen = ? WHERE id = ?",
-		user.ID,
-		user.Name, user.Email, user.RoleID, user.PasswordHash, user.MustChangePassword,
-		secret, user.TOTPEnabled, user.Language, user.IsExternal,
-		user.ExternalID, user.Timezone, user.TourSeen, user.ID)
+func (r *UserRepository) SetRole(ctx context.Context, user *model.User) error {
+	return r.set(ctx, "", user.ID, "UPDATE users SET role_id = ? WHERE id = ?", user.RoleID)
+}
+
+func (r *UserRepository) SetPassword(ctx context.Context, id uint, hash string, mustChange bool) error {
+	return r.set(ctx, "", id,
+		"UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?", hash, mustChange)
+}
+
+func (r *UserRepository) SetDirectoryEntry(ctx context.Context, user *model.User) error {
+	return r.set(ctx, user.Email, user.ID,
+		"UPDATE users SET name = ?, email = ?, is_external = ?, external_id = ?, "+
+			"password_hash = ?, must_change_password = ? WHERE id = ?",
+		user.Name, user.Email, user.IsExternal, user.ExternalID, user.PasswordHash, user.MustChangePassword)
+}
+
+func (r *UserRepository) RestoreSystemUser(ctx context.Context, id uint) error {
+	return r.set(ctx, "", id,
+		"UPDATE users SET is_system = ?, is_external = ?, external_id = '' WHERE id = ?", true, false)
+}
+
+// set runs one writer's statement, whose last placeholder is the account's id.
+// email is the address the statement writes, if it writes one, for naming it
+// when another account has it already.
+func (r *UserRepository) set(ctx context.Context, email string, id uint, query string, args ...any) error {
+	found, err := r.update(ctx, "users", query, id, append(args, id)...)
 	if err != nil {
-		return nil, translateUserErr(err, user.Email)
+		return translateUserErr(err, email)
 	}
 
 	if !found {
-		return nil, apperror.NotFound("user", strconv.FormatUint(uint64(user.ID), 10))
+		return apperror.NotFound("user", strconv.FormatUint(uint64(id), 10))
 	}
 
-	return r.GetByID(ctx, user.ID)
+	return nil
+}
+
+func (r *UserRepository) SetAccess(ctx context.Context, user *model.User) error {
+	found, err := r.update(ctx, "users",
+		"UPDATE users SET deactivated_at = ?, locked_until = ?, deactivated_by_directory = ? WHERE id = ?",
+		user.ID, user.DeactivatedAt, user.LockedUntil, user.DeactivatedByDirectory, user.ID)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+
+	if !found {
+		return apperror.NotFound("user", strconv.FormatUint(uint64(user.ID), 10))
+	}
+
+	return nil
 }
 
 func (r *UserRepository) Delete(ctx context.Context, id uint) error {
@@ -201,15 +232,25 @@ type scanner interface {
 // where a TOTP seed turns back into itself and no way to add a fifth read that
 // forgets to.
 func (r *UserRepository) scanUser(s scanner) (*model.User, error) {
-	var user model.User
+	var (
+		user        model.User
+		dashboard   string
+		deactivated dateTime
+		lockedUntil dateTime
+	)
 
 	err := s.Scan(&user.ID, &user.Name, &user.Email, &user.RoleID, &user.RoleName,
 		&user.PasswordHash, &user.MustChangePassword, &user.IsSystem,
 		&user.TOTPSecret, &user.TOTPEnabled, &user.Language, &user.IsExternal, &user.ExternalID,
-		&user.Timezone, &user.TourSeen, &user.Theme)
+		&user.Timezone, &user.TourSeen, &user.Theme, &dashboard,
+		&deactivated, &lockedUntil, &user.DeactivatedByDirectory)
 	if err != nil {
 		return nil, err
 	}
+
+	user.Dashboard = model.DashboardOf(dashboard)
+	user.DeactivatedAt = ptr(deactivated)
+	user.LockedUntil = ptr(lockedUntil)
 
 	secret, err := r.secrets.Open(user.TOTPSecret)
 	if err != nil {
@@ -268,6 +309,8 @@ func (r *UserRepository) SetPreference(
 		query = "UPDATE users SET timezone = ? WHERE id = ?"
 	case repository.PreferenceTheme:
 		query = "UPDATE users SET theme = ? WHERE id = ?"
+	case repository.PreferenceDashboard:
+		query = "UPDATE users SET dashboard = ? WHERE id = ?"
 	default:
 		return fmt.Errorf("unknown user preference %d", field)
 	}

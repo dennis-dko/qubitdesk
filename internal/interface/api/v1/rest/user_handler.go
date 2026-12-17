@@ -2,6 +2,7 @@ package rest
 
 import (
 	"context"
+	"time"
 
 	"gofr.dev/pkg/gofr"
 
@@ -156,10 +157,11 @@ func (h *UserHandler) Update(c *gofr.Context) (any, error) {
 	}
 
 	result, err := h.users.UpdateUser(c, command.UpdateUserCommand{
-		ID:    id,
-		Name:  req.Name,
-		Email: req.Email,
-		Role:  req.Role,
+		ID:      id,
+		Name:    req.Name,
+		Email:   req.Email,
+		Role:    req.Role,
+		Version: req.Version,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -280,9 +282,55 @@ func (h *UserHandler) SetPassword(c *gofr.Context) (any, error) {
 	// After the password rather than before it. A failed reset that had already
 	// signed somebody out would be the worst of both: they still cannot get in
 	// with a new password, and they have lost the session they had.
-	h.endSessionsOf(c, id)
+	h.endSessionsOf(c, id, "given a new password")
 
 	return map[string]string{"status": "reset"}, nil
+}
+
+// SetAccess handles PUT /api/v1/users/{id}/access: whether the account may be
+// used - active, deactivated, or locked to the end of a day.
+//
+// Guarded by users:write, which already creates, moves and deletes accounts;
+// taking one out of use is the least of those, the one that keeps the hours.
+// Which accounts stay in use is the domain's to say. The open sessions end here,
+// after the change, as they do after a password reset: they would be refused on
+// their next request anyway, but one outliving the account's return to use
+// would let somebody back in without signing in again.
+func (h *UserHandler) SetAccess(c *gofr.Context) (any, error) {
+	principal, err := h.authz.Require(c, model.PermUserWrite)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := pathID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	var req SetAccessRequest
+	if err := bind(c, &req); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	var lastDay *time.Time
+
+	if req.Until != nil && !req.Until.IsZero() {
+		day := req.Until.Time
+		lastDay = &day
+	}
+
+	timezone := h.timezone.resolve(c)
+
+	user, err := h.domain.SetAccess(c, principal.User, id, model.Access(req.Access), lastDay, timezone)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if user.AccessAt(time.Now()) != model.AccessActive {
+		h.endSessionsOf(c, id, "taken out of use")
+	}
+
+	return newUserResponseFromModel(user, timezone), nil
 }
 
 // RemoveSecondFactor handles DELETE /api/v1/users/{id}/second-factor.
@@ -319,27 +367,27 @@ func (h *UserHandler) RemoveSecondFactor(c *gofr.Context) (any, error) {
 }
 
 // endSessionsOf ends the open sessions of an account whose password has just
-// been reset.
+// been reset, or which has just been taken out of use - what names which.
 //
-// A failure to end them is not a failure of the reset. The password is
-// changed, which is what was asked for, and reporting an error would say the
-// opposite - so the answer stays what it is. But it is logged here: the reset
-// exists to lock somebody out, sessions that survive it are exactly what it was
-// meant to end, and nothing further along the path says so.
-func (h *UserHandler) endSessionsOf(c *gofr.Context, id uint) {
-	h.sessions.afterReset(c, id)
+// A failure to end them is not a failure of the change. It is made, which is
+// what was asked for, and reporting an error would say the opposite - so the
+// answer stays what it is. But it is logged here: both changes exist to lock
+// somebody out, sessions that survive them are exactly what they were meant to
+// end, and nothing further along the path says so.
+func (h *UserHandler) endSessionsOf(c *gofr.Context, id uint, what string) {
+	h.sessions.after(c, id, what)
 }
 
-// afterReset ends the open sessions of the account whose password was just
-// reset, and logs rather than reports a failure to: see endSessionsOf. Nothing
-// is ended without an ender.
-func (e *SessionEnder) afterReset(c *gofr.Context, id uint) {
+// after ends the open sessions of an account a change has just locked out -
+// given a new password, or taken out of use - and logs rather than reports a
+// failure to: see endSessionsOf. Nothing is ended without an ender.
+func (e *SessionEnder) after(c *gofr.Context, id uint, what string) {
 	if e == nil {
 		return
 	}
 
 	if err := e.end(c.Context, id); err != nil {
-		c.Logger.Errorf("the password of account %d was reset, but its open sessions "+
-			"could not be ended and are still signed in: %v", id, err)
+		c.Logger.Errorf("account %d was %s, but its open sessions could not be ended "+
+			"and are still signed in: %v", id, what, err)
 	}
 }

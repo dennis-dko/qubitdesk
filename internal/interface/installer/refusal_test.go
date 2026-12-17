@@ -122,16 +122,12 @@ func TestAConnectionThatCannotBeSavedIsNamed(t *testing.T) {
 }
 
 // A connection the driver would read otherwise than it was typed is refused,
-// and says why, before anything is dialled.
+// and says why, before anything is dialled - and one it reads as typed is dialled.
 //
-// GoFr writes the connection string with the values as they are, and the probe
-// writes it the same way, so a probe that succeeds proves nothing about this.
-// Measured: with no password a PostgreSQL connection reads "password=
-// dbname=qubitdesk", the driver takes "dbname=qubitdesk" for the password, and the server
-// opens the database named after the account - against a server that asks for
-// no password, the installer saved it and the application created its tables in
-// "postgres" while its log said the database it had been given. A space in the
-// password was refused by the driver's parser, in its own English.
+// The probe writes the connection string the way GoFr does, so a probe that
+// succeeds proves nothing about this. Since GoFr v1.65.0 quotes PostgreSQL's
+// values, a space and an empty password arrive as typed; a value quoted by hand
+// is passed on as it is, and the server is given it without its quotes.
 func TestAConnectionTheDriverWouldReadOtherwiseIsRefused(t *testing.T) {
 	s := &server{
 		cfg:  Config{Token: "the-token", DatasourceFile: filepath.Join(t.TempDir(), "datasource.json"), Logf: t.Logf},
@@ -140,12 +136,18 @@ func TestAConnectionTheDriverWouldReadOtherwiseIsRefused(t *testing.T) {
 
 	// Nothing listens on port 1, so whatever is let through fails at once.
 	for _, c := range []struct{ what, body, code string }{
-		{"a PostgreSQL connection without a password",
-			`{"dialect":"postgres","name":"qubitdesk","host":"127.0.0.1","port":"1","user":"postgres"}`,
-			"passwordSwallowsName"},
-		{"a PostgreSQL password with a space",
-			`{"dialect":"postgres","name":"qubitdesk","host":"127.0.0.1","port":"1","user":"qubitdesk","password":"two words"}`,
+		{"a PostgreSQL password quoted by hand",
+			`{"dialect":"postgres","name":"qubitdesk","host":"127.0.0.1","port":"1","user":"qubitdesk","password":"'secret'"}`,
 			"postgresMisread"},
+		{"a PostgreSQL password with a space, which arrives as typed",
+			`{"dialect":"postgres","name":"qubitdesk","host":"127.0.0.1","port":"1","user":"qubitdesk","password":"two words"}`,
+			"probeFailed"},
+		{"a PostgreSQL connection without a password, which names its database",
+			`{"dialect":"postgres","name":"qubitdesk","host":"127.0.0.1","port":"1","user":"postgres"}`,
+			"probeFailed"},
+		{"a PostgreSQL SSL mode in capitals, which the driver does not take",
+			`{"dialect":"postgres","name":"qubitdesk","host":"127.0.0.1","port":"1","user":"qubitdesk","password":"x","sslMode":"Require"}`,
+			"unsupportedSSLMode"},
 		{"a MySQL address without its brackets",
 			`{"dialect":"mysql","name":"qubitdesk","host":"::1","port":"1","user":"qubitdesk","password":"x"}`,
 			"mysqlMisread"},

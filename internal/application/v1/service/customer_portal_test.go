@@ -315,11 +315,11 @@ func TestAContactsAccountIsGivenNoRoleThatAdministers(t *testing.T) {
 		t.Fatalf("move the account to a role that does not administer: %v", err)
 	}
 
-	_, err = f.roles.UpdateRole(ctx, plus.ID, nil, nil, []string{model.PermPortalUse, model.PermUserWrite})
+	_, err = f.roles.UpdateRole(ctx, plus.ID, nil, nil, []string{model.PermPortalUse, model.PermUserWrite}, "")
 	refusedWith(t, err, "roleHeldByPortalAccounts")
 
 	if _, err := f.roles.UpdateRole(ctx, plus.ID, nil, nil,
-		[]string{model.PermPortalUse, model.PermFAQRead}); err != nil {
+		[]string{model.PermPortalUse, model.PermFAQRead}, ""); err != nil {
 		t.Errorf("a right that does not administer was refused: %v", err)
 	}
 

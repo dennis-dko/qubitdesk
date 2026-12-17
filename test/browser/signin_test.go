@@ -175,7 +175,7 @@ func (p *page) readyAdmin() {
 	p.settleWizard()
 
 	p.run("replace the initial password",
-		chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID),
 		chromedp.SendKeys(`#form-password input[name="currentPassword"]`,
@@ -226,7 +226,8 @@ func (p *page) readyAdmin() {
 	p.markTourSeen()
 }
 
-// markTourSeen records the walk through as seen, so it never opens.
+// markTourSeen records the walk through as seen, so it never opens, and puts away
+// one the page had already begun.
 //
 // The same endpoint the "skip" button uses, which is what makes this safe: it is
 // what the application itself does, not a state only the tests can reach.
@@ -257,12 +258,17 @@ func (p *page) markTourSeen() {
 			status, p.app.Log())
 	}
 
-	// Already open, if it got there first. Nothing to wait for when it did not:
-	// the record above is what stops it opening later.
-	if p.visible("#tour-bubble") {
-		p.run("skip the walk through", p.click("#tour-end"))
-		p.waitGone("#tour-bubble")
-	}
+	// Already open, if it got there first - and that cannot be told from whether
+	// its bubble shows. A walk the page began before the record above seals the
+	// page at once and draws its bubble two frames later, so a look in between
+	// saw nothing, moved on, and every press after it went into the blocker: the
+	// ticket case's sign-out spent its whole patience there on main. So the
+	// greeting is waited for and the walk ended, as settleWelcome does; endTour
+	// is a no-op where none is running, and placeTour draws nothing once ended.
+	p.run("wait for the greeting to be decided",
+		chromedp.WaitReady("html[data-greeted='yes']", chromedp.ByQuery))
+	p.run("put the walk through away", chromedp.Evaluate(`endTour()`, nil))
+	p.waitGone("#tour-bubble")
 }
 
 // workerEmail and workerPassword are the account readyWorker signs in as.
@@ -288,7 +294,7 @@ func (p *page) becomeWorker() {
 
 	p.createOrdinaryAccount(p.t, workerEmail, workerPassword)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(workerEmail, workerPassword)
@@ -407,7 +413,7 @@ func TestTheSignInScreenIsNeverPutOverASession(t *testing.T) {
 
 	// And the application underneath is untouched: this is about not covering it,
 	// not about hiding something and leaving the page half dismantled.
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`))
+	p.run("open Settings", p.openFromTheAccount("admin"))
 	p.waitShown("#view-admin")
 
 	// And in the gap the first attempt at this missed: a sign-in takes the screen
@@ -438,7 +444,7 @@ func TestTheSignInScreenIsNeverPutOverASession(t *testing.T) {
 	}
 
 	// And signing out still gets there, because that gives the screen back.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID))
+	p.run("sign out", pressSignOut())
 	p.waitShown("#login-screen")
 }
 
@@ -462,8 +468,8 @@ func TestASessionTheServerNoLongerAcceptsTakesTheScreenWithIt(t *testing.T) {
 	// Something typed and unsaved, to see that it goes with the rest: a draft
 	// belongs to whoever typed it, and the next person at this browser is not
 	// them.
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")
 

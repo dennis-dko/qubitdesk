@@ -3,6 +3,8 @@
 package browser
 
 import (
+	"fmt"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +23,7 @@ func TestTurningMaintenanceModeOnAndOffFromTheInterface(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#form-maintenance", chromedp.ByID))
 
@@ -45,7 +47,7 @@ func TestTurningMaintenanceModeOnAndOffFromTheInterface(t *testing.T) {
 	// page, which the sign-in screen has always covered: checkVisibility does not
 	// see one element under another, so the case passed on a notice nobody could
 	// read, and failed only once the page under the screen stopped being drawn.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if !p.visible("#login-maintenance") ||
@@ -59,7 +61,7 @@ func TestTurningMaintenanceModeOnAndOffFromTheInterface(t *testing.T) {
 	p.waitGone("#login-screen")
 	p.settleWizard()
 
-	p.run("turn it off", p.click(`.tab[data-view="admin"]`),
+	p.run("turn it off", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#form-maintenance", chromedp.ByID),
 		p.click(`#form-maintenance input[name="enabled"]`),
@@ -90,7 +92,7 @@ func TestTheSignInScreenSaysWhoMaySignInDuringMaintenance(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#form-maintenance", chromedp.ByID))
 
@@ -102,7 +104,7 @@ func TestTheSignInScreenSaysWhoMaySignInDuringMaintenance(t *testing.T) {
 	p.run("confirm", p.click(".confirm-overlay button:not(.secondary)"))
 	p.waitForText("#toast", "out of service")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if !p.visible("#login-maintenance-who") {
@@ -128,7 +130,7 @@ func TestTheMaintenanceCardNamesEveryoneWhoMayWork(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#form-maintenance", chromedp.ByID))
 
@@ -158,7 +160,7 @@ func TestTheMaintenanceQuestionNamesEveryoneWhoMayWork(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#form-maintenance", chromedp.ByID))
 
@@ -190,5 +192,122 @@ func TestTheMaintenanceQuestionNamesEveryoneWhoMayWork(t *testing.T) {
 				"but this account, where everybody who may administer stays: %q",
 				language.code, asked)
 		}
+	}
+}
+
+// A notice stands as wide as the cards under it, and where they stand.
+//
+// The maintainer found on 2026-12-02 that the maintenance notice was a strip
+// in the middle of the screen over cards twice its width: in the page's column,
+// which centres what it holds, a notice took the width of its sentence.
+func TestANoticeStandsAsWideAsTheCards(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var on bool
+
+	p.awaitJSON(`(async () => {
+		await api('/settings/maintenance', { method: 'PUT', body: JSON.stringify({ enabled: true, message: '' }) });
+		await refreshAll();
+		return true;
+	})()`, &on)
+
+	for _, width := range []int64{1600, 1280, 390} {
+		p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 900))
+
+		var edges struct {
+			Notice []float64 `json:"notice"`
+			Card   []float64 `json:"card"`
+		}
+
+		p.awaitJSON(`(async () => {
+			await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+			const edges = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; };
+			const card = [...document.querySelectorAll('main .card')].find((c) => c.getBoundingClientRect().width > 0);
+			return { notice: edges(document.querySelector('#maintenance-banner')), card: edges(card) };
+		})()`, &edges)
+
+		if math.Abs(edges.Notice[0]-edges.Card[0]) > 1 || math.Abs(edges.Notice[1]-edges.Card[1]) > 1 {
+			t.Errorf("%dpx: the notice runs from %.0f to %.0f and the cards from %.0f to %.0f",
+				width, edges.Notice[0], edges.Notice[1], edges.Card[0], edges.Card[1])
+		}
+	}
+}
+
+// A sign-in refused because the installation is out of service says so.
+//
+// The server answers such a sign-in 503 rather than 401, because the password
+// was right, and the page put up "email address or password is not correct"
+// for every refusal alike - which sends somebody to reset a password that
+// works, as the maintainer found on 2026-12-02. A wrong password still reads as
+// a wrong password.
+func TestASignInRefusedForMaintenanceSaysSo(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.createOrdinaryAccount(t, workerEmail, workerPassword)
+	switchMaintenanceOn(t, p, "")
+
+	p.run("sign out", pressSignOut(),
+		chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signIn(workerEmail, workerPassword)
+	p.waitShown("#login-error")
+
+	if said := p.text("#login-error"); strings.Contains(said, "not correct") || !strings.Contains(strings.ToLower(said), "admin") {
+		t.Errorf("a right password refused for maintenance reads %q, want it said that only administrators may sign in", said)
+	}
+
+	p.run("start again", chromedp.Evaluate(`document.querySelector('#form-login input[name="email"]').value = ''`, nil))
+	p.signIn(workerEmail, "not-the-password-1")
+	p.waitForText("#login-error", "not correct")
+}
+
+// Who may still sign in during maintenance can be read on the sign-in screen.
+//
+// It stood as a muted line straight on the backdrop, half lost in its drawing,
+// and the maintainer asked on 2026-12-02 for it to stand out. It stands on a
+// ground of its own now, in the screen's text colour, as wide as the notice
+// above it.
+func TestWhoMaySignInDuringMaintenanceCanBeRead(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	switchMaintenanceOn(t, p, "")
+
+	p.run("sign out", pressSignOut(),
+		chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.waitShown("#login-maintenance-who")
+
+	var who struct {
+		Ground string  `json:"ground"`
+		Colour string  `json:"colour"`
+		Text   string  `json:"text"`
+		Width  float64 `json:"width"`
+		Notice float64 `json:"notice"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const who = document.querySelector('#login-maintenance-who');
+		const probe = document.createElement('span');
+		probe.style.color = 'var(--text)';
+		document.body.append(probe);
+		const text = getComputedStyle(probe).color;
+		probe.remove();
+		return {
+			ground: getComputedStyle(who).backgroundColor,
+			colour: getComputedStyle(who).color,
+			text,
+			width: who.getBoundingClientRect().width,
+			notice: document.querySelector('#login-maintenance').getBoundingClientRect().width,
+		};
+	})())`, &who)
+
+	if who.Ground == "rgba(0, 0, 0, 0)" || who.Colour != who.Text || math.Abs(who.Width-who.Notice) > 1 {
+		t.Errorf("who may sign in stands on %s in %s (the text colour is %s), %.0fpx wide under a notice %.0fpx wide",
+			who.Ground, who.Colour, who.Text, who.Width, who.Notice)
 	}
 }

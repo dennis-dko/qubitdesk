@@ -85,7 +85,7 @@ nothing sets the variable.
 | `AUTH_ENABLED` | `true` | `false` gives **every** caller full admin rights |
 | `SECRET_KEY` | empty | base64 of 32 bytes. Encrypts the second factors, the directory password, a sign-in provider's client secret and the key that signs a push to a browser in the database. Empty stores them in the clear, as before, and logs a line saying so. **Losing it costs every enrolled second factor** - a backup made under it is restored with it, or without those secrets |
 | `BACKUP_PASSPHRASE` | empty | seals every backup, at least twelve characters. **Without one no backup is made**, and the *Backups* card says so. A restore needs it, so keep it with `SECRET_KEY` and away from the server |
-| `BACKUP_DIR` | `backups` | where scheduled backups are kept, beside `configs/` unless absolute; `/data/backups` on the data volume under Compose |
+| `BACKUP_DIR` | `backups` | where backups are kept, beside `configs/` unless absolute; the image sets `/data/backups`, on its volume |
 | `SESSION_LIFETIME` | `12h` | how long a sign-in stays valid. **Administered under Settings**; not in `configs/.env` |
 | `TLS_ENABLED` | `false` | HTTPS with Let's Encrypt |
 | `TLS_DOMAINS` | – | comma separated; the names Let's Encrypt is asked about. One of this or the two below is required when TLS is on |
@@ -96,10 +96,10 @@ nothing sets the variable.
 | `HSTS_MAX_AGE` | `8760h` | only sent over HTTPS. `0` switches it off, and tells browsers that stored it before to forget it |
 | `RATE_LIMIT` / `RATE_LIMIT_WINDOW` | `30` / `1m` | sign-in and token requests per client. **Administered under Settings**; not in `configs/.env` |
 | `TRUSTED_PROXIES` | empty | comma separated CIDR ranges or addresses whose `X-Forwarded-For` the rate limiter may believe. Loopback is always believed, so the built-in HTTPS front end needs no entry — this is for a proxy that is somewhere else, such as an nginx in the next container. Leave it empty when nothing is in front: a forwarded header from the open network is written by the client, so believing it would hand out a fresh sign-in budget per request |
-| `UPDATE_CHECK` | `true` | ask the release feed whether a newer version exists. `false` for an installation that must not reach the internet. The answer is kept for six hours, so the *Version* card can be up to that far behind a release you have just cut — **Check for updates** on the card asks at once, at most once every five minutes |
+| `UPDATE_CHECK` | `true` | ask the release feed whether a newer version exists. `false` for an installation that must not reach the internet. The answer is kept for six hours, and each administrator's sign-in asks afresh once, so the *Version* card is behind a release you have just cut only until somebody next signs in — **Check for updates** on the card asks at once, at most once every five minutes |
 | `UPDATE_FEED` | GitHub | where to ask — a mirror, a proxy, or a fork's own releases |
 | `UPDATE_TOKEN` | empty | identifies this installation to the feed. Almost never needed: checking takes no credentials. The limit is counted **per address**, so a dozen instances behind one office connection share sixty checks an hour, and running out answers `403` |
-| `LDAP_SYNC_SCHEDULE` | empty | cron for the directory reconciliation; empty means manual only. Administered under *Settings* as well, where what is saved wins from the next start |
+| `LDAP_SYNC_SCHEDULE` | empty | cron for the directory reconciliation; empty means manual only. Administered under *Settings* as well, where what is saved wins from the next start. The card shows the file's schedule while none is saved, and saving it unchanged keeps it the file's |
 | `LDAP_SYNC_MAX_DELETE_RATIO` | `0.5` | refuse a run removing more than this share of directory accounts. **Administered under Settings**; not in `configs/.env` |
 | `LOG_LEVEL` | `INFO` | `DEBUG`…`FATAL`; anything else is read as `INFO`. **Administered under Settings**; in `configs/.dev.env` only |
 | `TRACE_EXPORTER` | empty | `otlp` or `jaeger`; empty exports nothing |
@@ -110,10 +110,11 @@ nothing sets the variable.
 
 A few of the values above are **operational limits** rather than deployment
 facts, so *Settings → Operation and limits* overrides them while the
-application runs — no restart, no file access. A field left empty keeps
-following the file, and its value is shown as the placeholder, so it is always
-visible what a blank field means. The screen also prints what is currently in
-force, and *Reset* drops every override at once.
+application runs — no restart, no file access. Each field shows the value in
+force: the file's, unless it was set here. A field holding the file's value, or
+emptied, keeps following the file - saving the form unchanged stores nothing -
+and an emptied one shows the file's value as its placeholder. The screen also
+prints what is currently in force, and *Reset* drops every override at once.
 
 | Administered from the interface | Applies |
 | --- | --- |
@@ -166,19 +167,52 @@ For PostgreSQL also set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` and
 button probes them before you commit. A connection saved there is written to
 `configs/datasource.json` and applied on the next restart; switching a live
 database under running requests is not safe, so it is deliberately not done.
-Saving does not try the connection, so that one can be prepared for a server
-that is not up yet - but the restart button does: it refuses to restart into a
-database that does not answer, because the start would end on it and nothing
-would be left to put it right from. Any other restart still reads the file.
+Saving a changed connection tries it first and keeps it only when the database
+answers, because a start nobody pressed for - the host back after a power cut -
+ends on one that does not, with nothing left to put it right from. It also
+reads what the database holds, the way that start's migrations would meet it:
 
-PostgreSQL needs a password here even where the server asks for none - any value
-does then. The connection is written with the values as they are, and in that
-form an empty password takes the database's name for itself, so the server opens
-the database named after the account: measured, the tables went into `postgres`
-while the log named `DB_NAME`. The installer and *Settings* refuse such a
-connection, and one the driver would mangle in other ways, which
-[the operations manual](../deploy/OPERATION.md) lists; an installation already
-running on one keeps its data where it is and is told so at every start.
+| The database holds | Saving it |
+| --- | --- |
+| this version's installation | keeps it |
+| an earlier version's | keeps it, and the next start brings it up to this version - after which the earlier one cannot use it |
+| nothing, or it is a SQLite file that does not exist yet | keeps it only once you confirm: the next start sets up a new, empty installation there, with the built-in administrator on its initial password. Nothing is deleted; the database in use keeps its data |
+| a newer version of QubitDesk | refuses it: this version would use it blind, because GoFr runs only the migrations above the newest one applied |
+| tables of another application | refuses it: the first migration would end the start on a table that is already there |
+| nothing, while the database its connection reached up to v0.4.63 holds an installation | refuses it: the installation is kept there, and the start would refuse this one too - see the empty password below |
+
+*Test connection* says the same before anything is saved, and creates nothing:
+a SQLite name that does not exist is reported rather than made, which is how a
+mistyped one used to become a new installation. The restart button and the
+update ask the connection the next start opens again just before they replace
+the process: they refuse a database that does not answer, holds another
+application's tables, or is empty while the one its connection reached up to
+v0.4.63 holds an installation, and the restart also one holding a newer
+version. Any other restart still reads the file.
+
+The installer reads the database the same way before it accepts one, and
+refuses another application's tables, a newer version, and an empty database
+while the one its connection reached up to v0.4.63 holds an installation, for
+the same reason: once the connection is written down every start opens it, so a
+start that ends on it never serves the installer again. Any other empty
+database or a file that does not exist yet is what the installer is for, so it
+asks nothing about either; its *Test connection* says what it found, and a
+database holding an installation is started on as it is - which is how a binary
+that has lost its connection file finds its installation again.
+
+An empty password is sent as an empty password, so a PostgreSQL server that asks
+for none needs none here. Up to v0.4.63 it was not, nor was one ending in a
+backslash: the connection usually went to the database named after the account
+instead, and that is where an installation that ran on one keeps its tables. So
+an empty database is refused - by the start, the installer, *Settings*, the
+restart and the update - while the one such a connection reached holds an
+installation. The installer and *Settings* also refuse a value the driver would
+read otherwise than it was typed - one already in single quotes, or with a
+backslash before a space, a quote or a backslash, which the database layer
+passes on unchanged - and [the operations manual](../deploy/OPERATION.md) lists
+those, together with what such an installation sets before it is updated. An
+installation already running on a connection the driver misreads keeps its data
+where it is and is told so at every start.
 
 On an installation configured through the environment — a compose deployment, or
 a container run with `DB_*` set — there is no such file, so the card is filled

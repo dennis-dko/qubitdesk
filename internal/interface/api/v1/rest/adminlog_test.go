@@ -10,6 +10,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
 )
 
@@ -72,7 +73,7 @@ func TestAnAdministrativeChangeIsRecordedOnceItWentThrough(t *testing.T) {
 		t.Errorf("the handler read %q, want the request whole", handled)
 	}
 
-	recorded, err := events.Before(context.Background(), 0, 10)
+	recorded, _, err := events.Find(context.Background(), repository.AdminEventFilter{Limit: 10})
 	if err != nil {
 		t.Fatalf("read the log: %v", err)
 	}
@@ -89,5 +90,20 @@ func TestAnAdministrativeChangeIsRecordedOnceItWentThrough(t *testing.T) {
 
 	if role.Action != "user.role" || role.TargetID != 5 || role.Detail != "agent" {
 		t.Errorf("the role reads %+v, want account 5 given agent", role)
+	}
+}
+
+// Every change the log records can be searched for by the words its sentence
+// says. The screen sends the actions whose sentence holds what was typed, and
+// one the server did not take for an action refused the whole search - so with
+// a shape that only knew one lower-case word before the dot, a service level's
+// changes and an execution plan's made every search meeting their sentences,
+// "angelegt" among them, find nothing at all.
+func TestEveryRecordedActionIsOneTheSearchTakes(t *testing.T) {
+	for _, change := range administrativeChanges {
+		if !anAction(change.action) {
+			t.Errorf("%s %s is recorded as %s, which ?actions= refuses as no action",
+				change.method, change.route, change.action)
+		}
 	}
 }

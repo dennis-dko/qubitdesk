@@ -4,7 +4,9 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
@@ -15,7 +17,7 @@ type RoleService interface {
 	ListRoles(ctx context.Context) ([]*model.Role, error)
 	GetRole(ctx context.Context, id uint) (*model.Role, error)
 	CreateRole(ctx context.Context, name, description string, permissions []string) (*model.Role, error)
-	UpdateRole(ctx context.Context, id uint, name, description *string, permissions []string) (*model.Role, error)
+	UpdateRole(ctx context.Context, id uint, name, description *string, permissions []string, version string) (*model.Role, error)
 	DeleteRole(ctx context.Context, id uint) error
 }
 
@@ -25,6 +27,11 @@ type RoleService interface {
 type RoleApplicationService struct {
 	roles    repository.RoleRepository
 	contacts repository.ContactRepository
+
+	// edits lets one change of a role through at a time, from the role as it
+	// stands to the write, so two changes sent with the same version cannot both
+	// pass the check before either has written.
+	edits sync.Mutex
 }
 
 // NewRoleApplicationService works on the roles, and asks the contacts how many
@@ -78,13 +85,21 @@ func (s *RoleApplicationService) UpdateRole(
 	id uint,
 	name, description *string,
 	permissions []string,
+	version string,
 ) (*model.Role, error) {
 	if id == 0 {
 		return nil, apperror.InvalidFields("id")
 	}
 
+	s.edits.Lock()
+	defer s.edits.Unlock()
+
 	role, err := s.roles.GetByID(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := common.RequireUnchanged(version, common.RoleVersion(role)); err != nil {
 		return nil, err
 	}
 
@@ -217,7 +232,7 @@ func (s *RoleApplicationService) DeleteRole(ctx context.Context, id uint) error 
 			WithCode("defaultRoleUndeletable", role.Name)
 	}
 
-	inUse, err := s.roles.CountUsers(ctx, id)
+	inUse, err := s.roles.DeleteUnassigned(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -227,7 +242,7 @@ func (s *RoleApplicationService) DeleteRole(ctx context.Context, id uint) error 
 			WithCode("roleStillAssigned", role.Name, inUse)
 	}
 
-	return s.roles.Delete(ctx, id)
+	return nil
 }
 
 // validateRole checks the name and rejects permissions the application does

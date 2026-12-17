@@ -136,8 +136,8 @@ type Branding struct {
 
 	// The part of the logo each of those is made from. The zero value is the
 	// whole image, which is what a logo starts as.
-	HeaderCrop LogoCrop
-	BannerCrop LogoCrop
+	HeaderCrop Crop
+	BannerCrop Crop
 
 	FooterText  string
 	CompanyName string
@@ -314,26 +314,27 @@ func DefaultLDAPConfig() LDAPConfig {
 	}
 }
 
-// LogoCrop is the part of the logo one place uses, as fractions of the whole.
+// Crop is the part of an image one place uses - of the logo, or of the picture
+// an account is shown by - as fractions of the whole.
 //
 // Fractions rather than pixels, because it is chosen against the image as the
 // browser drew it and applied to the original: two different sizes, neither of
 // which the other should have to know.
-type LogoCrop struct {
+type Crop struct {
 	X, Y, W, H float64
 }
 
 // Whole reports whether this selects the entire image, which is the default.
-func (c LogoCrop) Whole() bool {
+func (c Crop) Whole() bool {
 	return c.W <= 0 || c.H <= 0
 }
 
 // String is how a crop is stored: four numbers, or empty for the whole image.
 //
-// Its own small format rather than JSON in a settings value, because the settings
-// table holds strings people read when something has gone wrong, and
+// Its own small format rather than JSON in a settings value or a column, because
+// those hold strings people read when something has gone wrong, and
 // "0.00,0.10,0.35,0.80" is legible in a way an escaped object is not.
-func (c LogoCrop) String() string {
+func (c Crop) String() string {
 	if c.Whole() {
 		return ""
 	}
@@ -341,13 +342,13 @@ func (c LogoCrop) String() string {
 	return fmt.Sprintf("%.4f,%.4f,%.4f,%.4f", c.X, c.Y, c.W, c.H)
 }
 
-// ParseLogoCrop reads what String wrote. Anything unreadable is the whole image,
-// which is the safe answer: a logo shown complete is never wrong, only sometimes
-// small.
-func ParseLogoCrop(raw string) LogoCrop {
+// ParseCrop reads what String wrote. Anything unreadable is the whole image,
+// which is the safe answer: an image shown complete is never wrong, only
+// sometimes small.
+func ParseCrop(raw string) Crop {
 	parts := strings.Split(strings.TrimSpace(raw), ",")
 	if len(parts) != 4 {
-		return LogoCrop{}
+		return Crop{}
 	}
 
 	values := make([]float64, 4)
@@ -355,11 +356,11 @@ func ParseLogoCrop(raw string) LogoCrop {
 	for i, part := range parts {
 		value, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
 		if err != nil {
-			return LogoCrop{}
+			return Crop{}
 		}
 
 		values[i] = value
 	}
 
-	return LogoCrop{X: values[0], Y: values[1], W: values[2], H: values[3]}
+	return Crop{X: values[0], Y: values[1], W: values[2], H: values[3]}
 }

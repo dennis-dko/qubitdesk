@@ -270,11 +270,12 @@ tap 'Cancel'
 # and connects only once Connect is pressed.
 adb shell "am start -a android.intent.action.VIEW -d 'qubitdesk://connect?url=http%3A%2F%2F10.0.2.2%3A$port&token=$token'" > /dev/null
 tap 'Connect'
-tap 'Menu'
-tap 'Time entries'
+tap 'Stopwatch'
 await 'Stop and book'
 shoot app-stopwatch
 
-tap 'Menu'
-await 'My account'
+tap 'More'
+# The last of the places More holds for somebody who books time; My account
+# opens from the initials instead.
+await 'Reports'
 shoot app-menu

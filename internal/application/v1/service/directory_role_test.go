@@ -87,11 +87,13 @@ func TestASynchronisationCreatesAccountsWithTheDirectorysDefaultRole(t *testing.
 // - whoever can write an entry to the directory could name an administrator's
 // address - and a default role that administers would open the same door wider:
 // every entry anybody adds would arrive holding the installation. The settings
-// refuse to store one; this is the other half, for a role given one of the rights
-// that amount to the installation after it was chosen, and the account starts as
-// an ordinary agent.
+// refuse to store one; this is the other half, for a role given one of the
+// built-in administrator's rights after it was chosen, and the account starts as
+// an ordinary agent. All six of them since the maintainer's decision of
+// 2026-12-03, not only the three that amount to the installation: reading the
+// accounts or the roles, or deleting an account, is administration too.
 func TestADefaultRoleThatAdministersIsNotHandedOut(t *testing.T) {
-	for _, right := range model.AdministeringPermissions() {
+	for _, right := range model.SystemAdminPermissions() {
 		f, sessions := newSessionFixture(t, &service.ExternalUser{
 			ID: "uuid-1", Email: "new.person@example.com", Role: "keyholder",
 		})
@@ -127,10 +129,11 @@ func TestADefaultRoleThatIsGoneFallsBackToTheEverydayOne(t *testing.T) {
 	}
 }
 
-// The settings refuse to store a default role that administers the installation,
-// so the screen cannot say one thing while the server does another.
+// The settings refuse to store a default role holding any of the built-in
+// administrator's rights, so the screen cannot say one thing while the server does
+// another.
 func TestTheDirectorysDefaultRoleMayNotAdminister(t *testing.T) {
-	for _, right := range model.AdministeringPermissions() {
+	for _, right := range model.SystemAdminPermissions() {
 		f := newFixture(t)
 		customRole(t, f, "keyholder", model.PermTicketRead, right)
 

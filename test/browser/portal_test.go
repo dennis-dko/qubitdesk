@@ -134,6 +134,7 @@ func TestTheTourWalksACustomerThroughThePortal(t *testing.T) {
 
 // becomeCustomer makes a contact with the portal as the administrator signed in,
 // and signs in as the contact past the initial password, the greeting settled.
+// The contact's name holds no role's word, because the role is said beside it.
 func (p *page) becomeCustomer() {
 	p.t.Helper()
 
@@ -142,18 +143,18 @@ func (p *page) becomeCustomer() {
 	}
 
 	p.awaitJSON(`api('/contacts', { method: 'POST',
-		body: JSON.stringify({ name: 'Carl Customer', email: 'carl@example.com' }) })`, &carl)
+		body: JSON.stringify({ name: 'Carl Carter', email: 'carl@example.com' }) })`, &carl)
 	p.awaitJSON(`api('/contacts/`+strconv.FormatUint(uint64(carl.ID), 10)+`/portal-access', { method: 'PUT',
 		body: JSON.stringify({ password: 'initial-password-1' }) })`, nil)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn("carl@example.com", "initial-password-1")
 	p.waitGone("#login-screen")
 	p.settled()
 
 	p.run("replace the initial password",
-		chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID),
 		chromedp.SendKeys(`#form-password input[name="currentPassword"]`, "initial-password-1", chromedp.ByQuery),

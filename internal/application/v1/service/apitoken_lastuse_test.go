@@ -120,9 +120,7 @@ func TestATokenRecordsItsLastUseAtMostOnceAMinute(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	user.MustChangePassword = false
-
-	if _, err := f.userRepo.Update(ctx, user); err != nil {
+	if err := f.userRepo.SetPassword(ctx, user.ID, user.PasswordHash, false); err != nil {
 		t.Fatal(err)
 	}
 

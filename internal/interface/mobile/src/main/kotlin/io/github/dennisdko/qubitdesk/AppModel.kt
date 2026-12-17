@@ -1,7 +1,6 @@
 package io.github.dennisdko.qubitdesk
 
 import android.app.Application
-import android.content.pm.PackageInstaller
 import android.content.res.AssetManager
 import android.os.SystemClock
 import android.webkit.CookieManager
@@ -11,6 +10,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
@@ -78,6 +79,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     /** askedForUpdate says whether this start of the app has asked the installation for a newer app yet. */
     private var askedForUpdate = false
 
+    /** awaitingAndroid ends the wait for Android's word on a download handed to it, should that word not come. */
+    private var awaitingAndroid: Job? = null
+
     var state by mutableStateOf(State(words = words, connection = store.load()))
         private set
 
@@ -88,32 +92,38 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * install downloads the newer app on offer and hands it to Android, which asks
-     * whoever holds the phone to confirm it on a screen of its own. How far the
-     * download has got is shown on the offer, and so is why it was not installed.
+     * install downloads the newer app on offer and hands it to Android. From
+     * Android 12 on, Android replaces the app without a question and ends it to
+     * do so; below that, it first asks whoever holds the phone to confirm on a
+     * screen of its own. How far the download has got is shown on the offer, then
+     * that Android has it, until Android has had its last word, and why it was not
+     * installed.
      */
     fun install() {
         val update = state.update ?: return
-        if (update.loading != null) return
+        if (update.busy) return
 
         state = state.copy(update = update.copy(loading = 0f, said = null))
 
         viewModelScope.launch {
-            val said = try {
+            try {
                 Updater(getApplication()).install(update.offer) { share ->
                     viewModelScope.launch { state = state.copy(update = state.update?.copy(loading = share)) }
                 }
-
-                null
             } catch (stopped: CancellationException) {
                 throw stopped
             } catch (failed: Exception) {
-                words.text("mobile.update.notDownloaded", "It could not be downloaded: {0}", failed.message.orEmpty())
+                val said = words.text("mobile.update.notDownloaded", "It could not be downloaded: {0}", failed.message.orEmpty())
+                state = state.copy(update = state.update?.copy(loading = null, said = said))
+
+                return@launch
             }
 
-            // Handed over, the question is Android's, asked over this screen: the
-            // offer can be pressed again should that question not have come up.
-            state = state.copy(update = state.update?.copy(loading = null, said = said))
+            // Handed over, the rest is Android's: it ends the app to replace it,
+            // or below Android 12 asks over this screen first, and the offer
+            // waits for either. It can be pressed again should neither happen.
+            state = state.copy(update = state.update?.handingOver())
+            if (state.update?.asked == false) awaitAndroid(androidPatience)
         }
     }
 
@@ -122,25 +132,31 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         state = state.copy(update = null)
     }
 
-    /**
-     * installed shows what Android said about an installation it was handed:
-     * nothing where its question was answered no, and why where it refused. One
-     * that went ahead replaces the app, and this with it.
-     */
+    /** installed shows what Android said about an installation it was handed; see [answered]. */
     private fun installed(outcome: Outcome) {
         val update = state.update ?: return
-        val said = when (outcome.status) {
-            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> null
-            else -> words.text("mobile.update.failed", "Android did not install it: {0}", outcome.message ?: outcome.status.toString())
-        }
 
-        state = state.copy(update = update.copy(loading = null, said = said))
+        // Every word ends the wait for one. After Android's question the next
+        // wait begins when the app is back on the screen, because the question
+        // waits for whoever holds the phone, however long they take.
+        awaitingAndroid?.cancel()
+        state = state.copy(update = update.answered(outcome, words))
+    }
+
+    /** awaitAndroid gives up on the offer handed to Android after [patience], unless a word of Android's ends the wait first. */
+    private fun awaitAndroid(patience: Long) {
+        awaitingAndroid?.cancel()
+        awaitingAndroid = viewModelScope.launch {
+            delay(patience)
+            state = state.copy(update = state.update?.givenUp())
+        }
     }
 
     /**
      * askForUpdate asks the installation, once each time the app is started,
-     * whether the app of its release is newer than this one, and offers it where
-     * it is. An installation out of reach, or one that refuses, offers nothing.
+     * whether the app it passes on - the newest that fits it - is newer than this
+     * one, and offers it where it is. An installation out of reach, or one that
+     * refuses, offers nothing.
      */
     private fun askForUpdate(connection: Connection) {
         if (askedForUpdate) return
@@ -187,9 +203,13 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     /**
      * resume makes sure the web interface still has a session when the app comes
      * back, at most once in a while: a session ends after its idle time, and the
-     * page would otherwise greet its owner with the sign-in form.
+     * page would otherwise greet its owner with the sign-in form. Back from
+     * Android's question about an update, it gives Android [answerPatience] for
+     * its last word.
      */
     fun resume() {
+        if (state.update?.asked == true) awaitAndroid(answerPatience)
+
         val connection = state.connection ?: return
         if (state.busy != null || SystemClock.elapsedRealtime() - checkedAt < checkEvery) return
 

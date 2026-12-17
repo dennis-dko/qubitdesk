@@ -77,6 +77,11 @@ type LoginResponse struct {
 	// TOTPRequired tells the client to ask for the code and retry, rather
 	// than reporting the sign-in as failed.
 	TOTPRequired bool `json:"totpRequired"`
+
+	// AppContracts is the range of contracts with the Android app this
+	// installation serves, answered only to a sign-in with a token, which is how
+	// the app signs in.
+	AppContracts *AppContracts `json:"appContracts,omitempty"`
 }
 
 // Login handles POST /api/v1/auth/login.
@@ -92,6 +97,12 @@ func (h *AuthHandler) Login(c *gofr.Context) (any, error) {
 		// to collect the code.
 		if errors.Is(err, service.ErrTOTPRequired) {
 			return LoginResponse{TOTPRequired: true}, nil
+		}
+
+		// Said rather than left vague: only a password that matched is ever told
+		// how its account stands - see AuthService.refuseOutOfUse.
+		if service.OutOfUse(err) {
+			return nil, toHTTPError(err)
 		}
 
 		// The answer stays deliberately vague - somebody who is not signed in
@@ -274,6 +285,26 @@ func (h *AuthHandler) SetTheme(c *gofr.Context) (any, error) {
 	}
 
 	return map[string]string{"status": "appearance saved"}, nil
+}
+
+// SetDashboard handles PUT /api/v1/me/dashboard: the order of the caller's tiles
+// on the welcome screen, by the tiles' names, or none for the order the screen
+// ships with.
+func (h *AuthHandler) SetDashboard(c *gofr.Context) (any, error) {
+	var req struct {
+		Tiles []string `json:"tiles"`
+	}
+
+	id, err := h.askingWith(c, &req)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := h.sessions.SetDashboard(c, id, req.Tiles); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return map[string]any{"tiles": append([]string{}, req.Tiles...)}, nil
 }
 
 // SetTimezone handles PUT /api/v1/me/timezone.

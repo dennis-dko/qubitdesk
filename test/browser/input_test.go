@@ -18,6 +18,11 @@ import (
 // chromedp's SetValue inside that window fails with "could not set value on
 // node", which reads as a broken control rather than a case that arrived early -
 // and it does so rarely enough to look like a different bug each time.
+//
+// The choice sends input and change, as a person's does - SetValue dispatches
+// both - so a caller sends no change of its own. A second one runs the listener
+// twice: on the account picker that was a second refresh, which settled does
+// not wait for, and a case counting one held answer found two.
 func (p *page) chooseOption(selector, value string) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
 		deadline := time.Now().Add(waitPatience)
@@ -53,16 +58,134 @@ func (p *page) chooseOption(selector, value string) chromedp.Action {
 // chromedp scrolls a target to the top of the viewport, which is where the top
 // bar is - so the click lands on a navigation tab instead. Centring it first is
 // what a person does by scrolling naturally.
+//
+// A row's action that waits behind the row's ⋯ is pressed as a person presses
+// it: the ⋯ first, with a click of its own, and then the action in the menu
+// it opened. See foldRowActions; a table whose rows offer one action keeps it
+// in the row, where this clicks it as it clicks anything else.
 func (p *page) click(selector string) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
+		var behind, open bool
+
+		if err := chromedp.Run(ctx,
+			chromedp.WaitReady(selector, chromedp.ByQuery),
+			chromedp.Evaluate(fmt.Sprintf(`Boolean(document.querySelector(%q).closest('.row-menu'))`, selector), &behind),
+		); err != nil {
+			return err
+		}
+
+		if !behind {
+			return chromedp.Run(ctx,
+				chromedp.WaitVisible(selector, chromedp.ByQuery),
+				chromedp.Evaluate(fmt.Sprintf(
+					`document.querySelector(%q).scrollIntoView({block: 'center'})`, selector), nil),
+				chromedp.Sleep(120*time.Millisecond),
+				chromedp.Click(selector, chromedp.ByQuery),
+			)
+		}
+
+		more := fmt.Sprintf(`document.querySelector(%q).closest('.row-menu').previousElementSibling`, selector)
+
+		if err := chromedp.Evaluate(fmt.Sprintf(
+			`document.querySelector(%q).closest('.row-menu').matches(':popover-open')`, selector), &open).Do(ctx); err != nil {
+			return err
+		}
+
+		if !open {
+			if err := chromedp.Run(ctx,
+				chromedp.WaitVisible(more, chromedp.ByJSPath),
+				chromedp.Evaluate(more+`.scrollIntoView({block: 'center'})`, nil),
+				chromedp.Sleep(120*time.Millisecond),
+				chromedp.Click(more, chromedp.ByJSPath),
+			); err != nil {
+				return err
+			}
+		}
+
 		return chromedp.Run(ctx,
 			chromedp.WaitVisible(selector, chromedp.ByQuery),
-			chromedp.Evaluate(fmt.Sprintf(
-				`document.querySelector(%q).scrollIntoView({block: 'center'})`, selector), nil),
-			chromedp.Sleep(120*time.Millisecond),
 			chromedp.Click(selector, chromedp.ByQuery),
 		)
 	})
+}
+
+// pressSignOut presses the way out where the bar keeps it, behind the account's
+// name, opening that first when it is closed. Where authentication is off there
+// is no way out to press, and this waits for one as a click on it would.
+func pressSignOut() chromedp.Action {
+	return chromedp.ActionFunc(func(ctx context.Context) error {
+		var where string
+
+		// Behind the round on the bar on a wide screen, and at the foot of More's
+		// sheet on a telephone, where the round stands in More's place.
+		if err := chromedp.Evaluate(`(() => {
+			const out = document.querySelector('#logout');
+			if (out && out.checkVisibility()) return '';
+			return document.querySelector('#who').checkVisibility() ? '#who' : '#nav-toggle';
+		})()`, &where).Do(ctx); err != nil {
+			return err
+		}
+
+		if where != "" {
+			if err := pressWhereItReaches(ctx, where); err != nil {
+				return err
+			}
+		}
+
+		return pressWhereItReaches(ctx, "#logout")
+	})
+}
+
+// pressWhereItReaches presses an element once it stands still and a press at its
+// middle would reach it rather than whatever lies over it.
+//
+// Visible is not enough. A press aimed at the way out while something lay over
+// it - More's sheet still settling, the dock coming back - reached that instead,
+// and the sheet stayed open with nothing sent: twice in CI on 2026-12-11, each a
+// case waiting out its patience for a sign-in screen nobody had asked for. The
+// element is brought into view at once, so no smooth scroll moves it after its
+// middle has been read, and held to two frames in the same place.
+func pressWhereItReaches(ctx context.Context, selector string) error {
+	var blocked string
+
+	if err := chromedp.Run(ctx,
+		chromedp.WaitVisible(selector, chromedp.ByQuery),
+		chromedp.Evaluate(fmt.Sprintf(`(async () => {
+			const element = document.querySelector(%q);
+			const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+			const middle = () => {
+				const box = element.getBoundingClientRect();
+				return [box.x + box.width / 2, box.y + box.height / 2];
+			};
+
+			element.scrollIntoView({ block: 'center', behavior: 'instant' });
+
+			let last = '';
+
+			for (let i = 0; i < 150; i++) {
+				const [x, y] = middle();
+				const hit = document.elementFromPoint(x, y);
+				const at = x + ',' + y;
+
+				if (at === last && hit && element.contains(hit)) return '';
+
+				last = at;
+				await frames();
+			}
+
+			const hit = document.elementFromPoint(...middle());
+
+			return hit ? hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '') : 'nothing';
+		})()`, selector), &blocked, awaitPromise)); err != nil {
+		return err
+	}
+
+	if blocked != "" {
+		return fmt.Errorf("%s never stood still where a press would reach it; a press at its middle reaches %s",
+			selector, blocked)
+	}
+
+	return chromedp.Run(ctx, chromedp.Click(selector, chromedp.ByQuery))
 }
 
 // drag takes hold of the middle of an element, moves the pointer and lets go.
@@ -110,8 +233,8 @@ func (p *page) drag(selector string, dx, dy float64) {
 
 // chooseLanguage switches the interface language and waits for what that starts.
 //
-// Choosing a language saves it to the account, and the save is followed by a
-// reload of every screen - which refills every form on its way past. A case that
+// The language is chosen on My account's profile and kept when that card is
+// saved, and the save is followed by a reload of every screen - which refills every form on its way past. A case that
 // switches language and types straight afterwards is racing that reload: on a
 // slow run the answer lands after the typing and puts the fields back the way
 // the server has them, and the case then fails complaining about a value it set
@@ -123,7 +246,7 @@ func (p *page) drag(selector string, dx, dy float64) {
 func (p *page) chooseLanguage(code string) {
 	p.t.Helper()
 
-	p.run("switch the language to "+code, p.chooseOption("#language-picker", code))
+	p.run("switch the language to "+code, p.chooseOption("#language-picker", code), saveTheAppearance())
 	p.atRest()
 
 	// Waited on the effect rather than on the requests. atRest says nothing is in

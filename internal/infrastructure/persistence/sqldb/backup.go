@@ -28,6 +28,7 @@ var BackupTables = []string{
 	"passkeys",
 	"openid_identities",
 	"push_subscriptions",
+	"user_pictures",
 	"admin_events",
 	"directory_runs",
 	"general_catalog",

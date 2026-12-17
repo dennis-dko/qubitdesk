@@ -242,7 +242,7 @@ func (s *CustomerApplicationService) UpdateContact(
 	}
 
 	if account != nil {
-		if _, err := s.accounts.Users.Update(ctx, account); err != nil {
+		if err := s.accounts.Users.SetIdentity(ctx, account); err != nil {
 			return nil, err
 		}
 	}

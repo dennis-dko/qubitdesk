@@ -60,6 +60,11 @@ type UserApplicationService struct {
 
 	// passkeys says whose accounts hold a passkey; nil leaves HasPasskeys false.
 	passkeys repository.PasskeyRepository
+
+	// edits lets one change of an account's name and address through at a time,
+	// from the account as it stands to the write, so two changes sent with the
+	// same version cannot both pass the check before either has written.
+	edits accountGates
 }
 
 // WithPasskeys lets the account list say who holds a passkey, which is what the
@@ -117,6 +122,11 @@ func (s *UserApplicationService) CreateUser(
 	if err := validateUser(cmd.Name, cmd.Email); err != nil {
 		return nil, err
 	}
+
+	// Held from finding the role to writing the account, so the role cannot be
+	// deleted in between.
+	release := s.roleRepository.Hold()
+	defer release()
 
 	role, err := s.resolveRole(ctx, cmd.Role)
 	if err != nil {
@@ -206,8 +216,19 @@ func (s *UserApplicationService) UpdateUser(
 		return nil, apperror.InvalidFields("id")
 	}
 
+	leave, err := s.edits.enter(ctx, cmd.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	defer leave()
+
 	existingUser, err := s.userRepository.GetByID(ctx, cmd.ID)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := common.RequireUnchanged(cmd.Version, common.AccountVersion(existingUser)); err != nil {
 		return nil, err
 	}
 
@@ -245,6 +266,11 @@ func (s *UserApplicationService) UpdateUser(
 	}
 
 	if cmd.Role != nil {
+		// Held from finding the role to writing the account, so the role cannot be
+		// deleted in between.
+		release := s.roleRepository.Hold()
+		defer release()
+
 		role, roleErr := s.resolveRole(ctx, *cmd.Role)
 		if roleErr != nil {
 			return nil, roleErr
@@ -270,7 +296,19 @@ func (s *UserApplicationService) UpdateUser(
 		return nil, err
 	}
 
-	updatedUser, err := s.userRepository.Update(ctx, existingUser)
+	if cmd.Name != nil || cmd.Email != nil {
+		if err := s.userRepository.SetIdentity(ctx, existingUser); err != nil {
+			return nil, err
+		}
+	}
+
+	if cmd.Role != nil {
+		if err := s.userRepository.SetRole(ctx, existingUser); err != nil {
+			return nil, err
+		}
+	}
+
+	updatedUser, err := s.userRepository.GetByID(ctx, existingUser.ID)
 	if err != nil {
 		return nil, err
 	}

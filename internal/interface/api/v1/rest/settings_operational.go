@@ -3,6 +3,7 @@ package rest
 import (
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
@@ -20,6 +21,9 @@ type OperationalResponse struct {
 	// Defaults is what the environment supplies, shown as the placeholder in
 	// each empty field.
 	Defaults OperationalLimits `json:"defaults"`
+
+	// Version is what the card sends back with a save; see SettingsHandler.saving.
+	Version string `json:"version"`
 }
 
 // OperationalLimits is model.Limits on the wire.
@@ -62,6 +66,7 @@ func (h *SettingsHandler) Operational(c *gofr.Context) (any, error) {
 		Configured: configured,
 		Effective:  newOperationalLimits(h.limits.Limits(c)),
 		Defaults:   newOperationalLimits(h.limits.Fallback()),
+		Version:    common.Version(configured),
 	}, nil
 }
 
@@ -71,12 +76,34 @@ func (h *SettingsHandler) SaveOperational(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	var req model.Operational
+	var req struct {
+		model.Operational
+
+		Version string `json:"version"`
+	}
+
 	if err := bind(c, &req); err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	if err := h.settings.SaveOperational(c, req); err != nil {
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	current, err := h.settings.Operational(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := common.RequireUnchanged(req.Version, common.Version(current)); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := h.settings.SaveOperational(c, req.Operational); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	stored, err := h.settings.Operational(c)
+	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
@@ -85,8 +112,9 @@ func (h *SettingsHandler) SaveOperational(c *gofr.Context) (any, error) {
 	h.limits.Invalidate()
 
 	return OperationalResponse{
-		Configured: req,
+		Configured: req.Operational,
 		Effective:  newOperationalLimits(h.limits.Limits(c)),
 		Defaults:   newOperationalLimits(h.limits.Fallback()),
+		Version:    common.Version(stored),
 	}, nil
 }

@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -29,20 +31,22 @@ func (slowRun) Sync(ctx context.Context) (*appservice.SyncReport, error) {
 	return report, ctx.Err()
 }
 
-// A scheduled run stops when the process is told to stop, and says what it
-// removed before it does.
+// A scheduled run stops when its job is told to stop, and says what it removed
+// before it does.
 //
-// GoFr starts a job on a context nothing cancels. A run still going when the
-// process was told to stop went on until the shutdown's deadline, the database
-// was then closed under it, and the lines naming what it had removed - the only
-// record of a deletion - raced the end of the process.
+// GoFr tells a job to stop by cancelling the job's context when the process
+// shuts down - TestGoFrEndsAScheduledJobWhenItShutsDown holds that - so this
+// holds the other half: the run is the job's context's, and the report is
+// logged whichever way the run ended. A run that went on after the stop
+// deleted until the database was closed under it, and the lines naming what it
+// had removed - the only record of a deletion - raced the end of the process.
 func TestAScheduledRunStopsWithTheProcessAndSaysWhatItRemoved(t *testing.T) {
 	stopping, stop := context.WithCancel(context.Background())
 	defer stop()
 
 	out := testutil.StdoutOutputForFunc(func() {
 		ctx := &gofr.Context{
-			Context:   context.Background(),
+			Context:   stopping,
 			Container: &container.Container{Logger: logging.NewMockLogger(logging.INFO)},
 		}
 
@@ -51,7 +55,7 @@ func TestAScheduledRunStopsWithTheProcessAndSaysWhatItRemoved(t *testing.T) {
 		go func() {
 			defer close(finished)
 
-			scheduledSync(stopping, slowRun{}, nil)(ctx)
+			scheduledSync(slowRun{}, nil)(ctx)
 		}()
 
 		stop()
@@ -65,6 +69,73 @@ func TestAScheduledRunStopsWithTheProcessAndSaysWhatItRemoved(t *testing.T) {
 
 	if !strings.Contains(out, `directory sync removed "left@example.com"`) {
 		t.Errorf("the run that was stopped did not say whom it had removed: %q", out)
+	}
+}
+
+// GoFr tells a scheduled job still running that the process is stopping, and
+// leaves it the database until it has returned.
+//
+// scheduledSync relies on both and does nothing of its own about either, so
+// they are asked of GoFr itself rather than assumed. The first is recent: up to
+// v1.63.1 a job's context was one nothing cancelled, and the directory run
+// carried a hook on the process's signals to make up for it.
+func TestGoFrEndsAScheduledJobWhenItShutsDown(t *testing.T) {
+	// No configuration file, so the database is the one named here.
+	t.Chdir(t.TempDir())
+	t.Setenv("DB_DIALECT", "sqlite")
+	t.Setenv("DB_NAME", filepath.Join(t.TempDir(), "probe"))
+
+	app := gofr.New()
+
+	var first sync.Once
+
+	running := make(chan struct{})
+	afterTheStop := make(chan error, 1)
+
+	app.AddCronJob("* * * * * *", "probe", func(ctx *gofr.Context) {
+		mine := false
+		first.Do(func() { mine = true })
+
+		if !mine {
+			return
+		}
+
+		close(running)
+		<-ctx.Done()
+
+		// Its next statement comes a moment after the stop, as a run's does when
+		// the stop arrives in the middle of its work - long enough for a shutdown
+		// that did not wait to have closed the database by then.
+		time.Sleep(200 * time.Millisecond)
+
+		_, err := ctx.SQL.ExecContext(context.Background(), "SELECT 1")
+		afterTheStop <- err
+	})
+
+	select {
+	case <-running:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the scheduled job never started")
+	}
+
+	deadline, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	shutDown := make(chan error, 1)
+
+	go func() { shutDown <- app.Shutdown(deadline) }()
+
+	select {
+	case err := <-afterTheStop:
+		if err != nil {
+			t.Errorf("the database was closed under a job told to stop: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("GoFr shut down without telling the scheduled job, which is still running")
+	}
+
+	if err := <-shutDown; err != nil {
+		t.Errorf("the shutdown failed: %v", err)
 	}
 }
 
@@ -107,12 +178,43 @@ func TestAScheduledRunIsCountedByWhatItCameTo(t *testing.T) {
 				Container: &container.Container{Logger: logging.NewMockLogger(logging.INFO)},
 			}
 
-			scheduledSync(context.Background(), run, counter)(ctx)
+			scheduledSync(run, counter)(ctx)
 		})
 	}
 
 	want := []string{"outcome=refused", "outcome=failed", "outcome=completed"}
 	if strings.Join(counter.outcomes, " ") != strings.Join(want, " ") {
 		t.Errorf("the runs were counted as %v, want %v", counter.outcomes, want)
+	}
+}
+
+// A scheduled run says whose access it changed, as it says whom it removed, and
+// whichever way it ended: an account taken out of use has its sessions ended,
+// and the log is where somebody looks to learn why they were signed out.
+func TestAScheduledRunSaysWhoseAccessItChanged(t *testing.T) {
+	stopped := fixedRun{
+		report: &appservice.SyncReport{
+			SwitchedOff: []appservice.SyncAccount{{UserID: 4, Email: "off@example.com"}},
+			SwitchedOn:  []appservice.SyncAccount{{UserID: 5, Email: "back@example.com"}},
+		},
+		err: errors.New("the database went away"),
+	}
+
+	out := testutil.StdoutOutputForFunc(func() {
+		ctx := &gofr.Context{
+			Context:   context.Background(),
+			Container: &container.Container{Logger: logging.NewMockLogger(logging.INFO)},
+		}
+
+		scheduledSync(stopped, nil)(ctx)
+	})
+
+	for _, said := range []string{
+		`directory sync took "off@example.com" out of use`,
+		`directory sync put "back@example.com" back in use`,
+	} {
+		if !strings.Contains(out, said) {
+			t.Errorf("a run that changed somebody's access and then stopped did not say %q: %q", said, out)
+		}
 	}
 }

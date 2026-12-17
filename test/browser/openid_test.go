@@ -39,7 +39,7 @@ func TestTheBuiltInAdministratorIsToldWhyItHasNoProviderLink(t *testing.T) {
 
 	p.awaitJSON(`refreshAll().then(() => true)`, nil)
 
-	p.run("open my account", p.click(`.tab[data-view="settings"]`),
+	p.run("open my account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#openid-card", chromedp.ByID))
 
@@ -66,7 +66,7 @@ func TestAnAccountLinkedToAProviderSignsInThroughIt(t *testing.T) {
 
 	// Configured after the page opened, so it is the sign-out that has to learn of
 	// it - the page's own start asked before there was anything to offer.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.waitForText("#login-openid", "Sign in with Test provider")
@@ -76,7 +76,7 @@ func TestAnAccountLinkedToAProviderSignsInThroughIt(t *testing.T) {
 	p.settled()
 	p.settleWelcome()
 
-	p.run("open my account", p.click(`.tab[data-view="settings"]`),
+	p.run("open my account", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#openid-card", chromedp.ByID))
 
@@ -100,7 +100,7 @@ func TestAnAccountLinkedToAProviderSignsInThroughIt(t *testing.T) {
 		t.Errorf("the address still reads %q after the way back, want the code and the state gone", address)
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.waitForText("#login-openid", "Sign in with Test provider")

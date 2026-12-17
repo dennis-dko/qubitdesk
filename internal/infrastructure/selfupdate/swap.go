@@ -29,7 +29,7 @@ import (
 // The one left behind cannot be deleted here on Windows, because it is still
 // running. removeLeftovers does not clear it on the next start either, and that
 // is deliberate too - see there.
-func swap(self, staged, version string) error {
+func swap(rename renamer, self, staged, version string) error {
 	old := self + ".old"
 
 	// Whatever the previous update left. Removed rather than kept, because the
@@ -38,20 +38,29 @@ func swap(self, staged, version string) error {
 	// one worth reporting.
 	_ = os.Remove(old)
 
-	if err := os.Rename(self, old); err != nil {
+	if err := rename(self, old); err != nil {
 		return fmt.Errorf("cannot move the running binary aside: %w", err)
 	}
 
-	if err := os.Rename(staged, self); err != nil {
+	if err := rename(staged, self); err != nil {
 		// Back where it was, or the installation has no binary at its own path
-		// and the next start finds nothing.
-		_ = os.Rename(old, self)
+		// and the next start finds nothing - and if that fails too, where the
+		// binary went is the one thing worth saying.
+		if restore := rename(old, self); restore != nil {
+			return fmt.Errorf("cannot put the new binary in place: %w; and the running one could not be "+
+				"moved back either (%w), so nothing is at %s now - it is %s, and --rollback puts it back",
+				err, restore, self, old)
+		}
 
 		return fmt.Errorf("cannot put the new binary in place: %w", err)
 	}
 
 	return markPending(self, version)
 }
+
+// renamer moves a file to another name: os.Rename, or in a test one that fails
+// where it is told to.
+type renamer func(oldpath, newpath string) error
 
 // removeLeftovers clears the note that an update is waiting, now that this
 // process is the version it was waiting for, and a download the last process

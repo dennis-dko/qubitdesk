@@ -141,7 +141,7 @@ func (p *page) everyScreen(who string, look func(where string)) {
 	}
 
 	for _, view := range views {
-		p.run("open "+view, p.click(fmt.Sprintf(`.tab[data-view=%q]`, view)))
+		p.run("open "+view, p.openScreen(view))
 		look(who + " " + view)
 
 		var tabs []string

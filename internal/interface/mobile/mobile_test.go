@@ -581,7 +581,7 @@ func TestTheAppsColoursAreThePagesColours(t *testing.T) {
 
 	properties := map[string]string{
 		"bg": "bg", "surface": "surface", "border": "border", "text": "text", "muted": "muted",
-		"accent": "accent", "accentText": "accent-text", "danger": "danger",
+		"accent": "accent", "accentText": "accent-text", "danger": "danger", "violet": "violet",
 	}
 
 	for _, theme := range []struct{ tones, selector string }{{"light", ":root"}, {"dark", `:root[data-theme="dark"]`}} {
@@ -599,6 +599,18 @@ func TestTheAppsColoursAreThePagesColours(t *testing.T) {
 
 	if band == nil || mine == nil || "#"+strings.ToLower(mine[1]) != strings.ToLower(band[1]) {
 		t.Errorf("the app's band is %v, where the sign-in band's is %v", mine, band)
+	}
+
+	// The neon the app's own answers wear, end for end the gradient app.css
+	// draws them in - the look the maintainer chose on 2026-11-30, and asked for
+	// in the app on 2026-12-01.
+	neon := regexp.MustCompile(`--neon: linear-gradient\(135deg, (#[0-9a-fA-F]{6}), (#[0-9a-fA-F]{6})\);`).FindStringSubmatch(css)
+	from := regexp.MustCompile(`val neonFrom = Color\(0xFF([0-9A-Fa-f]{6})\)`).FindStringSubmatch(look)
+	to := regexp.MustCompile(`val neonTo = Color\(0xFF([0-9A-Fa-f]{6})\)`).FindStringSubmatch(look)
+
+	if neon == nil || from == nil || to == nil ||
+		"#"+strings.ToLower(from[1]) != strings.ToLower(neon[1]) || "#"+strings.ToLower(to[1]) != strings.ToLower(neon[2]) {
+		t.Errorf("the app's neon runs from %v to %v, where app.css's runs %v", from, to, neon)
 	}
 }
 

@@ -67,7 +67,7 @@ func TestARefusedLogViewerStopsAsking(t *testing.T) {
 		return true;
 	})()`, nil))
 
-	p.run("open the log", p.click(`.tab[data-view="admin"]`),
+	p.run("open the log", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#log-card", chromedp.ByID))
 

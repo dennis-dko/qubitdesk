@@ -19,6 +19,13 @@
   --accent: #2f6feb;
   --accent-text: #ffffff;
   --danger: #c0392b;
+  --state-new: #157a43;
+  --state-repeat: #8a5a00;
+  --violet: #8b46ec;
+  --sheen: rgb(255 255 255 / 0.35);
+  --float: 0 4px 14px rgb(4 10 24 / 8%);
+  --button-float: 0 2px 10px rgb(4 10 24 / 10%);
+  --neon-line: linear-gradient(90deg, transparent, #2c63e4 20%, #0b98c2 45%, #8b46ec 70%, #c026d3 85%, transparent);
   --radius: 10px;
 
   /* The overview's two series, opened and finished: the first two slots of the
@@ -30,11 +37,10 @@
   /* What fields and the quieter buttons are drawn with. Mixed from the palette
      rather than set per theme, so the light and the dark one each have them
      without a line of their own and keep them when one of their colours
-     changes. A field is a tint of the text over the card it sits on, with no
-     border until the pointer is on it; a quiet button is a tint of the text
-     laid over whatever is behind it, so it reads on a card, a banner and the
-     page alike. */
-  --field-bg: color-mix(in srgb, var(--text) 6%, var(--surface));
+     changes. A field is a tint of the text over the card it sits on, with a
+     fine line round it; a quiet button is a tint of the text laid over
+     whatever is behind it, so it reads on a card, a banner and the page alike. */
+  --field-bg: color-mix(in srgb, var(--text) 4%, var(--surface));
   --field-border: color-mix(in srgb, var(--border) 85%, var(--text));
   --field-border-hover: color-mix(in srgb, var(--border) 65%, var(--text));
   --quiet: color-mix(in srgb, var(--text) 7%, transparent);
@@ -42,11 +48,50 @@
   --quiet-press: color-mix(in srgb, var(--text) 17%, transparent);
   --ring: color-mix(in srgb, var(--accent) 25%, transparent);
 
+  /* The look the maintainer chose on 2026-11-30 from a gallery of styles - glass
+     and floating surfaces in the colours of the clock and the pulse, with glass
+     cards. The neon is one gradient, from the clock's blue to the pulse's
+     violet, deep enough in both themes to carry white words. Glass is the
+     surface let partly through and softened by a blur, with a fine line round
+     it and a sheen along its top; the backdrop's clock ran straight through the
+     words of the tabs while they were a seven per cent tint. */
+  --neon: linear-gradient(135deg, #2c63e4, #8b46ec);
+  --neon-glow: color-mix(in srgb, #8b46ec 36%, transparent);
+  --glass: color-mix(in srgb, var(--surface) 72%, transparent);
+  --glass-card: color-mix(in srgb, var(--surface) 80%, transparent);
+  /* The card's glass, denser, for what is pinned over a table's rows: at the
+     card's own 80 percent a fifth of a name passing beneath still showed
+     through, "ZEITR AUM" across a telephone's headings. */
+  --glass-pinned: color-mix(in srgb, var(--surface) 92%, transparent);
+  --glass-line: color-mix(in srgb, var(--text) 12%, transparent);
+
   /* Controls as pills, as high as a finger needs, on a tint rather than inside a
      border: the direction the maintainer chose on 2026-11-19 from five drawn
      side by side. */
   --control: 48px;
   --pill: 999px;
+
+  /* The space between buttons beside one another, and the margins of a card's
+     paragraphs - asked for by the maintainer on 2026-11-25. Before it a row of
+     buttons stood 8, 10 or 12 pixels apart, depending on which rule happened to
+     apply. */
+  --button-space: 12px;
+
+  /* A line: what stands above and below a button, a row of buttons and a fold.
+     The maintainer's measure on 2026-12-01 was the link to the Android app,
+     whose words stand this far under the sentence above them - a line of the
+     cards' text, near enough - where a button stood the button space under its
+     text and 8 pixels, or nothing, over the text below it. A card's padding is
+     the same, so at a card's edges its own padding is the space. */
+  --line-space: 18px;
+
+  /* The space round a fold - above its line, under it and before what it
+     unfolds - the same at every width since 2026-11-30, and the line since
+     2026-12-01, as the maintainer asked: 8 pixels read as the fold stuck to
+     what it followed. Before 2026-11-30 a finger's padding and an empty line
+     added to the button space stood a fold 44 pixels under the button above
+     it, and 56 on a telephone. */
+  --fold-space: var(--line-space);
 
   /* Log levels. Own variables rather than reusing --danger and --accent:
      a log line is read as a category, and four levels that all render as
@@ -70,6 +115,14 @@
     --accent: #5b8dfa;
     --accent-text: #0d1117;
     --danger: #e06c5c;
+    --danger-ground: #b4473a;
+    --state-new: #4cc38a;
+    --state-repeat: #d8a657;
+    --violet: #9a6cff;
+    --sheen: rgb(255 255 255 / 0.07);
+    --float: 0 4px 14px rgb(0 0 0 / 30%);
+    --button-float: 0 2px 10px rgb(0 0 0 / 38%);
+    --neon-line: linear-gradient(90deg, transparent, #4f8bff 20%, #3ad8f4 45%, #9a6cff 70%, #df5cf0 85%, transparent);
     --log-warn: #d8a657;
     --log-error: #f07a6a;
     --log-debug: #8b949e;
@@ -89,6 +142,14 @@
   --accent: #5b8dfa;
   --accent-text: #0d1117;
   --danger: #e06c5c;
+  --danger-ground: #b4473a;
+  --state-new: #4cc38a;
+  --state-repeat: #d8a657;
+  --violet: #9a6cff;
+  --sheen: rgb(255 255 255 / 0.07);
+  --float: 0 4px 14px rgb(0 0 0 / 30%);
+  --button-float: 0 2px 10px rgb(0 0 0 / 38%);
+  --neon-line: linear-gradient(90deg, transparent, #4f8bff 20%, #3ad8f4 45%, #9a6cff 70%, #df5cf0 85%, transparent);
   --log-warn: #d8a657;
   --log-error: #f07a6a;
   --log-debug: #8b949e;
@@ -107,6 +168,13 @@
   --accent: #2f6feb;
   --accent-text: #ffffff;
   --danger: #c0392b;
+  --state-new: #157a43;
+  --state-repeat: #8a5a00;
+  --violet: #8b46ec;
+  --sheen: rgb(255 255 255 / 0.35);
+  --float: 0 4px 14px rgb(4 10 24 / 8%);
+  --button-float: 0 2px 10px rgb(4 10 24 / 10%);
+  --neon-line: linear-gradient(90deg, transparent, #2c63e4 20%, #0b98c2 45%, #8b46ec 70%, #c026d3 85%, transparent);
   --log-warn: #9a6700;
   --log-error: #b3261e;
   --log-debug: #6a737d;
@@ -140,6 +208,11 @@
  */
 html { scroll-padding-top: var(--topbar-height, 76px); }
 
+/* A tap leaves no box of the browser's own behind. On a touch screen it tints
+   whatever was tapped - blue in the Android app - over controls that answer a
+   press themselves. Inherited, so this reaches every element. */
+html { -webkit-tap-highlight-color: transparent; }
+
 /*
  * The `hidden` attribute must beat every layout rule below. Without this,
  * `display: flex` on `label` or `.login-screen` silently wins over the
@@ -163,66 +236,71 @@ body {
   min-height: 100vh;
 }
 
-/* Two rows: who and what on the first, where to go on the second.
+/* One line where it fits: the installation's mark and the title at the left,
+   the places to go beside them and the account at the right, as the maintainer
+   chose on 2026-11-27. Where the places to go do not fit beside them - nine of
+   them and a long name on a laptop - they take a line of their own under the
+   title, centred, which is what the bar always did before: see fitTheBar, which
+   decides by measuring, because how wide the words are depends on the face they
+   are set in and is not a width anybody can write down.
 
-   The navigation used to share the line, which held while an administrator saw
-   four points and stopped holding at nine: the row of them alone is wider than a
-   laptop, so beside an identity and four controls it wrapped - and a wrapped row
-   is not centred, it is a block growing from the left.
-
-   Its own line costs about forty pixels of a bar that stays at the top of every
-   screen. What it buys is a navigation in the same place whoever is signed in,
-   however long their name is, and whether or not a logo sits beside the title. */
+   Translucent over the backdrop, which shows through it softened. */
 .topbar {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
   border-bottom: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-
-  /* A line of the body text, plus the space that was already there. Enough that
-     the navigation reads as its own thing rather than as something stuck to the
-     underside of the row above. */
-  gap: 32px;
-
-  padding: 14px 20px;
+  padding: 10px 20px;
   position: sticky;
   top: 0;
   z-index: 5;
 }
 
-/* Three columns, so that what this application is called sits in the middle of
-   the bar - on the same vertical line as the navigation below it. The
-   installation's own logo has the left end and the account the right.
+/* The softening, on a layer of its own under the bar's contents. On the bar
+   itself a backdrop filter would make the bar the containing block of
+   everything fixed inside it, and the drawer and its shade would open inside
+   the bar instead of over the screen. */
+.topbar::before {
+  backdrop-filter: blur(12px);
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: -1;
+}
 
-   The outer two are equal shares, which is what puts the middle in the middle
-   rather than between two things of unequal weight - for as long as each has
-   room in its share. The right one holds a name and three controls, and on any
-   window narrower than about 1,300 pixels that is more than half of what the
-   title leaves. So a share is a floor rather than a size: neither end is ever
-   narrower than what it holds at its narrowest. The title then moves left of
-   the middle, a logo gives way to it - see .brand-logo - and where both ends
-   are at their floors and there is still not room, the title is what gives:
-   it takes a second line, see .app-title. That is the honest limit of a bar
-   with more on it than fits, and none of it is one thing drawn over another.
-
-   How wide that is depends on the face the words are set in, which is not
-   ours to choose: the same bar that fitted at 901 pixels in one system's
-   interface font had the mark 43 pixels under the title in another's. So
-   nothing here is a width that was measured and written down. Each column is
-   told what it may not go below, and the arithmetic is the browser's.
-
-   It was an equal share and nothing else, and both outer columns may shrink
-   below what they hold (min-width: 0, below). So what the right one held hung
-   out of it to the left, which is where the title is: the name was drawn over
-   the title, letter on letter, from 901 pixels to 1,280. Measured in German,
-   where at 1,100 the whole name lay inside the title's box and at 901 the
-   appearance picker covered 98 pixels of it. A telephone never showed it,
-   because below 900 the controls fold away; nothing had looked in between. */
+/* The row: the mark, the title, the places to go and the account, in that order
+   across the bar. The places to go take what is left between the title and the
+   account, and fitTheBar stacks them on a line of their own when that is less
+   than they need. */
 .topbar-row {
   align-items: center;
   display: grid;
   gap: 16px;
+  grid-template-areas: "side middle nav end";
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+
+.topbar-row > .topbar-side { grid-area: side; }
+.topbar-row > .topbar-middle { grid-area: middle; }
+.topbar-row > #tabs { grid-area: nav; }
+.topbar-row > .topbar-side-end { grid-area: end; }
+
+/* Stacked: the title in the middle of the bar and the places to go centred on a
+   line of their own under it.
+
+   The outer two columns are equal shares, which is what puts the title in the
+   middle - for as long as each has room in its share. So a share is a floor
+   rather than a size: neither end is ever narrower than what it holds at its
+   narrowest. The title then moves left of the middle, a logo gives way to it -
+   see .brand-logo - and where both ends are at their floors and there is still
+   not room, the title takes a second line, see .app-title. Each column is told
+   what it may not go below and the arithmetic is the browser's, because the
+   same bar that fitted at 901 pixels in one system's interface face had the
+   mark 43 pixels under the title in another's. An equal share and nothing else
+   let the name hang out of its column over the title, letter on letter, from
+   901 to 1,280 pixels. */
+.topbar-row.stacked {
+  grid-template-areas: "side middle end" "nav nav nav";
   grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+  row-gap: 20px;
 }
 
 .topbar-middle {
@@ -242,40 +320,124 @@ body {
 
 .topbar-side-end { justify-content: flex-end; }
 
-/* The appearance, the language and the way out, in a box of their own so that
-   one rule folds all three away on a narrow screen.
-
-   The same gap as the bar around it, and nothing else, so that a wide screen
-   is exactly what it was. What it must not be given is the min-width: 0 the
-   rule below hands the bar's other boxes - which is worth saying here, because
-   adding this one to that list is the obvious tidying and it breaks the bar.
-   Measured at 1024px, where the right-hand column is 380 pixels and these
-   three come to 370: allowed to shrink, the group shrinks - to 237 - while a
-   select refuses to go below the width of its longest option, so the language
-   and the way out ended up 42 pixels past the edge of the window and the page
-   could be dragged sideways. Left with its automatic minimum it stops at the
-   370 it needs - and that minimum is also what the column's floor is worked
-   out from, see .topbar-row: without it the column would be allowed to be
-   narrower than these three again. */
+/* The appearance, the language and the way out: behind the account's name,
+   opening under it when the name is pressed, at every width - see
+   wireAccountMenu. A column, each as wide as the widest, because a select is as
+   wide as its longest option, which is a translated sentence. */
 .topbar-controls {
-  align-items: center;
+  align-items: stretch;
   display: flex;
-  gap: 16px;
+  flex-direction: column;
+  gap: var(--button-space);
 }
 
-/* The way out on one line. The automatic minimum above is the widest the
-   selects' longest options and the button's longest word make it, so the button
-   could still shrink to "Sign" with "out" under it - which it did from 932 to
-   1,366 pixels, on a laptop's window. Held to its words, it leaves the squeeze to
-   the account beside it, which is cut short with the whole of it in its
-   tooltip. */
+.account { position: relative; }
+
+.account > .topbar-controls {
+  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
+  display: none;
+  min-width: 240px;
+  padding: var(--button-space);
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  z-index: 10;
+}
+
+.account.open > .topbar-controls { display: flex; }
+
+/* Whose account it is, at the head of its controls, the bar showing only the
+   account's round mark - see .who[data-initials]. Hidden where there is no
+   account to name, an installation without sign-in. */
+.account-head {
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  display: none;
+  flex-direction: column;
+  font-size: 13px;
+  gap: 2px;
+  margin: 0;
+  padding: 2px 4px 10px;
+}
+
+.account-head strong { color: var(--text); font-size: 15px; font-weight: 600; }
+.account-head-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* The round at the head is the telephone's, where More's sheet carries the
+   account; under the round on the bar it would repeat what was just pressed. */
+.account-head-mark { display: none; }
+/* The account's controls at the foot of More's sheet, which is a telephone's.
+   Hidden on a wide screen even while it holds them: the page is told of a new
+   width a moment after the window has it, and until placeTheAccount has moved
+   them back under the round they stood in the bar's row of places, where a
+   press meant for one landed on nothing once they moved. */
+.sheet-account { display: none; }
+.dock-account { display: none; }
+
+.account:has(> .who[data-initials]) .account-head { display: flex; }
+
+/* My account and Settings, under the name: lines of the menu with their marks,
+   as the export menu's are, rather than the bar's pills, and the one on screen
+   tinted in the accent rather than filled with the neon a chosen place on the
+   bar wears. */
+.account-places {
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: var(--button-space);
+}
+
+.account-places > .tab {
+  align-items: center;
+  background: none;
+  border-radius: 10px;
+  box-shadow: none;
+  color: var(--text);
+  display: flex;
+  gap: 10px;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 0 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.account-places > .tab[hidden] { display: none; }
+
+.account-places > .tab .tab-icon { order: -1; }
+
+.account-places > .tab[aria-current="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: none;
+  color: var(--accent);
+}
+
+.account-places > .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (hover: hover) {
+  .account-places > .tab:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+}
+
+/* The round mark ringed while one of the places behind it is on screen, as a
+   place on the bar is marked while it is. */
+.who[data-initials].current { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* The way out on one line. The automatic minimum above is only the button's
+   longest word, so the button could shrink to "Sign" with "out" under it - which
+   it did from 932 to 1,366 pixels, on a laptop's window. Held to its words, it
+   leaves the squeeze to the account beside it, which is cut short with the whole
+   of it in its tooltip. */
 .topbar-controls > button { white-space: nowrap; }
 
 /* The bar's own controls are pills like every other, at the bar's height rather
    than a form's where there is a mouse to aim with: a row of 48-pixel controls
    would make the bar a third taller. A finger gets the full height. */
 @media (min-width: 901px) and (pointer: fine) {
-  .topbar-controls > button, .topbar-controls > select { min-height: 40px; padding: 0 16px; }
+  .topbar-controls > button { min-height: 40px; padding: 0 16px; }
 }
 
 .topbar h1 { font-size: 18px; margin: 0; }
@@ -319,10 +481,16 @@ body {
   width: 22px;
 }
 
-.app-title:hover,
 .app-title:focus-visible {
   background: var(--bg);
   border-color: var(--border);
+}
+
+@media (hover: hover) {
+  .app-title:hover {
+    background: var(--bg);
+    border-color: var(--border);
+  }
 }
 
 /* On the wide bar the title is the one thing that may be squeezed, and it is
@@ -346,8 +514,11 @@ body {
   }
 }
 
-.app-title:hover .app-mark,
 .app-title:focus-visible .app-mark { opacity: 1; }
+
+@media (hover: hover) {
+  .app-title:hover .app-mark { opacity: 1; }
+}
 
 nav { display: flex; gap: 4px; flex-wrap: wrap; }
 
@@ -358,10 +529,35 @@ nav { display: flex; gap: 4px; flex-wrap: wrap; }
   margin: 4px 0 12px;
 }
 
-/* Centred in the bar, which is the whole point of giving it a line. Centred on
-   the bar rather than between its neighbours: it has no neighbours here, so a
-   long name on the right cannot pull it off centre. */
-#tabs { justify-content: center; }
+/* On the bar's own line the places to go start beside the title and keep their
+   words on one line each, so that one too many runs over rather than squeezing
+   the rest - which is what fitTheBar measures. What runs over is cut off at the
+   account rather than drawn past the window's edge: fitTheBar answers a frame
+   after the window changes, and until then the row it is about to stack made
+   the whole page scroll sideways - 29 pixels at 1,024 in German. The padding,
+   taken back by the margin, is room for a focus ring, which is drawn outside a
+   tab and would otherwise be cut off with what runs over. Stacked, they are
+   centred on the bar, which is the point of giving them a line. Below the
+   breakpoint they are a drawer, which lays itself out. */
+@media (min-width: 901px) {
+  #tabs {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin: -4px;
+    overflow: hidden;
+    padding: 4px;
+  }
+
+  #tabs > .tab { flex: none; white-space: nowrap; }
+
+  .topbar-row.stacked > #tabs {
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 0;
+    overflow: visible;
+    padding: 0;
+  }
+}
 
 /* A grid child will not shrink below its own contents unless it is told it may.
    Nothing here needs it today - the two things on this bar whose length is not
@@ -383,7 +579,7 @@ nav { display: flex; gap: 4px; flex-wrap: wrap; }
   display: inline-flex;
   font: inherit;
   gap: 7px;
-  padding: 6px 12px;
+  padding: 6px 9px;
 }
 
 /* Where the navigation's marks are kept. Taken out of the flow and given no
@@ -402,65 +598,124 @@ nav { display: flex; gap: 4px; flex-wrap: wrap; }
    node of a translated element, and an element sitting in that position gets
    overwritten by the new words instead.
 
-   It carries the accent, like the mark beside the title, so the row reads as
-   part of the application rather than as grey furniture. Not in the current
-   tab: that tab is filled with the accent, and an accent-coloured mark on it
-   would be a mark nobody can see. There it takes the colour the label has. */
+   In the colour of its words: grey beside grey words, white on the current
+   tab's neon. Every mark carried the accent until the maintainer chose filled
+   marks on 2026-12-02, drawn that way; how each part of one is drawn is said
+   by its symbol. */
 .tab-icon {
-  color: var(--accent);
-  fill: none;
+  fill: currentColor;
   flex: none;
   height: 16px;
   order: -1;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 2;
   width: 16px;
 }
 
-.tab[aria-current="true"] .tab-icon { color: var(--accent-text); }
-
-.tab:hover { color: var(--text); }
+@media (hover: hover) {
+  .tab:hover { color: var(--text); }
+}
 
 .tab[aria-current="true"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
+  background: var(--neon);
+  border-color: transparent;
+  box-shadow: 0 4px 14px var(--neon-glow);
+  color: #fff;
 }
 
 /* Takes the room left over, which is what pushes the footer down on a screen
-   with little on it and leaves it after the content on a long one. */
-main { flex: 1 0 auto; margin: 0 auto; max-width: 1080px; padding: 20px; width: 100%; }
+   with little on it and leaves it after the content on a long one.
 
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin-bottom: 20px;
-  padding: 18px;
+   As wide as a laptop's window allows up to 1,080 pixels, and on a wider screen
+   56 per cent of it, up to 1,440. It was 1,080 at every width, which on the
+   maintainer's screen - 2,576 pixels across - left the cards in a strip down
+   the middle, and he asked on 2026-11-30 for them to be larger there. No
+   wider than that, because the backdrop's pulse and clock stand beside the
+   cards: on his screen 1,426 pixels lie between them, and a column of 1,680
+   covered both. Below 1,929 pixels 56 per cent is less than 1,080, so every
+   screen laid out at a laptop's or a desktop's width stays as it was. */
+main {
+  flex: 1 0 auto;
+  margin: 0 auto;
+  max-width: clamp(1080px, 56vw, 1440px);
+  padding: 20px;
+  width: 100%;
 }
 
-.card h2 { font-size: 15px; margin: 0 0 14px; }
+/* Lifted off the backdrop a little, as the design has them, so a card reads as
+   standing over it rather than cut out of it. */
+/* Frosted glass: the backdrop shows through softened, and the words stand on a
+   ground calm enough to read. */
+.card {
+  background: var(--glass-card);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 20px rgb(4 10 24 / 10%);
+  margin-bottom: 20px;
+  padding: 18px;
+  position: relative;
+}
+
+/* The blur under a card's glass, on a layer of its own beneath the card, as the
+   bar's is. On the card itself it would make every card the frame of anything
+   fixed inside it - an import's check opens over the screen from inside its
+   card - and a layer of its own, which the next card would be drawn over. */
+.card::before {
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+
+.card h2 { font-size: 15px; margin: 0 0 var(--button-space); }
+
+/* A form's sub-heading - a calendar's free days, a macro's steps - stands as
+   close to what it heads as a card's title does, so a button straight beneath
+   it stands the line every button does: at the browser's own 1.33em it stood
+   twenty pixels under, two more than any other. */
+.card h4 { margin-bottom: var(--button-space); }
+
+/* A paragraph in a card stands as far from a button as anything does. */
+.card p { margin-block: var(--button-space); }
+
+/* A row of buttons, and a button standing alone, a line from what is above and
+   from what is below it. A row of links is left as it is: the link to the
+   Android app is the measure, and its words already stand a line away. */
+:is(.card, form, .login-fields) > :is(.row, .form-actions, .file-actions):has(> button),
+:is(.card, form, .login-fields) > button:only-of-type:not(.link) {
+  margin-block: var(--line-space);
+}
+
+/* A block, so that its margin and the paragraph's above it collapse into the
+   larger: inline, the two were added together. */
+:is(.card, form, .login-fields) > button:only-of-type:not(.link) {
+  display: block;
+  width: fit-content;
+}
+
+:is(.card, form, .login-fields) > :is(.row, .form-actions, .file-actions, button):first-child { margin-top: 0; }
+:is(.card, form, .login-fields) > :is(.row, .form-actions, .file-actions, button):last-child { margin-bottom: 0; }
 
 .card-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--button-space);
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: var(--button-space);
 }
 
 .card-head h2 { margin: 0; }
 
-.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.filters { display: flex; gap: var(--button-space); flex-wrap: wrap; }
+
 
 .grid {
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  margin-bottom: 14px;
+  margin-bottom: var(--button-space);
 }
 
 .grid .wide { grid-column: 1 / -1; }
@@ -481,6 +736,26 @@ main { flex: 1 0 auto; margin: 0 auto; max-width: 1080px; padding: 20px; width: 
 .grid > label > select,
 .grid > label > textarea { margin-top: auto; }
 
+/* Every fold looks alike - in the muted colour, bold, at the size of the text,
+   with a pointer - and stands the fold space from what is around it: above,
+   below, and between its line and what it unfolds. At the foot of a card the
+   card's own padding is the space under it. One rule for all of them, so the
+   next fold is one of them without being remembered: the four there were had
+   come in three sizes, two colours and two weights. The size is written out
+   because a fold may sit in smaller text, as a refusal's does. Positioned for
+   the room a finger needs, which is drawn round the line on a touch screen. */
+summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+  position: relative;
+}
+
+details { margin-block: var(--fold-space); }
+details:last-child { margin-bottom: 0; }
+details[open] > summary { margin-bottom: var(--fold-space); }
+
 label {
   display: flex;
   flex-direction: column;
@@ -495,7 +770,7 @@ label {
    the same line. */
 input, select {
   background: var(--field-bg);
-  border: 1px solid transparent;
+  border: 1px solid var(--glass-line);
   border-radius: var(--pill);
   color: var(--text);
   font: inherit;
@@ -505,8 +780,9 @@ input, select {
   width: 100%;
 }
 
-input:hover:not(:focus, :disabled, [readonly]),
-select:hover:not(:focus, :disabled) { border-color: var(--field-border-hover); }
+@media (hover: hover) {
+  input:hover:not(:focus, :disabled, [readonly]), select:hover:not(:focus, :disabled) { border-color: var(--field-border-hover); }
+}
 
 input:disabled, select:disabled {
   cursor: not-allowed;
@@ -529,7 +805,7 @@ input:disabled, select:disabled {
  * second place to need it was written later and could not know.
  *
  * Drawn rather than left to the engine, so they are the pill fields' kind of
- * thing: a rounded box on the same tint, filled with the accent once chosen. */
+ * thing: a rounded box on the same tint, filled with the neon once chosen. */
 input[type="checkbox"], input[type="radio"] {
   appearance: none;
   background: var(--field-bg);
@@ -551,14 +827,14 @@ input[type="radio"] { border-radius: 50%; }
 input[type="checkbox"]:checked,
 input[type="checkbox"]:indeterminate,
 input[type="radio"]:checked {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--neon);
+  border-color: transparent;
 }
 
 /* The tick, the dash of a box that is partly chosen, and the dot. */
 input[type="checkbox"]::after {
-  border-bottom: 2px solid var(--accent-text);
-  border-left: 2px solid var(--accent-text);
+  border-bottom: 2px solid #fff;
+  border-left: 2px solid #fff;
   content: "";
   height: 5px;
   inset: 0;
@@ -579,7 +855,7 @@ input[type="checkbox"]:indeterminate::after {
 }
 
 input[type="radio"]::after {
-  background: var(--accent-text);
+  background: #fff;
   border-radius: 50%;
   content: "";
   height: 8px;
@@ -696,8 +972,8 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible {
    that shows. */
 input:focus, select:focus {
   background: var(--surface);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--ring);
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 24%, transparent);
   outline: 2px solid transparent;
 }
 
@@ -710,27 +986,70 @@ button {
   font: inherit;
   font-weight: 500;
   padding: 9px 16px;
-  transition: background-color 0.15s ease, color 0.15s ease, filter 0.15s ease;
+  /* A label that cannot stand on one line folds into lines of even length,
+     rather than a full line and one word left under it, and keeps its size.
+     The labels are worded to stand on one line on a telephone - the
+     maintainer's choice of 2026-12-10 over shrinking them, which the longest
+     would have needed to 8 to 11 pixels, held by TestEveryFormFitsATelephone -
+     so this is for one nobody has measured yet. */
+  text-wrap: balance;
+  transition: background-color 0.15s ease, color 0.15s ease, filter 0.15s ease, transform 0.15s ease;
 }
 
 /* The buttons that act - the form's own answer and every other - are as high as
    the fields beside them. The bar's title, the screen's tabs, a link in a row
    and the small ones inside a field keep their own sizes; :where keeps this as
    weak as the rule above, so each of those wins with a rule of its own. The
-   list is written twice more, for the shadow below and for a touch screen. */
-button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .nav-toggle, .logo-use-button,
-  .password-toggle, .date-open, .toast-close, .overview-tile)) {
+   list is written three times more: for the shadow below, for the lift under
+   the pointer and for a touch screen. */
+button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile)) {
   min-height: var(--control);
   padding: 0 22px;
 }
 
-/* The form's own answer, lifted off the card on a shadow of its own colour. */
-button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .nav-toggle,
-  .logo-use-button, .password-toggle, .date-open, .toast-close, .overview-tile, :disabled)) {
-  box-shadow: 0 4px 12px var(--ring);
+/* The form's own answer, in the neon, with a sheen along its top and lifted off
+   the card on a glow of its own colour. */
+button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item,
+  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, :disabled)) {
+  background: var(--neon);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
+  color: #fff;
 }
 
-button:hover { filter: brightness(1.08); }
+/* Every hover look is for a pointer that hovers, and a test holds app.css to
+   that. A telephone keeps what was tapped hovered until something else is
+   touched, so the look stayed on after the finger had lifted: in the dark theme
+   a secondary button stood grey with white words, which the maintainer found on
+   2026-12-02. A finger gets the press below instead, which ends with the press. */
+@media (hover: hover) {
+  button:hover { filter: brightness(1.08); }
+
+  /* And lifted a pixel, floating as in the example the maintainer chose - asked
+     for on 2026-12-01, when a button only grew lighter under the pointer. Not
+     one that is turned off, and not where somebody asked for less motion. */
+  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
+    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, :disabled)):hover {
+    transform: translateY(-1px);
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: reduce) {
+  button:hover { transform: none; }
+}
+
+/* A press gives a little under the finger or the mouse while it is down, and
+   leaves nothing behind once it is let go; the quieter buttons are tinted in
+   the accent as well, see button.secondary:active. The maintainer's choice on
+   2026-12-02 of three drawn side by side: B, a breath of the accent. */
+button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, :disabled)):active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:active { transform: none; }
+}
 
 button:disabled {
   cursor: not-allowed;
@@ -738,23 +1057,40 @@ button:disabled {
   opacity: 0.55;
 }
 
+/* A button that reads as a link: a soft chip of the accent, in a label's
+   weight. Coloured words on the card were passed over - "Customize dashboard"
+   and the way from a tile to its screen among them - and the maintainer asked on
+   2026-12-02 for such links to stand out more. Still lighter than any button:
+   no edge and no shadow, only the accent's tint behind the words. */
 button.link {
-  background: none;
-  border-radius: 6px;
+  background: var(--link-ground, color-mix(in srgb, var(--accent) 10%, transparent));
+  border-radius: var(--pill);
   color: var(--accent);
-  padding: 2px 6px;
+  font-weight: 600;
+  padding: 4px 12px;
 }
 
-/* A link that is a button lights up behind its words under the pointer, the
-   one cue it has that it does something rather than going somewhere. */
-button.link:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  filter: none;
+/* Deeper under the pointer, and deeper still while it is pressed, which is
+   the one cue a finger gets. */
+@media (hover: hover) {
+  button.link:hover {
+    background: color-mix(in srgb, var(--accent) 17%, transparent);
+    filter: none;
+  }
 }
 
-button.link.danger { color: var(--danger); }
+button.link.danger {
+  background: var(--link-ground, color-mix(in srgb, var(--danger) 10%, transparent));
+  color: var(--danger);
+}
 
-button.link.danger:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+@media (hover: hover) {
+  button.link.danger:hover { background: color-mix(in srgb, var(--danger) 17%, transparent); }
+}
+
+button.link:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+
+button.link.danger:active { background: color-mix(in srgb, var(--danger) 24%, transparent); }
 
 /* A solid button for the destructive answer in a dialog.
  *
@@ -762,10 +1098,79 @@ button.link.danger:hover { background: color-mix(in srgb, var(--danger) 10%, tra
  * this rule sets a red one at the same specificity, so source order decided it -
  * and this rule is second. Every "delete" in a table row is a .link.danger, so
  * they all got the solid background while .link.danger above kept their text red:
- * red on red, a coloured rectangle with an invisible label. */
+ * red on red, a coloured rectangle with an invisible label.
+ *
+ * On a ground of its own rather than on --danger, which is the colour danger is
+ * written in: on the dark card that has to be light, and behind white words it
+ * has to be dark. One colour cannot be both - the dark theme's coral behind
+ * white was 3.2:1 where these words need 4.5:1, and less under the pointer,
+ * which lightens a button. A theme that names no ground uses --danger. */
 button.danger:not(.link) {
-  background: var(--danger);
+  background: var(--danger-ground, var(--danger));
   color: #ffffff;
+}
+
+/* The keyboard's legend: the keys in a column of their own, each drawn as the
+   key it is, and what they do beside them. */
+.shortcut-legend {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  align-items: baseline;
+  margin: 0 0 var(--line-space);
+}
+
+.shortcut-legend > div { display: contents; }
+.shortcut-legend dt { margin: 0; white-space: nowrap; }
+.shortcut-legend dd { margin: 0; }
+
+kbd {
+  display: inline-block;
+  min-width: 1.9em;
+  padding: 1px 7px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85em;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* The keys on the controls (see the key caps in app.js): a cap in the text's
+   colour on the ground's, so that it reads in either look, over everything and
+   never in the way of a press. Ctrl+S is blue, as the one key that works with
+   Ctrl held. */
+.key-caps {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.key-cap {
+  position: absolute;
+  box-sizing: border-box;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 30%);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 21px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.key-cap.with-control {
+  background: var(--accent);
+  color: var(--accent-text);
 }
 
 /* --- asking before something is destroyed ---
@@ -798,7 +1203,7 @@ button.danger:not(.link) {
  * so "Get started" read as the last thing you could do here rather than as the
  * way out of the screen. A button that ends a screen wants to be separated from
  * what it is the end of. */
-.welcome-actions { margin-top: 20px; }
+.welcome-actions { margin-top: var(--button-space); }
 
 /* A dash rather than a bullet: these are things you can do, not items in a set. */
 .welcome-points li { padding-left: 18px; position: relative; }
@@ -817,10 +1222,169 @@ button.danger:not(.link) {
 /* Scrolls inside itself rather than widening the page. */
 .table-wrap { overflow-x: auto; }
 
-/* The buttons under a result table - the report's, the overtime's, the
-   statement's exports - stand clear of its last line. Directly on it they read
-   as part of the table rather than of the card. */
-.table-wrap + .row { margin-top: 16px; }
+/* The buttons under a result table stand clear of its last line. Directly on
+   it they read as part of the table rather than of the card. */
+.table-wrap + .row { margin-top: var(--button-space); }
+
+/* A long table's search and filter, above it. Folds rather than squeezing, like
+   the selection bar under it. */
+.list-tools {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0 12px;
+}
+
+.list-tools label { flex: 1 1 14em; max-width: 26em; }
+
+/* Its pages, below it: how many rows a page holds, which of how many are shown,
+   and the steps between pages - at the right, where the pointer that has just
+   pressed "next" still is. */
+.pager {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.pager + .row { margin-top: var(--button-space); }
+
+.pager label { align-items: center; flex-direction: row; gap: 8px; }
+.pager select { width: auto; }
+.pager-buttons { align-items: center; display: inline-flex; gap: 6px; }
+.pager-buttons button { min-width: var(--control); padding: 0 12px; }
+.pager-page { font-variant-numeric: tabular-nums; padding-inline: 6px; white-space: nowrap; }
+.pager-range { font-variant-numeric: tabular-nums; }
+
+/* Where the steps and the page between them are wider than the pager, the page
+   takes a line of its own above the steps - fitThePager measures which. */
+.pager-buttons.stacked { flex-wrap: wrap; justify-content: flex-end; }
+.pager-buttons.stacked .pager-page { flex-basis: 100%; order: -1; text-align: end; }
+
+/* A long table scrolls inside its box rather than lengthening the page, and
+ * keeps its headings in view while it does.
+ *
+ * Only a long one: a short table has nothing to scroll, and a box with a
+ * scrollbar of its own around it would be a second scrollbar for nothing. The
+ * line under the headings is a shadow, because a collapsed border belongs to
+ * the table rather than to the cell, and it scrolled away with the first row. */
+.table-wrap.paged { max-height: min(70vh, 48rem); overflow-y: auto; }
+
+/* On the card's glass, softened, so that the rows passing beneath it neither
+   show through nor stand out as a white band: an opaque white was a stripe
+   across every long table once the cards became glass. */
+.table-wrap.paged thead th {
+  backdrop-filter: blur(18px) saturate(1.3);
+  background: var(--glass-pinned);
+  box-shadow: inset 0 -1px 0 var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+/* Pinned to the right as well as the top, so above both the headings it passes
+   and the pinned actions of the rows beneath; and the select-all box's cell
+   above the heading beside it, as it is in a table that does not scroll. */
+.table-wrap.paged thead th.actions,
+.table-wrap.paged thead th.pick { z-index: 2; }
+
+/* A heading that sorts its table.
+ *
+ * The button covers the whole cell and draws nothing of its own, so the cell is
+ * what a finger presses - forty-four pixels, as every button here is - and the
+ * heading's text stays the heading's: a document and the filter read it. The
+ * arrow is the cell's own, faint until its column is the one sorted by. */
+th.sortable {
+  height: var(--control);
+  position: relative;
+}
+
+/* The select-all box's cell above the heading beside it, where the two meet:
+ * that heading's button reached half a pixel into this cell, and a finger at
+ * the box's right-hand edge pressed "sort" instead of "select all". */
+th.pick {
+  position: relative;
+  z-index: 2;
+}
+
+/* The arrow takes no room of its own: it sits in the heading's right-hand
+ * padding. Beside every heading it widened each column, and the accounts table,
+ * eight columns in a card that just holds them, came out 30 pixels wider than
+ * its card in the faces CI draws with. Faint under the pointer or the focus,
+ * so a heading says it sorts before it is pressed, and drawn whole once its
+ * column is the one sorted by. */
+th.sortable::after {
+  content: '\2195';
+  font-size: 11px;
+  opacity: 0;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+th.sortable:focus-within::after { opacity: 0.45; }
+
+@media (hover: hover) {
+  th.sortable:hover::after { opacity: 0.45; }
+}
+
+th.sortable[aria-sort="ascending"]::after { content: '\2191'; opacity: 1; }
+th.sortable[aria-sort="descending"]::after { content: '\2193'; opacity: 1; }
+@media (hover: hover) {
+  th.sortable:hover { color: var(--text); }
+}
+
+.sort-toggle {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  cursor: pointer;
+  inset: 0;
+  min-height: 0;
+  padding: 0;
+  position: absolute;
+  width: 100%;
+}
+
+.sort-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* More rows below than the box shows: its lower edge fades, so the row it cuts
+ * in half reads as the start of the rest rather than as the end of the list.
+ *
+ * A scrollbar alone does not say so everywhere. Where scrollbars appear only
+ * while something scrolls - a Mac, a telephone, the camera that takes the
+ * README's pictures - the box was a list ending mid-row, which looks broken.
+ * In the flow after the table and pinned to the box's lower edge, it takes back
+ * its own height so the box scrolls no further for it; .more-below is set by
+ * the script, which knows whether there is more. */
+.table-wrap.paged::after {
+  background: linear-gradient(transparent, var(--surface));
+  bottom: 0;
+  content: '';
+  display: block;
+  height: 32px;
+  left: 0;
+  margin-top: -32px;
+  pointer-events: none;
+  position: sticky;
+  visibility: hidden;
+  z-index: 3;
+}
+
+.table-wrap.paged.more-below::after { visibility: visible; }
+
+/* The pinned edge the actions draw in a narrow window, which the line above
+   would otherwise replace in the heading. */
+@media (max-width: 900px) {
+  .table-wrap.paged thead th.actions {
+    box-shadow: inset 0 -1px 0 var(--border), -10px 0 8px -8px rgb(16 24 40 / 22%);
+  }
+}
 
 table { border-collapse: collapse; width: 100%; }
 
@@ -844,26 +1408,48 @@ th, td {
 td { overflow-wrap: break-word; white-space: normal; }
 td.num, td.pick { white-space: nowrap; }
 
+/* A column of short values keeps each on one line, and in a table that scrolls
+   anyway a column of text claims the room its words ask for - see
+   sizeColumnsToTheirValues and fitOrClaim. */
+td.short { white-space: nowrap; }
+
+table.claiming td.claims { min-width: var(--claim); }
+
 /* The actions fold between one another and never inside one: "Passwort
    zurücksetzen" broken over two lines reads as two buttons. */
 td.actions > * { white-space: nowrap; }
 
+/* As wide as the actions and no wider: whatever a table has to spare goes to
+   its data. The accounts table, two columns narrower than the time recording's
+   it was cloned from, handed 141 pixels to the one ⋯ its rows show. */
+td.actions,
+th.actions { width: 1%; }
+
+/* A row's one action stays a word, tinted only under the pointer and while
+   pressed. As chips they stood edge to edge, and the accounts table outgrew its
+   card by 28 pixels in the CI runner's faces - 20 still as compact chips with
+   room between them - where a table of ordinary data fits its card; decided on
+   2026-10-17. Where a table's rows offer more than one, they are lines of the
+   row's menu instead, see .row-menu. */
+td.actions > button.link {
+  --link-ground: transparent;
+  font-weight: 500;
+  padding: 2px 6px;
+}
+
 /* The row's actions stay at the card's right-hand edge while a table too wide for
    it scrolls, and the other columns pass beneath them. On a telephone every
    table with actions was that wide, and edit, delete and reset a password lay
-   past the edge, reached by a swipe nothing announced. Opaque, in the card's own
-   colour, so nothing passing beneath shows through - and in the row's tint where
-   the row has one, mixed into the card's colour for the same reason. Where the
-   table fits, sticking changes nothing. */
+   past the edge, reached by a swipe nothing announced. Where the table fits,
+   sticking changes nothing, and the cells are as clear as the others: drawn in
+   the card's opaque colour everywhere, they were a white column down every
+   table once the cards became glass, which the maintainer asked about on
+   2026-12-01. Where it scrolls beneath them, see the narrow windows below. */
 td.actions,
 th.actions {
-  background: var(--surface);
   position: sticky;
   right: 0;
 }
-
-tbody tr.clickable:hover td.actions { background: var(--bg); }
-tr.self td.actions { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
 
 /* Text keeps a width of its own while the table around it scrolls. Folded to its
    longest word, a long name stood as a column of single words - beside actions
@@ -876,8 +1462,17 @@ td.text { min-width: 9em; }
    typing error rather than as text that goes on. Narrow windows only: a wide
    one's tables fit, and keep the plain column they had. */
 @media (max-width: 900px) {
+  /* On the card's glass, softened, so a name passing beneath neither shows
+     through nor turns the column white - and in the row's tint where the row
+     has one. */
   td.actions,
-  th.actions { box-shadow: -10px 0 8px -8px rgb(16 24 40 / 22%); }
+  th.actions {
+    backdrop-filter: blur(18px) saturate(1.3);
+    background: var(--glass-pinned);
+    box-shadow: -10px 0 8px -8px rgb(16 24 40 / 22%);
+  }
+
+  tr.self td.actions { background: color-mix(in srgb, var(--accent) 7%, var(--glass-pinned)); }
 }
 
 th { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; }
@@ -921,21 +1516,79 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
   vertical-align: middle;
 }
 
-/* Folds rather than squeezing. Kept on one line on a telephone, a bar holding
+/* The bar under a table, shown only while something is ticked: a pane of the
+ * dock's glass at the table's foot.
+ *
+ * Under it rather than above: above, it pushed the table down under the pointer
+ * that had just ticked a row - the maintainer's choice on 2026-12-07 of four
+ * drawn side by side. Sticky, so that while its card reaches past the window's
+ * foot it floats there over the rows, and rests in its place once the card's end
+ * is in view: a long table keeps it in sight, which is what standing above was
+ * for.
+ *
+ * Kept out of the flow when hidden rather than merely invisible: a permanently
+ * reserved strip under every table is a lot of empty space for something that is
+ * usually not happening.
+ *
+ * Folds rather than squeezing. Kept on one line on a telephone, a bar holding
  * more than its count shrank what it held while its buttons broke their words in
  * two. */
 .bulk-bar {
   align-items: center;
+  backdrop-filter: blur(18px) saturate(1.5);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 28px;
+  bottom: 16px;
+  box-shadow: var(--float);
   display: none;
   flex-wrap: wrap;
   gap: 12px;
   justify-content: flex-end;
-  padding-bottom: 10px;
+  margin-top: 8px;
+  padding: 6px;
+  position: sticky;
+  z-index: 4;
 }
 
-.bulk-bar.shown { display: flex; }
+.bulk-bar.shown { animation: bulk-bar-in 160ms ease-out; display: flex; }
 
-.bulk-count { color: var(--muted); font-size: 13px; }
+@keyframes bulk-bar-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+/* The page steps make way while rows are ticked, and come back with nothing
+   ticked: turning the page drops what is ticked, so they have nothing to offer
+   a selection, and the bar stands where they stood. */
+.pager:has(+ .bulk-bar.shown) { display: none; }
+
+/* Between the table and the buttons under it, which stood clear of the table
+   or its page steps directly - see .table-wrap + .row. */
+.bulk-bar + .row { margin-top: var(--button-space); }
+
+/* Its way out, at its start, round like the dock's points. */
+.bulk-clear {
+  align-items: center;
+  border-radius: 50%;
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  padding: 0;
+  width: var(--control);
+}
+
+.bulk-clear svg {
+  fill: none;
+  height: 18px;
+  stroke: currentColor;
+  width: 18px;
+}
+
+.bulk-count { font-size: 14px; font-weight: 600; margin-right: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .bulk-bar.shown { animation: none; }
+}
 
 /* The list of what may be written in the configured texts.
  *
@@ -967,15 +1620,29 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
   white-space: nowrap;
 }
 
-.refusal-detail { margin-top: 6px; font-size: 12px; }
+/* On a telephone each placeholder stands over what it does. Side by side, the
+   link's syntax and the German descriptions needed 261 pixels of a legend 216
+   wide at 320 pixels, in the CI runner's fonts, and the window scrolled
+   sideways; a placeholder broken to make room would no longer be one. */
+@media (max-width: 480px) {
+  .markup-table,
+  .markup-table tbody,
+  .markup-table tr,
+  .markup-table td { display: block; }
 
-.refusal-detail > summary {
-  color: var(--muted);
-  cursor: pointer;
-  list-style: revert;
+  .markup-table td { padding: 0; }
+  .markup-table tr + tr { margin-top: 6px; }
 }
 
-.refusal-detail > summary:hover { color: var(--text); }
+/* The sentence on a line of its own, so that the fold under it stands the
+   button space from the sentence's line rather than from its letters. Inline,
+   its box was as tall as its letters, which is the face's to decide: in the CI
+   runner's face the fold stood 15 pixels under it instead of 12. */
+.refusal-sentence { display: block; }
+
+.refusal-detail { font-size: 12px; }
+
+.refusal-detail > summary { list-style: revert; }
 
 /* Whatever the driver said, as it said it. Wrapped rather than scrolled
    sideways - these are one long line more often than they are many - and in a
@@ -986,7 +1653,7 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
   border-radius: 8px;
   color: var(--text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  margin: 6px 0 0;
+  margin: 0;
   max-height: 220px;
   overflow: auto;
   padding: 8px 10px;
@@ -999,36 +1666,22 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
 
 tbody tr:last-child td { border-bottom: none; }
 
-/* The file picker, dressed as a button.
-   The browser's own control is a button and a filename with no styling worth
-   keeping, and it cannot be restyled directly - so the input is hidden inside a
-   label that looks like the secondary buttons beside it. Clicking the label opens
-   the picker, which is what a label does for its input. */
-.file-pick {
-  align-items: center;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  color: var(--text);
-  cursor: pointer;
-  display: inline-flex;
-  flex-direction: row;
-  font-size: 15px;
-  padding: 9px 16px;
-}
+/* Submit and cancel on one line, cancel reading as secondary - and what does not
+   fit on the next, as in every other row of buttons. Held on one line, the three
+   buttons of a correction squeezed "Save as template" onto three lines on a
+   telephone and pushed "cancel editing" past the window, which then scrolled
+   sideways under it. */
+.form-actions { align-items: center; display: flex; flex-wrap: wrap; gap: var(--button-space); }
 
-.file-pick:hover { border-color: var(--accent); }
-
-/* The focus ring belongs on the label, which is what is drawn: the input that has
-   the focus is hidden by design, as a switch's is. */
-.file-pick:has(input:focus-visible) {
-  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  outline-offset: 2px;
-}
-
-.file-pick input[type="file"] {
+/* A file input, out of sight. The browser draws its own control - a button and a
+   line saying no file has been chosen - in its own language rather than the
+   reader's, and it cannot be restyled; so the button.secondary that names it in
+   data-file is what is seen and pressed, and the input only answers that button.
+   Not display: none, which some browsers have refused to open a chooser from. */
+.file-input {
   height: 0;
   opacity: 0;
+  pointer-events: none;
   position: absolute;
   width: 0;
 }
@@ -1037,6 +1690,212 @@ tbody tr:last-child td { border-bottom: none; }
    than by a colour wash, which on the dark theme turns the text unreadable. */
 tbody tr.rejected td { background: color-mix(in srgb, var(--danger) 8%, transparent); }
 tbody tr.rejected td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+
+/* What each row of a checked import would do, in a colour of its own: on the
+   row's edge, on the mark in its last cell and in the line over the table that
+   counts them. Green creates, the accent changes, amber repeats an earlier row
+   of the file, grey writes nothing new and cannot be ticked, red cannot be
+   written - asked for by the maintainer on 2026-11-30, who asked whether the
+   rows were marked in colour at all. A mark mixes its colour with the text's,
+   which keeps it readable on a light card and on a dark one. */
+.state-new { --state: var(--state-new); }
+.state-changes { --state: var(--accent); }
+.state-duplicate { --state: var(--state-repeat); }
+.state-unchanged, .state-exists { --state: var(--muted); }
+.state-refused { --state: var(--danger); }
+
+tbody tr[class*="state-"] td:first-child { box-shadow: inset 3px 0 0 var(--state); }
+tbody tr.state-duplicate td { background: color-mix(in srgb, var(--state-repeat) 8%, transparent); }
+tbody tr:is(.state-unchanged, .state-exists) td { color: var(--muted); }
+
+.import-state {
+  background: color-mix(in srgb, var(--state) 14%, transparent);
+  border-radius: var(--pill);
+  color: color-mix(in srgb, var(--state) 78%, var(--text));
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+
+.import-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-block: var(--button-space); }
+
+/* A file's check, over the screen: as wide as its table needs, up to what the
+   window has, and the page under it kept still while it is open. Both classes,
+   because the overlay card's own width is written later and would win. */
+.overlay-card.import-card { max-width: min(1100px, 100%); }
+.import-card h2 { font-size: 17px; margin: 0; }
+.import-card .import-file { margin: -8px 0 0; overflow-wrap: anywhere; }
+.import-card .import-legend { margin-block: 0; }
+.import-actions { flex-wrap: wrap; }
+body:has(.import-overlay:not([hidden])) { overflow: hidden; }
+
+/* A form correcting a record, over the screen: as wide as a form reads, as tall
+   as the window allows and scrolled inside beyond that, the page under it kept
+   still - see openFormPopup. */
+.form-popup { display: flex; max-height: 100%; width: min(720px, 100%); }
+
+/* The forms that create and correct an account or a role stand in their
+   window and nowhere else since 2026-12-01: the button on the card listing
+   them opens them, where the form stood above the list and pushed it half off
+   the screen. */
+.popup-form { display: none; }
+.form-popup > .popup-form { display: block; }
+.form-popup > .card { margin: 0; max-height: calc(100dvh - 40px); overflow-y: auto; width: 100%; }
+
+/* A short question - the second factor's code - in a window as wide as what
+   it asks; and the role's switches in the columns they are laid out in, three
+   on a laptop. */
+.form-popup.narrow { width: min(520px, 100%); }
+.form-popup.wide { width: min(1100px, 100%); }
+
+/* The way to save or give up stays in sight while a long form scrolls inside
+   its window, on the window's own glass. On a telephone a long form's
+   buttons were scrolled out of reach under its fields; on a laptop the role's
+   stood under its switches, out of sight until every switch had been scrolled
+   past, which the maintainer found on 2026-12-02 - so at every width. */
+.form-popup > form.card > .row:has(> button[type="submit"]) {
+  background: var(--glass-pinned);
+  bottom: -18px;
+  margin-inline: -18px;
+  padding: 12px 18px;
+  position: sticky;
+  z-index: 1;
+}
+body:has(.form-overlay) { overflow: hidden; }
+
+/* An export that asks first - everything, or the page on screen: a small menu of
+   glass under the button, centred on it so it reaches no further past either of
+   its edges, over whatever card follows. */
+.export-scope { display: inline-flex; position: relative; }
+
+/* The glass both menus are drawn in, an export's and a row's. */
+.export-menu,
+.row-menu {
+  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+}
+
+.export-menu {
+  display: flex;
+  left: 50%;
+  min-width: 100%;
+  position: absolute;
+  top: calc(100% + 6px);
+  transform: translateX(-50%);
+  z-index: 12;
+}
+
+/* A row's actions behind its ⋯ - see foldRowActions. The menu is a popover, in
+   the top layer, so it stands over the card and past the edge of the table's
+   box; the browser would put it in the middle of the window, and the script
+   puts it under its ⋯ instead. Shown only while it is open, which a display of
+   its own written for every state would undo. */
+.row-menu {
+  color: var(--text);
+  inset: auto;
+  margin: 0;
+  min-width: 220px;
+  position: fixed;
+}
+
+.row-menu:popover-open { display: flex; }
+
+/* A line of the menu rather than a chip: what is offered in a list is chosen
+   from it, and a row of tinted chips stacked in a menu read as buttons. */
+.export-menu > button.link,
+.row-menu > button.link {
+  background: none;
+  border-radius: 10px;
+  color: var(--text);
+  font-weight: 500;
+  min-height: 40px;
+  padding: 0 14px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.export-menu > button.link:focus-visible,
+.row-menu > button.link:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+@media (hover: hover) {
+  .export-menu > button.link:hover,
+  .row-menu > button.link:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+}
+
+/* Each action with its mark before its word, and the word beginning in a
+   capital as a menu's lines do: the row wrote it small, as a word in running
+   text. The destructive one in its colour, apart from the rest. */
+.row-menu > button.link {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.row-menu > button.link.danger { color: var(--danger); }
+
+.row-menu > button.link > svg,
+.row-menu-blank {
+  fill: currentColor;
+  flex: none;
+  height: 17px;
+  opacity: 0.75;
+  width: 17px;
+}
+
+.row-menu-word { display: inline-block; }
+
+.row-menu-word::first-letter { text-transform: uppercase; }
+
+.row-menu-line {
+  background: var(--border);
+  height: 1px;
+  margin: 3px 8px;
+}
+
+/* The ⋯ itself: round, in the accent, and tinted while its menu is open, which
+   says whose menu it is. */
+td.actions > .row-more {
+  background: none;
+  border-radius: 50%;
+  color: var(--accent);
+  display: inline-grid;
+  height: 30px;
+  padding: 0;
+  place-items: center;
+  vertical-align: middle;
+  width: 30px;
+}
+
+td.actions > .row-more > svg {
+  fill: currentColor;
+  height: 18px;
+  width: 18px;
+}
+
+td.actions > .row-more[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 17%, transparent); }
+
+@media (hover: hover) {
+  td.actions > .row-more:hover {
+    background: color-mix(in srgb, var(--accent) 17%, transparent);
+    filter: none;
+  }
+}
+
+td.actions > .row-more:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+
+/* No box at all while there is nothing to count. An empty flex box is still a
+   box the margins round it cannot collapse through, and it stood every card's
+   buttons 24 pixels under the card's text instead of 12. */
+.import-legend:empty { display: none; }
 
 .empty { color: var(--muted); font-style: italic; }
 
@@ -1111,13 +1970,16 @@ tr.unread .told-subject { font-weight: 700; }
 /* Clear of the footer the sign-in screen raises, by its own measured height. */
 body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-height, 56px) + 16px); }
 
+/* Glass, as every card is - the maintainer's choice on 2026-12-01 - where it was
+   a white card on a shadow of its own. */
 .toast-note {
   align-items: flex-start;
   animation: toast-in 180ms ease-out;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .08);
+  backdrop-filter: blur(14px) saturate(1.3);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 14px;
+  box-shadow: var(--float);
   display: flex;
   gap: 10px;
   overflow: hidden;
@@ -1138,12 +2000,17 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   from { opacity: 0; transform: translateY(12px) scale(.98); }
 }
 
-/* A shape as well as a colour: a tick for done, a mark for wrong. */
+/* A shape as well as a colour: a tick for done, a mark for wrong - on a ring of
+   its own colour. */
 .toast-icon {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 50%;
+  box-sizing: content-box;
   fill: none;
   flex: none;
   height: 20px;
   margin-top: 1px;
+  padding: 3px;
   stroke: currentColor;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1153,6 +2020,9 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 
 .toast-note.ok .toast-icon,
 .toast-note.ok .toast-timer { color: #2e9e5b; }
+
+.toast-note.info .toast-icon,
+.toast-note.info .toast-timer { color: var(--accent); }
 
 .toast-note.error { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
 
@@ -1165,17 +2035,6 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 /* Long values - a path, a URL, a token - have to wrap rather than run out of
  * the box, which is what an unbroken token used to do. */
 .toast-text { overflow-wrap: anywhere; }
-
-/* How often the same news came while it was up. */
-.toast-count {
-  background: var(--bg);
-  border-radius: 999px;
-  color: var(--muted);
-  flex: none;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 1px 7px;
-}
 
 .toast-close {
   background: none;
@@ -1200,17 +2059,20 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   width: 16px;
 }
 
-.toast-close:hover,
 .toast-close:focus-visible { background: var(--bg); color: var(--text); }
 
-/* The time left, running down along the foot; held while it is being read. */
+@media (hover: hover) {
+  .toast-close:hover { background: var(--bg); color: var(--text); }
+}
+
+/* The time left, running down along the foot in the neon; held while it is
+   being read. */
 .toast-timer {
   animation: toast-timer linear forwards;
-  background: currentColor;
+  background: var(--neon);
   bottom: 0;
-  height: 3px;
+  height: 2px;
   left: 0;
-  opacity: .4;
   position: absolute;
   transform-origin: left;
   width: 100%;
@@ -1231,64 +2093,205 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   .toast-timer { display: none; }
 }
 
-/* One line, at most 12em, and cut short with the whole in its tooltip. Allowed to
-   wrap, the account took what the controls beside it left - the width of its
-   longest word - and stood as a column of words, six lines for a long name, in
-   the bar that stays on top of every screen. Measured from 901 to 1,440 pixels in
-   both languages with a long name and a one-word title: at 12em the bar is never
-   taller than it was; from 14em the title is squeezed to three lines at 901. */
+/* The account's name, which opens what is behind it: one line, at most 12em,
+   and cut short with the whole in its tooltip. Allowed to wrap, the account took
+   what the controls beside it left - the width of its longest word - and stood
+   as a column of words, six lines for a long name, in the bar that stays on top
+   of every screen. Measured from 901 to 1,440 pixels in both languages with a
+   long name and a one-word title: at 12em the bar is never taller than it was. */
 .who {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   color: var(--muted);
+  cursor: pointer;
+  font: inherit;
   font-size: 13px;
   max-width: 12em;
   overflow: hidden;
+  padding: 6px 24px 6px 10px;
+  position: relative;
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Where the bar has room to spare an ordinary account is no longer cut: at 12em
-   "Erika · Benutzer & Administrator" lost its last letters even at 2,560 pixels.
-   From 1,800 rather than from 1,440, where the bar had room in this machine's
-   face: in the CI runner's wider one the right-hand column then needed more than
-   its half at 1,600, and the title stood 25 pixels left of the middle. */
-@media (min-width: 1800px) {
-  .who { max-width: 20em; }
+/* The mark that says it opens, drawn outside the text, where a cut-short name
+   cannot take it with it. */
+.who::after {
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  content: '';
+  position: absolute;
+  right: 9px;
+  top: calc(50% - 2px);
 }
+
+.who[aria-expanded="true"] {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+@media (hover: hover) {
+  .who:hover {
+    background: var(--bg);
+    border-color: var(--border);
+  }
+}
+
 .who strong { color: var(--text); font-weight: 600; }
+
+/* The account as a round mark at the end of the bar, at every width: its picture
+   where it has one, its initials where it has not. The maintainer's choice on
+   2026-12-02, after the name and the role written out were cut to "Benu..." in
+   a German bar at 1,280 pixels; on a telephone it had been the initials since
+   2026-12-01, where the name and the role took a row of their own. The name,
+   the role and the way out are in the menu it opens. Drawn from data-initials
+   rather than written into the button, and the words kept in it, hidden from
+   sight but not from a screen reader, so the button is named by the account's
+   whole name. The rule above stays for an installation without sign-in, where
+   the bar says so in words. */
+.who[data-initials] {
+  align-items: center;
+  background: var(--neon);
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  font-size: 15px;
+  font-weight: 600;
+  height: 44px;
+  justify-content: center;
+  letter-spacing: 0.02em;
+  max-width: none;
+  overflow: hidden;
+  padding: 0;
+  width: 44px;
+}
+
+.who[data-initials]::before { content: attr(data-initials) / ""; }
+.who[data-initials]::after { display: none; }
+
+.who[data-initials] > :not(.who-picture) {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.who[data-initials][aria-expanded="true"] {
+  background: var(--neon);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+@media (hover: hover) {
+  .who[data-initials]:hover {
+    background: var(--neon);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+}
+
+/* The picture fills the round, its initials gone from behind it. */
+.who[data-picture] { background: var(--surface); }
+.who[data-picture]::before { content: none; }
+.who[data-picture][aria-expanded="true"] { background: var(--surface); }
+
+@media (hover: hover) {
+  .who[data-picture]:hover { background: var(--surface); }
+}
+
+.who-picture {
+  border-radius: 50%;
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  width: 100%;
+}
+
+/* The picture on My account, round as the bar draws it and large enough to be
+   judged, with the initials standing in until there is one. Its own line height,
+   because the button it stands in has none. */
+.picture-preview {
+  align-items: center;
+  background: var(--neon);
+  border-radius: 50%;
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  font-size: 30px;
+  font-weight: 600;
+  height: 96px;
+  justify-content: center;
+  line-height: 1;
+  overflow: hidden;
+  width: 96px;
+}
+
+.picture-preview > img { display: block; height: 100%; object-fit: cover; width: 100%; }
 
 .muted { color: var(--muted); font-size: 13px; }
 
-/* A column of text, centred on the page, set flush left inside itself.
+/* A state worth knowing, as a card of glass floating under the bar, as wide as
+   the screen's cards, with a narrow edge in the colour of its kind - the
+   maintainer's choice on 2026-12-01 from three drawn side by side. It was an
+   amber strip across the whole window, which over the backdrop read as a band
+   drawn through the picture.
 
-   Two different centrings, and only one of them is wanted. These bars run the
-   full width of the window, which on a wide screen is far wider than any
-   sentence in them: a notice set flush left in the bar sits in the corner with
-   a metre of nothing beside it and reads as a layout that failed. So the column
-   is centred.
-
-   The lines inside it are not. Centred lines start in a different place each
-   time, and where a line starts is what the eye uses to find the next one - a
-   notice that wraps to three lines is exactly where that costs something. So
-   the text is set ragged-right, the way a paragraph is set everywhere else on
-   this screen.
-
-   One grid column of at most ninety characters or so, centred by
-   justify-content. That is one rule rather than a width on the box and another
-   on its contents, and it works whether the banner holds elements or bare text:
-   text put straight into it becomes an anonymous item of the same column.
-
-   This holds for every banner, including the one an administrator writes. */
+   Its words run the card's width, flush left, a sentence to a line - see
+   breakBannerSentences. They stood in a column of 76 characters, so a notice as
+   wide as the cards wrapped halfway across with the rest of it empty, and
+   sentences ran on into one another; the maintainer asked on 2026-12-02 for
+   both to change. A block rather than the grid that held the column: in a grid
+   each line break would be an item of its own, an empty row between sentences. */
 .banner {
-  background: color-mix(in srgb, #d68910 18%, var(--surface));
-  border-bottom: 1px solid var(--border);
-  display: grid;
+  backdrop-filter: blur(14px) saturate(1.3);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: 12px;
+  box-shadow: var(--float);
+  display: block;
   font-size: 14px;
-  grid-template-columns: minmax(0, 76ch);
-  justify-content: center;
-  padding: 10px 20px;
+  margin: 10px auto 0;
+  max-width: calc(min(clamp(1080px, 56vw, 1440px), 100%) - 40px);
+  padding: 10px 20px 10px 24px;
+  position: relative;
   text-align: left;
   text-wrap: pretty;
+
+  /* As wide as the cards: in the page's column, which centres what it holds, a
+     notice took the width of its sentence and stood as a strip over cards twice
+     as wide. */
+  width: 100%;
+}
+
+/* A sentence that has to be read where it stands - who may sign in while the
+   installation is out of service - on a ground of its own, in the screen's
+   text colour. A muted line straight on the backdrop was half lost in its
+   drawing, which the maintainer found on 2026-12-02. */
+.callout {
+  backdrop-filter: blur(14px) saturate(1.3);
+  background: color-mix(in srgb, var(--accent) 12%, var(--glass-pinned));
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+  padding: 10px 16px;
+}
+
+.banner::before {
+  background: #d68910;
+  border-radius: 0 4px 4px 0;
+  bottom: 8px;
+  content: '';
+  left: 0;
+  position: absolute;
+  top: 8px;
+  width: 4px;
 }
 
 .banner[hidden] { display: none; }
@@ -1305,7 +2308,9 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   text-decoration: underline;
 }
 
-.link-button:hover { color: var(--text); }
+@media (hover: hover) {
+  .link-button:hover { color: var(--text); }
+}
 
 /* The notices that report a state stay under the top bar rather than scrolling
    away with the page.
@@ -1331,7 +2336,9 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
    was left for the screen itself was two lines of a form. What kept room for it
    follows it out: the scroll padding, and the notices stuck beneath it. */
 @media (max-height: 500px) {
-  .topbar { position: static; }
+  /* Relative rather than static, which goes with the page just the same and
+     keeps the softening under the bar the size of the bar. */
+  .topbar { position: relative; }
 
   html { scroll-padding-top: 0; }
 
@@ -1358,13 +2365,10 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
 
 /* Maintenance is not the same kind of news as an announcement, so it does not
    look the same. Stronger, and it sits above the announcement banner. */
-.banner-warn {
-  background: color-mix(in srgb, var(--danger) 16%, var(--surface));
-  border-bottom: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
-  font-weight: 500;
-}
+.banner-warn { font-weight: 500; }
+.banner-warn::before { background: var(--danger); }
 
-.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row { display: flex; gap: var(--button-space); flex-wrap: wrap; }
 
 /* A button in a row keeps its own height and stands at the row's foot, level
    with the field beside it rather than with the words above that field. Left
@@ -1382,30 +2386,58 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
    picker it does not belong to, and the reload under the notice that this
    account's rights have moved - the one banner with a control of its own,
    where without the air the button reads as the end of the sentence. */
-.row-apart { margin-top: 18px; }
+.row-apart { margin-top: var(--button-space); }
 
-/* Every answer that is not the form's own: a tint of the text rather than a box
-   inside a border, which beside a field read as one more field. Darker under the
-   pointer and darker still while it is pressed, so a click is seen to land. */
+/* A card's exports and its import, in one place on every card: its last row,
+   under a hairline. They stood wherever the card that grew them had room - at
+   the foot of a table, beside a heading, under a description - so whoever had
+   found them on one card had learnt nothing about where they were on the next.
+   The space between them and on either side of the hairline is the one every
+   button keeps; 12 pixels where nothing declares it. */
+.file-actions {
+  align-items: center;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--button-space, 12px);
+  margin-top: var(--button-space, 12px);
+  padding-top: var(--button-space, 12px);
+}
+
+/* The quieter buttons float as glass: let partly through, softened, a fine
+   line round them and a sheen along the top. A tint of the text under the
+   pointer, and while pressed a tint of the accent, so a press is seen to land
+   and cannot be taken for a chosen tab, which is the full neon. */
 button.secondary {
-  background: var(--quiet);
+  backdrop-filter: blur(10px);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--button-float), inset 0 1px 0 var(--sheen);
   color: var(--text);
 }
 
-button.secondary:hover {
-  background: var(--quiet-hover);
-  filter: none;
+@media (hover: hover) {
+  button.secondary:hover {
+    background: color-mix(in srgb, var(--text) 8%, var(--glass));
+    filter: none;
+  }
 }
 
-button.secondary:active { background: var(--quiet-press); }
+button.secondary:active,
+.screen-tab:not([aria-selected="true"]):active {
+  background: color-mix(in srgb, var(--accent) 26%, var(--glass));
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+}
 
 /* The tabs of the long screens.
 
-   Pills on a tint of the text, the chosen one drawn in the text's own colour:
-   the navigation above is drawn in the accent, and tabs in the accent under it
-   would read as a second navigation rather than as the parts of this screen.
-   Wrapped rather than scrolled on a narrow window, so that no tab is ever out
-   of sight. Hidden by attribute, which a display rule would otherwise beat. */
+   Chips of glass, each floating on its own, and the chosen one in the neon -
+   the maintainer's choice on 2026-11-30, from a gallery in which the place in
+   the bar and the tab of the screen were both drawn so. They were pills on a
+   seven per cent tint of the text, and the backdrop's clock ran through their
+   words; frosted, it is a blur behind them. Wrapped rather than scrolled on a
+   narrow window, so that no tab is ever out of sight. Hidden by attribute,
+   which a display rule would otherwise beat. */
 .screen-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1415,25 +2447,32 @@ button.secondary:active { background: var(--quiet-press); }
 }
 
 .screen-tab {
-  background: var(--quiet);
+  backdrop-filter: blur(14px) saturate(1.4);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  box-shadow: var(--float), inset 0 1px 0 var(--sheen);
   color: var(--text);
   min-height: 40px;
   padding: 0 18px;
 }
 
-.screen-tab:hover {
-  background: var(--quiet-hover);
-  filter: none;
+@media (hover: hover) {
+  .screen-tab:hover {
+    background: color-mix(in srgb, var(--text) 8%, var(--glass));
+    filter: none;
+  }
 }
 
 .screen-tab[aria-selected="true"] {
-  background: var(--text);
-  color: var(--surface);
+  background: var(--neon);
+  border-color: transparent;
+  box-shadow: 0 6px 18px var(--neon-glow), inset 0 1px 0 rgb(255 255 255 / 0.3);
+  color: #fff;
 }
 
 .screen-tabs[hidden], .screen-tab[hidden] { display: none; }
 
-.perms { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 14px; padding: 12px 14px; }
+.perms { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--button-space); padding: 12px 14px; }
 .perms legend { color: var(--muted); font-size: 12px; padding: 0 6px; text-transform: uppercase; }
 
 /* A configuration item's attributes, laid out as its class's definition orders
@@ -1456,7 +2495,15 @@ button.secondary:active { background: var(--quiet-press); }
    the way to undo it. */
 .link-list { display: grid; gap: 4px; list-style: none; margin: 0 0 10px; padding: 0; }
 
-.perm-grid { display: grid; gap: 6px 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+/* Never wider than what holds it: a window on a 320-pixel telephone leaves a
+   form 208 pixels, and a column of 220 dragged the notification's, the plan's
+   and the job's windows 12 pixels sideways. */
+.perm-grid { display: grid; gap: 6px 16px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+
+/* Gone while it holds nothing - no notification that may be switched off - since
+   a grid is a context of its own, which the margins around it cannot collapse
+   through: empty, it held a hint and the Save under it thirty pixels apart. */
+.perm-grid:empty { display: none; }
 
 /* The role editor's rights from 300 pixels, where a right's name and identifier
    fit side by side: at 220 a desktop had four columns, and in German four
@@ -1475,7 +2522,7 @@ button.secondary:active { background: var(--quiet-press); }
   gap: 8px;
 }
 
-.perm-grid input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+.perm-grid input[type="checkbox"] { accent-color: var(--violet); margin: 0; }
 
 /* What went well is green and what costs something is red - a connection that
    answered, accounts a synchronisation would remove. */
@@ -1483,6 +2530,9 @@ button.secondary:active { background: var(--quiet-press); }
 .minus { color: var(--danger); font-weight: 600; }
 
 tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+
+/* How an account out of use stands, on a line of its own under its name. */
+.access-state { color: var(--muted); display: block; font-size: 13px; }
 
 /* --- sign-in, language and two-factor --- */
 
@@ -1522,8 +2572,13 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 }
 
 /* Bounded to the card's width so a long notice does not stretch across a wide
- * screen into a single unreadable line. */
-#login-maintenance {
+ * screen into a single unreadable line - and who may still sign in under it,
+ * and that the installation cannot be reached, as wide. That last one was left
+ * out of this rule and stood 1,040 pixels wide over the card's 680 on a desktop,
+ * and narrower than the card on a telephone. */
+#login-maintenance,
+#login-maintenance-who,
+#login-offline {
   max-width: 680px;
   width: 100%;
 }
@@ -1534,8 +2589,34 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
  *
  * Without this the sign-in form is what the markup shows on load, so a user who
  * is already signed in sees it for as long as the first few requests take and
- * then has it taken away - a flash that reads as having been signed out. */
-.login-screen.checking > *:not(.session-check, .site-footer) { display: none; }
+ * then has it taken away - a flash that reads as having been signed out. The
+ * backdrop apart too, which is the screen's ground rather than anything on it. */
+.login-screen.checking > *:not(.session-check, .site-footer, .backdrop) { display: none; }
+
+/* The backdrop; see the markup. On the sign-in screen under everything on it,
+   which is what z-index -1 means inside the screen's own stacking context, and
+   behind the pages under everything there is. Fixed, because both scroll and the
+   backdrop stays where it is. drawBackdrop draws both themes, and this shows the
+   one in force: the script always sets data-theme, so the media query answers
+   only until it has run. */
+.backdrop {
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  width: 100%;
+  z-index: -1;
+}
+
+.backdrop .backdrop-dark { display: none; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .backdrop .backdrop-dark { display: inline; }
+  :root:not([data-theme]) .backdrop .backdrop-light { display: none; }
+}
+
+:root[data-theme="dark"] .backdrop .backdrop-dark { display: inline; }
+:root[data-theme="dark"] .backdrop .backdrop-light { display: none; }
 
 .session-check { display: none; }
 .login-screen.checking .session-check { display: block; }
@@ -1629,6 +2710,12 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .login-fields > .login-error,
 .login-actions { margin-left: calc(var(--login-words) + 14px); }
 
+/* A line under the fields, as every row of buttons stands: the column's gap is
+   the button space, and the rest is margin, which a flex column adds to its gap
+   rather than collapsing with it. */
+.login-fields > .login-actions { margin-block: calc(var(--line-space) - 12px); }
+.login-fields > .login-actions:last-child { margin-bottom: 0; }
+
 /* The primary action at the right-hand end, under the end of the fields, and
  * the passkey beside it. Reversed rather than written the other way round in the
  * markup, so that the keyboard still reaches the submit button first. */
@@ -1636,8 +2723,7 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   display: flex;
   flex-direction: row-reverse;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
+  gap: var(--button-space);
 }
 
 /* Never narrower than its words on one line: a way to sign in that does not fit
@@ -1667,15 +2753,15 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 
 .login-submit::after { content: ""; }
 
-/* The button's two colours swapped, so it reads as part of the button in both
- * themes: white with a blue tick on light, dark on dark. Round, and as far from
- * the edge on every side, so it follows the pill's round end: as a square it
- * stood there as a box glued on, and read as a tick box. */
+/* The button's two colours swapped, so it reads as part of the button: white
+ * with the neon's blue tick, the colour of the button's words in both themes.
+ * Round, and as far from the edge on every side, so it follows the pill's round
+ * end: as a square it stood there as a box glued on, and read as a tick box. */
 .login-tick {
   align-items: center;
-  background: var(--accent-text);
+  background: #fff;
   border-radius: 50%;
-  color: var(--accent);
+  color: #2c63e4;
   display: flex;
   height: 40px;
   justify-content: center;
@@ -1709,8 +2795,6 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .login-actions { flex-direction: column; }
 }
 
-.lang { width: auto; }
-
 /* The enrolment QR code.
    A white plate under it rather than the surface colour: the code carries its own
    light margin, and on the dark theme a code floating on a dark card reads as a
@@ -1728,13 +2812,6 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   width: 100%;
 }
 
-/* The typed key, folded away behind the picture. */
-#totp-manual summary {
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 13px;
-}
-
 /* Values shown for typing in elsewhere, so they must wrap rather than overflow.
    A secret and an address look alike; only the class secret says that the text
    must not outlive the session. */
@@ -1749,6 +2826,14 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   padding: 8px 10px;
   white-space: pre-wrap;
 }
+
+/* How an assistant connects, under the token list it takes one from. */
+.token-assistant {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+}
+
+.token-assistant h3 { font-size: 15px; margin: 14px 0 6px; }
 
 /* --- date fields ---
  *
@@ -1795,7 +2880,9 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   width: 32px;
 }
 
-.date-open:hover { background: none; color: var(--text); filter: none; }
+@media (hover: hover) {
+  .date-open:hover { background: none; color: var(--text); filter: none; }
+}
 
 /* A finger, not a mouse. 30x32 is comfortable with a pointer and small for a
  * thumb, so on anything without a fine pointer the target grows to the size a
@@ -1894,6 +2981,17 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   object-fit: contain;
 }
 
+/* On the bar's own line the bound is a length rather than a share of the
+   column. A share counts for nothing when an automatic column works out how
+   wide it is, so the column took the picture's own width - 480 pixels for a
+   wordmark of 600 by 120 at the 96 pixels of height it is allowed - while the
+   picture was drawn 328 wide inside it, and the title stood 168 pixels away
+   from it. On two lines the share stays, because it is what lets the column
+   give way there; below the breakpoint the bar is not a grid at all. */
+@media (min-width: 901px) {
+  .topbar-row:not(.stacked) .brand-logo { max-width: 328px; }
+}
+
 /* In the room the bar gives a logo - .brand-logo's bound of 328x96 - so what is
    on screen here is what will be on screen there. */
 .logo-preview {
@@ -1910,19 +3008,20 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 /* The use, in a box the shape the bar gives it. Wrapping rather than shrinking on
  * a narrow screen: a preview that has been squeezed is no longer showing what it
  * is a preview of. */
-.logo-uses {
+.crop-uses {
   align-items: start;
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
   margin: 4px 0 8px;
 }
-.logo-use { display: grid; gap: 4px; justify-items: start; margin: 0; }
+.crop-use { display: grid; gap: 4px; justify-items: start; margin: 0; }
 
-/* The preview is a control: pressing it chooses which part of the logo the bar
-   uses. It carries the cue a button does, quietly - an outlined box around a
-   picture would read as a frame rather than as something to press. */
-.logo-use-button {
+/* The preview is a control: pressing it chooses which part of the logo, or of
+   the profile picture, the bar uses. It carries the cue a button does, quietly -
+   an outlined box around a picture would read as a frame rather than as
+   something to press. */
+.crop-use-button {
   background: none;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -1933,8 +3032,17 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   padding: 2px;
 }
 
-.logo-use-button:hover,
-.logo-use-button:focus-visible { border-color: var(--accent); }
+.crop-use-button:focus-visible { border-color: var(--accent); }
+
+@media (hover: hover) {
+  .crop-use-button:hover:not(:disabled) { border-color: var(--accent); }
+}
+
+/* Round around the round picture. Turned off while there is no picture, and
+   then showing the initials the bar draws - so not faded as a button turned off
+   is, because what it shows is still what the bar shows. */
+#picture-recrop { border-radius: 50%; }
+.crop-use-button:disabled { cursor: default; opacity: 1; }
 
 /* Where the choosing happens. The image is shown as large as the card allows,
    because the part being aimed at is often a mark a few percent of the whole. */
@@ -1984,25 +3092,35 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .crop-handle-ne { cursor: nesw-resize; right: -1px; top: -1px; }
 .crop-handle-sw { bottom: -1px; cursor: nesw-resize; left: -1px; }
 .crop-handle-se { bottom: -1px; cursor: nwse-resize; right: -1px; }
-.logo-use figcaption { font-size: 12px; }
+.crop-use figcaption { font-size: 12px; }
 
 
+/* A pill of glass floating at the foot of the page, under a line of light in the
+   backdrop's colours - the maintainer's choice on 2026-11-30. It was a strip
+   with a rule across its top and no ground of its own, which over the backdrop
+   read as a line drawn through the picture. */
 .site-footer {
   align-items: center;
-  border-top: 1px solid var(--border);
+  backdrop-filter: blur(14px) saturate(1.3);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--pill);
+  box-shadow: var(--float);
   color: var(--muted);
   display: flex;
   flex-wrap: wrap;
   font-size: 13px;
   gap: 12px;
   justify-content: center;
-  margin-top: 20px;
+  margin: 20px auto 12px;
+  max-width: 900px;
+  width: calc(100% - 36px);
   /* Room at both ends, so long branding text cannot run underneath the version
-     on the right or the source link on the left. The right needed widening when
-     the platform moved in beside the version - "v1.10.3 (windows)" is half again
-     as long as the version alone - and the left matches it rather than being
-     measured to the mark it holds: equal reservations are what leave the
-     branding text centred on the footer rather than on what is left of it. */
+     on the right or the source link on the left. The right was widened while the
+     platform stood beside the version - "v1.10.3 (windows)" - and kept when it
+     left, because the left matches it rather than being measured to the mark it
+     holds: equal reservations are what leave the branding text centred on the
+     footer rather than on what is left of it. */
   padding: 0 168px;
   position: relative;
 
@@ -2015,8 +3133,21 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   min-height: 56px;
 }
 
+.site-footer::before {
+  background: var(--neon-line);
+  border-radius: 2px;
+  content: '';
+  height: 2px;
+  left: 28px;
+  position: absolute;
+  right: 28px;
+  top: -1px;
+}
+
 .site-footer a { color: var(--accent); text-decoration: none; }
-.site-footer a:hover { text-decoration: underline; }
+@media (hover: hover) {
+  .site-footer a:hover { text-decoration: underline; }
+}
 
 /* The two corners. Taken out of the flow so the branding stays centred in the
    footer rather than being shoved off-centre by whatever they happen to hold,
@@ -2028,8 +3159,14 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   transform: translateY(-50%);
 }
 
+/* A small chip with an edge of neon. */
 #footer-version {
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--neon) border-box;
+  border: 1px solid transparent;
+  border-radius: var(--pill);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
+  padding: 2px 10px;
   right: 20px;
 }
 
@@ -2059,8 +3196,11 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
   width: 18px;
 }
 
-.footer-corner:hover svg,
 .footer-corner:focus-visible svg { fill: var(--accent); }
+
+@media (hover: hover) {
+  .footer-corner:hover svg { fill: var(--accent); }
+}
 
 /* Narrow enough that a corner would overlap wrapped branding text: put both
    corners back in the flow, the mark first and the version on its own last
@@ -2072,10 +3212,12 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
    screen, leaving 284 for the line in the middle. */
 @media (max-width: 900px) {
   /* Stacked rather than in one line, so the one height above gives way. */
-  .site-footer { min-height: 0; padding: 16px 20px; }
+  /* One thing to a line, each centred and as wide as it is, so the version's
+     chip stays a chip: forced onto a line of its own by a basis of the whole
+     width, it was a band across the footer. */
+  .site-footer { border-radius: 18px; flex-direction: column; gap: 6px; min-height: 0; padding: 16px 20px; }
 
   #footer-version {
-    flex-basis: 100%;
     position: static;
     text-align: center;
     transform: none;
@@ -2108,24 +3250,27 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
  *
  * Only until the script runs, which then moves the footer into the screen - see
  * placeFooter, and the rules after this one. Raised for as long as the screen is
- * up, the footer took a short window's bottom third from the form for good. */
+ * up, the footer took a short window's bottom third from the form for good. The
+ * pages' pill, floating its own margin above the window's edge, as it does once
+ * it is inside the screen. */
 body:has(#login-screen:not([hidden])) > .site-footer {
-  background: var(--bg);
-  inset: auto 0 0;
-  margin-top: 0;
+  bottom: 12px;
+  left: 0;
+  margin: 0 auto;
   position: fixed;
+  right: 0;
   z-index: 31;
 }
 
-/* Inside the sign-in screen, after the form: across the screen's whole width, the
- * screen's padding taken back at the sides and the bottom. The screen then covers
- * the window, and the footer scrolls with what it holds. */
-.login-screen:has(> .site-footer) { inset: 0; }
+/* Inside the sign-in screen, after the form. The screen then covers the window,
+ * and the footer scrolls with what it holds; the screen's padding under it is
+ * the 12 pixels the pages' footer floats above the window's edge. */
+.login-screen:has(> .site-footer) { inset: 0; padding-bottom: 12px; }
 
-.login-screen > .site-footer {
-  align-self: stretch;
-  margin: 0 -20px -20px;
-}
+/* The pages' own pill under its line of light, as the maintainer asked on
+   2026-12-01: on the screen everybody sees first it was a strip across the whole
+   screen, so the look changed at the moment somebody signed in. */
+.login-screen > .site-footer { margin: 20px auto 0; }
 
 /* Centred in the room above the footer, which is what pushes the footer to the
  * bottom of a window with room to spare. */
@@ -2276,7 +3421,9 @@ input[type="file"] { border: none; background: none; box-shadow: none; padding: 
   width: auto;
 }
 
-.password-toggle:hover { color: var(--text); filter: none; }
+@media (hover: hover) {
+  .password-toggle:hover { color: var(--text); filter: none; }
+}
 
 /* The slash marks the state the field is *in*, so it shows while the password
  * is readable - which is the state worth noticing across a shared desk. */
@@ -2285,29 +3432,341 @@ input[type="file"] { border: none; background: none; box-shadow: none; padding: 
 
 /* --- API documentation page --- */
 
-.op { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 14px; }
-.op:first-of-type { border-top: none; margin-top: 0; padding-top: 0; }
+/* The reference: an index beside the operations on a wide screen, folded above
+   them on a narrow one, and each operation beside a request to copy. Colours
+   are mixed from the theme's own text and surface, so the page follows the
+   reader's light or dark without a rule of its own for either. The blocks of
+   code stay dark in both, as code is commonly read. */
+.docs {
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
+  --code-ground: #0d1117;
+  --code-bar: #161b22;
+  --code-text: #e6edf3;
+  --code-quiet: #9da7b3;
+}
 
-.op-head { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
-.op-summary { color: var(--muted); font-size: 13px; }
-.op-path { font-size: 13px; overflow-wrap: anywhere; }
+.docs code, .docs pre { font-family: var(--mono); }
 
-.op h3 { color: var(--muted); font-size: 12px; margin: 12px 0 4px; text-transform: uppercase; }
+/* Not sticky here: the index beside the page is what stays in reach. */
+.docs-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  justify-content: space-between;
+  position: relative;
+}
 
+.docs-bar::after {
+  background: var(--neon-line);
+  bottom: -1px;
+  content: '';
+  height: 2px;
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.docs-brand { align-items: center; display: flex; gap: 10px; min-width: 0; }
+
+.docs-version {
+  background: var(--quiet);
+  border-radius: var(--pill);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 10px;
+}
+
+.docs-links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+
+.docs-layout {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: 300px minmax(0, 1fr);
+  margin: 0 auto;
+  max-width: 1720px;
+  width: 100%;
+}
+
+.docs-side {
+  align-self: start;
+  border-right: 1px solid var(--border);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 20px 14px 40px;
+  position: sticky;
+  top: 0;
+}
+
+/* Only where the index folds away above the page; elsewhere it stands beside it.
+   Hidden on the wide side rather than shown on the narrow one, so the button keeps
+   the display a button has and its label stays centred. */
+@media (min-width: 901px) {
+  .docs-index-toggle { display: none; }
+}
+
+.docs-index { display: flex; flex-direction: column; gap: 16px; }
+.index-group { display: flex; flex-direction: column; gap: 1px; }
+
+.index-title {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  margin: 0 0 4px;
+  padding: 0 8px;
+  text-transform: uppercase;
+}
+
+.index-link {
+  align-items: center;
+  border-radius: 8px;
+  color: var(--text);
+  display: flex;
+  font-size: 13px;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 8px;
+  text-decoration: none;
+}
+
+.index-link .method { flex: none; font-size: 10px; min-width: 46px; padding: 1px 0; text-align: center; }
+
+.index-label {
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.index-link[aria-current] { background: var(--quiet); box-shadow: inset 3px 0 0 var(--accent); }
+
+@media (hover: hover) {
+  .index-link:hover { background: var(--quiet-hover); }
+}
+
+.docs-main {
+  margin: 0;
+  max-width: 1240px;
+  min-width: 0;
+  padding: 28px 32px 80px;
+}
+
+/* The descriptions hold whole addresses - a release's download, a data URI -
+   which would otherwise push a telephone's page sideways. A table's last column
+   is its description; a name or a type beside it is not broken inside a word. */
+.docs-main :is(p, li), .docs-main td:last-child { overflow-wrap: anywhere; }
+
+.docs-intro p:first-child { margin-top: 0; }
+.docs-intro p:last-child { margin-bottom: 0; }
+
+.docs-pair { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+
+.docs-tag { margin-top: 40px; scroll-margin-top: 16px; }
+.docs-tag > h2 { font-size: 22px; margin: 0 0 4px; text-transform: capitalize; }
+.docs-tag > p { margin: 0 0 8px; }
+
+.docs-none { margin-top: 24px; text-align: center; }
+
+/* Every method its own colour, tinted for the ground and mixed with the
+   theme's text for the letters, so each is readable on light and on dark. */
 .method {
-  border-radius: 6px;
-  color: var(--accent-text);
+  --method: var(--accent);
+  background: color-mix(in srgb, var(--method) 15%, transparent);
+  border-radius: var(--pill);
+  color: color-mix(in srgb, var(--method) 72%, var(--text));
+  font-family: var(--mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .04em;
-  padding: 2px 8px;
+  padding: 2px 9px;
 }
 
-.method-get { background: #2f6feb; }
-.method-post { background: #2e9e5b; }
-.method-put { background: #d68910; }
-.method-patch { background: #8e44ad; }
-.method-delete { background: #c0392b; }
+.method-get { --method: #3b82f6; }
+.method-post { --method: #22a35a; }
+.method-put { --method: #d97706; }
+.method-patch { --method: #8b5cf6; }
+.method-delete { --method: #e5484d; }
+
+.op {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--float);
+  margin-top: 16px;
+  padding: 20px 22px;
+  scroll-margin-top: 16px;
+}
+
+.op-head { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
+.op-path { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+
+.op-public {
+  background: color-mix(in srgb, var(--state-new) 14%, transparent);
+  border-radius: var(--pill);
+  color: var(--state-new);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 10px;
+}
+
+.op-summary { font-size: 16px; font-weight: 600; margin: 10px 0 0; }
+
+/* What is said on the left, what is sent on the right - until the two would be
+   too narrow to read side by side. */
+.op-grid {
+  align-items: start;
+  display: grid;
+  gap: 18px 28px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  margin-top: 14px;
+}
+
+.op-doc > :first-child { margin-top: 0; }
+.op-description p { margin: 0 0 8px; }
+
+.op-examples {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  position: sticky;
+  top: 16px;
+}
+
+.op h3 {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  margin: 20px 0 6px;
+  text-transform: uppercase;
+}
+
+.op table { font-size: 13px; }
+.op td:first-child { font-family: var(--mono); font-size: 12.5px; }
+
+.field-parent { color: var(--muted); }
+
+.docs-type { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+
+.docs-required {
+  color: var(--danger);
+  display: block;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.field-note { color: var(--muted); display: block; font-size: 12px; margin-top: 2px; }
+
+.docs-status {
+  --status: var(--muted);
+  background: color-mix(in srgb, var(--status) 15%, transparent);
+  border-radius: var(--pill);
+  color: color-mix(in srgb, var(--status) 72%, var(--text));
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 9px;
+}
+
+.docs-status-2xx { --status: #22a35a; }
+.docs-status-3xx { --status: #3b82f6; }
+.docs-status-4xx { --status: #d97706; }
+.docs-status-5xx { --status: #e5484d; }
+
+.docs-code {
+  background: var(--code-ground);
+  border: 1px solid color-mix(in srgb, var(--code-text) 12%, transparent);
+  border-radius: 12px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.docs-start .docs-code { margin-block: 12px; }
+
+.docs-code-head {
+  align-items: center;
+  background: var(--code-bar);
+  color: var(--code-quiet);
+  display: flex;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 12px;
+  justify-content: space-between;
+  letter-spacing: .06em;
+  padding: 6px 12px;
+  text-transform: uppercase;
+}
+
+.docs-code pre {
+  color: var(--code-text);
+  font-size: 12.5px;
+  line-height: 1.6;
+  margin: 0;
+  max-height: 440px;
+  overflow: auto;
+  padding: 12px 14px;
+  tab-size: 2;
+}
+
+.docs-code-head .docs-copy {
+  color: var(--code-quiet);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-decoration: none;
+  text-transform: none;
+}
+
+@media (hover: hover) {
+  .docs-code-head .docs-copy:hover { color: var(--code-text); }
+}
+
+.tok-key { color: #79c0ff; }
+.tok-string { color: #7ee787; }
+.tok-number { color: #ffa657; }
+.tok-literal { color: #d2a8ff; }
+
+@media (max-width: 1279px) {
+  .op-grid { grid-template-columns: minmax(0, 1fr); }
+  .op-examples { position: static; }
+}
+
+@media (max-width: 900px) {
+  .docs-layout { grid-template-columns: minmax(0, 1fr); }
+
+  .docs-side {
+    border-bottom: 1px solid var(--border);
+    border-right: none;
+    max-height: none;
+    padding: 12px 14px;
+    position: static;
+  }
+
+  .docs-index:not(.open) { display: none; }
+
+  .docs-main { padding: 16px 12px 64px; }
+  .op { padding: 16px 14px; }
+  .docs-tag > h2 { font-size: 19px; }
+}
+
+/* Too narrow for three columns side by side: each row is read down instead, its
+   name, its type and its description one under the other. */
+@media (max-width: 600px) {
+  .docs-main .table-wrap :is(table, tbody, tr, td) { display: block; }
+  .docs-main .table-wrap thead { display: none; }
+  .docs-main .table-wrap tr { border-bottom: 1px solid var(--border); padding: 10px 0; }
+  .docs-main .table-wrap tr:last-child { border-bottom: none; }
+  .docs-main .table-wrap td { border: none; padding: 2px 0; }
+}
 
 /* A link wearing .tab, wherever it sits.
  *
@@ -2321,9 +3780,11 @@ a.tab {
   text-decoration: none;
 }
 
-a.tab:hover {
-  color: var(--accent);
-  text-decoration: underline;
+@media (hover: hover) {
+  a.tab:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
 }
 
 /* The one link that stands under a sentence rather than beside a button or a
@@ -2469,10 +3930,12 @@ a.tab:hover {
  * Measured in German, the longer of the two languages, on a telephone on its
  * side at 568x320: at 340 pixels the tallest step needed 309 of the 296 there
  * are, so its last line had to be scrolled to; at 440 the tallest needs 236.
- * Tighter padding alone came one pixel short.
+ * Tighter padding alone came one pixel short. 480 since the button space grew to
+ * 12: at 440 Back, Next and "Rundgang überspringen" no longer fitted on one line
+ * in the runner's fonts, and their second line took the room from the words.
  */
 @media (max-height: 480px) {
-  .tour-bubble { max-width: min(440px, calc(100vw - 24px)); }
+  .tour-bubble { max-width: min(480px, calc(100vw - 24px)); }
 }
 
 .tour-bubble h3 { font-size: 15px; margin: 0 0 6px; }
@@ -2487,6 +3950,16 @@ a.tab:hover {
 
 .tour-actions { align-items: center; }
 .tour-actions #tour-end { margin-left: auto; }
+
+/* Leaving the tour is the quiet way out, and stays a plain link rather than the
+   chip the other links became on 2026-12-02. As a chip it widened the row until
+   it broke onto a second line on a small telephone on its side, in the CI
+   runner's faces, and the step's words no longer fitted the bubble. */
+.tour-actions > button.link {
+  --link-ground: transparent;
+  font-weight: 500;
+  padding: 2px 6px;
+}
 
 /* Motion is decoration here; the tour works identically without it. */
 @media (prefers-reduced-motion: reduce) {
@@ -2519,7 +3992,9 @@ a.tab:hover {
   user-select: none;
 }
 
-.log-levels label:hover { border-color: var(--accent); }
+@media (hover: hover) {
+  .log-levels label:hover { border-color: var(--accent); }
+}
 
 /* :has so the chip itself shows the state. Where it is unsupported the
    checkbox is still visible inside the chip, so nothing becomes unusable. */
@@ -2528,11 +4003,11 @@ a.tab:hover {
   border-color: var(--accent);
 }
 
-.log-levels input { accent-color: var(--accent); margin: 0; }
+.log-levels input { accent-color: var(--violet); margin: 0; }
 
 .log-search { flex: 1 1 200px; min-width: 160px; }
 .log-delay { flex: 0 0 auto; width: 130px; }
-.log-buttons { align-items: center; gap: 10px; }
+.log-buttons { align-items: center; gap: var(--button-space); }
 
 /* The switch beside the log's controls, which is a row of small things: the
    layout and the gap come from .switch now, and what is left here is the size it
@@ -2636,17 +4111,19 @@ a.tab:hover {
   padding: 1px 5px;
 }
 
-/* Open by default, and kept open: it is read while the boxes above are being
-   ticked, and a legend somebody has to open first is one they tick without. */
-.perm-legend { margin-top: 14px; }
-
-.perm-legend summary {
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 13px;
+/* Columns each still holding a sentence comfortably: one column of fifteen
+   rights made the role screen the longest in the application, and folded away
+   the legend is read by nobody ticking the boxes, which is why it opens open.
+   In rows rather than flowing columns, so the rights side by side start at one
+   height instead of wherever the sentence above them ended. A column never
+   wider than the legend itself, which on a telephone is narrower than 340
+   pixels: there it is one column, not one hanging over the edge of the screen. */
+.perm-legend dl {
+  display: grid;
+  gap: var(--button-space) 32px;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  margin: 0;
 }
-
-.perm-legend dl { margin: 10px 0 0; }
 
 .perm-legend dt {
   align-items: baseline;
@@ -2654,7 +4131,6 @@ a.tab:hover {
   flex-wrap: wrap;
   font-weight: 600;
   gap: 6px;
-  margin-top: 10px;
 }
 
 .perm-legend dd {
@@ -2666,38 +4142,121 @@ a.tab:hover {
 /* The way into the navigation when it does not fit.
    Nothing above the breakpoint: the points are on screen there, and a control
    that opens what is already open is a control that has to be explained. */
-.nav-toggle { display: none; }
+/* The dock, see its markup: only where the navigation is folded away. */
+.dock { display: none; }
 
 @media (max-width: 900px) {
+  :root { --dock-height: 72px; }
+
   .topbar { gap: 16px; }
 
-  .nav-toggle {
+  /* A pane of the cards' glass floating at the foot of the screen, clear of a
+     telephone's own gesture bar. Above the shade the open menu casts, so More
+     still shows that it is open and closes it again. */
+  .dock {
+    align-items: center;
+    backdrop-filter: blur(18px) saturate(1.5);
+    background: var(--glass);
+    border: 1px solid var(--glass-line);
+    border-radius: 28px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    box-shadow: var(--float);
+    display: flex;
+    height: var(--dock-height);
+    justify-content: space-around;
+    left: 12px;
+    padding: 0 4px;
+    position: fixed;
+    right: 12px;
+    transition: opacity 220ms ease;
+    z-index: 32;
+  }
+
+  /* Faded out while the page is scrolled and back once it rests, and out of a
+     press's way while it is gone - see wireDockFading. */
+  .dock.faded { opacity: 0; pointer-events: none; }
+
+  .dock-item {
     align-items: center;
     background: none;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--text);
+    border: 0;
+    color: var(--muted);
     cursor: pointer;
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    gap: 3px;
+    justify-content: center;
+    min-height: 64px;
+    min-width: 0;
+    padding: 0;
+  }
+
+  /* The mark above the words, in their grey, and in the accent on a pill the
+     accent's tint fills where the place is the one on screen. After the words
+     in the markup, as the tabs' marks are, so a change of language replaces the
+     words alone. */
+  .dock-icon {
+    border-radius: 15px;
+    box-sizing: content-box;
+    fill: currentColor;
+    flex: none;
+    height: 24px;
+    order: -1;
+    padding: 3px 14px;
+    width: 24px;
+  }
+
+  .dock-item[aria-current="true"],
+  .dock-item[aria-expanded="true"],
+  .dock-item.current { color: var(--text); font-weight: 700; }
+
+  .dock-item[aria-current="true"] .dock-icon,
+  .dock-item[aria-expanded="true"] .dock-icon,
+  .dock-item.current .dock-icon {
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+    color: var(--accent);
+  }
+
+  /* The account's round in More's place - its picture, or its initials where the
+     grid of four stood - which More's sheet opens with the places. Variant A, the
+     maintainer's choice on 2026-12-03; the grid stays for an installation nobody
+     signs in to. */
+  .dock-account[data-initials] {
+    align-items: center;
+    background: var(--neon);
+    border-radius: 50%;
+    color: #fff;
     display: inline-flex;
     flex: none;
+    font-size: 12px;
+    font-weight: 600;
+    height: 30px;
     justify-content: center;
-    padding: 7px;
+    letter-spacing: 0.02em;
+    order: -1;
+    overflow: hidden;
+    width: 30px;
   }
+  .dock-account[data-initials]::before { content: attr(data-initials) / ""; }
+  .dock-account[data-picture] { background: var(--surface); }
+  .dock-account[data-picture]::before { content: none; }
+  .nav-toggle:has(.dock-account[data-initials]) .dock-icon { display: none; }
+  .nav-toggle[aria-expanded="true"] .dock-account[data-initials],
+  .nav-toggle.current .dock-account[data-initials] {
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  }
+  /* The account is in the dock, so the bar holds the mark and the title alone. */
+  .account { display: none; }
 
-  .nav-toggle svg {
-    fill: none;
-    height: 20px;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-width: 2;
-    width: 20px;
-  }
-
-  .nav-toggle[aria-expanded="true"] {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-text);
-  }
+  /* Clear of the dock: the end of a screen scrolls up from under it, and a
+     notice stands above it rather than on it. */
+  body { padding-bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
+  .toast-stack { bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
+  .bulk-bar { bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
 
   /* The points, folded away until asked for.
 
@@ -2711,71 +4270,135 @@ a.tab:hover {
      also showed three of nine and hid the rest with nothing to say they were
      there - somebody looking for Roles had to find it by dragging. A list says
      how many there are. */
-  #tabs {
-    display: none;
+  #tabs { display: none; }
+
+  /* Asked for by More, a card of glass standing on the dock, with the rest of
+     the screen dimmed above it, where a press closes it. It was a drawer at the
+     left under the bar while the burger opened it from the top; opened from the
+     foot of the screen, it opens where the thumb already is. Before that the
+     bar unfolded to the height of the window, which on a telephone covered the
+     screen and left nowhere beside the menu to press.
+
+     Never taller than the room between the bar and the dock: what does not fit
+     scrolls inside the card rather than the page under it. Above the page's own
+     layers whether the bar stays at the top or goes with the page, as it does
+     on a short window. */
+  .topbar.nav-open #tabs {
+    backdrop-filter: blur(18px);
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    border: 1px solid var(--glass-line);
+    border-radius: 26px;
+    bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.25);
+    display: flex;
     flex-direction: column;
+    flex-wrap: nowrap;
     gap: 2px;
-  }
-
-  .topbar.nav-open #tabs { display: flex; }
-
-  /* Never taller than the window while it is open, and what does not fit scrolls
-     inside it. The bar stays at the top of the window, so an open menu taller
-     than the window stood still while the page passed underneath, and its last
-     points came up only at the very end of the page. dvh where it is known, so a
-     telephone's own toolbar is not counted as room. */
-  .topbar.nav-open {
-    max-height: 100vh;
-    max-height: 100dvh;
+    left: 12px;
+    max-height: calc(100dvh - var(--topbar-height, 0px) - var(--dock-height) - 40px - env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     overscroll-behavior: contain;
+    padding: 12px;
+    position: fixed;
+    right: 12px;
+    z-index: 31;
   }
+
+  /* What the dock holds is not repeated behind More - where the dock shows it.
+     A place whose dock button is withheld while its tab is not stays behind
+     More, or it would be nowhere. */
+  .topbar:has(.dock-item[data-view="portal"]:not([hidden])) #tabs .tab[data-view="portal"],
+  .topbar:has(.dock-item[data-view="tickets"]:not([hidden])) #tabs .tab[data-view="tickets"],
+  .topbar:has(.dock-item[data-view="overview"]:not([hidden])) #tabs .tab[data-view="overview"],
+  .topbar:has(.dock-item[data-view="faq"]:not([hidden])) #tabs .tab[data-view="faq"] { display: none; }
+
+  .topbar.nav-open::after {
+    background: rgb(0 0 0 / 0.4);
+    bottom: 0;
+    content: '';
+    left: 0;
+    position: fixed;
+    right: 0;
+    top: var(--topbar-height, 0);
+    z-index: 30;
+  }
+
+  /* A column that scrolls rather than one that breaks. The drawer is a nav,
+     and every nav wraps: when the drawer was shorter than what it held, the
+     column broke into a second one past the drawer's edge, where it was cut
+     off - the appearance, the language and the way out, for an account with ten
+     places to go on a 360 by 640 telephone. And nothing in it shrinks to fit,
+     which squeezes the points instead of scrolling them. */
+  .topbar.nav-open #tabs > * { flex: none; }
+
+  /* Nothing under the shade scrolls while the drawer is open. */
+  body:has(.topbar.nav-open) { overflow: hidden; }
 
   .topbar.nav-open .tab {
     justify-content: flex-start;
     padding: 10px 12px;
   }
-
-  /* The appearance, the language and the way out, folded away with the points
-     and brought back with them.
-
-     They are what was left on the bar after the navigation was folded, and they
-     are the same problem: an appearance picker whose longest option reads
-     "Automatic (by time of day)", a language and a way out do not fit beside an
-     account's name on a telephone, so they wrapped into further lines of a bar
-     that is at the top of every screen and stays there. Measured on a 390px
-     screen before this: 229 pixels of a 760px window, near enough a third of
-     it, before a single line of anything anybody came to read.
-
-     Not the account's name, which stays. It is a line of text rather than a
-     control, and it answers a question - who this is signed in as - that
-     somebody should not have to press anything to ask. */
-  .topbar-controls { display: none; }
-
-  /* Unfolded, a line of its own and wrapping inside it. The three of them come
-     to more than the width of a telephone between them, so as the one
-     unshrinkable block the wide layout needs them to be, set beside a name,
-     they would hang over the edge of the screen. */
-  .topbar.nav-open .topbar-controls {
+  /* Whose account it is at the head of More's sheet, with its round, above the
+     places; and its controls at the foot, under them - see placeTheAccount. */
+  .topbar:has(.who[data-initials]) #tabs > .account-head {
+    align-items: center;
     display: flex;
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    min-width: 0;
+    flex-direction: row;
+    gap: 12px;
+    margin-bottom: 4px;
+    padding: 4px 8px 12px;
+  }
+  #tabs > .account-head .account-head-mark[data-initials] {
+    align-items: center;
+    background: var(--neon);
+    border-radius: 50%;
+    color: #fff;
+    display: inline-flex;
+    flex: none;
+    font-size: 15px;
+    font-weight: 600;
+    height: 44px;
+    justify-content: center;
+    overflow: hidden;
+    width: 44px;
+  }
+  #tabs > .account-head .account-head-mark[data-initials]::before { content: attr(data-initials) / ""; }
+  #tabs > .account-head .account-head-mark[data-picture] { background: var(--surface); }
+  #tabs > .account-head .account-head-mark[data-picture]::before { content: none; }
+  .sheet-account:not(:empty) {
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--button-space);
+    margin-top: 6px;
+    padding-top: var(--button-space);
+  }
+  .sheet-account > button { min-height: 44px; width: 100%; }
+
+  /* Under the bar, from its left edge, rather than under the name: upright the
+     name starts its own line there, so the two are the same place, but on a
+     telephone on its side the name follows the title along one line, and a
+     column hung from it ran 47 pixels past a 568-pixel window. The bar is the
+     column's frame instead, which keeps it inside the window whatever the bar
+     holds. As wide as a telephone allows rather than as the longest option:
+     the appearance picker's reads "Automatic (by time of day)", and nothing
+     here decides how long that is in the next language. */
+  .account { position: static; }
+
+  .account > .topbar-controls {
+    left: 20px;
+    right: auto;
+    top: calc(100% + 8px);
+    width: min(320px, calc(100% - 40px));
   }
 
-  /* And none of them wider than the bar itself. A select is as wide as its
-     longest option, which is a translated sentence: nothing here decides how
-     long that is in the next language. */
-  .topbar-controls > * { max-width: 100%; }
-
-  /* The right-hand group wraps, which is what gives the controls a line below
-     the name rather than a place beside it. */
+  /* Each group wraps rather than widening the bar: the mark and a logo on the
+     left, the account on the right. */
   .topbar-side { flex-wrap: wrap; }
 
-  /* Back to one wrapping row. Three columns on a telephone would be an empty
-     third of the width, a squeezed name, and the controls in a column of their
-     own - and the empty left column exists only to hold a middle in place that
-     there is no longer room to centre. */
+  /* Back to one wrapping row. The columns of the wide bar would squeeze the
+     name into a third of a telephone's width to hold a middle in place that
+     there is no room to centre, and the places to go are in the drawer. */
   .topbar-row {
     display: flex;
     flex-wrap: wrap;
@@ -2785,15 +4408,22 @@ a.tab:hover {
   .topbar-side:empty { display: none; }
   .topbar-side-end { justify-content: flex-start; }
 
-  /* A line of its own here, so nothing to cut it short for. */
+  /* Where nothing stands for the name - sign-in switched off - it has a line of
+     its own, so nothing to cut it short for. */
   .who { margin-left: 0; max-width: none; text-align: left; white-space: normal; }
+
+  /* The account's round mark at the end of the first row beside the title -
+     see .who[data-initials] - and its menu under it, from the bar's right edge. */
+  .topbar-side-end:has(> .account > .who[data-initials]) { margin-left: auto; }
+
+  .account:has(> .who[data-initials]) > .topbar-controls { left: auto; right: 20px; }
 }
 
 /* A line of air over the buttons, so Save and New are not the next thing after
    the switches. They sit above the legend rather than below it: pressing view
    jumps to the rights, and the way out of a role that is only being shown has
    to be where the eye lands rather than a screen further down. */
-#form-role .row { margin-top: 22px; }
+#form-role .row { margin-top: var(--line-space); }
 
 /* A field that cannot be typed into should not look like one that can.
    The rights of a shipped role are visibly fixed - the boxes are greyed and
@@ -2837,6 +4467,277 @@ input[readonly]:focus, textarea[readonly]:focus {
    and the whole row dimmed. */
 .perm-switch.muted { cursor: default; }
 
+/* A tile's heading: its title, and while the tiles are being arranged the
+   handle and the eye beside it. */
+.welcome-recent-head {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+/* The heading takes the room, so what follows it - the handle and the eye -
+   stands at the right. */
+.welcome-recent-head h3 {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin: 0;
+  min-width: 0;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* The tiles under the greeting, each a card where its owner put it. As many to a
+   row as fit and never narrower than a tile can be read in - one to a row on a
+   telephone - and all of one width, so moving a tile moves it and nothing else:
+   tiles of two widths would leave gaps, or be packed into them out of the order
+   somebody chose. A row's tiles are as tall as its tallest. */
+.dashboard {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  margin-bottom: 20px;
+}
+
+.dashboard > .card { margin: 0; min-width: 0; }
+
+/* A figure tile: the figure, a line about it and, at its foot, the way to the
+   card that keeps it - pushed to the foot so the tiles of a row line their links
+   up, and never nearer what is above it than the button space. At 6 pixels a
+   tile whose list filled it had its link all but on the list's last line. */
+.glance-tile {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--button-space);
+}
+
+.glance-tile .welcome-recent-head { align-self: stretch; }
+
+/* The handle a tile is moved by: dragged, or pressed and moved with the arrow
+   keys. Six dots, drawn rather than a character a face may not have, and no
+   touch gesture of its own, so a finger dragging it drags the tile rather than
+   the page. */
+.tile-grip {
+  background: none;
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: grab;
+  flex: none;
+  height: 28px;
+  padding: 0;
+  position: relative;
+  touch-action: none;
+  width: 24px;
+}
+
+.tile-grip::before {
+  background-image: radial-gradient(currentColor 1.4px, transparent 1.7px);
+  background-size: 6px 6px;
+  content: '';
+  height: 18px;
+  left: 50%;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 12px;
+}
+
+.tile-grip:focus-visible { background: var(--quiet); color: var(--text); filter: none; }
+
+@media (hover: hover) {
+  .tile-grip:hover { background: var(--quiet); color: var(--text); filter: none; }
+}
+
+/* The eye a tile is put away with, beside its handle and the same height: open
+   on a tile on the greeting, closed on one put away, the pair of a switch. */
+.tile-hide {
+  align-items: center;
+  background: none;
+  border-radius: 6px;
+  color: var(--muted);
+  display: inline-flex;
+  flex: none;
+  height: 28px;
+  justify-content: center;
+  padding: 0;
+  width: 28px;
+}
+
+.dashboard-area.editing .tile.put-away .tile-hide { visibility: hidden; }
+
+.tile-hide:focus-visible { background: var(--quiet); color: var(--text); filter: none; }
+
+@media (hover: hover) {
+  .tile-hide:hover { background: var(--quiet); color: var(--text); filter: none; }
+}
+
+/* The handles and the eyes only while the dashboard is being customized: the
+   screen is opened to read figures, and arranging them is the exception. */
+.dashboard-area:not(.editing) :is(.tile-grip, .tile-hide) { display: none; }
+
+/* "Customize dashboard", at the right above the tiles. Where a pointer can rest
+   it comes up where the pointer or the keyboard is and stays out of the way
+   otherwise - transparent rather than gone, so Tab still reaches it and shows
+   it - and once up it stands out as the chip every link is. A touch screen has
+   no pointer resting on the tiles, so there it is always shown, and while
+   customizing it says Done and stays. The maintainer asked on 2026-12-02 for it
+   always shown, and the same day for it back under the pointer, standing out. */
+.dashboard-bar { display: flex; justify-content: flex-end; margin-bottom: var(--button-space, 12px); }
+
+#dashboard-edit { transition: opacity 0.15s ease; }
+
+/* The keyboard's focus rather than any: a button keeps the focus a click gave it,
+   and the link stayed up after Done was clicked and the pointer had left. */
+@media (hover: hover) {
+  .dashboard-area:not(.editing, :hover, :has(:focus-visible)) #dashboard-edit { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #dashboard-edit { transition: none; }
+}
+
+/* Read by a screen reader and drawn nowhere: what a move or a put-away did, which
+   whoever can see the tiles sees happen. */
+.visually-hidden {
+  clip-path: inset(50%);
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+/* A tile its owner put away. A class of its own rather than hidden, which the
+   rights decide and every reading of the account sets again. Gone from the
+   greeting, and while the dashboard is being customized kept in its place under
+   a pale ground with the closed eye that brings it back - where it stood in a
+   list of links under the tiles, away from where it had been, until the
+   maintainer asked on 2026-12-02 for it to stay where it was. */
+.dashboard-area:not(.editing) .dashboard > .tile.put-away { display: none; }
+
+.dashboard-area.editing .dashboard > .tile { position: relative; }
+
+.dashboard-area.editing .dashboard > .tile.put-away::after {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border-radius: inherit;
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: 1;
+}
+
+.tile-show { display: none; }
+
+.dashboard-area.editing .tile.put-away .tile-show {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  box-shadow: var(--float);
+  color: var(--accent);
+  display: flex;
+  height: 56px;
+  justify-content: center;
+  left: 50%;
+  padding: 0;
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  z-index: 2;
+}
+
+.tile-eye {
+  fill: none;
+  height: 22px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  width: 22px;
+}
+
+.tile-show .tile-eye { height: 28px; width: 28px; }
+
+/* With a mouse a tile is moved by its face as well as by its handle; a finger
+   keeps to the handle, because its drag on a tile's face scrolls the page. */
+@media (hover: hover) {
+  .dashboard-area.editing .dashboard > .tile { cursor: grab; }
+}
+
+/* While a tile is dragged: it is marked as the place it will land, a copy of it
+   follows the pointer, and nothing on the board is selected or shows a hand that
+   points. */
+.dashboard.arranging,
+.dashboard.arranging * { cursor: grabbing; user-select: none; }
+
+.tile.dragging { opacity: 0.45; outline: 2px dashed var(--accent); outline-offset: 2px; }
+
+.tile-ghost {
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.25);
+  margin: 0;
+  opacity: 0.94;
+  pointer-events: none;
+  position: fixed;
+  transform: rotate(1.2deg);
+  z-index: 50;
+}
+
+/* Under the tiles, as far from them as a button keeps from anything: the board's
+   own 20 pixels under it, less 8. */
+.dashboard-foot {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--button-space, 12px);
+  margin: -8px 0 20px;
+}
+
+.dashboard-foot p { margin: 0; }
+
+.glance-value {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.glance-note { color: var(--muted); font-size: 13px; }
+
+/* Worth a look in the text's own colour and weight, wrong in the danger
+   colour - and always with the words saying why, so the mark is never the
+   only thing saying it. */
+.glance-tile.near .glance-note { color: var(--text); font-weight: 600; }
+.glance-tile.over .glance-value,
+.glance-tile.over .glance-note { color: var(--danger); font-weight: 600; }
+
+.glance-list {
+  align-self: stretch;
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.glance-list li { display: grid; gap: 1px; min-width: 0; }
+
+.glance-when { color: var(--muted); font-size: 12px; }
+
+/* At the foot of its tile, so the links of a row of tiles stand on one line,
+   with the chip's edge on the tile's edge. At least a line under what is above
+   it, as over any button: the tint round its words is its edge since it became
+   a chip, so the tile's gap alone stood the list's last line on it. */
+.tile > button.link { align-self: flex-start; margin: auto 0 0; }
+
+/* Whatever is shown last above it: the changes tile keeps its "nothing yet"
+   between its list and its link, hidden while there is a list. */
+.glance-tile > :has(+ button.link:last-child),
+.glance-tile > :has(+ [hidden] + button.link:last-child) { margin-bottom: calc(var(--line-space) - var(--button-space)); }
+
 /* Big enough to hit with a thumb.
 
    Below this width the layout is already the small one, and a small screen is
@@ -2864,25 +4765,32 @@ input[readonly]:focus, textarea[readonly]:focus {
 
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
-  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .nav-toggle, .logo-use-button,
-  .password-toggle, .date-open, .toast-close, .overview-tile)),
+  button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     min-height: var(--control);
   }
 
-  /* A summary is pressed to open what it heads, and was 20 pixels of text. A
-     line height and room around it rather than a flex box, which would take
-     away the triangle that says it opens. */
-  summary { line-height: 20px; padding-block: 12px; }
+  /* As wide as it is now high, so it stays round under a finger. */
+  td.actions > .row-more { width: 44px; }
 
-  /* A file field is drawn by the browser and barely restylable; what can be
-     given room is the label around it, which is what a thumb aims at. */
-  .file-pick {
-    align-items: center;
-    display: flex;
-    min-height: 44px;
+  /* A summary is pressed to open what it heads, and is a line of text. The 44
+     pixels a finger needs are drawn round it by nothing rather than added to
+     it as padding, which put the fold 12 pixels further from what it follows on
+     a telephone than on a wide screen. Up only as far as the space above it, so
+     it never lies over a button there; the rest below the words. */
+  summary::after {
+    content: '';
+    height: 44px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: calc(-1 * var(--fold-space));
   }
+
+  /* A tile's handle as wide as it is high, because a finger aims at both. */
+  .tile-grip, .tile-hide { min-width: 44px; }
 
   /* A switch is pressed by its label, not by the checkbox inside it - which is
      invisible and 22px. Fifteen rights in a column, each a row to hit. */
@@ -2912,11 +4820,13 @@ input[readonly]:focus, textarea[readonly]:focus {
 .login-faq-offer { text-align: center; margin: 12px 0 0; }
 
 /* The overview. Its tiles are buttons, because each opens the ticket list
- * searched for what it counts; the figure leads and the words follow. */
+ * searched for what it counts; the figure leads and the words follow. A line
+ * under the heading, as every button stands. */
 .overview-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
+  margin-top: var(--line-space);
 }
 
 .overview-tile {
@@ -2933,7 +4843,9 @@ input[readonly]:focus, textarea[readonly]:focus {
   text-align: left;
 }
 
-.overview-tile:hover { background: var(--quiet-hover); }
+@media (hover: hover) {
+  .overview-tile:hover { background: var(--quiet-hover); }
+}
 
 /* A figure of the statistics: a tile that leads nowhere, so not a button. */
 .report-tile {
@@ -2987,4 +4899,3 @@ input[readonly]:focus, textarea[readonly]:focus {
 .chart-tip-line { width: 12px; height: 2px; border-radius: 1px; }
 .chart-tip-line.opened { background: var(--series-opened); }
 .chart-tip-line.closed { background: var(--series-closed); }
-.overview-table { margin-top: 12px; }

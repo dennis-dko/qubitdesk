@@ -68,7 +68,7 @@ func (r *ChangeRepository) List(ctx context.Context, filter repository.ChangeFil
 
 	if search := strings.TrimSpace(filter.Search); search != "" {
 		where = append(where, "(LOWER(title) LIKE ? ESCAPE '!' OR number LIKE ? ESCAPE '!')")
-		pattern := "%" + strings.ToLower(likeEscaped(search)) + "%"
+		pattern := "%" + strings.ToLower(likeLiteral(search)) + "%"
 		args = append(args, pattern, pattern)
 	}
 

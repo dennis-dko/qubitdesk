@@ -501,23 +501,6 @@ func readSource(t *testing.T, path string) string {
 	return string(raw)
 }
 
-// withoutLineComments drops // comments so a name discussed in prose is not read
-// as a name the code uses.
-func withoutLineComments(js string) string {
-	var out strings.Builder
-
-	for line := range strings.SplitSeq(js, "\n") {
-		if at := strings.Index(line, "//"); at >= 0 {
-			line = line[:at]
-		}
-
-		out.WriteString(line)
-		out.WriteString("\n")
-	}
-
-	return out.String()
-}
-
 // Words come from the language; conventions come from the locale.
 //
 // Two questions that look like one. Which dictionary to read is answered by a
@@ -531,7 +514,7 @@ func withoutLineComments(js string) string {
 // they get mixed up again. This pins each Intl constructor to the locale and the
 // dictionary lookup to the language.
 func TestFormattingFollowsTheLocaleAndWordsFollowTheLanguage(t *testing.T) {
-	js := withoutLineComments(asset(t, "/app.js"))
+	js := withoutScriptComments(asset(t, "/app.js"))
 
 	// Every Intl constructor and every toLocale* call decides how something is
 	// written, so every one of them takes the locale.
@@ -616,7 +599,7 @@ func TestOneWordForAnHour(t *testing.T) {
 	// exactly this - "max./Tag 10.5 h" beside every other "Std." on the screen.
 	inCode := regexp.MustCompile("\\$\\{[^{}`]*\\}\\s+h\\b")
 
-	for n, line := range strings.Split(withoutLineComments(asset(t, "/app.js")), "\n") {
+	for n, line := range strings.Split(withoutScriptComments(asset(t, "/app.js")), "\n") {
 		if inCode.MatchString(line) {
 			t.Errorf("app.js:%d writes the hour unit as a bare \"h\" after a figure; "+
 				"fmtHours says it the way unit.hours does: %s", n+1, strings.TrimSpace(line))
@@ -728,22 +711,35 @@ func TestTheGermanSaysDu(t *testing.T) {
 // application is loaded - and a code it sends without an entry there is shown as
 // the English the server wrote, on a screen that is otherwise translated.
 func TestTheInstallerTranslatesItsOwnRefusals(t *testing.T) {
-	root := filepath.Join("..", "installer")
-
-	source, err := os.ReadFile(filepath.Join(root, "installer.go"))
-	if err != nil {
-		t.Fatalf("reading the installer: %v", err)
+	// Every file of the installer's own, and not only installer.go: the refusals
+	// of a backup live beside it in restore.go, and a code there was never asked
+	// for a sentence.
+	files, err := filepath.Glob(filepath.Join("..", "installer", "*.go"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("listing the installer's files: %v", err)
 	}
+
+	files = slices.DeleteFunc(files, func(file string) bool { return strings.HasSuffix(file, "_test.go") })
 
 	// And the refusals of the connection checks it calls, which reach its page
-	// the same way. Reading only installer.go missed them: the misreadings were
-	// added there, and nothing asked the page for a sentence.
-	checks, err := os.ReadFile(filepath.Join("..", "..", "infrastructure", "config", "datasource.go"))
-	if err != nil {
-		t.Fatalf("reading the connection checks: %v", err)
+	// the same way. Reading only the installer missed them: the misreadings were
+	// added to datasource.go, the refusal of a database the start could not use
+	// to inspect.go, and nothing asked the page for a sentence for either.
+	config := filepath.Join("..", "..", "infrastructure", "config")
+	files = append(files, filepath.Join(config, "datasource.go"), filepath.Join(config, "inspect.go"))
+
+	var source []byte
+
+	for _, file := range files {
+		read, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("reading %s: %v", file, err)
+		}
+
+		source = append(source, read...)
 	}
 
-	codes := regexp.MustCompile(`WithCode\("([^"]+)"`).FindAllSubmatch(append(source, checks...), -1)
+	codes := regexp.MustCompile(`WithCode\("([^"]+)"`).FindAllSubmatch(source, -1)
 	if len(codes) == 0 {
 		t.Fatal("the installer sends no coded refusals; this test is reading nothing")
 	}

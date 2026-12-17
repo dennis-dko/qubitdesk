@@ -20,7 +20,7 @@ import (
 // release: whatever the chain holds when that merge lands has shipped.
 var released = []int64{
 	20261112010000, 20261112010100, 20261112010200, 20261112010300, 20261112010400,
-	20261112010500, 20261112010600, 20261112010700, 20261112010800, 20261112010900,
+	20261112010450, 20261112010500, 20261112010600, 20261112010700, 20261112010800, 20261112010900,
 	20261112011000, 20261112011100, 20261112011200, 20261112011300, 20261112011400,
 	20261112011500, 20261112011600, 20261112011700, 20261112011800, 20261112011900,
 	20261112012000, 20261112012100, 20261112012200, 20261112012300, 20261112012400,
@@ -48,8 +48,9 @@ var released = []int64{
 // Three checks, because each catches what the others cannot. The versions in
 // the source are strictly increasing, which catches one appended with an older
 // number. Every released version is still there, which is what append-only
-// means. And every version this list has not seen is newer than all of it,
-// which catches one slipped into the middle in its sorted place.
+// means, unless it is named as removed. And every version these lists have not
+// seen is newer than all of them, which catches one slipped into the middle in
+// its sorted place - or under a removed one that an installation still records.
 func TestEveryNewMigrationComesAfterEveryReleasedOne(t *testing.T) {
 	inSource := versionsInSource(t)
 

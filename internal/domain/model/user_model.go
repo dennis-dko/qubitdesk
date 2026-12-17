@@ -1,6 +1,10 @@
 package model
 
-import "slices"
+import (
+	"slices"
+	"strings"
+	"time"
+)
 
 // User is an account: somebody on the staff side who works on tickets or
 // administers the installation, or a customer who reaches the portal. Which of
@@ -48,6 +52,12 @@ type User struct {
 	// to the application", which does not become false again on a new laptop.
 	TourSeen bool
 
+	// Dashboard is the order this person's tiles stand in on the welcome screen,
+	// by the tiles' names; empty is the order the screen ships with. On the
+	// account for the reason Theme is: the phone should show the order chosen at
+	// the desk.
+	Dashboard []string
+
 	// Timezone is an IANA name such as "Europe/Berlin". Empty means "use the
 	// instance setting", which is the common case: only someone working from
 	// another country needs their own.
@@ -64,6 +74,20 @@ type User struct {
 	// what the synchronisation matches on: matching by mail address would read
 	// a renamed mailbox as a departure and remove the person's account.
 	ExternalID string
+
+	// DeactivatedAt is when an administrator took the account out of use, nil
+	// for an account in use, and LockedUntil when that ends by itself, nil for
+	// until somebody activates it again - see AccessAt. Written only by
+	// UserRepository.SetAccess, so that no other change to the account can put
+	// somebody back in by writing the row it read before they were taken out.
+	DeactivatedAt *time.Time
+	LockedUntil   *time.Time
+
+	// DeactivatedByDirectory marks an account a synchronisation took out of use
+	// because Active Directory switched it off, which the directory may put back
+	// by switching it on again. Taken out of use by an administrator, it stays
+	// out until an administrator puts it back. Written with the two above.
+	DeactivatedByDirectory bool
 }
 
 // Supported interface languages.
@@ -92,6 +116,54 @@ const (
 // "follow the instance".
 func IsSupportedTheme(theme string) bool {
 	return theme == "" || theme == ThemeLight || theme == ThemeDark
+}
+
+// DashboardOf reads an arrangement as it is kept - the tiles' names separated by
+// commas - and nothing for an empty column, which is the order the screen ships
+// with.
+func DashboardOf(kept string) []string {
+	if kept == "" {
+		return nil
+	}
+
+	return strings.Split(kept, ",")
+}
+
+// MaxDashboardTiles is how many tiles an arrangement may name: every tile the
+// screen has and room for the ones a later release adds, and a bound on what a
+// request can make the column hold.
+const MaxDashboardTiles = 24
+
+// IsValidDashboard reports whether order can be kept as an arrangement of tiles:
+// names of lower-case letters, none twice, no more than MaxDashboardTiles, and
+// fitting the column of 255 characters they are kept in, separated by commas.
+//
+// A name with a "-" before it is a tile its owner put away. It stays in the
+// arrangement in its place, so it comes back where it stood, and it is still the
+// one tile: named twice, once put away and once not, is refused like any name
+// twice.
+//
+// Which names exist is the screen's to know, because it keeps the tiles: a name
+// it no longer has is passed over there rather than refused here, which is what
+// lets an arrangement outlive a release that takes a tile away or adds one.
+func IsValidDashboard(order []string) bool {
+	if len(order) > MaxDashboardTiles || len(strings.Join(order, ",")) > 255 {
+		return false
+	}
+
+	seen := map[string]bool{}
+
+	for _, entry := range order {
+		name := strings.TrimPrefix(entry, "-")
+
+		if name == "" || seen[name] || strings.IndexFunc(name, func(r rune) bool { return r < 'a' || r > 'z' }) >= 0 {
+			return false
+		}
+
+		seen[name] = true
+	}
+
+	return true
 }
 
 // SupportedLanguages lists the languages the interface ships translations for,
