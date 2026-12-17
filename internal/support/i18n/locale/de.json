@@ -2287,7 +2287,7 @@
   "tour.update.title": "Welche Version hier läuft",
   "tour.userTable.text": "Die Rolle neben jedem Namen lässt sich hier ändern, ein vergessenes Passwort zurücksetzen und ein mit dem Handy verlorener zweiter Faktor entfernen. Der eingebaute Administrator ist die Ausnahme: Er lässt sich weder löschen noch umhängen, denn er ist der Weg zurück ins System.",
   "tour.userTable.title": "Wer hier ist und was er darf",
-  "tour.users.text": "Ein Konto anlegen und ihm eine Rolle geben: Ein Agent bearbeitet Tickets, ein Kunde erreicht das Portal und sonst nichts.",
+  "tour.users.text": "Ein Konto legst du in dem Fenster an, das „+ Neuer Benutzer“ öffnet, und gibst ihm eine Rolle: Ein Agent bearbeitet Tickets, ein Kunde erreicht das Portal und sonst nichts.",
   "tour.users.title": "Die Menschen, die hier arbeiten",
   "tour.welcome.text": "Der Titel bringt dich von überall auf die Willkommensseite, und von dort lässt sich dieser Rundgang erneut starten.",
   "tour.welcome.title": "Der Weg zurück",

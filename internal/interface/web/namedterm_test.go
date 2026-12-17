@@ -3,6 +3,7 @@ package web_test
 import (
 	"html"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -144,4 +145,58 @@ func englishOfTheKeys(t *testing.T) map[string]string {
 	}
 
 	return english
+}
+
+// TestATranslationCarriesTheControlsItsEnglishQuotes holds a sentence that
+// quotes a control's label in English to carrying that control's label in
+// every other language too.
+//
+// Quoting a label is how a sentence tells somebody which button to press, and
+// a translation that leaves the button out sends its reader looking for one
+// the English names: the tour said in English that an account is added in the
+// window "+ New user" opens, and in German only that one is added, on a screen
+// that offers nothing but that button to add one with. Only this way round:
+// English writes a screen's name in a sentence without quotes - "under My
+// account" - where German quotes it, so a German quote with no English one
+// beside it is a language's habit rather than a missing word.
+func TestATranslationCarriesTheControlsItsEnglishQuotes(t *testing.T) {
+	english := englishOfTheKeys(t)
+
+	labelled := map[string][]string{}
+	for key, label := range english {
+		labelled[strings.TrimSpace(label)] = append(labelled[strings.TrimSpace(label)], key)
+	}
+
+	quoted := regexp.MustCompile(`"([^"]{2,60})"`)
+	checked := 0
+
+	for key, sentence := range english {
+		for _, quote := range quoted.FindAllStringSubmatch(sentence, -1) {
+			controls := labelled[quote[1]]
+			if len(controls) == 0 {
+				continue
+			}
+
+			checked++
+
+			for language, words := range dictionaries(t) {
+				translated, ok := words[key]
+				if !ok {
+					continue
+				}
+
+				if !slices.ContainsFunc(controls, func(control string) bool {
+					label, ok := words[control]
+					return ok && strings.Contains(translated, label)
+				}) {
+					t.Errorf("%s quotes %q in English, and its %s does not carry that label as %s writes it: %s",
+						key, quote[1], language, language, translated)
+				}
+			}
+		}
+	}
+
+	if checked < 3 {
+		t.Fatalf("found %d labels quoted in the page's sentences, so this scan has stopped reading them", checked)
+	}
 }
