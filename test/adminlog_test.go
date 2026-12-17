@@ -1,6 +1,7 @@
 package test
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -135,6 +136,40 @@ func TestEveryRecordedChangeBelongsToOneAreaOfTheLogsFilter(t *testing.T) {
 
 		if len(in) != 1 {
 			t.Errorf("the log records %s, which belongs to the areas %q of its filter, want exactly one", action, in)
+		}
+	}
+}
+
+// The description of the log's route names every change the log records, and
+// nothing else: it is where somebody reading the log through the API learns what
+// an action can be. It named the time recording's changes - the accounts, the
+// roles, the settings - and none of the ticket system's, so a queue, a state, a
+// service level, a macro, a job, a notification, an answer template, the catalog
+// and the system configuration were recorded under actions it never mentioned.
+func TestTheLogsDescriptionNamesEveryChangeItRecords(t *testing.T) {
+	var doc struct {
+		Paths map[string]map[string]struct {
+			Description string `json:"description"`
+		} `json:"paths"`
+	}
+
+	described := read(t, filepath.Join("..", "internal", "interface", "web", "asset", "openapi.json"))
+	if err := json.Unmarshal([]byte(described), &doc); err != nil {
+		t.Fatalf("reading the API description: %v", err)
+	}
+
+	log := doc.Paths["/admin/changes"]["get"].Description
+	recorded := recordedChanges(t)
+
+	for _, action := range recorded {
+		if !regexp.MustCompile(`\b` + regexp.QuoteMeta(action) + `\b`).MatchString(log) {
+			t.Errorf("the log records %s and the description of its route does not say so", action)
+		}
+	}
+
+	for _, named := range regexp.MustCompile(`\b[a-z][A-Za-z]*\.[a-z][A-Za-z]*\b`).FindAllString(log, -1) {
+		if !slices.Contains(recorded, named) {
+			t.Errorf("the description of the log's route names %s, which the log never records", named)
 		}
 	}
 }

@@ -381,7 +381,7 @@
   "changes.areaTicketSetup": "Ticket-Einrichtung",
   "changes.byCommand": "Die Kommandozeile auf dem Server",
   "changes.empty": "Noch wurde nichts geändert.",
-  "changes.hint": "Wer ein Konto oder eine Rolle angelegt, geändert oder gelöscht, eine Einstellung gespeichert, den Wartungsmodus geschaltet oder die Anwendung neu gestartet hat, das Neueste zuerst. Ein inzwischen gelöschtes Konto erscheint mit seiner Nummer.",
+  "changes.hint": "Wer geändert hat, wie die Installation betrieben wird – ihre Konten und Rollen, ihre Einstellungen, wie Tickets sortiert und bedient werden, den Katalog, die Automatisierung und was sie mitteilt –, und wer sie gesichert, aktualisiert oder neu gestartet hat, das Neueste zuerst. Ein inzwischen gelöschtes Konto erscheint mit seiner Nummer.",
   "changes.none": "Keine Änderung passt zu dieser Suche.",
   "changes.search": "Änderungen durchsuchen",
   "changes.searchHint": "ein Name, eine Rolle, eine Einstellung",
