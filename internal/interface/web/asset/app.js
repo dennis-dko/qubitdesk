@@ -1423,8 +1423,8 @@ const SENTENCE_END = /([.!?…][“”"»’)]*)(\s+)(?=[\p{Lu}\p{N}„"“«‚
 
 /**
  * A full stop that ends nothing: after a figure, a single letter or an
- * abbreviation a banner may carry. "am 3. Dezember", "z. B. Projekte" and
- * "8 Std. Mehrarbeit" are each one sentence, and breaking one wrongly cuts it in
+ * abbreviation a banner may carry. "am 3. Dezember", "z. B. Drucker" and
+ * "nach 8 Std. Servicezeit" are each one sentence, and breaking one wrongly cuts it in
  * two where leaving one together only puts two sentences on a line.
  */
 const NOT_A_SENTENCE_END = /(?:^|[\s(„"“])(?:\p{N}+|\p{L}|std|min|nr|ca|bzw|ggf|usw|vgl|inkl|evtl|etc|vs|approx)\.$/iu;
