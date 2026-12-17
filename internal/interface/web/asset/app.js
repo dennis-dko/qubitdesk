@@ -2746,8 +2746,23 @@ function folded(text) {
 function searchTextOf(row) {
   return folded(cellsOf(row)
     .filter((cell) => !cell.classList.contains('actions'))
-    .map((cell) => cell.textContent)
+    .map(shownText)
     .join(' '));
+}
+
+/**
+ * What a cell shows, which is what a search, a filter and a sort read: a picker
+ * in it shows the one value chosen, where its text is every value it offers.
+ * Read as its text, the role picker in an administrator's accounts table was
+ * every role run together, so the role filter offered that as one choice, a
+ * search for a role found every account and sorting by role changed nothing.
+ */
+function shownText(node) {
+  if (!node) return '';
+  if (node instanceof HTMLSelectElement) return node.selectedOptions[0]?.textContent ?? '';
+  if (node.nodeType !== Node.ELEMENT_NODE) return node.textContent;
+
+  return [...node.childNodes].map(shownText).join('');
 }
 
 /** A row's own cells, without the tick box the selection puts in front of them. */
@@ -2767,7 +2782,7 @@ function filterColumnOf(table) {
 }
 
 function filterValueOf(row, column) {
-  return cellsOf(row)[column]?.textContent.trim() ?? '';
+  return shownText(cellsOf(row)[column]).trim();
 }
 
 /** Whether a table is long enough to search and page. */
@@ -2798,7 +2813,7 @@ function sortedRows(pager, rows) {
   if (!pager.sort || pager.server) return rows;
 
   const { column, descending } = pager.sort;
-  const texts = rows.map((row) => cellsOf(row)[column]?.textContent.trim() ?? '');
+  const texts = rows.map((row) => shownText(cellsOf(row)[column]).trim());
   const { keyOf, compare } = sortKeys(texts);
 
   return rows

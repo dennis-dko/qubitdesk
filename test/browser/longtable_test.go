@@ -226,3 +226,80 @@ func TestALongTablePagesAndSearches(t *testing.T) {
 		t.Errorf("the chosen page size was kept as %q, want 50", kept)
 	}
 }
+
+// A table's filter, search and sort read what a cell shows, and a picker shows
+// the one value chosen: the role picker in an administrator's accounts table
+// was read as its text, which is every role it offers run together, so the role
+// filter offered that as one choice, a search for a role found every account
+// and sorting by role changed nothing.
+func TestATablesFilterSearchAndSortReadTheRoleAPickerShows(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	const (
+		card  = `.card:has(#table-users)`
+		rows  = `#table-users tbody tr`
+		tools = card + ` .list-tools`
+	)
+
+	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+		chromedp.WaitVisible("#table-users", chromedp.ByID))
+
+	// Seven agents and four customers beside the administrator: enough for the
+	// table to offer its search and its filter.
+	var made int
+
+	p.awaitJSON(`(async () => {
+		for (let i = 1; i <= 11; i++) {
+			const number = String(i).padStart(2, '0');
+			await api('/users', { method: 'POST', body: JSON.stringify({
+				name: 'Person ' + number, email: 'person' + number + '@example.com', role: i > 7 ? 'customer' : 'agent',
+			}) });
+		}
+		await loadUsers();
+		return document.querySelectorAll('#table-users tbody tr').length;
+	})()`, &made)
+
+	p.waitShown(tools)
+
+	var offered []string
+
+	p.evalJSON(`JSON.stringify([...document.querySelectorAll('`+tools+` select.pager-choice option')]
+		.map((option) => option.textContent))`, &offered)
+
+	if strings.Join(offered, "|") != "All|Administrator|Agent|Customer" {
+		t.Errorf("the role filter offers %q; want All and the three roles", offered)
+	}
+
+	p.run("show the customers", p.chooseOption(tools+` select.pager-choice`, "Customer"))
+	p.waitForRows(rows, 4)
+
+	p.run("show every role again", p.chooseOption(tools+` select.pager-choice`, ""))
+	p.waitForRows(rows, 12)
+
+	p.run("search for the agents", chromedp.SendKeys(tools+` input.pager-query`, "agent", chromedp.ByQuery))
+	p.waitForText(card+` .pager-range`, "of 7")
+
+	p.run("clear the search", chromedp.Evaluate(`(() => {
+		const search = document.querySelector('`+tools+` input.pager-query');
+		search.value = '';
+		search.dispatchEvent(new Event('input', { bubbles: true }));
+	})()`, nil))
+	p.waitForText(card+` .pager-range`, "of 12")
+
+	// Twice: ascending, then descending, which puts the customers first.
+	for range 2 {
+		p.run("sort by role", p.click(`#table-users thead th[data-filter] .sort-toggle`))
+	}
+
+	p.waitEvaluates("the table is sorted by role, last first",
+		`document.querySelector('#table-users thead th[data-filter]').getAttribute('aria-sort')`, "descending")
+
+	if first := p.text(`#table-users tbody tr:first-child`); !strings.Contains(first, "Person 08") &&
+		!strings.Contains(first, "Person 09") && !strings.Contains(first, "Person 10") &&
+		!strings.Contains(first, "Person 11") {
+		t.Errorf("sorted by role, last first, the table begins with %q; want a customer", first)
+	}
+}
