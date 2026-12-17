@@ -194,10 +194,11 @@ func userCells(language string, row spreadsheet.UserRow) []string {
 // goes through. Setting a field to the value it already has is what makes this safe
 // to run twice, so a run that stopped part way is finished by running it again.
 //
-// The name and the role, and nothing else. The daily target, the ceiling and the time
-// zone are time figures: they belong to the person they are about, who sets them
-// under My account. This wrote all three, which made a spreadsheet the widest way
-// into the very settings a single right was supposed to guard.
+// The name and the role, and nothing else, which is what the account form changes
+// too. The time zone and the language are the person's own, set under My account:
+// in the time recording this was cloned from, the import wrote its time figures as
+// well, which made a spreadsheet the widest way into settings a single right was
+// supposed to guard.
 func (s *UserWorkbookService) ApplyUsers(ctx context.Context, plan *UserPlan) (int, error) {
 	if plan == nil {
 		return 0, apperror.Invalidf("there is nothing to import").WithCode("importEmpty")

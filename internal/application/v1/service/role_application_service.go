@@ -216,16 +216,10 @@ func (s *RoleApplicationService) DeleteRole(ctx context.Context, id uint) error 
 	}
 
 	// The other shipped roles go the same way, and for a plainer reason than the
-	// admin role's.
-	//
-	// They are ordinary roles - what they grant is this installation's business
-	// and can be edited - but they are also the furniture: the role every account
-	// is given on arrival, and the one the directory synchronisation assigns by
-	// default. Deleting one leaves those without an answer, and putting it back by
-	// hand means reproducing a list of permissions exactly from memory.
-	//
-	// Undeletable rather than untouchable, which is the difference from IsSystem:
-	// an installation may still decide what its own users may do.
+	// admin role's: they are the answers to questions asked elsewhere - the role
+	// an account is given when nobody says otherwise, the one the directory
+	// synchronisation assigns by default, the one the portal hands a contact - and
+	// deleting one leaves those without an answer. See IsDefault.
 	if role.IsDefault() {
 		return apperror.Conflictf("%q is one of the roles this application ships "+
 			"with and cannot be deleted", role.Name).

@@ -50,14 +50,13 @@ func (r *Role) Administers() bool {
 // role cannot be deleted, renamed, or stripped of a right, because an
 // installation that loses it loses the way back into its own settings.
 //
-// This one is about not throwing away furniture. The other shipped roles - the
-// ordinary one, and the one that spans both jobs - are ordinary roles: what they
-// grant is an installation's business and can be edited. What should not happen
-// is one of them being deleted, because they are what every account is assigned
-// on arrival and what the directory synchronisation assigns by default. Recreating
-// one by hand means getting a list of permissions exactly right from memory.
-//
-// So: the defaults cannot be deleted, and only the admin role is otherwise fixed.
+// This one is about the answers the shipped roles are to questions asked
+// elsewhere: the agent role is what an account is given when nobody says
+// otherwise and what the directory synchronisation assigns by default, the
+// customer role is what the portal hands a contact, and the interface names all
+// three in its own words. So none of them is deleted, renamed, or given other
+// rights or another description; a role that should grant something else is a
+// new role.
 func (r *Role) IsDefault() bool {
 	for _, shipped := range DefaultRoles() {
 		if shipped.Name == r.Name {
