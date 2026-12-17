@@ -4618,6 +4618,17 @@ function pageWindow(table) {
 }
 
 /**
+ * The part of a server-paged table to fetch, for a list the server counts in
+ * pages rather than rows: how many rows a page holds, and which page, from one.
+ * The change log reads the offset itself.
+ */
+function serverPageQuery(table) {
+  const { offset, limit } = pageWindow(table);
+
+  return new URLSearchParams({ limit: String(limit), page: String(offset / limit + 1) });
+}
+
+/**
  * Tells a server-paged table how many rows match altogether, once its page has
  * been drawn. A page that came back empty although rows remain - the last few
  * deleted from the last page - goes back to the page that is now last.
@@ -10008,9 +10019,6 @@ const assetLists = {
   definitions: new Map(),
 };
 
-/** Where the page of items stands. */
-const itemPaging = { page: 1, limit: 50, total: 0 };
-
 /**
  * The item open below the list and its versions, or null. version is the one on
  * screen, which is the newest unless an older one was chosen to be read.
@@ -10064,25 +10072,18 @@ async function loadConfigItems() {
 
 /** Reads the page of items the filter asks for, and draws it. */
 async function loadConfigItemPage() {
+  const table = $('#table-configitem');
   const filter = $('#form-configitem-filter');
-  const query = new URLSearchParams({ limit: String(itemPaging.limit), page: String(itemPaging.page) });
+  const query = serverPageQuery(table);
 
   if (filter.elements.class.value) query.set('class', filter.elements.class.value);
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
   const page = await api(`/cmdb/items?${query}`);
-  itemPaging.total = page?.totalCount ?? 0;
 
-  fillTable($('#table-configitem tbody'), (page?.items ?? []).map(configItemRow), 7,
+  fillTable(table.tBodies[0], (page?.items ?? []).map(configItemRow), 7,
     t('configitem.empty', 'No items.'));
-
-  const { total, limit } = itemPaging;
-  const from = total === 0 ? 0 : (itemPaging.page - 1) * limit + 1;
-  const to = Math.min(itemPaging.page * limit, total);
-
-  $('#configitems-range').textContent = fillIn(t('ticket.range', '{0}–{1} of {2}'), [from, to, total]);
-  $('#configitems-previous').disabled = itemPaging.page <= 1;
-  $('#configitems-next').disabled = to >= total;
+  pagedOnServer(table, page?.totalCount ?? 0);
 }
 
 /** A catalog value by its id among those read, in the reader's words. */
@@ -10651,28 +10652,21 @@ function closeConfigItem() {
 
 function wireConfigItems() {
   const filter = $('#form-configitem-filter');
+  const reload = () => loadConfigItemPage().catch((err) => toastFailure(err));
+  // From the first page, because a page of the old answer is not a page of the new one.
+  const narrowed = () => {
+    firstPage($('#table-configitem'));
+    reload();
+  };
   let pending;
 
+  SERVER_PAGE_LOADERS['table-configitem'] = reload;
+
   filter.addEventListener('submit', (e) => e.preventDefault());
-  filter.elements.class.addEventListener('change', () => {
-    itemPaging.page = 1;
-    loadConfigItemPage().catch((err) => toastFailure(err));
-  });
+  filter.elements.class.addEventListener('change', narrowed);
   filter.elements.q.addEventListener('input', () => {
     clearTimeout(pending);
-    pending = setTimeout(() => {
-      itemPaging.page = 1;
-      loadConfigItemPage().catch((err) => toastFailure(err));
-    }, 250);
-  });
-
-  $('#configitems-previous').addEventListener('click', () => {
-    itemPaging.page = Math.max(1, itemPaging.page - 1);
-    loadConfigItemPage().catch((err) => toastFailure(err));
-  });
-  $('#configitems-next').addEventListener('click', () => {
-    itemPaging.page += 1;
-    loadConfigItemPage().catch((err) => toastFailure(err));
+    pending = setTimeout(narrowed, 250);
   });
 
   $('#configitem-new').addEventListener('click', () => startConfigItem().catch((err) => toastFailure(err)));
@@ -10864,9 +10858,6 @@ const itsmChangeLists = {
   categories: [], impacts: [], priorities: [], states: [], orderStates: [], orderTypes: [], people: [],
 };
 
-/** Which page of changes the list shows. */
-const itsmChangePaging = { page: 1, limit: 50, total: 0 };
-
 /** The change open below the list, or null. */
 let itsmChangeShown = null;
 
@@ -10943,27 +10934,18 @@ async function loadItsmChanges() {
 
 /** Reads the page of changes the filter asks for, and draws it. */
 async function loadItsmChangePage() {
+  const table = $('#table-itsmchange');
   const filter = $('#form-itsmchange-filter');
-  const query = new URLSearchParams({
-    limit: String(itsmChangePaging.limit), page: String(itsmChangePaging.page),
-  });
+  const query = serverPageQuery(table);
 
   if (filter.elements.state.value) query.set('state', filter.elements.state.value);
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
   const page = await api(`/changes?${query}`);
-  itsmChangePaging.total = page?.totalCount ?? 0;
 
-  fillTable($('#table-itsmchange tbody'), (page?.items ?? []).map(itsmChangeRow), 7,
+  fillTable(table.tBodies[0], (page?.items ?? []).map(itsmChangeRow), 7,
     t('itsmchange.empty', 'No changes.'));
-
-  const { total, limit } = itsmChangePaging;
-  const from = total === 0 ? 0 : (itsmChangePaging.page - 1) * limit + 1;
-  const to = Math.min(itsmChangePaging.page * limit, total);
-
-  $('#itsmchanges-range').textContent = fillIn(t('ticket.range', '{0}–{1} of {2}'), [from, to, total]);
-  $('#itsmchanges-previous').disabled = itsmChangePaging.page <= 1;
-  $('#itsmchanges-next').disabled = to >= total;
+  pagedOnServer(table, page?.totalCount ?? 0);
 }
 
 /** One change as a row of the list. */
@@ -11414,28 +11396,20 @@ function resetWorkOrderForm() {
 function wireItsmChanges() {
   const filter = $('#form-itsmchange-filter');
   const reload = () => loadItsmChangePage().catch((err) => toastFailure(err));
+  // From the first page, because a page of the old answer is not a page of the new one.
+  const narrowed = () => {
+    firstPage($('#table-itsmchange'));
+    reload();
+  };
   let pending;
 
+  SERVER_PAGE_LOADERS['table-itsmchange'] = reload;
+
   filter.addEventListener('submit', (e) => e.preventDefault());
-  filter.elements.state.addEventListener('change', () => {
-    itsmChangePaging.page = 1;
-    reload();
-  });
+  filter.elements.state.addEventListener('change', narrowed);
   filter.elements.q.addEventListener('input', () => {
     clearTimeout(pending);
-    pending = setTimeout(() => {
-      itsmChangePaging.page = 1;
-      reload();
-    }, 250);
-  });
-
-  $('#itsmchanges-previous').addEventListener('click', () => {
-    itsmChangePaging.page = Math.max(1, itsmChangePaging.page - 1);
-    reload();
-  });
-  $('#itsmchanges-next').addEventListener('click', () => {
-    itsmChangePaging.page += 1;
-    reload();
+    pending = setTimeout(narrowed, 250);
   });
 
   $('#itsmchange-new').addEventListener('click', startItsmChange);
@@ -17096,11 +17070,9 @@ function forgetTheLastAccount() {
     $(drawn).replaceChildren();
   }
   ticketPaging.page = 1;
-  itemPaging.page = 1;
   Object.keys(itsmChangeLists).forEach((list) => { itsmChangeLists[list] = []; });
   closeItsmChange();
   $('#form-itsmchange-filter').reset();
-  itsmChangePaging.page = 1;
   closePublishedFAQ('portal');
   $('#form-portal-faq').reset();
   $('#portal-faq-list').replaceChildren();

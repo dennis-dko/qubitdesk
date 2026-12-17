@@ -12,12 +12,10 @@ import (
 // data-pager="off", so a list nobody expected to grow cannot become an endless
 // card - and a table that says it should have a reason a reader can check.
 var fixedLength = map[string]string{
-	// Not of a fixed length: paged on the server by a pager of their own, which
-	// a second pager over the page it fetched would contradict. Named here
-	// until they ask pageWindow for their part, as the change log does.
-	"table-tickets":    "pages on the server with a pager of its own",
-	"table-configitem": "pages on the server with a pager of its own",
-	"table-itsmchange": "pages on the server with a pager of its own",
+	// Not of a fixed length: paged on the server by a pager of its own, which a
+	// second pager over the page it fetched would contradict. Named here until
+	// it asks pageWindow for its part, as the change log does.
+	"table-tickets": "pages on the server with a pager of its own",
 }
 
 // Every table that is filled from data sits in the box it scrolls in.
