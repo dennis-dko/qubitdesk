@@ -2684,7 +2684,7 @@ const DEFAULT_PAGE_SIZE = 25;
  * length is fixed: twelve months are twelve rows whatever happens, and a pager
  * over them would offer to split a year in two. A table whose rows live on the
  * server says data-pager="server": its loader asks pageWindow which part to
- * fetch, draws the answer only while beginListLoad says no later load has
+ * fetch, draws the answer only while beginLoad says no later load has
  * begun, and reports what matched with pagedOnServer, and its own form does the
  * searching, because only the server can search what it has not sent. Every
  * other table is given all its rows and searches, filters and pages them here.
@@ -4660,13 +4660,13 @@ function firstPage(table) {
 }
 
 /** How many loads of each list a search fills have begun, by the list. */
-const listLoads = new WeakMap();
+const loadsBegun = new WeakMap();
 
 /** How many times somebody has signed out of this page. */
 let signOuts = 0;
 
 /**
- * beginListLoad counts a load of a list a search fills as begun - a table, the
+ * beginLoad counts a load of a list a search fills as begun - a table, the
  * lines of a list, the options of a choice - and hands back whether it is still
  * the newest, for the loader to ask once its answer is in and before it draws
  * anything. A search answers once its typing pauses and a page step at once, so
@@ -4675,20 +4675,20 @@ let signOuts = 0;
  * once somebody has signed out since it began: the server answered whoever
  * asked, and its rows would fill the lists the sign-out had just emptied.
  */
-function beginListLoad(list) {
-  const begun = (listLoads.get(list) ?? 0) + 1;
+function beginLoad(list) {
+  const begun = (loadsBegun.get(list) ?? 0) + 1;
   const asked = signOuts;
-  listLoads.set(list, begun);
+  loadsBegun.set(list, begun);
 
-  return () => listLoads.get(list) === begun && signOuts === asked;
+  return () => loadsBegun.get(list) === begun && signOuts === asked;
 }
 
 /**
- * dropListLoads drops the answer of every load of a list still on its way, for
+ * dropLoads drops the answer of every load of a list still on its way, for
  * a list put back by hand: the words it answers are no longer in the box.
  */
-function dropListLoads(list) {
-  listLoads.set(list, (listLoads.get(list) ?? 0) + 1);
+function dropLoads(list) {
+  loadsBegun.set(list, (loadsBegun.get(list) ?? 0) + 1);
 }
 
 /**
@@ -8713,7 +8713,7 @@ async function loadFAQArticles() {
   if (search?.elements.q.value.trim()) query.set('q', search.elements.q.value.trim());
   if (search?.elements.category.value) query.set('category', search.elements.category.value);
 
-  const newest = beginListLoad($('#table-faq'));
+  const newest = beginLoad($('#table-faq'));
   const page = await api(`/faq/articles?${query}`);
   if (!newest()) return;
 
@@ -9333,7 +9333,7 @@ async function loadOrganisationPage() {
   const query = new URLSearchParams({ limit: String(CUSTOMER_PAGE) });
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
-  const newest = beginListLoad(tbody);
+  const newest = beginLoad(tbody);
   const page = await api(`/organisations?${query}`);
   if (!newest()) return;
 
@@ -9374,7 +9374,7 @@ async function loadContactPage() {
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
   if (filter.elements.organisation.value) query.set('organisation', filter.elements.organisation.value);
 
-  const newest = beginListLoad(tbody);
+  const newest = beginLoad(tbody);
   const page = await api(`/contacts?${query}`);
   if (!newest()) return;
 
@@ -9588,7 +9588,7 @@ async function findPublishedFAQ(place) {
   if (form.elements.category.value) query.set('category', form.elements.category.value);
 
   const list = $(`#${place}-faq-list`);
-  const newest = beginListLoad(list);
+  const newest = beginLoad(list);
   const found = (await api(`/portal/faq/articles?${query}`))?.items ?? [];
   if (!newest()) return;
 
@@ -10152,7 +10152,7 @@ async function loadConfigItemPage() {
   if (filter.elements.class.value) query.set('class', filter.elements.class.value);
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
-  const newest = beginListLoad(table);
+  const newest = beginLoad(table);
   const page = await api(`/cmdb/items?${query}`);
   if (!newest()) return;
 
@@ -10601,7 +10601,7 @@ function referenceField(attribute, value, labels) {
       }
 
       try {
-        const newest = beginListLoad(select);
+        const newest = beginLoad(select);
         const found = (await api(`${kind.path}?${query}`))?.items ?? [];
         if (newest()) offer(found);
       } catch (err) {
@@ -10878,7 +10878,7 @@ function forgetLinks(section) {
  */
 function forgetLinkChoice(form) {
   form.elements.record.replaceChildren(el('option', { value: '', text: '–' }));
-  dropListLoads(form.elements.record);
+  dropLoads(form.elements.record);
 }
 
 /**
@@ -10896,7 +10896,7 @@ function wireLinkForm(section) {
   const offer = async () => {
     const asked = kind();
     const query = new URLSearchParams({ q: form.elements.find.value.trim(), limit: String(SEARCH_OFFERS) });
-    const newest = beginListLoad(form.elements.record);
+    const newest = beginLoad(form.elements.record);
     const found = (await api(`${LINK_KINDS[asked].path}?${query}`))?.items ?? [];
     if (!newest()) return;
 
@@ -11036,7 +11036,7 @@ async function loadItsmChangePage() {
   if (filter.elements.state.value) query.set('state', filter.elements.state.value);
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
-  const newest = beginListLoad(table);
+  const newest = beginLoad(table);
   const page = await api(`/changes?${query}`);
   if (!newest()) return;
 
@@ -12659,7 +12659,7 @@ async function loadTicketPage() {
   const filter = $('#form-ticket-filter');
   if (!table || !filter) return;
 
-  const newest = beginListLoad(table);
+  const newest = beginLoad(table);
   const page = await api(`/tickets?${serverPageQuery(table, listingQuery(filter))}`);
   if (!newest()) return;
 
@@ -12808,7 +12808,7 @@ function forgetMergeChoice() {
 
   form.reset();
   form.elements.intoId.replaceChildren(el('option', { value: '', text: '–' }));
-  dropListLoads(form.elements.intoId);
+  dropLoads(form.elements.intoId);
 }
 
 /**
@@ -12822,7 +12822,7 @@ function wireTicketMerge() {
 
   const offer = async () => {
     const query = new URLSearchParams({ q: form.elements.find.value.trim(), limit: String(SEARCH_OFFERS) });
-    const newest = beginListLoad(form.elements.intoId);
+    const newest = beginLoad(form.elements.intoId);
     const found = (await api(`/tickets?${query}`))?.items ?? [];
     if (!newest()) return;
 
@@ -15281,7 +15281,7 @@ function actionsSaying(search) {
  * of that page would miss every change made to somebody further back.
  *
  * Only the newest load's answer is kept, as every list a search fills keeps it:
- * see beginListLoad.
+ * see beginLoad.
  */
 async function loadChanges() {
   const table = $('#table-changes');
@@ -15296,7 +15296,7 @@ async function loadChanges() {
   params.set('offset', String(offset));
   params.set('limit', String(limit));
 
-  const newest = beginListLoad(table);
+  const newest = beginLoad(table);
   const page = await api(`/admin/changes?${params}`);
   if (!newest()) return;
 
