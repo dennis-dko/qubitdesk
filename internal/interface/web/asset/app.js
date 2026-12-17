@@ -2684,7 +2684,7 @@ const DEFAULT_PAGE_SIZE = 25;
  * length is fixed: twelve months are twelve rows whatever happens, and a pager
  * over them would offer to split a year in two. A table whose rows live on the
  * server says data-pager="server": its loader asks pageWindow which part to
- * fetch, draws the answer only while beginPageLoad says no later load has
+ * fetch, draws the answer only while beginListLoad says no later load has
  * begun, and reports what matched with pagedOnServer, and its own form does the
  * searching, because only the server can search what it has not sent. Every
  * other table is given all its rows and searches, filters and pages them here.
@@ -4659,21 +4659,28 @@ function firstPage(table) {
   pagerOf(table).page = 0;
 }
 
-/** How many loads of each server-paged table have begun, by the table's id. */
-const pageLoads = new Map();
+/** How many loads of each list a search fills have begun, by the list. */
+const listLoads = new WeakMap();
+
+/** How many times somebody has signed out of this page. */
+let signOuts = 0;
 
 /**
- * beginPageLoad counts a load of a server-paged table as begun, and hands back
- * whether it is still the newest, for the loader to ask once its answer is in
- * and before it draws anything. A search answers once its typing pauses and a
- * page step at once, so two loads of one table can be under way together, and
- * the older answer arriving last drew its rows under the newer search's words.
+ * beginListLoad counts a load of a list a search fills as begun - a table, the
+ * lines of a list, the options of a choice - and hands back whether it is still
+ * the newest, for the loader to ask once its answer is in and before it draws
+ * anything. A search answers once its typing pauses and a page step at once, so
+ * two loads of one list can be under way together, and the older answer arriving
+ * last drew its rows under the newer search's words. Nor is a load the newest
+ * once somebody has signed out since it began: the server answered whoever
+ * asked, and its rows would fill the lists the sign-out had just emptied.
  */
-function beginPageLoad(table) {
-  const begun = (pageLoads.get(table.id) ?? 0) + 1;
-  pageLoads.set(table.id, begun);
+function beginListLoad(list) {
+  const begun = (listLoads.get(list) ?? 0) + 1;
+  const asked = signOuts;
+  listLoads.set(list, begun);
 
-  return () => pageLoads.get(table.id) === begun;
+  return () => listLoads.get(list) === begun && signOuts === asked;
 }
 
 /**
@@ -4948,10 +4955,6 @@ function forgetPagers() {
   for (const heading of $$('th[aria-sort]')) heading.removeAttribute('aria-sort');
 
   pagers.clear();
-
-  // A load still on its way was asked for by whoever signed out, and the server
-  // answered it: overtaken, its rows are not drawn into the lists just emptied.
-  for (const [id, begun] of pageLoads) pageLoads.set(id, begun + 1);
 }
 
 /**
@@ -8702,7 +8705,10 @@ async function loadFAQArticles() {
   if (search?.elements.q.value.trim()) query.set('q', search.elements.q.value.trim());
   if (search?.elements.category.value) query.set('category', search.elements.category.value);
 
+  const newest = beginListLoad($('#table-faq'));
   const page = await api(`/faq/articles?${query}`);
+  if (!newest()) return;
+
   cache.faqVisibilities = page?.visibilities ?? [];
 
   fillTable($('#table-faq tbody'), (page?.items ?? []).map((article) => el('tr', {},
@@ -9319,7 +9325,10 @@ async function loadOrganisationPage() {
   const query = new URLSearchParams({ limit: String(CUSTOMER_PAGE) });
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
+  const newest = beginListLoad(tbody);
   const page = await api(`/organisations?${query}`);
+  if (!newest()) return;
+
   const items = page?.items ?? [];
 
   fillTable(tbody, items.map(organisationRow), 5, t('customer.organisationsEmpty', 'No organisations.'));
@@ -9357,7 +9366,10 @@ async function loadContactPage() {
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
   if (filter.elements.organisation.value) query.set('organisation', filter.elements.organisation.value);
 
+  const newest = beginListLoad(tbody);
   const page = await api(`/contacts?${query}`);
+  if (!newest()) return;
+
   const items = page?.items ?? [];
 
   fillTable(tbody, items.map(contactRow), 7, t('customer.contactsEmpty', 'No contacts.'));
@@ -9567,9 +9579,12 @@ async function findPublishedFAQ(place) {
   if (form.elements.q.value.trim()) query.set('q', form.elements.q.value.trim());
   if (form.elements.category.value) query.set('category', form.elements.category.value);
 
+  const list = $(`#${place}-faq-list`);
+  const newest = beginListLoad(list);
   const found = (await api(`/portal/faq/articles?${query}`))?.items ?? [];
+  if (!newest()) return;
 
-  $(`#${place}-faq-list`).replaceChildren(...(found.length
+  list.replaceChildren(...(found.length
     ? found.map((article) => el('li', {},
       el('button', {
         type: 'button', class: 'link', text: article.title, onclick: () => openPublishedFAQ(place, article.id),
@@ -10129,7 +10144,7 @@ async function loadConfigItemPage() {
   if (filter.elements.class.value) query.set('class', filter.elements.class.value);
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
-  const newest = beginPageLoad(table);
+  const newest = beginListLoad(table);
   const page = await api(`/cmdb/items?${query}`);
   if (!newest()) return;
 
@@ -10993,7 +11008,7 @@ async function loadItsmChangePage() {
   if (filter.elements.state.value) query.set('state', filter.elements.state.value);
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
-  const newest = beginPageLoad(table);
+  const newest = beginListLoad(table);
   const page = await api(`/changes?${query}`);
   if (!newest()) return;
 
@@ -12616,7 +12631,7 @@ async function loadTicketPage() {
   const filter = $('#form-ticket-filter');
   if (!table || !filter) return;
 
-  const newest = beginPageLoad(table);
+  const newest = beginListLoad(table);
   const page = await api(`/tickets?${serverPageQuery(table, listingQuery(filter))}`);
   if (!newest()) return;
 
@@ -15231,8 +15246,8 @@ function actionsSaying(search) {
  * shown, so the browser holds the names of one page of changes, and a search
  * of that page would miss every change made to somebody further back.
  *
- * Only the newest load's answer is kept, as every server-paged table keeps it:
- * see beginPageLoad.
+ * Only the newest load's answer is kept, as every list a search fills keeps it:
+ * see beginListLoad.
  */
 async function loadChanges() {
   const table = $('#table-changes');
@@ -15247,7 +15262,7 @@ async function loadChanges() {
   params.set('offset', String(offset));
   params.set('limit', String(limit));
 
-  const newest = beginPageLoad(table);
+  const newest = beginListLoad(table);
   const page = await api(`/admin/changes?${params}`);
   if (!newest()) return;
 
@@ -17136,6 +17151,10 @@ function forgetTheLastAccount() {
   // And the long tables' searches, filters and pages, with the counts beside
   // them: "1-25 of 312" is how much the last account had.
   forgetPagers();
+
+  // And the loads of a list still on their way, which whoever signed out asked
+  // for: no answer to one is drawn into the lists just emptied.
+  signOuts += 1;
 
   // And the ticket that was open, which is neither.
   forgetTheOpenTicket();

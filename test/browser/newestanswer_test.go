@@ -10,12 +10,11 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// A list the server pages shows the answer to its newest search, whichever
-// answer arrives last. A search the server answers slowly is overtaken by the
-// one typed after it, and its answer, arriving afterwards, is dropped rather
-// than drawn under the newer words. The administration log's search kept to
-// that already; the tickets, the items and the changes drew whatever came back
-// last.
+// A list a search fills shows the answer to its newest search, whichever answer
+// arrives last. A search the server answers slowly is overtaken by the one
+// typed after it, and its answer, arriving afterwards, is dropped rather than
+// drawn under the newer words. The administration log's search kept to that
+// already; every other list drew whatever came back last.
 func TestTheTicketListShowsItsNewestSearch(t *testing.T) {
 	t.Parallel()
 
@@ -27,7 +26,7 @@ func TestTheTicketListShowsItsNewestSearch(t *testing.T) {
 		await send('/tickets', { title: 'Beta screen', queueId: desk.id, body: 'It flickers.' });`)
 
 	p.run("open the tickets", p.openScreen("tickets"))
-	p.newestSearchWins(t, "#table-tickets", "#form-ticket-filter")
+	p.newestSearchWins(t, "#table-tickets tbody", "#form-ticket-filter", p.searchFor)
 }
 
 func TestTheConfigurationItemsShowTheirNewestSearch(t *testing.T) {
@@ -49,7 +48,7 @@ func TestTheConfigurationItemsShowTheirNewestSearch(t *testing.T) {
 		}`)
 
 	p.run("open the assets", p.openScreen("assets"))
-	p.newestSearchWins(t, "#table-configitem", "#form-configitem-filter")
+	p.newestSearchWins(t, "#table-configitem tbody", "#form-configitem-filter", p.searchFor)
 }
 
 func TestTheChangesShowTheirNewestSearch(t *testing.T) {
@@ -62,34 +61,97 @@ func TestTheChangesShowTheirNewestSearch(t *testing.T) {
 		await send('/changes', { title: 'Beta swap' });`)
 
 	p.run("open the changes", p.openScreen("changes"))
-	p.newestSearchWins(t, "#table-itsmchange", "#form-itsmchange-filter")
+	p.newestSearchWins(t, "#table-itsmchange tbody", "#form-itsmchange-filter", p.searchFor)
+}
+
+func TestTheOrganisationsShowTheirNewestSearch(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`await send('/organisations', { name: 'Alpha Industries' });
+		await send('/organisations', { name: 'Beta Works' });`)
+
+	p.run("open the customers", p.openScreen("customers"))
+	p.newestSearchWins(t, "#table-organisation tbody", "#form-organisation-filter", p.searchFor)
+}
+
+func TestTheContactsShowTheirNewestSearch(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`await send('/contacts', { name: 'Alpha Ahrens' });
+		await send('/contacts', { name: 'Beta Berg' });`)
+
+	p.run("open the customers", p.openScreen("customers"))
+	p.newestSearchWins(t, "#table-contact tbody", "#form-contact-filter", p.searchFor)
+}
+
+// The knowledge base searches once its search is sent rather than as it is
+// typed, which makes two searches under way together rarer and no less wrong.
+func TestTheKnowledgeBaseShowsItsNewestSearch(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`const printers = await send('/faq/categories', { name: 'Printers' });
+		for (const title of ['Alpha toner', 'Beta paper']) {
+			await send('/faq/articles', { categoryId: printers.id, title, body: 'How to deal with it.' });
+		}`)
+
+	p.run("open the knowledge base", p.openScreen("faq"))
+	p.newestSearchWins(t, "#table-faq tbody", "#form-faq-search", p.submitSearch)
+}
+
+// What the knowledge base publishes is searched on the sign-in screen and in
+// the portal, by one function for both.
+func TestThePublishedKnowledgeBaseShowsItsNewestSearch(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`const printers = await send('/faq/categories', { name: 'Printers' });
+		for (const title of ['Alpha toner', 'Beta paper']) {
+			await send('/faq/articles', { categoryId: printers.id, title, body: 'How to deal with it.', visibility: 'public' });
+		}`)
+
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("look something up", chromedp.WaitVisible("#login-faq-open", chromedp.ByID), p.click("#login-faq-open"),
+		chromedp.WaitVisible("#public-faq", chromedp.ByID))
+	p.newestSearchWins(t, "#public-faq-list", "#form-public-faq", p.searchFor)
 }
 
 // newestSearchWins searches a list for Alpha, holds the server's answer back,
 // searches for Beta, waits for Beta's answer to be drawn and only then lets
-// Alpha's arrive.
-func (p *page) newestSearchWins(t *testing.T, table, filter string) {
+// Alpha's arrive. rows is what the list's rows stand in, and search asks the
+// list's form the way that form is asked.
+func (p *page) newestSearchWins(t *testing.T, rows, filter string, search func(filter, words string)) {
 	t.Helper()
 
-	p.waitForText(table+" tbody", "Beta")
+	p.waitForText(rows, "Beta")
 	p.holdTheAnswerTo("q=Alpha")
-	p.searchFor(filter, "Alpha")
+	search(filter, "Alpha")
 	p.awaitTheHeldRequest()
-	p.searchFor(filter, "Beta")
+	search(filter, "Beta")
 
 	var ready bool
 
 	p.awaitJSON(fmt.Sprintf(`(async () => {
-		const shows = () => document.querySelector('%s tbody').textContent;
+		const shows = () => document.querySelector('%s').textContent;
 		while (!shows().includes('Beta') || shows().includes('Alpha')) await new Promise((r) => setTimeout(r, 20));
 		return true;
-	})()`, table), &ready)
+	})()`, rows), &ready)
 
 	p.answerTheHeldRequest()
 
-	if shown := p.text(table + " tbody"); strings.Contains(shown, "Alpha") || !strings.Contains(shown, "Beta") {
+	if shown := p.text(rows); strings.Contains(shown, "Alpha") || !strings.Contains(shown, "Beta") {
 		t.Errorf("searched for Alpha and then for Beta, and once Alpha's answer came last %s shows %q",
-			table, shown)
+			rows, shown)
 	}
 }
 
@@ -179,5 +241,15 @@ func (p *page) searchFor(filter, words string) {
 		const box = document.querySelector('%s').elements.q;
 		box.value = %q;
 		box.dispatchEvent(new Event('input', { bubbles: true }));
+	})()`, filter, words), nil))
+}
+
+// submitSearch writes words into a list's search and sends it, for a search
+// that waits to be sent rather than answering as it is typed.
+func (p *page) submitSearch(filter, words string) {
+	p.run("search for "+words, chromedp.Evaluate(fmt.Sprintf(`(() => {
+		const form = document.querySelector('%s');
+		form.elements.q.value = %q;
+		form.requestSubmit();
 	})()`, filter, words), nil))
 }
