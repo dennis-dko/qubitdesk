@@ -214,6 +214,27 @@ func TestAChangeIsManagedByAnAccountThatMayWorkOnIt(t *testing.T) {
 	}
 }
 
+// A correction that sends a change's manager and builder back, as its form sends
+// every field back, keeps them: the account already named is not named anew.
+func TestACorrectionSendingTheManagerBackKeepsIt(t *testing.T) {
+	ctx := context.Background()
+	w := newChangeWorld(t)
+
+	change, err := w.changes.Create(ctx, w.adminCaller, service.ChangeCommand{Title: ptr("Renew the certificates"),
+		ManagerID: &w.admin.ID, BuilderID: &w.admin.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	corrected, err := w.changes.Update(ctx, w.adminCaller, change.ID, service.ChangeCommand{
+		Title: ptr("Renew every certificate"), ManagerID: &w.admin.ID, BuilderID: &w.admin.ID})
+	if err != nil || corrected.ManagerID == nil || *corrected.ManagerID != w.admin.ID ||
+		corrected.BuilderID == nil || *corrected.BuilderID != w.admin.ID {
+		t.Errorf("a correction sending the manager and the builder back answered %+v, %v; want both kept",
+			corrected, err)
+	}
+}
+
 // A retired value is not chosen for a change, and stays on one that already
 // names it.
 func TestARetiredRankIsNotChosenForAChange(t *testing.T) {
