@@ -219,11 +219,21 @@ const fitsOnAPhone = `window.fitsOnAPhone = (where, root) => {
 
 // reportWhatDoesNotFit defines the measure in the page, runs an expression
 // that hands back what it found, and reports each finding.
+//
+// It lets the page draw first. A screen or a tab shown a moment ago is laid out
+// at the next frame, and the observers that fit a table's pager answer before
+// that frame is painted - so measured in between, the statistics' pager stood
+// 21 pixels past a telephone's edge, which nobody is ever shown. Only under a
+// full suite's load did no frame fall between showing the tab and measuring it,
+// so the case failed there and passed alone.
 func (p *page) reportWhatDoesNotFit(t *testing.T, who, language string, width int64, expression string) {
 	t.Helper()
 
 	var found []string
 
+	p.run("let the page draw", chromedp.Evaluate(
+		`new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn(true))))`,
+		nil, awaitPromise))
 	p.run("define the measure", chromedp.Evaluate(fitsOnAPhone, nil))
 	p.evalJSON("JSON.stringify("+expression+")", &found)
 
