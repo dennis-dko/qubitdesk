@@ -4618,14 +4618,17 @@ function pageWindow(table) {
 }
 
 /**
- * The part of a server-paged table to fetch, for a list the server counts in
- * pages rather than rows: how many rows a page holds, and which page, from one.
- * The change log reads the offset itself.
+ * The part of a server-paged table to fetch, added to a list's query, for a
+ * list the server counts in pages rather than rows: how many rows a page holds,
+ * and which page, from one. The change log reads the offset itself.
  */
-function serverPageQuery(table) {
+function serverPageQuery(table, query = new URLSearchParams()) {
   const { offset, limit } = pageWindow(table);
 
-  return new URLSearchParams({ limit: String(limit), page: String(offset / limit + 1) });
+  query.set('limit', String(limit));
+  query.set('page', String(offset / limit + 1));
+
+  return query;
 }
 
 /**
@@ -11739,9 +11742,6 @@ const HISTORY_SENTENCES = {
   merged: () => t('history.merged', 'Merged ticket {0} into ticket {1}'),
 };
 
-/** How the ticket list stands: which page, how many to a page, how many in all. */
-const ticketPaging = { page: 1, limit: 25, total: 0 };
-
 /** The ticket that is open, as the server last answered it, or nobody. */
 let openTicketShown = null;
 
@@ -11934,7 +11934,7 @@ function showSearchedTickets(search) {
     further.open = true;
   }
 
-  ticketPaging.page = 1;
+  firstPage($('#table-tickets'));
   switchView('tickets');
   loadTicketPage().catch((err) => toastFailure(err));
 }
@@ -12382,7 +12382,7 @@ function applySavedSearch(filter, query) {
     $('#ticket-search').open = true;
   }
 
-  ticketPaging.page = 1;
+  firstPage($('#table-tickets'));
   loadTicketPage().catch((err) => toastFailure(err));
 }
 
@@ -12560,23 +12560,16 @@ function wireTold() {
 
 /** Reads the page of tickets the filter asks for, and draws it. */
 async function loadTicketPage() {
-  const tbody = $('#table-tickets tbody');
+  const table = $('#table-tickets');
   const filter = $('#form-ticket-filter');
-  if (!tbody || !filter) return;
+  if (!table || !filter) return;
 
-  const query = listingQuery(filter);
-  query.set('limit', String(ticketPaging.limit));
-  query.set('page', String(ticketPaging.page));
-
-  const page = await api(`/tickets?${query}`);
-  ticketPaging.total = page?.totalCount ?? 0;
-
+  const page = await api(`/tickets?${serverPageQuery(table, listingQuery(filter))}`);
   const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
 
-  fillTable(tbody, (page?.items ?? []).map((ticket) => ticketRow(ticket, byId)), 8,
+  fillTable(table.tBodies[0], (page?.items ?? []).map((ticket) => ticketRow(ticket, byId)), 8,
     t('ticket.empty', 'No tickets.'));
-
-  drawTicketPager();
+  pagedOnServer(table, page?.totalCount ?? 0);
 }
 
 /** One ticket as a row of the list. */
@@ -12598,17 +12591,6 @@ function ticketRow(ticket, byId) {
     el('td', { class: 'text', text: ticket.ownerName || '–' }),
     el('td', { text: fmtMoment(ticket.updatedAt) }),
   );
-}
-
-/** Where the list stands, and the way to the pages either side. */
-function drawTicketPager() {
-  const { page, limit, total } = ticketPaging;
-  const from = total === 0 ? 0 : (page - 1) * limit + 1;
-  const to = Math.min(page * limit, total);
-
-  $('#tickets-range').textContent = fillIn(t('ticket.range', '{0}–{1} of {2}'), [from, to, total]);
-  $('#tickets-previous').disabled = page <= 1;
-  $('#tickets-next').disabled = to >= total;
 }
 
 /**
@@ -13190,9 +13172,11 @@ function wireTickets() {
   const filter = $('#form-ticket-filter');
 
   const refilter = () => {
-    ticketPaging.page = 1;
+    firstPage($('#table-tickets'));
     loadTicketPage();
   };
+
+  SERVER_PAGE_LOADERS['table-tickets'] = () => loadTicketPage().catch((err) => toastFailure(err));
 
   filter.addEventListener('submit', (e) => { e.preventDefault(); refilter(); });
   filter.addEventListener('change', refilter);
@@ -13209,16 +13193,6 @@ function wireTickets() {
   wireSavedSearches(filter);
 
   wireReport();
-
-  $('#tickets-previous').addEventListener('click', () => {
-    ticketPaging.page = Math.max(1, ticketPaging.page - 1);
-    loadTicketPage();
-  });
-
-  $('#tickets-next').addEventListener('click', () => {
-    ticketPaging.page += 1;
-    loadTicketPage();
-  });
 
   $('#ticket-close').addEventListener('click', closeTicket);
   // Back to what the open ticket says: the form is reset first, which ends its
@@ -17069,7 +17043,6 @@ function forgetTheLastAccount() {
     '#table-report-rows tbody']) {
     $(drawn).replaceChildren();
   }
-  ticketPaging.page = 1;
   Object.keys(itsmChangeLists).forEach((list) => { itsmChangeLists[list] = []; });
   closeItsmChange();
   $('#form-itsmchange-filter').reset();

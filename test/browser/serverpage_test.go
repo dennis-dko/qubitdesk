@@ -7,12 +7,27 @@ import (
 	"testing"
 )
 
-// The configuration items and the changes turn their pages with the pager every
-// list has: how many rows a page holds, kept per account, which of how many are
-// shown, and the steps between pages, each asking the server for its part. Both
-// paged with buttons of their own - a previous, a next and a line of counts
-// between them - which offered no page size and were told one by one to forget
-// their page at a sign-out.
+// Every list the server pages turns its pages with the pager every list has: how
+// many rows a page holds, kept per account, which of how many are shown, and the
+// steps between pages, each asking the server for its part. The tickets, the
+// configuration items and the changes paged with buttons of their own - a
+// previous, a next and a line of counts between them - which offered no page
+// size and were told one by one to forget their page at a sign-out.
+func TestTheTicketListPagesWithThePagerEveryListHas(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.make26(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		for (let i = 1; i <= 26; i++) {
+			await send('/tickets', { title: 'Ticket ' + i, queueId: desk.id, body: 'Number ' + i + '.' });
+		}`)
+
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.pagesOnTheServer(t, "#table-tickets")
+}
+
 func TestTheConfigurationItemsPageWithThePagerEveryListHas(t *testing.T) {
 	t.Parallel()
 

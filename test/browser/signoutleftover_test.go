@@ -457,7 +457,7 @@ func TestASignOutTakesTheTicketListBackToItsFirstPage(t *testing.T) {
 	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
 		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
 	p.waitEvaluates("the first page", `String(document.querySelectorAll('#table-tickets tbody tr').length)`, "25")
-	p.run("turn to the second page", p.click("#tickets-next"))
+	p.run("turn to the second page", p.click(`.table-wrap:has(> #table-tickets) + .pager [data-page="next"]`))
 	p.waitEvaluates("the second page", `String(document.querySelectorAll('#table-tickets tbody tr').length)`, "1")
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))

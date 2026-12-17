@@ -11,12 +11,7 @@ import (
 // cannot grow. A table filled through fillTable pages unless it says
 // data-pager="off", so a list nobody expected to grow cannot become an endless
 // card - and a table that says it should have a reason a reader can check.
-var fixedLength = map[string]string{
-	// Not of a fixed length: paged on the server by a pager of its own, which a
-	// second pager over the page it fetched would contradict. Named here until
-	// it asks pageWindow for its part, as the change log does.
-	"table-tickets": "pages on the server with a pager of its own",
-}
+var fixedLength = map[string]string{}
 
 // Every table that is filled from data sits in the box it scrolls in.
 //
