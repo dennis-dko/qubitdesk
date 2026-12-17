@@ -4684,6 +4684,14 @@ function beginListLoad(list) {
 }
 
 /**
+ * dropListLoads drops the answer of every load of a list still on its way, for
+ * a list put back by hand: the words it answers are no longer in the box.
+ */
+function dropListLoads(list) {
+  listLoads.set(list, (listLoads.get(list) ?? 0) + 1);
+}
+
+/**
  * Builds a table's controls the first time it is long enough to need them, and
  * writes every word on them each time it is drawn - written once, they kept the
  * language they were made in.
@@ -10795,7 +10803,7 @@ const LINK_KINDS = {
 /**
  * Offers a link form only the kinds of record its reader may search for - the
  * right a link to one is made with - and chooses the first of them where the
- * one chosen is not offered.
+ * one chosen is not offered, taking what was found of that one with it.
  */
 function offerLinkKinds(form) {
   const select = form.elements.object;
@@ -10804,6 +10812,7 @@ function offerLinkKinds(form) {
 
   if (select.selectedOptions[0]?.hidden) {
     select.value = [...select.options].find((option) => !option.hidden)?.value ?? '';
+    forgetLinkChoice(form);
   }
 }
 
@@ -10855,8 +10864,19 @@ function forgetLinks(section) {
   const form = section.querySelector('form');
   if (form) {
     form.reset();
-    form.elements.record.replaceChildren(el('option', { value: '', text: '–' }));
+    forgetLinkChoice(form);
   }
+}
+
+/**
+ * Puts a link form's choice of record back to nothing, with whatever a search
+ * is still bringing for it. What was found is of the kind the form named when
+ * it was asked for, and once the form names another, a record chosen from it
+ * would link the record of that kind that happens to have its id.
+ */
+function forgetLinkChoice(form) {
+  form.elements.record.replaceChildren(el('option', { value: '', text: '–' }));
+  dropListLoads(form.elements.record);
 }
 
 /**
@@ -10872,13 +10892,16 @@ function wireLinkForm(section) {
   let pending;
 
   const offer = async () => {
+    const asked = kind();
     const query = new URLSearchParams({ q: form.elements.find.value.trim(), limit: String(SEARCH_OFFERS) });
-    const found = (await api(`${LINK_KINDS[kind()].path}?${query}`))?.items ?? [];
+    const newest = beginListLoad(form.elements.record);
+    const found = (await api(`${LINK_KINDS[asked].path}?${query}`))?.items ?? [];
+    if (!newest()) return;
 
     form.elements.record.replaceChildren(el('option', { value: '', text: '–' }),
       ...found
-        .filter((record) => !(kind() === section.dataset.object && String(record.id) === section.dataset.record))
-        .map((record) => el('option', { value: String(record.id), text: LINK_KINDS[kind()].describe(record) })));
+        .filter((record) => !(asked === section.dataset.object && String(record.id) === section.dataset.record))
+        .map((record) => el('option', { value: String(record.id), text: LINK_KINDS[asked].describe(record) })));
   };
 
   const types = () => fillSelect(form.elements.type, Object.keys(LINK_WORDS)
@@ -10887,12 +10910,15 @@ function wireLinkForm(section) {
   types();
   redrawable(`linkTypes:${section.getAttribute('id')}`, types);
 
-  form.elements.record.replaceChildren(el('option', { value: '', text: '–' }));
+  forgetLinkChoice(form);
   form.elements.find.addEventListener('input', () => {
     clearTimeout(pending);
     pending = setTimeout(() => offer().catch((err) => toastFailure(err)), 250);
   });
-  form.elements.object.addEventListener('change', () => offer().catch((err) => toastFailure(err)));
+  form.elements.object.addEventListener('change', () => {
+    forgetLinkChoice(form);
+    offer().catch((err) => toastFailure(err));
+  });
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -10908,7 +10934,7 @@ function wireLinkForm(section) {
       async () => {
         form.reset();
         types();
-        form.elements.record.replaceChildren(el('option', { value: '', text: '–' }));
+        forgetLinkChoice(form);
         await drawLinks(section, object, id, form.dataset.canChange === 'yes');
       });
   });
