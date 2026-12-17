@@ -12797,12 +12797,16 @@ function forgetTheOpenTicket() {
   forgetMergeChoice();
 }
 
-/** Empties the merge form's search and its choices, for a ticket opened or closed. */
+/**
+ * Empties the merge form's search and its choices, for a ticket opened or
+ * closed, with whatever a search made for the last one is still bringing.
+ */
 function forgetMergeChoice() {
   const form = $('#form-ticket-merge');
 
   form.reset();
   form.elements.intoId.replaceChildren(el('option', { value: '', text: '–' }));
+  dropListLoads(form.elements.intoId);
 }
 
 /**
@@ -12816,7 +12820,9 @@ function wireTicketMerge() {
 
   const offer = async () => {
     const query = new URLSearchParams({ q: form.elements.find.value.trim(), limit: String(SEARCH_OFFERS) });
+    const newest = beginListLoad(form.elements.intoId);
     const found = (await api(`/tickets?${query}`))?.items ?? [];
+    if (!newest()) return;
 
     form.elements.intoId.replaceChildren(el('option', { value: '', text: '–' }),
       ...found

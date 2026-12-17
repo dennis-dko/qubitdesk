@@ -275,6 +275,57 @@ func TestTheLinkFormOffersOnlyTheKindItNames(t *testing.T) {
 	}
 }
 
+// A ticket's merge offers what its newest search found, for the ticket open. An
+// older search answered last was drawn in place of the newer one, and a search
+// made for one ticket and answered once another was open filled the other's
+// choice while its box stood empty.
+func TestTheMergeOffersWhatItsNewestSearchFound(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		for (const title of ['Gamma lamp', 'Delta fan', 'Alpha printer', 'Beta screen']) {
+			await send('/tickets', { title, queueId: desk.id, body: 'It broke.' });
+		}`)
+
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.openTicketTitled("Gamma lamp")
+
+	const choice = `#form-ticket-merge [name="intoId"]`
+	const box = `#form-ticket-merge [name="find"]`
+
+	p.holdTheAnswerTo("q=Alpha")
+	p.searchFor(box, "Alpha")
+	p.awaitTheHeldRequest()
+	p.searchFor(box, "Beta")
+	p.waitForText(choice, "Beta screen")
+	p.answerTheHeldRequest()
+
+	if offered := p.text(choice); strings.Contains(offered, "Alpha") {
+		t.Errorf("searched for Alpha and then for Beta, and once Alpha's answer came last the merge offers %q", offered)
+	}
+
+	p.holdTheAnswerTo("q=Alpha")
+	p.searchFor(box, "Alpha")
+	p.awaitTheHeldRequest()
+	p.openTicketTitled("Delta fan")
+	p.answerTheHeldRequest()
+
+	if offered := p.text(choice); strings.Contains(offered, "Alpha") {
+		t.Errorf("a search made for one ticket was answered once another was open, and its merge offers %q", offered)
+	}
+}
+
+// openTicketTitled opens the ticket of the list with the title given.
+func (p *page) openTicketTitled(title string) {
+	p.waitForText("#table-tickets tbody", title)
+	p.run("open "+title, chromedp.Evaluate(`[...document.querySelectorAll('#table-tickets tbody tr')]
+		.find((row) => row.textContent.includes(`+jsString(title)+`)).querySelector('button.link').click()`, nil))
+	p.waitForText("#ticket-heading", title)
+}
+
 // chooseKindToLink chooses the kind of record the ticket's link form searches.
 func (p *page) chooseKindToLink(kind string) {
 	p.run("look for "+kind, chromedp.Evaluate(`(() => {
