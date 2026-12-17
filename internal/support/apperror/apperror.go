@@ -66,7 +66,7 @@ func (e *Error) Error() string {
 	case e.Msg != "":
 		return e.Msg
 	case e.Kind == KindNotFound && e.Entity != "":
-		return fmt.Sprintf("%s with id %s not found", e.Entity, e.ID)
+		return fmt.Sprintf("%s with id %s not found", nounOf(e.Entity), e.ID)
 	case e.Kind == KindInvalid && len(e.Fields) > 0:
 		return "invalid field(s): " + strings.Join(e.Fields, ", ")
 	case e.Err != nil:
@@ -77,6 +77,62 @@ func (e *Error) Error() string {
 }
 
 func (e *Error) Unwrap() error { return e.Err }
+
+// entityNouns is the English of every kind of record a not-found names, by the
+// identifier the services name it with. The identifier is what a translation
+// looks the kind up by - entity.faqarticle - and a run of letters is not always
+// a word: the English sentence said "faqarticle with id 7 not found", where the
+// German one says FAQ-Artikel. Each means what its German entry means.
+// TestEveryKindOfRecordIsNamedInEnglish holds the table to the kinds the
+// services name, both ways.
+var entityNouns = map[string]string{
+	"article":           "article",
+	"attachment":        "attachment",
+	"backup":            "backup",
+	"calendar":          "calendar",
+	"catalogitem":       "catalog value",
+	"change":            "change",
+	"classdefinition":   "class definition",
+	"configitem":        "configuration item",
+	"configitemversion": "version of a configuration item",
+	"contact":           "contact",
+	"faqarticle":        "knowledge base article",
+	"faqcategory":       "knowledge base category",
+	"identity":          "sign-in provider link",
+	"job":               "job",
+	"link":              "link",
+	"macro":             "macro",
+	"notification":      "notification",
+	"option":            "option",
+	"organisation":      "organisation",
+	"passkey":           "passkey",
+	"picture":           "profile picture",
+	"plan":              "execution plan",
+	"priority":          "priority",
+	"queue":             "queue",
+	"role":              "role",
+	"search":            "saved search",
+	"session":           "session",
+	"sla":               "service level",
+	"state":             "state",
+	"template":          "answer template",
+	"ticket":            "ticket",
+	"token":             "token",
+	"type":              "ticket type",
+	"user":              "account",
+	"workorder":         "work order",
+}
+
+// nounOf is the English of a kind of record, or its identifier where the table
+// has none - which a test refuses for every kind the services name, so only a
+// kind named some other way reaches it.
+func nounOf(entity string) string {
+	if noun, ok := entityNouns[entity]; ok {
+		return noun
+	}
+
+	return entity
+}
 
 // NotFound reports that entity with the given id does not exist.
 func NotFound(entity, id string) *Error {
