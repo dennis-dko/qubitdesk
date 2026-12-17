@@ -59,11 +59,12 @@ func File(language string) ([]byte, bool) {
 
 // dictionaries is every dictionary, each read out of its file once. They are
 // compiled in, so a second reading can only find what the first did, and a
-// reading is not free: the German one cost about 1.2 ms and 460 KB in 3,700
-// allocations, measured on 2026-12-13, and a translator was made by reading it
-// again for every calendar feed answered, every notification pushed and every
-// PDF footed. Nothing writes to what it holds - For and Name only read, and
-// Dictionary hands out a copy - which is why it needs no lock.
+// reading is not free: the German one costs about a millisecond and some 700 KB
+// in close to five thousand allocations, measured on 2026-12-17, and it is asked
+// for again and again - for every state, priority or type a notification names
+// in its recipient's language, among others. Nothing writes to what it holds -
+// For and Name only read, and Dictionary hands out a copy - which is why it
+// needs no lock.
 var dictionaries = sync.OnceValue(func() map[string]map[string]string {
 	all := map[string]map[string]string{}
 
