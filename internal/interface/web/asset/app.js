@@ -21175,22 +21175,22 @@ function importRowClass(kind) {
  *
  * A row starts ticked if writing it would do something new. One that would
  * change nothing cannot be ticked at all, so that importing a file again
- * writes nothing twice. A refused row cannot be ticked, but keeps the tick it
- * was given, for a later check of the same file that finds it writable. A row
- * that cannot be ticked shows no box at all rather than a greyed one, at the
- * maintainer's request on 2026-12-01: a box nobody can tick offers nothing,
- * and its row already says why. The import is sent the other side - the rows
- * left out - and the old rule, one refused row refusing the whole file, is
- * what a client that sends none still gets.
+ * writes nothing twice, and neither can a refused one. A row that cannot be
+ * ticked shows no box at all rather than a greyed one, at the maintainer's
+ * request on 2026-12-01: a box nobody can tick offers nothing, and its row
+ * already says why. The import is sent the other side - the rows left out -
+ * and the old rule, one refused row refusing the whole file, is what a client
+ * that sends none still gets.
+ *
+ * What a row is does not depend on which others are ticked - the first row to
+ * name an account or a role is the one written, whatever else is left out - so
+ * a file is checked once, and a tick changes nothing the check said.
  *
  * changed is called whenever a tick changes.
  */
 function importChoice(result, changed) {
-  // By what the row would do rather than by whether it can be ticked now: a
-  // refused row still says it would be new, and keeps that tick for a later
-  // check that finds it writable.
   const chosen = new Set((result?.rows ?? [])
-    .filter((row) => row.state === 'new' || row.state === 'changes' || (!row.state && !row.problem))
+    .filter((row) => importable(importKind(row)))
     .map((row) => row.row));
   const drawn = new Map();
   let all = null;
@@ -21209,10 +21209,7 @@ function importChoice(result, changed) {
 
   const picked = () => [...drawn].filter(([number, { box }]) => !box.disabled && chosen.has(number)).length;
 
-  const numbers = (left) => [...drawn].filter(left).map(([number]) => number).join(',');
-
   return {
-    has: (number) => chosen.has(number),
     settle,
     picked,
 
@@ -21246,7 +21243,7 @@ function importChoice(result, changed) {
       const line = el('tr', { class: importRowClass(kind) },
         el('td', { class: 'pick' }, el('label', { class: 'pick-hit' }, box)), ...cells, said);
 
-      drawn.set(row.row, { line, box, said, kind });
+      drawn.set(row.row, { box, kind });
 
       return line;
     },
@@ -21274,27 +21271,11 @@ function importChoice(result, changed) {
       return el('th', { class: 'pick' }, el('label', { class: 'pick-hit' }, all));
     },
 
-    /** Takes a later check of the same file: what each row says, and whether it can be ticked. */
-    update(later) {
-      for (const row of later?.rows ?? []) {
-        const shown = drawn.get(row.row);
-        if (!shown) continue;
-
-        shown.kind = importKind(row);
-        shown.line.className = importRowClass(shown.kind);
-        drawImportSaid(shown.said, row);
-        shown.box.disabled = !importable(shown.kind);
-        shown.box.hidden = shown.box.disabled;
-      }
-
-      settle();
-    },
-
-    /** The rows a check is asked about leaving out: the ones nobody ticked. */
-    unticked: () => numbers(([number]) => !chosen.has(number)),
-
     /** The rows an import leaves out: the ones nobody ticked, and the refused ones. */
-    leftOut: () => numbers(([number, { box }]) => box.disabled || !chosen.has(number)),
+    leftOut: () => [...drawn]
+      .filter(([number, { box }]) => box.disabled || !chosen.has(number))
+      .map(([number]) => number)
+      .join(','),
 
     /**
      * What is chosen, for the line over the table - counted against the rows
