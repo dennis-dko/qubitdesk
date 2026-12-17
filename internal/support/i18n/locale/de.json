@@ -1813,7 +1813,7 @@
   "row.noSuchRole": "„{0}“ ist keine Rolle.",
   "row.roleGrantsNothing": "„{0}“ würde ohne jedes Recht angelegt – wer die Rolle hätte, könnte keinen einzigen Bereich öffnen.",
   "row.roleNameMissing": "Der Name fehlt, und daran wird die Zeile erkannt.",
-  "row.systemRole": "„{0}“ ist eine Systemrolle, ihre Rechte lassen sich nicht ändern.",
+  "row.systemRole": "„{0}“ ist eine mitgelieferte Rolle und lässt sich nicht ändern – weder ihre Rechte noch ihre Beschreibung.",
   "rowMenu.label": "Aktionen für {0}",
   "rowMenu.plain": "Aktionen",
   "run.changed": "Geändert",

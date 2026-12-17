@@ -120,13 +120,15 @@ func (s *RoleWorkbookService) PlanRoles(
 		cells := roleCells(language, permissions, row)
 		found := byName[strings.ToLower(row.Name)]
 
-		// A system role is what keeps an installation administrable, and its rights
-		// are fixed for the reasons UpdateRole gives. Letting a spreadsheet be the
-		// one way round that would make the file the widest door into the very
-		// thing the form refuses.
-		if found != nil && found.IsSystem && !sameRights(row.Granted, found.Permissions) {
+		// A role the application ships with is fixed, its rights and what it says
+		// about itself, for the reasons UpdateRole gives. Refused here as well as
+		// there: this asked only the administrator's rights, so a file changing the
+		// agent role was shown as a change, and writing it stopped at that row with
+		// the rows before it already written.
+		if found != nil && found.IsDefault() && (!sameRights(row.Granted, found.Permissions) ||
+			strings.TrimSpace(row.Description) != found.Description) {
 			plan.add(problemRow(row.Number, cells, spreadsheet.Problemf("systemRole",
-				"%q is a system role, and its permissions cannot be changed", found.Name)))
+				"%q is one of the roles this application ships with, and it cannot be changed", found.Name)))
 
 			continue
 		}
