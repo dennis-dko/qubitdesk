@@ -236,6 +236,25 @@ func TestNoTranslationIsUnused(t *testing.T) {
 	html := asset(t, "/")
 	looked := codeKeys(t)
 
+	// What a key is looked up by, worked out once rather than for every key:
+	// each of these reads the source, rejectedFields the whole of internal/,
+	// and asked again for every key they kept the race detector's run of this
+	// package past go test's ten minutes.
+	swapped := swappedLabelKeys(t)
+	rejected := rejectedFields(t)
+	refusals := restartRefusalCodes(t)
+	states := ticketStates(t)
+	priorities := shippedPriorities(t)
+	types := shippedTicketTypes(t)
+	catalogValues := shippedCatalogValues(t)
+	catalogClasses := shippedCatalogClasses(t)
+	words := tableWords()
+	entities := notFoundEntities(t)
+	rights := permissionRights(t)
+	areas := permissionAreas(t)
+	rowProblems := importRowProblemCodes(t)
+	cards := sheetCards(t)
+
 	for language, dict := range dicts {
 		if language == "en" {
 			continue
@@ -257,7 +276,7 @@ func TestNoTranslationIsUnused(t *testing.T) {
 				continue
 			}
 
-			if swappedLabelKeys(t)[key] {
+			if swapped[key] {
 				continue
 			}
 
@@ -277,7 +296,7 @@ func TestNoTranslationIsUnused(t *testing.T) {
 			}
 
 			if field, isField := strings.CutPrefix(key, "field."); isField {
-				if _, rejected := rejectedFields(t)[field]; rejected {
+				if _, rejected := rejected[field]; rejected {
 					continue
 				}
 			}
@@ -286,7 +305,7 @@ func TestNoTranslationIsUnused(t *testing.T) {
 			// the server sent. TestEveryRestartRefusalIsExplained checks these
 			// against the restart package in both directions.
 			if code, isRefusal := strings.CutPrefix(key, "restart.unsupported."); isRefusal {
-				if _, known := restartRefusalCodes(t)[code]; known {
+				if _, known := refusals[code]; known {
 					continue
 				}
 			}
@@ -298,19 +317,19 @@ func TestNoTranslationIsUnused(t *testing.T) {
 			// TestEveryShippedValueAndStateTypeIsNamedInBothLanguages holds all of
 			// them to what ships and what the server knows.
 			if state, isState := strings.CutPrefix(key, "status."); isState {
-				if _, known := ticketStates(t)[state]; known {
+				if _, known := states[state]; known {
 					continue
 				}
 			}
 
 			if name, isPriority := strings.CutPrefix(key, "priority."); isPriority {
-				if _, known := shippedPriorities(t)[name]; known {
+				if _, known := priorities[name]; known {
 					continue
 				}
 			}
 
 			if name, isType := strings.CutPrefix(key, "tickettype."); isType {
-				if _, known := shippedTicketTypes(t)[name]; known {
+				if _, known := types[name]; known {
 					continue
 				}
 			}
@@ -318,13 +337,13 @@ func TestNoTranslationIsUnused(t *testing.T) {
 			// And the general catalog's, looked up as t(`catalogvalue.${name}`) and
 			// t(`catalogclass.${class}`) from what the server sent.
 			if name, isValue := strings.CutPrefix(key, "catalogvalue."); isValue {
-				if _, known := shippedCatalogValues(t)[name]; known {
+				if _, known := catalogValues[name]; known {
 					continue
 				}
 			}
 
 			if class, isClass := strings.CutPrefix(key, "catalogclass."); isClass {
-				if _, known := shippedCatalogClasses(t)[class]; known {
+				if _, known := catalogClasses[class]; known {
 					continue
 				}
 			}
@@ -332,7 +351,7 @@ func TestNoTranslationIsUnused(t *testing.T) {
 			// The rest of the families the script names from a table of its own,
 			// looked up as t(`statetype.${type}`) and the like from what the server
 			// lists - see tableWords.
-			if prefix, word, family := strings.Cut(key, "."); family && slices.Contains(tableWords()[prefix+"."], word) {
+			if prefix, word, family := strings.Cut(key, "."); family && slices.Contains(words[prefix+"."], word) {
 				continue
 			}
 
@@ -350,7 +369,7 @@ func TestNoTranslationIsUnused(t *testing.T) {
 			// TestARefusalWritesItsValuesTheWayTheScreenDoes checks that every kind
 			// the server names has one.
 			if entity, isEntity := strings.CutPrefix(key, "entity."); isEntity &&
-				slices.Contains(notFoundEntities(t), entity) {
+				slices.Contains(entities, entity) {
 				continue
 			}
 
@@ -362,11 +381,11 @@ func TestNoTranslationIsUnused(t *testing.T) {
 			if rest, isPerm := strings.CutPrefix(key, "perm."); isPerm {
 				right := strings.TrimPrefix(strings.TrimPrefix(rest, "desc."), "group.")
 
-				if _, known := permissionRights(t)[right]; known {
+				if _, known := rights[right]; known {
 					continue
 				}
 
-				if _, known := permissionAreas(t)[right]; known {
+				if _, known := areas[right]; known {
 					continue
 				}
 			}
@@ -388,7 +407,7 @@ func TestNoTranslationIsUnused(t *testing.T) {
 			// TestEveryImportRowProblemIsTranslated checks these against the Go source
 			// in both directions.
 			if code, isRow := strings.CutPrefix(key, "row."); isRow {
-				if _, known := importRowProblemCodes(t)[code]; known {
+				if _, known := rowProblems[code]; known {
 					continue
 				}
 			}
@@ -398,7 +417,7 @@ func TestNoTranslationIsUnused(t *testing.T) {
 			// against the card list in both directions.
 			if rest, isCard := strings.CutPrefix(key, "sheet."); isCard {
 				if table, _, cut := strings.Cut(rest, "."); cut {
-					if _, known := sheetCards(t)[table]; known {
+					if _, known := cards[table]; known {
 						continue
 					}
 				}
