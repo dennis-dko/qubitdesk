@@ -6711,14 +6711,15 @@ async function loadRoles() {
 /**
  * The rights to tick, and whether they can be ticked at all.
  *
- * fixed is for a system role. Its permissions cannot be changed - neither given nor
- * taken - because that role belongs to the built-in account, which holds everything on
- * the staff side already; a right added here could only be the customer portal, handed
- * to the one account nobody chose from the screen that administers roles.
+ * fixed is for a role this application ships with. Its permissions cannot be changed -
+ * neither given nor taken - because each of the three is the answer to a question
+ * asked elsewhere: the role a new account gets, the one the directory assigns, the
+ * words the interface translates. A role that should grant something else is a new
+ * role.
  *
- * Shown as unavailable rather than left clickable and refused on save. The name of a
- * system role has always been read-only in this form for the same reason: a control
- * that looks usable and answers "no" is worse than one that says so first.
+ * Shown as unavailable rather than left clickable and refused on save. The name and
+ * the description of a shipped role are read-only in this form for the same reason:
+ * a control that looks usable and answers "no" is worse than one that says so first.
  */
 function renderPermissionCheckboxes(selected = [], { fixed = false } = {}) {
   const list = $('#permission-list');
@@ -21764,9 +21765,10 @@ const SHEET_TEXTS = {
   roles: 'Exports every role with a column per permission, holding yes or no - which '
     + 'is the grid you want when the question is what several roles may do. An import '
     + 'matches rows by name, creates a role that is not there yet, and refuses a '
-    + 'heading naming a right this application does not enforce. A system role can be '
-    + 'described differently and nothing else. A row that would change nothing is shown '
-    + 'and not imported, and one naming a role an earlier row names is refused.',
+    + 'heading naming a right this application does not enforce. A role this application '
+    + 'ships with is not changed: a row giving it other rights or another description is '
+    + 'refused. A row that would change nothing is shown and not imported, and one naming '
+    + 'a role an earlier row names is refused.',
   users: 'Exports every account: name, email, role, and whether its password lives in '
     + 'the directory. An import changes the name and the role, matched on the email '
     + 'address, and does not create accounts - a new one needs a password, which does '

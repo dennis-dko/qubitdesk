@@ -163,8 +163,9 @@ account needs a password, and a password that arrives in a spreadsheet is a pass
 that gets mailed around. Roles are matched on the name and are both — everything a
 role is fits in a row, so a file can describe one that does not exist yet without
 carrying anything that has no business being in a spreadsheet. The roles the
-application ships with are the exception the role editor already makes: their
-rights cannot be changed from a cell any more than from the screen.
+application ships with are the exception the role editor already makes: neither
+their rights nor their description can be changed from a cell any more than from
+the screen.
 
 Why a row was refused is written in the reader's language, like the headings above it
 and the values in it. The reasons are a fixed set, so each one travels as a code with

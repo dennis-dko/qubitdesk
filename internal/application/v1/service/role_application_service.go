@@ -103,8 +103,8 @@ func (s *RoleApplicationService) UpdateRole(
 		return nil, err
 	}
 
-	// A system role may be described differently, and nothing else: not renamed, and
-	// not given or taken a single permission.
+	// A shipped role is not changed in any part: not renamed, not given or taken a
+	// single permission, and not described differently.
 	//
 	// Narrowing was always refused - the application looks the role up by name, and
 	// stripping it would leave the installation unadministrable. Widening was allowed
