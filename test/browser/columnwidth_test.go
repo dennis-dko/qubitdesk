@@ -106,3 +106,38 @@ func TestATableOnATelephoneGivesItsTextRoom(t *testing.T) {
 		t.Errorf("the knowledge base stands a category's description in %.0f pixels, where its words ask for %.0f", got.Width, got.Wanted)
 	}
 }
+
+// TestATitleThatOpensItsRecordHasTheRoomOfItsWords holds the same of a title
+// pressed to open what it names: a knowledge base article's is a button, and a
+// cell holding a control claimed nothing, so on a telephone the title stood a
+// word to a line.
+func TestATitleThatOpensItsRecordHasTheRoomOfItsWords(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	const title = "What to do when the printer on the second floor keeps asking for a toner it already has"
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		const printers = await api('/faq/categories', { method: 'POST', body: JSON.stringify({ name: 'Printers' }) });
+		await api('/faq/articles', { method: 'POST', body: JSON.stringify({
+			categoryId: printers.id, title: '`+title+`', body: 'Take the toner out and put it back.', visibility: 'internal' }) });
+		await refreshAll();
+		return true;
+	})()`, &made)
+
+	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.run("open the knowledge base", chromedp.Evaluate(`switchView('faq')`, nil))
+	p.waitForText("#table-faq tbody", "second floor")
+
+	var got columnWidth
+
+	p.awaitJSON(`(`+measureColumn+`)('#table-faq', '`+title+`')`, &got)
+
+	if got.Width < got.Wanted*0.9 {
+		t.Errorf("the knowledge base stands an article's title in %.0f pixels, where its words ask for %.0f", got.Width, got.Wanted)
+	}
+}

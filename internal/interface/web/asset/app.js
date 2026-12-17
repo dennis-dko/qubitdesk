@@ -2592,7 +2592,7 @@ function sizeColumnsToTheirValues(table, rows) {
 
   for (const row of whole) {
     [...row.cells].forEach((cell, i) => {
-      if (cell.matches('.actions, .pick') || cell.querySelector('input, select, textarea, button')) return;
+      if (cell.matches('.actions, .pick') || (cell.querySelector('input, select, textarea, button') && !opensItsRecord(cell))) return;
 
       const value = cell.textContent.trim();
       if (value.length > longest[i].length) longest[i] = value;
@@ -2614,6 +2614,16 @@ function sizeColumnsToTheirValues(table, rows) {
 
   watchTableWidth(table);
   requestAnimationFrame(() => fitOrClaim(table));
+}
+
+/**
+ * opensItsRecord says whether a cell is a title or a number pressed to open what
+ * it names. Its words are the cell's value and the button only the way in, so it
+ * is measured as text: left out with the cells of controls, a knowledge base
+ * article's title stood a word to a line on a telephone.
+ */
+function opensItsRecord(cell) {
+  return cell.childElementCount === 1 && cell.firstElementChild.matches('button.link:not([data-action])');
 }
 
 /**
