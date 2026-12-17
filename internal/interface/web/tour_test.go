@@ -73,6 +73,7 @@ var notInTheTour = map[string]string{
 	"glance-changes":                 "a tile of the welcome screen, whose tiles the first step describes",
 	"form-user":                      "opens in a window from \"+ New user\" on the card of users, which a step shows",
 	"form-role":                      "opens in a window from \"+ New role\" on the card of roles, which a step shows",
+	"form-faq-article":               "opens in a window from \"+ New article\" on the knowledge base's card, which a step shows",
 	"the card holding #tour-restart": "the walk through itself, started again from here",
 	"sync-card":                      "the directory's step describes the run below the directory",
 	"ticket-detail":                  "one ticket, shown only once it is opened from the list, whose step says how",

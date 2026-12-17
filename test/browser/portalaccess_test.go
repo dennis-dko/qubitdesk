@@ -20,8 +20,7 @@ func TestAContactIsGivenThePortalFromTheirRow(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the customers", p.click(`.tab[data-view="customers"]`),
-		chromedp.WaitVisible("#form-contact", chromedp.ByID))
+	p.run("open the customers", p.click(`.tab[data-view="customers"]`), p.startCreating("contact"))
 
 	p.run("make a contact who sees the organisation's tickets",
 		chromedp.SetValue(`#form-contact [name="name"]`, "Ann Anders", chromedp.ByQuery),

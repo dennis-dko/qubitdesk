@@ -19,15 +19,14 @@ func TestTheKnowledgeBaseIsWrittenAndFoundOnItsScreen(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the knowledge base", p.click(`.tab[data-view="faq"]`),
-		chromedp.WaitVisible("#form-faq-category", chromedp.ByID))
+	p.run("open the knowledge base", p.click(`.tab[data-view="faq"]`), p.startCreating("faq-category"))
 
 	p.run("make a category",
 		chromedp.SetValue(`#form-faq-category [name="name"]`, "Printers", chromedp.ByQuery),
 		p.click("#faq-category-submit"))
 	p.waitForText("#table-faq-category tbody", "Printers")
 
-	p.run("write an article",
+	p.run("write an article", p.startCreating("faq-article"),
 		chromedp.SetValue(`#form-faq-article [name="title"]`, "Toner smudges", chromedp.ByQuery),
 		p.chooseOptionByText(`#form-faq-article [name="categoryId"]`, "Printers"),
 		p.chooseOption(`#form-faq-article [name="visibility"]`, "external"),

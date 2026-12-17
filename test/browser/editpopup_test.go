@@ -336,3 +336,73 @@ func TestAWindowShowsItsWayToSaveAndToGiveUpDirectly(t *testing.T) {
 	p.waitShown("#form-role")
 	inSight("#form-role", `#form-role button[type="submit"]`, "#role-reset", "Save")
 }
+
+// Every list the ticket system keeps opens its form in a window as well, from
+// the button on its card, and the correction of a row in the same window.
+//
+// The forms the ticket system added stood under their tables, in the card
+// listing what they make, after the time recording's had moved into windows:
+// a new record was typed under its list rather than over it, and a correction
+// opened from the first row of a long list waited at the foot of the card.
+func TestEveryListOpensItsFormInAWindow(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	for _, list := range []struct{ view, kind string }{
+		{"customers", "organisation"}, {"customers", "contact"},
+		{"faq", "faq-category"}, {"faq", "faq-article"},
+		{"ticketsetup", "queue"}, {"ticketsetup", "state"}, {"ticketsetup", "priority"},
+		{"ticketsetup", "type"}, {"ticketsetup", "calendar"}, {"ticketsetup", "sla"},
+		{"communication", "notification"}, {"communication", "template"},
+		{"assets", "catalog"},
+		{"automation", "macro"}, {"automation", "plan"}, {"automation", "job"},
+	} {
+		p.showView(list.view)
+
+		if p.visible("#form-" + list.kind) {
+			t.Errorf("the form that makes a %s stands on its screen before anything was pressed", list.kind)
+		}
+
+		if p.count("#"+list.kind+"-new") == 0 {
+			t.Errorf("no button on its card opens the form that makes a %s", list.kind)
+
+			continue
+		}
+
+		p.run("start a new "+list.kind, p.startCreating(list.kind))
+
+		if where := p.whereFormStands("#form-" + list.kind); !where.InPopup || !where.Modal {
+			t.Errorf("the form that makes a %s stands %+v, want it in a window over the screen", list.kind, where)
+		}
+
+		p.run("give it up", chromedp.KeyEvent("\u001b"))
+		p.waitGone("#form-" + list.kind)
+	}
+
+	// The rows the application ships with, each corrected where it is listed.
+	for _, row := range []struct {
+		view, kind string
+		onATab     bool
+	}{
+		{"ticketsetup", "queue", false}, {"ticketsetup", "state", false}, {"ticketsetup", "priority", false},
+		{"ticketsetup", "type", false}, {"assets", "catalog", false}, {"admin", "sysconfig", true},
+	} {
+		p.showView(row.view)
+
+		if row.onATab {
+			p.showTabOf("#table-" + row.kind)
+		}
+
+		p.run("correct a "+row.kind, p.click("#table-"+row.kind+` tbody button[data-action="edit"]`))
+		p.waitShown("#form-" + row.kind)
+
+		if where := p.whereFormStands("#form-" + row.kind); !where.InPopup || !where.Modal {
+			t.Errorf("the correction of a %s stands %+v, want it in a window over the screen", row.kind, where)
+		}
+
+		p.run("give it up", chromedp.KeyEvent("\u001b"))
+		p.waitGone("#form-" + row.kind)
+	}
+}

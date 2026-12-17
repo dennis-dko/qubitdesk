@@ -42,7 +42,8 @@ func TestTheTicketSetupScreenMakesCorrectsAndDeletesAState(t *testing.T) {
 		t.Errorf("the shipped closed state offers %q, which the server refuses; the rows are %s", closedActions, rows)
 	}
 
-	p.run("name a state", chromedp.SetValue(`#form-state [name="name"]`, "waiting for the customer", chromedp.ByQuery),
+	p.run("name a state", p.startCreating("state"),
+		chromedp.SetValue(`#form-state [name="name"]`, "waiting for the customer", chromedp.ByQuery),
 		p.chooseOption(`#form-state [name="type"]`, "pending-reminder"),
 		p.click("#state-submit"))
 	p.waitForText("#table-state tbody", "waiting for the customer")
@@ -151,6 +152,7 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
 		chromedp.WaitVisible("#table-queue", chromedp.ByID))
 	p.waitForText("#table-queue tbody", "Service Desk")
+	p.run("start a queue", p.startCreating("queue"))
 
 	var agentRole string
 
@@ -339,6 +341,7 @@ func TestAWaitingStateIsMadeWithWhereItMovesOn(t *testing.T) {
 	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
 		chromedp.WaitVisible("#table-state", chromedp.ByID))
 	p.waitForText("#table-state tbody", "pending reminder")
+	p.run("start a state", p.startCreating("state"))
 
 	if p.visible("#state-next") {
 		t.Error("the choice of where a state moves a ticket on to shows for a new state")

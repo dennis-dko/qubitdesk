@@ -26,8 +26,7 @@ func TestAMacroIsPutTogetherStepByStep(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`),
-		chromedp.WaitVisible("#form-macro", chromedp.ByID))
+	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
 
 	p.run("name it", chromedp.SetValue(`#form-macro [name="name"]`, "Escalate", chromedp.ByQuery))
 	p.run("raise the priority",
@@ -112,8 +111,7 @@ func TestAStepSettingAWaitingStateAsksHowLongItWaits(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`),
-		chromedp.WaitVisible("#form-macro", chromedp.ByID))
+	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
 
 	const state = `#macro-steps > li [data-parameter="stateId"]`
 
@@ -198,7 +196,7 @@ func TestAMacroNamingARetiredStateIsRefusedInTheReadersWords(t *testing.T) {
 	p.chooseLanguage("de")
 
 	p.run("open the automation", p.click(`.tab[data-view="automation"]`),
-		chromedp.WaitVisible("#form-macro", chromedp.ByID))
+		chromedp.WaitVisible("#table-macro", chromedp.ByID))
 	p.waitForText("#table-macro tbody", "Park for parts")
 	p.run("open the macro", chromedp.Evaluate(`[...document.querySelectorAll('#table-macro tbody tr')]
 		.find((row) => row.textContent.includes('Park for parts')).querySelector('button.link:not(.danger)').click()`, nil))

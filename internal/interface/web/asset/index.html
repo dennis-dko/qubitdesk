@@ -1251,7 +1251,12 @@
          makes an entry or corrects one, told apart by the hidden id. -->
     <section id="view-customers" class="view" hidden>
       <div class="card" id="organisation-card">
-        <h2 data-i18n="customer.organisations">Organisations</h2>
+        <div class="card-head">
+          <h2 data-i18n="customer.organisations">Organisations</h2>
+          <div class="row">
+            <button type="button" id="organisation-new" data-perm="customers:write" data-i18n="customer.organisationNew">+ New organisation</button>
+          </div>
+        </div>
         <form method="post" id="form-organisation-filter" class="form">
           <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
         </form>
@@ -1270,7 +1275,7 @@
           </table>
         </div>
         <p class="muted" id="organisation-overflow"></p>
-        <form method="post" id="form-organisation" class="form" data-perm="customers:write">
+        <form method="post" id="form-organisation" class="form popup-form" data-perm="customers:write">
           <h3 id="organisation-form-title" data-i18n="customer.organisationCreate">Add an organisation</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -1291,7 +1296,12 @@
       </div>
 
       <div class="card" id="contact-card">
-        <h2 data-i18n="customer.contacts">Contacts</h2>
+        <div class="card-head">
+          <h2 data-i18n="customer.contacts">Contacts</h2>
+          <div class="row">
+            <button type="button" id="contact-new" data-perm="customers:write" data-i18n="customer.contactNew">+ New contact</button>
+          </div>
+        </div>
         <form method="post" id="form-contact-filter" class="form">
           <div class="grid">
             <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.contactSearchHint" placeholder="name or address"></label>
@@ -1316,7 +1326,7 @@
           </table>
         </div>
         <p class="muted" id="contact-overflow"></p>
-        <form method="post" id="form-contact" class="form" data-perm="customers:write">
+        <form method="post" id="form-contact" class="form popup-form" data-perm="customers:write">
           <h3 id="contact-form-title" data-i18n="customer.contactCreate">Add a contact</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -1343,7 +1353,12 @@
          reads it, written - categories included - by whoever writes it. -->
     <section id="view-faq" class="view" hidden>
       <div class="card" id="faq-card">
-        <h2 data-i18n="faq.title">Knowledge base</h2>
+        <div class="card-head">
+          <h2 data-i18n="faq.title">Knowledge base</h2>
+          <div class="row">
+            <button type="button" id="faq-article-new" data-perm="faq:write" data-i18n="faq.new">+ New article</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="faq.hint">What is known, filed in categories, each article saying who may read it. Search by the words in its title, its keywords or its text.</p>
         <form method="post" id="form-faq-search" class="form">
           <div class="grid">
@@ -1382,7 +1397,7 @@
         </div>
       </div>
 
-      <form method="post" id="form-faq-article" class="card form" data-perm="faq:write">
+      <form method="post" id="form-faq-article" class="card form popup-form" data-perm="faq:write">
         <h2 id="faq-article-form-title" data-i18n="faq.create">Write an article</h2>
         <input type="hidden" name="id">
         <div class="grid">
@@ -1403,7 +1418,12 @@
       </form>
 
       <div class="card" id="faq-category-card" data-perm="faq:write">
-        <h2 data-i18n="faq.categories">Categories</h2>
+        <div class="card-head">
+          <h2 data-i18n="faq.categories">Categories</h2>
+          <div class="row">
+            <button type="button" id="faq-category-new" data-i18n="faq.categoryNew">+ New category</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="faq.categoriesHint">The headings the articles are filed under, each under one or none. A category holding articles is made invalid rather than deleted.</p>
         <div class="table-wrap">
           <table id="table-faq-category">
@@ -1418,7 +1438,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-faq-category" class="form">
+        <form method="post" id="form-faq-category" class="form popup-form">
           <h3 id="faq-category-form-title" data-i18n="faq.categoryCreate">Add a category</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -1596,7 +1616,12 @@
          value or corrects one, told apart by the hidden id. -->
     <section id="view-ticketsetup" class="view" hidden>
       <div class="card" id="queue-card">
-        <h2 data-i18n="catalog.queues">Queues</h2>
+        <div class="card-head">
+          <h2 data-i18n="catalog.queues">Queues</h2>
+          <div class="row">
+            <button type="button" id="queue-new" data-i18n="catalog.queueNew">+ New queue</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="catalog.queuesIntro">Where tickets are sorted to, and which role reaches each queue - to read its tickets, or to work in it. A role with no access does not see the queue at all; whoever may set up queues reaches every one. A queue sits under another to be found, and its access is its own.</p>
         <div class="table-wrap">
           <table id="table-queue">
@@ -1613,7 +1638,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-queue" class="form" data-perm="queues:write">
+        <form method="post" id="form-queue" class="form popup-form" data-perm="queues:write">
           <h3 id="queue-form-title" data-i18n="catalog.queueCreate">Add a queue</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -1642,7 +1667,12 @@
         </form>
       </div>
       <div class="card" id="state-card">
-        <h2 data-i18n="catalog.states">Ticket states</h2>
+        <div class="card-head">
+          <h2 data-i18n="catalog.states">Ticket states</h2>
+          <div class="row">
+            <button type="button" id="state-new" data-i18n="catalog.stateNew">+ New state</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="catalog.statesIntro">The states a ticket can be in. Each has a type, and the type is what the application does with a ticket in it. The states it moves tickets into by itself ship with it and stay as they are; a state tickets are in is made invalid rather than deleted.</p>
         <div class="table-wrap">
           <table id="table-state">
@@ -1658,7 +1688,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-state" class="form" data-perm="queues:write">
+        <form method="post" id="form-state" class="form popup-form" data-perm="queues:write">
           <h3 id="state-form-title" data-i18n="catalog.stateCreate">Add a state</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -1687,7 +1717,12 @@
         </form>
       </div>
       <div class="card" id="priority-card">
-        <h2 data-i18n="catalog.priorities">Priorities</h2>
+        <div class="card-head">
+          <h2 data-i18n="catalog.priorities">Priorities</h2>
+          <div class="row">
+            <button type="button" id="priority-new" data-i18n="catalog.priorityNew">+ New priority</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="catalog.prioritiesIntro">How urgent a ticket is, ordered by level - 1 is the most urgent. Normal is what a ticket starts with, so it ships with the application and stays as it is.</p>
         <div class="table-wrap">
           <table id="table-priority">
@@ -1703,7 +1738,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-priority" class="form" data-perm="queues:write">
+        <form method="post" id="form-priority" class="form popup-form" data-perm="queues:write">
           <h3 id="priority-form-title" data-i18n="catalog.priorityCreate">Add a priority</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -1721,7 +1756,12 @@
         </form>
       </div>
       <div class="card" id="type-card">
-        <h2 data-i18n="catalog.types">Ticket types</h2>
+        <div class="card-head">
+          <h2 data-i18n="catalog.types">Ticket types</h2>
+          <div class="row">
+            <button type="button" id="type-new" data-i18n="catalog.typeNew">+ New type</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="catalog.typesIntro">The kinds of ticket this installation tells apart - words to sort, filter and count by; nothing behaves differently by type. Unclassified is what a ticket is until somebody says, so it ships with the application and stays as it is.</p>
         <div class="table-wrap">
           <table id="table-type">
@@ -1736,7 +1776,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-type" class="form" data-perm="queues:write">
+        <form method="post" id="form-type" class="form popup-form" data-perm="queues:write">
           <h3 id="type-form-title" data-i18n="catalog.typeCreate">Add a type</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -1757,7 +1797,12 @@
            in. The weekdays' boxes and the free days' rows are drawn by the
            script, which names the weekdays in the reader's language. -->
       <div class="card" id="calendar-card" data-perm="queues:write">
-        <h2 data-i18n="calendar.title">Calendars</h2>
+        <div class="card-head">
+          <h2 data-i18n="calendar.title">Calendars</h2>
+          <div class="row">
+            <button type="button" id="calendar-new" data-i18n="calendar.new">+ New calendar</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="calendar.hint">When the service is given, which a service level's minutes are counted in: the hours of each weekday, less the public holidays of a place and free days of its own.</p>
         <div class="table-wrap">
           <table id="table-calendar">
@@ -1773,7 +1818,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-calendar" class="form">
+        <form method="post" id="form-calendar" class="form popup-form">
           <h3 id="calendar-form-title" data-i18n="calendar.create">Add a calendar</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -1802,7 +1847,12 @@
            between answers and until it is solved, counted in a calendar or
            around the clock. -->
       <div class="card" id="sla-card" data-perm="queues:write">
-        <h2 data-i18n="sla.title">Service levels</h2>
+        <div class="card-head">
+          <h2 data-i18n="sla.title">Service levels</h2>
+          <div class="row">
+            <button type="button" id="sla-new" data-i18n="sla.new">+ New service level</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="sla.hint">What a ticket is owed, in minutes of service time counted in a calendar, or around the clock where none is named. Zero minutes make no promise.</p>
         <div class="table-wrap">
           <table id="table-sla">
@@ -1819,7 +1869,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-sla" class="form">
+        <form method="post" id="form-sla" class="form popup-form">
           <h3 id="sla-form-title" data-i18n="sla.create">Add a service level</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -1848,7 +1898,12 @@
       <!-- What the agents around a ticket are told when something happens to it,
            as KIX18's ticket notifications tell them. -->
       <div class="card" id="notification-card" data-perm="communication:write">
-        <h2 data-i18n="notification.title">Notifications</h2>
+        <div class="card-head">
+          <h2 data-i18n="notification.title">Notifications</h2>
+          <div class="row">
+            <button type="button" id="notification-new" data-i18n="notification.new">+ New notification</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="notification.hint">What the agents around a ticket are told when something happens to it, each in their language. Nobody is told about their own change.</p>
         <div class="table-wrap">
           <table id="table-notification">
@@ -1864,7 +1919,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-notification" class="form">
+        <form method="post" id="form-notification" class="form popup-form">
           <h3 id="notification-form-title" data-i18n="notification.create">Add a notification</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -1917,7 +1972,12 @@
 
       <!-- Answers written once and sent often, as KIX18's text modules. -->
       <div class="card" id="template-card" data-perm="communication:write">
-        <h2 data-i18n="template.title">Answer templates</h2>
+        <div class="card-head">
+          <h2 data-i18n="template.title">Answer templates</h2>
+          <div class="row">
+            <button type="button" id="template-new" data-i18n="template.new">+ New answer template</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="template.hint">Answers written once and sent often. Whoever writes in a ticket starts from one offered in its queue, with the ticket's placeholders filled in their words, and changes it before it is sent.</p>
         <div class="table-wrap">
           <table id="table-template">
@@ -1932,7 +1992,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-template" class="form">
+        <form method="post" id="form-template" class="form popup-form">
           <h3 id="template-form-title" data-i18n="template.create">Add an answer template</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -2038,7 +2098,12 @@
         </section>
       </div>
       <div class="card" id="catalog-card" data-perm="catalog:write">
-        <h2 data-i18n="gencatalog.title">General catalog</h2>
+        <div class="card-head">
+          <h2 data-i18n="gencatalog.title">General catalog</h2>
+          <div class="row">
+            <button type="button" id="catalog-new" data-i18n="gencatalog.new">+ New value</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="gencatalog.hint">The lists configuration items pick from, each value under a class naming its list. A value nobody should pick any more is retired; nothing is deleted.</p>
         <form method="post" id="form-catalog-class" class="form">
           <div class="grid">
@@ -2059,7 +2124,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-catalog" class="form">
+        <form method="post" id="form-catalog" class="form popup-form">
           <h3 id="catalog-form-title" data-i18n="gencatalog.create">Add a value</h3>
           <input type="hidden" name="id">
           <datalist id="catalog-classes"></datalist>
@@ -2258,7 +2323,12 @@
          run, and the jobs that run them on the tickets they find. -->
     <section id="view-automation" class="view" hidden>
       <div class="card" id="macro-card">
-        <h2 data-i18n="macro.title">Macros</h2>
+        <div class="card-head">
+          <h2 data-i18n="macro.title">Macros</h2>
+          <div class="row">
+            <button type="button" id="macro-new" data-i18n="macro.new">+ New macro</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="macro.hint">Steps taken on a ticket, in order. A job runs them on every ticket it finds, as the application, so each step meets the rules a person's change meets.</p>
         <div class="table-wrap">
           <table id="table-macro">
@@ -2273,7 +2343,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-macro" class="form">
+        <form method="post" id="form-macro" class="form popup-form">
           <h3 id="macro-form-title" data-i18n="macro.create">Add a macro</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -2297,7 +2367,12 @@
       </div>
 
       <div class="card" id="plan-card">
-        <h2 data-i18n="plan.title">Execution plans</h2>
+        <div class="card-head">
+          <h2 data-i18n="plan.title">Execution plans</h2>
+          <div class="row">
+            <button type="button" id="plan-new" data-i18n="plan.new">+ New execution plan</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="plan.hint">When the jobs that name a plan run: at times of day on the weekdays it names, in the installation's timezone, or when something happens to a ticket.</p>
         <div class="table-wrap">
           <table id="table-plan">
@@ -2312,7 +2387,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-plan" class="form">
+        <form method="post" id="form-plan" class="form popup-form">
           <h3 id="plan-form-title" data-i18n="plan.create">Add an execution plan</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -2343,7 +2418,12 @@
       </div>
 
       <div class="card" id="job-card">
-        <h2 data-i18n="job.title">Jobs</h2>
+        <div class="card-head">
+          <h2 data-i18n="job.title">Jobs</h2>
+          <div class="row">
+            <button type="button" id="job-new" data-i18n="job.new">+ New job</button>
+          </div>
+        </div>
         <p class="muted" data-i18n="job.hint">A job takes the tickets its criteria name and runs its macros on each, in order - when one of its execution plans says so, or when somebody runs it here.</p>
         <div class="table-wrap">
           <table id="table-job">
@@ -2360,7 +2440,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-job" class="form">
+        <form method="post" id="form-job" class="form popup-form">
           <h3 id="job-form-title" data-i18n="job.create">Add a job</h3>
           <input type="hidden" name="id">
           <div class="grid">
@@ -3252,7 +3332,7 @@
             <tbody></tbody>
           </table>
         </div>
-        <form method="post" id="form-sysconfig" class="form" hidden>
+        <form method="post" id="form-sysconfig" class="form popup-form">
           <h3 id="sysconfig-form-title" data-i18n="sysconfig.formTitle">Change an option</h3>
           <input type="hidden" name="id">
           <p class="muted" id="sysconfig-description"></p>

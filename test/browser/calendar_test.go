@@ -37,7 +37,7 @@ func TestACalendarIsMadeAndCorrectedOnTheSetupScreen(t *testing.T) {
 	p.readyAdmin()
 
 	// The weekdays' boxes are drawn once the calendars have been read.
-	p.run("open the setup", p.click(`.tab[data-view="ticketsetup"]`),
+	p.run("open the setup", p.click(`.tab[data-view="ticketsetup"]`), p.startCreating("calendar"),
 		chromedp.WaitVisible(`#form-calendar [name="hours1"]`, chromedp.ByQuery))
 
 	p.run("describe the calendar",

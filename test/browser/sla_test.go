@@ -19,8 +19,7 @@ func TestAServiceLevelIsMadeNamedByAQueueAndShownOnATicket(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the setup", p.click(`.tab[data-view="ticketsetup"]`),
-		chromedp.WaitVisible("#form-sla", chromedp.ByID))
+	p.run("open the setup", p.click(`.tab[data-view="ticketsetup"]`), p.startCreating("sla"))
 
 	p.run("make Gold",
 		chromedp.SetValue(`#form-sla [name="name"]`, "Gold", chromedp.ByQuery),

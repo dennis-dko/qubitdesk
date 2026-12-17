@@ -6579,6 +6579,18 @@ function startCreating(form, reset, cancel) {
   form.querySelector('input:not([type="hidden"]), select, textarea')?.focus();
 }
 
+/**
+ * correctInAWindow opens a form holding a record to correct over the screen,
+ * its way out saying "cancel editing" where startCreating's says Cancel. It
+ * is the same button, so a correction opened after a new record was given up
+ * would otherwise offer to cancel what is not being made.
+ */
+function correctInAWindow(form, reset, cancel) {
+  swapTheLabel(cancel, 'action.cancelEdit', 'cancel editing');
+  cancel.hidden = false;
+  openFormPopup(form, reset);
+}
+
 /** Opens an existing account in the form above the table. */
 function editUser(user) {
   const form = $('#form-user');
@@ -7098,7 +7110,7 @@ function editCalendar(calendar) {
   });
 
   swapTheLabel($('#calendar-submit'), 'action.save', 'Save');
-  $('#calendar-cancel').hidden = false;
+  correctInAWindow(form, resetCalendarForm, $('#calendar-cancel'));
   form.elements.name.focus();
 }
 
@@ -7115,6 +7127,7 @@ function resetCalendarForm() {
   swapTheLabel($('#calendar-form-title'), 'calendar.create', 'Add a calendar');
   swapTheLabel($('#calendar-submit'), 'action.create', 'Create');
   $('#calendar-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /** Wires the calendar form. */
@@ -7208,7 +7221,7 @@ function editSla(level) {
   });
 
   swapTheLabel($('#sla-submit'), 'action.save', 'Save');
-  $('#sla-cancel').hidden = false;
+  correctInAWindow(form, resetSlaForm, $('#sla-cancel'));
   form.elements.name.focus();
 }
 
@@ -7225,6 +7238,7 @@ function resetSlaForm() {
   swapTheLabel($('#sla-form-title'), 'sla.create', 'Add a service level');
   swapTheLabel($('#sla-submit'), 'action.create', 'Create');
   $('#sla-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /** Sends the service level form, making a level or correcting one. */
@@ -7740,7 +7754,7 @@ function editMacro(macro) {
   });
 
   swapTheLabel($('#macro-submit'), 'action.save', 'Save');
-  $('#macro-cancel').hidden = false;
+  correctInAWindow(form, resetMacroForm, $('#macro-cancel'));
   form.elements.name.focus();
 }
 
@@ -7757,6 +7771,7 @@ function resetMacroForm() {
   swapTheLabel($('#macro-form-title'), 'macro.create', 'Add a macro');
   swapTheLabel($('#macro-submit'), 'action.create', 'Create');
   $('#macro-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -7896,7 +7911,7 @@ function editPlan(plan) {
   });
 
   swapTheLabel($('#plan-submit'), 'action.save', 'Save');
-  $('#plan-cancel').hidden = false;
+  correctInAWindow(form, resetPlanForm, $('#plan-cancel'));
   form.elements.name.focus();
 }
 
@@ -7913,6 +7928,7 @@ function resetPlanForm() {
   swapTheLabel($('#plan-form-title'), 'plan.create', 'Add an execution plan');
   swapTheLabel($('#plan-submit'), 'action.create', 'Create');
   $('#plan-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -8101,7 +8117,7 @@ function editJob(job) {
   });
 
   swapTheLabel($('#job-submit'), 'action.save', 'Save');
-  $('#job-cancel').hidden = false;
+  correctInAWindow(form, resetJobForm, $('#job-cancel'));
   form.elements.name.focus();
 }
 
@@ -8118,6 +8134,7 @@ function resetJobForm() {
   swapTheLabel($('#job-form-title'), 'job.create', 'Add a job');
   swapTheLabel($('#job-submit'), 'action.create', 'Create');
   $('#job-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -8412,7 +8429,7 @@ function editNotification(definition) {
   });
 
   swapTheLabel($('#notification-submit'), 'action.save', 'Save');
-  $('#notification-cancel').hidden = false;
+  correctInAWindow(form, resetNotificationForm, $('#notification-cancel'));
   form.elements.name.focus();
 }
 
@@ -8429,6 +8446,7 @@ function resetNotificationForm() {
   swapTheLabel($('#notification-form-title'), 'notification.create', 'Add a notification');
   swapTheLabel($('#notification-submit'), 'action.create', 'Create');
   $('#notification-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /** Wires the notification form. */
@@ -8531,7 +8549,7 @@ function editTemplate(template) {
   });
 
   swapTheLabel($('#template-submit'), 'action.save', 'Save');
-  $('#template-cancel').hidden = false;
+  correctInAWindow(form, resetTemplateForm, $('#template-cancel'));
   form.elements.name.focus();
 }
 
@@ -8548,6 +8566,7 @@ function resetTemplateForm() {
   swapTheLabel($('#template-form-title'), 'template.create', 'Add an answer template');
   swapTheLabel($('#template-submit'), 'action.create', 'Create');
   $('#template-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -8786,8 +8805,7 @@ function editFAQArticle(article) {
   });
 
   swapTheLabel($('#faq-article-submit'), 'action.save', 'Save');
-  $('#faq-article-cancel').hidden = false;
-  form.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  correctInAWindow(form, resetFAQArticleForm, $('#faq-article-cancel'));
   form.elements.title.focus();
 }
 
@@ -8804,6 +8822,7 @@ function resetFAQArticleForm() {
   swapTheLabel($('#faq-article-form-title'), 'faq.create', 'Write an article');
   swapTheLabel($('#faq-article-submit'), 'action.create', 'Create');
   $('#faq-article-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /** Draws the categories' card, and its form where nobody is filling it in. */
@@ -8877,7 +8896,7 @@ function editFAQCategory(category) {
   });
 
   swapTheLabel($('#faq-category-submit'), 'action.save', 'Save');
-  $('#faq-category-cancel').hidden = false;
+  correctInAWindow(form, resetFAQCategoryForm, $('#faq-category-cancel'));
   form.elements.name.focus();
 }
 
@@ -8894,6 +8913,7 @@ function resetFAQCategoryForm() {
   swapTheLabel($('#faq-category-form-title'), 'faq.categoryCreate', 'Add a category');
   swapTheLabel($('#faq-category-submit'), 'action.create', 'Create');
   $('#faq-category-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /** Wires the knowledge base's screen. */
@@ -8996,7 +9016,6 @@ function editSysConfig(option) {
   const text = option.type === 'string';
   const calendar = option.type === 'calendar';
 
-  form.hidden = false;
   form.elements.id.value = option.name;
   $('.sysconfig-text', form).hidden = !text;
   $('.sysconfig-switch', form).hidden = option.type !== 'bool';
@@ -9015,7 +9034,7 @@ function editSysConfig(option) {
     form.elements.calendar.value = option.value ? String(option.value) : '';
   }
   $('#sysconfig-default').hidden = !option.modified;
-  $('#sysconfig-cancel').hidden = false;
+  correctInAWindow(form, resetSysConfigForm, $('#sysconfig-cancel'));
 
   // Drawn rather than declared with a key, because it carries the option; see
   // editRole for why the key has to come off.
@@ -9038,13 +9057,13 @@ function resetSysConfigForm() {
 
   form.reset();
   form.elements.id.value = '';
-  form.hidden = true;
 
   stopRedrawing('sysconfigForm');
   swapTheLabel($('#sysconfig-form-title'), 'sysconfig.formTitle', 'Change an option');
   $('#sysconfig-description').textContent = '';
   $('#sysconfig-default').hidden = true;
   $('#sysconfig-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -9844,7 +9863,7 @@ function editGeneralCatalogItem(item) {
   });
 
   swapTheLabel($('#catalog-submit'), 'action.save', 'Save');
-  $('#catalog-cancel').hidden = false;
+  correctInAWindow(form, resetGeneralCatalogForm, $('#catalog-cancel'));
   form.elements.name.focus();
 }
 
@@ -9862,6 +9881,7 @@ function resetGeneralCatalogForm() {
   swapTheLabel($('#catalog-form-title'), 'gencatalog.create', 'Add a value');
   swapTheLabel($('#catalog-submit'), 'action.create', 'Create');
   $('#catalog-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /** Sends the form: a new value, or the correction of the one it holds. */
@@ -11626,7 +11646,7 @@ function editCustomer(kind, entry) {
   redrawable(`${kind}FormTitle`, () => { heading.textContent = card.editing(entry); });
 
   swapTheLabel($(`#${kind}-submit`), 'action.save', 'Save');
-  $(`#${kind}-cancel`).hidden = false;
+  correctInAWindow(form, () => resetCustomerForm(kind), $(`#${kind}-cancel`));
   form.elements.name.focus();
 }
 
@@ -11644,6 +11664,7 @@ function resetCustomerForm(kind) {
   swapTheLabel($(`#${kind}-form-title`), ...card.create);
   swapTheLabel($(`#${kind}-submit`), 'action.create', 'Create');
   $(`#${kind}-cancel`).hidden = true;
+  closeFormPopup(form);
 }
 
 /**
@@ -13536,7 +13557,7 @@ function editCatalogEntry(kind, entry) {
   });
 
   swapTheLabel($(`#${kind}-submit`), 'action.save', 'Save');
-  $(`#${kind}-cancel`).hidden = false;
+  correctInAWindow(form, () => resetCatalogForm(kind), $(`#${kind}-cancel`));
 
   form.elements.name.focus();
 }
@@ -13554,6 +13575,7 @@ function resetCatalogForm(kind) {
   swapTheLabel($(`#${kind}-form-title`), ...catalog.create);
   swapTheLabel($(`#${kind}-submit`), 'action.create', 'Create');
   $(`#${kind}-cancel`).hidden = true;
+  closeFormPopup(form);
 }
 
 /** Sends a card's form: a new value, or the correction of the one it holds. */
@@ -13852,7 +13874,7 @@ function editQueue(queue) {
   });
 
   swapTheLabel($('#queue-submit'), 'action.save', 'Save');
-  $('#queue-cancel').hidden = false;
+  correctInAWindow(form, resetQueueForm, $('#queue-cancel'));
 
   form.elements.name.focus();
 }
@@ -13873,6 +13895,7 @@ function resetQueueForm() {
   swapTheLabel($('#queue-form-title'), 'catalog.queueCreate', 'Add a queue');
   swapTheLabel($('#queue-submit'), 'action.create', 'Create');
   $('#queue-cancel').hidden = true;
+  closeFormPopup(form);
 }
 
 /** Sends the queue form: a new queue, or the correction of the one it holds. */
@@ -17696,13 +17719,14 @@ const TOUR_STEPS = [
       + 'may read it: the staff alone, customers signed in as well, or anybody.'),
   },
   {
-    target: '#form-faq-article',
+    target: '#faq-article-new',
     view: 'faq',
     permission: 'faq:write',
     title: () => t('tour.faqArticle.title', 'Writing it down'),
     text: () => t('tour.faqArticle.text',
-      'An article is for the staff alone unless you say otherwise. One that has stopped being true is made '
-      + 'invalid: then only those who write the knowledge base see it.'),
+      'Write an article in the window "+ New article" opens. It is for the staff alone unless you say '
+      + 'otherwise; one that has stopped being true is made invalid, and then only those who write the '
+      + 'knowledge base see it.'),
   },
   {
     target: '#faq-category-card',
@@ -24784,6 +24808,20 @@ function wireForms() {
   // The same thing, offered where a shipped role is being read: the window
   // stays, and holds a new role instead.
   $('#role-start-new')?.addEventListener('click', () => startCreating($('#form-role'), resetRoleForm, $('#role-reset')));
+
+  // And every list the ticket system keeps, from the button on its card.
+  for (const [kind, reset] of [
+    ['organisation', () => resetCustomerForm('organisation')], ['contact', () => resetCustomerForm('contact')],
+    ['faq-article', resetFAQArticleForm], ['faq-category', resetFAQCategoryForm],
+    ['queue', resetQueueForm], ['state', () => resetCatalogForm('state')],
+    ['priority', () => resetCatalogForm('priority')], ['type', () => resetCatalogForm('type')],
+    ['calendar', resetCalendarForm], ['sla', resetSlaForm],
+    ['notification', resetNotificationForm], ['template', resetTemplateForm],
+    ['catalog', resetGeneralCatalogForm],
+    ['macro', resetMacroForm], ['plan', resetPlanForm], ['job', resetJobForm],
+  ]) {
+    $(`#${kind}-new`)?.addEventListener('click', () => startCreating($(`#form-${kind}`), reset, $(`#${kind}-cancel`)));
+  }
 
   $('#form-queue').addEventListener('submit', (e) => {
     e.preventDefault();

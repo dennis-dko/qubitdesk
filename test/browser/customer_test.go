@@ -22,8 +22,7 @@ func TestACustomerIsMadeGivenATicketAndDeletedWithItsTicketKept(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the customers", p.click(`.tab[data-view="customers"]`),
-		chromedp.WaitVisible("#form-organisation", chromedp.ByID))
+	p.run("open the customers", p.click(`.tab[data-view="customers"]`), p.startCreating("organisation"))
 
 	p.run("make an organisation",
 		chromedp.SetValue(`#form-organisation [name="name"]`, "Acme Industries", chromedp.ByQuery),
@@ -35,7 +34,7 @@ func TestACustomerIsMadeGivenATicketAndDeletedWithItsTicketKept(t *testing.T) {
 		t.Error("the organisation's website is not shown as a link to it")
 	}
 
-	p.run("make a contact at it",
+	p.run("make a contact at it", p.startCreating("contact"),
 		chromedp.SetValue(`#form-contact [name="name"]`, "Ann Anders", chromedp.ByQuery),
 		chromedp.SetValue(`#form-contact [name="email"]`, "ann@acme.example", chromedp.ByQuery),
 		p.chooseOptionByText(`#form-contact [name="organisationId"]`, "Acme Industries"),
