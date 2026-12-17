@@ -623,6 +623,7 @@
   "err.accountDeactivated": "Dieses Konto ist deaktiviert. Wende dich an die Verwaltung, wenn du es wieder brauchst.",
   "err.accountLocked": "Dieses Konto ist bis einschließlich {0} gesperrt.",
   "err.accountOfAnotherEntry": "Das Konto unter „{0}“ gehört zu einem anderen Verzeichniseintrag, in der Regel zu jemandem, der die Adresse vorher hatte. Wem es gehört, muss die Administration klären.",
+  "err.accountOutOfUse": "{0} ist außer Dienst und kann nicht gewählt werden.",
   "err.adminHasNoOpenID": "Der eingebaute Administrator meldet sich mit Passwort an, damit eine Installation nie von einem Anbieter abhängt.",
   "err.adminHasNoPasskey": "Der eingebaute Administrator meldet sich mit Passwort an, damit sich eine Installation nie durch ein verlorenes Gerät aussperrt.",
   "err.adminRoleMustAdminister": "Der eingebaute Administrator kann nicht in die Rolle „{0}“ wechseln, ihr fehlt „{1}“.",

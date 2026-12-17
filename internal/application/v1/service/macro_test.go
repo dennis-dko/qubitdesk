@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
@@ -55,6 +56,13 @@ func newMacroFixture(t *testing.T) macroFixture {
 	incident, _ := types.Save(ctx, &model.TicketType{Name: "incident", Valid: true})
 	desk, _ := queues.Save(ctx, &model.Queue{Name: "Service Desk", Valid: true, FollowUp: model.FollowUpReopen})
 	agent, _ := users.Save(ctx, &model.User{Name: "Agnes Agent", Email: "agent@example.com"})
+	gone, _ := users.Save(ctx, &model.User{Name: "Gus Gone", Email: "gone@example.com"})
+	since := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+
+	if err := users.SetAccess(ctx, &model.User{ID: gone.ID, DeactivatedAt: &since}); err != nil {
+		t.Fatal(err)
+	}
+
 	ann, _ := contacts.Save(ctx, &model.Contact{Name: "Ann", Valid: true})
 	acme, _ := organisations.Save(ctx, &model.Organisation{Name: "Acme", Valid: true})
 
@@ -63,6 +71,7 @@ func newMacroFixture(t *testing.T) macroFixture {
 	id("incident", incident.ID)
 	id("desk", desk.ID)
 	id("agent", agent.ID)
+	id("gone", gone.ID)
 	id("ann", ann.ID)
 	id("acme", acme.ID)
 
@@ -140,8 +149,9 @@ func TestAMacroIsKeptWithItsStepsInOrder(t *testing.T) {
 // A step that could not be taken is refused as the macro is saved, naming the
 // step and the parameter that is why: a type there is not, a parameter its type
 // does not read, a value missing that it needs, a record that is not there or
-// no longer offered, merged, a waiting state without its time and a state that
-// waits for none with one, and values their parameter cannot hold.
+// no longer offered - an account out of use among them - merged, a waiting
+// state without its time and a state that waits for none with one, and values
+// their parameter cannot hold.
 func TestAStepThatCouldNotBeTakenIsRefusedAsTheMacroIsSaved(t *testing.T) {
 	ctx := context.Background()
 	f := newMacroFixture(t)
@@ -155,6 +165,7 @@ func TestAStepThatCouldNotBeTakenIsRefusedAsTheMacroIsSaved(t *testing.T) {
 		"a value missing":            {step(model.ActionPrioritySet), "priorityId"},
 		"a record that is not there": {step(model.ActionTeamSet, "queueId", "99"), "queueId"},
 		"an id that is no number":    {step(model.ActionOwnerSet, "ownerId", "Agnes"), "ownerId"},
+		"an account out of use":      {step(model.ActionOwnerSet, "ownerId", f.ids["gone"]), "ownerId"},
 		"a retired priority":         {step(model.ActionPrioritySet, "priorityId", f.ids["low"]), "priorityId"},
 		"a retired state":            {step(model.ActionStateSet, "stateId", f.ids["resolved"]), "stateId"},
 		"merged":                     {step(model.ActionStateSet, "stateId", f.ids["merged"]), "stateId"},

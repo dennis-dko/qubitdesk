@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -307,9 +308,12 @@ func (s *MacroApplicationService) offered(ctx context.Context, kind model.MacroP
 
 		return organisation.Valid, nil
 	case model.ParameterUser:
-		_, err := s.refs.Users.GetByID(ctx, id)
+		user, err := s.refs.Users.GetByID(ctx, id)
+		if err != nil {
+			return false, err
+		}
 
-		return err == nil, err
+		return user.AccessAt(time.Now()) == model.AccessActive, nil
 	}
 
 	return false, nil

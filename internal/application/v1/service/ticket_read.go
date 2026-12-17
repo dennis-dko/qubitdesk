@@ -81,7 +81,8 @@ func (s *TicketApplicationService) Names(ctx context.Context, ids []uint) (map[u
 }
 
 // Assignees answers for a queue the caller reaches at all, and is not found for
-// one they do not, as the queue itself is not.
+// one they do not, as the queue itself is not. An account out of use is given
+// no ticket, so it is not offered.
 func (s *TicketApplicationService) Assignees(
 	ctx context.Context,
 	caller *Principal,
@@ -114,9 +115,10 @@ func (s *TicketApplicationService) Assignees(
 	}
 
 	assignees := make([]*model.User, 0)
+	now := s.now()
 
 	for _, user := range users {
-		if working[user.RoleID] {
+		if working[user.RoleID] && user.AccessAt(now) == model.AccessActive {
 			assignees = append(assignees, user)
 		}
 	}

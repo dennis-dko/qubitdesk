@@ -226,10 +226,10 @@ type ChangePerson struct {
 	Works bool
 }
 
-// People are the accounts whose role may see changes, by name: those that may
-// work on them are whom a change can be managed and built by, and any of them
-// is whom a work order can be given to - what the screen offers for each, so
-// that it never offers somebody the server would refuse.
+// People are the accounts in use whose role may see changes, by name: those
+// that may work on them are whom a change can be managed and built by, and any
+// of them is whom a work order can be given to - what the screen offers for
+// each, so that it never offers somebody the server would refuse.
 func (s *ChangeApplicationService) People(ctx context.Context) ([]*ChangePerson, error) {
 	roles, err := s.roles.GetAll(ctx)
 	if err != nil {
@@ -249,9 +249,10 @@ func (s *ChangeApplicationService) People(ctx context.Context) ([]*ChangePerson,
 	}
 
 	people := []*ChangePerson{}
+	now := s.now()
 
 	for _, user := range users {
-		if sees[user.RoleID] {
+		if sees[user.RoleID] && user.AccessAt(now) == model.AccessActive {
 			people = append(people, &ChangePerson{ID: user.ID, Name: user.Name, Works: works[user.RoleID]})
 		}
 	}
@@ -392,6 +393,10 @@ func (s *ChangeApplicationService) worker(
 
 	if user == nil {
 		return nil, apperror.InvalidFields(field)
+	}
+
+	if err := outOfUse(user, s.now()); err != nil {
+		return nil, err
 	}
 
 	return &changeWorker{id: user.ID, name: user.Name, works: role != nil && role.Has(model.PermChangeWrite)}, nil

@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -11,9 +12,9 @@ import (
 )
 
 // The automation's choices are every queue, state, priority and type, and the
-// accounts a ticket can be given to - not a customer's - and its searches find
-// contacts and organisations by their words, bounded as the customers' own
-// listing is.
+// accounts a ticket can be given to - not a customer's, nor one out of use - and
+// its searches find contacts and organisations by their words, bounded as the
+// customers' own listing is.
 func TestTheAutomationsChoicesAreWhatAStepCanName(t *testing.T) {
 	ctx := context.Background()
 	users := memory.NewUserRepository()
@@ -28,6 +29,16 @@ func TestTheAutomationsChoicesAreWhatAStepCanName(t *testing.T) {
 
 	if _, err := users.Save(ctx, &model.User{Name: "Cora Customer", Email: "cora@example.com",
 		RoleID: customerRole.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	gone, err := users.Save(ctx, &model.User{Name: "Gus Gone", Email: "gone@example.com", RoleID: agentRole.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	since := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	if err := users.SetAccess(ctx, &model.User{ID: gone.ID, DeactivatedAt: &since}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,8 +78,9 @@ func TestTheAutomationsChoicesAreWhatAStepCanName(t *testing.T) {
 		offered[account.Name] = true
 	}
 
-	if !offered["Agnes Agent"] || offered["Cora Customer"] {
-		t.Errorf("the automation offers a ticket to %v; want the agent and not the customer", offered)
+	if !offered["Agnes Agent"] || offered["Cora Customer"] || offered["Gus Gone"] {
+		t.Errorf("the automation offers a ticket to %v; want the agent in use, not the customer and not "+
+			"the agent out of use", offered)
 	}
 
 	if len(choices.Queues) != 1 || len(choices.States) != 1 || len(choices.Priorities) != 1 || len(choices.Types) != 1 {

@@ -436,8 +436,8 @@ func (s *WorkOrderApplicationService) typed(ctx context.Context, order, stood *m
 	return nil
 }
 
-// assigned sets or takes away a work order's agent: an account whose role may
-// see changes.
+// assigned sets or takes away a work order's agent: an account in use whose
+// role may see changes, or the one it has already.
 func (s *WorkOrderApplicationService) assigned(ctx context.Context, order *model.WorkOrder, cmd WorkOrderCommand) error {
 	switch {
 	case cmd.ClearAgent:
@@ -455,6 +455,10 @@ func (s *WorkOrderApplicationService) assigned(ctx context.Context, order *model
 
 	if user == nil {
 		return apperror.InvalidFields("agentId")
+	}
+
+	if err := outOfUse(user, s.now()); err != nil {
+		return err
 	}
 
 	if role == nil || (!role.Has(model.PermChangeRead) && !role.Has(model.PermChangeWrite)) {
