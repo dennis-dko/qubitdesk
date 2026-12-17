@@ -2,8 +2,8 @@ package model
 
 import "time"
 
-// LinkObject is a kind of record a link joins: a ticket and a configuration
-// item, and as the modules come, a change and an article of the knowledge base.
+// LinkObject is a kind of record a link joins: a ticket, a configuration item
+// and a change, and as the module comes, an article of the knowledge base.
 type LinkObject string
 
 const (
