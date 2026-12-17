@@ -13267,14 +13267,6 @@ function wireTickets() {
     AGENT_CHANNELS.map((channel) => ({ value: channel, label: channelName(channel) })),
     { labelKey: 'label', valueKey: 'value' });
   article.addEventListener('submit', (e) => { e.preventDefault(); saveArticle(e.target); });
-
-  // What was chosen, beside the chooser that hides the browser's own words.
-  const chosen = () => {
-    $('#article-files').textContent = [...article.elements.files.files].map((file) => file.name).join(', ');
-  };
-
-  article.elements.files.addEventListener('change', chosen);
-  article.addEventListener('reset', () => setTimeout(chosen));
 }
 
 // ------------------------------------------------- what tickets are sorted by
@@ -21422,10 +21414,27 @@ function forgetEveryImport() {
  * pressed, from the pointer and the keyboard alike, and is drawn as every other
  * button on its row. A label dressed as a button did this before and was drawn as
  * a box among pills.
+ *
+ * Because the input is out of sight, what it holds is said beside it, by the
+ * element naming it in data-files-of, and said again when its form is reset - a
+ * moment later, because a form empties its inputs only after its reset listeners
+ * have run.
  */
 function wireFileButtons() {
   for (const button of document.querySelectorAll('button[data-file]')) {
-    button.addEventListener('click', () => document.getElementById(button.dataset.file)?.click());
+    const input = document.getElementById(button.dataset.file);
+
+    button.addEventListener('click', () => input?.click());
+
+    const said = document.querySelector(`[data-files-of="${button.dataset.file}"]`);
+    if (!input || !said) continue;
+
+    const chosen = () => {
+      said.textContent = [...input.files].map((file) => file.name).join(', ');
+    };
+
+    input.addEventListener('change', chosen);
+    input.form?.addEventListener('reset', () => setTimeout(chosen));
   }
 }
 
