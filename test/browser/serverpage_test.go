@@ -4,7 +4,10 @@ package browser
 
 import (
 	"fmt"
+	"strings"
 	"testing"
+
+	"github.com/chromedp/chromedp"
 )
 
 // Every list the server pages turns its pages with the pager every list has: how
@@ -106,5 +109,116 @@ func (p *page) pagesOnTheServer(t *testing.T, table string) {
 
 	if got := p.count(rows); got != 10 {
 		t.Errorf("%s shows %d rows at ten a page", table, got)
+	}
+}
+
+// A list the server pages shows the answer to its newest search, whichever
+// answer arrives last. A search the server answers slowly is overtaken by the
+// one typed after it, and its answer, arriving afterwards, is dropped rather
+// than drawn under the newer words. The administration log's search kept to
+// that already; the tickets, the items and the changes drew whatever came back
+// last.
+func TestTheTicketListShowsItsNewestSearch(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.make26(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'Alpha printer', queueId: desk.id, body: 'It jams.' });
+		await send('/tickets', { title: 'Beta screen', queueId: desk.id, body: 'It flickers.' });`)
+
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.newestSearchWins(t, "#table-tickets", "#form-ticket-filter")
+}
+
+func TestTheConfigurationItemsShowTheirNewestSearch(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.make26(`const place = (await api('/cmdb/classes')).items.find((entry) => entry.name === 'location');
+		const definition = (await api('/cmdb/classes/' + place.id + '/definitions')).items[0];
+		const least = (attributes) => Object.fromEntries(attributes.filter((a) => a.countMin > 0).map((a) => [a.key,
+			Array.from({ length: a.countMin }, () => (a.sub && a.sub.length ? { sub: least(a.sub) } : {}))]));
+		const offered = async (list) => (await api('/general-catalog?class=' + list)).items.find((v) => v.valid).id;
+		const deployment = await offered('ITSM::ConfigItem::DeploymentState');
+		const incident = await offered('ITSM::Core::IncidentState');
+		for (const name of ['Alpha office', 'Beta office']) {
+			await send('/cmdb/items', { classId: place.id, name,
+				deploymentStateId: deployment, incidentStateId: incident, data: least(definition.attributes) });
+		}`)
+
+	p.run("open the assets", p.openScreen("assets"))
+	p.newestSearchWins(t, "#table-configitem", "#form-configitem-filter")
+}
+
+func TestTheChangesShowTheirNewestSearch(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.make26(`await send('/changes', { title: 'Alpha swap' });
+		await send('/changes', { title: 'Beta swap' });`)
+
+	p.run("open the changes", p.openScreen("changes"))
+	p.newestSearchWins(t, "#table-itsmchange", "#form-itsmchange-filter")
+}
+
+// newestSearchWins searches a list for Alpha, holds the server's answer back,
+// searches for Beta, waits for Beta's answer to be drawn and only then lets
+// Alpha's arrive.
+func (p *page) newestSearchWins(t *testing.T, table, filter string) {
+	t.Helper()
+
+	var ready bool
+
+	p.waitForText(table+" tbody", "Beta")
+	p.awaitJSON(`(async () => {
+		const real = api;
+		let release;
+		const held = new Promise((resolve) => { release = resolve; });
+
+		window.api = (path, options) => {
+			if (!String(path).includes('q=Alpha')) return real(path, options);
+			window.alphaAsked = true;
+			return held.then(() => real(path, options)).then((answer) => { window.alphaAnswered = true; return answer; });
+		};
+
+		window.answerAlpha = async () => {
+			release();
+			while (!window.alphaAnswered) await new Promise((resolve) => setTimeout(resolve, 20));
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			return true;
+		};
+
+		return true;
+	})()`, &ready)
+
+	search := func(words string) {
+		p.run("search for "+words, chromedp.Evaluate(fmt.Sprintf(`(() => {
+			const box = document.querySelector('%s').elements.q;
+			box.value = %q;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+		})()`, filter, words), nil))
+	}
+
+	search("Alpha")
+	p.awaitJSON(`(async () => { while (!window.alphaAsked) await new Promise((r) => setTimeout(r, 20)); return true; })()`, &ready)
+
+	search("Beta")
+	p.awaitJSON(fmt.Sprintf(`(async () => {
+		const shows = () => document.querySelector('%s tbody').textContent;
+		while (!shows().includes('Beta') || shows().includes('Alpha')) await new Promise((r) => setTimeout(r, 20));
+		return true;
+	})()`, table), &ready)
+
+	p.awaitJSON(`answerAlpha()`, &ready)
+
+	if shown := p.text(table + " tbody"); strings.Contains(shown, "Alpha") || !strings.Contains(shown, "Beta") {
+		t.Errorf("searched for Alpha and then for Beta, and once Alpha's answer came last %s shows %q",
+			table, shown)
 	}
 }

@@ -2684,7 +2684,8 @@ const DEFAULT_PAGE_SIZE = 25;
  * length is fixed: twelve months are twelve rows whatever happens, and a pager
  * over them would offer to split a year in two. A table whose rows live on the
  * server says data-pager="server": its loader asks pageWindow which part to
- * fetch and reports what matched with pagedOnServer, and its own form does the
+ * fetch, draws the answer only while beginPageLoad says no later load has
+ * begun, and reports what matched with pagedOnServer, and its own form does the
  * searching, because only the server can search what it has not sent. Every
  * other table is given all its rows and searches, filters and pages them here.
  */
@@ -4656,6 +4657,23 @@ function pagedOnServer(table, total) {
 /** Starts a server-paged table again at its first page, for a changed filter. */
 function firstPage(table) {
   pagerOf(table).page = 0;
+}
+
+/** How many loads of each server-paged table have begun, by the table's id. */
+const pageLoads = new Map();
+
+/**
+ * beginPageLoad counts a load of a server-paged table as begun, and hands back
+ * whether it is still the newest, for the loader to ask once its answer is in
+ * and before it draws anything. A search answers once its typing pauses and a
+ * page step at once, so two loads of one table can be under way together, and
+ * the older answer arriving last drew its rows under the newer search's words.
+ */
+function beginPageLoad(table) {
+  const begun = (pageLoads.get(table.id) ?? 0) + 1;
+  pageLoads.set(table.id, begun);
+
+  return () => pageLoads.get(table.id) === begun;
 }
 
 /**
@@ -10107,7 +10125,9 @@ async function loadConfigItemPage() {
   if (filter.elements.class.value) query.set('class', filter.elements.class.value);
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
+  const newest = beginPageLoad(table);
   const page = await api(`/cmdb/items?${query}`);
+  if (!newest()) return;
 
   fillTable(table.tBodies[0], (page?.items ?? []).map(configItemRow), 7,
     t('configitem.empty', 'No items.'));
@@ -10969,7 +10989,9 @@ async function loadItsmChangePage() {
   if (filter.elements.state.value) query.set('state', filter.elements.state.value);
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
+  const newest = beginPageLoad(table);
   const page = await api(`/changes?${query}`);
+  if (!newest()) return;
 
   fillTable(table.tBodies[0], (page?.items ?? []).map(itsmChangeRow), 7,
     t('itsmchange.empty', 'No changes.'));
@@ -12590,7 +12612,10 @@ async function loadTicketPage() {
   const filter = $('#form-ticket-filter');
   if (!table || !filter) return;
 
+  const newest = beginPageLoad(table);
   const page = await api(`/tickets?${serverPageQuery(table, listingQuery(filter))}`);
+  if (!newest()) return;
+
   const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
 
   fillTable(table.tBodies[0], (page?.items ?? []).map((ticket) => ticketRow(ticket, byId)), 8,
@@ -15175,9 +15200,6 @@ async function loadAdmin() {
  */
 let adminChanges = { entries: [], total: 0, narrowed: false };
 
-/** How many loads of the log have begun, so an answer can tell it was overtaken. */
-let changeLoads = 0;
-
 /**
  * The changes whose sentence on screen holds a search, in the reader's language,
  * as the actions the server keeps them under.
@@ -15205,9 +15227,8 @@ function actionsSaying(search) {
  * shown, so the browser holds the names of one page of changes, and a search
  * of that page would miss every change made to somebody further back.
  *
- * Only the newest load's answer is kept: the search asks once its typing
- * pauses, and an older answer arriving last would leave its page under the
- * newer search's words.
+ * Only the newest load's answer is kept, as every server-paged table keeps it:
+ * see beginPageLoad.
  */
 async function loadChanges() {
   const table = $('#table-changes');
@@ -15222,12 +15243,9 @@ async function loadChanges() {
   params.set('offset', String(offset));
   params.set('limit', String(limit));
 
-  changeLoads += 1;
-  const asked = changeLoads;
-
+  const newest = beginPageLoad(table);
   const page = await api(`/admin/changes?${params}`);
-
-  if (asked !== changeLoads) return;
+  if (!newest()) return;
 
   adminChanges = {
     entries: page?.entries ?? [],
