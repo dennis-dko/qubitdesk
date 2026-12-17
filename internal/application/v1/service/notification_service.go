@@ -341,7 +341,8 @@ func (s *NotificationService) choosable(
 
 // toldBy is who a notification tells about a ticket: the recipients it names,
 // each once, less the account that made the change, the built-in administrator,
-// whoever cannot read the ticket, whoever switched it off where it lets them,
+// whoever cannot read the ticket, an account out of use - whose browsers are the
+// devices of somebody who has left - whoever switched it off where it lets them,
 // and - for one sent once a day - whoever it has told about the ticket today, as
 // KIX18 leaves each of them out.
 func (s *NotificationService) toldBy(
@@ -372,7 +373,8 @@ func (s *NotificationService) toldBy(
 	told := make([]*model.User, 0, len(named))
 
 	for _, user := range around.users {
-		if !named[user.ID] || user.ID == by || user.IsSystem || !around.reads[user.ID] || slices.Contains(off, user.ID) {
+		if !named[user.ID] || user.ID == by || user.IsSystem || !around.reads[user.ID] ||
+			user.AccessAt(now) != model.AccessActive || slices.Contains(off, user.ID) {
 			continue
 		}
 
