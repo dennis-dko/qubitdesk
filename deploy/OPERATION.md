@@ -741,7 +741,9 @@ yourself; then nothing is printed and a provisioning script can drive the page.
 empty, with the demo data or from a backup - one of the three. It is filled
 with three customer organisations, their contacts and three of their
 configuration items - a shop, a laptop at it and a server - eight tickets opened
-over the last five days with what was said and noted in them, a service level
+over the last five days with what was said and noted in them, two changes with
+their work orders - one under way, one still requested - linked to what they
+concern, a service level
 the *Service Desk* starts its tickets with - which one of them has already
 missed - four knowledge base articles, one of them public, and two answer
 templates. All of it is written in the language the installer was read in and
