@@ -6675,7 +6675,12 @@ async function loadRoles() {
   //
   // Only this call. Opening a role and starting a new one both redraw these on
   // purpose, and are somebody asking for it.
-  if (!beingEdited($('#form-role'))) renderPermissionCheckboxes();
+  //
+  // Nor over a role opened for correcting, before anybody has ticked anything:
+  // these are a new role's switches, so every right of the open role went off,
+  // and one ticked afterwards was saved as the only right it held.
+  const roleForm = $('#form-role');
+  if (!beingEdited(roleForm) && !roleForm.elements.id.value) renderPermissionCheckboxes();
 
   const rows = cache.roles.map((role) => {
     const actions = el('td', { class: 'actions' });

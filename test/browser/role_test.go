@@ -3,6 +3,8 @@
 package browser
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -589,5 +591,69 @@ func TestTheLegendsRightsStandInRows(t *testing.T) {
 	if len(beside) == len(tops) || len(alone) > 1 {
 		t.Errorf("the legend's %d entries start at %d heights, %d of them on a height of their own: %v",
 			len(tops), len(beside), len(alone), tops)
+	}
+}
+
+// A role opened for correcting keeps its rights while the screen is drawn
+// again, and a right ticked afterwards is added to them. The reload of the
+// screens rebuilds the switches from nothing wherever nobody has ticked one,
+// and a correction just opened is a form nobody has ticked anything in: every
+// right went off, so a role opened to be given one more right was saved
+// holding that right alone.
+func TestARefreshLeavesARoleBeingCorrectedAsItWas(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var role int
+
+	p.awaitJSON(`(async () => {
+		const made = await api('/roles', { method: 'POST', body: JSON.stringify({
+			name: 'shiftlead', description: 'Leads a shift', permissions: ['tickets:read', 'faq:read'] }) });
+		await refreshAll();
+		return made.id;
+	})()`, &role)
+
+	p.run("open Roles", p.click(`.tab[data-view="roles"]`),
+		chromedp.WaitVisible("#table-roles", chromedp.ByID))
+	p.run("correct the role", p.click(fmt.Sprintf(`#table-roles tbody tr[data-record="%d"] button[data-action="edit"]`, role)),
+		chromedp.WaitVisible("#form-role", chromedp.ByID))
+
+	const ticked = `JSON.stringify([...document.querySelectorAll('#permission-list input[name=permissions]')]
+		.filter((box) => box.checked).map((box) => box.value).sort())`
+
+	var opened, redrawn []string
+
+	p.evalJSON(ticked, &opened)
+
+	if want := []string{"faq:read", "tickets:read"}; !slices.Equal(opened, want) {
+		t.Fatalf("the correction opened with %q ticked; want %q", opened, want)
+	}
+
+	var done bool
+
+	p.awaitJSON(`refreshAll().then(() => true)`, &done)
+	p.evalJSON(ticked, &redrawn)
+
+	if !slices.Equal(redrawn, opened) {
+		t.Errorf("drawn again, the correction has %q ticked; it had %q", redrawn, opened)
+	}
+
+	p.run("tick one more right and save", chromedp.Evaluate(`(() => {
+		const box = document.querySelector('#permission-list input[value="customers:read"]');
+		box.checked = true;
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		box.dispatchEvent(new Event('change', { bubbles: true }));
+	})()`, nil), p.click("#role-submit"))
+	p.waitGone(".form-overlay")
+
+	var kept []string
+
+	p.awaitJSON(fmt.Sprintf(`(async () => ((await api('/roles')).items
+		.find((entry) => entry.id === %d)?.permissions ?? []).sort())()`, role), &kept)
+
+	if want := []string{"customers:read", "faq:read", "tickets:read"}; !slices.Equal(kept, want) {
+		t.Errorf("given one more right after the screen was drawn again, the role holds %q; want %q", kept, want)
 	}
 }
