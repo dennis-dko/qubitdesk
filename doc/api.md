@@ -62,6 +62,11 @@ be corrected after any of these, and after that one it cannot.
 | `get_ticket` | one ticket by its id | `GET /tickets/{id}` |
 | `read_ticket_articles` | what was written in one ticket, oldest first | `GET /tickets/{id}/articles` |
 | `search_knowledge_base` | the knowledge base's articles holding the words given, as you may read them | `GET /faq/articles` |
+| `list_ticket_states` | the states a ticket can be in, each with its type and whether it is still offered | `GET /ticket-states` |
+| `list_ticket_priorities` | the priorities a ticket can have | `GET /ticket-priorities` |
+| `list_ticket_types` | the types a ticket can be of | `GET /ticket-types` |
+| `list_assignees` | the agents a ticket in one queue may be given to | `GET /tickets/assignees` |
+| `find_contacts` | the customers' contacts whose name or address holds the words given | `GET /contacts` |
 | `open_ticket` | opens a ticket in a queue you work in, its first article the text given | `POST /tickets` |
 | `write_in_ticket` | writes a note for the agents, or an answer the customer sees | `POST /tickets/{id}/articles` |
 | `change_ticket` | changes a ticket's title, queue, state, priority, type or owner | `PUT /tickets/{id}` |

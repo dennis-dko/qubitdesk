@@ -10,16 +10,21 @@ import (
 
 // The routes the tools call, by the key Route.key gives them.
 const (
-	meRoute        = "GET /api/v1/me"
-	queuesRoute    = "GET /api/v1/queues"
-	ticketsRoute   = "GET /api/v1/tickets"
-	overviewRoute  = "GET /api/v1/tickets/overview"
-	ticketRoute    = "GET /api/v1/tickets/{id}"
-	articlesRoute  = "GET /api/v1/tickets/{id}/articles"
-	openRoute      = "POST /api/v1/tickets"
-	writeRoute     = "POST /api/v1/tickets/{id}/articles"
-	changeRoute    = "PUT /api/v1/tickets/{id}"
-	knowledgeRoute = "GET /api/v1/faq/articles"
+	meRoute         = "GET /api/v1/me"
+	queuesRoute     = "GET /api/v1/queues"
+	ticketsRoute    = "GET /api/v1/tickets"
+	overviewRoute   = "GET /api/v1/tickets/overview"
+	ticketRoute     = "GET /api/v1/tickets/{id}"
+	articlesRoute   = "GET /api/v1/tickets/{id}/articles"
+	openRoute       = "POST /api/v1/tickets"
+	writeRoute      = "POST /api/v1/tickets/{id}/articles"
+	changeRoute     = "PUT /api/v1/tickets/{id}"
+	knowledgeRoute  = "GET /api/v1/faq/articles"
+	statesRoute     = "GET /api/v1/ticket-states"
+	prioritiesRoute = "GET /api/v1/ticket-priorities"
+	typesRoute      = "GET /api/v1/ticket-types"
+	assigneesRoute  = "GET /api/v1/tickets/assignees"
+	contactsRoute   = "GET /api/v1/contacts"
 )
 
 // tool is one thing an assistant may do: what it is called and told, the
@@ -62,8 +67,8 @@ func tools() []tool {
 				"search":     textProperty("Only the tickets whose title or number holds these words."),
 				"text":       textProperty("Only the tickets whose articles say these words."),
 				"queueId":    idProperty("Only the tickets in this queue, by its id from list_queues."),
-				"state":      textProperty("Only the tickets in these states: ids separated by commas."),
-				"owner":      textProperty("Only the tickets this agent owns: an id, or \"me\"."),
+				"state":      textProperty("Only the tickets in these states: ids from list_ticket_states, separated by commas."),
+				"owner":      textProperty("Only the tickets this agent owns: an id from list_assignees, or \"me\"."),
 				"unfinished": map[string]any{"type": "boolean", "description": "Only the tickets not finished."},
 				"limit":      countProperty("How many to list, at most 200; 50 if not given.", 1, 200),
 				"page":       countProperty("Which page, counting from 1.", 1, 0),
@@ -158,6 +163,87 @@ func tools() []tool {
 			},
 		},
 		{
+			name:  "list_ticket_states",
+			title: "List the states",
+			description: "Lists the states a ticket can be in: id, name, type - new, open, pending-reminder, " +
+				"pending-auto, closed, removed or merged - and whether it is still offered. A state no longer " +
+				"offered is not chosen anew, and merged is reached by merging, never chosen.",
+			input:    object(nil, map[string]any{}),
+			readOnly: true,
+			routes:   []string{statesRoute},
+			run:      plain(statesRoute),
+		},
+		{
+			name:        "list_ticket_priorities",
+			title:       "List the priorities",
+			description: "Lists the priorities a ticket can have: id, name and whether it is still offered.",
+			input:       object(nil, map[string]any{}),
+			readOnly:    true,
+			routes:      []string{prioritiesRoute},
+			run:         plain(prioritiesRoute),
+		},
+		{
+			name:        "list_ticket_types",
+			title:       "List the types",
+			description: "Lists the types a ticket can be of: id, name and whether it is still offered.",
+			input:       object(nil, map[string]any{}),
+			readOnly:    true,
+			routes:      []string{typesRoute},
+			run:         plain(typesRoute),
+		},
+		{
+			name:  "list_assignees",
+			title: "List who may own a ticket",
+			description: "Lists the agents a ticket in one queue may be given to as its owner: id and name. " +
+				"An account out of use is not among them.",
+			input: object([]string{"queueId"}, map[string]any{
+				"queueId": idProperty("The queue the ticket is in, by its id from list_queues."),
+			}),
+			readOnly: true,
+			routes:   []string{assigneesRoute},
+			run: func(e *endpoint, r *http.Request, raw json.RawMessage) (json.RawMessage, *refusal) {
+				var args struct {
+					QueueID uint `json:"queueId"`
+				}
+
+				if refused := decode(raw, &args); refused != nil {
+					return nil, refused
+				}
+
+				if args.QueueID == 0 {
+					return nil, missing("queueId")
+				}
+
+				return e.call(r, apiCall{route: assigneesRoute, query: queryOf("queue", number(args.QueueID))})
+			},
+		},
+		{
+			name:  "find_contacts",
+			title: "Find a customer",
+			description: "Finds the customers' contacts whose name or address holds the words given: id, name, " +
+				"address and the organisation they are at. A ticket is opened for a customer by the contact's id.",
+			input: object([]string{"search"}, map[string]any{
+				"search": textProperty("Words of the name or the address."),
+			}),
+			readOnly: true,
+			routes:   []string{contactsRoute},
+			run: func(e *endpoint, r *http.Request, raw json.RawMessage) (json.RawMessage, *refusal) {
+				var args struct {
+					Search string `json:"search"`
+				}
+
+				if refused := decode(raw, &args); refused != nil {
+					return nil, refused
+				}
+
+				if args.Search == "" {
+					return nil, missing("search")
+				}
+
+				return e.call(r, apiCall{route: contactsRoute, query: queryOf("q", args.Search)})
+			},
+		},
+		{
 			name:  "open_ticket",
 			title: "Open a ticket",
 			description: "Opens a ticket in a queue you work in, its first article the text given. It starts new, " +
@@ -166,9 +252,9 @@ func tools() []tool {
 				"title":      textProperty("What the ticket is about, in a line."),
 				"queueId":    idProperty("The queue it is opened in, by its id from list_queues."),
 				"body":       textProperty("Its first article: what happened, or what was asked."),
-				"contactId":  idProperty("The customer it is for, by their contact's id."),
-				"priorityId": idProperty("Its priority, by id."),
-				"typeId":     idProperty("Its type, by id."),
+				"contactId":  idProperty("The customer it is for, by their contact's id from find_contacts."),
+				"priorityId": idProperty("Its priority, by its id from list_ticket_priorities."),
+				"typeId":     idProperty("Its type, by its id from list_ticket_types."),
 				"customerVisible": map[string]any{
 					"type": "boolean", "description": "Whether the customer sees the first article; not if not given.",
 				},
@@ -251,10 +337,10 @@ func tools() []tool {
 				"id":           idProperty("The ticket, by its id from list_tickets."),
 				"title":        textProperty("What the ticket is now about."),
 				"queueId":      idProperty("The queue it moves to, by its id from list_queues."),
-				"stateId":      idProperty("Its new state, by id."),
-				"priorityId":   idProperty("Its new priority, by id."),
-				"typeId":       idProperty("Its new type, by id."),
-				"ownerId":      idProperty("The agent who owns it from now on, by id."),
+				"stateId":      idProperty("Its new state, by its id from list_ticket_states."),
+				"priorityId":   idProperty("Its new priority, by its id from list_ticket_priorities."),
+				"typeId":       idProperty("Its new type, by its id from list_ticket_types."),
+				"ownerId":      idProperty("The agent who owns it from now on, by their id from list_assignees."),
 				"pendingUntil": textProperty("The moment a waiting state waits for, as RFC 3339."),
 			}),
 			idempotent: true,

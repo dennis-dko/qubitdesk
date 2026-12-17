@@ -455,5 +455,10 @@ func ToolRoutes(h Handlers) []mcp.Route {
 		{Method: http.MethodPost, Path: base + "/tickets/{id}/articles", Handler: h.Tickets.AddArticle},
 		{Method: http.MethodPut, Path: base + "/tickets/{id}", Handler: h.Tickets.Update},
 		{Method: http.MethodGet, Path: base + "/faq/articles", Handler: h.FAQ.Articles},
+		{Method: http.MethodGet, Path: base + "/ticket-states", Handler: h.Catalog.ListStates},
+		{Method: http.MethodGet, Path: base + "/ticket-priorities", Handler: h.Catalog.ListPriorities},
+		{Method: http.MethodGet, Path: base + "/ticket-types", Handler: h.Catalog.ListTypes},
+		{Method: http.MethodGet, Path: base + "/tickets/assignees", Handler: h.Tickets.Assignees},
+		{Method: http.MethodGet, Path: base + "/contacts", Handler: h.Customer.ListContacts},
 	}
 }

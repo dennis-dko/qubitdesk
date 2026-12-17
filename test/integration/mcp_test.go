@@ -151,6 +151,116 @@ func TestAnAssistantOpensATicketThroughTheMCPEndpointAsTheAPIWould(t *testing.T)
 	}
 }
 
+// An assistant learns the ids it changes a ticket by from the tools that list
+// them, and changes it by them: the customer a ticket is opened for, the agent
+// it is given to and the state it is closed with. change_ticket took a state by
+// an id no tool named, so closing a ticket meant guessing.
+func TestAnAssistantFindsWhatItChangesATicketBy(t *testing.T) {
+	t.Parallel()
+
+	a, admin, worker := startWithWorker(t)
+
+	var token struct {
+		Secret string `json:"secret"`
+	}
+
+	worker.must(worker.api(http.MethodPost, "/me/tokens", map[string]any{"name": "assistant", "expiresInDays": 0}),
+		http.StatusCreated, http.StatusOK).Data(t, &token)
+
+	var me struct {
+		User struct {
+			ID uint `json:"id"`
+		} `json:"user"`
+	}
+
+	worker.must(worker.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &me)
+
+	var queues listOf[struct {
+		ID   uint   `json:"id"`
+		Name string `json:"name"`
+	}]
+
+	worker.must(worker.api(http.MethodGet, "/queues", nil), http.StatusOK).Data(t, &queues)
+
+	var desk uint
+
+	for _, queue := range queues.Items {
+		if queue.Name == "Service Desk" {
+			desk = queue.ID
+		}
+	}
+
+	admin.must(admin.api(http.MethodPost, "/contacts", map[string]any{"name": "Ann Anders", "email": "ann@example.com"}),
+		http.StatusCreated, http.StatusOK)
+
+	ai := assistant{t: t, url: a.BaseURL(), token: token.Secret}
+
+	// The id of the one item a listing tool names by name.
+	idOf := func(tool, arguments, name string) uint {
+		t.Helper()
+
+		said, refused := ai.use(tool, arguments)
+		if refused {
+			t.Fatalf("%s was refused: %s", tool, said)
+		}
+
+		var listed listOf[struct {
+			ID   uint   `json:"id"`
+			Name string `json:"name"`
+		}]
+
+		if err := json.Unmarshal([]byte(said), &listed); err != nil {
+			t.Fatalf("%s answered %s: %v", tool, said, err)
+		}
+
+		for _, item := range listed.Items {
+			if item.Name == name {
+				return item.ID
+			}
+		}
+
+		t.Fatalf("%s names no %q among %+v", tool, name, listed.Items)
+
+		return 0
+	}
+
+	ann := idOf("find_contacts", `{"search":"Ann"}`, "Ann Anders")
+	closed := idOf("list_ticket_states", `{}`, "closed")
+	wera := idOf("list_assignees", `{"queueId":`+jsonNumber(desk)+`}`, "Wera")
+
+	opened, refused := ai.use("open_ticket", `{"title":"Printer jams","queueId":`+jsonNumber(desk)+
+		`,"body":"It jams.","contactId":`+jsonNumber(ann)+`}`)
+	if refused {
+		t.Fatalf("open_ticket was refused: %s", opened)
+	}
+
+	var ticket struct {
+		ID uint `json:"id"`
+	}
+
+	if err := json.Unmarshal([]byte(opened), &ticket); err != nil || ticket.ID == 0 {
+		t.Fatalf("open_ticket answered %s: %v", opened, err)
+	}
+
+	if said, refused := ai.use("change_ticket", `{"id":`+jsonNumber(ticket.ID)+`,"stateId":`+jsonNumber(closed)+
+		`,"ownerId":`+jsonNumber(wera)+`}`); refused {
+		t.Fatalf("change_ticket was refused: %s", said)
+	}
+
+	var stands struct {
+		StateID   uint  `json:"stateId"`
+		OwnerID   *uint `json:"ownerId"`
+		ContactID *uint `json:"contactId"`
+	}
+
+	worker.must(worker.api(http.MethodGet, "/tickets/"+jsonNumber(ticket.ID), nil), http.StatusOK).Data(t, &stands)
+
+	if stands.StateID != closed || stands.OwnerID == nil || *stands.OwnerID != me.User.ID ||
+		stands.ContactID == nil || *stands.ContactID != ann {
+		t.Errorf("the ticket stands as %+v, want state %d, owner %d and contact %d", stands, closed, me.User.ID, ann)
+	}
+}
+
 func jsonNumber(n uint) string {
 	encoded, _ := json.Marshal(n)
 
