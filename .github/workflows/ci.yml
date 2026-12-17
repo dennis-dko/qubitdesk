@@ -320,7 +320,7 @@ jobs:
   integration:
     name: Integration (${{ matrix.dialect }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -372,11 +372,12 @@ jobs:
         # -parallel for the same reason as the browser job: every case starts its
         # own instance of the application against its own database, so there is
         # nothing shared to fight over and almost all of the time is spent waiting
-        # for one to come up. Locally the suite is 200 seconds one at a time and
-        # 71 four at a time, and 91 against a real PostgreSQL - which is the leg
-        # that could have contended, and does not: each case creates a database of
-        # its own on the server.
-        run: go test -tags integration -count=1 -timeout 15m -parallel 4 ./test/integration/
+        # for one to come up. Thirty minutes because of the MySQL leg: MySQL
+        # commits every schema statement on its own and every case runs the whole
+        # migration chain, so the cases that take 136 seconds on SQLite take 1,008
+        # there - four at a time, measured locally on 2026-12-17, with PostgreSQL
+        # at 215.
+        run: go test -tags integration -count=1 -timeout 30m -parallel 4 ./test/integration/
 
   # The two suites that were never run here at all.
   #

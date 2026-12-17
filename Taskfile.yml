@@ -273,6 +273,12 @@ tasks:
       anything about the change being tested. A local gate that fails at random is
       one people stop reading.
 
+      Thirty minutes, because MySQL needs more than fifteen. It commits every
+      schema statement on its own, and every case runs the whole migration chain
+      into a database of its own, so the cases that take 136 seconds on SQLite
+      take 1,008 there - four at a time, measured on 2026-12-17, with PostgreSQL
+      at 215.
+
       Usage:
         task test:integration              against SQLite, a file per test
         task test:integration DB=postgres  against `task env:up PROFILE=postgres`
@@ -289,7 +295,7 @@ tasks:
       - '{{if or (eq .DB "postgres") (eq .DB "mysql")}}task env:up PROFILE={{.DB}}{{end}}'
       - mkdir -p {{.TMP_DIR}}
       - defer: rm -rf {{.TMP_DIR}}
-      - go test -tags integration -count=1 -timeout 15m -parallel 4 ./test/integration/
+      - go test -tags integration -count=1 -timeout 30m -parallel 4 ./test/integration/
 
   test:ldap:
     desc: 'Verify: sign in against a real directory, and check nobody gets deleted for it.'
