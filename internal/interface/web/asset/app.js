@@ -4948,6 +4948,10 @@ function forgetPagers() {
   for (const heading of $$('th[aria-sort]')) heading.removeAttribute('aria-sort');
 
   pagers.clear();
+
+  // A load still on its way was asked for by whoever signed out, and the server
+  // answered it: overtaken, its rows are not drawn into the lists just emptied.
+  for (const [id, begun] of pageLoads) pageLoads.set(id, begun + 1);
 }
 
 /**

@@ -173,52 +173,113 @@ func TestTheChangesShowTheirNewestSearch(t *testing.T) {
 func (p *page) newestSearchWins(t *testing.T, table, filter string) {
 	t.Helper()
 
+	p.waitForText(table+" tbody", "Beta")
+	p.holdTheAnswerTo("q=Alpha")
+	p.searchFor(filter, "Alpha")
+	p.awaitTheHeldRequest()
+	p.searchFor(filter, "Beta")
+
 	var ready bool
 
-	p.waitForText(table+" tbody", "Beta")
-	p.awaitJSON(`(async () => {
-		const real = api;
-		let release;
-		const held = new Promise((resolve) => { release = resolve; });
-
-		window.api = (path, options) => {
-			if (!String(path).includes('q=Alpha')) return real(path, options);
-			window.alphaAsked = true;
-			return held.then(() => real(path, options)).then((answer) => { window.alphaAnswered = true; return answer; });
-		};
-
-		window.answerAlpha = async () => {
-			release();
-			while (!window.alphaAnswered) await new Promise((resolve) => setTimeout(resolve, 20));
-			await new Promise((resolve) => setTimeout(resolve, 200));
-			return true;
-		};
-
-		return true;
-	})()`, &ready)
-
-	search := func(words string) {
-		p.run("search for "+words, chromedp.Evaluate(fmt.Sprintf(`(() => {
-			const box = document.querySelector('%s').elements.q;
-			box.value = %q;
-			box.dispatchEvent(new Event('input', { bubbles: true }));
-		})()`, filter, words), nil))
-	}
-
-	search("Alpha")
-	p.awaitJSON(`(async () => { while (!window.alphaAsked) await new Promise((r) => setTimeout(r, 20)); return true; })()`, &ready)
-
-	search("Beta")
 	p.awaitJSON(fmt.Sprintf(`(async () => {
 		const shows = () => document.querySelector('%s tbody').textContent;
 		while (!shows().includes('Beta') || shows().includes('Alpha')) await new Promise((r) => setTimeout(r, 20));
 		return true;
 	})()`, table), &ready)
 
-	p.awaitJSON(`answerAlpha()`, &ready)
+	p.answerTheHeldRequest()
 
 	if shown := p.text(table + " tbody"); strings.Contains(shown, "Alpha") || !strings.Contains(shown, "Beta") {
 		t.Errorf("searched for Alpha and then for Beta, and once Alpha's answer came last %s shows %q",
 			table, shown)
 	}
+}
+
+// A sign-out drops the answer of a list's search still on its way. The
+// request went while somebody was signed in, so the server answered it, and
+// its rows were drawn into the list the sign-out had just emptied - there for
+// whoever signed in next, and in the page of somebody who never reaches the
+// tickets at all.
+func TestASignOutDropsTheAnswerOfASearchStillOnItsWay(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.make26(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'Alpha printer', queueId: desk.id, body: 'It jams.' });
+		await send('/tickets', { title: 'Beta screen', queueId: desk.id, body: 'It flickers.' });`)
+
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.waitForText("#table-tickets tbody", "Alpha")
+	p.holdTheAnswerTo("q=Alpha")
+	p.searchFor("#form-ticket-filter", "Alpha")
+	p.awaitTheHeldRequest()
+
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.answerTheHeldRequest()
+
+	if shown := p.text("#table-tickets tbody"); strings.Contains(shown, "Alpha") {
+		t.Errorf("the answer to a search made before the sign-out was drawn after it: the list holds %q", shown)
+	}
+}
+
+// holdTheAnswerTo sends every request of the page whose address holds words at
+// once, as the page would, and holds its answer back until
+// answerTheHeldRequest: the server has answered, and the answer has not
+// arrived yet.
+func (p *page) holdTheAnswerTo(words string) {
+	var ready bool
+
+	p.awaitJSON(`(async () => {
+		const real = api;
+		let release;
+		const held = new Promise((resolve) => { release = resolve; });
+
+		window.heldAsked = false;
+		window.heldAnswered = false;
+
+		window.api = (path, options) => {
+			if (!String(path).includes(`+jsString(words)+`)) return real(path, options);
+
+			window.heldAsked = true;
+			const answer = real(path, options);
+
+			return held.then(() => answer).finally(() => { window.heldAnswered = true; });
+		};
+
+		window.answerHeld = async () => {
+			release();
+			while (!window.heldAnswered) await new Promise((resolve) => setTimeout(resolve, 20));
+			await new Promise((resolve) => setTimeout(resolve, 200));
+			return true;
+		};
+
+		return true;
+	})()`, &ready)
+}
+
+// awaitTheHeldRequest waits until the request whose answer is held has gone.
+func (p *page) awaitTheHeldRequest() {
+	var asked bool
+
+	p.awaitJSON(`(async () => { while (!window.heldAsked) await new Promise((r) => setTimeout(r, 20)); return true; })()`,
+		&asked)
+}
+
+// answerTheHeldRequest lets the held answer arrive, and waits for whatever it
+// sets off to be done.
+func (p *page) answerTheHeldRequest() {
+	var answered bool
+
+	p.awaitJSON(`answerHeld()`, &answered)
+}
+
+// searchFor types words into a list's search, as typing would.
+func (p *page) searchFor(filter, words string) {
+	p.run("search for "+words, chromedp.Evaluate(fmt.Sprintf(`(() => {
+		const box = document.querySelector('%s').elements.q;
+		box.value = %q;
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+	})()`, filter, words), nil))
 }
