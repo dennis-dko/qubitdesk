@@ -326,6 +326,36 @@ func (p *page) openTicketTitled(title string) {
 	p.waitForText("#ticket-heading", title)
 }
 
+// A configuration item's reference to another record offers what its newest
+// search found: an older search answered last was drawn in place of the newer.
+func TestAnItemsReferenceOffersWhatItsNewestSearchFound(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`await send('/contacts', { name: 'Alpha Ahrens' });
+		await send('/contacts', { name: 'Beta Berg' });`)
+
+	p.run("open the assets", p.openScreen("assets"), chromedp.WaitVisible("#configitem-card", chromedp.ByID))
+	p.run("add an item", p.click("#configitem-new"), chromedp.WaitVisible("#configitem-detail", chromedp.ByID))
+	p.run("choose the computer", p.chooseOptionByText(`#form-configitem [name="classId"]`, "computer"),
+		chromedp.WaitVisible(`#configitem-attributes [data-key="OwnerContact"]`, chromedp.ByQuery))
+
+	const owner = `#configitem-attributes [data-key="OwnerContact"] .ci-choice`
+
+	p.holdTheAnswerTo("q=Alpha")
+	p.searchFor(owner+` input[type="search"]`, "Alpha")
+	p.awaitTheHeldRequest()
+	p.searchFor(owner+` input[type="search"]`, "Beta")
+	p.waitForText(owner+" select", "Beta Berg")
+	p.answerTheHeldRequest()
+
+	if offered := p.text(owner + " select"); strings.Contains(offered, "Alpha") {
+		t.Errorf("searched for Alpha and then for Beta, and once Alpha's answer came last the owner offers %q", offered)
+	}
+}
+
 // chooseKindToLink chooses the kind of record the ticket's link form searches.
 func (p *page) chooseKindToLink(kind string) {
 	p.run("look for "+kind, chromedp.Evaluate(`(() => {

@@ -10601,7 +10601,9 @@ function referenceField(attribute, value, labels) {
       }
 
       try {
-        offer((await api(`${kind.path}?${query}`))?.items ?? []);
+        const newest = beginListLoad(select);
+        const found = (await api(`${kind.path}?${query}`))?.items ?? [];
+        if (newest()) offer(found);
       } catch (err) {
         toastFailure(err);
       }
