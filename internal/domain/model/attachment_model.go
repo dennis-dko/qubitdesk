@@ -12,6 +12,12 @@ import (
 // whichever road it arrived by - an upload now, a mail later.
 const MaxAttachmentBytes = 20 << 20
 
+// MaxArticleFilesBytes is the most the files written with one article may hold
+// together: as much as a message carrying them all still stays within
+// MaxMailBytes, because base64 makes four bytes of every three. How many there
+// may be is MaxMailFiles, the most a message brings in.
+const MaxArticleFilesBytes = MaxMailBytes / 4 * 3
+
 // MaxAttachmentNameLength covers attachments.filename and content_type, both
 // VARCHAR(255).
 const MaxAttachmentNameLength = 255

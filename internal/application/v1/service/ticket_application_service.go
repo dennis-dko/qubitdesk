@@ -30,7 +30,7 @@ type TicketService interface {
 	History(ctx context.Context, caller *Principal, id uint) ([]model.HistoryEntry, error)
 
 	AddAttachment(ctx context.Context, caller *Principal, ticketID, articleID uint,
-		file AttachedFile) (*model.Attachment, error)
+		file command.AttachedFile) (*model.Attachment, error)
 	Attachments(ctx context.Context, caller *Principal, ticketID uint) ([]*model.Attachment, error)
 	Attachment(ctx context.Context, caller *Principal, ticketID, attachmentID uint) (*model.Attachment, error)
 	AccountedMinutes(ctx context.Context, caller *Principal, id uint) (int, error)
@@ -724,8 +724,16 @@ func (s *TicketApplicationService) AddArticle(
 		}
 	}
 
+	if article.Files, err = writtenFiles(ticket.ID, cmd.Files); err != nil {
+		return nil, err
+	}
+
 	change := historyOf(ticket.ID, now, caller)
 	change.add(model.HistoryArticle, "", string(article.Channel))
+
+	for _, file := range article.Files {
+		change.add(model.HistoryAttachment, "", file.Filename)
+	}
 
 	if minutes > 0 {
 		change.add(model.HistoryTime, "", strconv.Itoa(minutes))

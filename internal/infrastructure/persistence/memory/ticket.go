@@ -494,7 +494,19 @@ func (r *TicketRepository) addArticle(article *model.Article, minutes int) {
 
 	kept := *article
 	kept.Sending = copySending(article.Sending)
+	kept.Files = nil
 	r.articles = append(r.articles, kept)
+
+	for _, file := range article.Files {
+		file.ID = r.nextAttachment
+		file.ArticleID = article.ID
+		r.nextAttachment++
+
+		stored := *file
+		stored.TicketID = article.TicketID
+		stored.Content = append([]byte(nil), file.Content...)
+		r.attachments = append(r.attachments, stored)
+	}
 
 	if minutes > 0 {
 		id := article.ID

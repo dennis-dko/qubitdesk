@@ -7,7 +7,7 @@ import (
 	"gofr.dev/pkg/gofr"
 	"gofr.dev/pkg/gofr/http/response"
 
-	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
@@ -65,27 +65,27 @@ func (h *TicketHandler) UploadAttachment(c *gofr.Context) (any, error) {
 
 // readUpload reads the one file a request uploads, and no more of it than one
 // byte past what a file may hold - enough to know it is too large.
-func readUpload(c *gofr.Context) (service.AttachedFile, error) {
+func readUpload(c *gofr.Context) (command.AttachedFile, error) {
 	var req AttachmentRequest
 	if err := c.Bind(&req); err != nil {
-		return service.AttachedFile{}, apperror.Invalidf("the upload could not be read: %v", err).
+		return command.AttachedFile{}, apperror.Invalidf("the upload could not be read: %v", err).
 			WithCode("uploadUnreadable")
 	}
 
 	file, err := req.File.Open()
 	if err != nil {
-		return service.AttachedFile{}, apperror.Invalidf("the upload could not be opened: %v", err).
+		return command.AttachedFile{}, apperror.Invalidf("the upload could not be opened: %v", err).
 			WithCode("uploadUnreadable")
 	}
 	defer func() { _ = file.Close() }()
 
 	content, err := io.ReadAll(io.LimitReader(file, model.MaxAttachmentBytes+1))
 	if err != nil {
-		return service.AttachedFile{}, apperror.Invalidf("the upload could not be read: %v", err).
+		return command.AttachedFile{}, apperror.Invalidf("the upload could not be read: %v", err).
 			WithCode("uploadUnreadable")
 	}
 
-	return service.AttachedFile{
+	return command.AttachedFile{
 		Name: req.File.Filename, Type: req.File.Header.Get("Content-Type"), Content: content,
 	}, nil
 }

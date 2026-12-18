@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
@@ -26,7 +26,7 @@ func TestAFileIsKeptWithAnArticleAndReachedThroughItsTicket(t *testing.T) {
 	}
 
 	first := articles[0].ID
-	png := service.AttachedFile{Name: `C:\scans\jam.png`, Type: "image/png", Content: []byte("png bytes")}
+	png := command.AttachedFile{Name: `C:\scans\jam.png`, Type: "image/png", Content: []byte("png bytes")}
 
 	kept, err := f.tickets.AddAttachment(ctx, f.agent, ticket.ID, first, png)
 	if err != nil {
@@ -70,9 +70,9 @@ func TestAFileIsKeptWithAnArticleAndReachedThroughItsTicket(t *testing.T) {
 		{"a file kept in a queue only read", errOf(f.tickets.AddAttachment(ctx, f.agent, readOnly.ID, first, png)), ""},
 		{"the files of a ticket out of reach", errOf(f.tickets.Attachments(ctx, f.agent, hidden.ID)), ""},
 		{"an empty file", errOf(f.tickets.AddAttachment(ctx, f.agent, ticket.ID, first,
-			service.AttachedFile{Name: "empty.txt"})), "noFileUploaded"},
+			command.AttachedFile{Name: "empty.txt"})), "noFileUploaded"},
 		{"a file past the bound", errOf(f.tickets.AddAttachment(ctx, f.agent, ticket.ID, first,
-			service.AttachedFile{Name: "big.bin", Content: make([]byte, model.MaxAttachmentBytes+1)})), "attachmentTooLarge"},
+			command.AttachedFile{Name: "big.bin", Content: make([]byte, model.MaxAttachmentBytes+1)})), "attachmentTooLarge"},
 	} {
 		if refused.code == "" {
 			if apperror.KindOf(refused.err) != apperror.KindNotFound {

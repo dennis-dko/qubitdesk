@@ -266,7 +266,7 @@ func TestNoFileIsAddedToAnAnswerByMailOnceItIsWritten(t *testing.T) {
 	f := newTicketFixture(t)
 	tickets := f.tickets.WithOutgoing(aServer)
 	ticket := f.open(t, f.agent, f.desk, "Printer jams")
-	file := service.AttachedFile{Name: "jam.txt", Type: "text/plain", Content: []byte("page 3")}
+	file := command.AttachedFile{Name: "jam.txt", Type: "text/plain", Content: []byte("page 3")}
 
 	answer, err := tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
 		Channel: ptr("email"), Body: ptr("It is fixed."), To: ptr("carl@example.com"),
@@ -288,5 +288,89 @@ func TestNoFileIsAddedToAnAnswerByMailOnceItIsWritten(t *testing.T) {
 
 	if _, err := tickets.AddAttachment(ctx, f.agent, ticket.ID, note.ID, file); err != nil {
 		t.Errorf("a file added to a note answered %v", err)
+	}
+}
+
+// An article is written with its files in one go - each kept with it and named
+// in the history - and refused whole where one of them is refused, so that
+// nothing of it is left standing to be written a second time. An answer by
+// mail takes its files along this way, as it takes none afterwards.
+func TestAnArticleIsWrittenWithItsFilesOrNotAtAll(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	tickets := f.tickets.WithOutgoing(aServer)
+	ticket := f.open(t, f.agent, f.desk, "Printer jams")
+
+	file := func(name string, size int) command.AttachedFile {
+		return command.AttachedFile{Name: name, Type: "text/plain", Content: []byte(strings.Repeat("x", size))}
+	}
+
+	answer := func(files ...command.AttachedFile) command.AddArticleCommand {
+		return command.AddArticleCommand{
+			Channel: ptr("email"), Body: ptr("The log is attached."), To: ptr("carl@example.com"), Files: files,
+		}
+	}
+
+	written, err := tickets.AddArticle(ctx, f.agent, ticket.ID, answer(file("jam.log", 6), file("photo.png", 4)))
+	if err != nil {
+		t.Fatalf("answer with two files: %v", err)
+	}
+
+	kept, err := tickets.Attachments(ctx, f.agent, ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(kept) != 2 || kept[0].ArticleID != written.ID || kept[0].Filename != "jam.log" ||
+		kept[1].Filename != "photo.png" || kept[1].Size != 4 {
+		t.Errorf("the answer keeps %+v; want its two files with it", kept)
+	}
+
+	history, err := tickets.History(ctx, f.agent, ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	attached := 0
+
+	for _, entry := range history {
+		if entry.Event == model.HistoryAttachment {
+			attached++
+		}
+	}
+
+	if attached != 2 {
+		t.Errorf("the history names %d files attached, want 2", attached)
+	}
+
+	many := make([]command.AttachedFile, model.MaxMailFiles+1)
+	for i := range many {
+		many[i] = file("part.txt", 1)
+	}
+
+	for _, refused := range []struct {
+		what  string
+		files []command.AttachedFile
+		code  string
+	}{
+		{"an empty file", []command.AttachedFile{file("fine.txt", 3), file("empty.txt", 0)}, "noFileUploaded"},
+		{"a file too large", []command.AttachedFile{file("huge.bin", model.MaxAttachmentBytes+1)}, "attachmentTooLarge"},
+		{"too many files", many, "tooManyFiles"},
+		{"files too large together", []command.AttachedFile{
+			file("a.bin", model.MaxArticleFilesBytes/2+1), file("b.bin", model.MaxArticleFilesBytes/2+1),
+		}, "filesTooLarge"},
+	} {
+		if _, err := tickets.AddArticle(ctx, f.agent, ticket.ID, answer(refused.files...)); errorCode(err) != refused.code {
+			t.Errorf("an answer with %s answered %v, want %s", refused.what, err, refused.code)
+		}
+	}
+
+	articles, err := tickets.Articles(ctx, f.agent, ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(articles) != 2 {
+		t.Errorf("after the refusals the ticket holds %d articles, want the opening and the answer", len(articles))
 	}
 }

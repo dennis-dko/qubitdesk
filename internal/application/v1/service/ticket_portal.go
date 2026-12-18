@@ -32,7 +32,7 @@ type PortalService interface {
 	OpenFromPortal(ctx context.Context, caller *Principal, cmd command.PortalTicketCommand) (*model.Ticket, error)
 	AnswerFromPortal(ctx context.Context, caller *Principal, id uint, cmd command.PortalAnswerCommand) (*model.Article, error)
 	AttachFromPortal(ctx context.Context, caller *Principal, ticketID, articleID uint,
-		file AttachedFile) (*model.Attachment, error)
+		file command.AttachedFile) (*model.Attachment, error)
 }
 
 var _ PortalService = (*TicketApplicationService)(nil)
@@ -603,7 +603,7 @@ func (s *TicketApplicationService) AttachFromPortal(
 	ctx context.Context,
 	caller *Principal,
 	ticketID, articleID uint,
-	file AttachedFile,
+	file command.AttachedFile,
 ) (*model.Attachment, error) {
 	ticket, contact, err := s.followed(ctx, caller, ticketID)
 	if err != nil {

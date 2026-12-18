@@ -47,8 +47,10 @@ type TicketRepository interface {
 	// of both are written.
 	Merge(ctx context.Context, merged *model.Ticket, history []model.HistoryEntry, by *uint) error
 
-	// AddArticle stores an article, the time noted with it and the history
-	// saying so, and marks the ticket changed at the article's moment.
+	// AddArticle stores an article, the files it is written with, the time noted
+	// with it and the history saying so, all or none of them, and marks the
+	// ticket changed at the article's moment. The files are handed back with
+	// their ids.
 	// firstResponse is when the article answered the ticket for the first time
 	// where it did; a ticket already answered keeps the moment it was.
 	// renewsLock starts the time a locked ticket's lock runs for again, at the

@@ -436,8 +436,9 @@ func (r *TicketRepository) Watchers(ctx context.Context, ticketID uint) ([]uint,
 	return r.ids(ctx, "SELECT user_id FROM ticket_watchers WHERE ticket_id = ? ORDER BY user_id", ticketID)
 }
 
-// insertArticle stores an article and the time noted with it, and answers the
-// article's id.
+// insertArticle stores an article, the files it is written with and the time
+// noted with it, and answers the article's id. The files are given their ids
+// and the article's where they are.
 func insertArticle(ctx context.Context, tx base, article *model.Article, minutes int) (uint, error) {
 	id, err := tx.insert(ctx,
 		"INSERT INTO articles (ticket_id, sender, channel, customer_visible, subject, body, author_id, contact_id, "+
@@ -453,6 +454,16 @@ func insertArticle(ctx context.Context, tx base, article *model.Article, minutes
 	if article.Sending != nil {
 		if err := insertSending(ctx, tx, id, article.Sending, article.CreatedAt); err != nil {
 			return 0, err
+		}
+	}
+
+	for _, file := range article.Files {
+		file.ArticleID = id
+
+		if file.ID, err = tx.insert(ctx,
+			"INSERT INTO attachments (article_id, filename, content_type, size, content) VALUES (?, ?, ?, ?, ?)",
+			id, file.Filename, file.ContentType, file.Size, file.Content); err != nil {
+			return 0, apperror.Internal(err)
 		}
 	}
 

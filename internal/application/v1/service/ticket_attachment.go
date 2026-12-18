@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
@@ -18,7 +19,7 @@ func (s *TicketApplicationService) AddAttachment(
 	ctx context.Context,
 	caller *Principal,
 	ticketID, articleID uint,
-	file AttachedFile,
+	file command.AttachedFile,
 ) (*model.Attachment, error) {
 	ticket, _, err := s.reached(ctx, caller, ticketID, true)
 	if err != nil {
@@ -47,10 +48,40 @@ func (s *TicketApplicationService) AddAttachment(
 	return s.tickets.AddAttachment(ctx, attachment, now, change.entries)
 }
 
+// writtenFiles are the files an article is written with, each bounded as every
+// file is and all of them together as a message carrying them can be - refused
+// whole where one of them is, before anything is written, so that nothing of
+// the article is left standing to be written a second time.
+func writtenFiles(ticketID uint, files []command.AttachedFile) ([]*model.Attachment, error) {
+	if len(files) > model.MaxMailFiles {
+		return nil, apperror.Invalidf("an article is written with at most %d files", model.MaxMailFiles).
+			WithCode("tooManyFiles", model.MaxMailFiles)
+	}
+
+	written := make([]*model.Attachment, 0, len(files))
+	total := 0
+
+	for _, file := range files {
+		attachment, err := boundedAttachment(ticketID, 0, file)
+		if err != nil {
+			return nil, err
+		}
+
+		if total += attachment.Size; total > model.MaxArticleFilesBytes {
+			return nil, apperror.Invalidf("the files of an article may hold at most %d MB together",
+				model.MaxArticleFilesBytes>>20).WithCode("filesTooLarge", model.MaxArticleFilesBytes>>20)
+		}
+
+		written = append(written, attachment)
+	}
+
+	return written, nil
+}
+
 // boundedAttachment is the file to keep with the article, refused where there is
 // nothing in it or more than a file may hold, with its name and type made
 // plain.
-func boundedAttachment(ticketID, articleID uint, file AttachedFile) (*model.Attachment, error) {
+func boundedAttachment(ticketID, articleID uint, file command.AttachedFile) (*model.Attachment, error) {
 	if len(file.Content) == 0 {
 		return nil, apperror.Invalidf("no file was uploaded").WithCode("noFileUploaded")
 	}
@@ -65,14 +96,6 @@ func boundedAttachment(ticketID, articleID uint, file AttachedFile) (*model.Atta
 		Filename: model.AttachmentName(file.Name), ContentType: model.AttachmentType(file.Type),
 		Size: len(file.Content), Content: file.Content,
 	}, nil
-}
-
-// AttachedFile is a file as it arrived, with the name and the type it was sent
-// under, which AddAttachment makes plain before it keeps them.
-type AttachedFile struct {
-	Name    string
-	Type    string
-	Content []byte
 }
 
 // Attachments lists the files of a ticket the caller reaches, without content.

@@ -211,6 +211,12 @@ type Article struct {
 	// that has come; none for an article that goes nowhere.
 	Sending *ArticleSending
 
+	// Files are the files an article is written with, kept with it in the
+	// transaction that writes it, so that an answer by mail never goes out
+	// without them. Written only: an article read back names its files through
+	// the ticket's attachments.
+	Files []*Attachment
+
 	CreatedAt time.Time
 }
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
@@ -131,7 +132,7 @@ func (s *TicketApplicationService) Receive(
 
 	for _, file := range mail.Files {
 		attachment, err := boundedAttachment(written.TicketID, written.ID,
-			AttachedFile{Name: file.Name, Type: file.ContentType, Content: file.Content})
+			command.AttachedFile{Name: file.Name, Type: file.ContentType, Content: file.Content})
 		if err != nil {
 			continue
 		}

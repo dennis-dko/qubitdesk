@@ -80,6 +80,14 @@ type UpdateTicketCommand struct {
 	Locked *bool
 }
 
+// AttachedFile is a file as it arrived, with the name and the type it was sent
+// under, which the ticket service makes plain before it keeps them.
+type AttachedFile struct {
+	Name    string
+	Type    string
+	Content []byte
+}
+
 // AddArticleCommand writes an article in a ticket, with the time worked for it.
 type AddArticleCommand struct {
 	Channel         *string
@@ -93,4 +101,8 @@ type AddArticleCommand struct {
 	To  *string
 	Cc  *string
 	Bcc *string
+
+	// Files are written with the article, in the transaction that writes it:
+	// an answer by mail takes no file afterwards.
+	Files []AttachedFile
 }

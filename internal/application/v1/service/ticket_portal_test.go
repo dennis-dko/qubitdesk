@@ -178,13 +178,13 @@ func TestACustomerIsShownOnlyWhatIsMeantForThem(t *testing.T) {
 	}
 
 	internal, err := f.tickets.AddAttachment(ctx, f.agent, ticket.ID, note.ID,
-		service.AttachedFile{Name: "inventory.txt", Content: []byte("stock")})
+		command.AttachedFile{Name: "inventory.txt", Content: []byte("stock")})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	shown, err := f.tickets.AddAttachment(ctx, f.agent, ticket.ID, answer.ID,
-		service.AttachedFile{Name: "tracking.txt", Content: []byte("parcel")})
+		command.AttachedFile{Name: "tracking.txt", Content: []byte("parcel")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -380,7 +380,7 @@ func TestACustomerAttachesFilesOnlyToTheirOwnWords(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	file := service.AttachedFile{Name: "display.jpg", Type: "image/jpeg", Content: []byte("jpeg")}
+	file := command.AttachedFile{Name: "display.jpg", Type: "image/jpeg", Content: []byte("jpeg")}
 
 	if _, err := f.tickets.AttachFromPortal(ctx, f.customer, ticket.ID, reply.ID, file); err != nil {
 		t.Errorf("attach to his own answer: %v", err)
