@@ -10271,11 +10271,17 @@ async function startConfigItem() {
   form.elements.name.focus();
 }
 
-/** Draws the fields of a new item of the class chosen, from its definition as it stands. */
+/**
+ * Draws the fields of a new item of the class chosen, from its definition as it
+ * stands - of the class chosen last, which another class chosen while this one's
+ * definition was on its way would otherwise not be.
+ */
 async function drawNewItemFields() {
+  const newest = beginLoad($('#configitem-detail'));
   const form = $('#form-configitem');
   const classId = Number(form.elements.classId.value);
   const definition = classId ? (await classDefinitions(classId))[0] : null;
+  if (!newest()) return;
 
   fillStateChoices(form, null);
   await drawItemAttributes(definition?.attributes ?? [], {}, false);
@@ -10301,14 +10307,21 @@ function fillStateChoices(form, version) {
  * class's definition as it stands now - which is what the next version is
  * written under - and its versions below. Read only for whoever may not write
  * items.
+ *
+ * The item opened last is the one shown: an open overtaken by a later one, by a
+ * new item begun or by the item being put away stops at its next answer, as a
+ * ticket's does - see openTicket.
  */
 async function openConfigItem(id) {
+  const newest = beginLoad($('#configitem-detail'));
   let item;
   let versions;
 
   try {
     [item, versions] = await Promise.all([api(`/cmdb/items/${id}`), api(`/cmdb/items/${id}/versions`)]);
   } catch (err) {
+    if (!newest()) return;
+
     toastFailure(err);
     closeConfigItem();
     await loadConfigItemPage();
@@ -10316,10 +10329,13 @@ async function openConfigItem(id) {
     return;
   }
 
+  if (!newest()) return;
+
   itemShown = { item, versions: versions?.items ?? [], version: null };
 
   const form = $('#form-configitem');
   const definition = (await classDefinitions(item.classId))[0];
+  if (!newest()) return;
 
   resetConfigItemForm({ keepShown: true });
   $('#configitem-detail').hidden = false;
@@ -10345,6 +10361,8 @@ async function openConfigItem(id) {
   $('#configitem-delete').hidden = !can('assets:write');
 
   await drawItemAttributes(definition?.attributes ?? [], item.version.data, !can('assets:write'));
+  if (!newest()) return;
+
   drawItemVersions();
 
   const linked = $('#configitem-links');
@@ -10421,12 +10439,20 @@ function drawItemVersions() {
  * Draws a definition's attributes into the form, holding what data says: each
  * as often as it occurs there, or as often as the definition starts it with,
  * and never fewer times than it has to occur.
+ *
+ * Only the newest drawing is kept. The lists and names it reads first can take
+ * a while, and a drawing begun earlier and finished later put one class's fields
+ * under another's name, or one item's values into the form of the item opened
+ * after it - where keeping a version writes them.
  */
 async function drawItemAttributes(attributes, data, readOnly) {
+  const box = $('#configitem-attributes');
+  const newest = beginLoad(box);
+
   await readListsOf(attributes);
   const labels = await referenceLabels(attributes, data);
+  if (!newest()) return;
 
-  const box = $('#configitem-attributes');
   box.replaceChildren(...attributes.map((attribute) => attributeBlock(attribute, data?.[attribute.key], readOnly,
     labels)));
   enhanceDateFields(box);
@@ -10709,6 +10735,7 @@ function resetConfigItemForm({ keepShown = false } = {}) {
   form.elements.classId.disabled = false;
   $('#configitem-fields').disabled = false;
   $('#configitem-attributes').replaceChildren();
+  dropLoads($('#configitem-attributes'));
   $('#configitem-version-shown').hidden = true;
   stopRedrawing('configItemFormTitle');
   swapTheLabel($('#configitem-form-title'), 'configitem.create', 'Add an item');
@@ -10722,8 +10749,9 @@ function resetConfigItemForm({ keepShown = false } = {}) {
   if (!keepShown) itemShown = null;
 }
 
-/** Closes the item below the list. */
+/** Closes the item below the list, with an open of one still on its way. */
 function closeConfigItem() {
+  dropLoads($('#configitem-detail'));
   resetConfigItemForm();
   $('#configitem-detail').hidden = true;
 }

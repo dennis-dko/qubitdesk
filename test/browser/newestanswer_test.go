@@ -413,7 +413,7 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 		t.Errorf("Alpha was put away before its links came, and they were drawn all the same: %+v", got)
 	}
 
-	p.run("lose Gamma", chromedp.Evaluate(fmt.Sprintf(`api('/tickets/%d', { method: 'DELETE' })`, made.Gone), nil))
+	p.lose(fmt.Sprintf("/tickets/%d", made.Gone))
 	p.holdTheAnswerTo(fmt.Sprintf("/tickets/%d", made.Gone))
 	p.pressRowOf("#table-tickets", "Gamma lamp")
 	p.awaitTheHeldRequest()
@@ -476,6 +476,148 @@ func TestAnItemsReferenceOffersWhatItsNewestSearchFound(t *testing.T) {
 	if offered := p.text(owner + " select"); strings.Contains(offered, "Alpha") {
 		t.Errorf("searched for Alpha and then for Beta, and once Alpha's answer came last the owner offers %q", offered)
 	}
+}
+
+// The item opened last is the one shown, and a new item's fields are those of
+// the class chosen last. An earlier open answered later drew itself over the
+// later one, and one answered once the item was put away opened it again; a
+// class chosen and then another drew the first one's fields under the second
+// one's name once its definition or its lists came, and into a form put away.
+func TestTheItemOpenedLastIsTheOneShown(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made struct {
+		Alpha    uint `json:"alpha"`
+		Beta     uint `json:"beta"`
+		Gone     uint `json:"gone"`
+		Software uint `json:"software"`
+	}
+
+	p.awaitJSON(`(async () => {
+		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+		const classes = (await api('/cmdb/classes')).items;
+		const place = classes.find((entry) => entry.name === 'location');
+		const definition = (await api('/cmdb/classes/' + place.id + '/definitions')).items[0];
+		const least = (attributes) => Object.fromEntries(attributes.filter((a) => a.countMin > 0).map((a) => [a.key,
+			Array.from({ length: a.countMin }, () => (a.sub && a.sub.length ? { sub: least(a.sub) } : {}))]));
+		const offered = async (list) => (await api('/general-catalog?class=' + list)).items.find((v) => v.valid).id;
+		const deploymentStateId = await offered('ITSM::ConfigItem::DeploymentState');
+		const incidentStateId = await offered('ITSM::Core::IncidentState');
+		const item = async (name) => (await send('/cmdb/items', { classId: place.id, name, deploymentStateId,
+			incidentStateId, data: least(definition.attributes) })).id;
+		const made = { alpha: await item('Alpha office'), beta: await item('Beta office'),
+			gone: await item('Gamma office'), software: classes.find((entry) => entry.name === 'software').id };
+		await refreshAll();
+		return made;
+	})()`, &made)
+
+	// Item is the one the versions under the form and "back to the newest" follow.
+	type card struct{ Form, Name, Item string }
+
+	shown := func() card {
+		var got card
+
+		p.evalJSON(`JSON.stringify({
+			form: document.querySelector('#form-configitem').elements.id.value,
+			name: document.querySelector('#form-configitem').elements.name.value,
+			item: String(itemShown?.item?.id ?? ''),
+		})`, &got)
+
+		return got
+	}
+	beta := card{Form: fmt.Sprint(made.Beta), Name: "Beta office", Item: fmt.Sprint(made.Beta)}
+	fields := func() string {
+		var keys string
+
+		p.evalJSON(`JSON.stringify([...document.querySelectorAll('#configitem-attributes [data-key]')]
+			.map((field) => field.dataset.key).join(' '))`, &keys)
+
+		return keys
+	}
+
+	p.run("open the assets", p.openScreen("assets"))
+
+	p.holdTheAnswerTo(fmt.Sprintf("/cmdb/items/%d/versions", made.Alpha))
+	p.pressRowOf("#table-configitem", "Alpha office")
+	p.awaitTheHeldRequest()
+	p.pressRowOf("#table-configitem", "Beta office")
+	p.waitEvaluates("Beta open", `document.querySelector('#form-configitem').elements.name.value`, "Beta office")
+	p.answerTheHeldRequest()
+
+	if got := shown(); got != beta {
+		t.Errorf("Alpha was pressed and then Beta, and once Alpha's answer came last the form holds %+v", got)
+	}
+
+	p.holdTheAnswerTo(fmt.Sprintf("/cmdb/items/%d/versions", made.Alpha))
+	p.pressRowOf("#table-configitem", "Alpha office")
+	p.awaitTheHeldRequest()
+	p.run("put it away", p.click("#configitem-cancel"))
+	p.answerTheHeldRequest()
+
+	if p.visible("#configitem-detail") {
+		t.Errorf("Alpha was pressed and put away before it came, and it opened all the same: %+v", shown())
+	}
+
+	p.lose(fmt.Sprintf("/cmdb/items/%d", made.Gone))
+	p.holdTheAnswerTo(fmt.Sprintf("/cmdb/items/%d", made.Gone))
+	p.pressRowOf("#table-configitem", "Gamma office")
+	p.awaitTheHeldRequest()
+	p.pressRowOf("#table-configitem", "Beta office")
+	p.waitEvaluates("Beta open", `document.querySelector('#form-configitem').elements.name.value`, "Beta office")
+	p.answerTheHeldRequest()
+
+	if got := shown(); got != beta || !p.visible("#configitem-detail") {
+		t.Errorf("Gamma, gone, was pressed and then Beta, and once Gamma's refusal came last the form holds %+v", got)
+	}
+
+	p.run("add an item", p.click("#configitem-new"), chromedp.WaitVisible("#configitem-detail", chromedp.ByID))
+	p.holdTheAnswerTo("Computer%3A%3AType")
+	p.run("choose the computer", p.chooseOptionByText(`#form-configitem [name="classId"]`, "computer"))
+	p.awaitTheHeldRequest()
+	p.run("choose the location", p.chooseOptionByText(`#form-configitem [name="classId"]`, "location"),
+		chromedp.WaitVisible(`#configitem-attributes [data-key="GLN"]`, chromedp.ByQuery))
+
+	location := fields()
+
+	p.answerTheHeldRequest()
+
+	if got := fields(); got != location {
+		t.Errorf("the computer was chosen and then the location, and once the computer's lists came last the "+
+			"form holds the fields %q in place of %q", got, location)
+	}
+
+	p.holdTheAnswerTo(fmt.Sprintf("/cmdb/classes/%d/definitions", made.Software))
+	p.run("choose the software", p.chooseOptionByText(`#form-configitem [name="classId"]`, "software"))
+	p.awaitTheHeldRequest()
+	p.run("choose the location again", p.chooseOptionByText(`#form-configitem [name="classId"]`, "location"))
+	p.answerTheHeldRequest()
+
+	if got := fields(); got != location {
+		t.Errorf("the software was chosen and then the location, and once the software's definition came last "+
+			"the form holds the fields %q in place of %q", got, location)
+	}
+
+	p.holdTheAnswerTo("Hardware%3A%3AType")
+	p.run("choose the hardware", p.chooseOptionByText(`#form-configitem [name="classId"]`, "hardware"))
+	p.awaitTheHeldRequest()
+	p.run("put it away", p.click("#configitem-cancel"))
+	p.answerTheHeldRequest()
+
+	if got := fields(); got != "" {
+		t.Errorf("the hardware was chosen and the new item put away before its lists came, and the form holds "+
+			"the fields %q", got)
+	}
+}
+
+// lose deletes a record through the API and waits until it is gone, so that a
+// request made after it is answered as for a record that is not there.
+func (p *page) lose(path string) {
+	var gone bool
+
+	p.awaitJSON(`api(`+jsString(path)+`, { method: 'DELETE' }).then(() => true)`, &gone)
 }
 
 // chooseKindToLink chooses the kind of record the ticket's link form searches.
