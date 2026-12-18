@@ -27,6 +27,7 @@ type notifying struct {
 	bob           *model.User
 	builtIn       *model.User
 	clock         *time.Time
+	sent          *memory.NotificationRepository
 }
 
 func newNotifying(t *testing.T) notifying {
@@ -55,8 +56,9 @@ func newNotifying(t *testing.T) notifying {
 	clock := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
 	definitions := memory.NewNotificationDefinitionRepository()
 	refs := service.MacroReferences{Catalog: f.catalog, Customers: f.customers, Queues: f.queues, Users: f.users}
+	sent := memory.NewNotificationRepository()
 	notifications := service.NewNotificationService(service.NotificationSources{
-		Definitions: definitions, Sent: memory.NewNotificationRepository(), Tickets: f.repo, Roles: f.roles, Refs: refs,
+		Definitions: definitions, Sent: sent, Tickets: f.repo, Roles: f.roles, Refs: refs,
 	}, func(context.Context) string { return "Europe/Berlin" }).WithClock(func() time.Time { return clock })
 
 	f.tickets.WithNotifications(func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint) {
@@ -68,7 +70,7 @@ func newNotifying(t *testing.T) notifying {
 	return notifying{
 		ticketFixture: f, notifications: notifications,
 		definitions: service.NewNotificationDefinitionApplicationService(definitions, refs),
-		bob:         bob, builtIn: builtIn, clock: &clock,
+		bob:         bob, builtIn: builtIn, clock: &clock, sent: sent,
 	}
 }
 
@@ -531,5 +533,44 @@ func TestWhatTheSchedulerDoesIsSentToo(t *testing.T) {
 	want := []string{"Ada Admin: Moved on", "Agnes Agent: Moved on", "Agnes Agent: Unlocked", "Bob Agent: Moved on"}
 	if !slices.Equal(told, want) {
 		t.Errorf("the housekeeping told %v, want %v", told, want)
+	}
+}
+
+// A notification set up to go out by mail as well is written with each
+// recipient's address, waiting to go out; one that is not goes to the screen
+// and the browsers alone.
+func TestANotificationByMailIsWrittenWithTheRecipientsAddress(t *testing.T) {
+	n := newNotifying(t)
+
+	for name, byMail := range map[string]bool{"By mail": true, "On screen": false} {
+		n.define(t, command.NotificationDefinitionCommand{
+			Name: ptr(name), Events: &[]string{"TicketCreate"}, Recipients: &[]string{"AgentWritePermissions"},
+			ByMail: ptr(byMail),
+			Messages: &[]command.NotificationMessageCommand{
+				{Language: "en", Subject: name + ": <QBD_TICKET_Title>", Body: "Opened."},
+			},
+		})
+	}
+
+	n.open(t, n.agent, n.desk, "Printer")
+
+	due, err := n.sent.Due(context.Background(), n.clock.Add(time.Hour), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var mailed []string
+
+	for _, mail := range due {
+		mailed = append(mailed, mail.To+": "+mail.Notification.Subject)
+	}
+
+	slices.Sort(mailed)
+
+	want := []string{n.admin.User.Email + ": By mail: Printer", "bob@example.com: By mail: Printer"}
+	slices.Sort(want)
+
+	if !slices.Equal(mailed, want) {
+		t.Errorf("going out by mail: %v; want the one set up for it, to each recipient's address", mailed)
 	}
 }

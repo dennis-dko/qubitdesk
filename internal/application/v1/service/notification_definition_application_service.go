@@ -185,6 +185,10 @@ func (s *NotificationDefinitionApplicationService) apply(
 		definition.Optional = *cmd.Optional
 	}
 
+	if cmd.ByMail != nil {
+		definition.ByMail = *cmd.ByMail
+	}
+
 	definition.Events, definition.Criteria, definition.Recipients, definition.Messages = events, criteria, recipients,
 		messages
 

@@ -27,6 +27,10 @@ type NotificationDefinition struct {
 	// VisibleForAgent does; one that is not optional reaches everybody it names.
 	Optional bool
 
+	// ByMail sends it to each recipient's address as well, beside the screen
+	// and the browsers.
+	ByMail bool
+
 	Messages []NotificationMessage
 }
 

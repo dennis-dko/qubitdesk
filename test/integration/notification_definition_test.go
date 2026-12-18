@@ -14,6 +14,7 @@ type notificationDefinitionResponse struct {
 	Name       string   `json:"name"`
 	Events     []string `json:"events"`
 	Recipients []string `json:"recipients"`
+	ByMail     bool     `json:"byMail"`
 	Criteria   struct {
 		QueueIDs []uint `json:"queueIds"`
 	} `json:"criteria"`
@@ -50,7 +51,7 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 	desk := queues.Items[0].ID
 	sent := map[string]any{
 		"name": "Opened", "events": []string{"TicketCreate"}, "recipients": []string{"AgentWritePermissions"},
-		"criteria": map[string]any{"queueIds": []uint{desk}},
+		"criteria": map[string]any{"queueIds": []uint{desk}}, "byMail": true,
 		"messages": []map[string]string{
 			{"language": "en", "subject": "New: <QBD_TICKET_Title>", "body": "A ticket was opened."},
 			{"language": "de", "subject": "Neu: <QBD_TICKET_Title>", "body": "Ein Ticket wurde eröffnet."},
@@ -62,6 +63,7 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 	admin.must(admin.api(http.MethodPost, "/notification-definitions", sent), http.StatusCreated).Data(t, &made)
 
 	if !slices.Equal(made.Events, []string{"TicketCreate"}) || !slices.Equal(made.Criteria.QueueIDs, []uint{desk}) ||
+		!made.ByMail ||
 		len(made.Messages) != 2 || made.Messages[0].Language != "de" || made.Messages[0].Subject != "Neu: <QBD_TICKET_Title>" {
 		t.Fatalf("the notification was made as %+v", made)
 	}

@@ -57,6 +57,7 @@ func TestANotificationIsKeptWithWhatItSays(t *testing.T) {
 		Recipients: &[]string{"AgentWritePermissions", "AgentOwner", "AgentOwner"},
 		OncePerDay: ptr(true),
 		Optional:   ptr(true),
+		ByMail:     ptr(true),
 		Messages: &[]command.NotificationMessageCommand{
 			{Language: "de", Subject: " Neu ", Body: " Ein Ticket wurde eröffnet. "},
 			{Language: "en", Subject: "New", Body: "A ticket was opened."},
@@ -69,7 +70,7 @@ func TestANotificationIsKeptWithWhatItSays(t *testing.T) {
 	wantEvents := []model.TicketEvent{model.EventTicketCreate, model.EventArticleCreate}
 	wantRecipients := []model.NotificationRecipient{model.RecipientOwner, model.RecipientWriters}
 
-	if made.Name != "Opened at the desk" || !made.Valid || !made.OncePerDay || !made.Optional ||
+	if made.Name != "Opened at the desk" || !made.Valid || !made.OncePerDay || !made.Optional || !made.ByMail ||
 		!slices.Equal(made.Events, wantEvents) || !slices.Equal(made.Recipients, wantRecipients) ||
 		!slices.Equal(made.Criteria.QueueIDs, []uint{desk}) || len(made.Messages) != 2 ||
 		made.Messages[0] != (model.NotificationMessage{Language: "de", Subject: "Neu", Body: "Ein Ticket wurde eröffnet."}) {

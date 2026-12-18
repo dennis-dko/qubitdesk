@@ -12,6 +12,7 @@ type NotificationDefinitionCommand struct {
 	Recipients  *[]string
 	OncePerDay  *bool
 	Optional    *bool
+	ByMail      *bool
 	Messages    *[]NotificationMessageCommand
 }
 

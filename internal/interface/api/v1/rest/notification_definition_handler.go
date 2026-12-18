@@ -42,6 +42,7 @@ type NotificationDefinitionResponse struct {
 	Recipients  []string                  `json:"recipients"`
 	OncePerDay  bool                      `json:"oncePerDay"`
 	Optional    bool                      `json:"optional"`
+	ByMail      bool                      `json:"byMail"`
 	Messages    []NotificationMessageBody `json:"messages"`
 }
 
@@ -70,13 +71,14 @@ type NotificationDefinitionRequest struct {
 	Recipients  *[]string                  `json:"recipients"`
 	OncePerDay  *bool                      `json:"oncePerDay"`
 	Optional    *bool                      `json:"optional"`
+	ByMail      *bool                      `json:"byMail"`
 	Messages    *[]NotificationMessageBody `json:"messages"`
 }
 
 func (r NotificationDefinitionRequest) command() command.NotificationDefinitionCommand {
 	cmd := command.NotificationDefinitionCommand{
 		Name: r.Name, Description: r.Description, Valid: r.Valid, Events: r.Events, Recipients: r.Recipients,
-		OncePerDay: r.OncePerDay, Optional: r.Optional,
+		OncePerDay: r.OncePerDay, Optional: r.Optional, ByMail: r.ByMail,
 	}
 
 	if r.Criteria != nil {
@@ -102,7 +104,8 @@ func newNotificationDefinitionResponse(definition *model.NotificationDefinition)
 		ID: definition.ID, Name: definition.Name, Description: definition.Description, Valid: definition.Valid,
 		Events: make([]string, 0, len(definition.Events)), Criteria: newJobCriteriaBody(definition.Criteria),
 		Recipients: make([]string, 0, len(definition.Recipients)), OncePerDay: definition.OncePerDay,
-		Optional: definition.Optional, Messages: make([]NotificationMessageBody, 0, len(definition.Messages)),
+		Optional: definition.Optional, ByMail: definition.ByMail,
+		Messages: make([]NotificationMessageBody, 0, len(definition.Messages)),
 	}
 
 	for _, event := range definition.Events {

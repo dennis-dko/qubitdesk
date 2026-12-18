@@ -62,6 +62,7 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 			subject.value = '';
 			subject.dispatchEvent(new Event('input', { bubbles: true }));
 		})()`, nil),
+		chromedp.Click(`#form-notification [name="byMail"]`, chromedp.ByQuery),
 		p.click("#notification-submit"))
 	p.waitForText("#table-notification tbody", "Opened at the desk")
 
@@ -74,17 +75,19 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 		Languages []string `json:"languages"`
 		Queues    []uint   `json:"queues"`
 		Desk      uint     `json:"desk"`
+		ByMail    bool     `json:"byMail"`
 	}
 
 	p.awaitJSON(`(async () => {
 		const made = (await api('/notification-definitions')).items.find((n) => n.name === 'Opened at the desk');
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
-		return { languages: made.messages.map((m) => m.language), queues: made.criteria.queueIds, desk: desk.id };
+		return { languages: made.messages.map((m) => m.language), queues: made.criteria.queueIds, desk: desk.id,
+			byMail: made.byMail };
 	})()`, &saved)
 
-	if !slices.Equal(saved.Languages, []string{"en"}) || !slices.Equal(saved.Queues, []uint{saved.Desk}) {
-		t.Errorf("the server keeps the notification speaking %v about the queues %v; want English about the desk",
-			saved.Languages, saved.Queues)
+	if !slices.Equal(saved.Languages, []string{"en"}) || !slices.Equal(saved.Queues, []uint{saved.Desk}) || !saved.ByMail {
+		t.Errorf("the server keeps the notification speaking %v about the queues %v, by mail %v; want English "+
+			"about the desk, by mail", saved.Languages, saved.Queues, saved.ByMail)
 	}
 
 	p.run("open it again", chromedp.Evaluate(`[...document.querySelectorAll('#table-notification tbody tr')]
@@ -95,8 +98,12 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 
 	p.evalJSON(`JSON.stringify(document.querySelector('#notification-events [data-event="TicketCreate"]').checked)`, &ticked)
 
-	if !ticked || p.value(english+`[data-part="subject"]`) != "New: <QBD_TICKET_Title>" {
-		t.Errorf("the opened notification shows its event %v and its subject %q", ticked,
+	var byMail bool
+
+	p.evalJSON(`JSON.stringify(document.querySelector('#form-notification [name="byMail"]').checked)`, &byMail)
+
+	if !ticked || !byMail || p.value(english+`[data-part="subject"]`) != "New: <QBD_TICKET_Title>" {
+		t.Errorf("the opened notification shows its event %v, by mail %v and its subject %q", ticked, byMail,
 			p.value(english+`[data-part="subject"]`))
 	}
 }

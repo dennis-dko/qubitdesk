@@ -1546,6 +1546,7 @@
   "nav.ticketSetup": "Ticket-Einrichtung",
   "nav.tickets": "Tickets",
   "nav.users": "Benutzer",
+  "notification.byMail": "Auch per Mail, an die Adresse jedes Agenten",
   "notification.create": "Benachrichtigung anlegen",
   "notification.criteriaHint": "Um ein Ticket geht es ihr, wenn es in einer der eingeschalteten Queues, Status, Prioritäten und Tickettypen ist; eine Liste, in der nichts eingeschaltet ist, nimmt jedes, also ist gar nichts eingeschaltet jedes Ticket.",
   "notification.edit": "Benachrichtigung „{0}“ bearbeiten",

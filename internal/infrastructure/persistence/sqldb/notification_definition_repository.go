@@ -35,6 +35,7 @@ type notificationData struct {
 	Recipients []string    `json:"recipients"`
 	OncePerDay bool        `json:"oncePerDay,omitempty"`
 	Optional   bool        `json:"optional,omitempty"`
+	ByMail     bool        `json:"byMail,omitempty"`
 }
 
 func scanNotificationDefinition(row interface{ Scan(dest ...any) error }) (*model.NotificationDefinition, error) {
@@ -67,7 +68,7 @@ func scanNotificationDefinition(row interface{ Scan(dest ...any) error }) (*mode
 		definition.Recipients = append(definition.Recipients, model.NotificationRecipient(recipient))
 	}
 
-	definition.OncePerDay, definition.Optional = kept.OncePerDay, kept.Optional
+	definition.OncePerDay, definition.Optional, definition.ByMail = kept.OncePerDay, kept.Optional, kept.ByMail
 
 	return &definition, nil
 }
@@ -84,6 +85,7 @@ func encodeNotificationData(definition *model.NotificationDefinition) (string, e
 		Recipients: make([]string, 0, len(definition.Recipients)),
 		OncePerDay: definition.OncePerDay,
 		Optional:   definition.Optional,
+		ByMail:     definition.ByMail,
 	}
 
 	for _, event := range definition.Events {

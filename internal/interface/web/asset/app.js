@@ -8456,6 +8456,7 @@ function saveNotification(form) {
     criteria: criteriaOf(form),
     oncePerDay: form.elements.oncePerDay.checked,
     optional: form.elements.optional.checked,
+    byMail: form.elements.byMail.checked,
     messages: notificationMessagesOf(form),
     valid: form.elements.valid.checked,
   });
@@ -8478,6 +8479,7 @@ function editNotification(definition) {
   form.elements.description.value = definition.description;
   form.elements.oncePerDay.checked = definition.oncePerDay;
   form.elements.optional.checked = definition.optional;
+  form.elements.byMail.checked = definition.byMail;
   form.elements.valid.checked = definition.valid;
   fillNotificationForm(form, definition);
 

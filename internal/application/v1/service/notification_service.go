@@ -185,11 +185,17 @@ func (s *NotificationService) OnTicketEvents(ctx context.Context, ticketID uint,
 			message := definition.MessageFor(user.Language)
 			words := around.words(user.Language)
 
-			notifications = append(notifications, model.Notification{
+			notified := model.Notification{
 				UserID: user.ID, TicketID: ticket.ID, DefinitionID: definition.ID,
 				Subject: shortened(fillTags(message.Subject, words), model.MaxTicketTitleLength),
 				Body:    fillTags(message.Body, words), CreatedAt: now,
-			})
+			}
+
+			if definition.ByMail {
+				notified.MailTo = user.Email
+			}
+
+			notifications = append(notifications, notified)
 		}
 	}
 
