@@ -61,6 +61,8 @@ func (r *UserRepository) PurgeUser(ctx context.Context, userID uint) error {
 			{"work orders assigned", "UPDATE work_orders SET agent_id = NULL WHERE agent_id = ?"},
 			{"link to a contact", "UPDATE contacts SET user_id = NULL WHERE user_id = ?"},
 			{"watched tickets", "DELETE FROM ticket_watchers WHERE user_id = ?"},
+			{"notifications by mail", "DELETE FROM notification_mails WHERE notification_id IN " +
+				"(SELECT id FROM notifications WHERE user_id = ?)"},
 			{"notifications", "DELETE FROM notifications WHERE user_id = ?"},
 			{"queues to be told about", "DELETE FROM user_queues WHERE user_id = ?"},
 			{"saved searches", "DELETE FROM ticket_searches WHERE user_id = ?"},

@@ -15,6 +15,27 @@ type Notification struct {
 	Body         string
 	CreatedAt    time.Time
 	ReadAt       *time.Time
+
+	// MailTo is the address the notification goes out to by mail as well,
+	// written with it; empty where it goes to the screen and the browsers alone.
+	MailTo string
+}
+
+// NotificationMail is a notification on its way to the agent by mail: the
+// address it goes to and how far its sending has come, as an answer by mail
+// says it. The message is put together from the notification when it is sent.
+type NotificationMail struct {
+	Notification  Notification
+	To            string
+	Attempts      int
+	NextAttemptAt *time.Time
+	LastError     string
+	SentAt        *time.Time
+}
+
+// State says where the sending stands, as an answer by mail's does.
+func (m NotificationMail) State() SendingState {
+	return sendingState(m.SentAt, m.NextAttemptAt)
 }
 
 // MaxNotificationsListed bounds how many of an agent's notifications a listing

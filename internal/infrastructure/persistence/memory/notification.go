@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strconv"
@@ -20,11 +21,16 @@ type NotificationRepository struct {
 	pushed map[uint]bool
 	off    map[uint][]uint
 	next   uint
+
+	// mails are the notifications going out by mail, by notification.
+	mails map[uint]*model.NotificationMail
 }
 
 // NewNotificationRepository creates an empty notification repository.
 func NewNotificationRepository() *NotificationRepository {
-	return &NotificationRepository{pushed: map[uint]bool{}, off: map[uint][]uint{}, next: 1}
+	return &NotificationRepository{
+		pushed: map[uint]bool{}, off: map[uint][]uint{}, next: 1, mails: map[uint]*model.NotificationMail{},
+	}
 }
 
 func (r *NotificationRepository) SwitchedOff(_ context.Context, userID uint) ([]uint, error) {
@@ -70,6 +76,11 @@ func (r *NotificationRepository) Add(_ context.Context, notifications []model.No
 		n.ID = r.next
 		r.next++
 		r.sent = append(r.sent, n)
+
+		if n.MailTo != "" {
+			due := n.CreatedAt
+			r.mails[n.ID] = &model.NotificationMail{Notification: n, To: n.MailTo, NextAttemptAt: &due}
+		}
 	}
 
 	return nil
@@ -180,4 +191,70 @@ func (r *NotificationRepository) SentSince(
 		return n.DefinitionID == definitionID && n.TicketID == ticketID && n.UserID == userID &&
 			!n.CreatedAt.Before(since)
 	}), nil
+}
+
+var _ repository.NotificationMailRepository = (*NotificationRepository)(nil)
+
+func (r *NotificationRepository) Due(_ context.Context, now time.Time, limit int) ([]model.NotificationMail, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	due := make([]model.NotificationMail, 0)
+
+	for _, mail := range r.mails {
+		if mail.NextAttemptAt != nil && !mail.NextAttemptAt.After(now) {
+			due = append(due, *mail)
+		}
+	}
+
+	slices.SortFunc(due, func(a, b model.NotificationMail) int {
+		return cmp.Or(a.NextAttemptAt.Compare(*b.NextAttemptAt), cmp.Compare(a.Notification.ID, b.Notification.ID))
+	})
+
+	if len(due) > limit {
+		due = due[:limit]
+	}
+
+	return due, nil
+}
+
+func (r *NotificationRepository) Sent(_ context.Context, notificationID uint, attempts int, at time.Time) error {
+	return r.changeMail(notificationID, func(mail *model.NotificationMail) {
+		sent := at
+		mail.Attempts, mail.NextAttemptAt, mail.LastError, mail.SentAt = attempts, nil, "", &sent
+	})
+}
+
+func (r *NotificationRepository) Retry(
+	_ context.Context,
+	notificationID uint,
+	attempts int,
+	next time.Time,
+	reason string,
+) error {
+	return r.changeMail(notificationID, func(mail *model.NotificationMail) {
+		mail.Attempts, mail.NextAttemptAt, mail.LastError = attempts, &next, reason
+	})
+}
+
+func (r *NotificationRepository) GiveUp(_ context.Context, notificationID uint, attempts int, reason string) error {
+	return r.changeMail(notificationID, func(mail *model.NotificationMail) {
+		mail.Attempts, mail.NextAttemptAt, mail.LastError = attempts, nil, reason
+	})
+}
+
+// changeMail changes what waits to go out by mail for a notification, under the
+// repository's lock.
+func (r *NotificationRepository) changeMail(notificationID uint, change func(*model.NotificationMail)) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	mail, ok := r.mails[notificationID]
+	if !ok {
+		return apperror.NotFound("notification", strconv.FormatUint(uint64(notificationID), 10))
+	}
+
+	change(mail)
+
+	return nil
 }

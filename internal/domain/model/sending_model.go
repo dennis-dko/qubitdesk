@@ -34,10 +34,16 @@ const (
 // State says where the sending stands: sent once the server took it, waiting
 // while another attempt is due, and failed once none is.
 func (s *ArticleSending) State() SendingState {
+	return sendingState(s.SentAt, s.NextAttemptAt)
+}
+
+// sendingState is where a sending stands, for an answer by mail and a
+// notification by mail alike.
+func sendingState(sentAt, nextAttemptAt *time.Time) SendingState {
 	switch {
-	case s.SentAt != nil:
+	case sentAt != nil:
 		return SendingSent
-	case s.NextAttemptAt != nil:
+	case nextAttemptAt != nil:
 		return SendingWaiting
 	default:
 		return SendingFailed

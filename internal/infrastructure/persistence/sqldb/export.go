@@ -48,6 +48,8 @@ var accountExport = []struct {
 	{"watched-tickets", "SELECT ticket_id FROM ticket_watchers WHERE user_id = ? ORDER BY ticket_id"},
 	{"notifications", "SELECT ticket_id, definition_id, created_at, read_at " +
 		"FROM notifications WHERE user_id = ? ORDER BY id"},
+	{"notifications-by-mail", "SELECT n.ticket_id, m.to_address, m.sent_at " +
+		"FROM notification_mails m LEFT JOIN notifications n ON n.id = m.notification_id WHERE n.user_id = ? ORDER BY m.id"},
 	{"queues-told-about", "SELECT queue_id FROM user_queues WHERE user_id = ? ORDER BY queue_id"},
 	{"saved-searches", "SELECT name, query, created_at FROM ticket_searches WHERE user_id = ? ORDER BY name"},
 	{"notifications-switched-off", "SELECT definition_id FROM notification_opt_outs WHERE user_id = ? " +

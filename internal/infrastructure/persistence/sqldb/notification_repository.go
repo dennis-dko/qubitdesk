@@ -29,10 +29,22 @@ func (r *NotificationRepository) Add(ctx context.Context, notifications []model.
 
 	return r.withTx(ctx, func(tx base) error {
 		for _, n := range notifications {
-			if _, err := tx.exec(ctx,
+			id, err := tx.insert(ctx,
 				"INSERT INTO notifications (user_id, ticket_id, definition_id, subject, body, created_at) "+
 					"VALUES (?, ?, ?, ?, ?, ?)",
-				n.UserID, n.TicketID, n.DefinitionID, n.Subject, n.Body, n.CreatedAt.UTC()); err != nil {
+				n.UserID, n.TicketID, n.DefinitionID, n.Subject, n.Body, n.CreatedAt.UTC())
+			if err != nil {
+				return apperror.Internal(err)
+			}
+
+			if n.MailTo == "" {
+				continue
+			}
+
+			if _, err := tx.exec(ctx,
+				"INSERT INTO notification_mails (notification_id, to_address, next_attempt_at, created_at) "+
+					"VALUES (?, ?, ?, ?)",
+				id, n.MailTo, n.CreatedAt.UTC(), n.CreatedAt.UTC()); err != nil {
 				return apperror.Internal(err)
 			}
 		}

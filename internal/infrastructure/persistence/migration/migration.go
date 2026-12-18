@@ -265,6 +265,12 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// What the sender of an answer a queue takes no more is told.
 		20261218020000: {UP: addQueueFollowUpRejection},
+
+		// Notifications on their way by mail.
+		20261218030000: {UP: func(d migration.Datasource) error { return createNotificationMails(d, dialect) }},
+		20261218030100: {UP: func(d migration.Datasource) error {
+			return createIndex(d, "idx_notification_mails_due", "notification_mails", "next_attempt_at")
+		}},
 	})
 }
 
@@ -1727,6 +1733,24 @@ func createMailOutbox(d migration.Datasource, dialect string) error {
 		%[1]s,
 		article_id %[2]s NOT NULL UNIQUE REFERENCES articles(id),
 		bcc_addresses VARCHAR(2000) NOT NULL DEFAULT '',
+		attempts INT NOT NULL DEFAULT 0,
+		next_attempt_at %[3]s,
+		last_error VARCHAR(500) NOT NULL DEFAULT '',
+		sent_at %[3]s,
+		created_at %[3]s NOT NULL
+	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect)))
+}
+
+// createNotificationMails keeps the notifications going out by mail until the
+// server has taken them, as the outbox keeps the answers: the address each goes
+// to, written with the notification, and how far its sending has come. The
+// message is put together from the notification when it is sent.
+// notification_id is unique: a notification goes out by mail once.
+func createNotificationMails(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE notification_mails (
+		%[1]s,
+		notification_id %[2]s NOT NULL UNIQUE REFERENCES notifications(id),
+		to_address VARCHAR(255) NOT NULL,
 		attempts INT NOT NULL DEFAULT 0,
 		next_attempt_at %[3]s,
 		last_error VARCHAR(500) NOT NULL DEFAULT '',

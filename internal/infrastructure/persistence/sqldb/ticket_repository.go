@@ -375,6 +375,7 @@ func (r *TicketRepository) Delete(ctx context.Context, id uint) error {
 			"DELETE FROM articles WHERE ticket_id = ?",
 			"DELETE FROM ticket_history WHERE ticket_id = ?",
 			"DELETE FROM ticket_watchers WHERE ticket_id = ?",
+			"DELETE FROM notification_mails WHERE notification_id IN (SELECT id FROM notifications WHERE ticket_id = ?)",
 			"DELETE FROM notifications WHERE ticket_id = ?",
 		} {
 			if _, err := tx.exec(ctx, statement, id); err != nil {

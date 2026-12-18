@@ -68,6 +68,7 @@ var BackupTables = []string{
 	"notification_opt_outs",
 	"notification_messages",
 	"notifications",
+	"notification_mails",
 	"macros",
 	"macro_actions",
 	"exec_plans",
