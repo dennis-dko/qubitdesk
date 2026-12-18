@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -114,6 +115,89 @@ func TestWhatWasTypedIsStillThereAfterAReload(t *testing.T) {
 	if after != "[]" {
 		t.Errorf("drafts survived signing out: %s", after)
 	}
+}
+
+// An article is kept with the ticket it was written for. The article form is one
+// form for every ticket, and what was half written in it stayed when another
+// ticket was opened - one press from going into that ticket - and came back
+// after a reload under whichever ticket was open. With an answer by mail it is
+// worse than words in the wrong place: the address typed for one customer stood
+// in the next ticket's form, and the answer went to them. So each ticket keeps
+// its own: another ticket opens on an empty form, its own words come back when
+// it is opened again - a template it was started from too, which no typing
+// announces - a reload keeps both where they were written, a ticket put away
+// takes its words out of the form, and an article sent takes its draft with it
+// and nobody else's, even when another ticket was opened while it was on its
+// way.
+func TestAnArticleIsKeptWithTheTicketItWasWrittenFor(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`
+		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		for (const title of ['Alpha printer', 'Beta screen']) {
+			await send('/tickets', { title, queueId: desk.id, body: 'It broke.' });
+		}
+		await send('/response-templates', { name: 'On it', body: 'We are on it.' });`)
+
+	const body = `#form-article [name="body"]`
+
+	written := func(step, ticket, want string) {
+		t.Helper()
+
+		p.openTicketTitled(ticket)
+
+		if got := p.value(body); got != want {
+			t.Errorf("%s: the article form of %s reads %q, want %q", step, ticket, got, want)
+		}
+	}
+
+	p.run("open the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
+	p.openTicketTitled("Alpha printer")
+	p.run("write for Alpha", chromedp.SendKeys(body, "Alpha's answer", chromedp.ByQuery))
+
+	written("another ticket", "Beta screen", "")
+	p.waitForNode(`#form-article [name="template"] option[value]:not([value=""])`)
+	p.run("start Beta from the template", chromedp.Evaluate(`(() => {
+		const choice = document.querySelector('#form-article [name="template"]');
+		choice.value = [...choice.options].find((option) => option.textContent === 'On it').value;
+		choice.dispatchEvent(new Event('change', { bubbles: true }));
+	})()`, nil))
+	written("back to the first", "Alpha printer", "Alpha's answer")
+	written("back to the template", "Beta screen", "We are on it.")
+
+	p.run("reload", chromedp.Reload(), chromedp.WaitVisible("#tabs", chromedp.ByID))
+	p.waitGone("#login-screen")
+	p.settleWizard()
+	p.settled()
+	p.run("open the tickets again", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
+
+	written("after a reload", "Beta screen", "We are on it.")
+	written("after a reload", "Alpha printer", "Alpha's answer")
+
+	p.run("back to the list", p.click("#ticket-close"))
+
+	if got := p.value(body); got != "" {
+		t.Errorf("back at the list, the article form still holds %q", got)
+	}
+
+	written("opened again", "Alpha printer", "Alpha's answer")
+
+	var alpha int
+
+	p.evalJSON(`String(openTicketShown.id)`, &alpha)
+	p.holdTheAnswerTo(fmt.Sprintf("/tickets/%d/articles", alpha))
+	p.run("send Alpha's answer", p.click(`#form-article button[type="submit"]`))
+	p.awaitTheHeldRequest()
+	written("while Alpha's answer is on its way", "Beta screen", "We are on it.")
+	p.answerTheHeldRequest()
+	p.atRest()
+
+	written("once the other was sent", "Beta screen", "We are on it.")
+	written("once it was sent", "Alpha printer", "")
+	p.waitForText("#ticket-articles", "Alpha's answer")
 }
 
 // A draft written by an older version is dropped rather than put back.

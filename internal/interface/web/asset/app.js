@@ -3747,9 +3747,16 @@ function draftableFields(form) {
  * whatever the other had left, then wrote its own emptiness over the top.
  *
  * The attribute is not shadowed by anything.
+ *
+ * A form that is written for one record at a time names the record in
+ * data-written-for, and keeps a draft for each: the article form serves every
+ * ticket, and one draft for all of them came back under whichever ticket was
+ * open - see giveTheArticleFormTo.
  */
-function formKey(form) {
-  return form?.getAttribute('id') ?? '';
+function formKey(form, record = form?.dataset.writtenFor) {
+  const id = form?.getAttribute('id') ?? '';
+
+  return id && record ? `${id}.${record}` : id;
 }
 
 /**
@@ -3865,9 +3872,9 @@ function rememberDraft(form) {
   }
 }
 
-/** Throws away a form's draft, once it is no longer unfinished. */
-function forgetDraft(form) {
-  const key = formKey(form);
+/** Throws away a form's draft, once it is no longer unfinished - or the draft of the record named. */
+function forgetDraft(form, record) {
+  const key = formKey(form, record);
 
   if (!key) return;
 
@@ -3904,85 +3911,88 @@ function forgetEveryDraft() {
 function restoreDrafts() {
   // Whose drafts these are. Nobody's before anybody has signed in, and then
   // there is nothing to put back - see draftsOf.
+  if (!draftsOf()) return;
+
+  for (const form of $$('form')) restoreDraft(form);
+}
+
+/** Puts back what was last written down of one form; see restoreDrafts. */
+function restoreDraft(form) {
   const mine = draftsOf();
-  if (!mine) return;
+  const key = formKey(form);
 
-  for (const form of $$('form')) {
-    const key = formKey(form);
+  if (!mine || !key || form.dataset.noDraft !== undefined) return;
 
-    if (!key || form.dataset.noDraft !== undefined) continue;
+  let draft = null;
 
-    let draft = null;
-
-    try {
-      draft = JSON.parse(window.sessionStorage.getItem(mine + key) ?? 'null');
-    } catch {
-      // Unreadable or not there. Either way there is nothing to put back.
-    }
-
-    if (!draft?.values) continue;
-
-    // Written by a version that is no longer running - see draftOf. Cleared as
-    // well as skipped, so it does not sit there being skipped for ever.
-    if ((draft.version ?? '') !== (lastBranding.version ?? '')) {
-      forgetDraft(form);
-
-      continue;
-    }
-
-    // The appearance card's language first, so the boxes below land in the
-    // language they were typed in rather than over the one the loader chose.
-    if (key === 'form-branding' && draft.brandingDraft) {
-      brandingDraft = draft.brandingDraft;
-
-      // Filled rather than shown: showBrandingLanguage takes the boxes back into
-      // the draft on its way past, and the boxes here hold what the loader just
-      // put in them - so it would file the server's words under the language
-      // being restored and throw away the ones that were written.
-      fillBrandingBoxes(draft.brandingLanguage ?? brandingLanguage);
-    }
-
-    const restored = [];
-
-    for (const field of draftableFields(form)) {
-      // A disabled control is not somebody's unsaved work; it is something the
-      // screen has put beyond reach - a shipped role's rights - and putting a
-      // draft into one would be writing over what the server said.
-      if (field.disabled || !(field.name in draft.values)) continue;
-
-      const was = draft.values[field.name];
-
-      if (field.type === 'checkbox') {
-        field.checked = Array.isArray(was) ? was.includes(field.value) : Boolean(was);
-      } else if (field.type === 'radio') {
-        field.checked = field.value === was;
-      } else {
-        field.value = was;
-      }
-
-      restored.push(field);
-    }
-
-    // Announced once every value is in rather than as each one lands. Handlers
-    // derive one field from another here - the database port from the dialect,
-    // which fields are on screen at all from the same - and one that runs part
-    // way through reads a form half restored.
-    for (const field of restored) {
-      field.dispatchEvent(new Event('input', { bubbles: true }));
-      field.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-
-    // And which of them were chosen rather than filled in - see draftOf. Put
-    // back after the events above rather than before: those are dispatched from
-    // here, so the listeners that would otherwise set this mark deliberately
-    // ignore them.
-    for (const name of draft.chosen ?? []) {
-      const field = form.elements[name];
-      if (field) field.dataset.chosen = 'yes';
-    }
-
-    form.dataset.editing = 'yes';
+  try {
+    draft = JSON.parse(window.sessionStorage.getItem(mine + key) ?? 'null');
+  } catch {
+    // Unreadable or not there. Either way there is nothing to put back.
   }
+
+  if (!draft?.values) return;
+
+  // Written by a version that is no longer running - see draftOf. Cleared as
+  // well as skipped, so it does not sit there being skipped for ever.
+  if ((draft.version ?? '') !== (lastBranding.version ?? '')) {
+    forgetDraft(form);
+
+    return;
+  }
+
+  // The appearance card's language first, so the boxes below land in the
+  // language they were typed in rather than over the one the loader chose.
+  if (key === 'form-branding' && draft.brandingDraft) {
+    brandingDraft = draft.brandingDraft;
+
+    // Filled rather than shown: showBrandingLanguage takes the boxes back into
+    // the draft on its way past, and the boxes here hold what the loader just
+    // put in them - so it would file the server's words under the language
+    // being restored and throw away the ones that were written.
+    fillBrandingBoxes(draft.brandingLanguage ?? brandingLanguage);
+  }
+
+  const restored = [];
+
+  for (const field of draftableFields(form)) {
+    // A disabled control is not somebody's unsaved work; it is something the
+    // screen has put beyond reach - a shipped role's rights - and putting a
+    // draft into one would be writing over what the server said.
+    if (field.disabled || !(field.name in draft.values)) continue;
+
+    const was = draft.values[field.name];
+
+    if (field.type === 'checkbox') {
+      field.checked = Array.isArray(was) ? was.includes(field.value) : Boolean(was);
+    } else if (field.type === 'radio') {
+      field.checked = field.value === was;
+    } else {
+      field.value = was;
+    }
+
+    restored.push(field);
+  }
+
+  // Announced once every value is in rather than as each one lands. Handlers
+  // derive one field from another here - the database port from the dialect,
+  // which fields are on screen at all from the same - and one that runs part
+  // way through reads a form half restored.
+  for (const field of restored) {
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  // And which of them were chosen rather than filled in - see draftOf. Put
+  // back after the events above rather than before: those are dispatched from
+  // here, so the listeners that would otherwise set this mark deliberately
+  // ignore them.
+  for (const name of draft.chosen ?? []) {
+    const field = form.elements[name];
+    if (field) field.dataset.chosen = 'yes';
+  }
+
+  form.dataset.editing = 'yes';
 }
 
 /**
@@ -8640,7 +8650,8 @@ function offerTemplates(templates) {
  * Starts the article from the template chosen: its subject where the article has
  * none yet, and its text after whatever is written already, so that choosing a
  * template never takes away what somebody wrote. The choice goes back to none,
- * so that the same template can be chosen again.
+ * so that the same template can be chosen again. What it put in is written
+ * down with the ticket's draft at once, because no typing announces it.
  */
 function useTemplate(article) {
   const chosen = cache.ticketTemplates.find((template) => String(template.id) === article.elements.template.value);
@@ -8653,6 +8664,9 @@ function useTemplate(article) {
 
   article.dataset.editing = 'yes';
   article.elements.template.value = '';
+  // After the choice is back at none: a draft holding it would choose it again
+  // when it is put back, and the text would be there twice.
+  rememberDraft(article);
   body.focus();
 }
 
@@ -11881,6 +11895,25 @@ const CHANNEL_TITLES = {
  */
 const AGENT_CHANNELS = ['note', 'phone'];
 
+/**
+ * Gives the article form to the ticket that is open, and keeps what was written
+ * with the ticket it was written for: another ticket opens on an empty form, or
+ * on its own draft where one was begun. One form serves every ticket, and what
+ * it held went into whichever ticket was opened next - with an answer by mail,
+ * to the address typed for the last customer.
+ */
+function giveTheArticleFormTo(ticketId) {
+  const form = $('#form-article');
+  const ticket = String(ticketId);
+  if (!form || form.dataset.writtenFor === ticket) return;
+
+  // Put back under no ticket's name, so the reset throws away no ticket's draft.
+  delete form.dataset.writtenFor;
+  form.reset();
+  form.dataset.writtenFor = ticket;
+  restoreDraft(form);
+}
+
 /** How an article or a ticket arrived, in the reader's language. */
 function channelName(channel) {
   return t(`channel.${channel}`, CHANNEL_TITLES[channel] ?? channel);
@@ -12869,7 +12902,8 @@ function closeTicket() {
  * else on the way out of a session reaches either: a sign-out left the ticket in
  * the document under the sign-in screen, and opened it again for whoever signed
  * in next. An open still on its way goes with it, or its answer opens the
- * ticket again.
+ * ticket again. The article form is given back to no ticket, and what was begun
+ * in it stays that ticket's draft.
  */
 function forgetTheOpenTicket() {
   openTicketShown = null;
@@ -12885,6 +12919,12 @@ function forgetTheOpenTicket() {
 
   forgetLinks($('#ticket-links'));
   forgetMergeChoice();
+
+  const article = $('#form-article');
+  if (article) {
+    delete article.dataset.writtenFor;
+    article.reset();
+  }
 }
 
 /**
@@ -13000,6 +13040,7 @@ function drawTicketDetail(ticket, articles, history) {
   for (const node of [$('#ticket-lock'), $('#form-article'), $('#ticket-delete-slot')]) {
     showWhereWorked(node, works);
   }
+  giveTheArticleFormTo(ticket.id);
 
   const lock = $('#ticket-lock');
   lock.textContent = ticket.locked ? t('ticket.unlock', 'Unlock') : t('ticket.lockIt', 'Lock');
@@ -13310,7 +13351,8 @@ function saveArticle(form) {
   // refused then cannot leave the text behind for a second press to write again.
   mutate(() => api(`/tickets/${id}/articles`, { method: 'POST', body }), t('msg.articleWritten', 'Written'),
     async (article) => {
-      form.reset();
+      if (form.dataset.writtenFor === String(id)) form.reset();
+      else forgetDraft(form, String(id));
       await attachFiles(id, article?.id, files);
       await openTicket(id, { keepPlace: true });
       await loadTicketPage();
