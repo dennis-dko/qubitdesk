@@ -8744,10 +8744,14 @@ async function loadFAQArticles() {
 /** The article that is open, as the server last answered it, or none. */
 let faqArticleShown = null;
 
-/** Opens an article to read it: what it says, and what it is filed under. */
+/**
+ * Opens an article to read it: what it says, and what it is filed under - the
+ * article opened last, as a ticket is; see openTicket.
+ */
 async function openFAQArticle(id) {
+  const newest = beginLoad($('#faq-article'));
   const article = await api(`/faq/articles/${id}`);
-  if (!article) return;
+  if (!newest() || !article) return;
 
   faqArticleShown = article;
 
@@ -8767,8 +8771,9 @@ async function openFAQArticle(id) {
   $('#faq-article').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
-/** Puts the open article away. */
+/** Puts the open article away, with an open of one still on its way. */
 function closeFAQArticle() {
+  dropLoads($('#faq-article'));
   faqArticleShown = null;
   $('#faq-article').hidden = true;
   $('#faq-article-title').textContent = '';
@@ -9602,9 +9607,11 @@ async function findPublishedFAQ(place) {
     : [el('li', { class: 'muted', text: t('faq.empty', 'Nothing found.') })]));
 }
 
-/** Opens an article of the place's list below it. */
+/** Opens an article of the place's list below it: the one opened last, as a ticket is. */
 async function openPublishedFAQ(place, id) {
+  const newest = beginLoad($(`#${place}-faq-article`));
   const article = await api(`/portal/faq/articles/${id}`);
+  if (!newest()) return;
 
   $(`#${place}-faq-article-title`).textContent = article.title;
   $(`#${place}-faq-article-facts`).textContent = [
@@ -9616,8 +9623,9 @@ async function openPublishedFAQ(place, id) {
   $(`#${place}-faq-article`).hidden = false;
 }
 
-/** Puts the place's article away, and what it said with it. */
+/** Puts the place's article away, and what it said with it, and an open still on its way. */
 function closePublishedFAQ(place) {
+  dropLoads($(`#${place}-faq-article`));
   $(`#${place}-faq-article`).hidden = true;
   $(`#${place}-faq-article-title`).textContent = '';
   $(`#${place}-faq-article-facts`).textContent = '';
@@ -11632,11 +11640,18 @@ async function loadPortalTickets() {
  * Opens one of the tickets on the portal's screen: where it stands, and what
  * the customer is shown of it, the oldest first, each article with who wrote it
  * and its files.
+ *
+ * The ticket opened last, as on the staff's side - see openTicket - and nothing
+ * once the customer has signed out: answered after it, an open drew the
+ * customer's ticket and what was written in it into the portal of whoever
+ * signed in next, open.
  */
 async function openPortalTicket(id) {
+  const newest = beginLoad($('#portal-ticket'));
   const [ticket, articles] = await Promise.all([
     api(`/portal/tickets/${id}`), api(`/portal/tickets/${id}/articles`),
   ]);
+  if (!newest()) return;
 
   portalTicketShown = ticket;
 
@@ -11669,8 +11684,9 @@ async function openPortalTicket(id) {
   $('#portal-ticket').scrollIntoView({ block: 'start' });
 }
 
-/** Puts the open ticket away, and what was written about it with it. */
+/** Puts the open ticket away, and what was written about it with it, and an open still on its way. */
 function closePortalTicket() {
+  dropLoads($('#portal-ticket'));
   portalTicketShown = null;
   $('#portal-ticket').hidden = true;
   $('#portal-thread').replaceChildren();

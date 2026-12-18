@@ -349,6 +349,190 @@ func TestTheChangeOpenedLastIsTheOneShown(t *testing.T) {
 	}
 }
 
+// The knowledge base's article opened last is the one shown, as a ticket is:
+// an earlier open answered later drew itself over the later one, and one
+// answered once the article was put away opened it again.
+func TestTheArticleOpenedLastIsTheOneShown(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made struct {
+		Alpha uint `json:"alpha"`
+		Beta  uint `json:"beta"`
+	}
+
+	p.awaitJSON(`(async () => {
+		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+		const printers = await send('/faq/categories', { name: 'Printers' });
+		const article = async (title) => (await send('/faq/articles',
+			{ categoryId: printers.id, title, body: 'How to deal with it.' })).id;
+		const made = { alpha: await article('Alpha toner'), beta: await article('Beta paper') };
+		await refreshAll();
+		return made;
+	})()`, &made)
+
+	// Article is the one the edit beside the article opens.
+	type card struct{ Title, Article string }
+
+	shown := func() card {
+		var got card
+
+		p.evalJSON(`JSON.stringify({
+			title: document.querySelector('#faq-article-title').textContent,
+			article: String(faqArticleShown?.id ?? ''),
+		})`, &got)
+
+		return got
+	}
+
+	p.run("open the knowledge base", p.openScreen("faq"))
+
+	p.holdTheAnswerTo(fmt.Sprintf("/faq/articles/%d", made.Alpha))
+	p.pressRowOf("#table-faq", "Alpha toner")
+	p.awaitTheHeldRequest()
+	p.pressRowOf("#table-faq", "Beta paper")
+	p.waitForText("#faq-article-title", "Beta paper")
+	p.answerTheHeldRequest()
+
+	if got := shown(); got != (card{Title: "Beta paper", Article: fmt.Sprint(made.Beta)}) {
+		t.Errorf("Alpha was pressed and then Beta, and once Alpha's answer came last the article shown is %+v", got)
+	}
+
+	p.holdTheAnswerTo(fmt.Sprintf("/faq/articles/%d", made.Alpha))
+	p.pressRowOf("#table-faq", "Alpha toner")
+	p.awaitTheHeldRequest()
+	p.run("put it away", p.click("#faq-article-close"))
+	p.answerTheHeldRequest()
+
+	if p.visible("#faq-article") {
+		t.Errorf("Alpha was pressed and put away before it came, and it opened all the same: %+v", shown())
+	}
+}
+
+// What the knowledge base publishes is read on the sign-in screen and in the
+// portal by one function, and the article opened last there is the one shown.
+func TestThePublishedArticleOpenedLastIsTheOneShown(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made struct {
+		Alpha uint `json:"alpha"`
+	}
+
+	p.awaitJSON(`(async () => {
+		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+		const printers = await send('/faq/categories', { name: 'Printers' });
+		const article = async (title) => (await send('/faq/articles',
+			{ categoryId: printers.id, title, body: 'How to deal with ' + title + '.', visibility: 'public' })).id;
+		const made = { alpha: await article('Alpha toner') };
+		await article('Beta paper');
+		return made;
+	})()`, &made)
+
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("look something up", chromedp.WaitVisible("#login-faq-open", chromedp.ByID), p.click("#login-faq-open"),
+		chromedp.WaitVisible("#public-faq", chromedp.ByID))
+
+	p.holdTheAnswerTo(fmt.Sprintf("/portal/faq/articles/%d", made.Alpha))
+	p.pressLineOf("#public-faq-list", "Alpha toner")
+	p.awaitTheHeldRequest()
+	p.pressLineOf("#public-faq-list", "Beta paper")
+	p.waitForText("#public-faq-article-title", "Beta paper")
+	p.answerTheHeldRequest()
+
+	if shown := p.text("#public-faq-article-body"); shown != "How to deal with Beta paper." {
+		t.Errorf("Alpha was pressed and then Beta, and once Alpha's answer came last the article reads %q", shown)
+	}
+
+	p.holdTheAnswerTo(fmt.Sprintf("/portal/faq/articles/%d", made.Alpha))
+	p.pressLineOf("#public-faq-list", "Alpha toner")
+	p.awaitTheHeldRequest()
+	p.run("put it away", p.click("#public-faq-article-close"))
+	p.answerTheHeldRequest()
+
+	if p.visible("#public-faq-article") {
+		t.Errorf("Alpha was pressed and put away before it came, and it opened all the same: %q",
+			p.text("#public-faq-article-title"))
+	}
+}
+
+// The portal's ticket opened last is the one shown, and nothing of one is left
+// for whoever signs in next. An open answered after a sign-out drew the
+// customer's ticket, and what was written in it, into the portal of the next
+// account, open.
+func TestThePortalTicketOpenedLastIsTheOneShown(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.becomeCustomer()
+
+	var made struct {
+		Alpha uint `json:"alpha"`
+		Beta  uint `json:"beta"`
+	}
+
+	p.awaitJSON(`(async () => {
+		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+		const ticket = async (title) => (await send('/portal/tickets', { title, body: 'It broke.' })).id;
+		const made = { alpha: await ticket('Alpha printer'), beta: await ticket('Beta screen') };
+		await refreshAll();
+		return made;
+	})()`, &made)
+
+	// Ticket is the one an answer written below it goes to.
+	type card struct{ Title, Ticket string }
+
+	shown := func() card {
+		var got card
+
+		p.evalJSON(`JSON.stringify({
+			title: document.querySelector('#portal-ticket-title').textContent,
+			ticket: String(portalTicketShown?.id ?? ''),
+		})`, &got)
+
+		return got
+	}
+
+	p.run("open his tickets", p.click(`.tab[data-view="portal"]`), chromedp.WaitVisible("#table-portal", chromedp.ByID))
+
+	p.holdTheAnswerTo(fmt.Sprintf("/portal/tickets/%d/articles", made.Alpha))
+	p.pressRowOf("#table-portal", "Alpha printer")
+	p.awaitTheHeldRequest()
+	p.pressRowOf("#table-portal", "Beta screen")
+	p.waitForText("#portal-ticket-title", "Beta screen")
+	p.answerTheHeldRequest()
+
+	if got := shown(); got != (card{Title: "Beta screen", Ticket: fmt.Sprint(made.Beta)}) {
+		t.Errorf("Alpha was pressed and then Beta, and once Alpha's answer came last the ticket shown is %+v", got)
+	}
+
+	p.holdTheAnswerTo(fmt.Sprintf("/portal/tickets/%d/articles", made.Alpha))
+	p.pressRowOf("#table-portal", "Alpha printer")
+	p.awaitTheHeldRequest()
+	p.run("put it away", p.click("#portal-ticket-close"))
+	p.answerTheHeldRequest()
+
+	if p.visible("#portal-ticket") {
+		t.Errorf("Alpha was pressed and put away before it came, and it opened all the same: %+v", shown())
+	}
+
+	p.holdTheAnswerTo(fmt.Sprintf("/portal/tickets/%d/articles", made.Alpha))
+	p.pressRowOf("#table-portal", "Alpha printer")
+	p.awaitTheHeldRequest()
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.answerTheHeldRequest()
+
+	if got := shown(); got != (card{}) || p.visible("#portal-ticket") {
+		t.Errorf("Alpha was pressed and the customer signed out before it came, and it was opened for whoever "+
+			"signs in next: %+v", got)
+	}
+}
+
 // openTicketTitled opens the ticket of the list with the title given.
 func (p *page) openTicketTitled(title string) {
 	p.pressRowOf("#table-tickets", title)
@@ -358,9 +542,20 @@ func (p *page) openTicketTitled(title string) {
 // pressRowOf presses the link in the row of a table that holds the words given,
 // and leaves what it opens to come in its own time.
 func (p *page) pressRowOf(table, words string) {
-	p.waitForText(table+" tbody", words)
-	p.run("press "+words, chromedp.Evaluate(`[...document.querySelectorAll('`+table+` tbody tr')]
-		.find((row) => row.textContent.includes(`+jsString(words)+`)).querySelector('button.link').click()`, nil))
+	p.pressAmong(table+" tbody", table+" tbody tr", words)
+}
+
+// pressLineOf presses the link in the line of a list that holds the words given.
+func (p *page) pressLineOf(list, words string) {
+	p.pressAmong(list, list+" li", words)
+}
+
+// pressAmong waits for the words to be shown within a place and presses the
+// link in the first of its entries that holds them.
+func (p *page) pressAmong(within, entries, words string) {
+	p.waitForText(within, words)
+	p.run("press "+words, chromedp.Evaluate(`[...document.querySelectorAll('`+entries+`')]
+		.find((entry) => entry.textContent.includes(`+jsString(words)+`)).querySelector('button.link').click()`, nil))
 }
 
 // lose deletes a record through the API and waits until it is gone, so that a
