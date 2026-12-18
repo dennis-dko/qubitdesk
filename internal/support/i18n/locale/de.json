@@ -1039,6 +1039,7 @@
   "field.serviceLevelId": "Service-Level",
   "field.sessionIdleMinutes": "Abmelden nach Untätigkeit (Minuten)",
   "field.sessionLifetimeHours": "Sitzungsdauer (Stunden)",
+  "field.signature": "Signatur",
   "field.skip": "Ausgelassene Zeilen",
   "field.solutionMinutes": "Lösung (Minuten)",
   "field.sort": "Sortiert nach",

@@ -156,6 +156,33 @@ func (h *ResponseTemplateHandler) Delete(c *gofr.Context) (any, error) {
 	return map[string]string{"status": "deleted"}, nil
 }
 
+// SignatureResponse is what an answer by mail from a ticket's queue is signed
+// with, its placeholders filled.
+type SignatureResponse struct {
+	Signature string `json:"signature"`
+}
+
+// Signature handles GET /api/v1/tickets/{id}/signature: what an answer by mail
+// from the ticket's queue is signed with, for whoever may write one.
+func (h *ResponseTemplateHandler) Signature(c *gofr.Context) (any, error) {
+	caller, err := h.authz.Require(c, model.PermTicketWrite)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := pathID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	signature, err := h.templates.Signature(c, caller, id)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return SignatureResponse{Signature: signature}, nil
+}
+
 // ForTicket handles GET /api/v1/tickets/{id}/templates: the templates offered for
 // the ticket, filled for it, to whoever may write in tickets.
 func (h *ResponseTemplateHandler) ForTicket(c *gofr.Context) (any, error) {

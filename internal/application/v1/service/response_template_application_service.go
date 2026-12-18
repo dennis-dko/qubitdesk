@@ -113,17 +113,12 @@ func (s *ResponseTemplateApplicationService) ForTicket(
 		return nil, err
 	}
 
-	around, _, err := surroundingsOf(ctx, s.refs, ticket)
+	around, queue, err := surroundingsOf(ctx, s.refs, ticket)
 	if err != nil {
 		return nil, err
 	}
 
-	language := ""
-	if caller != nil && caller.User != nil {
-		language = caller.User.Language
-	}
-
-	words := around.words(language)
+	words := around.words(languageOf(caller))
 	offered := make([]model.ResponseTemplate, 0, len(templates))
 
 	for _, template := range templates {
@@ -132,12 +127,49 @@ func (s *ResponseTemplateApplicationService) ForTicket(
 		}
 
 		filled := *template
-		filled.Subject = shortened(fillTags(template.Subject, words), model.MaxTicketTitleLength)
-		filled.Body = fillTags(template.Body, words)
+		filled.Subject = shortened(fillPlaceholders(template.Subject, words, caller, queue), model.MaxTicketTitleLength)
+		filled.Body = fillPlaceholders(template.Body, words, caller, queue)
 		offered = append(offered, filled)
 	}
 
 	return offered, nil
+}
+
+// Signature is what an answer by mail from a ticket's queue is signed with, as
+// KIX18 signs one from the team: the queue's signature, its placeholders filled
+// for the ticket, the caller writing and the queue, in the caller's language;
+// nothing where the queue has none. A ticket the caller may not read is not
+// found, as everywhere else.
+func (s *ResponseTemplateApplicationService) Signature(
+	ctx context.Context,
+	caller *Principal,
+	ticketID uint,
+) (string, error) {
+	ticket, err := s.tickets.GetTicket(ctx, caller, ticketID)
+	if err != nil {
+		return "", err
+	}
+
+	around, queue, err := surroundingsOf(ctx, s.refs, ticket)
+	if err != nil {
+		return "", err
+	}
+
+	if queue.Signature == "" {
+		return "", nil
+	}
+
+	return fillPlaceholders(queue.Signature, around.words(languageOf(caller)), caller, queue), nil
+}
+
+// languageOf is the language the caller reads in; none for a caller who is no
+// account.
+func languageOf(caller *Principal) string {
+	if caller == nil || caller.User == nil {
+		return ""
+	}
+
+	return caller.User.Language
 }
 
 // apply writes a command into a template, refusing every field it cannot hold

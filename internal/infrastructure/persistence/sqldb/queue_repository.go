@@ -25,7 +25,7 @@ func NewQueueRepository(db DB, dialect string) *QueueRepository {
 var _ repository.QueueRepository = (*QueueRepository)(nil)
 
 const queueColumns = "id, name, parent_id, description, follow_up, unlock_minutes, valid, service_level_id, portal, " +
-	"email"
+	"email, signature"
 
 func (r *QueueRepository) GetAll(ctx context.Context) ([]*model.Queue, error) {
 	rows, err := r.db.QueryContext(ctx, "SELECT "+queueColumns+" FROM queues ORDER BY name")
@@ -90,19 +90,18 @@ func (r *QueueRepository) GetByID(ctx context.Context, id uint) (*model.Queue, e
 // were meant to reach it is a queue nobody asked for.
 //
 // An empty address is written as NULL, which is what lets queues without one
-// share the column's uniqueness. The signature and what a new ticket's sender
-// is told belong to the commits that send mail, and are written empty until
-// then; the two texts have no default because MySQL allows none on a text
-// column.
+// share the column's uniqueness. What a new ticket's sender is told belongs to
+// the commit that answers them, and is written empty until then; the two texts
+// have no default because MySQL allows none on a text column.
 func (r *QueueRepository) Save(ctx context.Context, queue *model.Queue) (*model.Queue, error) {
 	var id uint
 
 	err := r.withTx(ctx, func(tx base) error {
 		newID, err := tx.insert(ctx,
 			"INSERT INTO queues (name, parent_id, description, email, signature, auto_reply, follow_up, unlock_minutes, "+
-				"valid, service_level_id, portal) VALUES (?, ?, ?, ?, '', '', ?, ?, ?, ?, ?)",
-			queue.Name, queue.ParentID, queue.Description, nullableText(queue.Email), string(queue.FollowUp),
-			queue.UnlockMinutes, queue.Valid, queue.ServiceLevelID, queue.Portal)
+				"valid, service_level_id, portal) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?)",
+			queue.Name, queue.ParentID, queue.Description, nullableText(queue.Email), queue.Signature,
+			string(queue.FollowUp), queue.UnlockMinutes, queue.Valid, queue.ServiceLevelID, queue.Portal)
 		if err != nil {
 			return translateQueueErr(err, queue)
 		}
@@ -123,11 +122,11 @@ func (r *QueueRepository) Save(ctx context.Context, queue *model.Queue) (*model.
 func (r *QueueRepository) Update(ctx context.Context, queue *model.Queue) (*model.Queue, error) {
 	err := r.withTx(ctx, func(tx base) error {
 		found, err := tx.update(ctx, "queues",
-			"UPDATE queues SET name = ?, parent_id = ?, description = ?, email = ?, follow_up = ?, unlock_minutes = ?, "+
-				"valid = ?, service_level_id = ?, portal = ? WHERE id = ?",
+			"UPDATE queues SET name = ?, parent_id = ?, description = ?, email = ?, signature = ?, follow_up = ?, "+
+				"unlock_minutes = ?, valid = ?, service_level_id = ?, portal = ? WHERE id = ?",
 			queue.ID,
-			queue.Name, queue.ParentID, queue.Description, nullableText(queue.Email), string(queue.FollowUp),
-			queue.UnlockMinutes, queue.Valid, queue.ServiceLevelID, queue.Portal, queue.ID)
+			queue.Name, queue.ParentID, queue.Description, nullableText(queue.Email), queue.Signature,
+			string(queue.FollowUp), queue.UnlockMinutes, queue.Valid, queue.ServiceLevelID, queue.Portal, queue.ID)
 		if err != nil {
 			return translateQueueErr(err, queue)
 		}
@@ -252,7 +251,7 @@ func scanQueue(row scanner) (*model.Queue, error) {
 	)
 
 	err := row.Scan(&queue.ID, &queue.Name, &parent, &queue.Description, &followUp, &queue.UnlockMinutes, &queue.Valid,
-		&level, &queue.Portal, &email)
+		&level, &queue.Portal, &email, &queue.Signature)
 	if err != nil {
 		return nil, err
 	}

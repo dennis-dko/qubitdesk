@@ -46,6 +46,10 @@ const (
 	// anybody types to say what a thing is for, short enough that a listing stays
 	// a listing.
 	MaxDescriptionLength = 2000
+
+	// MaxSignatureLength bounds a queue's signature: a few lines under an
+	// answer, and the same ceiling as a description for the same reason.
+	MaxSignatureLength = MaxDescriptionLength
 )
 
 // What the installation may call itself.

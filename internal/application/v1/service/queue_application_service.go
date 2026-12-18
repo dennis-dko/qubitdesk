@@ -243,6 +243,10 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 		queue.Email = normalizeEmail(*cmd.Email)
 	}
 
+	if cmd.Signature != nil {
+		queue.Signature = strings.TrimSpace(*cmd.Signature)
+	}
+
 	switch {
 	case cmd.ClearServiceLevel && cmd.ServiceLevelID != nil:
 		invalid = append(invalid, "serviceLevelId")
@@ -282,6 +286,10 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 
 	if queue.Email != "" && (!validEmail(queue.Email) || model.TooLong(queue.Email, model.MaxEmailLength)) {
 		invalid = append(invalid, "email")
+	}
+
+	if model.TooLong(queue.Signature, model.MaxSignatureLength) {
+		invalid = append(invalid, "signature")
 	}
 
 	if !slices.Contains(model.FollowUps(), queue.FollowUp) {

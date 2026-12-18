@@ -435,6 +435,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.PUT(base+"/response-templates/{id}", h.Templates.Update)
 	app.DELETE(base+"/response-templates/{id}", h.Templates.Delete)
 	app.GET(base+"/tickets/{id}/templates", h.Templates.ForTicket)
+	app.GET(base+"/tickets/{id}/signature", h.Templates.Signature)
 
 	app.GET(base+"/notification-definitions", h.Notifications.List)
 	app.GET(base+"/notification-definitions/{id}", h.Notifications.Get)

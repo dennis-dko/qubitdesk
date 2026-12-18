@@ -613,6 +613,7 @@ const FIELD_NAMES = {
   cc: 'Cc',
   bcc: 'Bcc',
   forwards: 'Forwarded article',
+  signature: 'Signature',
   by: 'Counted by',
   query: 'The search',
   username: 'User name',

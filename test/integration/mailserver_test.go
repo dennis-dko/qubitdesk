@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"maps"
 	"net/http"
 	"slices"
@@ -232,5 +233,65 @@ func TestAnAnswerByMailGoesOutThroughTheOutgoingServer(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatalf("after the server took it the answer reads %q, want sent", state)
 		}
+	}
+}
+
+// A queue's signature is kept with the queue over HTTP and handed to whoever
+// writes an answer in one of its tickets with KIX18's placeholders filled for
+// the ticket, the agent writing and the queue; one longer than a signature may
+// be is refused by its field.
+func TestAQueuesSignatureIsKeptAndFilledOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+	path := "/queues/" + strconv.FormatUint(uint64(desk), 10)
+
+	admin.must(admin.api(http.MethodPut, path, map[string]any{
+		"signature": "Kind regards\n<KIX_CURRENT_UserFirstname>\n<KIX_QUEUE_Name> - <KIX_TICKET_Number>",
+	}), http.StatusOK)
+
+	var queue struct {
+		Signature string `json:"signature"`
+	}
+
+	admin.must(admin.api(http.MethodGet, path, nil), http.StatusOK).Data(t, &queue)
+
+	if !strings.HasPrefix(queue.Signature, "Kind regards\n<KIX_CURRENT_UserFirstname>") {
+		t.Errorf("the queue keeps the signature %q; want it as it was written", queue.Signature)
+	}
+
+	var ticket struct {
+		ID     uint   `json:"id"`
+		Number string `json:"number"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "Printer jams", "queueId": desk, "body": "It jams.",
+	}), http.StatusCreated).Data(t, &ticket)
+
+	var signed struct {
+		Signature string `json:"signature"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/tickets/"+strconv.FormatUint(uint64(ticket.ID), 10)+"/signature", nil),
+		http.StatusOK).Data(t, &signed)
+
+	if want := "Kind regards\nSystem\nService Desk - " + ticket.Number; signed.Signature != want {
+		t.Errorf("an answer in the desk is signed %q, want %q", signed.Signature, want)
+	}
+
+	tooLong := admin.api(http.MethodPut, path, map[string]any{"signature": strings.Repeat("x", 2001)})
+
+	var refused struct {
+		Error struct {
+			Param []string `json:"param"`
+		} `json:"error"`
+	}
+
+	if err := json.Unmarshal([]byte(tooLong.Body), &refused); err != nil || tooLong.Status != http.StatusBadRequest ||
+		!slices.Contains(refused.Error.Param, "signature") {
+		t.Errorf("a signature of 2001 characters was answered %d %s, want its field refused", tooLong.Status, tooLong.Body)
 	}
 }

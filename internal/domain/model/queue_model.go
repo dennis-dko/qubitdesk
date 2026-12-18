@@ -34,6 +34,11 @@ type Queue struct {
 	// other queue's where given, or a message to it would have two homes.
 	Email string
 
+	// Signature is what an answer by mail from the queue is signed with, as
+	// KIX18 signs one from the team, KIX18's placeholders filled for the ticket,
+	// the agent writing and the queue; empty signs nothing.
+	Signature string
+
 	// Valid says whether a ticket may still be put into the queue. One that is
 	// not keeps the tickets already in it.
 	Valid bool

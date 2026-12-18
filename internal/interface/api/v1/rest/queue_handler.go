@@ -42,6 +42,10 @@ type QueueResponse struct {
 	// it; empty where it has none.
 	Email string `json:"email"`
 
+	// Signature is what an answer by mail from the queue is signed with, its
+	// placeholders as they were written.
+	Signature string `json:"signature"`
+
 	// Reach is how far the caller reaches into the queue: read or write.
 	Reach string `json:"reach"`
 
@@ -75,6 +79,9 @@ type QueueRequest struct {
 
 	// Email sent empty takes the address away.
 	Email *string `json:"email"`
+
+	// Signature sent empty signs nothing.
+	Signature *string `json:"signature"`
 }
 
 // QueueAccessRequest gives one role a level of access to a queue.
@@ -94,7 +101,8 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 	return QueueResponse{
 		ID: queue.ID, Name: queue.Name, ParentID: queue.ParentID, Description: queue.Description,
 		FollowUp: string(queue.FollowUp), UnlockMinutes: queue.UnlockMinutes, Valid: queue.Valid, Portal: queue.Portal,
-		ServiceLevelID: queue.ServiceLevelID, Email: queue.Email, Reach: string(reach), Access: access,
+		ServiceLevelID: queue.ServiceLevelID, Email: queue.Email, Signature: queue.Signature, Reach: string(reach),
+		Access: access,
 	}
 }
 
@@ -103,7 +111,7 @@ func (r QueueRequest) command() command.QueueCommand {
 		Name: r.Name, ParentID: r.ParentID, ClearParent: r.ClearParent, Description: r.Description,
 		FollowUp: r.FollowUp, UnlockMinutes: r.UnlockMinutes, Valid: r.Valid, Portal: r.Portal,
 		ServiceLevelID: r.ServiceLevelID, ClearServiceLevel: r.ClearServiceLevel,
-		Email: r.Email,
+		Email: r.Email, Signature: r.Signature,
 	}
 
 	if r.Access != nil {

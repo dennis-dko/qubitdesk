@@ -9316,6 +9316,23 @@
           }
         }
       }
+    },
+    "/tickets/{id}/signature": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "What an answer by mail is signed with",
+        "description": "The signature of the ticket's queue, as KIX18 signs an answer from the team, its placeholders filled for the ticket, the caller writing and the queue in the caller's language; empty where the queue has none. A ticket the caller may not read is not found. Takes `tickets:write`.",
+        "responses": {
+          "200": {
+            "description": "The signature, filled"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9616,6 +9633,11 @@
           "email": {
             "type": "string",
             "description": "The queue's own address: a message written to it lands in the queue, whichever mailbox it arrives through; on a change, sent empty, the address is taken away"
+          },
+          "signature": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "What an answer by mail from the queue is signed with, with KIX18's placeholders - <KIX_TICKET_...>, <KIX_CURRENT_UserFirstname>, <KIX_CURRENT_UserLastname>, <KIX_CURRENT_Email>, <KIX_QUEUE_Name>, <KIX_QUEUE_SystemAddress> and the like; sent empty, it signs nothing"
           }
         }
       },
