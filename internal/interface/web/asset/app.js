@@ -11914,6 +11914,50 @@ function giveTheArticleFormTo(ticketId) {
   restoreDraft(form);
 }
 
+/**
+ * Whom an answer by mail in the ticket that is open is offered to: whom the
+ * customer last wrote from by mail, or else the address of the contact the
+ * ticket is for.
+ */
+let replyAddress = '';
+
+/**
+ * Offers the article form its channels: a note and a call always, and an
+ * answer by mail where an outgoing server is set up - the server refuses one
+ * while none is.
+ */
+function offerArticleChannels() {
+  const form = $('#form-article');
+  if (!form) return;
+
+  fillSelect(form.elements.channel,
+    [...AGENT_CHANNELS, ...(me?.sendsMail ? ['email'] : [])].map((channel) => ({ value: channel, label: channelName(channel) })),
+    { labelKey: 'label', valueKey: 'value' });
+  showMailFields(form);
+}
+
+/**
+ * Shows the article form whom an answer by mail goes to while its channel is
+ * email, with the address it is offered to put in where nothing is typed yet,
+ * and leaves out what an answer by mail does not carry: the switch for the
+ * customer's eyes, because an answer sent to the customer is theirs whatever it
+ * says, and files, which the message does not take along yet - those chosen
+ * before go, rather than be kept with an answer that went without them.
+ */
+function showMailFields(form) {
+  const mail = form.elements.channel.value === 'email';
+
+  for (const field of $$('.mail-only', form)) field.hidden = !mail;
+  for (const field of $$('.not-by-mail', form)) field.hidden = mail;
+  form.elements.to.required = mail;
+  if (mail && !form.elements.to.value) form.elements.to.value = replyAddress;
+
+  if (mail && form.elements.files.files?.length) {
+    form.elements.files.value = '';
+    form.elements.files.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+}
+
 /** How an article or a ticket arrived, in the reader's language. */
 function channelName(channel) {
   return t(`channel.${channel}`, CHANNEL_TITLES[channel] ?? channel);
@@ -13048,7 +13092,14 @@ function drawTicketDetail(ticket, articles, history) {
   for (const node of [$('#ticket-lock'), $('#form-article'), $('#ticket-delete-slot')]) {
     showWhereWorked(node, works);
   }
+
+  // Before the form is given to the ticket, because a draft put back chooses
+  // its channel among those offered and is shown this ticket's address.
+  replyAddress = [...articles].reverse().find((article) => article.sender === 'customer' && article.from)?.from
+    ?? ticket.contactAddress ?? '';
+  offerArticleChannels();
   giveTheArticleFormTo(ticket.id);
+  showMailFields($('#form-article'));
 
   const lock = $('#ticket-lock');
   lock.textContent = ticket.locked ? t('ticket.unlock', 'Unlock') : t('ticket.lockIt', 'Lock');
@@ -13077,6 +13128,7 @@ function drawTicketDetail(ticket, articles, history) {
       fmtMoment(article.createdAt),
       article.customerVisible ? t('ticket.seenByCustomer', 'the customer sees it') : t('ticket.internal', 'internal'),
     ].join(' · ') }),
+    article.sending ? el('p', { class: 'muted', text: mailSentLine(article) }) : null,
     article.subject ? el('strong', { text: article.subject }) : null,
     el('div', { class: 'ticket-article-body', text: article.body }),
     article.attachments?.length ? el('ul', { class: 'ticket-attachments' }, ...article.attachments.map((file) => el('li', {},
@@ -13091,6 +13143,26 @@ function drawTicketDetail(ticket, articles, history) {
   $('#ticket-history-list').replaceChildren(...history.map((entry) => el('li', {
     text: `${fmtMoment(entry.at)} ${entry.actor === 'system' ? t('history.bySystem', 'the system') : (entry.actorName || '–')}: ${describeHistory(entry)}`,
   })));
+}
+
+/**
+ * Whom an answer by mail went to and how far its sending has come: waiting to
+ * go out, sent, or not sent with what the server said.
+ */
+function mailSentLine(article) {
+  const sending = article.sending;
+  const state = {
+    waiting: () => t('article.sendingWaiting', 'waiting to go out'),
+    sent: () => t('article.sendingSent', 'sent'),
+    failed: () => fillIn(t('article.sendingFailed', 'not sent: {0}'), [sending.lastError]),
+  }[sending.state]?.() ?? sending.state;
+
+  return [
+    fillIn(t('article.mailTo', 'to {0}'), [article.to]),
+    article.cc ? fillIn(t('article.mailCc', 'cc {0}'), [article.cc]) : null,
+    sending.bcc ? fillIn(t('article.mailBcc', 'bcc {0}'), [sending.bcc]) : null,
+    state,
+  ].filter(Boolean).join(' · ');
 }
 
 /** One line of a ticket's history, in the reader's words. */
@@ -13359,20 +13431,26 @@ function saveArticle(form) {
 
   const id = openTicketShown.id;
   const files = [...(form.elements.files.files ?? [])];
+  const mail = form.elements.channel.value === 'email';
   const body = JSON.stringify({
     channel: form.elements.channel.value,
     customerVisible: form.elements.customerVisible.checked,
     subject: form.elements.subject.value.trim(),
     body: form.elements.body.value,
     minutes: Number(form.elements.minutes.value) || 0,
+    ...(mail ? { to: form.elements.to.value, cc: form.elements.cc.value, bcc: form.elements.bcc.value } : {}),
   });
 
   // The files go once the article is written, after the form is emptied: a file
   // refused then cannot leave the text behind for a second press to write again.
   mutate(() => api(`/tickets/${id}/articles`, { method: 'POST', body }), t('msg.articleWritten', 'Written'),
     async (article) => {
-      if (form.dataset.writtenFor === String(id)) form.reset();
-      else forgetDraft(form, String(id));
+      if (form.dataset.writtenFor === String(id)) {
+        form.reset();
+        showMailFields(form);
+      } else {
+        forgetDraft(form, String(id));
+      }
       await attachFiles(id, article?.id, files);
       await readTheTicketAgain(id);
       await loadTicketPage();
@@ -13465,9 +13543,8 @@ function wireTickets() {
   $('#form-ticket').addEventListener('submit', (e) => { e.preventDefault(); saveTicket(e.target); });
 
   const article = $('#form-article');
-  fillSelect(article.elements.channel,
-    AGENT_CHANNELS.map((channel) => ({ value: channel, label: channelName(channel) })),
-    { labelKey: 'label', valueKey: 'value' });
+  offerArticleChannels();
+  article.elements.channel.addEventListener('change', () => showMailFields(article));
   article.addEventListener('submit', (e) => { e.preventDefault(); saveArticle(e.target); });
 }
 
@@ -13902,7 +13979,16 @@ function wireMailServer() {
     e.preventDefault();
     mutate(() => api('/mail-server', { method: 'PUT', body: mailServerBody(form) }),
       t('msg.mailServerSaved', 'Outgoing mail saved'),
-      (server) => { form.reset(); drawMailServer(server); });
+      async (server) => {
+        form.reset();
+        drawMailServer(server);
+
+        // Whether an answer by mail can go out is the server's to say, and it
+        // says it with the account: asked again, so that the channel is offered
+        // from the moment the server is set up rather than from the next sign-in.
+        me.sendsMail = (await api('/me'))?.sendsMail === true;
+        offerArticleChannels();
+      });
   });
   $('#mailserver-check').addEventListener('click', () => {
     mutate(() => api('/mail-server/check', { method: 'POST', body: mailServerBody(form) }), null,
