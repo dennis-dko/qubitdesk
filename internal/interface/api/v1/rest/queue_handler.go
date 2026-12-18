@@ -46,6 +46,10 @@ type QueueResponse struct {
 	// placeholders as they were written.
 	Signature string `json:"signature"`
 
+	// AutoReply is what a customer is answered with when their message by mail
+	// opens a ticket in the queue, its placeholders as they were written.
+	AutoReply string `json:"autoReply"`
+
 	// Reach is how far the caller reaches into the queue: read or write.
 	Reach string `json:"reach"`
 
@@ -82,6 +86,9 @@ type QueueRequest struct {
 
 	// Signature sent empty signs nothing.
 	Signature *string `json:"signature"`
+
+	// AutoReply sent empty answers nothing.
+	AutoReply *string `json:"autoReply"`
 }
 
 // QueueAccessRequest gives one role a level of access to a queue.
@@ -101,7 +108,8 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 	return QueueResponse{
 		ID: queue.ID, Name: queue.Name, ParentID: queue.ParentID, Description: queue.Description,
 		FollowUp: string(queue.FollowUp), UnlockMinutes: queue.UnlockMinutes, Valid: queue.Valid, Portal: queue.Portal,
-		ServiceLevelID: queue.ServiceLevelID, Email: queue.Email, Signature: queue.Signature, Reach: string(reach),
+		ServiceLevelID: queue.ServiceLevelID, Email: queue.Email, Signature: queue.Signature,
+		AutoReply: queue.AutoReply, Reach: string(reach),
 		Access: access,
 	}
 }
@@ -111,7 +119,7 @@ func (r QueueRequest) command() command.QueueCommand {
 		Name: r.Name, ParentID: r.ParentID, ClearParent: r.ClearParent, Description: r.Description,
 		FollowUp: r.FollowUp, UnlockMinutes: r.UnlockMinutes, Valid: r.Valid, Portal: r.Portal,
 		ServiceLevelID: r.ServiceLevelID, ClearServiceLevel: r.ClearServiceLevel,
-		Email: r.Email, Signature: r.Signature,
+		Email: r.Email, Signature: r.Signature, AutoReply: r.AutoReply,
 	}
 
 	if r.Access != nil {

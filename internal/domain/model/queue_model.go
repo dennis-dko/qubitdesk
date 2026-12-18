@@ -39,6 +39,11 @@ type Queue struct {
 	// the agent writing and the queue; empty signs nothing.
 	Signature string
 
+	// AutoReply is what a customer is answered with when their message by mail
+	// opens a ticket in the queue - a receipt naming the ticket's number, its
+	// placeholders filled for the ticket and the queue. Empty answers nothing.
+	AutoReply string
+
 	// Valid says whether a ticket may still be put into the queue. One that is
 	// not keeps the tickets already in it.
 	Valid bool

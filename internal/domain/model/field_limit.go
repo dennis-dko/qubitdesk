@@ -50,6 +50,10 @@ const (
 	// MaxSignatureLength bounds a queue's signature: a few lines under an
 	// answer, and the same ceiling as a description for the same reason.
 	MaxSignatureLength = MaxDescriptionLength
+
+	// MaxAutoReplyLength bounds a queue's receipt, a few sentences answering a
+	// customer's message, for the same reason.
+	MaxAutoReplyLength = MaxDescriptionLength
 )
 
 // What the installation may call itself.

@@ -247,6 +247,10 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 		queue.Signature = strings.TrimSpace(*cmd.Signature)
 	}
 
+	if cmd.AutoReply != nil {
+		queue.AutoReply = strings.TrimSpace(*cmd.AutoReply)
+	}
+
 	switch {
 	case cmd.ClearServiceLevel && cmd.ServiceLevelID != nil:
 		invalid = append(invalid, "serviceLevelId")
@@ -290,6 +294,10 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 
 	if model.TooLong(queue.Signature, model.MaxSignatureLength) {
 		invalid = append(invalid, "signature")
+	}
+
+	if model.TooLong(queue.AutoReply, model.MaxAutoReplyLength) {
+		invalid = append(invalid, "autoReply")
 	}
 
 	if !slices.Contains(model.FollowUps(), queue.FollowUp) {

@@ -22,6 +22,9 @@ type QueueCommand struct {
 	// Signature is left as it is where nil; an empty one signs nothing.
 	Signature *string
 
+	// AutoReply is left as it is where nil; an empty one answers nothing.
+	AutoReply *string
+
 	// ServiceLevelID names the service level a new ticket in the queue starts
 	// with; ClearServiceLevel takes it off, for the reason ClearParent is said.
 	ServiceLevelID    *uint

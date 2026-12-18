@@ -295,3 +295,41 @@ func TestAQueuesSignatureIsKeptAndFilledOverHTTP(t *testing.T) {
 		t.Errorf("a signature of 2001 characters was answered %d %s, want its field refused", tooLong.Status, tooLong.Body)
 	}
 }
+
+// A queue keeps the receipt a customer is answered with when their message by
+// mail opens a ticket in it, as it was written; one longer than a receipt may
+// be is refused by its field.
+func TestAQueuesReceiptIsKeptOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	path := "/queues/" + strconv.FormatUint(uint64(theDesk(t, admin)), 10)
+
+	admin.must(admin.api(http.MethodPut, path, map[string]any{
+		"autoReply": "Thank you - your message is ticket <QBD_TICKET_Number>.",
+	}), http.StatusOK)
+
+	var queue struct {
+		AutoReply string `json:"autoReply"`
+	}
+
+	admin.must(admin.api(http.MethodGet, path, nil), http.StatusOK).Data(t, &queue)
+
+	if queue.AutoReply != "Thank you - your message is ticket <QBD_TICKET_Number>." {
+		t.Errorf("the queue keeps the receipt %q; want it as it was written", queue.AutoReply)
+	}
+
+	tooLong := admin.api(http.MethodPut, path, map[string]any{"autoReply": strings.Repeat("x", 2001)})
+
+	var refused struct {
+		Error struct {
+			Param []string `json:"param"`
+		} `json:"error"`
+	}
+
+	if err := json.Unmarshal([]byte(tooLong.Body), &refused); err != nil || tooLong.Status != http.StatusBadRequest ||
+		!slices.Contains(refused.Error.Param, "autoReply") {
+		t.Errorf("a receipt of 2001 characters was answered %d %s, want its field refused", tooLong.Status, tooLong.Body)
+	}
+}
