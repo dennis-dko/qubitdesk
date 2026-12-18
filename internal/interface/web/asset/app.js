@@ -8661,6 +8661,7 @@ function wireTemplates() {
   $('#template-cancel').addEventListener('click', resetTemplateForm);
   article.elements.template.addEventListener('change', () => useTemplate(article));
   wireMailboxes();
+  wireMailServer();
 }
 
 // ----------------------------------------------------------- knowledge base
@@ -13590,8 +13591,8 @@ async function loadTicketSetup() {
 async function loadCommunication() {
   if (!can('communication:write')) return;
 
-  const [notifying, templates, choices, mailboxes] = await Promise.all(
-    ['/notification-definitions', '/response-templates', '/automation/choices', '/mail-accounts']
+  const [notifying, templates, choices, mailboxes, mailServer] = await Promise.all(
+    ['/notification-definitions', '/response-templates', '/automation/choices', '/mail-accounts', '/mail-server']
       .map((path) => api(path)),
   );
 
@@ -13601,6 +13602,7 @@ async function loadCommunication() {
   });
   drawTemplates(templates, choices?.queues ?? []);
   drawMailboxes(mailboxes, choices?.queues ?? []);
+  drawMailServer(mailServer);
 }
 
 // ---------------------------------------------------------------- mailboxes
@@ -13787,6 +13789,59 @@ function resetMailboxForm() {
   swapTheLabel($('#mailbox-submit'), 'action.create', 'Create');
   $('#mailbox-cancel').hidden = true;
   closeFormPopup(form);
+}
+
+// ------------------------------------------------------------ outgoing mail
+
+/**
+ * Fills the outgoing server's card from what the server keeps - never its
+ * password, of which the card says only whether one is kept - unless somebody
+ * is filling the card in.
+ */
+function drawMailServer(server) {
+  const form = $('#form-mailserver');
+  if (!form || beingEdited(form)) return;
+
+  form.elements.host.value = server?.host ?? '';
+  form.elements.port.value = String(server?.port || 587);
+  form.elements.security.value = server?.security || 'starttls';
+  form.elements.username.value = server?.username ?? '';
+  form.elements.password.value = '';
+  form.elements.password.placeholder = server?.passwordSet ? t('mailbox.passwordKept', 'kept unless typed again') : '';
+  form.elements.from.value = server?.from ?? '';
+}
+
+/** What the outgoing server's card says, as the API takes it. */
+function mailServerBody(form) {
+  return JSON.stringify({
+    host: form.elements.host.value.trim(),
+    port: Number(form.elements.port.value) || 0,
+    security: form.elements.security.value,
+    username: form.elements.username.value.trim(),
+    password: form.elements.password.value,
+    from: form.elements.from.value.trim(),
+  });
+}
+
+/**
+ * Wires the outgoing server's card: kept when it is saved, and tried at a
+ * press, which sends nothing. Saved, the card is put back and drawn from the
+ * answer, so that the password typed is not left in its field.
+ */
+function wireMailServer() {
+  const form = $('#form-mailserver');
+  if (!form) return;
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    mutate(() => api('/mail-server', { method: 'PUT', body: mailServerBody(form) }),
+      t('msg.mailServerSaved', 'Outgoing mail saved'),
+      (server) => { form.reset(); drawMailServer(server); });
+  });
+  $('#mailserver-check').addEventListener('click', () => {
+    mutate(() => api('/mail-server/check', { method: 'POST', body: mailServerBody(form) }), null,
+      () => toast(t('mailserver.checked', 'Signed in: the server takes mail from that address.')));
+  });
 }
 
 /** Wires the mailbox form. */
@@ -15719,6 +15774,7 @@ const CHANGE_SENTENCES = {
   'mailbox.created': () => t('change.mailboxCreated', 'Set up the mailbox {0}'),
   'mailbox.updated': () => t('change.mailboxUpdated', 'Changed the mailbox {0}'),
   'mailbox.deleted': () => t('change.mailboxDeleted', 'Deleted the mailbox {0}'),
+  'mailServer.saved': () => t('change.mailServerSaved', 'Set up the outgoing mail'),
   'notification.created': () => t('change.notificationCreated', 'Created the notification {0}'),
   'notification.updated': () => t('change.notificationUpdated', 'Changed the notification {0}'),
   'notification.deleted': () => t('change.notificationDeleted', 'Deleted the notification {0}'),
@@ -18469,6 +18525,15 @@ const TOUR_STEPS = [
     text: () => t('tour.mailboxes.text',
       'The mailboxes read every minute. A message opens a ticket in its mailbox\'s queue, or lands in the ticket '
       + 'it answers; check a mailbox before you rely on it, or read it now.'),
+  },
+  {
+    target: '#mailserver-card',
+    view: 'communication',
+    permission: 'communication:write',
+    title: () => t('tour.mailserver.title', 'Where mail goes out'),
+    text: () => t('tour.mailserver.text',
+      'Every answer, receipt and notification by mail goes out through this one server, from the address of the '
+      + 'ticket\'s queue. Check it before you rely on it: checking sends nothing.'),
   },
   {
     target: '#configitem-card',

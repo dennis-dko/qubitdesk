@@ -2911,7 +2911,7 @@
           "settings"
         ],
         "summary": "Who changed how the installation is run",
-        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, notification.created, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, notification.created, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
         "parameters": [
           {
             "name": "q",
@@ -4350,6 +4350,150 @@
           },
           "404": {
             "description": "No such mailbox"
+          }
+        }
+      }
+    },
+    "/mail-server": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Read the outgoing mail server",
+        "description": "Takes `communication:write`. The server the installation's mail goes out through, one for every queue: `host` and `port`, `security` - `tls`, `starttls`, or `none` on this machine alone - `username`, whether a password is kept (`passwordSet`; the password itself is never handed out) and `from`, the address mail goes out from where its queue has none. Without a host nothing is sent.",
+        "responses": {
+          "200": {
+            "description": "The outgoing server, without its password"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Set the outgoing mail server up",
+        "description": "Takes `communication:write`. Keeps the server whole as the body has it: a password left empty keeps the stored one, a username left empty signs in to nothing and keeps no password, and a host left empty sends nothing. The password is sealed where the installation has a key.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "description": "Empty: nothing is sent"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "description": "465 for TLS, 587 for STARTTLS"
+                  },
+                  "security": {
+                    "type": "string",
+                    "enum": [
+                      "tls",
+                      "starttls",
+                      "none"
+                    ],
+                    "description": "none reaches a server on this machine alone"
+                  },
+                  "username": {
+                    "type": "string",
+                    "description": "Empty: the server is not signed in to, as a relay that knows this machine takes mail"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Never handed out again; left empty, the stored one is kept"
+                  },
+                  "from": {
+                    "type": "string",
+                    "description": "The address mail goes out from where its queue has none"
+                  }
+                }
+              },
+              "example": {
+                "host": "smtp.example.com",
+                "port": 587,
+                "security": "starttls",
+                "username": "desk@example.com",
+                "password": "app-password",
+                "from": "desk@example.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The outgoing server, without its password"
+          },
+          "400": {
+            "description": "A field out of bounds, an address that is none, or a server in the clear on another machine"
+          }
+        }
+      }
+    },
+    "/mail-server/check": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Try the outgoing mail server",
+        "description": "Takes `communication:write`. Signs in to the server as the body has it - with the stored password where none is typed - and offers it the address mail goes out from as sender and recipient, then takes both back: nothing is sent and nothing kept. Answers `{\"checked\": true}`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "host": {
+                    "type": "string",
+                    "description": "Empty: nothing is sent"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "description": "465 for TLS, 587 for STARTTLS"
+                  },
+                  "security": {
+                    "type": "string",
+                    "enum": [
+                      "tls",
+                      "starttls",
+                      "none"
+                    ],
+                    "description": "none reaches a server on this machine alone"
+                  },
+                  "username": {
+                    "type": "string",
+                    "description": "Empty: the server is not signed in to, as a relay that knows this machine takes mail"
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Never handed out again; left empty, the stored one is kept"
+                  },
+                  "from": {
+                    "type": "string",
+                    "description": "The address mail goes out from where its queue has none"
+                  }
+                }
+              },
+              "example": {
+                "host": "smtp.example.com",
+                "port": 587,
+                "security": "starttls",
+                "username": "desk@example.com",
+                "password": "app-password",
+                "from": "desk@example.com"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The server took the sign-in and the address"
+          },
+          "400": {
+            "description": "The server could not be reached, encrypted or signed in to, refused the address, or the request names no server"
           }
         }
       }

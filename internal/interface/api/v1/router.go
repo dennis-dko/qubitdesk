@@ -21,8 +21,10 @@ type Handlers struct {
 	// TicketSearches are the searches an agent saved.
 	TicketSearches *rest.TicketSearchHandler
 
-	// MailAccounts are the mailboxes tickets arrive through.
+	// MailAccounts are the mailboxes tickets arrive through, and MailServer the
+	// server mail goes out through.
 	MailAccounts *rest.MailAccountHandler
+	MailServer   *rest.MailServerHandler
 	Customer     *rest.CustomerHandler
 	Me           *rest.MeHandler
 	Settings     *rest.SettingsHandler
@@ -208,6 +210,9 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.POST(base+"/mail-accounts", h.MailAccounts.Create)
 	app.PUT(base+"/mail-accounts/{id}", h.MailAccounts.Update)
 	app.DELETE(base+"/mail-accounts/{id}", h.MailAccounts.Delete)
+	app.GET(base+"/mail-server", h.MailServer.Get)
+	app.PUT(base+"/mail-server", h.MailServer.Save)
+	app.POST(base+"/mail-server/check", h.MailServer.Check)
 	app.GET(base+"/me/ticket-searches", h.TicketSearches.Mine)
 	app.POST(base+"/me/ticket-searches", h.TicketSearches.Save)
 	app.DELETE(base+"/me/ticket-searches/{id}", h.TicketSearches.Delete)

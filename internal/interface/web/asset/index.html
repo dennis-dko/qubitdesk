@@ -2072,6 +2072,31 @@
           </div>
         </form>
       </div>
+
+      <!-- The server mail goes out through, one for every queue, as KIX18's
+           outbox is. A password is typed and never shown again. -->
+      <div class="card" id="mailserver-card" data-perm="communication:write">
+        <h2 data-i18n="mailserver.title">Outgoing mail</h2>
+        <p class="muted" data-i18n="mailserver.hint">Answers, receipts and notifications by mail go out through this server, from the address of the ticket's queue, or from the one here where the queue has none. Without a host nothing is sent.</p>
+        <form method="post" id="form-mailserver" class="form">
+          <div class="grid">
+            <label data-i18n="field.host">Host<input type="text" name="host" maxlength="255" autocomplete="off"></label>
+            <label data-i18n="field.port">Port<input type="number" name="port" min="1" max="65535" value="587"></label>
+            <label data-i18n="field.security">Encryption<select name="security">
+              <option value="starttls" data-i18n="mailbox.starttls">STARTTLS</option>
+              <option value="tls" data-i18n="mailbox.tls">TLS</option>
+              <option value="none" data-i18n="mailbox.none">none - on this machine only</option>
+            </select></label>
+            <label data-i18n="field.username">User name<input type="text" name="username" maxlength="255" autocomplete="off"></label>
+            <label data-i18n="field.password">Password<input type="password" name="password" maxlength="500" autocomplete="new-password"></label>
+            <label data-i18n="mailserver.from">Sends from<input type="email" name="from" maxlength="255" autocomplete="off"></label>
+          </div>
+          <div class="row">
+            <button type="submit" id="mailserver-submit" data-i18n="action.save">Save</button>
+            <button type="button" class="secondary" id="mailserver-check" data-i18n="mailbox.check">Check the connection</button>
+          </div>
+        </form>
+      </div>
     </section>
 
     <!-- The configuration management database, as KIX18 keeps it. So far its

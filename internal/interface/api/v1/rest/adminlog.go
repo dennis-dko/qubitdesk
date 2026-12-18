@@ -96,6 +96,7 @@ var administrativeChanges = []struct {
 	{http.MethodPost, "/api/v1/mail-accounts", "mailbox.created", "name"},
 	{http.MethodPut, "/api/v1/mail-accounts/{id}", "mailbox.updated", "name"},
 	{http.MethodDelete, "/api/v1/mail-accounts/{id}", "mailbox.deleted", ""},
+	{http.MethodPut, "/api/v1/mail-server", "mailServer.saved", ""},
 	{http.MethodPost, "/api/v1/response-templates", "template.created", "name"},
 	{http.MethodPut, "/api/v1/response-templates/{id}", "template.updated", "name"},
 	{http.MethodDelete, "/api/v1/response-templates/{id}", "template.deleted", ""},

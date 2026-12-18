@@ -18,6 +18,7 @@ var changesNothing = map[string]string{
 	"POST /api/v1/settings/ldap/sync/preview": "reports what a run would do, without doing it",
 	"POST /api/v1/settings/datasource/test":   "tries a connection and keeps nothing",
 	"POST /api/v1/mail-accounts/check":        "signs in to a mailbox and keeps nothing",
+	"POST /api/v1/mail-server/check":          "signs in to the outgoing server and keeps nothing",
 	"POST /api/v1/mail-accounts/{id}/read":    "reads a mailbox now, as the minute's reading would, and sets nothing up",
 	"POST /api/v1/settings/update/check":      "asks whether a newer release exists",
 	"POST /api/v1/setup/claim":                "signs in the browser that answered the installer, which is a sign-in",
@@ -50,7 +51,7 @@ func TestEveryAdministrativeChangeIsInTheAdministrationLog(t *testing.T) {
 	var served []string
 
 	for _, match := range regexp.MustCompile(
-		`app\.(POST|PUT|DELETE)\(base\+"(/(?:users|roles|settings|setup|queues|ticket-states|ticket-priorities|ticket-types|calendars|service-levels|unlock-state-types|macros|exec-plans|jobs|notification-definitions|response-templates|mail-accounts|general-catalog|cmdb/classes)[^"]*|/contacts/\{id\}/portal-access)"`).
+		`app\.(POST|PUT|DELETE)\(base\+"(/(?:users|roles|settings|setup|queues|ticket-states|ticket-priorities|ticket-types|calendars|service-levels|unlock-state-types|macros|exec-plans|jobs|notification-definitions|response-templates|mail-accounts|mail-server|general-catalog|cmdb/classes)[^"]*|/contacts/\{id\}/portal-access)"`).
 		FindAllStringSubmatch(router, -1) {
 		served = append(served, match[1]+" /api/v1"+match[2])
 	}

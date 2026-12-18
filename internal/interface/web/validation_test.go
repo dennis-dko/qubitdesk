@@ -189,6 +189,7 @@ var numberRules = map[string]numberRule{
 	"form-telemetry/tracerRatio":              {"0", "1", "any"},
 	"form-ldap/port":                          {"1", figure(model.MaxPort), "1"},
 	"form-mailbox/port":                       {"1", figure(model.MaxPort), "1"},
+	"form-mailserver/port":                    {"1", figure(model.MaxPort), "1"},
 	"form-priority/level":                     {"1", figure(model.MaxPriorityLevel), "1"},
 	"form-queue/unlockMinutes":                {"0", figure(model.MaxUnlockMinutes), "1"},
 	"form-sla/firstResponseMinutes":           {"0", figure(model.MaxServiceMinutes), "1"},

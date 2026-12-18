@@ -1279,6 +1279,8 @@ func main() {
 		Templates: rest.NewResponseTemplateHandler(templates, authorizer),
 		MailAccounts: rest.NewMailAccountHandler(appservice.NewMailAccountApplicationService(
 			mailAccountRepo, queueRepo, secrets, mailbox.Check), mailIntake, authorizer),
+		MailServer: rest.NewMailServerHandler(
+			appservice.NewOutgoingMailApplicationService(settingsRepo, secrets, mailbox.CheckOutgoing), authorizer),
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
 		FAQ:    rest.NewFAQHandler(faq, authorizer),
