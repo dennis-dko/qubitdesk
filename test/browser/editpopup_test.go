@@ -219,7 +219,9 @@ func TestTheSecondFactorsSetupOpensInAWindow(t *testing.T) {
 // On a telephone the role form is taller than its window and scrolls inside it,
 // and its buttons stood under its last switch, out of reach until the whole
 // form had been scrolled through. They stay at the window's foot now, on the
-// window's own glass, until the form is scrolled to where they stand anyway.
+// window's own glass, until the form is scrolled to where they stand anyway -
+// glass softened as a table's pinned heading is: unsoftened, the words of the
+// fields scrolling beneath read through it, and through the button giving up.
 func TestALongFormKeepsItsButtonsInSightInItsWindow(t *testing.T) {
 	t.Parallel()
 
@@ -235,6 +237,7 @@ func TestALongFormKeepsItsButtonsInSightInItsWindow(t *testing.T) {
 		Bottom  float64 `json:"bottom"`
 		Window  float64 `json:"window"`
 		Ground  string  `json:"ground"`
+		Blur    string  `json:"blur"`
 	}
 
 	p.evalJSON(`JSON.stringify((() => {
@@ -247,6 +250,7 @@ func TestALongFormKeepsItsButtonsInSightInItsWindow(t *testing.T) {
 			bottom: submit.getBoundingClientRect().bottom,
 			window: form.getBoundingClientRect().bottom,
 			ground: getComputedStyle(row).backgroundColor,
+			blur: getComputedStyle(row).backdropFilter,
 		};
 	})())`, &sight)
 
@@ -260,6 +264,57 @@ func TestALongFormKeepsItsButtonsInSightInItsWindow(t *testing.T) {
 
 	if sight.Ground == "rgba(0, 0, 0, 0)" {
 		t.Error("the buttons stay in sight on no ground of their own, so the fields scroll through them")
+	}
+
+	if sight.Blur == "none" {
+		t.Errorf("the buttons' ground %s softens nothing beneath it, so the fields' words read through it", sight.Ground)
+	}
+}
+
+// A window softens the screen behind it all the way down, however far its form
+// is scrolled. The blur was a layer beneath the card, as every card's is, and the
+// card is what scrolls in a window: the layer went up with the form, and at the
+// foot of a long window scrolled down the screen behind read through, its words
+// beside the switches. The frame stands still, so the frame carries it, once.
+func TestAWindowSoftensTheScreenBehindItWhereverItsFormIsScrolled(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.run("a telephone", chromedp.EmulateViewport(390, 844))
+	p.run("open the roles", chromedp.Evaluate(`switchView('roles'); true`, nil))
+	p.waitShown("#view-roles")
+	p.run("start a new role", p.startCreating("role"))
+
+	var glass struct {
+		Scrolls bool   `json:"scrolls"`
+		Frame   string `json:"frame"`
+		Layer   string `json:"layer"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const form = document.querySelector('#form-role');
+		form.scrollTop = form.scrollHeight;
+		const layer = getComputedStyle(form, '::before');
+		return {
+			scrolls: form.scrollHeight > form.clientHeight + 1,
+			frame: getComputedStyle(form.closest('.form-popup')).backdropFilter,
+			layer: layer.content === 'none' ? 'none' : layer.backdropFilter,
+		};
+	})())`, &glass)
+
+	if !glass.Scrolls {
+		t.Fatal("the role form fits its window on a telephone, so this asks nothing")
+	}
+
+	if glass.Frame == "none" {
+		t.Errorf("the window's frame softens nothing, and the layer beneath its card (%s) scrolls with the form",
+			glass.Layer)
+	}
+
+	if glass.Layer != "none" {
+		t.Errorf("the card in a window keeps a blur of its own (%s), which softens its top twice and its foot once",
+			glass.Layer)
 	}
 }
 

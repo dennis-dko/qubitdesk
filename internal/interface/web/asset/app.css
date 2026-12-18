@@ -1729,7 +1729,19 @@ body:has(.import-overlay:not([hidden])) { overflow: hidden; }
 /* A form correcting a record, over the screen: as wide as a form reads, as tall
    as the window allows and scrolled inside beyond that, the page under it kept
    still - see openFormPopup. */
-.form-popup { display: flex; max-height: 100%; width: min(720px, 100%); }
+/* A window's glass is softened on its frame, which stands still, rather than
+   by the layer beneath its card, which scrolls with the form it holds: once a
+   long form had been scrolled down, the foot of its window let the screen
+   behind read through unsoftened. Nothing in a window is fixed over the
+   screen, which is what keeps the blur off a card itself. */
+.form-popup {
+  backdrop-filter: blur(18px) saturate(1.3);
+  border-radius: var(--radius);
+  display: flex;
+  max-height: 100%;
+  width: min(720px, 100%);
+}
+.form-popup > .card::before { content: none; }
 
 /* The forms that create and correct an account or a role stand in their
    window and nowhere else since 2026-12-01: the button on the card listing
@@ -1749,8 +1761,12 @@ body:has(.import-overlay:not([hidden])) { overflow: hidden; }
    its window, on the window's own glass. On a telephone a long form's
    buttons were scrolled out of reach under its fields; on a laptop the role's
    stood under its switches, out of sight until every switch had been scrolled
-   past, which the maintainer found on 2026-12-02 - so at every width. */
+   past, which the maintainer found on 2026-12-02 - so at every width. The
+   glass is softened as a table's pinned heading is: without the blur the
+   fields' words scrolling beneath read through it, and through the button
+   giving up, which is a tint. */
 .form-popup > form.card > .row:has(> button[type="submit"]) {
+  backdrop-filter: blur(18px) saturate(1.3);
   background: var(--glass-pinned);
   bottom: -18px;
   margin-inline: -18px;
