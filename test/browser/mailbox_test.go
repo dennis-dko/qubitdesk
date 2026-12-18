@@ -112,6 +112,9 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 		chromedp.SendKeys(`#form-mailbox [name="password"]`, "guessed", chromedp.ByQuery),
 		p.click("#mailbox-submit"))
 	p.waitForText("#toast", "Mailbox saved")
+	// The saved row reads as it did, so nothing on screen says the list has been
+	// drawn again; pressing a row the drawing is about to replace pressed nothing.
+	p.atRest()
 
 	p.run("read it with the wrong one", p.click(`#table-mailbox tbody button[data-action="read"]`))
 	p.waitForText("#toast", "refused the sign-in")
