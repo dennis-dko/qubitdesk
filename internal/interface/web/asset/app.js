@@ -11110,6 +11110,7 @@ function startItsmChange() {
   const form = $('#form-itsmchange');
   const normal = (entries) => String(entries.find((entry) => entry.name === '3-normal')?.id ?? '');
 
+  dropLoads($('#itsmchange-detail'));
   resetItsmChangeForm();
   $('#itsmchange-detail').hidden = false;
   fillItsmChangeForm(form, null);
@@ -11127,20 +11128,29 @@ function startItsmChange() {
  * Opens a change below the list: its form, read only for whoever may not work
  * on changes; where it stands and where it may go; its work orders; and what it
  * is linked to.
+ *
+ * The change opened last is the one shown: an open overtaken by a later one, by
+ * a new change begun or by the change being put away stops at its next answer,
+ * as a ticket's does - see openTicket.
  */
 async function openItsmChange(id) {
+  const newest = beginLoad($('#itsmchange-detail'));
   let change;
   let orders;
 
   try {
     [change, orders] = await Promise.all([api(`/changes/${id}`), api(`/changes/${id}/work-orders`)]);
   } catch (err) {
+    if (!newest()) return;
+
     toastFailure(err);
     closeItsmChange();
     await loadItsmChangePage();
 
     return;
   }
+
+  if (!newest()) return;
 
   const form = $('#form-itsmchange');
 
@@ -11312,6 +11322,7 @@ function resetItsmChangeForm({ keepShown = false } = {}) {
 
 /** Closes the change below the list. */
 function closeItsmChange() {
+  dropLoads($('#itsmchange-detail'));
   resetItsmChangeForm();
   $('#itsmchange-detail').hidden = true;
 }
