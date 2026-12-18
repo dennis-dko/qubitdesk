@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
 	"github.com/dennis-dko/qubitdesk/test/smtptest"
 )
 
@@ -112,7 +113,8 @@ func TestTheOutgoingServerIsSetUpAndTriedOverHTTP(t *testing.T) {
 // reads as sent. /me says mail can go out once a server is set up, which is
 // what the article form offers the channel by, and a ticket read on its own
 // offers its contact's address, which the form puts in where the customer has
-// not written by mail.
+// not written by mail. The file the answer is written with goes in the message,
+// as the customer's mail reads it.
 func TestAnAnswerByMailGoesOutThroughTheOutgoingServer(t *testing.T) {
 	t.Parallel()
 
@@ -180,6 +182,7 @@ func TestAnAnswerByMailGoesOutThroughTheOutgoingServer(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, articles, map[string]any{
 		"channel": "email", "body": "It is fixed.", "to": ticket.ContactAddress, "bcc": "boss@example.com",
+		"attachments": []map[string]any{{"filename": "jam.log", "contentType": "text/plain", "content": []byte("page 3")}},
 	}), http.StatusCreated, http.StatusOK).Data(t, &written)
 
 	if written.Sending.State != "waiting" || !strings.Contains(written.Subject, "[Ticket#"+ticket.Number+"]") {
@@ -196,6 +199,11 @@ func TestAnAnswerByMailGoesOutThroughTheOutgoingServer(t *testing.T) {
 	if message := string(sent.Data); !strings.Contains(message, "It is fixed.") ||
 		!strings.Contains(message, "Ticket#"+ticket.Number) || strings.Contains(message, "boss@example.com") {
 		t.Errorf("the message taken reads:\n%s\nwant the answer under the ticket's number and no blind copy", message)
+	}
+
+	if read, err := mailbox.Parse(sent.Data); err != nil || len(read.Files) != 1 || read.Files[0].Name != "jam.log" ||
+		string(read.Files[0].Content) != "page 3" {
+		t.Errorf("the message taken carries %+v (%v); want the file the answer was written with", read, err)
 	}
 
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {

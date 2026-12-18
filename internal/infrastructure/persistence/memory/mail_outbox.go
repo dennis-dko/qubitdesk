@@ -44,6 +44,23 @@ func (r *TicketRepository) Due(_ context.Context, now time.Time, limit int) ([]*
 	return due, nil
 }
 
+func (r *TicketRepository) Files(_ context.Context, articleID uint) ([]*model.Attachment, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	files := make([]*model.Attachment, 0)
+
+	for _, stored := range r.attachments {
+		if stored.ArticleID == articleID {
+			file := stored
+			file.Content = append([]byte(nil), stored.Content...)
+			files = append(files, &file)
+		}
+	}
+
+	return files, nil
+}
+
 func (r *TicketRepository) Sent(_ context.Context, articleID uint, attempts int, at time.Time) error {
 	return r.changeSending(articleID, func(sending *model.ArticleSending) {
 		sent := at

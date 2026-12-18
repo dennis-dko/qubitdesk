@@ -101,7 +101,15 @@ func (s *MailOutboxService) SendDue(ctx context.Context) (MailSendingReport, err
 			return report, err
 		}
 
+		// Read with the article that goes out with them rather than with every
+		// article due: twenty articles' files at once could be hundreds of
+		// megabytes.
+		if article.Files, err = s.outbox.Files(ctx, article.ID); err != nil {
+			return report, err
+		}
+
 		failure := s.deliver(ctx, server, article)
+		article.Files = nil
 		attempts := article.Sending.Attempts + 1
 
 		switch {

@@ -16,6 +16,11 @@ type MailOutboxRepository interface {
 	// first and at most limit of them, each with its sending.
 	Due(ctx context.Context, now time.Time, limit int) ([]*model.Article, error)
 
+	// Files are the files an article goes out with, content and all, in the
+	// order they were kept - read for one article at a time, because the files
+	// of every article due together could be hundreds of megabytes.
+	Files(ctx context.Context, articleID uint) ([]*model.Attachment, error)
+
 	// Sent records that the server took an article's message at the moment
 	// given, after the attempts counted.
 	Sent(ctx context.Context, articleID uint, attempts int, at time.Time) error

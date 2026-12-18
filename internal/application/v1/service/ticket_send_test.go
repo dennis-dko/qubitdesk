@@ -374,3 +374,58 @@ func TestAnArticleIsWrittenWithItsFilesOrNotAtAll(t *testing.T) {
 		t.Errorf("after the refusals the ticket holds %d articles, want the opening and the answer", len(articles))
 	}
 }
+
+// An answer by mail goes out with the files it was written with, each read
+// back from the message by its name, its type and what it holds - which is what
+// the customer's mail shows - beside the text.
+func TestAnAnswerByMailGoesOutWithItsFiles(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	tickets := f.tickets.WithOutgoing(aServer)
+	ticket := f.open(t, f.agent, f.desk, "Printer jams")
+
+	if _, err := tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+		Channel: ptr("email"), Body: ptr("The log is attached."), To: ptr("carl@example.com"),
+		Files: []command.AttachedFile{
+			{Name: "jam.log", Type: "text/plain", Content: []byte("page 3 jams")},
+			{Name: "Störung.png", Type: "image/png", Content: []byte{0x89, 'P', 'N', 'G', 0, 1, 2}},
+		},
+	}); err != nil {
+		t.Fatalf("answer with files: %v", err)
+	}
+
+	var sent []byte
+
+	send := func(_ context.Context, _ model.OutgoingMail, _, _ string, _ []string, message []byte) error {
+		sent = message
+
+		return nil
+	}
+
+	now := time.Now().UTC().Add(time.Second)
+	outbox := service.NewMailOutboxService(f.repo, aServer, mailbox.Compose, mailbox.Recipients, send,
+		func(error) bool { return false }).WithClock(func() time.Time { return now })
+
+	if report, err := outbox.SendDue(ctx); err != nil || report.Sent != 1 {
+		t.Fatalf("a minute's sending did %+v (%v), want the answer sent", report, err)
+	}
+
+	read, err := mailbox.Parse(sent)
+	if err != nil {
+		t.Fatalf("the message sent cannot be read: %v", err)
+	}
+
+	if strings.TrimSpace(read.Body) != "The log is attached." || len(read.Files) != 2 {
+		t.Fatalf("the message sent reads %q with %d files; want the text and both files", read.Body, len(read.Files))
+	}
+
+	for i, want := range []struct{ name, kind, content string }{
+		{"jam.log", "text/plain", "page 3 jams"},
+		{"Störung.png", "image/png", "\x89PNG\x00\x01\x02"},
+	} {
+		if got := read.Files[i]; got.Name != want.name || got.ContentType != want.kind || string(got.Content) != want.content {
+			t.Errorf("file %d of the message reads %q %q %q; want %q %q %q",
+				i, got.Name, got.ContentType, got.Content, want.name, want.kind, want.content)
+		}
+	}
+}

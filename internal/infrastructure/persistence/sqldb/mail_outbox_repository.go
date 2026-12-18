@@ -85,6 +85,36 @@ func (r *MailOutboxRepository) Due(ctx context.Context, now time.Time, limit int
 	return due, nil
 }
 
+func (r *MailOutboxRepository) Files(ctx context.Context, articleID uint) ([]*model.Attachment, error) {
+	rows, err := r.db.QueryContext(ctx, r.rebind(
+		"SELECT a.id, a.article_id, ar.ticket_id, a.filename, a.content_type, a.size, a.content "+
+			"FROM attachments a JOIN articles ar ON ar.id = a.article_id WHERE a.article_id = ? ORDER BY a.id"),
+		articleID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	files := make([]*model.Attachment, 0)
+
+	for rows.Next() {
+		var file model.Attachment
+
+		if err := rows.Scan(&file.ID, &file.ArticleID, &file.TicketID, &file.Filename, &file.ContentType,
+			&file.Size, &file.Content); err != nil {
+			return nil, apperror.Internal(err)
+		}
+
+		files = append(files, &file)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return files, nil
+}
+
 func (r *MailOutboxRepository) Sent(ctx context.Context, articleID uint, attempts int, at time.Time) error {
 	return r.record(ctx, articleID,
 		"UPDATE mail_outbox SET attempts = ?, next_attempt_at = NULL, last_error = '', sent_at = ? WHERE article_id = ?",

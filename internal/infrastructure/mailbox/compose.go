@@ -14,8 +14,9 @@ import (
 // Compose puts an article written to go out by mail together as a message:
 // from and to the addresses it names, under its subject, with its own id and
 // the one it answers - as In-Reply-To and References both, which is what keeps
-// a conversation together in the customer's mail - and its text as plain text
-// in UTF-8. Its blind copies are no part of it: the envelope carries them.
+// a conversation together in the customer's mail - its text as plain text in
+// UTF-8, and its files, where it has any, each a part of its own under its name
+// and type. Its blind copies are no part of it: the envelope carries them.
 //
 // automatic marks a message no person wrote, a receipt or a notification, as
 // RFC 3834 has it, so that whoever receives it answers nothing automatically -
@@ -56,24 +57,73 @@ func Compose(article *model.Article, automatic bool) ([]byte, error) {
 		header.Set("Auto-Submitted", "auto-generated")
 	}
 
-	header.SetContentType("text/plain", map[string]string{"charset": "utf-8"})
-
 	var message bytes.Buffer
 
-	body, err := mail.CreateSingleInlineWriter(&message, header)
+	if len(article.Files) == 0 {
+		header.SetContentType("text/plain", map[string]string{"charset": "utf-8"})
+
+		body, err := mail.CreateSingleInlineWriter(&message, header)
+		if err != nil {
+			return nil, fmt.Errorf("the message cannot be written: %w", err)
+		}
+
+		if err := writePart(body, []byte(article.Body)); err != nil {
+			return nil, err
+		}
+
+		return message.Bytes(), nil
+	}
+
+	parts, err := mail.CreateWriter(&message, header)
 	if err != nil {
 		return nil, fmt.Errorf("the message cannot be written: %w", err)
 	}
 
-	if _, err := io.WriteString(body, article.Body); err != nil {
+	var text mail.InlineHeader
+	text.SetContentType("text/plain", map[string]string{"charset": "utf-8"})
+
+	body, err := parts.CreateSingleInline(text)
+	if err != nil {
 		return nil, fmt.Errorf("the message's text cannot be written: %w", err)
 	}
 
-	if err := body.Close(); err != nil {
+	if err := writePart(body, []byte(article.Body)); err != nil {
+		return nil, err
+	}
+
+	for _, file := range article.Files {
+		var attached mail.AttachmentHeader
+		attached.SetContentType(file.ContentType, nil)
+		attached.SetFilename(file.Filename)
+
+		part, err := parts.CreateAttachment(attached)
+		if err != nil {
+			return nil, fmt.Errorf("the file %q cannot be written: %w", file.Filename, err)
+		}
+
+		if err := writePart(part, file.Content); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := parts.Close(); err != nil {
 		return nil, fmt.Errorf("the message cannot be finished: %w", err)
 	}
 
 	return message.Bytes(), nil
+}
+
+// writePart writes what a part of the message holds and finishes the part.
+func writePart(part io.WriteCloser, content []byte) error {
+	if _, err := part.Write(content); err != nil {
+		return fmt.Errorf("the message cannot be written: %w", err)
+	}
+
+	if err := part.Close(); err != nil {
+		return fmt.Errorf("the message cannot be finished: %w", err)
+	}
+
+	return nil
 }
 
 // Recipients are the addresses an article written to go out by mail is handed
