@@ -122,27 +122,40 @@ func TestSwitchingLanguageRedrawsWhatIsAlreadyOnScreen(t *testing.T) {
 
 	const card = `#view-users .card:has(input[type="file"])`
 
+	// The verdict is in the window the check opens, which is named for it: the card
+	// holds the accounts' own table as well, in a box of the same kind.
+	const verdict = card + " .import-overlay"
+
 	p.run("check a file of people", p.click(`.tab[data-view="users"]`),
 		chromedp.WaitVisible(card, chromedp.ByQuery),
 		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{file}, chromedp.ByQuery),
 		p.click(card+` button[data-i18n="wb.preview"]`))
-	p.waitShown(card + " .table-wrap")
+	p.waitShown(verdict + " .table-wrap")
 
 	// English first, so the change below is a change rather than the starting
 	// state. The suite pins the browser to en-US and this account has chosen
 	// nothing, so this is what it renders in.
-	if said := p.text(card + " > p.muted:not([data-i18n])"); !strings.Contains(said, "can be imported") {
+	if said := p.text(verdict + " .import-summary"); !strings.Contains(said, "can be imported") {
 		t.Fatalf("the verdict reads %q before the switch, which is not English - this "+
 			"case cannot tell a redraw from the starting state", said)
 	}
 
-	p.chooseLanguage("de")
+	// From a script, because the window is over the screen and the language is
+	// chosen on a card under it.
+	p.run("read the page in German", chromedp.Evaluate(`(() => {
+		const picker = document.querySelector('#language-picker');
+		picker.value = 'de';
+		picker.dispatchEvent(new Event('change', { bubbles: true }));
+		picker.form.requestSubmit();
+		return picker.value;
+	})()`, nil))
+	p.atRest()
 
 	// The row heading and the verdict are the script's, written when the answer
 	// arrived; both have to be German now.
-	p.waitForText(card+" thead", "Zeile")
+	p.waitForText(verdict+" thead", "Zeile")
 
-	if said := p.text(card + " > p.muted:not([data-i18n])"); !strings.Contains(said, "importiert werden") {
+	if said := p.text(verdict + " .import-summary"); !strings.Contains(said, "importiert werden") {
 		t.Errorf("the verdict still reads %q after switching to German", said)
 	}
 }
@@ -186,7 +199,7 @@ func checkGermanEverywhere(t *testing.T, signIn func(*page), atLeast int) {
 
 	p.chooseLanguage("de")
 
-	p.waitForText("#tabs", "Mein Konto")
+	p.waitForText("#account-places", "Mein Konto")
 
 	// Every view, because a tab nobody opened is a tab nobody looked at - and the
 	// spreadsheet cards in particular are built by the script rather than written
@@ -202,7 +215,7 @@ func checkGermanEverywhere(t *testing.T, signIn func(*page), atLeast int) {
 	}
 
 	for _, view := range views {
-		p.run("open "+view, p.click(`.tab[data-view="`+view+`"]`),
+		p.run("open "+view, p.openScreen(view),
 			chromedp.WaitVisible(`#view-`+view, chromedp.ByID))
 
 		var untranslated []string
@@ -315,8 +328,8 @@ func TestWhatSomebodyTypedSurvivesChoosingALanguage(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 
 	// The card has to have been filled before anything is typed into it, or the
@@ -404,8 +417,8 @@ func TestTheNameJustSavedIsWhatTheLanguageChooserOffers(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="general"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	p.saveBranding(t, "name the installation",
@@ -467,7 +480,7 @@ func TestAnAccountWithNoLanguageIsGivenOneAndTheTopbarSaysWhich(t *testing.T) {
 
 	p.createOrdinaryAccount(t, email, password)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(email, password)
@@ -589,8 +602,8 @@ func TestTheAppearanceCardKeepsEachLanguagesWordsAcrossAReload(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="general"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 	p.settled()
 
@@ -613,8 +626,8 @@ func TestTheAppearanceCardKeepsEachLanguagesWordsAcrossAReload(t *testing.T) {
 	p.settleWizard()
 	p.settled()
 
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="general"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	if shown := p.value("#branding-language"); shown != "de" {

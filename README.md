@@ -74,7 +74,7 @@ working time first — `task readme:pictures` takes them again.
     </td>
     <td valign="top">
       <img src="doc/image/report.png" alt="A report of the month as a pie chart, one slice per project">
-      <p><b>Reports in the shape the question needs.</b> Bars, columns or a pie, each project keeping its colour in all three, and a PDF of the same.</p>
+      <p><b>Reports in the shape the question needs.</b> Bars, columns or a pie, each project keeping its colour in all three, and a PDF or a workbook of the same.</p>
     </td>
   </tr>
   <tr>
@@ -100,7 +100,7 @@ working time first — `task readme:pictures` takes them again.
     </td>
     <td valign="top">
       <img src="doc/image/workday.png" alt="The working time of the month: when each day began and ended, its breaks, and the hours booked beside them">
-      <p><b>Your working time, on record.</b> When each day began and ended and how long the breaks were, beside the hours booked; a gap shows as one, and the month leaves as a PDF.</p>
+      <p><b>Your working time, on record.</b> When each day began and ended and how long the breaks were, beside the hours booked; a gap shows as one, and the month leaves as a PDF or a workbook.</p>
     </td>
   </tr>
   <tr>
@@ -109,7 +109,7 @@ working time first — `task readme:pictures` takes them again.
       <p><b>Every entry, findable.</b> Narrow the list by project, period or words in the description — the export follows the same filter — and every correction keeps the version it replaced.</p>
     </td>
     <td valign="top">
-      <img src="doc/image/signin.png" alt="The sign-in form, offering a password, a passkey and the organisation's provider">
+      <img src="doc/image/signin.png" alt="The sign-in form in front of a clock and a pulse drawn as tubes of glowing glass, offering a password, a passkey and the organisation's provider">
       <p><b>Sign in your way.</b> A password and an authenticator app, a passkey, your organisation's provider — or, inside a domain, the Kerberos ticket the browser already holds.</p>
     </td>
   </tr>
@@ -120,7 +120,7 @@ working time first — `task readme:pictures` takes them again.
     </td>
     <td valign="top">
       <img src="doc/image/installer.png" alt="The installer asking for the setup token and a database">
-      <p><b>Set up in the browser.</b> Without a database the binary serves this screen, guarded by a token from its log, and then takes its port over in the same process — starting empty or from a backup.</p>
+      <p><b>Set up in the browser.</b> Without a database the binary serves this screen, guarded by a token from its log, and then takes its port over in the same process — starting empty, with demo data, or from a backup.</p>
     </td>
   </tr>
   <tr>
@@ -254,12 +254,12 @@ open. The address and the token can be typed in instead.
       <p><b>Scanned in the app.</b> Its own camera screen fills the form; it connects only once Connect is pressed.</p>
     </td>
     <td width="25%" valign="top">
-      <img src="doc/image/app-stopwatch.png" alt="The web interface in the app: the stopwatch running on a project for an hour and twenty minutes, and the form that books time below it">
+      <img src="doc/image/app-stopwatch.png" alt="The web interface in the app: the stopwatch running on a project for an hour and twenty minutes, and the dock at the foot of the screen with the running time in its middle">
       <p><b>The web interface.</b> Every screen the browser has, in the same design.</p>
     </td>
     <td width="25%" valign="top">
-      <img src="doc/image/app-menu.png" alt="The web interface's menu opened in the app over the page: the appearance, the language, signing out and the tabs">
-      <p><b>Its menu.</b> The tabs, the appearance, the language and the way out.</p>
+      <img src="doc/image/app-menu.png" alt="The app with the dock at the foot of the screen, the account's picture in More's place, and More opened above it holding the account and the places the dock does not">
+      <p><b>Its menu.</b> The places used most in a dock at the foot of the screen, the stopwatch in its middle, the rest behind More; My account, Settings where the role allows them and the way out open from the account's picture or initials; the appearance and the language are on My account's profile.</p>
     </td>
   </tr>
 </table>
@@ -280,34 +280,44 @@ stopwatch past the hours chosen, and the last working day with nothing booked.
 Two things stay in a browser: passkeys and signing in through your organisation,
 which are set up there.
 
-**It belongs to the release it was built with.** Download
-`qubitdesk-mobile_<version>.apk` from the
-[release](https://github.com/dennis-dko/qubitdesk/releases) the
-installation runs - **My account → Install the Android app** shows it as a code
-the phone's camera downloads it from - and open it on the phone; Android asks once whether the
-browser or file manager it was opened from may install apps. Every release is
-signed with the same key, so the next one installs over it - and the app offers
-it itself: at every start it asks the installation which release it runs, and
-once that is newer than the app, a press downloads that release's app and hands
-it to Android, which asks once whether QubitDesk may install apps and
-asks to confirm each update. An installation whose certificate comes from an authority
-of its own needs that authority installed on the phone, as the phone's browser
-does.
+**The installation chooses the app.** **My account → Install the Android app**
+shows the newest `qubitdesk-mobile_<version>.apk` that fits the installation as
+a code the phone's camera downloads it from; open it on the phone, and Android
+asks once whether the browser or file manager it was opened from may install
+apps. Every release is signed with the same key, so the next one installs over
+it - and the app offers it itself. At every start it asks the installation which
+app fits it: the newest release's, as soon as that app speaks a contract the
+installation serves, even before the installation itself is updated, and the
+installation's own release's otherwise. Only the installation asks GitHub, not
+every phone. Once that app is newer, a press downloads it and hands it to
+Android, which asks once whether QubitDesk may install apps. From Android 12 on,
+every update after that installs without a question: the app closes for it, and
+a notification opens the new one where notifications are allowed. Below Android
+12, Android asks to confirm each update.
+
+**An app and an installation that cannot work together do not connect.** The
+app says which contract it speaks when it signs in, and an installation that
+does not serve it refuses, saying which of the two needs updating; the app
+refuses an installation from before contracts that is too old for it in the same
+words. Every app and installation speaks the first contract today, so nothing is
+refused until a request between them changes. An installation whose certificate
+comes from an authority of its own needs that authority installed on the phone,
+as the phone's browser does.
 
 ## What it does
 
 | Area | What you get | Read more |
 | --- | --- | --- |
-| **Recording** | Stopwatch, entry form and week grid; templates for what is booked often; changes to many entries at once; spreadsheet import and export | [Features](doc/feature.md) |
+| **Recording** | Stopwatch, entry form and week grid; templates for what is booked often; changes to many entries at once; import from a spreadsheet, and the entries out as a PDF or a spreadsheet | [Features](doc/feature.md) |
 | **History** | Every correction keeps the version it replaced, for the entry's owner | [Features](doc/feature.md#business-rules) |
-| **Evaluating** | Charts per day, project and activity, reports as bars, columns or a pie, the year as tiles, statements of work, PDF exports | [Features](doc/feature.md) |
+| **Evaluating** | Charts per day, project and activity, reports as bars, columns or a pie, the year as tiles, statements of work, PDF and .xlsx exports | [Features](doc/feature.md) |
 | **Projects** | Private to their owner, with a period, a status, an hour budget and an hourly rate | [Projects](doc/feature.md#projects) |
 | **Targets and time off** | A planned week, the public holidays of seventeen countries and their states or regions, leave with its entitlement and carry-over, sick days and days taken against overtime | [Overtime](doc/feature.md#overtime) |
 | **Working time** | When each day began and ended and its breaks, for each person's own record | [Working time](doc/feature.md#your-own-record-of-your-working-time) |
 | **Calendar subscription** | Booked days and days away in Outlook, Google or a telephone's calendar | [Calendar](doc/feature.md#your-days-in-your-own-calendar) |
 | **Accounts and roles** | Roles and their rights administered at run time; an administrator who runs the installation without keeping hours in it; managers for the accounts assigned to them, where an installation switches them on | [Access](doc/access.md) |
 | **Sign-in** | Passwords with TOTP, passkeys, LDAP and Active Directory with synchronisation, Kerberos, OpenID Connect | [Sign-in](doc/access.md#ldap) |
-| **API** | REST under `/api/v1`, described at `/api-docs`, reached with personal tokens that never outrank their owner - one of which signs the Android app in | [API](doc/api.md) |
+| **API** | REST under `/api/v1`, described at `/api-docs`, reached with personal tokens that never outrank their owner - one of which signs the Android app in, and another an AI assistant through the Model Context Protocol | [API](doc/api.md) |
 | **Operations** | Health, metrics, traces, live log, maintenance mode, backups sealed with a passphrase and restored into any of the three databases, updates, restart, a command on the server that lets the built-in administrator back in, HTTPS with Let's Encrypt, the installation's own name and logo | [Configuration](doc/configuration.md) |
 
 ## Documentation

@@ -175,7 +175,7 @@ func TestARowThatCannotBeDeletedHasNoCheckboxButKeepsItsPlace(t *testing.T) {
 	// may not - the built-in administrator. With only the administrator there would
 	// be nothing deletable at all and no column, which is a different case.
 	p.run("add somebody", p.click(`.tab[data-view="users"]`),
-		chromedp.WaitVisible("#form-user", chromedp.ByID),
+		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
@@ -222,7 +222,7 @@ func TestTheRoleDropdownExplainsEachRole(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the people screen", p.click(`.tab[data-view="users"]`),
+	p.run("open the people screen", p.click(`.tab[data-view="users"]`), p.startCreating("user"),
 		chromedp.WaitVisible(`#form-user select[name="role"]`, chromedp.ByQuery))
 
 	// Value and label together, because they are deliberately different things: the
@@ -400,7 +400,9 @@ func TestTheAccountTableOffersTheSameSelection(t *testing.T) {
 }
 
 // makeTokens creates one personal token for each label through the token form,
-// and waits until each is listed.
+// closes the window each one's value is shown in, and waits until each is listed.
+// Left open, that window covers the screen, and every press after it lands on
+// the window rather than on what the case meant.
 func (p *page) makeTokens(labels []string) {
 	p.t.Helper()
 
@@ -411,8 +413,95 @@ func (p *page) makeTokens(labels []string) {
 	for _, label := range labels {
 		p.run("make the token "+label,
 			chromedp.SetValue(`#form-token input[name="name"]`, label, chromedp.ByQuery),
-			p.click(`#form-token button[type="submit"]`))
+			p.click(`#form-token button[type="submit"]`),
+			chromedp.WaitVisible("#token-secret", chromedp.ByID),
+			p.click("#token-secret-done"))
 
+		p.waitGone("#token-secret")
 		p.waitForText("#table-tokens tbody", label)
 	}
+}
+
+// The bar is drawn inside the card of the table it acts on, directly under it or
+// under its page steps.
+//
+// It is put beside the box its table scrolls in. The backup table had no such box
+// and stood in its card directly, so "beside the table's box" was beside the whole
+// card: the bar landed between two cards, on the page's background, with nothing
+// beside it saying which list "4 selected" counted.
+func TestTheSelectionBarIsDrawnInsideItsTablesCard(t *testing.T) {
+	t.Parallel()
+
+	p := openWith(t, "BACKUP_PASSPHRASE=the installation's own passphrase")
+	p.readyAdmin()
+
+	p.run("open the settings", p.openFromTheAccount("admin"))
+	p.showTabOf("#backup-card")
+
+	p.run("make a backup", p.click("#backup-now"))
+	p.waitForText("#toast", "ackup made")
+	p.waitForNode(`#table-backups tbody input.row-pick`)
+
+	p.run("tick it", p.click(`#table-backups tbody input.row-pick`),
+		chromedp.WaitVisible(".bulk-bar.shown", chromedp.ByQuery))
+
+	var where struct {
+		InCard     bool `json:"inCard"`
+		UnderTable bool `json:"underTable"`
+	}
+
+	p.evalJSON(`(() => {
+		const bar = document.querySelector('.bulk-bar.shown');
+		const table = document.querySelector('#table-backups');
+		const holds = (node) => !!node && (node === table || node.contains(table));
+		let before = bar.previousElementSibling;
+		if (before?.classList.contains('pager')) before = before.previousElementSibling;
+
+		return JSON.stringify({
+			inCard: bar.closest('.card') === table.closest('.card'),
+			underTable: holds(before),
+		});
+	})()`, &where)
+
+	if !where.InCard {
+		t.Error("the selection bar of the backup table is drawn outside the backup card")
+	}
+
+	if !where.UnderTable {
+		t.Error("the selection bar of the backup table does not stand directly under the table")
+	}
+}
+
+// A batch deletion says what it deleted, and what it could not. The notice said
+// "2 deleted" whatever the rows were, and when some were refused it reported
+// only those, so the ones that had gone went unmentioned. Asked for by the
+// maintainer on 2026-11-27, with templates as the example: a notice names the
+// kind of thing it is about.
+func TestABatchDeletionSaysWhatItDeletedAndWhatNot(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	p.makeTokens([]string{"first-counted", "second-counted", "third-counted"})
+
+	p.run("tick all three", p.click(`#table-tokens thead .pick-all`),
+		chromedp.WaitVisible(".bulk-bar.shown", chromedp.ByQuery))
+
+	// One of them goes behind the page's back, so its deletion is refused.
+	var gone bool
+
+	p.awaitJSON(`(async () => {
+		const { items } = await api('/me/tokens');
+		const first = items.find((token) => token.name === 'first-counted');
+		await api('/me/tokens/' + first.id, { method: 'DELETE' });
+		return true;
+	})()`, &gone)
+
+	p.run("delete them", p.click(`.bulk-bar.shown button.danger`),
+		chromedp.WaitVisible(".confirm-overlay", chromedp.ByQuery),
+		p.click(`.confirm-actions button.danger`))
+
+	p.waitForText("#toast", "Tokens deleted: 2")
+	p.waitForText("#toast", "Tokens not deleted: 1")
 }

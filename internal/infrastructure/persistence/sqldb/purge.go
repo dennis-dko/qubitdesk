@@ -69,6 +69,7 @@ func (r *UserRepository) PurgeUser(ctx context.Context, userID uint) error {
 			{"passkeys", "DELETE FROM passkeys WHERE user_id = ?"},
 			{"sessions", "DELETE FROM sessions WHERE user_id = ?"},
 			{"push subscriptions", "DELETE FROM push_subscriptions WHERE user_id = ?"},
+			{"picture", "DELETE FROM user_pictures WHERE user_id = ?"},
 			{"openid identities", "DELETE FROM openid_identities WHERE user_id = ?"},
 		}
 

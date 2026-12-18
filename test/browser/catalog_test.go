@@ -21,7 +21,7 @@ func TestTheGeneralCatalogIsKeptOnItsScreen(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("open the assets", p.click(`.tab[data-view="assets"]`),
-		chromedp.WaitVisible("#form-catalog", chromedp.ByID))
+		chromedp.WaitVisible("#form-catalog-class", chromedp.ByID))
 	p.run("choose the deployment states",
 		p.chooseOption(`#form-catalog-class [name="class"]`, "ITSM::ConfigItem::DeploymentState"))
 	p.waitForText("#table-catalog tbody", "planned")
@@ -31,13 +31,13 @@ func TestTheGeneralCatalogIsKeptOnItsScreen(t *testing.T) {
 		t.Errorf("the deployment states read %q; want them and what each means in words", rows)
 	}
 
-	p.run("add staging",
+	p.run("add staging", p.startCreating("catalog"),
 		chromedp.SetValue(`#form-catalog [name="name"]`, "staging", chromedp.ByQuery),
 		p.chooseOption(`#form-catalog [name="functionality"]`, "preproductive"),
 		p.click("#catalog-submit"))
 	p.waitForText("#table-catalog tbody", "staging")
 
-	p.run("start a list of its own",
+	p.run("start a list of its own", p.startCreating("catalog"),
 		chromedp.SetValue(`#form-catalog [name="class"]`, "ITSM::ConfigItem::Laptop::Brand", chromedp.ByQuery))
 
 	if p.visible("#catalog-functionality") {

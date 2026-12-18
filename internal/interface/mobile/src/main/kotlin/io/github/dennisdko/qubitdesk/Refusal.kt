@@ -22,6 +22,7 @@ class TokenRefused(message: String) : Refused(message)
  * it rather than as the word it travels in.
  */
 val refusalValues: Map<String, Map<Int, String>> = mapOf(
+    "accountLocked" to mapOf(0 to "fmtDate"),
     "notFound" to mapOf(0 to "entityName"),
     "stateShipped" to mapOf(0 to "statusName"),
     "stateInUse" to mapOf(0 to "statusName"),
@@ -76,6 +77,16 @@ fun Language.refused(status: Int, reason: String, body: String): String {
 
     return text("mobile.answered", "the installation answered {0} {1}", status.toString(), reason)
 }
+
+/**
+ * installationTooOld refuses an installation from before contracts whose newest
+ * contract is older than this app's. An installation that knows contracts says
+ * this itself, as appTooNew; the older one cannot, so the app says it in the same
+ * words, which a test in internal/interface/mobile holds to the installation's in
+ * both languages.
+ */
+fun Language.installationTooOld(): String =
+    text("mobile.installationTooOld", "this installation is too old for this app; update the installation")
 
 /**
  * inPageWords is a refusal as the web interface says it, or null where its

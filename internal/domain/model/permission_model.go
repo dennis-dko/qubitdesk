@@ -20,7 +20,7 @@ const (
 	// Granting it costs what Authorizer.RequireInstallationAdmin records: whoever
 	// holds roles:write can tick it on a role, and whoever holds users:write can
 	// assign that role, so the three are the installation between them - see
-	// AdministeringPermissions. It exists because somebody who administers an
+	// Role.Administers. It exists because somebody who administers an
 	// installation has to be able to do so without signing in as the built-in
 	// account, which is the one account whose actions cannot be attributed to a
 	// person.
@@ -180,12 +180,16 @@ func CustomerPermissions() []string {
 	return []string{PermPortalUse}
 }
 
-// AdministeringPermissions are the rights that amount to the installation: the
-// two that can change what anybody may do, and the one that opens its
-// configuration. A role holding any of them is not handed to accounts nobody
-// chose one by one - the directory's default role, a customer's account.
-func AdministeringPermissions() []string {
-	return []string{PermSettingsManage, PermRoleWrite, PermUserWrite}
+// SystemAdminPermissions are the rights that administer the installation itself
+// rather than its tickets: reading, changing and deleting the accounts, reading
+// and changing the roles, and its settings. A role holding any of them is not
+// handed to an account nobody chose one by one - see Role.Administers.
+func SystemAdminPermissions() []string {
+	return []string{
+		PermUserRead, PermUserWrite, PermUserDelete,
+		PermRoleRead, PermRoleWrite,
+		PermSettingsManage,
+	}
 }
 
 // IsPermission reports whether name is a permission this application enforces.

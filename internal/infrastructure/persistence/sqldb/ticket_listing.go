@@ -190,7 +190,7 @@ func ticketConditions(filter repository.TicketFilter) (string, []any) {
 
 	if search := strings.TrimSpace(filter.Search); search != "" {
 		where = append(where, "(LOWER(title) LIKE ? ESCAPE '!' OR number LIKE ? ESCAPE '!')")
-		pattern := "%" + strings.ToLower(likeEscaped(search)) + "%"
+		pattern := "%" + strings.ToLower(likeLiteral(search)) + "%"
 		args = append(args, pattern, pattern)
 	}
 
@@ -271,7 +271,7 @@ func narrowedFurther(filter repository.TicketFilter, where []string, args []any)
 			"(LOWER(a.subject) LIKE ? ESCAPE '!' OR LOWER(a.body) LIKE ? ESCAPE '!')))"
 
 		for _, word := range text.Words {
-			pattern := "%" + strings.ToLower(likeEscaped(word)) + "%"
+			pattern := "%" + strings.ToLower(likeLiteral(word)) + "%"
 			where = append(where, clause)
 			args = append(args, pattern, pattern)
 

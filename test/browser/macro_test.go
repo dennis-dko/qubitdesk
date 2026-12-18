@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,8 +27,7 @@ func TestAMacroIsPutTogetherStepByStep(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`),
-		chromedp.WaitVisible("#form-macro", chromedp.ByID))
+	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
 
 	p.run("name it", chromedp.SetValue(`#form-macro [name="name"]`, "Escalate", chromedp.ByQuery))
 	p.run("raise the priority",
@@ -112,8 +112,7 @@ func TestAStepSettingAWaitingStateAsksHowLongItWaits(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`),
-		chromedp.WaitVisible("#form-macro", chromedp.ByID))
+	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
 
 	const state = `#macro-steps > li [data-parameter="stateId"]`
 
@@ -198,7 +197,7 @@ func TestAMacroNamingARetiredStateIsRefusedInTheReadersWords(t *testing.T) {
 	p.chooseLanguage("de")
 
 	p.run("open the automation", p.click(`.tab[data-view="automation"]`),
-		chromedp.WaitVisible("#form-macro", chromedp.ByID))
+		chromedp.WaitVisible("#table-macro", chromedp.ByID))
 	p.waitForText("#table-macro tbody", "Park for parts")
 	p.run("open the macro", chromedp.Evaluate(`[...document.querySelectorAll('#table-macro tbody tr')]
 		.find((row) => row.textContent.includes('Park for parts')).querySelector('button.link:not(.danger)').click()`, nil))
@@ -236,4 +235,51 @@ func sameSteps(got, want []macroStep) bool {
 	}
 
 	return true
+}
+
+// A step is offered only the moves it can make. The first went nowhere up and
+// the last nowhere down, and each offered that move all the same: a press that
+// moved nothing. A step moved to an end from the keyboard keeps the focus on
+// the move it can still make, as the move pressed is no longer offered there.
+func TestAStepIsOfferedOnlyTheMovesItCanMake(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
+	p.run("add three steps",
+		p.chooseOptionByText("#macro-step-kind", "Set the priority"), p.click("#macro-add-step"),
+		p.chooseOptionByText("#macro-step-kind", "Add an article"), p.click("#macro-add-step"),
+		p.chooseOptionByText("#macro-step-kind", "Delete the ticket"), p.click("#macro-add-step"))
+
+	offered := func() []string {
+		var moves []string
+
+		p.evalJSON(`JSON.stringify([...document.querySelectorAll('#macro-steps > li')].map((row) => ['up', 'down']
+			.filter((move) => {
+				const button = row.querySelector('.ordered-' + move);
+				return button.getClientRects().length > 0 && getComputedStyle(button).visibility !== 'hidden';
+			}).join('+')))`, &moves)
+
+		return moves
+	}
+
+	if got := offered(); !slices.Equal(got, []string{"down", "up+down", "up"}) {
+		t.Errorf("three steps offer the moves %v, want the first nowhere up and the last nowhere down", got)
+	}
+
+	p.run("move the second to the top", p.click(`#macro-steps > li:nth-child(2) .ordered-up`))
+
+	var focus string
+
+	p.evalJSON(`JSON.stringify(document.activeElement.className)`, &focus)
+
+	if !strings.Contains(focus, "ordered-down") {
+		t.Errorf("the step moved to the top holds the focus on %q, want its move down", focus)
+	}
+
+	if got := offered(); !slices.Equal(got, []string{"down", "up+down", "up"}) {
+		t.Errorf("after a move the steps offer %v, want the first nowhere up and the last nowhere down", got)
+	}
 }

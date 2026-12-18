@@ -3,21 +3,25 @@ package io.github.dennisdko.qubitdesk
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -50,8 +54,23 @@ import androidx.core.net.toUri
  */
 @Composable
 fun App(model: AppModel) {
-    val dark = isSystemInDarkTheme()
+    val dark = darkByTheClock()
     val tones = if (dark) Tones.dark else Tones.light
+
+    // The bar of the phone's clock and battery over the app, in icons that read
+    // on the app's own ground: the activity set them by the phone's dark mode,
+    // which the evening's dark backdrop no longer follows.
+    val window = androidx.activity.compose.LocalActivity.current?.window
+    val host = androidx.compose.ui.platform.LocalView.current
+
+    androidx.compose.runtime.SideEffect {
+        if (window != null) {
+            androidx.core.view.WindowCompat.getInsetsController(window, host).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
 
     // Material's own pieces - a field's cursor, a progress bar - in the web
     // interface's colours too.
@@ -101,19 +120,27 @@ fun App(model: AppModel) {
 }
 
 /**
- * UpdateDialog offers the newer app of the installation's release, once each time
- * the app is started: downloaded and installed when somebody presses to, put off
- * until the next start otherwise.
+ * UpdateDialog offers the newer app the installation passes on - the newest that
+ * fits it - once each time the app is started: downloaded and installed when
+ * somebody presses to, put off until the next start otherwise.
  *
  * Android lets an app install another only once it has been allowed to under
  * "Install unknown apps", so the first press opens that setting, and the
  * installation goes ahead as soon as it comes back allowed.
+ *
+ * What happens next depends on the phone, and the offer says which. From Android
+ * 12 on there is no question: the app closes while it is replaced, and the new
+ * one says so in a notification, where notifications are allowed. Below, Android
+ * asks to confirm the installation first. Until Android has had its last word,
+ * the offer turns a spinner and cannot be pressed: the download is done, and
+ * pressed again it would start another.
  */
 @Composable
 private fun UpdateDialog(update: Update, words: Language, onInstall: () -> Unit, onLater: () -> Unit) {
     val tones = LocalTones.current
     val context = LocalContext.current
     val loading = update.loading
+    val busy = update.busy
 
     var refused by rememberSaveable { mutableStateOf(false) }
 
@@ -131,17 +158,33 @@ private fun UpdateDialog(update: Update, words: Language, onInstall: () -> Unit,
         }
     }
 
-    // While it downloads, the offer stays: nothing else on the screen can be
-    // reached, and nothing should stop it halfway.
-    Dialog(onDismissRequest = onLater, properties = DialogProperties(dismissOnBackPress = loading == null, dismissOnClickOutside = loading == null)) {
+    // While it downloads, and until Android has had its last word, the offer
+    // stays: nothing else on the screen can be reached, and nothing should stop
+    // it halfway.
+    Dialog(onDismissRequest = onLater, properties = DialogProperties(dismissOnBackPress = !busy, dismissOnClickOutside = !busy)) {
         Card(words.text("mobile.update.title", "A new version of the app")) {
+            val version = update.offer.version
             Text(
-                words.text(
-                    "mobile.update.text",
-                    "Your installation runs {0}, and this app is {1}. The app of {0} is downloaded, and Android asks you to confirm its installation.",
-                    update.offer.version,
-                    BuildConfig.VERSION_NAME,
-                ),
+                when {
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> words.text(
+                        "mobile.update.text",
+                        "The app {0} fits your installation, and this app is {1}. It is downloaded, and Android asks you to confirm its installation.",
+                        version,
+                        BuildConfig.VERSION_NAME,
+                    )
+                    mayNotify(context) -> words.text(
+                        "mobile.update.textQuiet",
+                        "The app {0} fits your installation, and this app is {1}. It is downloaded and installed, and QubitDesk closes for it. A notification opens it again once it is done.",
+                        version,
+                        BuildConfig.VERSION_NAME,
+                    )
+                    else -> words.text(
+                        "mobile.update.textQuietOpen",
+                        "The app {0} fits your installation, and this app is {1}. It is downloaded and installed, and QubitDesk closes for it. Open it again once it is done.",
+                        version,
+                        BuildConfig.VERSION_NAME,
+                    )
+                },
                 color = tones.muted,
                 fontSize = 15.sp,
             )
@@ -156,6 +199,13 @@ private fun UpdateDialog(update: Update, words: Language, onInstall: () -> Unit,
                 Text(words.text("mobile.update.loading", "Downloading … {0}%", (loading * 100).toInt().toString()), color = tones.muted, fontSize = 13.sp)
             }
 
+            if (update.handedOver) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(Modifier.size(18.dp), color = tones.accent, strokeWidth = 2.dp, trackColor = tones.border)
+                    Text(words.text("mobile.update.handedOver", "Downloaded. Waiting for Android …"), color = tones.muted, fontSize = 13.sp)
+                }
+            }
+
             val said = update.said ?: if (refused) {
                 words.text(
                     "mobile.update.notAllowed",
@@ -167,8 +217,8 @@ private fun UpdateDialog(update: Update, words: Language, onInstall: () -> Unit,
 
             said?.let { Text(it, color = tones.danger, fontSize = 14.sp) }
 
-            Action(words.text("mobile.update.install", "Download and install"), primary = true, enabled = loading == null, onClick = install)
-            Action(words.text("mobile.update.later", "Later"), primary = false, enabled = loading == null, onClick = onLater)
+            Action(words.text("mobile.update.install", "Download and install"), primary = true, enabled = !busy, onClick = install)
+            Action(words.text("mobile.update.later", "Later"), primary = false, enabled = !busy, onClick = onLater)
         }
     }
 }
@@ -284,17 +334,23 @@ private fun WaitScreen(state: State, onRetry: () -> Unit, onDisconnect: () -> Un
 /**
  * Page is a screen's column, clear of the system's bars and the keyboard, with
  * the card in its middle as the web interface's sign-in has it - and scrolled
- * once the card is taller than the screen.
+ * once the card is taller than the screen. The sign-in's backdrop is behind it,
+ * under the bars as well, because it is the screen's ground rather than anything
+ * on it.
  */
 @Composable
 private fun Page(content: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            content = content,
-        )
+    Box(Modifier.fillMaxSize()) {
+        BackdropScreen(Modifier.fillMaxSize())
+
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+                content = content,
+            )
+        }
     }
 }
 

@@ -42,6 +42,56 @@ the answers are one release's API.
 `GET /api/v1/branding` answers anybody, signed in or not, and its `version`
 says which release that is.
 
+## Connecting an AI assistant
+
+`/api/v1/mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io),
+so that an assistant such as Claude can read and work its user's tickets. It is
+reached with a personal token like any other client, and each of its tools is
+a call of the API route it stands for, made as the token's owner: an assistant
+does exactly what its user could do through the API with that token, and is
+refused for the same reasons in the same words, code included. The tools are
+the tickets and the knowledge base the owner reaches, and nothing else.
+Deleting a ticket is not among them: an assistant that misread a request can
+be corrected after any of these, and after that one it cannot.
+
+| Tool | What it does | Route it calls |
+| --- | --- | --- |
+| `list_queues` | the queues your role reaches, and whether you work in each or only read it | `GET /queues` |
+| `list_tickets` | the tickets in the queues you reach, a page at a time, narrowed by words, queue, state or owner | `GET /tickets` |
+| `get_overview` | the tickets open, new, yours, without an owner, overdue and recently finished, in all and per queue | `GET /tickets/overview` |
+| `get_ticket` | one ticket by its id | `GET /tickets/{id}` |
+| `read_ticket_articles` | what was written in one ticket, oldest first | `GET /tickets/{id}/articles` |
+| `search_knowledge_base` | the knowledge base's articles holding the words given, as you may read them | `GET /faq/articles` |
+| `list_ticket_states` | the states a ticket can be in, each with its type and whether it is still offered | `GET /ticket-states` |
+| `list_ticket_priorities` | the priorities a ticket can have | `GET /ticket-priorities` |
+| `list_ticket_types` | the types a ticket can be of | `GET /ticket-types` |
+| `list_assignees` | the agents a ticket in one queue may be given to | `GET /tickets/assignees` |
+| `find_contacts` | the customers' contacts whose name or address holds the words given | `GET /contacts` |
+| `open_ticket` | opens a ticket in a queue you work in, its first article the text given | `POST /tickets` |
+| `write_in_ticket` | writes a note for the agents, or an answer the customer sees | `POST /tickets/{id}/articles` |
+| `change_ticket` | changes a ticket's title, queue, state, priority, type or owner | `PUT /tickets/{id}` |
+
+It is the protocol's streamable HTTP without a stream: a message is POSTed and
+answered with JSON, nothing is sent unasked, and nothing is kept between
+messages. Everything the API's middleware does it does here - the rate limit
+counts a message once, maintenance turns it away, and a message carrying no
+token at all is answered 401. In Claude Code:
+
+```text
+claude mcp add --transport http qubitdesk https://tickets.example.com/api/v1/mcp \
+  --header "Authorization: Bearer qubitdesk_..."
+```
+
+The tokens card under *My account* says the same with the installation's own
+address in it, to whoever may read tickets for an assistant to reach.
+
+A client that can only start a local command reaches it through a bridge such
+as `mcp-remote`. A token made for an assistant alone can be revoked without
+disconnecting anything else, and it carries its owner's role like every token:
+an assistant holding an administrator's token still reaches only the tickets
+and the knowledge base, and nothing of how the installation is set up, because
+no tool reaches further.
+
 ## What a refusal looks like
 
 Every refusal names itself. The name is what something other than an English
@@ -129,8 +179,8 @@ somebody would act on it:
 
 | Metric | Says |
 | --- | --- |
-| `qubitdesk_signin_failures_total` | refused sign-ins, by reason — `credentials` is somebody guessing, `totp` a second factor that did not take, `directory` a directory that stopped answering, `database` this installation's own database that did |
-| `qubitdesk_directory_accounts_total` | accounts the synchronisation created or deleted — the one operation that removes people |
+| `qubitdesk_signin_failures_total` | refused sign-ins with a password or a Kerberos ticket, by reason - a passkey, a token's exchange and a provider's sign-in are not counted — `credentials` is somebody guessing, `totp` a second factor that did not take, `directory` a directory that stopped answering, `database` this installation's own database that did |
+| `qubitdesk_directory_accounts_total` | accounts the synchronisation created or deleted — the one operation that removes people — and those it took out of use or put back because Active Directory switched them off or on again |
 | `qubitdesk_directory_scheduled_runs_total` | what each scheduled synchronisation came to — `completed`, `refused` by a guard, or `failed`; GoFr's own `app_cron_job_success` counts all three as a success |
 | `qubitdesk_tickets_opened_total` | tickets opened, by how they arrived — `note` or `phone` while agents open them by hand; the desk's load, and once mail arrives by itself the first sign that it has stopped |
 
@@ -147,8 +197,10 @@ Operations: `/.well-known/health` and `/.well-known/alive` on the application's
 own port, which is what the image's healthcheck asks — and `/metrics` on port
 2121, a port of its own, outside the middleware chain, which therefore asks for
 no sign-in, is not covered by TLS, and serves Go's profiling endpoints under
-`/debug/pprof/` beside the metrics. Reach that one from your monitoring, not from
-the internet, or switch it off under *Settings*.
+`/debug/pprof/` beside the metrics - and a `/health` of its own, which says what
+`/.well-known/health` leaves out: each datasource's state, the database's address
+and name, for SQLite the file's path, and its connection pool. Reach that one from
+your monitoring, not from the internet, or switch it off under *Settings*.
 
 This sentence used to put all three on 2121. They are not: the two health paths
 answer on the application port and 404 on the metrics port, which is why

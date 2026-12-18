@@ -75,8 +75,8 @@ func (s *SettingsService) Branding(ctx context.Context) (model.Branding, error) 
 	branding.LogoDataURI = all[model.SettingLogoDataURI]
 	branding.LogoHeader = all[model.SettingLogoHeader]
 	branding.LogoBanner = all[model.SettingLogoBanner]
-	branding.HeaderCrop = model.ParseLogoCrop(all[model.SettingLogoHeaderCrop])
-	branding.BannerCrop = model.ParseLogoCrop(all[model.SettingLogoBannerCrop])
+	branding.HeaderCrop = model.ParseCrop(all[model.SettingLogoHeaderCrop])
+	branding.BannerCrop = model.ParseCrop(all[model.SettingLogoBannerCrop])
 	branding.FooterText = all[model.SettingFooterText]
 	branding.CompanyName = all[model.SettingCompanyName]
 	branding.CompanyURL = all[model.SettingCompanyURL]
@@ -207,27 +207,38 @@ func (s *SettingsService) SetSetupCompleted(ctx context.Context, completed bool)
 	return s.settings.Set(ctx, model.SettingSetupCompleted, value)
 }
 
-// Operational returns the administered limits, unresolved: a nil field means
-// the environment's value still applies.
-func (s *SettingsService) Operational(ctx context.Context) (model.Operational, error) {
-	raw, err := s.settings.Get(ctx, model.SettingOperational)
+// storedSetting reads the JSON a setting holds, decoded over defaults, and is
+// defaults where nothing is stored. A stored value that no longer decodes reads
+// as nothing stored as well: each of these settings feeds the screen that would
+// repair it, and failing on it would lock the administrator out of the one
+// place the repair is made. defaults is copied before the decode, so it must not
+// point at anything the decode could write through.
+func storedSetting[T any](ctx context.Context, settings repository.SettingsRepository, key string,
+	defaults T) (T, error) {
+	raw, err := settings.Get(ctx, key)
 	if err != nil {
-		return model.Operational{}, err
-	}
+		var none T
 
-	var operational model.Operational
+		return none, err
+	}
 
 	if raw == "" {
-		return operational, nil
+		return defaults, nil
 	}
 
-	if err := json.Unmarshal([]byte(raw), &operational); err != nil {
-		// A corrupt entry falls back to the environment rather than locking the
-		// administrator out of the screen that would let them repair it.
-		return model.Operational{}, nil
+	value := defaults
+	if err := json.Unmarshal([]byte(raw), &value); err != nil {
+		return defaults, nil
 	}
 
-	return operational, nil
+	return value, nil
+}
+
+// Operational returns the administered limits, unresolved: a nil field means
+// the environment's value still applies, which is also what a corrupt entry
+// comes to.
+func (s *SettingsService) Operational(ctx context.Context) (model.Operational, error) {
+	return storedSetting(ctx, s.settings, model.SettingOperational, model.Operational{})
 }
 
 // Maintenance reports whether the installation is out of service.
@@ -236,22 +247,7 @@ func (s *SettingsService) Operational(ctx context.Context) (model.Operational, e
 // would turn a bad byte in one settings row into an outage nobody can end,
 // because ending it needs the screen that this same call feeds.
 func (s *SettingsService) Maintenance(ctx context.Context) (model.Maintenance, error) {
-	raw, err := s.settings.Get(ctx, model.SettingMaintenance)
-	if err != nil {
-		return model.Maintenance{}, err
-	}
-
-	var maintenance model.Maintenance
-
-	if raw == "" {
-		return maintenance, nil
-	}
-
-	if err := json.Unmarshal([]byte(raw), &maintenance); err != nil {
-		return model.Maintenance{}, nil
-	}
-
-	return maintenance, nil
+	return storedSetting(ctx, s.settings, model.SettingMaintenance, model.Maintenance{})
 }
 
 // SaveMaintenance turns maintenance mode on or off.
@@ -265,26 +261,10 @@ func (s *SettingsService) SaveMaintenance(ctx context.Context, maintenance model
 }
 
 // Telemetry returns the administered metrics and tracing settings, unresolved: a
-// nil field means the configuration file's value still applies.
+// nil field means the configuration file's value still applies, which is also
+// what a corrupt entry comes to.
 func (s *SettingsService) Telemetry(ctx context.Context) (model.Telemetry, error) {
-	raw, err := s.settings.Get(ctx, model.SettingTelemetry)
-	if err != nil {
-		return model.Telemetry{}, err
-	}
-
-	var telemetry model.Telemetry
-
-	if raw == "" {
-		return telemetry, nil
-	}
-
-	if err := json.Unmarshal([]byte(raw), &telemetry); err != nil {
-		// A corrupt entry falls back to the configuration file rather than
-		// locking the administrator out of the screen that would repair it.
-		return model.Telemetry{}, nil
-	}
-
-	return telemetry, nil
+	return storedSetting(ctx, s.settings, model.SettingTelemetry, model.Telemetry{})
 }
 
 // SaveTelemetry stores the metrics and tracing settings for the next start.
@@ -383,25 +363,13 @@ func (s *SettingsService) SaveHolidayPlace(ctx context.Context, place string) er
 
 // LDAP returns the stored directory configuration, or the defaults.
 func (s *SettingsService) LDAP(ctx context.Context) (model.LDAPConfig, error) {
-	raw, err := s.settings.Get(ctx, model.SettingLDAPSettings)
+	config, err := storedSetting(ctx, s.settings, model.SettingLDAPSettings, model.DefaultLDAPConfig())
 	if err != nil {
-		return model.LDAPConfig{}, err
-	}
-
-	config := model.DefaultLDAPConfig()
-
-	if raw == "" {
-		return config, nil
-	}
-
-	if err := json.Unmarshal([]byte(raw), &config); err != nil {
-		// A corrupt entry must not lock the administrator out of the screen
-		// that would let them repair it.
-		return model.DefaultLDAPConfig(), nil
+		return config, err
 	}
 
 	// A stored empty role beats the default, because unmarshalling writes the
-	// field it finds over the one prepared above. Installations configured
+	// field it finds over the default. Installations configured
 	// before the role was checked on the way in have exactly that stored, and
 	// what it produces is a picker with nothing selected - which saves the
 	// emptiness again the next time the card is used. Repaired on the way out so
@@ -413,7 +381,7 @@ func (s *SettingsService) LDAP(ctx context.Context) (model.LDAPConfig, error) {
 
 	password, err := s.secrets.Open(config.BindPassword)
 	if err != nil {
-		// Same reasoning as the corrupt entry above, and a different consequence:
+		// Same reasoning as a corrupt entry's in storedSetting, and a different consequence:
 		// the screen opens, the password field shows as unset, and signing in
 		// through the directory fails until somebody types it again. Refusing to
 		// answer at all would hide the one setting that explains why.
@@ -453,12 +421,12 @@ func (s *SettingsService) SaveLDAP(ctx context.Context, config model.LDAPConfig)
 		return apperror.InvalidFields("defaultRole")
 	}
 
-	// Nor one that administers: every entry anybody writes to the directory would
-	// arrive holding the installation. roleForArrival would hand out the everyday
+	// Nor one holding any administration: every entry anybody writes to the
+	// directory would arrive holding it. roleForArrival would hand out the everyday
 	// role instead, and refusing here is what keeps the screen from saying one
 	// role while the accounts get another.
 	if role.Administers() {
-		return apperror.Invalidf("%q administers this installation and cannot be the "+
+		return apperror.Invalidf("%q holds rights of the administration and cannot be the "+
 			"role every account from the directory starts with", role.Name).
 			WithCode("directoryRoleAdministers", role.Name)
 	}
@@ -590,6 +558,10 @@ func overlongBranding(branding model.Branding) []string {
 		invalid = append(invalid, "companyName")
 	}
 
+	if model.TooLong(branding.CompanyURL, model.MaxCompanyURLLength) {
+		invalid = append(invalid, "companyUrl")
+	}
+
 	return invalid
 }
 
@@ -681,7 +653,7 @@ func deriveLogoSizes(branding model.Branding) (header, banner string) {
 		return "", ""
 	}
 
-	fit := func(crop model.LogoCrop, width, height int) string {
+	fit := func(crop model.Crop, width, height int) string {
 		out, err := imaging.Fit(logo, asCrop(crop), width, height)
 		if err != nil {
 			return ""
@@ -699,6 +671,6 @@ func deriveLogoSizes(branding model.Branding) (header, banner string) {
 // Two identical little structs rather than one shared: the domain names what an
 // installation chose, and the imaging package names what a scaler is given. They
 // agree today and there is no reason for either to know the other's type.
-func asCrop(c model.LogoCrop) imaging.Crop {
+func asCrop(c model.Crop) imaging.Crop {
 	return imaging.Crop{X: c.X, Y: c.Y, W: c.W, H: c.H}
 }

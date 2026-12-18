@@ -362,7 +362,7 @@ func (h *CustomerHandler) GivePortalAccess(c *gofr.Context) (any, error) {
 	// An account made a moment ago has none open; one given a new password may
 	// have, on a device of whoever knew the old one.
 	if contact.UserID != nil {
-		h.sessions.afterReset(c, *contact.UserID)
+		h.sessions.after(c, *contact.UserID, "given a new password")
 	}
 
 	return h.contactResponse(c, contact)

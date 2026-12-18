@@ -24,7 +24,7 @@ func TestTheSignInCardWelcomesByTheInstallationsName(t *testing.T) {
 	// the words whatever the logo is, so none is needed here.
 	p.storeBranding(t, "")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.run("reload the sign-in screen", chromedp.Reload(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))

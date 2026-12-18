@@ -30,7 +30,7 @@ func TestEveryOperationalFieldSaysWhatEmptyMeans(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the card", p.click(`.tab[data-view="admin"]`),
+	p.run("open the card", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#form-operational", chromedp.ByID))
 
@@ -38,7 +38,7 @@ func TestEveryOperationalFieldSaysWhatEmptyMeans(t *testing.T) {
 
 	p.run("read every placeholder", chromedp.Evaluate(`JSON.stringify(
 		Object.fromEntries([...document.querySelectorAll('#form-operational input')]
-			.filter((input) => input.name)
+			.filter((input) => input.name && input.type !== 'hidden')
 			.map((input) => [input.name, input.placeholder])))`, &out))
 
 	var shown map[string]string

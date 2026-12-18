@@ -36,8 +36,7 @@ func TestAJobIsSetUpAndRunFromTheScreen(t *testing.T) {
 		t.Fatal("could not open the ticket and make the macro")
 	}
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`),
-		chromedp.WaitVisible("#form-job", chromedp.ByID))
+	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("job"))
 
 	p.run("set the job up",
 		chromedp.SetValue(`#form-job [name="name"]`, "Raise the desk", chromedp.ByQuery),

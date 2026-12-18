@@ -30,10 +30,8 @@ var (
 // which is how the second factor's code went to the server unchecked - so one
 // that submits what somebody typed belongs in a form, and the rest are named.
 var outsideAForm = map[string]string{
-	"theme-picker":    "applies the appearance as it is chosen; nothing is submitted",
-	"language-picker": "applies the language as it is chosen",
-	"log-search":      "searches the log as it is typed",
-	"log-delay":       "how often the log is asked again, read within its bounds by logDelaySeconds",
+	"log-search": "searches the log as it is typed",
+	"log-delay":  "how often the log is asked again, read within its bounds by logDelaySeconds",
 }
 
 // markupFields is every control a person types into or chooses from, by its id or

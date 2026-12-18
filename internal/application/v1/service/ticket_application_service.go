@@ -511,13 +511,13 @@ func (s *TicketApplicationService) CreateTicket(
 		return nil, err
 	}
 
-	if ticket.OwnerID, err = s.staff(ctx, cmd.OwnerID); errors.Is(err, errNotStaff) {
+	if ticket.OwnerID, err = s.staff(ctx, cmd.OwnerID, now); errors.Is(err, errNotStaff) {
 		return nil, apperror.InvalidFields("ownerId")
 	} else if err != nil {
 		return nil, err
 	}
 
-	if ticket.ResponsibleID, err = s.staff(ctx, cmd.ResponsibleID); errors.Is(err, errNotStaff) {
+	if ticket.ResponsibleID, err = s.staff(ctx, cmd.ResponsibleID, now); errors.Is(err, errNotStaff) {
 		return nil, apperror.InvalidFields("responsibleId")
 	} else if err != nil {
 		return nil, err

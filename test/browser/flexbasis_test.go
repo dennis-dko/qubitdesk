@@ -3,7 +3,6 @@
 package browser
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -82,7 +81,7 @@ func TestNoFlexBasisBecomesAnEmptyHeightOnATelephone(t *testing.T) {
 		t.Logf("walking the %s's screens: %v", who, views)
 
 		for _, view := range views {
-			p.run("open "+view, p.click(fmt.Sprintf(`.tab[data-view=%q]`, view)))
+			p.run("open "+view, p.openScreen(view))
 			measure(who + " " + view)
 		}
 	}

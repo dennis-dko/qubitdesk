@@ -78,6 +78,10 @@ type UpdateHandler struct {
 	// running is the connection this process opened; see WithConnection.
 	running appconfig.Datasource
 
+	// chain is what this binary's migrations say about a database; see
+	// WithMigrationChain.
+	chain appconfig.Chain
+
 	// awaitingImage is set from the moment a request for an image is written
 	// until its answer has been read. The updater marks itself running only once
 	// it takes the request, up to three seconds later, and a press in that gap
@@ -107,6 +111,15 @@ func (h *UpdateHandler) WithConnection(running appconfig.Datasource) *UpdateHand
 	return h
 }
 
+// WithMigrationChain attaches what this binary's migrations say about a
+// database, which the update asks of the next start's before replacing the
+// process; see theNextStartWouldStart.
+func (h *UpdateHandler) WithMigrationChain(chain appconfig.Chain) *UpdateHandler {
+	h.chain = chain
+
+	return h
+}
+
 // byImage reports whether this installation updates by pulling an image.
 func (h *UpdateHandler) byImage() bool {
 	return h.images != nil && h.images.Available()
@@ -132,8 +145,10 @@ func NewUpdateHandler(authz *Authorizer, source *selfupdate.Source, hub *announc
 //
 // Six hours instead. Releases happen a few times a day at most, the screen polls
 // hourly anyway, and one instance now costs four requests a day however many
-// people are looking at it. An installation that sets a token gets five thousand
-// an hour and never comes near either number.
+// people are looking at it - and one more for each administrator's sign-in,
+// which asks afresh (see checkForASignIn): a person arriving, a handful of
+// times a day, rather than a screen refreshing. An installation that sets a
+// token gets five thousand an hour and never comes near either number.
 //
 // The wait after a failure is shorter, because a failure is often a network that
 // was down for a minute - but long enough that a rate limit is not answered by
@@ -155,6 +170,13 @@ const (
 	// answer it gets is current. A second press a minute later has nothing to
 	// find that the first did not.
 	manualCheckEvery = 5 * time.Minute
+
+	// signInSlack is how soon after an answer a sign-in still counts as having
+	// seen it. A session's opening is read back from the database, and MySQL's
+	// DATETIME keeps whole seconds - rounded, so up to half a second late - which
+	// would otherwise owe the session that triggered a check a second one. An
+	// answer a second old is as current as a new one.
+	signInSlack = time.Second
 )
 
 // UpdateResponse is what the screen needs to say something true on every
@@ -241,11 +263,48 @@ type UpdateResponse struct {
 
 // State handles GET /api/v1/settings/update.
 func (h *UpdateHandler) State(c *gofr.Context) (any, error) {
-	if _, err := h.authz.RequireInstallationAdmin(c); err != nil {
+	principal, err := h.authz.RequireInstallationAdmin(c)
+	if err != nil {
 		return nil, err
 	}
 
+	if h.enabled {
+		h.checkForASignIn(c, principal.SignedInAt)
+	}
+
 	return h.describe(c), nil
+}
+
+// checkForASignIn asks the feed for an administrator who signed in after it
+// last answered, whatever the cache holds: somebody arriving to run the
+// installation is shown what is out now, not what was out up to six hours ago.
+// Once per sign-in, because the answer it records is then newer than the
+// sign-in - a second look in the same session, or a reload, is answered from
+// it. A failure is waited out as on the automatic path, so a feed refusing
+// every request is not asked again at each arrival; and the manual button's
+// clock is left alone, because a sign-in is not somebody pressing it.
+func (h *UpdateHandler) checkForASignIn(c *gofr.Context, signedInAt time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	if !h.owedACheck(signedInAt) || h.waitingAfterFailure() {
+		return
+	}
+
+	// Its failure is recorded, and describe reports it.
+	_, _ = h.ask(c)
+}
+
+// owedACheck reports whether somebody who signed in at signedInAt is owed an
+// answer of their own: they signed in more than signInSlack after the feed last
+// answered. A caller no sign-in brought - a personal token, or authentication
+// switched off - has a zero signedInAt, which lies before every answer and
+// before none at all, so it is never owed one.
+//
+// Its own function, like hasFreshAnswer, so the rule can be tested without a
+// clock to wind.
+func (h *UpdateHandler) owedACheck(signedInAt time.Time) bool {
+	return signedInAt.Sub(h.cachedAt) > signInSlack
 }
 
 // Check handles POST /api/v1/settings/update/check.
@@ -360,12 +419,17 @@ func (h *UpdateHandler) latest(c *gofr.Context) (selfupdate.Release, error) {
 		return h.cached, h.cacheErr
 	}
 
-	release, err := h.source.Latest(c)
+	return h.ask(c)
+}
 
+// ask asks the feed and records what it said, with mu held by the caller. A
+// failure is recorded beside the answer already known, which is kept rather
+// than thrown away with the attempt and returned with the error.
+func (h *UpdateHandler) ask(c *gofr.Context) (selfupdate.Release, error) {
+	release, err := h.source.Latest(c)
 	if err != nil {
 		h.cacheErr, h.failedAt = err, time.Now()
 
-		// The previous answer is kept rather than thrown away with the attempt.
 		return h.cached, err
 	}
 
@@ -420,14 +484,8 @@ func (h *UpdateHandler) refresh(c *gofr.Context) {
 	// slow request behind the first.
 	h.checkedManuallyAt = time.Now()
 
-	release, err := h.source.Latest(c)
-	if err != nil {
-		h.cacheErr, h.failedAt = err, time.Now()
-
-		return
-	}
-
-	h.cached, h.cachedAt, h.cacheErr = release, time.Now(), nil
+	// Its failure is recorded, and describe reports it.
+	_, _ = h.ask(c)
 }
 
 // waitingAfterFailure reports whether the last attempt failed recently enough
@@ -524,7 +582,7 @@ func (h *UpdateHandler) Apply(c *gofr.Context) (any, error) {
 	// install ends in a restart - at once where the platform can do it, and the
 	// page asks for it - and one into a database that does not answer is refused,
 	// which left the announcement standing on every screen.
-	if err := theNextStartWouldStart(c, h.running); err != nil {
+	if _, err := theNextStartWouldStart(c, h.running, h.chain); err != nil {
 		return nil, err
 	}
 
@@ -605,7 +663,7 @@ func (h *UpdateHandler) askForTheImage(c *gofr.Context, version string) (any, er
 	// removes the image it replaced without looking at whether the new one comes
 	// up, so a container that cannot reach its database would go round its
 	// restart policy for good with the old image already gone.
-	if err := theNextStartWouldStart(c, h.running); err != nil {
+	if _, err := theNextStartWouldStart(c, h.running, h.chain); err != nil {
 		return nil, err
 	}
 

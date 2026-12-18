@@ -3,6 +3,8 @@
 package browser
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -101,7 +103,7 @@ func TestTheRightsAreShownInWordsWithALegend(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles", p.click(`.tab[data-view="roles"]`), p.startCreating("role"),
 		chromedp.WaitVisible("#permission-list", chromedp.ByID))
 
 	// The list is a container in the markup and its rows arrive with the answer
@@ -260,7 +262,9 @@ func TestOpeningARoleShowsItsRights(t *testing.T) {
 	}
 
 	// The buttons come after the switches and before the legend, with a line of
-	// air over them.
+	// air over them - measured where they stand in the form, scrolled to its end,
+	// because since 2026-12-02 they stay at the window's foot while the switches
+	// scroll past them.
 	//
 	// Under the legend they were a screen and a half below where this jump lands,
 	// which is what made the application look unable to create a role at all: the
@@ -268,18 +272,24 @@ func TestOpeningARoleShowsItsRights(t *testing.T) {
 	// nowhere to be seen.
 	var layout struct {
 		Air          float64 `json:"air"`
+		Space        float64 `json:"space"`
 		BeforeLegend bool    `json:"beforeLegend"`
 		OnScreen     bool    `json:"onScreen"`
 	}
 
 	p.evalJSON(`JSON.stringify((() => {
+		const form = document.querySelector('#form-role');
+		const was = form.scrollTop;
+		form.scrollTop = form.scrollHeight;
 		const rights = document.querySelector('#form-role .perms').getBoundingClientRect();
 		const buttons = document.querySelector('#form-role .row');
 		const box = buttons.getBoundingClientRect();
 		const legend = document.querySelector('#permission-legend');
+		form.scrollTop = was;
 
 		return {
 			air: box.top - rights.bottom,
+			space: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--line-space')),
 			// Earlier in the document than the legend, which is what puts them
 			// where the eye lands after the jump.
 			beforeLegend: Boolean(
@@ -293,8 +303,12 @@ func TestOpeningARoleShowsItsRights(t *testing.T) {
 			"than the rights this jumped to")
 	}
 
-	if layout.Air < 16 {
-		t.Errorf("the buttons sit %.0fpx under the switches", layout.Air)
+	// Clear of the switches by the line every button keeps from what is around
+	// it - the maintainer's rule since 2026-12-01, and the button space from
+	// 2026-11-25 before that, where this asked for at least 16 pixels and the
+	// stylesheet gave 22.
+	if layout.Space == 0 || layout.Air < layout.Space-1 || layout.Air > layout.Space+1 {
+		t.Errorf("the buttons sit %.0fpx under the switches, want the line of %.0fpx", layout.Air, layout.Space)
 	}
 
 	// The buttons at the end of the form are off the bottom of the window after
@@ -366,7 +380,7 @@ func TestTheRightsTickedForAnUnsavedRoleSurvive(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("open Roles", p.click(`.tab[data-view="roles"]`),
-		chromedp.WaitVisible("#form-role", chromedp.ByID))
+		p.startCreating("role"))
 	p.settled()
 
 	const name = "Schichtleitung"
@@ -430,7 +444,7 @@ func TestTheRightsTickedForAnUnsavedRoleSurvive(t *testing.T) {
 	p.settled()
 
 	p.run("open Roles again", p.click(`.tab[data-view="roles"]`),
-		chromedp.WaitVisible("#form-role", chromedp.ByID))
+		p.startCreating("role"))
 
 	if got := p.value(`#form-role input[name="name"]`); got != name {
 		t.Errorf("the role is called %q after a reload; %q was typed", got, name)
@@ -471,8 +485,8 @@ func TestTheMarkupLegendSurvivesSigningOut(t *testing.T) {
 		return n
 	}
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="general"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	before := rows()
@@ -482,15 +496,15 @@ func TestTheMarkupLegendSurvivesSigningOut(t *testing.T) {
 			"about to prove nothing")
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(harness.AdminEmail, "a-much-better-password")
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="general"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	if after := rows(); after != before {
@@ -514,7 +528,7 @@ func TestEveryRightKeepsItsIdentifierBesideItsName(t *testing.T) {
 	p.readyAdmin()
 	p.chooseLanguage("de")
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles", p.click(`.tab[data-view="roles"]`), p.startCreating("role"),
 		chromedp.WaitVisible("#permission-list .perm-switch", chromedp.ByQuery))
 
 	for _, width := range []int64{1600, 1280, 1024} {
@@ -530,5 +544,116 @@ func TestEveryRightKeepsItsIdentifierBesideItsName(t *testing.T) {
 		if len(under) > 0 {
 			t.Errorf("at %dpx the identifier sits under its name instead of beside it for %v", width, under)
 		}
+	}
+}
+
+// The legend of what each right allows reads in rows: the rights side by side
+// start at one height, so the eye goes across a row instead of down columns
+// whose entries each stand where the sentence above them ended. Asked for by
+// the maintainer on 2026-11-27; until then the legend flowed in columns.
+func TestTheLegendsRightsStandInRows(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.run("a desktop", chromedp.EmulateViewport(1280, 900))
+	p.readyAdmin()
+	p.run("open the roles", chromedp.Evaluate(`switchView('roles')`, nil))
+	p.atRest()
+
+	// In the role's window, where the legend stands since 2026-12-01: read while
+	// the form was not on the screen, every entry stood at nought and in one row.
+	p.run("open a new role", p.startCreating("role"))
+
+	var tops []float64
+
+	p.run("measure the legend's entries", chromedp.Evaluate(
+		`[...document.querySelectorAll('#permission-legend-list > div')].map((entry) => Math.round(entry.getBoundingClientRect().top))`, &tops))
+
+	if len(tops) < 4 {
+		t.Fatalf("the legend has %d entries, too few to say whether they stand in rows", len(tops))
+	}
+
+	beside := map[float64]int{}
+	for _, top := range tops {
+		beside[top]++
+	}
+
+	// At a desktop's width two or more entries share a row; only the last row
+	// may hold a single one.
+	var alone []float64
+
+	for top, count := range beside {
+		if count == 1 {
+			alone = append(alone, top)
+		}
+	}
+
+	if len(beside) == len(tops) || len(alone) > 1 {
+		t.Errorf("the legend's %d entries start at %d heights, %d of them on a height of their own: %v",
+			len(tops), len(beside), len(alone), tops)
+	}
+}
+
+// A role opened for correcting keeps its rights while the screen is drawn
+// again, and a right ticked afterwards is added to them. The reload of the
+// screens rebuilds the switches from nothing wherever nobody has ticked one,
+// and a correction just opened is a form nobody has ticked anything in: every
+// right went off, so a role opened to be given one more right was saved
+// holding that right alone.
+func TestARefreshLeavesARoleBeingCorrectedAsItWas(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var role int
+
+	p.awaitJSON(`(async () => {
+		const made = await api('/roles', { method: 'POST', body: JSON.stringify({
+			name: 'shiftlead', description: 'Leads a shift', permissions: ['tickets:read', 'faq:read'] }) });
+		await refreshAll();
+		return made.id;
+	})()`, &role)
+
+	p.run("open Roles", p.click(`.tab[data-view="roles"]`),
+		chromedp.WaitVisible("#table-roles", chromedp.ByID))
+	p.run("correct the role", p.click(fmt.Sprintf(`#table-roles tbody tr[data-record="%d"] button[data-action="edit"]`, role)),
+		chromedp.WaitVisible("#form-role", chromedp.ByID))
+
+	const ticked = `JSON.stringify([...document.querySelectorAll('#permission-list input[name=permissions]')]
+		.filter((box) => box.checked).map((box) => box.value).sort())`
+
+	var opened, redrawn []string
+
+	p.evalJSON(ticked, &opened)
+
+	if want := []string{"faq:read", "tickets:read"}; !slices.Equal(opened, want) {
+		t.Fatalf("the correction opened with %q ticked; want %q", opened, want)
+	}
+
+	var done bool
+
+	p.awaitJSON(`refreshAll().then(() => true)`, &done)
+	p.evalJSON(ticked, &redrawn)
+
+	if !slices.Equal(redrawn, opened) {
+		t.Errorf("drawn again, the correction has %q ticked; it had %q", redrawn, opened)
+	}
+
+	p.run("tick one more right and save", chromedp.Evaluate(`(() => {
+		const box = document.querySelector('#permission-list input[value="customers:read"]');
+		box.checked = true;
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		box.dispatchEvent(new Event('change', { bubbles: true }));
+	})()`, nil), p.click("#role-submit"))
+	p.waitGone(".form-overlay")
+
+	var kept []string
+
+	p.awaitJSON(fmt.Sprintf(`(async () => ((await api('/roles')).items
+		.find((entry) => entry.id === %d)?.permissions ?? []).sort())()`, role), &kept)
+
+	if want := []string{"customers:read", "faq:read", "tickets:read"}; !slices.Equal(kept, want) {
+		t.Errorf("given one more right after the screen was drawn again, the role holds %q; want %q", kept, want)
 	}
 }

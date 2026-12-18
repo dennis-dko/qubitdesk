@@ -3,6 +3,7 @@ package rest
 import (
 	"errors"
 	"mime/multipart"
+	"strconv"
 	"strings"
 
 	"gofr.dev/pkg/gofr"
@@ -44,9 +45,14 @@ const xlsxContentType = "application/vnd.openxmlformats-officedocument.spreadshe
 // to do - rather than the server keeping a half-finished import between requests.
 // A plan held server-side would need an owner, a lifetime and a way to expire, and
 // re-reading a spreadsheet costs almost nothing.
+//
+// skip is the rows to leave out, by their line in the file - "3,7,12" - which is
+// how the preview's ticks travel; see service.RowChoice for what sending it
+// changes and what leaving it out keeps.
 type ImportRequest struct {
 	File   multipart.FileHeader `file:"file"`
 	DryRun bool                 `form:"dryRun"`
+	Skip   string               `form:"skip"`
 }
 
 // SheetImportRow is one row of a file, as it would be written or the reason it
@@ -72,6 +78,10 @@ type SheetImportRow struct {
 	// entirely for a row with nothing wrong with it.
 	ProblemCode   string `json:"problemCode,omitempty"`
 	ProblemValues []any  `json:"problemValues,omitempty"`
+
+	// State is what writing the row would do - "new", "changes" or "unchanged" -
+	// and omitted for a row that cannot be written.
+	State string `json:"state,omitempty"`
 }
 
 // SheetImportResponse is a whole file, understood.
@@ -111,7 +121,12 @@ func (h *SheetHandler) ExportUsers(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	book, err := h.users.Export(c, language(c))
+	only, err := recordsNamed(c.Param("ids"))
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	book, err := h.users.Export(c, language(c), only)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -152,6 +167,8 @@ func (h *SheetHandler) ImportUsers(c *gofr.Context) (any, error) {
 		return out, nil
 	}
 
+	plan.Choose(sent.choice)
+
 	imported, err := h.users.ApplyUsers(c, plan)
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -172,7 +189,12 @@ func (h *SheetHandler) ExportRoles(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	book, err := h.roles.Export(c, language(c))
+	only, err := recordsNamed(c.Param("ids"))
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	book, err := h.roles.Export(c, language(c), only)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -214,6 +236,8 @@ func (h *SheetHandler) ImportRoles(c *gofr.Context) (any, error) {
 		return out, nil
 	}
 
+	plan.Choose(sent.choice)
+
 	imported, err := h.roles.ApplyRoles(c, plan)
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -245,7 +269,7 @@ func sheetResponse(dryRun bool, plan *service.SheetPlan) SheetImportResponse {
 
 		out.Rows = append(out.Rows, SheetImportRow{
 			Row: row.Number, Cells: cells, Problem: row.Problem,
-			ProblemCode: row.Code, ProblemValues: row.Values,
+			ProblemCode: row.Code, ProblemValues: row.Values, State: row.State,
 		})
 	}
 
@@ -256,6 +280,7 @@ func sheetResponse(dryRun bool, plan *service.SheetPlan) SheetImportResponse {
 type upload struct {
 	file   multipart.File
 	dryRun bool
+	choice service.RowChoice
 	close  func()
 }
 
@@ -280,13 +305,71 @@ func uploadedFile(c *gofr.Context) (*upload, error) {
 			WithCode("noFileUploaded"))
 	}
 
+	choice, err := leftOut(req.Skip)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	file, err := req.File.Open()
 	if err != nil {
 		return nil, toHTTPError(apperror.Invalidf(
 			"the upload could not be opened: %v", err).WithCode("uploadUnreadable"))
 	}
 
-	return &upload{file: file, dryRun: req.DryRun, close: func() { _ = file.Close() }}, nil
+	return &upload{file: file, dryRun: req.DryRun, choice: choice, close: func() { _ = file.Close() }}, nil
+}
+
+// leftOut reads the rows an import is to leave out - "3,7,12" - as a choice. An
+// empty field is no choice at all, which is what every client sent before there
+// was one to make.
+func leftOut(field string) (service.RowChoice, error) {
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return service.RowChoice{}, nil
+	}
+
+	parts := strings.Split(field, ",")
+	numbers := make([]int, 0, len(parts))
+
+	for _, part := range parts {
+		number, err := strconv.Atoi(strings.TrimSpace(part))
+		if err != nil || number < 1 {
+			return service.RowChoice{}, apperror.InvalidFields("skip")
+		}
+
+		numbers = append(numbers, number)
+	}
+
+	return service.LeaveOut(numbers), nil
+}
+
+// recordsNamed reads the ids an export is limited to - the records on the page
+// of a table somebody has on screen - from a comma-separated list. Empty is no
+// limit, which is every record the caller may see, as an export always was; a
+// list that is not one is refused rather than read as no limit, because a file
+// of everything is not the page that was asked for.
+func recordsNamed(field string) (service.RecordSet, error) {
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return nil, nil
+	}
+
+	parts := strings.Split(field, ",")
+	only := make(service.RecordSet, len(parts))
+
+	// Through parseUint, which reads at the width of a uint: read at sixty-four
+	// bits, an id past four billion wrapped into a different, valid-looking one
+	// on a thirty-two bit build, and the export held the wrong record.
+	for _, part := range parts {
+		id, err := parseUint(part, "ids")
+		if err != nil {
+			return nil, err
+		}
+
+		only[id] = true
+	}
+
+	return only, nil
 }
 
 // unreadableWorkbook is the answer to a file that is not a workbook of this kind

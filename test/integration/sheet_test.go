@@ -156,14 +156,15 @@ func TestImportingPeopleChangesThemAndCreatesNothing(t *testing.T) {
 	}
 }
 
-// The sheet carries nothing the administrator may not set.
+// The sheet carries nothing the administrator may not set: not the time zone or
+// the language, which are the person's own and set under My account.
 //
-// It used to hold the daily target, the ceiling and the time zone, and the import
-// wrote all three - which made a spreadsheet the widest way into figures that belong
-// to the person they are about. Removing the write without removing the columns would
-// have been worse than leaving it: somebody edits forty targets, is told forty rows
-// were written, and nothing happened.
-func TestThePeopleSheetCarriesNoWorkingTimes(t *testing.T) {
+// In the time recording this was cloned from it held the person's time figures,
+// and the import wrote them - which made a spreadsheet the widest way into figures
+// that belong to the person they are about. Removing the write without removing the
+// columns would have been worse than leaving it: somebody edits forty rows, is told
+// forty rows were written, and nothing happened.
+func TestThePeopleSheetCarriesOnlyWhatTheAdministratorSets(t *testing.T) {
 	t.Parallel()
 
 	a := start(t)
@@ -177,7 +178,7 @@ func TestThePeopleSheetCarriesNoWorkingTimes(t *testing.T) {
 		t.Fatalf("previewing the export: status %d, body %.200q", r.Status, r.Body)
 	}
 
-	for _, gone := range []string{"Daily target", "Daily maximum", "Time zone"} {
+	for _, gone := range []string{"Time zone", "Language"} {
 		for _, column := range preview.Columns {
 			if column == gone {
 				t.Errorf("the people sheet still has a %q column, which the import "+

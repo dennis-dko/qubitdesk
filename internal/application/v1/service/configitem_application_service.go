@@ -304,8 +304,7 @@ func (s *ConfigItemApplicationService) version(
 	}, nil
 }
 
-// entry is the value of the general catalog's class an id names, or nil where
-// it names no value of that class. An error is one of reading, never of the id.
+// entry is catalogEntry, read from the service's own catalog.
 func (s *ConfigItemApplicationService) entry(ctx context.Context, id uint, class string) (*model.CatalogItem, error) {
 	return catalogEntry(ctx, s.catalog, id, class)
 }

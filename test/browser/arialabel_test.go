@@ -121,3 +121,93 @@ func TestNoTranslatedAriaLabelIsLeftInTheOtherLanguage(t *testing.T) {
 			key, after[key], was)
 	}
 }
+
+// No label the script wrote stays in the language it was written in.
+//
+// The two cases above hold the elements that carry a key, which applyLanguage
+// translates on every change. An element the script labels with t() and never
+// labels again is outside both: it says what the language was when it was made.
+// Most are made again by a redraw; the ones made once - at start, before the
+// reader's dictionary has arrived, or the first time a table is filled - kept
+// their first words. A password eye said "Show the password" under the pointer
+// of a German page.
+//
+// So this asks the page for the English of every t() lookup in the script it
+// was served, and fails on an aria-label or a title still saying one of them
+// once the page is German, where the German says something else. A table is
+// filled before the switch, because a heading made once is made with the first
+// rows.
+func TestNoLabelTheScriptWroteStaysInTheLanguageItWasWrittenIn(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		const queue = (await api('/queues')).items[0];
+		await api('/tickets', { method: 'POST', body: JSON.stringify(
+			{ title: 'Labels', queueId: queue.id, body: 'Read in two languages.' }) });
+		return true;
+	})()`, &made)
+	p.reload()
+	p.settled()
+	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`))
+	p.waitForFilled("#table-tickets tbody")
+
+	p.chooseLanguage("de")
+
+	type stale struct {
+		Where string `json:"where"`
+		Attr  string `json:"attr"`
+		Value string `json:"value"`
+		Key   string `json:"key"`
+	}
+
+	var found struct {
+		English int     `json:"english"`
+		Labels  int     `json:"labels"`
+		Stale   []stale `json:"stale"`
+	}
+
+	p.awaitJSON(`(async () => {
+		const script = await (await fetch('/app.js')).text();
+		const german = await (await fetch('/i18n/de.json')).json();
+
+		const english = new Map();
+		for (const [, key, text] of script.matchAll(/\bt\('([\w.]+)',\s*'((?:[^'\\]|\\.)*)'\)/g)) {
+			const words = text.replace(/\\'/g, "'");
+			if (german[key] !== undefined && german[key] !== words) english.set(words, key);
+		}
+
+		const describe = (node) => node.id ? '#' + node.id
+			: node.tagName.toLowerCase() + (node.className && typeof node.className === 'string' ? '.' + node.className.trim().split(/\s+/).join('.') : '')
+				+ (node.closest('[id]') ? ' in #' + node.closest('[id]').id : '');
+
+		const stale = [];
+		let labels = 0;
+
+		for (const node of document.querySelectorAll('[aria-label], [title]')) {
+			for (const attr of ['aria-label', 'title']) {
+				const value = node.getAttribute(attr);
+				if (!value) continue;
+
+				labels++;
+				if (english.has(value)) stale.push({ where: describe(node), attr, value, key: english.get(value) });
+			}
+		}
+
+		return { english: english.size, labels, stale };
+	})()`, &found)
+
+	if found.English < 100 || found.Labels < 20 {
+		t.Fatalf("read %d English lookups and %d labels, too few for this case to be "+
+			"reading the script and the page correctly", found.English, found.Labels)
+	}
+
+	for _, s := range found.Stale {
+		t.Errorf("%s still has the %s %q on a German page; %s says it in German",
+			s.Where, s.Attr, s.Value, s.Key)
+	}
+}

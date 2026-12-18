@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -18,8 +19,8 @@ func TestAPasswordCanBeRevealedAndHiddenAgain(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")
 
@@ -104,8 +105,8 @@ func TestEveryPasswordFieldHasExactlyOneEye(t *testing.T) {
 
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")
 
@@ -159,5 +160,97 @@ func TestEveryPasswordFieldHasExactlyOneEye(t *testing.T) {
 		if !strings.Contains(state, want) {
 			t.Errorf("pressing the eye did not go from hidden to shown as %s: %s", want, state)
 		}
+	}
+}
+
+// An eye says what pressing it does in the language the page is in, in its
+// tooltip as well as in its label.
+//
+// labelPasswordToggle writes both and kept a key for the label alone, so
+// applyLanguage translated the aria-label and left the tooltip in whatever
+// language the eye had been labelled in. The eyes are made at start, before the
+// reader's dictionary has arrived, so on a German page every one of them said
+// "Show the password" under the pointer. The English the label falls back to was
+// not the eye's either: copied the first time the label was translated, it was
+// still "Show the password" after the eye had been pressed, and English put it
+// back over a password that was showing.
+func TestAPasswordEyeSaysWhatItDoesInTheReadersLanguage(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+
+	type eye struct {
+		Form    string `json:"form"`
+		Pressed string `json:"pressed"`
+		Label   string `json:"label"`
+		Title   string `json:"title"`
+	}
+
+	words := map[string]map[string]string{
+		"en": {"false": "Show the password", "true": "Hide the password"},
+		"de": {"false": "Passwort anzeigen", "true": "Passwort verbergen"},
+	}
+
+	// check answers how many eyes are pressed, so the case can tell a switch that
+	// put the password away from one that left it showing.
+	check := func(language, when string) int {
+		t.Helper()
+
+		var out string
+
+		p.run("read every eye "+when, chromedp.Evaluate(`JSON.stringify(
+			[...document.querySelectorAll('.password-toggle')].map((b) => ({
+				form: b.closest('form')?.getAttribute('id') ?? '',
+				pressed: b.getAttribute('aria-pressed') ?? '',
+				label: b.getAttribute('aria-label') ?? '',
+				title: b.title,
+			})))`, &out))
+
+		var eyes []eye
+		if err := json.Unmarshal([]byte(out), &eyes); err != nil {
+			t.Fatalf("reading the eyes (%q): %v", out, err)
+		}
+
+		if len(eyes) < 2 {
+			t.Fatalf("%d eyes %s, too few for this case to mean anything", len(eyes), when)
+		}
+
+		pressed := 0
+
+		for _, e := range eyes {
+			if e.Pressed == "true" {
+				pressed++
+			}
+
+			want := words[language][e.Pressed]
+
+			if e.Label != want || e.Title != want {
+				t.Errorf("the eye in %s says %q to a screen reader and %q under the "+
+					"pointer %s, where both should say %q",
+					e.Form, e.Label, e.Title, when, want)
+			}
+		}
+
+		return pressed
+	}
+
+	p.chooseLanguage("de")
+	check("de", "on a German page")
+
+	p.run("press the eye on the new password", chromedp.Evaluate(`document
+		.querySelector('#form-password input[name="newPassword"]')
+		.closest('.password-field').querySelector('.password-toggle').click()`, nil))
+
+	if check("de", "once one is pressed") != 1 {
+		t.Fatal("pressing the eye on the new password did not leave exactly one eye " +
+			"pressed, so the word for a pressed eye is not being checked")
+	}
+
+	p.chooseLanguage("en")
+
+	if check("en", "back in English") != 1 {
+		t.Fatal("the switch back to English put the password away, so the word for a " +
+			"pressed eye is not being checked in English")
 	}
 }

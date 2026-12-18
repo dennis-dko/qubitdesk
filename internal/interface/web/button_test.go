@@ -46,11 +46,23 @@ func TestEveryRowDeletionGoesThroughTheSharedButton(t *testing.T) {
 
 	// The derivation itself, in both directions: the button records what it would
 	// delete, and the column reads it back.
-	for _, needed := range []string{"button.deletes = { label, path, message, after }",
+	for _, needed := range []string{"button.deletes = { label, path, message, after, things }",
 		"row.querySelectorAll('button.danger')", "box.deletes = deletes"} {
 		if !strings.Contains(js, needed) {
 			t.Errorf("app.js no longer contains %q, so the checkbox column and the delete "+
 				"buttons are no longer the same decision", needed)
 		}
+	}
+
+	// And each says what its rows are, so a batch of them is reported as what it
+	// was - "Templates deleted: 3" - rather than as rows. The one row builder that
+	// serves several tables - the ticket states, priorities and types - names the
+	// entry by the key its table carries.
+	calls := strings.Count(js, "deleteButton({") - strings.Count(js, "function deleteButton({")
+	named := strings.Count(js, "things: THINGS.") + strings.Count(js, "things: THINGS[")
+
+	if calls != named {
+		t.Errorf("%d tables ask deleteButton() for their delete button and %d say what their rows are; "+
+			"one without things reports a batch deletion as rows", calls, named)
 	}
 }

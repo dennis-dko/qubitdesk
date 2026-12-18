@@ -5,6 +5,7 @@ import (
 
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
@@ -18,6 +19,9 @@ type OpenIDSettingsRequest struct {
 	ClientID     string `json:"clientId"`
 	ClientSecret string `json:"clientSecret"`
 	Label        string `json:"label"`
+
+	// Version is what the card was filled with; see SettingsHandler.saving.
+	Version string `json:"version"`
 }
 
 // OpenIDSettingsResponse is the stored provider without its secret.
@@ -33,6 +37,9 @@ type OpenIDSettingsResponse struct {
 	// RedirectURI is the address the provider has to be told to send people back
 	// to: this installation's own, as the browser that asked reached it.
 	RedirectURI string `json:"redirectUri"`
+
+	// Version is what the card sends back with a save; see SettingsHandler.saving.
+	Version string `json:"version"`
 }
 
 // WithOpenIDCheck lets the Settings screen ask whether a provider can be found
@@ -69,17 +76,24 @@ func (h *SettingsHandler) SaveOpenID(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	stored, err := h.settings.OpenID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := common.RequireUnchanged(req.Version, openIDVersion(stored)); err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	config := model.OpenIDConfig{
 		Enabled: req.Enabled, Issuer: req.Issuer, ClientID: req.ClientID,
 		ClientSecret: req.ClientSecret, Label: req.Label,
 	}
 
 	if config.ClientSecret == "" {
-		stored, err := h.settings.OpenID(c)
-		if err != nil {
-			return nil, toHTTPError(err)
-		}
-
 		config.ClientSecret = stored.ClientSecret
 	}
 
@@ -132,6 +146,13 @@ func (h *SettingsHandler) newOpenIDSettingsResponse(c *gofr.Context, config mode
 	return OpenIDSettingsResponse{
 		Enabled: config.Enabled, Issuer: config.Issuer, ClientID: config.ClientID, Label: config.Label,
 		HasSecret:   config.ClientSecret != "",
+		Version:     openIDVersion(config),
 		RedirectURI: openIDRedirectURI(c),
 	}
+}
+
+// openIDVersion is the provider card's version: the secret in it only as
+// whether there is one, as the card is shown it.
+func openIDVersion(config model.OpenIDConfig) string {
+	return common.Version(config.Enabled, config.Issuer, config.ClientID, config.Label, config.ClientSecret != "")
 }

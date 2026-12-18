@@ -28,7 +28,7 @@ func TestAFirstSignInIsWalkedThroughTheApplication(t *testing.T) {
 	// put the administrator's walk aside.
 	p.run("create a user",
 		chromedp.Click(`.tab[data-view="users"]`, chromedp.ByQuery),
-		chromedp.WaitVisible("#form-user", chromedp.ByID),
+		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Rieke", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "rieke@example.com", chromedp.ByQuery),
 		p.chooseOption(`#form-user select[name="role"]`, "agent"),
@@ -38,7 +38,7 @@ func TestAFirstSignInIsWalkedThroughTheApplication(t *testing.T) {
 
 	p.waitForText("#table-users tbody", "rieke@example.com")
 
-	p.run("sign out", p.click("#logout"), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("rieke@example.com", "rieke-password-1")
 	p.waitGone("#login-screen")

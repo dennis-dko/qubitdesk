@@ -210,7 +210,7 @@ func (r *FAQArticleRepository) Search(ctx context.Context, filter repository.FAQ
 	if words := strings.TrimSpace(filter.Words); words != "" {
 		where = append(where, "(LOWER(title) LIKE ? ESCAPE '!' OR LOWER(keywords) LIKE ? ESCAPE '!' "+
 			"OR LOWER(body) LIKE ? ESCAPE '!')")
-		pattern := "%" + strings.ToLower(likeEscaped(words)) + "%"
+		pattern := "%" + strings.ToLower(likeLiteral(words)) + "%"
 		args = append(args, pattern, pattern, pattern)
 	}
 

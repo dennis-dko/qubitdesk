@@ -14,6 +14,7 @@ type MeHandler struct {
 	sessions *service.SessionService
 	authz    *Authorizer
 	timezone InstanceTimezoneFunc
+	pictures *service.PictureService
 }
 
 // NewMeHandler creates the handler.
@@ -24,6 +25,13 @@ func NewMeHandler(
 	timezone InstanceTimezoneFunc,
 ) *MeHandler {
 	return &MeHandler{auth: auth, sessions: sessions, authz: authz, timezone: timezone}
+}
+
+// WithPictures lets /me say which picture the account is shown by.
+func (h *MeHandler) WithPictures(pictures *service.PictureService) *MeHandler {
+	h.pictures = pictures
+
+	return h
 }
 
 // Me handles GET /api/v1/me. The UI uses it to decide what to render, so it
@@ -39,6 +47,13 @@ func (h *MeHandler) Me(c *gofr.Context) (any, error) {
 		permissions = []string{}
 	}
 
+	var picture int64
+	if h.pictures != nil && principal.User != nil && h.authz.Enabled() {
+		if picture, err = h.pictures.Version(c, principal.User.ID); err != nil {
+			return nil, toHTTPError(err)
+		}
+	}
+
 	return MeResponse{
 		User:        newUserResponseFromModel(principal.User, h.timezone.resolve(c)),
 		Permissions: permissions,
@@ -48,6 +63,7 @@ func (h *MeHandler) Me(c *gofr.Context) (any, error) {
 		// X-Permissions-Revision against, so it can say that the rights changed
 		// rather than only meeting refusals on controls it is still showing.
 		PermissionsRevision: PermissionRevision(principal),
+		PictureVersion:      picture,
 	}, nil
 }
 

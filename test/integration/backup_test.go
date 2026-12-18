@@ -9,9 +9,11 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/migration"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
 	"github.com/dennis-dko/qubitdesk/internal/support/backup"
 	"github.com/dennis-dko/qubitdesk/internal/support/security"
@@ -353,7 +355,7 @@ func TestTheInstallerRefusesWhatTheRestoreWouldRefuse(t *testing.T) {
 		file []byte
 		code string
 	}{
-		{"cut short", sealedBackup(t, header(20260730120000), roles, []any{1, "admin"}), "backupCutShort"},
+		{"cut short", sealedBackup(t, header(slices.Min(migration.Versions())), roles, []any{1, "admin"}), "backupCutShort"},
 		{"from a newer version", sealedBackup(t, header(99991231235959), map[string]any{"end": true, "rows": 0}),
 			"backupFromNewerVersion"},
 	} {

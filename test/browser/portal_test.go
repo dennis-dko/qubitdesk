@@ -27,7 +27,8 @@ import (
 // and choose their own, open a ticket on the screen of their tickets - not asked
 // for a queue where the portal offers one - find it listed, read the agent's
 // answer, and answer the ticket the agent closed, with a file, which opens it
-// again.
+// again. A file chosen in either form is named beside its button until the form
+// is sent, because the browser's own field holding it is out of sight.
 func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 	t.Parallel()
 
@@ -42,11 +43,22 @@ func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 		t.Error("the portal asks for a queue where it offers one")
 	}
 
-	p.run("open a ticket",
+	screenshot := filepath.Join(t.TempDir(), "flicker.txt")
+	if err := os.WriteFile(screenshot, []byte("every few seconds"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	p.run("open a ticket with a file",
 		chromedp.SetValue(`#form-portal-ticket [name="title"]`, "Screen flickers", chromedp.ByQuery),
 		chromedp.SetValue(`#form-portal-ticket [name="body"]`, "Since this morning.", chromedp.ByQuery),
-		p.click("#portal-ticket-submit"))
+		chromedp.SetUploadFiles(`#form-portal-ticket [name="files"]`, []string{screenshot}, chromedp.ByQuery))
+	p.waitForText(`[data-files-of="portal-ticket-attach"]`, "flicker.txt")
+	p.run("send it", p.click("#portal-ticket-submit"))
 	p.waitForText("#table-portal tbody", "Screen flickers")
+
+	if left := p.text(`[data-files-of="portal-ticket-attach"]`); left != "" {
+		t.Errorf("after the ticket was opened its form still names %q", left)
+	}
 
 	agent := adminSession(t, p)
 
@@ -104,11 +116,16 @@ func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 
 	p.run("answer it with a file",
 		chromedp.SetValue(`#form-portal-answer [name="body"]`, "Another cable did not help.", chromedp.ByQuery),
-		chromedp.SetUploadFiles(`#form-portal-answer [name="files"]`, []string{photo}, chromedp.ByQuery),
-		p.click("#portal-answer-submit"))
+		chromedp.SetUploadFiles(`#form-portal-answer [name="files"]`, []string{photo}, chromedp.ByQuery))
+	p.waitForText(`[data-files-of="portal-answer-attach"]`, "photo.txt")
+	p.run("send it", p.click("#portal-answer-submit"))
 	p.waitForText("#portal-thread", "Another cable did not help.")
 	p.waitForText("#portal-thread", "photo.txt")
 	p.waitForText("#portal-ticket-facts", "open")
+
+	if left := p.text(`[data-files-of="portal-answer-attach"]`); left != "" {
+		t.Errorf("after the answer was sent its form still names %q", left)
+	}
 }
 
 // The walk through takes a customer over the portal's screen as well, every step
@@ -134,6 +151,7 @@ func TestTheTourWalksACustomerThroughThePortal(t *testing.T) {
 
 // becomeCustomer makes a contact with the portal as the administrator signed in,
 // and signs in as the contact past the initial password, the greeting settled.
+// The contact's name holds no role's word, because the role is said beside it.
 func (p *page) becomeCustomer() {
 	p.t.Helper()
 
@@ -142,18 +160,18 @@ func (p *page) becomeCustomer() {
 	}
 
 	p.awaitJSON(`api('/contacts', { method: 'POST',
-		body: JSON.stringify({ name: 'Carl Customer', email: 'carl@example.com' }) })`, &carl)
+		body: JSON.stringify({ name: 'Carl Carter', email: 'carl@example.com' }) })`, &carl)
 	p.awaitJSON(`api('/contacts/`+strconv.FormatUint(uint64(carl.ID), 10)+`/portal-access', { method: 'PUT',
 		body: JSON.stringify({ password: 'initial-password-1' }) })`, nil)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn("carl@example.com", "initial-password-1")
 	p.waitGone("#login-screen")
 	p.settled()
 
 	p.run("replace the initial password",
-		chromedp.Click(`.tab[data-view="settings"]`, chromedp.ByQuery),
+		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID),
 		chromedp.SendKeys(`#form-password input[name="currentPassword"]`, "initial-password-1", chromedp.ByQuery),

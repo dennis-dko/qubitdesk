@@ -23,26 +23,27 @@ func TestAPartOfTheLogoCanBeChosenForTheBar(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="general"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	p.storeBranding(t, wideLogo)
 
 	p.reload()
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="general"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	// The preview is a control, and opens the chooser. One, because the bar is
-	// the one place the logo is drawn.
-	if p.count(".logo-use-button") != 1 {
-		t.Fatalf("%d previews can be pressed, want the bar's alone",
-			p.count(".logo-use-button"))
+	// the one place the logo is drawn - counted on the logo's form, because the
+	// profile picture's preview is the same kind of control.
+	if p.count("#form-branding .crop-use-button") != 1 {
+		t.Fatalf("%d previews of the logo can be pressed, want the bar's alone",
+			p.count("#form-branding .crop-use-button"))
 	}
 
 	p.run("choose the part used in the bar",
-		p.click(`.logo-use-button[data-crop="banner"]`),
+		p.click(`.crop-use-button[data-crop="banner"]`),
 		chromedp.WaitVisible("#crop-overlay", chromedp.ByID))
 
 	// The bar's shape, 656 by 192. The box is the application's answer to "as
@@ -171,19 +172,19 @@ func TestTheChosenPartCanBeAnyShape(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="general"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	p.storeBranding(t, wideLogo)
 
 	p.reload()
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="general"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
 		chromedp.WaitVisible("#form-branding", chromedp.ByID))
 
 	p.run("choose the part used in the bar",
-		p.click(`.logo-use-button[data-crop="banner"]`),
+		p.click(`.crop-use-button[data-crop="banner"]`),
 		chromedp.WaitVisible("#crop-overlay", chromedp.ByID))
 
 	before := p.selection(t)
@@ -286,4 +287,74 @@ func (p *page) selection(t *testing.T) struct {
 	})())`, &box)
 
 	return box
+}
+
+// TestTheLogosChooserOpensOnItsOwnSelectionAfterThePicturesChooser holds the two
+// choosers apart. They draw into one image, and the picture's chooser leaves a
+// load handler behind it; the logo's, opening on a logo that was ready at once,
+// left that handler in place, and the load that still followed put the
+// picture's square over the bar's shape.
+func TestTheLogosChooserOpensOnItsOwnSelectionAfterThePicturesChooser(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
+		chromedp.WaitVisible("#form-branding", chromedp.ByID))
+
+	p.storeBranding(t, wideLogo)
+	p.reload()
+
+	// The picture's chooser first, opened on a file and closed again once it has
+	// placed its square on the 600 by 400 picture.
+	p.run("open my account", p.openFromTheAccount("settings"))
+	p.showTabOf("#picture-card")
+	p.run("choose a picture", chromedp.SetUploadFiles("#picture-file", []string{aPictureFile(t)}, chromedp.ByQuery))
+	p.waitShown("#crop-overlay")
+	p.waitFor("the picture's square", func() bool {
+		var placed bool
+
+		p.evalJSON(`JSON.stringify(croppingFor === 'picture'
+			&& document.querySelector('#crop-image').naturalWidth === 600
+			&& Math.abs(cropBox.w - 2 / 3) < 0.001)`, &placed)
+
+		return placed
+	})
+	p.run("close it", p.click("#crop-cancel"))
+
+	var leftBehind bool
+
+	p.evalJSON(`JSON.stringify(typeof document.querySelector('#crop-image').onload === 'function')`, &leftBehind)
+
+	if !leftBehind {
+		t.Fatal("the picture's chooser left no load handler behind, so this case cannot ask its question")
+	}
+
+	p.run("open Settings again", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="appearance"]`),
+		chromedp.WaitVisible("#form-branding", chromedp.ByID))
+	p.run("choose the part used in the bar",
+		p.click(`#form-branding .crop-use-button[data-crop="banner"]`),
+		chromedp.WaitVisible("#crop-overlay", chromedp.ByID))
+
+	// Read once the logo is complete and two frames have passed, by which time a
+	// load it queued has run - the event that put the square back.
+	p.run("let the logo's load run", chromedp.Evaluate(`new Promise((done) => {
+		const image = document.querySelector('#crop-image');
+		const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => done(1)));
+
+		if (image.complete && image.naturalWidth) settle();
+		else image.addEventListener('load', settle, { once: true });
+	})`, nil, awaitPromise))
+
+	box := p.selection(t)
+
+	// The logo is 600 by 120 and the bar's room 656 by 192, so the bar's shape
+	// opens on the logo's full height and a little over two thirds of its width.
+	if ratio := (box.W * 600) / (box.H * 120); math.Abs(ratio-656.0/192) > 0.15 {
+		t.Errorf("after the picture's chooser the logo's opened on %+v, a ratio of %.2f - "+
+			"the bar's room is 656 by 192", box, ratio)
+	}
 }

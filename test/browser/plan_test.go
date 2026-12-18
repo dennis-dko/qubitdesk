@@ -30,8 +30,7 @@ func TestAnExecutionPlanRunsAtTimesOrOnEvents(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`),
-		chromedp.WaitVisible("#form-plan", chromedp.ByID))
+	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("plan"))
 
 	if p.visible("#plan-event") {
 		t.Error("a new plan, which runs at times, offers the events")
@@ -50,7 +49,7 @@ func TestAnExecutionPlanRunsAtTimesOrOnEvents(t *testing.T) {
 		t.Errorf("the plan's row reads %q; want its weekdays and its times in order", row)
 	}
 
-	p.run("make one for openings",
+	p.run("make one for openings", p.startCreating("plan"),
 		chromedp.SetValue(`#form-plan [name="name"]`, "On opening", chromedp.ByQuery),
 		p.chooseOption(`#form-plan [name="type"]`, "EventBased"))
 

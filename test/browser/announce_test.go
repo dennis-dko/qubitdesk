@@ -57,7 +57,7 @@ func TestThePageListensForWhatTheServerAnnounces(t *testing.T) {
 
 	// Signing out closes it. An EventSource left running reopens itself for ever
 	// against a session that no longer exists.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var after int
@@ -202,7 +202,7 @@ func TestAChangeOfRightsArrivesOnTheStreamAndStays(t *testing.T) {
 
 	// It belongs to the account it is about. Left standing, the next person at the
 	// same desk is told their rights changed, which they did not.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if p.visible("#rights-banner") {

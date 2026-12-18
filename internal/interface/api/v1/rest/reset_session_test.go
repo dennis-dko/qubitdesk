@@ -43,7 +43,7 @@ func TestAResetWhoseSessionsCannotBeEndedSaysSo(t *testing.T) {
 		return errors.New("the database went away")
 	})}
 
-	h.endSessionsOf(c, 7)
+	h.endSessionsOf(c, 7, "given a new password")
 
 	if len(logger.errors) != 1 || !strings.Contains(logger.errors[0], "the database went away") {
 		t.Errorf("a reset that left the account's sessions open logged %q", logger.errors)

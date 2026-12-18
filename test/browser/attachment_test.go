@@ -43,14 +43,14 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 		chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
 
 	p.run("choose the report", chromedp.SetUploadFiles(`#form-article [name="files"]`, []string{report}, chromedp.ByQuery))
-	p.waitForText("#article-files", "jam report.txt")
+	p.waitForText(`[data-files-of="article-attach"]`, "jam report.txt")
 
 	p.run("write in it",
 		chromedp.SetValue(`#form-article [name="body"]`, "The report is attached.", chromedp.ByQuery),
 		p.click(`#form-article button[type="submit"]`))
 	p.waitForText("#ticket-articles", "jam report.txt")
 
-	if left := p.text("#article-files"); left != "" {
+	if left := p.text(`[data-files-of="article-attach"]`); left != "" {
 		t.Errorf("after the article was written the form still names %q", left)
 	}
 

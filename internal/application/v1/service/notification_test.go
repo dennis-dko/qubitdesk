@@ -223,6 +223,66 @@ func TestANotificationTellsWhomItNamesAroundTheTicket(t *testing.T) {
 	}
 }
 
+// An account taken out of use is told nothing, whatever a notification names it
+// as - deactivated, or locked to the end of a day still to come - and is told
+// again once its lock has ended, as KIX18 tells valid agents alone: what an
+// account is told is pushed to the browsers it subscribed, which are the
+// devices of somebody who has left.
+func TestAnAccountOutOfUseIsToldNothing(t *testing.T) {
+	ctx := context.Background()
+	n := newNotifying(t)
+	printer := n.open(t, n.admin, n.desk, "Printer")
+
+	if _, err := n.tickets.UpdateTicket(ctx, n.admin, printer.ID, command.UpdateTicketCommand{
+		OwnerID: &n.bob.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := n.repo.SetWatching(ctx, printer.ID, n.agentUser.ID, true); err != nil {
+		t.Fatal(err)
+	}
+
+	n.define(t, command.NotificationDefinitionCommand{
+		Name: ptr("Answered"), Events: &[]string{"ArticleCreate"},
+		Recipients: &[]string{"AgentOwner", "AgentWatcher", "AgentWritePermissions"},
+	})
+
+	since, until := n.clock.Add(-time.Hour), n.clock.Add(24*time.Hour)
+
+	for _, out := range []*model.User{
+		{ID: n.bob.ID, DeactivatedAt: &since},
+		{ID: n.agentUser.ID, DeactivatedAt: &since, LockedUntil: &until},
+	} {
+		if err := n.users.SetAccess(ctx, out); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	answer := func() {
+		t.Helper()
+
+		if _, err := n.tickets.AddArticle(ctx, n.admin, printer.ID, command.AddArticleCommand{
+			Body: ptr("Toner ordered."),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	answer()
+
+	if told := n.told(t); len(told) != 0 {
+		t.Fatalf("an answer told %v while both agents around the ticket were out of use; want nobody", told)
+	}
+
+	*n.clock = until
+	answer()
+
+	if told := n.told(t); !slices.Equal(told, []string{"Agnes Agent: Answered"}) {
+		t.Errorf("an answer once Agnes's lock had ended told %v; want her alone, Bob still deactivated", told)
+	}
+}
+
 // What the application changes is news too: a job's step tells the agents
 // around the ticket, none of them left out as the one who made the change.
 func TestAChangeTheApplicationMakesIsSentToo(t *testing.T) {

@@ -320,7 +320,7 @@ jobs:
   integration:
     name: Integration (${{ matrix.dialect }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -372,11 +372,12 @@ jobs:
         # -parallel for the same reason as the browser job: every case starts its
         # own instance of the application against its own database, so there is
         # nothing shared to fight over and almost all of the time is spent waiting
-        # for one to come up. Locally the suite is 200 seconds one at a time and
-        # 71 four at a time, and 91 against a real PostgreSQL - which is the leg
-        # that could have contended, and does not: each case creates a database of
-        # its own on the server.
-        run: go test -tags integration -count=1 -timeout 15m -parallel 4 ./test/integration/
+        # for one to come up. Thirty minutes because of the MySQL leg: MySQL
+        # commits every schema statement on its own and every case runs the whole
+        # migration chain, so the cases that take 136 seconds on SQLite take 1,008
+        # there - four at a time, measured locally on 2026-12-17, with PostgreSQL
+        # at 215.
+        run: go test -tags integration -count=1 -timeout 30m -parallel 4 ./test/integration/
 
   # The two suites that were never run here at all.
   #
@@ -416,8 +417,8 @@ jobs:
       - name: Directory and tracing tests
         env:
           QUBITDESK_TEST_LDAP: localhost:5389
-          QUBITDESK_TEST_JAEGER: localhost:54317
-          QUBITDESK_TEST_JAEGER_QUERY: http://localhost:51686
+          QUBITDESK_TEST_JAEGER: localhost:24317
+          QUBITDESK_TEST_JAEGER_QUERY: http://localhost:26686
         run: |
           set -euo pipefail
           go test -tags integration -count=1 -timeout 15m -v \
@@ -481,7 +482,7 @@ jobs:
   browser:
     name: Browser
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
 
@@ -546,7 +547,14 @@ jobs:
         # The integration job below does take four, and the difference is what
         # each case costs: an instance and a database connection, not an instance
         # and a browser.
-        run: go test -tags browser -count=1 -timeout 20m -v -parallel 2 ./test/browser/
+        #
+        # Forty minutes, where twenty was set for a suite a quarter of its size. By
+        # 2026-11-30 it took fourteen to eighteen minutes on GitHub's runners - the
+        # same commit's cases summed to 1,510 seconds on one runner and 1,891 on
+        # another - and twenty went off when a slow runner met a look that draws a
+        # tenth more, measured in the same Chromium without a GPU. The job's budget
+        # stays above it, so Go's timeout is still what fires first.
+        run: go test -tags browser -count=1 -timeout 40m -v -parallel 2 ./test/browser/
 
   firefox:
     name: Firefox
@@ -633,9 +641,53 @@ jobs:
       - name: Build the toolchain image
         run: docker build -t qubitdesk-android - < internal/interface/mobile/Dockerfile
 
+      # gradle.properties sets two of Gradle's internal properties. No release
+      # promises to keep them, and a name nothing reads is ignored without a
+      # word. So the class that retries a repository while resolving is asked
+      # whether it still reads each of them. It asks that class and not the whole
+      # distribution, because Gradle reads a similar pair for publishing,
+      # org.gradle.internal.network.retry.*, which would pass a search of
+      # everything and change nothing here.
+      - name: Check that this Gradle still reads the retry settings
+        run: |
+          set -euo pipefail
+          props=internal/interface/mobile/gradle.properties
+          keys=$(sed -n 's/^systemProp\.\(org\.gradle\.internal\.[^=]*\)=.*/\1/p' "${props}")
+          if [ -z "${keys}" ]; then
+            echo "::error file=${props}::found no internal Gradle property to check"
+            exit 1
+          fi
+          for key in ${keys}; do
+            if ! docker run --rm qubitdesk-android sh -c 'for jar in /opt/gradle/lib/*.jar /opt/gradle/lib/plugins/*.jar; do unzip -p "$jar" "org/gradle/api/internal/artifacts/ivyservice/ivyresolve/ErrorHandlingModuleComponentRepository*.class" 2>/dev/null | grep -aqF "$1" && exit 0; done; exit 1' sh "${key}"; then
+              echo "::error file=${props}::ErrorHandlingModuleComponentRepository, which retries a repository while resolving, reads no property named ${key} in the Gradle of internal/interface/mobile/Dockerfile, so setting it changes nothing"
+              exit 1
+            fi
+            echo "${key}: read by this Gradle"
+          done
+
+      # Gradle's downloads, kept between runs. Every run used to fetch the
+      # build's plugins and libraries again, over eight hundred files, and each
+      # request was a chance to meet the outage the retries in gradle.properties
+      # wait out. While the files that decide the downloads stay as they are, a
+      # run asks no repository at all: the whole build, every task rerun, passes
+      # with no network from this directory alone. After a version bump a run
+      # restores the newest cache and fetches only what changed. Only the
+      # dependency cache is kept: the rest of Gradle's home is rebuilt from it,
+      # and the lock and gc.properties are the last run's bookkeeping. The release
+      # does not restore it, because that job holds the signing key.
+      - name: Keep Gradle's downloads between runs
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle-android/caches/modules-2
+            !~/.gradle-android/caches/modules-2/*.lock
+            !~/.gradle-android/caches/modules-2/gc.properties
+          key: android-gradle-${{ hashFiles('internal/interface/mobile/*.gradle.kts', 'internal/interface/mobile/gradle.properties', 'internal/interface/mobile/Dockerfile') }}
+          restore-keys: android-gradle-
+
       - name: Test, lint and build the app
         run: >-
-          docker run --rm -v "$PWD:/src" -w /src/internal/interface/mobile qubitdesk-android
+          docker run --rm -v "$PWD:/src" -v "$HOME/.gradle-android:/root/.gradle" -w /src/internal/interface/mobile qubitdesk-android
           gradle --no-daemon --console=plain testDebugUnitTest assembleRelease lintRelease
 
   # Builds the Docker image on every PR as a smoke test. On pushes to main

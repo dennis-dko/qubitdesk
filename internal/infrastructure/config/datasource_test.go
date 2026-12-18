@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -8,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // This is the logic that decides whether the binary serves its installer or the
@@ -56,6 +58,36 @@ func TestValidateRefusesWhatCannotWork(t *testing.T) {
 		if err := ds.Validate(); err == nil {
 			t.Errorf("%s should be refused: %+v", name, ds)
 		}
+	}
+}
+
+// An SSL mode PostgreSQL's driver does not know is refused by name.
+//
+// The field on the card is free text, and lib/pq takes six words in lower case
+// and nothing else, so "Require" or a typo failed when the connection string was
+// read back - and the card and the installer blamed quotes and backslashes in the
+// user, the password or the database's name, which held neither. MySQL's mode is
+// not asked: GoFr reads what it knows of it and starts without TLS on anything
+// else, so refusing it here would stop a start GoFr allows.
+func TestAnSSLModePostgreSQLDoesNotKnowIsRefusedByName(t *testing.T) {
+	for _, mode := range []string{"", "disable", "allow", "prefer", "require", "verify-ca", "verify-full"} {
+		ds := config.Datasource{Dialect: "postgres", Name: "qubitdesk", Host: "db", User: "qubitdesk", SSLMode: mode}
+		if err := ds.Validate(); err != nil {
+			t.Errorf("the SSL mode %q was refused: %v", mode, err)
+		}
+	}
+
+	for _, mode := range []string{"Require", "requre", "verify_full", " require"} {
+		ds := config.Datasource{Dialect: "postgres", Name: "qubitdesk", Host: "db", User: "qubitdesk", SSLMode: mode}
+
+		if detail, ok := apperror.Detail(ds.Validate()); !ok || detail.Code != "unsupportedSSLMode" {
+			t.Errorf("the SSL mode %q was answered %+v, want unsupportedSSLMode", mode, detail)
+		}
+	}
+
+	mysql := config.Datasource{Dialect: "mysql", Name: "qubitdesk", Host: "db", User: "qubitdesk", SSLMode: "Require"}
+	if err := mysql.Validate(); err != nil {
+		t.Errorf("a MySQL SSL mode GoFr would start on was refused: %v", err)
 	}
 }
 
@@ -339,6 +371,63 @@ func TestTheDirectoryHoldingThePasswordIsNotOpenToOthers(t *testing.T) {
 		if mode := info.Mode().Perm(); mode&0o077 != 0 {
 			t.Errorf("the %s holding the database password is %#o: anybody with an "+
 				"account on this machine can reach it", what, mode)
+		}
+	}
+}
+
+// A SQLite database the start brings into being is readable only by the user
+// the process runs as, as the file naming a server's password is.
+//
+// On SQLite the file is the installation - every account, every password hash,
+// every recorded hour - and the driver made it 0644: measured with
+// modernc.org/sqlite v1.64.0 under the usual umask of 022, its -wal and -shm
+// alike, so anybody with an account on the machine could copy the whole of it
+// while the configuration beside it was kept from them. The probe every start
+// makes before GoFr opens the database is what brings a new file into being.
+func TestANewSQLiteDatabaseIsReadableOnlyByItsOwner(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("file modes are not carried on this platform")
+	}
+
+	name := filepath.Join(t.TempDir(), "qubitdesk")
+
+	if err := config.ProbeDatasource(context.Background(), config.Datasource{Dialect: "sqlite", Name: name}); err != nil {
+		t.Fatalf("probe a SQLite database that is not there yet: %v", err)
+	}
+
+	info, err := os.Stat(name + ".db")
+	if err != nil {
+		t.Fatalf("the probe made no database: %v", err)
+	}
+
+	if mode := info.Mode().Perm(); mode&0o077 != 0 {
+		t.Errorf("a new SQLite database is %#o: anybody with an account on this machine can copy it", mode)
+	}
+}
+
+// A passphrase is tried against the server, and nothing of it reaches the
+// refusal.
+//
+// lib/pq reads the connection string when it connects, and up to GoFr v1.64.0
+// nothing in it was quoted, so a password holding a space was split there and the
+// refusal quoted the piece after it - `missing "=" after "second" in connection
+// info string` for "first second" - which a start that cannot reach its database
+// writes to the log and the restart card shows. Quoted the way GoFr has quoted
+// it since v1.65.0, a passphrase is a password like any other.
+func TestAPassphraseIsTriedAgainstTheServerAndQuotedNowhere(t *testing.T) {
+	ds := config.Datasource{
+		Dialect: "postgres", Name: "qubitdesk", Host: "127.0.0.1", Port: "1", User: "qubitdesk",
+		Password: "correct horse battery staple",
+	}
+
+	err := config.ProbeDatasource(context.Background(), ds)
+	if err == nil || !strings.Contains(err.Error(), "127.0.0.1:1") {
+		t.Fatalf("a passphrase was not tried against the server: %v", err)
+	}
+
+	for _, word := range strings.Fields(ds.Password) {
+		if strings.Contains(err.Error(), word) {
+			t.Errorf("the refusal quotes %q from the password: %v", word, err)
 		}
 	}
 }

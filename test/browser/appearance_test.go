@@ -4,7 +4,9 @@ package browser
 
 import (
 	"testing"
+	"time"
 
+	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/chromedp"
 )
 
@@ -19,7 +21,17 @@ func TestSigningOutForgetsTheAppearance(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("choose dark", p.chooseOption("#theme-picker", "dark"))
+	// In the evening, whatever the time where the case runs: "automatic" is dark
+	// then, so the colour cannot tell a choice of dark that was kept from one
+	// still on its way to the server, and only what is kept tells them apart.
+	p.run("open the page in the evening",
+		emulation.SetTimezoneOverride(zoneAt(time.Now(), 22)),
+		chromedp.Reload(),
+		chromedp.WaitVisible("#tabs", chromedp.ByID))
+	p.settled()
+	p.waitEvaluates("the automatic appearance", `document.documentElement.dataset.theme`, "dark")
+
+	p.chooseTheme("dark")
 
 	var chosen struct {
 		Preference string `json:"preference"`
@@ -35,7 +47,7 @@ func TestSigningOutForgetsTheAppearance(t *testing.T) {
 		t.Fatalf("choosing dark left the page at %+v, so this proves nothing", chosen)
 	}
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	var after struct {
@@ -65,18 +77,14 @@ func TestSigningOutForgetsTheAppearance(t *testing.T) {
 	}
 }
 
-// The picker writes to localStorage and stamps the document; both have to
-// happen or the choice is lost on the next page load.
+// The picker writes to localStorage and stamps the document once its card is
+// saved; both have to happen or the choice is lost on the next page load.
 func TestTheAppearancePickerChangesTheTheme(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 
 	for _, want := range []string{"dark", "light"} {
-		p.run("choose "+want, chromedp.SetValue("#theme-picker", want, chromedp.ByID),
-			chromedp.Evaluate(
-				`document.querySelector('#theme-picker').dispatchEvent(new Event('change'))`, nil))
-
-		p.waitEvaluates("the theme", `document.documentElement.dataset.theme`, want)
+		p.chooseTheme(want)
 	}
 }

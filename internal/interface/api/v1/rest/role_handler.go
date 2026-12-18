@@ -106,7 +106,7 @@ func (h *RoleHandler) Update(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	role, err := h.roles.UpdateRole(c, id, req.Name, req.Description, req.Permissions)
+	role, err := h.roles.UpdateRole(c, id, req.Name, req.Description, req.Permissions, req.Version)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}

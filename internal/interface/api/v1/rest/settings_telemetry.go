@@ -3,6 +3,7 @@ package rest
 import (
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 )
@@ -21,11 +22,20 @@ type TelemetryResponse struct {
 	// Active is what this process is serving and exporting right now.
 	Active ActiveTelemetry `json:"active"`
 
+	// File is what the configuration file says, which is what every setting
+	// nobody stored follows - shown as the value of such a field rather than as
+	// an empty one, so an installation configured through its file does not look
+	// unconfigured.
+	File ActiveTelemetry `json:"file"`
+
 	// RestartRequired is whether a restart would change anything, answered by
 	// the same rule as the restart card. GoFr binds the metrics port and builds
 	// the trace exporter at start-up, so nothing but the log level can take
 	// effect sooner.
 	RestartRequired bool `json:"restartRequired"`
+
+	// Version is what the card sends back with a save; see SettingsHandler.saving.
+	Version string `json:"version"`
 }
 
 // ActiveTelemetry is the telemetry in force in this process, on the wire.
@@ -67,7 +77,9 @@ func (h *SettingsHandler) Telemetry(c *gofr.Context) (any, error) {
 
 	return TelemetryResponse{
 		Configured: configured,
+		Version:    common.Version(configured),
 		Active:     h.active(),
+		File:       newActiveTelemetry(h.fileTelemetry),
 	}, nil
 }
 
@@ -83,12 +95,29 @@ func (h *SettingsHandler) SaveTelemetry(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	var req model.Telemetry
+	var req struct {
+		model.Telemetry
+
+		Version string `json:"version"`
+	}
+
 	if err := bind(c, &req); err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	if err := h.settings.SaveTelemetry(c, req); err != nil {
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	current, err := h.settings.Telemetry(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := common.RequireUnchanged(req.Version, common.Version(current)); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := h.settings.SaveTelemetry(c, req.Telemetry); err != nil {
 		return nil, toHTTPError(err)
 	}
 
@@ -115,7 +144,9 @@ func (h *SettingsHandler) SaveTelemetry(c *gofr.Context) (any, error) {
 
 	return TelemetryResponse{
 		Configured: stored,
+		Version:    common.Version(stored),
 		Active:     h.active(),
+		File:       newActiveTelemetry(h.fileTelemetry),
 
 		// The log level is exempt now, so a save that changed only that needs
 		// nothing further. Everything else here is still built inside gofr.New().

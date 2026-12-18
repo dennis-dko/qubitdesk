@@ -1,0 +1,143 @@
+//go:build browser
+
+package browser
+
+import (
+	"testing"
+
+	"github.com/chromedp/chromedp"
+
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/support/spreadsheet"
+)
+
+// columnWidth is how wide a column of a table stands, against the measure its
+// longest value asks for.
+type columnWidth struct {
+	Width  float64 `json:"width"`
+	Wanted float64 `json:"wanted"`
+	Value  string  `json:"value"`
+}
+
+// measureColumn reads the width of the column whose cells hold value, in the
+// first table matching selector, and the width that value asks for: its length
+// in the table's own characters, up to a readable measure of 32. Two frames
+// after it is asked, because whether a table claims the room is decided when the
+// box it scrolls in is laid out, which a table just shown has not been yet.
+const measureColumn = `async (selector, value) => {
+	await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+	const table = document.querySelector(selector);
+	const cell = [...table.querySelectorAll('tbody td')].find((td) => td.textContent.trim() === value);
+	const probe = document.createElement('span');
+	probe.style.width = '1ch';
+	probe.style.display = 'inline-block';
+	cell.append(probe);
+	const ch = probe.getBoundingClientRect().width;
+	probe.remove();
+	return { width: cell.getBoundingClientRect().width, wanted: Math.min(value.length, 32) * ch, value };
+}`
+
+// TestAColumnOfTextKeepsTheRoomItsWordsNeed holds a table's columns to the values
+// they hold, as the maintainer asked on 2026-12-02: the check of a file of roles
+// squeezed each role's description to its longest word, because twenty columns
+// of yes and no beside it made the table wider than its window and every column
+// fell back to its narrowest - and he asked for every table to size its columns
+// by what they hold.
+func TestAColumnOfTextKeepsTheRoomItsWordsNeed(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.chooseLanguage("de")
+
+	const description = "Reads the tickets of the queues it was given and answers them, and nothing else at all"
+
+	book, err := spreadsheet.WriteRoles("en", model.AllPermissions(), []spreadsheet.RoleRow{
+		{Name: "reviewer", Description: description, Granted: []string{"tickets:read"}},
+	})
+	file := writeBook(t, "roles.xlsx", book, err)
+
+	const card = `#view-roles .card:has(input[type="file"])`
+
+	p.run("check the roles", p.click(`.tab[data-view="roles"]`),
+		chromedp.WaitVisible(card, chromedp.ByQuery),
+		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{file}, chromedp.ByQuery),
+		p.click(card+` button[data-i18n="wb.preview"]`))
+	p.waitShown(card + " .import-overlay")
+	p.waitForText(card+" .import-overlay table.import-preview tbody", "reviewer")
+
+	var got columnWidth
+
+	p.awaitJSON(`(`+measureColumn+`)('`+card+` .import-overlay table.import-preview', '`+description+`')`, &got)
+
+	if got.Width < got.Wanted*0.9 {
+		t.Errorf("the check stands the description in %.0f pixels, where its words ask for %.0f", got.Width, got.Wanted)
+	}
+}
+
+// TestATableOnATelephoneGivesItsTextRoom holds the same of a screen's own table
+// on a telephone, where every table is wider than the window.
+func TestATableOnATelephoneGivesItsTextRoom(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	const description = "What the printers on every floor ask for, and what to do when they keep asking"
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		await api('/faq/categories', { method: 'POST', body: JSON.stringify({
+			name: 'Printers', description: '`+description+`' }) });
+		await refreshAll();
+		return true;
+	})()`, &made)
+
+	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.run("open the knowledge base", chromedp.Evaluate(`switchView('faq')`, nil))
+	p.waitForText("#table-faq-category tbody", "Printers")
+
+	var got columnWidth
+
+	p.awaitJSON(`(`+measureColumn+`)('#table-faq-category', '`+description+`')`, &got)
+
+	if got.Width < got.Wanted*0.9 {
+		t.Errorf("the knowledge base stands a category's description in %.0f pixels, where its words ask for %.0f", got.Width, got.Wanted)
+	}
+}
+
+// TestATitleThatOpensItsRecordHasTheRoomOfItsWords holds the same of a title
+// pressed to open what it names: a knowledge base article's is a button, and a
+// cell holding a control claimed nothing, so on a telephone the title stood a
+// word to a line.
+func TestATitleThatOpensItsRecordHasTheRoomOfItsWords(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	const title = "What to do when the printer on the second floor keeps asking for a toner it already has"
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		const printers = await api('/faq/categories', { method: 'POST', body: JSON.stringify({ name: 'Printers' }) });
+		await api('/faq/articles', { method: 'POST', body: JSON.stringify({
+			categoryId: printers.id, title: '`+title+`', body: 'Take the toner out and put it back.', visibility: 'internal' }) });
+		await refreshAll();
+		return true;
+	})()`, &made)
+
+	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.run("open the knowledge base", chromedp.Evaluate(`switchView('faq')`, nil))
+	p.waitForText("#table-faq tbody", "second floor")
+
+	var got columnWidth
+
+	p.awaitJSON(`(`+measureColumn+`)('#table-faq', '`+title+`')`, &got)
+
+	if got.Width < got.Wanted*0.9 {
+		t.Errorf("the knowledge base stands an article's title in %.0f pixels, where its words ask for %.0f", got.Width, got.Wanted)
+	}
+}

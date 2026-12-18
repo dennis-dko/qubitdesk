@@ -3,10 +3,13 @@
 package browser
 
 import (
+	"context"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	cdppage "github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
 
@@ -117,6 +120,10 @@ func TestTheTourTakesThePageOutOfReachWhileItRuns(t *testing.T) {
 		t.Errorf("the tour's own Next stopped working; still on %q", onStep)
 	}
 
+	// The title changes the moment Next is pressed, and the bubble moves to the
+	// new step two frames later. A press on the way out aimed in between lands
+	// where Next has come to stand, and the tour goes on instead of ending.
+	p.tourRing()
 	p.run("leave the tour", p.click("#tour-end"))
 	p.waitGone("#tour-bubble")
 
@@ -134,6 +141,64 @@ func TestTheTourTakesThePageOutOfReachWhileItRuns(t *testing.T) {
 
 	t.Errorf("the page was left sealed after the tour ended; it shows %q",
 		p.currentView())
+}
+
+// The walk through is put away however late its bubble appears.
+//
+// markTourSeen asked whether the bubble was showing straight after a reload, and
+// moved on when it was not. The walk begins in the turn that marks the page
+// loaded and seals the page at once, but draws its bubble two frames later - so
+// a case that asked in between found nothing to put away and spent the rest of
+// its time pressing the blocker: the ticket case's sign-out waited two and a
+// half minutes on main's CI on 2026-12-03, with nothing in its log but a
+// deadline. The bubble is held back here, so that in between is where every
+// run looks rather than one in many.
+func TestTheWalkThroughIsPutAwayHoweverLateItsBubbleAppears(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.createOrdinaryAccount(t, workerEmail, workerPassword)
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	// By request rather than through the form, so that the account arrives with
+	// the reload below - as a ticket's does - and is walked through on it.
+	var status string
+
+	p.run("sign in by request", chromedp.Evaluate(`(async () => {
+		try {
+			await api('/auth/login', { method: 'POST', body: JSON.stringify({
+				email: '`+workerEmail+`', password: '`+workerPassword+`' }) });
+			return 'ok';
+		} catch (err) {
+			return String(err.message ?? err);
+		}
+	})()`, &status, awaitPromise))
+
+	if status != "ok" {
+		t.Fatalf("signing in by request answered %s", status)
+	}
+
+	p.run("hold the bubble back", tourBubbleLate(1500*time.Millisecond))
+	p.reload()
+	p.markTourSeen()
+
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+}
+
+// tourBubbleLate holds every placing of the walk through's bubble back by wait in
+// the documents loaded after it, widening the gap between the walk sealing the
+// page and its bubble appearing - two frames on its own - into one a case cannot
+// miss.
+func tourBubbleLate(wait time.Duration) chromedp.Action {
+	return chromedp.ActionFunc(func(ctx context.Context) error {
+		_, err := cdppage.AddScriptToEvaluateOnNewDocument(`document.addEventListener('DOMContentLoaded', () => {
+			const place = window.placeTour;
+			window.placeTour = (node) => setTimeout(() => place(node), ` + strconv.Itoa(int(wait.Milliseconds())) + `);
+		})`).Do(ctx)
+
+		return err
+	})
 }
 
 // currentView is which section is on screen.

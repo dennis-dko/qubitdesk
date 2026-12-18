@@ -2,12 +2,17 @@ package web_test
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -119,6 +124,195 @@ func TestEveryRouteIsDescribedAndEveryDescriptionIsARoute(t *testing.T) {
 		t.Errorf("%d operation(s) in openapi.json have no route, so anybody following "+
 			"the documentation gets a 404: %v", len(imaginary), imaginary)
 	}
+}
+
+// Every operation documents as its success the status GoFr answers it with.
+//
+// A handler here returns a value and an error, and GoFr picks the status from the
+// method alone: 201 for a POST that answers something, 204 for a DELETE - which
+// sends no body, whatever the handler returned - and 200 for the rest
+// (handleSuccess in GoFr's responder). Every described operation is a GoFr route,
+// which the test above holds, so the document cannot honestly say anything else.
+// It did: every DELETE but one said 200, ten POSTs said 200, eleven said 200 or
+// 201 with one description under both, and the second step of a passkey sign-in,
+// a PUT, said 201 - forty operations, and the suites never noticed, because their
+// cases accept either.
+//
+// A handler that answers a POST with nothing would be answered 202; none does,
+// and the day one does, the document says so and this test learns the exception.
+func TestEverySuccessIsTheStatusGoFrAnswersWith(t *testing.T) {
+	var document struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+
+	if err := json.Unmarshal([]byte(asset(t, "/openapi.json")), &document); err != nil {
+		t.Fatalf("the served openapi.json is not valid JSON: %v", err)
+	}
+
+	answers := map[string]string{
+		"GET": "200", "PUT": "200", "PATCH": "200", "POST": "201", "DELETE": "204",
+	}
+
+	var wrong []string
+
+	for path, entries := range document.Paths {
+		for method, raw := range entries {
+			want, isOperation := answers[strings.ToUpper(method)]
+			if !isOperation {
+				continue
+			}
+
+			var operation struct {
+				Responses map[string]json.RawMessage `json:"responses"`
+			}
+
+			if err := json.Unmarshal(raw, &operation); err != nil {
+				t.Fatalf("%s %s is not an operation: %v", method, path, err)
+			}
+
+			var successes []string
+
+			for status := range operation.Responses {
+				if strings.HasPrefix(status, "2") {
+					successes = append(successes, status)
+				}
+			}
+
+			sort.Strings(successes)
+
+			if len(successes) != 1 || successes[0] != want {
+				wrong = append(wrong, strings.ToUpper(method)+" "+path+" documents "+
+					strings.Join(successes, " and ")+", answers "+want)
+			}
+		}
+	}
+
+	sort.Strings(wrong)
+
+	if len(wrong) > 0 {
+		t.Errorf("%d operation(s) document a success GoFr never sends:\n%s",
+			len(wrong), strings.Join(wrong, "\n"))
+	}
+}
+
+// Every operation that lists the refusals of a shared check lists all of them.
+//
+// Three checks are each run by more than one route, and the routes' descriptions
+// enumerate what they refuse, which reads as complete. The one ahead of a restart
+// - theNextStartWouldStart and refusedRestart - runs before a restart, a binary
+// update and an image update; Contents.Refusal decides what the database card
+// keeps. When both learned to refuse an empty database while the one reached
+// before holds the installation, none of the enumerations learned it. And every
+// sign-in - a password, a ticket, a passkey, a token - tells an account taken out
+// of use how it stands (refuseOutOfUse), which no sign-in's description said. The
+// codes are read from each check's own source, so the next refusal one learns
+// fails here until every route listing that check's refusals names it.
+func TestEveryRouteThatListsACheckNamesAllItRefuses(t *testing.T) {
+	checks := []struct {
+		name      string
+		file      string
+		functions []string
+	}{
+		{"the restart's check", filepath.Join("..", "api", "v1", "rest", "restart_handler.go"),
+			[]string{"theNextStartWouldStart", "refusedRestart"}},
+		{"what a database holds", filepath.Join("..", "..", "infrastructure", "config", "inspect.go"),
+			[]string{"Refusal"}},
+		{"an account out of use", filepath.Join("..", "..", "application", "v1", "service",
+			"auth_application_service.go"), []string{"refuseOutOfUse"}},
+	}
+
+	var document struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+
+	if err := json.Unmarshal([]byte(asset(t, "/openapi.json")), &document); err != nil {
+		t.Fatalf("the served openapi.json is not valid JSON: %v", err)
+	}
+
+	for _, check := range checks {
+		codes := codesRefusedIn(t, check.file, check.functions...)
+		listing := 0
+
+		for path, entries := range document.Paths {
+			for method, raw := range entries {
+				text := string(raw)
+
+				var named, missing []string
+
+				for _, code := range codes {
+					if strings.Contains(text, "`"+code+"`") {
+						named = append(named, code)
+					} else {
+						missing = append(missing, code)
+					}
+				}
+
+				if len(named) == 0 {
+					continue
+				}
+
+				listing++
+
+				if len(missing) > 0 {
+					t.Errorf("%s %s lists %s refusing with %v and leaves out %v",
+						strings.ToUpper(method), path, check.name, named, missing)
+				}
+			}
+		}
+
+		if listing == 0 {
+			t.Errorf("no operation names a refusal of %s, while the routes that run it list them: the "+
+				"descriptions lost them, or this guard no longer reads them", check.name)
+		}
+	}
+}
+
+// codesRefusedIn reads the codes out of a check's functions, so a refusal added
+// to them is asked about without being named here.
+func codesRefusedIn(t *testing.T, path string, functions ...string) []string {
+	t.Helper()
+
+	file, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	if err != nil {
+		t.Fatalf("reading %s: %v", path, err)
+	}
+
+	var codes []string
+
+	for _, declaration := range file.Decls {
+		function, isFunction := declaration.(*ast.FuncDecl)
+		if !isFunction || !slices.Contains(functions, function.Name.Name) {
+			continue
+		}
+
+		ast.Inspect(function.Body, func(node ast.Node) bool {
+			call, isCall := node.(*ast.CallExpr)
+			if !isCall || len(call.Args) == 0 {
+				return true
+			}
+
+			if selector, isSelector := call.Fun.(*ast.SelectorExpr); !isSelector || selector.Sel.Name != "WithCode" {
+				return true
+			}
+
+			if literal, isLiteral := call.Args[0].(*ast.BasicLit); isLiteral && literal.Kind == token.STRING {
+				if code, err := strconv.Unquote(literal.Value); err == nil {
+					codes = append(codes, code)
+				}
+			}
+
+			return true
+		})
+	}
+
+	if len(codes) < 2 {
+		t.Fatalf("found %v as the codes of %v in %s, which refuse with two or more; they were renamed or "+
+			"their refusals take another shape, and this guard no longer guards them", codes, functions, path)
+	}
+
+	sort.Strings(codes)
+
+	return codes
 }
 
 // The description says 429 exactly where the rate limiter counts a request.

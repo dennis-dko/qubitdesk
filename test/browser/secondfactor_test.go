@@ -98,7 +98,7 @@ func TestTheLogNamesTheCommandLineForARecovery(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the settings", p.click(`.tab[data-view="admin"]`))
+	p.run("open the settings", p.openFromTheAccount("admin"))
 	p.showTabOf("#changes-card")
 
 	for _, want := range []struct{ language, who, what string }{

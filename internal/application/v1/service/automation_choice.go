@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
@@ -55,28 +56,33 @@ func (s *MacroApplicationService) Choices(ctx context.Context) (*AutomationChoic
 	return &choices, nil
 }
 
-// workers are the accounts whose role may work on tickets, or every account
-// where the roles are not known.
+// workers are the accounts in use whose role may work on tickets, or every
+// account in use where the roles are not known: one out of use is given no
+// ticket, so a step naming it would be refused.
 func (s *MacroApplicationService) workers(ctx context.Context) ([]*model.User, error) {
 	users, err := s.refs.Users.GetAll(ctx)
-	if err != nil || s.refs.Roles == nil {
-		return users, err
-	}
-
-	roles, err := s.refs.Roles.GetAll(ctx)
 	if err != nil {
 		return nil, err
 	}
 
 	works := map[uint]bool{}
-	for _, role := range roles {
-		works[role.ID] = role.Has(model.PermTicketWrite)
+
+	if s.refs.Roles != nil {
+		roles, err := s.refs.Roles.GetAll(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, role := range roles {
+			works[role.ID] = role.Has(model.PermTicketWrite)
+		}
 	}
 
 	workers := []*model.User{}
+	now := time.Now()
 
 	for _, user := range users {
-		if works[user.RoleID] {
+		if (s.refs.Roles == nil || works[user.RoleID]) && user.AccessAt(now) == model.AccessActive {
 			workers = append(workers, user)
 		}
 	}

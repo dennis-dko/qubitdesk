@@ -75,7 +75,7 @@ func newSyncFixture(t *testing.T, ratio float64) *syncFixture {
 		purger:    purger,
 		runs:      runs,
 		sync: service.NewLDAPSyncService(directory, f.userRepo, f.roleRepo,
-			f.owned, purger, runs, ratio, model.RoleAgent),
+			f.owned, purger, f.sessionRepo, runs, ratio, model.RoleAgent),
 	}
 }
 
@@ -99,7 +99,7 @@ func externalUser(t *testing.T, f *fixture, email string) uint {
 
 	user.IsExternal = true
 
-	if _, err := f.userRepo.Update(context.Background(), user); err != nil {
+	if err := f.userRepo.SetDirectoryEntry(context.Background(), user); err != nil {
 		t.Fatalf("mark external: %v", err)
 	}
 

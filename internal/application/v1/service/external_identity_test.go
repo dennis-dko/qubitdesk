@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -31,7 +32,7 @@ func externalUserWithID(t *testing.T, f *fixture, email, externalID string) uint
 
 	user.ExternalID = externalID
 
-	if _, err := f.userRepo.Update(context.Background(), user); err != nil {
+	if err := f.userRepo.SetDirectoryEntry(context.Background(), user); err != nil {
 		t.Fatalf("store identifier for %s: %v", email, err)
 	}
 
@@ -531,6 +532,57 @@ func TestADirectoryEntryCannotClaimAnAccountEditorsAccount(t *testing.T) {
 	}
 }
 
+// Nor an account holding any other right beyond an agent's work, each on its
+// own: every right of model.AllPermissions that model.AgentPermissions does not
+// hold, so that a right added later is asked about without anybody remembering
+// to.
+//
+// Reading every account, reading the roles and deleting an account are not the
+// installation, but they are not the work either - the six rights of the
+// administration, decided by the maintainer on 2026-12-03 for the time
+// recording this was cloned from, whose managers' team rights followed the same
+// day. Here the rights that set up how every ticket is worked on are that kind
+// of right: whoever writes an entry naming such an account's address would hold
+// the automation, the queues' access or the mailboxes' passwords.
+func TestADirectoryEntryCannotClaimAnAccountHoldingARightBeyondItsOwnWork(t *testing.T) {
+	refused := func(t *testing.T, what, role string, permissions ...string) {
+		t.Helper()
+
+		f, sessions := newSessionFixture(t, &service.ExternalUser{
+			ID: "uuid-intruder", Email: "holder@example.com",
+		})
+
+		if len(permissions) > 0 {
+			customRole(t, f, role, permissions...)
+		}
+
+		holder := localUserWithRole(t, f, "holder@example.com", role)
+
+		if _, err := sessions.Login(context.Background(), "holder@example.com", "anything", ""); err == nil {
+			t.Errorf("the directory signed in as a local account %s", what)
+		}
+
+		unchanged, err := f.userRepo.GetByID(context.Background(), holder)
+		if err != nil {
+			t.Fatalf("the account must still exist: %v", err)
+		}
+
+		if unchanged.IsExternal || unchanged.ExternalID != "" {
+			t.Errorf("the directory took over a local account %s", what)
+		}
+	}
+
+	for _, right := range model.AllPermissions() {
+		if slices.Contains(model.AgentPermissions(), right) {
+			continue
+		}
+
+		t.Run(right, func(t *testing.T) {
+			refused(t, "holding "+right, "holder", right)
+		})
+	}
+}
+
 // And the migration this is all for still works: an ordinary member of staff
 // with a local password is adopted by the directory, keeping their account.
 func TestAnOrdinaryLocalAccountIsStillAdoptedByTheDirectory(t *testing.T) {
@@ -577,7 +629,7 @@ func TestAnExternalAdministratorStillSignsIn(t *testing.T) {
 	user.IsExternal = true
 	user.ExternalID = "uuid-admin"
 
-	if _, err := f.userRepo.Update(context.Background(), user); err != nil {
+	if err := f.userRepo.SetDirectoryEntry(context.Background(), user); err != nil {
 		t.Fatalf("mark external: %v", err)
 	}
 

@@ -23,15 +23,32 @@ import (
 // to answer. That is what took a run of the suite on main.
 //
 // This is the recognition, which is the part that can be tested without racing
-// anything: the same sentence the application writes when it loses.
+// anything: the same sentences the application writes when it loses.
+//
+// Three places can find the port taken, and each says it in words of its own.
+// The application asks whether anything answers on its ports before GoFr
+// starts, and GoFr asks again before it binds them; either says so and exits,
+// so the bind - and the sentence it fails with - is reached only by a port taken
+// in the moment between GoFr's question and the bind. GoFr's sentence is copied
+// from the CI run that lost a port to something else and went on to test it.
 func TestLosingThePortIsRecognised(t *testing.T) {
-	app := &App{logs: logBuffer(
+	for _, line := range []string{
+		"cannot start: port 34945, where the application is served, is already in use.\n" +
+			"  Another process is listening there - perhaps a second copy of this\n" +
+			"  application. Stop it, or choose another port.",
+		"cannot start: port 41873, where the metrics are served, is already in use.",
+		`{"level":"FATAL","time":"2026-12-08T15:58:49.88690129Z",` +
+			`"message":"http port 34945 is blocked or unreachable","gofrVersion":"v1.63.1"}`,
+		`{"level":"FATAL","message":"metrics port 41873 is blocked or unreachable"}`,
 		`{"level":"ERROR","message":"error while listening to http server, ` +
-			`err: listen tcp :45247: bind: address already in use"}`)}
+			`err: listen tcp :45247: bind: address already in use"}`,
+	} {
+		app := &App{logs: logBuffer(line)}
 
-	if !errors.Is(app.startupFailure(), errPortTaken) {
-		t.Errorf("losing the port reads as %v, so the start is not tried again",
-			app.startupFailure())
+		if !errors.Is(app.startupFailure(), errPortTaken) {
+			t.Errorf("losing the port reads as %v, so the start is not tried again: %s",
+				app.startupFailure(), line)
+		}
 	}
 }
 
@@ -148,15 +165,37 @@ func TestAReplyFromAnotherInstanceIsRecognised(t *testing.T) {
 		t.Errorf("a request that never got an answer reads as %v", got)
 	}
 
-	// An instance that cannot be asked is not one that failed the question. One
-	// that is not ready yet answers 503 rather than its name; reading that as a
-	// stranger would leave it a port it could never bind.
+	// An instance with a database always says its name: GoFr answers the health
+	// address with it whenever no readiness check is registered, and this
+	// application registers none. So a reply that names nobody is not its reply.
+	// Not a stranger's either, though - one that is not ready yet would answer
+	// 503 if a readiness check were ever added, and reading that as a stranger
+	// would leave it a port it could never bind. It is asked again.
 	unasked := answers("", http.StatusServiceUnavailable)
 	defer unasked.Close()
 
-	starting := &App{baseURL: unasked.URL, marker: "harness-1-7"}
-	if got := starting.whoAnswered(client); got != answerIsOurs {
-		t.Errorf("an instance that cannot answer the question reads as %v", got)
+	starting := &App{baseURL: unasked.URL, marker: "harness-1-7", dbDriver: "sqlite"}
+	if got := starting.whoAnswered(client); got != answerIsUnclear {
+		t.Errorf("a reply naming nobody, to an instance with a database, reads as %v", got)
+	}
+
+	// What took a port on CI: something answering the address with a page and the
+	// health address with a 404 - a browser's DevTools endpoint does exactly that.
+	// Read as this instance's answer, the case went on to drive it.
+	devtools := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		_, _ = fmt.Fprint(w, "<!doctype html><title>Inspectable pages</title>")
+	}))
+	defer devtools.Close()
+
+	taken := &App{baseURL: devtools.URL, marker: "harness-1-7", dbDriver: "sqlite"}
+	if got := taken.whoAnswered(client); got != answerIsUnclear {
+		t.Errorf("a stranger naming nobody, on an instance with a database, reads as %v", got)
 	}
 
 	// The installer runs before there is a database and answers the health
@@ -178,6 +217,51 @@ func TestAReplyFromAnotherInstanceIsRecognised(t *testing.T) {
 	named := &App{baseURL: theirs.URL}
 	if got := named.whoAnswered(client); got != answerIsOurs {
 		t.Errorf("an instance named by its test is judged against a name it never had")
+	}
+}
+
+// An instance that finds its port answered is started again on another, rather
+// than handing its case whatever answered.
+//
+// The run on CI that this reproduces: the port was free when it was chosen and
+// answered by something else when the instance came to it. GoFr found it taken
+// and exited, and the harness had already accepted the stranger's page as the
+// instance's - it answered first, and named nobody - so the case drove a page
+// that was never going to show the interface, for its whole deadline.
+func TestAnInstanceThatFindsItsPortTakenIsStartedAgain(t *testing.T) {
+	stranger := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+
+			return
+		}
+
+		_, _ = fmt.Fprint(w, "<!doctype html><title>Inspectable pages</title>")
+	}))
+	defer stranger.Close()
+
+	app := &App{
+		t:        t,
+		baseURL:  stranger.URL,
+		marker:   "harness-1-7",
+		dbDriver: "sqlite",
+		logs:     &processLog{},
+		exited:   make(chan struct{}),
+	}
+
+	// The instance itself, a moment behind the stranger: what GoFr v1.63.1 writes
+	// when its question finds the port answered, and then its exit.
+	go func() {
+		time.Sleep(500 * time.Millisecond)
+
+		_, _ = app.logs.Write([]byte(`{"level":"FATAL",` +
+			`"message":"http port 34945 is blocked or unreachable","gofrVersion":"v1.63.1"}`))
+		close(app.exited)
+	}()
+
+	if err := app.waitUntilReady(); !errors.Is(err, errPortTaken) {
+		t.Fatalf("an instance whose port somebody else answered is reported as %v, "+
+			"so it is not started again on another", err)
 	}
 }
 

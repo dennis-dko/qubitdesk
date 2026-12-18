@@ -1,6 +1,7 @@
 package logsink
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,12 @@ import (
 // forced from outside: the framework logs every request with its URI, and the
 // ring keeps eight kilobytes of each. Measured with the ring full of those and a
 // search, a query held the lock for 114 ms and a line waited 113 ms of it.
+//
+// The round in the middle is measured rather than the slowest, because a scan
+// under the lock makes the line wait in every round and a stall makes it wait in
+// one. On a machine running the whole tree at once a line waited 206 ms in one
+// of twenty rounds, of a query that took 354 ms: a thread the system did not
+// run, not a lock the query kept.
 func TestALogQueryDoesNotHoldUpTheLinesBeingWritten(t *testing.T) {
 	s := New(DefaultCapacity)
 	long := strings.Repeat("a", maxKeptBytes)
@@ -26,11 +33,14 @@ func TestALogQueryDoesNotHoldUpTheLinesBeingWritten(t *testing.T) {
 		s.Append(Record{Time: time.Now(), Level: "INFO", Message: long + string(rune('A'+i%26))})
 	}
 
-	var longestQuery, longestWait time.Duration
+	const rounds = 20
+
+	waits := make([]time.Duration, 0, rounds)
+	queries := make([]time.Duration, 0, rounds)
 
 	// Repeated, so that some writes arrive while a query is under way rather than
 	// before it has begun.
-	for range 20 {
+	for range rounds {
 		started := make(chan struct{})
 		took := make(chan time.Duration)
 
@@ -48,14 +58,20 @@ func TestALogQueryDoesNotHoldUpTheLinesBeingWritten(t *testing.T) {
 		begin := time.Now()
 		s.Append(Record{Time: time.Now(), Level: "INFO", Message: "written meanwhile"})
 
-		longestWait = max(longestWait, time.Since(begin))
-		longestQuery = max(longestQuery, <-took)
+		waits = append(waits, time.Since(begin))
+		queries = append(queries, <-took)
 	}
 
-	t.Logf("a line waited up to %v during queries of up to %v", longestWait, longestQuery)
+	slices.Sort(waits)
+	slices.Sort(queries)
 
-	if longestWait > longestQuery/4 {
-		t.Errorf("a line waited up to %v for a query that took up to %v; the query held the "+
-			"lock for its scan rather than for its copy", longestWait, longestQuery)
+	wait, query := waits[rounds/2], queries[rounds/2]
+
+	t.Logf("a line waited %v in the middle round and %v at most, during queries of %v and %v at most",
+		wait, waits[rounds-1], query, queries[rounds-1])
+
+	if wait > query/4 {
+		t.Errorf("a line waited %v for a query of %v in the middle of %d rounds; the query held the "+
+			"lock for its scan rather than for its copy", wait, query, rounds)
 	}
 }

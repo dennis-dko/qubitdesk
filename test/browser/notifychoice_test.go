@@ -33,8 +33,8 @@ func TestAnAgentChoosesWhatTheyAreToldUnderMyAccount(t *testing.T) {
 
 	p.becomeWorker()
 
-	p.run("open my account", p.click(`.tab[data-view="settings"]`),
-		p.click(`#settings-tabs [data-card-tab="general"]`),
+	p.run("open my account", p.openFromTheAccount("settings"),
+		p.click(`#settings-tabs [data-card-tab="notices"]`),
 		chromedp.WaitVisible("#form-notify-choices", chromedp.ByID))
 	p.waitForText("#notify-optional", "Opened, if you like")
 

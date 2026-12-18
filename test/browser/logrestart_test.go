@@ -31,7 +31,7 @@ func TestTheLogViewerSaysWhenTheProcessUnderItHasChanged(t *testing.T) {
 	p := openWith(t, "LOG_LEVEL=INFO")
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#log-card", chromedp.ByID))
 
@@ -98,7 +98,7 @@ func TestTheLogViewerFollowsARealRestart(t *testing.T) {
 	p := openWith(t, "LOG_LEVEL=INFO")
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#log-card", chromedp.ByID))
 

@@ -214,6 +214,82 @@ func TestAChangeIsManagedByAnAccountThatMayWorkOnIt(t *testing.T) {
 	}
 }
 
+// A correction that sends a change's manager and builder back, as its form sends
+// every field back, keeps them: the account already named is not named anew.
+func TestACorrectionSendingTheManagerBackKeepsIt(t *testing.T) {
+	ctx := context.Background()
+	w := newChangeWorld(t)
+
+	change, err := w.changes.Create(ctx, w.adminCaller, service.ChangeCommand{Title: ptr("Renew the certificates"),
+		ManagerID: &w.admin.ID, BuilderID: &w.admin.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	corrected, err := w.changes.Update(ctx, w.adminCaller, change.ID, service.ChangeCommand{
+		Title: ptr("Renew every certificate"), ManagerID: &w.admin.ID, BuilderID: &w.admin.ID})
+	if err != nil || corrected.ManagerID == nil || *corrected.ManagerID != w.admin.ID ||
+		corrected.BuilderID == nil || *corrected.BuilderID != w.admin.ID {
+		t.Errorf("a correction sending the manager and the builder back answered %+v, %v; want both kept",
+			corrected, err)
+	}
+}
+
+// An account out of use is given no change - neither offered nor taken as its
+// manager or builder - and stays on one that names it already, as a retired
+// value does.
+func TestAnAccountOutOfUseIsGivenNoChange(t *testing.T) {
+	ctx := context.Background()
+	w := newChangeWorld(t)
+
+	adminRole, _ := w.roles.GetByName(ctx, model.RoleAdmin)
+
+	otto, err := w.users.Save(ctx, &model.User{Name: "Otto Admin", Email: "otto@example.com", RoleID: adminRole.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	change, err := w.changes.Create(ctx, w.adminCaller, service.ChangeCommand{Title: ptr("Renew the certificates"),
+		ManagerID: &otto.ID, BuilderID: &otto.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	since := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	if err := w.users.SetAccess(ctx, &model.User{ID: otto.ID, DeactivatedAt: &since}); err != nil {
+		t.Fatal(err)
+	}
+
+	people, err := w.changes.People(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, person := range people {
+		if person.ID == otto.ID {
+			t.Error("an administrator out of use is offered for a change")
+		}
+	}
+
+	_, err = w.changes.Create(ctx, w.adminCaller, service.ChangeCommand{Title: ptr("Retire the old proxy"),
+		ManagerID: &otto.ID})
+	refusedWith(t, err, "accountOutOfUse")
+
+	_, err = w.changes.Update(ctx, w.adminCaller, change.ID, service.ChangeCommand{ClearBuilder: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = w.changes.Update(ctx, w.adminCaller, change.ID, service.ChangeCommand{BuilderID: &otto.ID})
+	refusedWith(t, err, "accountOutOfUse")
+
+	kept, err := w.changes.Update(ctx, w.adminCaller, change.ID, service.ChangeCommand{
+		Title: ptr("Renew every certificate"), ManagerID: &otto.ID})
+	if err != nil || kept.ManagerID == nil || *kept.ManagerID != otto.ID {
+		t.Errorf("correcting a change its manager out of use manages answered %+v, %v; want it kept", kept, err)
+	}
+}
+
 // A retired value is not chosen for a change, and stays on one that already
 // names it.
 func TestARetiredRankIsNotChosenForAChange(t *testing.T) {

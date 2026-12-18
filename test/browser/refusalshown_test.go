@@ -32,7 +32,7 @@ func TestAServerRefusalIsShownInTheReadersLanguage(t *testing.T) {
 	// which is the value the sentence would lose if the values were dropped.
 	addWilma := func(what string) {
 		p.run(what, p.click(`.tab[data-view="users"]`),
-			chromedp.WaitVisible("#form-user", chromedp.ByID),
+			p.startCreating("user"),
 			chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 			chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com", chromedp.ByQuery),
 			p.chooseOption(`#form-user select[name="role"]`, "agent"),
@@ -89,7 +89,7 @@ func TestARejectedFieldIsNamedNotIdentified(t *testing.T) {
 
 	// A negative idle time, which is refused by field rather than by sentence.
 	p.run("save an impossible idle time",
-		chromedp.Click(`.tab[data-view="admin"]`, chromedp.ByQuery),
+		p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible(`#form-operational input[name="sessionIdleMinutes"]`, chromedp.ByQuery),
 		chromedp.Evaluate(`(() => {

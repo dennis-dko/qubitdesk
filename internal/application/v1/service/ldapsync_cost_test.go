@@ -94,7 +94,7 @@ func TestARunReadsTheDatabaseByWhatChangesNotByTheSizeOfTheDirectory(t *testing.
 			directory := &fakeDirectory{enabled: true}
 			purger := &recordingPurger{users: f.userRepo}
 
-			sync := service.NewLDAPSyncService(directory, users, roles, owned, purger, nil, 1, model.RoleAgent)
+			sync := service.NewLDAPSyncService(directory, users, roles, owned, purger, f.sessionRepo, nil, 1, model.RoleAgent)
 
 			for _, leaver := range []string{"one@example.com", "two@example.com", "three@example.com"} {
 				externalUser(t, f, leaver)

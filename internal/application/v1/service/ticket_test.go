@@ -515,6 +515,62 @@ func TestATicketCanBeGivenToWhoeverWorksInItsQueue(t *testing.T) {
 	}
 }
 
+// An account out of use is given no ticket - neither offered nor taken as an
+// owner or a responsible agent - and stays on one that names it already while
+// something else about the ticket changes, as a retired value does. Once its
+// lock has ended it is given tickets again.
+func TestAnAccountOutOfUseIsGivenNoTicket(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	ticket := f.open(t, f.admin, f.desk, "Printer")
+
+	if _, err := f.tickets.UpdateTicket(ctx, f.admin, ticket.ID, command.UpdateTicketCommand{
+		OwnerID: &f.agentUser.ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	lock := func(until time.Time) {
+		t.Helper()
+
+		since := until.Add(-48 * time.Hour)
+		if err := f.users.SetAccess(ctx, &model.User{ID: f.agentUser.ID, DeactivatedAt: &since, LockedUntil: &until}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	lock(time.Now().Add(24 * time.Hour))
+
+	people, err := f.tickets.Assignees(ctx, f.admin, f.desk.ID)
+	if err != nil || len(people) != 1 || people[0].ID != f.admin.User.ID {
+		t.Errorf("with the agent locked the desk's tickets can be given to %d account(s) (%v); want the administrator alone",
+			len(people), err)
+	}
+
+	_, err = f.tickets.CreateTicket(ctx, f.admin, command.CreateTicketCommand{
+		Title: ptr("Scanner"), QueueID: &f.desk.ID, Body: ptr("It scans nothing."), ResponsibleID: &f.agentUser.ID,
+	})
+	refusedWith(t, err, "accountOutOfUse")
+
+	_, err = f.tickets.UpdateTicket(ctx, f.admin, ticket.ID, command.UpdateTicketCommand{ResponsibleID: &f.agentUser.ID})
+	refusedWith(t, err, "accountOutOfUse")
+
+	kept, err := f.tickets.UpdateTicket(ctx, f.admin, ticket.ID, command.UpdateTicketCommand{
+		Title: ptr("Printer jams"), OwnerID: &f.agentUser.ID,
+	})
+	if err != nil || kept.OwnerID == nil || *kept.OwnerID != f.agentUser.ID {
+		t.Errorf("correcting the title of a ticket the locked agent owns answered %+v, %v; want it kept as theirs", kept, err)
+	}
+
+	lock(time.Now().Add(-time.Minute))
+
+	if _, err := f.tickets.UpdateTicket(ctx, f.admin, ticket.ID, command.UpdateTicketCommand{
+		ResponsibleID: &f.agentUser.ID,
+	}); err != nil {
+		t.Errorf("once the lock had ended the agent was refused as responsible: %v", err)
+	}
+}
+
 // Moving a ticket to another queue releases its lock, as KIX18 does, so that the
 // agents of the queue it arrives in can take it up - unless the installation
 // switched that off, and except where the same request asks for the lock.

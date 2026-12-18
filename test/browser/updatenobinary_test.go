@@ -19,7 +19,7 @@ func TestTheUpdateCardSaysWhenAReleaseHasNothingForThisPlatform(t *testing.T) {
 	p.settleReleaseWatch()
 	p.chooseLanguage("de")
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#update-check", chromedp.ByID))
 

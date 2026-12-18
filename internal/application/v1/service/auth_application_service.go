@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -28,6 +29,12 @@ type Principal struct {
 	Role        *model.Role
 	Permissions []string
 
+	// SignedInAt is when the session this principal was resolved from was
+	// opened - the moment its owner signed in - and zero for a caller no sign-in
+	// brought: a personal token, authentication switched off, or the application
+	// itself. Read back from the database, so on MySQL it is whole seconds.
+	SignedInAt time.Time
+
 	// System marks the application itself acting - the automation running a
 	// job - which holds every right on the staff side, reaches every queue and
 	// is written into a ticket's history and articles as the system rather than
@@ -50,6 +57,65 @@ func (p *Principal) Can(permission string) bool {
 type AuthService struct {
 	users repository.UserRepository
 	roles repository.RoleRepository
+
+	// timezone names the installation's zone, which an account keeping none of
+	// its own reads its days in - among them the day a lock is said to last to.
+	timezone func(context.Context) (string, error)
+}
+
+// WithInstanceTimezone says where to read the installation's zone. Without it a
+// lock's last day is read in UTC, which is what an installation that never
+// chose a zone keeps.
+func (s *AuthService) WithInstanceTimezone(timezone func(context.Context) (string, error)) *AuthService {
+	s.timezone = timezone
+
+	return s
+}
+
+func (s *AuthService) instanceTimezone(ctx context.Context) string {
+	if s.timezone == nil {
+		return model.DefaultTimezone
+	}
+
+	name, err := s.timezone(ctx)
+	if err != nil {
+		return model.DefaultTimezone
+	}
+
+	return name
+}
+
+// refuseOutOfUse refuses an account an administrator has taken out of use, and
+// says how it stands: deactivated, or locked to the end of a day read where the
+// account keeps its days.
+//
+// Every way into an account asks this only once whoever asks has proved who
+// they are - a password that matched, a passkey, a ticket, a token - so saying
+// how the account stands tells nobody who is guessing anything, and tells the
+// person who is not why their password no longer works. The maintainer's choice
+// on 2026-12-06, over the silence a directory gives an account it has switched
+// off.
+func (s *AuthService) refuseOutOfUse(ctx context.Context, user *model.User) error {
+	switch user.AccessAt(time.Now()) {
+	case model.AccessDeactivated:
+		return apperror.Conflictf("this account has been deactivated").WithCode("accountDeactivated")
+	case model.AccessLocked:
+		lastDay := model.LastLockedDay(*user.LockedUntil, user.TimezoneOf(s.instanceTimezone(ctx)))
+
+		return apperror.Conflictf("this account is locked to the end of %s", lastDay.Format(time.DateOnly)).
+			WithCode("accountLocked", lastDay.Format(time.DateOnly))
+	default:
+		return nil
+	}
+}
+
+// OutOfUse reports whether err is refuseOutOfUse's refusal: the account has been
+// taken out of use, which is how it stands rather than a failure of whoever
+// asked - a sign-in tells the person so, and a reminder has nothing to say.
+func OutOfUse(err error) bool {
+	detail, coded := apperror.Detail(err)
+
+	return coded && (detail.Code == "accountDeactivated" || detail.Code == "accountLocked")
 }
 
 // NewAuthService keeps nothing between calls: every answer is read from the
@@ -81,7 +147,15 @@ func (s *AuthService) PrincipalByID(ctx context.Context, id uint) (*Principal, e
 	return s.principalFor(ctx, user)
 }
 
+// principalFor is what an account may do, and the one place every way of acting
+// as an account passes through - a session, a token, the address of its
+// calendar, a notification, the event stream - so an account out of use is
+// refused here once rather than by each of them.
 func (s *AuthService) principalFor(ctx context.Context, user *model.User) (*Principal, error) {
+	if err := s.refuseOutOfUse(ctx, user); err != nil {
+		return nil, err
+	}
+
 	role, err := s.roles.GetByID(ctx, user.RoleID)
 	if err != nil {
 		// A user pointing at a deleted role gets no permissions rather than
@@ -139,13 +213,7 @@ func (s *AuthService) repairSystemUser(ctx context.Context, user *model.User) er
 		return nil
 	}
 
-	user.IsSystem = true
-	user.IsExternal = false
-	user.ExternalID = ""
-
-	_, err := s.users.Update(ctx, user)
-
-	return err
+	return s.users.RestoreSystemUser(ctx, user.ID)
 }
 
 // SystemUserOpensWithInitialPassword reports whether the built-in administrator
@@ -182,14 +250,7 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID uint, current, 
 		return passwordError(err)
 	}
 
-	user.PasswordHash = hash
-	user.MustChangePassword = false
-
-	if _, err := s.users.Update(ctx, user); err != nil {
-		return err
-	}
-
-	return nil
+	return s.users.SetPassword(ctx, user.ID, hash, false)
 }
 
 // SetPassword gives an account a password without asking for the one it had.
@@ -232,14 +293,7 @@ func (s *AuthService) SetPassword(ctx context.Context, userID uint, next string)
 		return passwordError(err)
 	}
 
-	user.PasswordHash = hash
-	user.MustChangePassword = true
-
-	if _, err := s.users.Update(ctx, user); err != nil {
-		return err
-	}
-
-	return nil
+	return s.users.SetPassword(ctx, user.ID, hash, true)
 }
 
 func normalizeEmail(email string) string {

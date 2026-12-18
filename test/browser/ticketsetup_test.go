@@ -42,7 +42,8 @@ func TestTheTicketSetupScreenMakesCorrectsAndDeletesAState(t *testing.T) {
 		t.Errorf("the shipped closed state offers %q, which the server refuses; the rows are %s", closedActions, rows)
 	}
 
-	p.run("name a state", chromedp.SetValue(`#form-state [name="name"]`, "waiting for the customer", chromedp.ByQuery),
+	p.run("name a state", p.startCreating("state"),
+		chromedp.SetValue(`#form-state [name="name"]`, "waiting for the customer", chromedp.ByQuery),
 		p.chooseOption(`#form-state [name="type"]`, "pending-reminder"),
 		p.click("#state-submit"))
 	p.waitForText("#table-state tbody", "waiting for the customer")
@@ -152,6 +153,7 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
 		chromedp.WaitVisible("#table-queue", chromedp.ByID))
 	p.waitForText("#table-queue tbody", "Service Desk")
+	p.run("start a queue", p.startCreating("queue"))
 
 	var agentRole string
 
@@ -362,6 +364,7 @@ func TestAWaitingStateIsMadeWithWhereItMovesOn(t *testing.T) {
 	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
 		chromedp.WaitVisible("#table-state", chromedp.ByID))
 	p.waitForText("#table-state tbody", "pending reminder")
+	p.run("start a state", p.startCreating("state"))
 
 	if p.visible("#state-next") {
 		t.Error("the choice of where a state moves a ticket on to shows for a new state")
@@ -399,5 +402,78 @@ func TestAWaitingStateIsMadeWithWhereItMovesOn(t *testing.T) {
 
 	if !strings.Contains(row, "→ open") {
 		t.Errorf("the waiting state's row reads %q; want it saying it moves on to open", row)
+	}
+}
+
+// A queue opened for correcting keeps what it holds while the screen is drawn
+// again - its service level and who reaches it - and a save afterwards keeps
+// them too. The screen is drawn again whenever anybody changes anything, by
+// the event stream or by the minute's poll, and the queue card refilled its
+// form wherever nobody had typed into it yet, a correction just opened
+// included: the level went back to none and every role to no access, which
+// the next save then wrote.
+func TestARefreshLeavesAQueueBeingCorrectedAsItWas(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+		const agent = (await api('/roles')).items.find((role) => role.name === 'agent');
+		const gold = await send('/service-levels', { name: 'Gold', solutionMinutes: 480 });
+		await send('/queues', { name: 'Escalations', serviceLevelId: gold.id,
+			access: [{ roleId: agent.id, level: 'read' }] });
+		await refreshAll();
+		return true;
+	})()`, &made)
+
+	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
+		chromedp.WaitVisible("#table-queue", chromedp.ByID))
+	p.waitForText("#table-queue tbody", "Escalations")
+	p.pressInQueueRow("Escalations", "button.link:not(.danger)")
+	p.run("the form holds it", chromedp.WaitVisible("#queue-cancel", chromedp.ByID))
+
+	const holds = `JSON.stringify({
+		level: document.querySelector('#form-queue [name="serviceLevelId"]').selectedOptions[0]?.textContent ?? '',
+		agents: [...document.querySelectorAll('#queue-access-list label')]
+			.filter((label) => label.textContent.startsWith('Agent'))
+			.map((label) => label.querySelector('select').value).join(''),
+	})`
+
+	type holding struct{ Level, Agents string }
+
+	var opened, redrawn holding
+
+	p.evalJSON(holds, &opened)
+
+	if opened != (holding{Level: "Gold", Agents: "read"}) {
+		t.Fatalf("the correction opened holding %+v; want Gold and the agents reading", opened)
+	}
+
+	p.awaitJSON(`refreshAll().then(() => true)`, &made)
+	p.evalJSON(holds, &redrawn)
+
+	if redrawn != opened {
+		t.Errorf("drawn again, the correction holds %+v; it held %+v", redrawn, opened)
+	}
+
+	p.run("save it", p.click("#queue-submit"))
+	p.waitGone(".form-overlay")
+
+	var kept holding
+
+	p.awaitJSON(`(async () => {
+		const queue = (await api('/queues')).items.find((entry) => entry.name === 'Escalations');
+		const agent = (await api('/roles')).items.find((role) => role.name === 'agent');
+		const level = (await api('/service-levels')).items.find((entry) => entry.id === queue.serviceLevelId);
+		return { level: level?.name ?? '', agents: queue.access.filter((entry) => entry.roleId === agent.id)
+			.map((entry) => entry.level).join('') };
+	})()`, &kept)
+
+	if kept != (holding{Level: "Gold", Agents: "read"}) {
+		t.Errorf("saved after the screen was drawn again, the queue holds %+v; want Gold and the agents reading", kept)
 	}
 }

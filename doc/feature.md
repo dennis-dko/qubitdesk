@@ -3,9 +3,9 @@
 What the application does, and the rules it keeps while doing it.
 
 The ticket system itself is being built: the queues, the tickets, the customers
-they are for, service levels, the automation, the knowledge base and the
-customer portal are here, and mail comes next. What follows is what an
-installation already has.
+they are for, service levels, the automation, the knowledge base, the customer
+portal, the inventory of configuration items and change management are here,
+and mail comes next. What follows is what an installation already has.
 
 ## What is included
 
@@ -16,11 +16,18 @@ installation already has.
 | Schema | GoFr migrations, applied automatically at start-up |
 | API | REST under `/api/v1`, documented at `/api-docs` |
 | Web interface | Embedded via `go:embed`, vanilla JS with no build step |
-| Screens in tabs | *My account* is sorted into working time, sign-in, apps and calendar, and privacy and help; *Settings* into general, sign-in, operation and logs. A tab with nothing on it for an account is not offered, a screen comes back on the tab it was left on, and whatever points at a card - a banner's link, the guided tour - opens its tab |
+| Welcome screen | The greeting, and under it, for whoever administers, a tile each for the version running, the newest backup and the latest changes. Every tile somebody may read is shown, saying what will fill it where it holds nothing yet, and leads to the card that keeps its figure. The tiles stand where their owner puts them, in an order kept on the account, so the phone shows the arrangement made at the desk. They are arranged after *Customize dashboard* above them is pressed - shown where the pointer or the keyboard is, and always on a touch screen - and until *Done*: dragged by its face with a mouse or by a handle, or moved with the arrow keys on it; a tile somebody does not need is put away with its eye, and while the tiles are arranged it keeps its place under a pale veil, with a closed eye that brings it back |
+| Screens in tabs | *Overview* is sorted into at a glance and the statistics; *My account* into the profile - its picture, the appearance and the language, and the time zone - notices, sign-in, apps, the API, and privacy and help; *Settings* into general, appearance, sign-in, the directory, operation, data and logs. A tab with nothing on it for an account is not offered, a screen comes back on the tab it was left on, and whatever points at a card - a banner's link, the guided tour - opens its tab |
+| On a telephone | The places used most in a dock at the foot of the screen, where a thumb reaches: *Start*, those of *My tickets*, *Tickets*, *Overview* and *Knowledge base* the role may open, and *More*, which carries the account's picture, or its initials, and opens one sheet above it: the account's name and role at its head, the rest of the bar's places, and *My account*, *Settings* where the role may open them and the way out at its foot. The bar holds the mark and the title alone. The dock fades out while somebody scrolls the page or presses on it for half a second, stays away while their finger rests on it, and comes back once the page is still and the finger lifted - except for whoever asked their system for less motion. The same in the Android app, which shows the web interface |
+| Keyboard shortcuts | `0` to `9` for the start screen and the places in the order the navigation shows them, `N` to open a ticket, `/` for a screen's search, `Ctrl+S` to save the form in hand and `?` for the legend under *My account*'s privacy and help, which lists them for the reader's own places. None acts while somebody types in a field or a window is open; the keys of their own can be switched off there, per account in the browser |
+| Profile picture | Chosen on *My account*'s profile as the logo is chosen: a PNG or a JPEG, then the part of it the round on the bar shows, and the preview pressed to choose another part at any time; the choice, like a removal, is kept when the card is saved. The picture is kept for that, written out again at no more than 1,024 pixels so that nothing its camera noted - where it was taken among it - is kept with it, and another part is sent as the part alone. Seen by nobody but its owner; the initials stand in until there is one |
 | Access control | RBAC with roles administered at run time; bcrypt password hashes |
 | Sign-in | Session cookies, optional passkeys and TOTP two-factor per user, a browser's Kerberos ticket where a keytab and a directory are configured, and an OpenID Connect provider - Keycloak, Authentik, Entra ID, Google - for the accounts their owners linked to it |
+| Taking an account out of use | An account is active, deactivated until somebody makes it active again, or locked to the end of a day - kept with the tickets it owns and its name on what it wrote, where deleting it releases the tickets and leaves what it wrote named by a number alone. Out of use it cannot sign in, its sessions and personal tokens stop at once, its password is told how it stands once it has matched, and a directory synchronisation never deletes one an administrator took out of use. An account Active Directory switches off is taken out of use by the next synchronisation and put back once the directory switches it on again. Not the built-in administrator, and not your own account |
 | Live log | The process log, filterable and searchable, for whoever administers |
-| Administration log | Who created, changed or deleted an account, a role, a ticket state, priority or type, saved a setting, switched maintenance mode, made or downloaded a backup or restarted the application, kept across restarts and readable under *Settings* by whoever administers |
+| Administration log | Who created, changed or deleted an account, a role, a queue, a state, a priority, a type, a calendar, a service level, a value of the catalog, a class's definition, an answer template, a notification, a macro, an execution plan or a job, ran a job, gave a contact the portal or took it away, saved a setting, synchronised the directory, switched maintenance mode, made or downloaded a backup, or updated or restarted the application, kept across restarts and readable under *Settings* by whoever administers - searched by the name of whoever made a change or had it made to them, or by what it was, narrowed to the part of the installation it was made to - the accounts, the roles, the settings, the installation, the directory, the ticket setup, the catalog, the communication or the automation - read newest or oldest first and paged, all over every change it holds |
+| Long lists | A table of more than ten rows shows a page at a time - ten, 25, 50 or 100, kept per account in the browser - with a search over its rows, a filter where its rows sort into kinds (an account's role), sorting by any column heading - days and figures as days and figures, in the reader's own way of writing them - and scrolls inside its card with its headings in view. Ticking rows acts on the page on screen, from a bar that takes the page steps' place at the foot of the table and floats at the foot of the window while the table reaches past it, so ticking moves nothing |
+| Windows | Creating and correcting an account or a role, a new token's value and the second factor's setup open in a window over the screen - creating from a *+ New ...* button on the card that lists the records. The window's own way out, Escape or a press beside it closes it; a press beside it not once something has been typed, which it would throw away. A shipped role, which nothing can change, closes with *Done* |
 | Backups | The whole installation in one file sealed with `BACKUP_PASSPHRASE`, made under *Settings* now and downloaded, or on a schedule and kept on the server, the oldest going past the number set; restored through the installer into an empty database of any of the three dialects |
 | A way back in | `qubitdesk-web recover` on the server gives the built-in administrator a one-time password and takes its second factor off; an administrator removes a lost second factor from anybody else's account |
 | Tickets | Under *Tickets*, the tickets of the queues the reader's role reaches, what is still to do first, narrowed by queue, to the reader's own and by words in the title or number. A ticket is opened with a title, its queue and what was said, and starts new, normal and unclassified unless told otherwise, owed what its queue's service level promises - the moments it is owed shown with it, and marked overdue in the list once one has passed unkept; opened from the list by its number it shows what was written in it, takes a note or a call with the minutes worked and the files that come with it - at most 20 MB each, saved again under the names they came with - is corrected in the form that opened it, locked - which makes whoever locks a ticket nobody owns its owner, which a move to another queue releases unless the installation says otherwise, and which frees itself once it has run as long as the queue allows, counted from the lock or from the last answer the customer saw in the installation's working hours where it names a calendar of its own - set to wait for a moment, after which a ticket in a state that moves on by itself goes to the state that state names - closed for the one that ships - and loses its lock where that closes it, watched, and tells what happened to it by the names things had then. A ticket of a queue the role only reads is shown and not offered for change, and one of a queue the role does not reach is not there at all |
@@ -30,11 +37,15 @@ installation already has.
 | Knowledge base | Under *Knowledge base*, KIX18's FAQ: articles filed in a tree of categories, searched by the words in their title, keywords or text and by category, each saying who may read it - the staff alone, customers signed in as well, or anybody - and for the staff unless told otherwise. Whoever holds *Write the knowledge base* writes and corrects articles and categories and alone sees an article made invalid; a category holding articles is made invalid rather than deleted. Outside the staff it is read, never what is retired: a customer finds in the portal what is meant for customers and what is public, and anybody finds what is public from the sign-in screen, which offers it only where something is - each searching by words and by category, shown only the categories that hold something they may read |
 | General catalog | Under *Assets*, for whoever holds *Set up the general catalog*: KIX18's lists the configuration items will pick from - their classes, the deployment and incident states with what each means to the code, and lists of the installation's own begun by adding their first value. Shipped values are named in the reader's words; a value nobody should pick any more is retired from its row, never deleted |
 | Class definitions | Under *Assets*, beside the general catalog: what a configuration item of each class holds, written as KIX18 writes it - sections, texts, dates, a value of the catalog, another item, a contact or an organisation, each with how often it occurs and attributes of its own - and checked whole on the server. A change is kept as a new version beside the ones before it, so an item stays readable the way it was written; the shipped classes start with KIX18's definitions |
+| Configuration items | Under *Assets*, the organisation's inventory as KIX18 keeps it: every item of a class holds what the class's definition says it holds, checked whole on the server before it is kept. A change is kept as the item's next version, written under the definition its class has then, so what the item said before stays readable as it was written; a retired value, contact or organisation stays where an item already names it and is not chosen anew. Seen by whoever holds *See the configuration items* and written by whoever holds *Create and change configuration items*, whatever queue a ticket about one landed in |
+| Changes | Under *Changes*, change management as OTRS::ITSM has it: a change moves on only as its states allow, is ranked by its category and impact unless it is given a priority, and is carried out in work orders, each moving along a state machine of its own. The change is planned, begun and ended by its work orders; whoever a work order is given to reports on it - what was done, its state, when it ran and how long it took - without the right to work on changes, because whoever carries a step out is seldom whoever plans the change. Seen by whoever holds *See the changes* and worked on by whoever holds *Create, move and change changes* |
+| Links | A ticket, a configuration item and a change are linked as KIX18 links its objects - the same from both ends, a parent and its child, or one depending on the other - and two records are joined once, whichever way round. A link is made from a record its maker may change to one they may read, and a record's links leave out every end its reader may not see |
 | Automation | Under *Automation*, for whoever holds *Set up the automation*: macros - runs of KIX18's ticket steps, from setting the state to deleting the ticket, put together a step at a time and each checked as it is saved - execution plans that start jobs at times of day on the weekdays they name, in the installation's timezone, or when something happens to a ticket, and jobs that run their macros on the tickets their criteria take - by queue, state, priority, type and lock - when a plan says so or when somebody runs one there. A job acts as the application, so every step meets the rules a person's change meets and goes into the ticket's history as the system's; a step it could not take leaves the ticket where it stood and is shown with its reason in the reader's words, and every run is kept for thirty days |
 | System configuration | Under *Settings*, how the installation behaves, option by option, each under the name KIX18 gives it and with its default - the word a ticket's number is written after and what stands between them, and whether moving a ticket to another queue releases its lock - changed by whoever holds *Administer the installation* and put back to its default with one press. Only what was changed is kept, so an option nobody touched follows a new default after an update |
 | Version | The running build in the footer of every page |
 | API access | Personal tokens, scoped by the owner's current role |
-| Android app | The installation's own web interface in an app, so everything the browser does in the same design, connected by scanning the code a new token is shown with, which signs it in; released with every version as `qubitdesk-mobile_<version>.apk`, signed with one key so each release installs over the last |
+| AI assistants | `/api/v1/mcp` speaks the Model Context Protocol: an assistant holding its user's personal token lists the queues and the tickets they reach, counts them, reads a ticket and what was written in it, searches the knowledge base, looks up the states, priorities and types a ticket can have, the agents it may be given to and the customer it is for, opens a ticket, writes in one and changes one - each tool a call of the API route it stands for, made as the token's owner, so it is refused wherever the API would refuse that owner. Deleting a ticket is not among them |
+| Android app | The installation's own web interface in an app, so everything the browser does in the same design, connected by scanning the code a new token is shown with, which signs it in; released with every version as `qubitdesk-mobile_<version>.apk`, signed with one key so each release installs over the last - and offered by the app itself: at every start it asks the installation which app fits it - the newest release's once that app speaks a contract the installation serves, even before the installation is updated, its own release's otherwise - and downloads and installs it at a press once it is newer. From Android 12 on the update needs no confirmation, and a notification opens the app again; below, Android asks to confirm. An app and an installation that do not serve each other's contract do not connect, and say which one to update |
 | Notifications | Set up under *Ticket setup* by whoever holds *Set up queues*, as KIX18 sets up its ticket notifications: the ticket events one is sent on, the tickets it is about, and who is told - the owner, the responsible agent, those watching the ticket, those who chose its queue, those who work in or read it - with a subject and a text per language, KIX18's placeholders filled in each agent's words, once a day at most where it says so. Nobody is told about their own change, the built-in administrator never, and nobody about a ticket they cannot read; a job's change is news like a person's. Each agent finds what they were told under *Tickets*, the unread first to the eye, and reads it by opening the ticket, and under *My account* switches off the ones that let them and chooses the queues they follow; pushing it to a browser is switched on under *Settings*, off as shipped, and each person lets a browser have it under *My account*, where it arrives even with no page open and one that arrives late is shown only while still unread |
 | Public holidays | The public holidays of seventeen countries - Austria, Belgium, Czechia, Denmark, Finland, France, Germany, Ireland, Italy, Luxembourg, the Netherlands, Norway, Poland, Portugal, Sweden, the United Kingdom and the United States - worked out in the binary rather than fetched from anywhere. A country is chosen first, Germany standing ready, and a second picker follows where its holidays differ: a German state or a British nation always, and Alsace, Moselle, South Tyrol, the Azores or Madeira where they keep a day or two more than the rest of their country. The installation chooses under *Settings*. A holiday a country moves off a weekend is kept on the weekday it moves to, and said to be. Nothing reads them yet: they are kept for the service hours a service level is measured in |
 | Everything about me | Everything the installation keeps about your account, as a ZIP with a JSON file per part - exactly what erasing it would delete or release, without the hashes, seeds and keys - from *My account*, for anybody signed in |
@@ -66,12 +77,12 @@ Under **My account**, *Everything about me* downloads what this installation
 keeps about your account as a ZIP: a JSON file per part - the account, the
 tickets you own or are responsible for, the contact you sign in as, the tickets
 you watch, your notifications and the queues you are told about, the articles
-you wrote and the time you noted on tickets, and the personal tokens, passkeys,
-sessions, push subscriptions and provider links you have - each an array of rows
-with the columns as they are stored, and `about.json` saying what the archive
-is. It is the right of access and of portability (GDPR articles 15 and 20), open
-to anybody signed in whatever their role lets them do here, and only ever about
-their own account.
+you wrote and the time you noted on tickets, your picture with the one its part
+is cut from, and the personal tokens, passkeys, sessions, push subscriptions and
+provider links you have - each an array of rows with the columns as they are
+stored, and `about.json` saying what the archive is. It is the right of access
+and of portability (GDPR articles 15 and 20), open to anybody signed in whatever
+their role lets them do here, and only ever about their own account.
 
 It holds exactly what erasing the account would delete or release, read from the
 same list of tables, so nothing can be erased that could not have been handed
@@ -87,10 +98,10 @@ when they were made and when they were last used.
 ## Spreadsheets
 
 The accounts and the roles go out and come back as a real **.xlsx** workbook,
-from the tab they belong to: accounts with their role and whether the password
-lives in the directory; roles with a column per permission holding yes or no.
-Names rather than identifiers, because a column of ids is not something anybody
-can fill in by hand.
+from the foot of the card that lists them: accounts with their role and whether
+the password lives in the directory; roles with a column per permission holding
+yes or no. Names rather than identifiers, because a column of ids is not
+something anybody can fill in by hand.
 
 A column per right rather than one cell listing them, which is what makes the
 roles sheet honest. A list in a cell reads well and imports badly: a typo in
@@ -114,25 +125,47 @@ machine's locale, dates are re-interpreted on opening, and a cell containing a
 semicolon quietly becomes two columns — none of it recoverable once somebody has
 saved over the file.
 
-The import is **two steps, and all or nothing**:
+The export opens a small menu when pressed: *Everything*, every account or role
+there is, or *Current page*, the rows the table is showing - asked for by the
+maintainer on 2026-11-30, because the page somebody has narrowed and is looking
+at is as often what they want to hand on as the whole of it. A file of a page is
+one an import reads back.
 
-1. *Check the file* reads it and shows every row — which would be written, which
-   would not, and why, named by its line in the sheet so you know where to look. It
-   writes nothing.
-2. *Import* is only offered when every row can be written, and runs in one
-   transaction.
+The import is **two steps, and writes what is ticked**:
+
+1. *Check the data* reads the file and opens a window over the screen showing every
+   row — what writing it would do, or why it cannot be written, named by its line in
+   the sheet so you know where to look. It writes nothing; closing the window leaves
+   the file chosen for a second look.
+2. *Import*, in that window, writes the rows that are ticked.
+
+Every row says what writing it would do, in a colour of its own on the row's edge and
+on a mark in its last cell, and a line over the table counts each kind. A role is
+*new* (green), *changes* something (blue), or is *unchanged* (grey); an account
+*changes* something or is *unchanged*, because an import never creates one. The
+rows that would do something start ticked. An unchanged row is shown and cannot be
+ticked, so importing the same file a second time writes nothing twice. A refused
+row (red) cannot be ticked either - decided by the maintainer on 2026-11-30.
+
+A file can say the same thing twice. A role or an account is matched by its name
+or its address, so a row naming what an earlier row of the file names is refused
+and says which row named it first - written, it would have been an account
+written over twice, or an import stopped half-way on a role's name being taken.
 
 A file half-imported leaves nobody able to say which half, or which rows came
-from it, which is why a single refused row refuses the file. Every row goes
-through the rules the API enforces — by calling them, not by restating them.
+from it. That is why what is written is what was on screen with a tick, and why an
+import through the API that names no rows to leave out — the `skip` field — still
+refuses the whole file for a single refused row. Every row goes through the rules
+the API enforces — by calling them, not by restating them.
 
 Accounts are matched on the mail address and are **changed**, not created: a new
 account needs a password, and a password that arrives in a spreadsheet is a password
 that gets mailed around. Roles are matched on the name and are both — everything a
 role is fits in a row, so a file can describe one that does not exist yet without
 carrying anything that has no business being in a spreadsheet. The roles the
-application ships with are the exception the role editor already makes: their
-rights cannot be changed from a cell any more than from the screen.
+application ships with are the exception the role editor already makes: neither
+their rights nor their description can be changed from a cell any more than from
+the screen.
 
 Why a row was refused is written in the reader's language, like the headings above it
 and the values in it. The reasons are a fixed set, so each one travels as a code with

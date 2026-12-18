@@ -9,163 +9,130 @@ import (
 	"time"
 
 	"github.com/chromedp/chromedp"
-	"github.com/dennis-dko/qubitdesk/test/harness"
 )
 
-// The navigation has its own line, centred, and nothing lies on top of anything.
+// The bar is one line where it fits and two where it does not, and nothing on
+// it lies on top of anything else.
 //
-// Three things that only a browser can answer, and the first preview of this
-// layout got two of them wrong: the points overlapped the account beside them,
-// and a wrapped row read as centred when it was a block growing from the left.
-func TestTheNavigationSitsCentredOnItsOwnLine(t *testing.T) {
+// One line, as the design the maintainer chose on 2026-11-27 has it: the title
+// at the left, the places to go beside it and the account at the right. Where
+// the places to go do not fit there - an administrator's, on a laptop - they
+// take a line of their own, centred under a centred title, which is what the
+// bar always did. fitTheBar decides by measuring, so this asks the browser
+// rather than a width.
+func TestTheBarIsOneLineWhereItFitsAndTwoWhereItDoesNot(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
+	p.createAccount(t, "both@example.com", "a-long-enough-password", "admin")
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signIn("both@example.com", "a-long-enough-password")
+	p.waitGone("#login-screen")
+	p.settleWelcome()
 
 	type box struct {
 		Left   float64 `json:"left"`
 		Right  float64 `json:"right"`
 		Top    float64 `json:"top"`
 		Bottom float64 `json:"bottom"`
-		Width  float64 `json:"width"`
 	}
 
-	read := func() struct {
-		Bar  box     `json:"bar"`
-		Tabs box     `json:"tabs"`
-		Row  box     `json:"row"`
-		Gap  float64 `json:"gap"`
-		Rows int     `json:"rows"`
-	} {
-		var out struct {
-			Bar  box     `json:"bar"`
-			Tabs box     `json:"tabs"`
-			Row  box     `json:"row"`
-			Gap  float64 `json:"gap"`
-			Rows int     `json:"rows"`
-		}
+	var bar struct {
+		Bar      box    `json:"bar"`
+		Title    box    `json:"title"`
+		Tabs     box    `json:"tabs"`
+		Who      box    `json:"who"`
+		Rows     int    `json:"rows"`
+		Overlaps string `json:"overlaps"`
+	}
 
-		p.evalJSON(`JSON.stringify((() => {
+	read := func(where string) {
+		t.Helper()
+
+		p.awaitJSON(`(async () => {
+			// Laid out again once the window has its new width.
+			await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
 			const rect = (selector) => {
 				const r = document.querySelector(selector).getBoundingClientRect();
 
-				return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width };
+				return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
 			};
 
-			const bar = rect('.topbar');
-			const row = rect('.topbar-row');
-			const tabs = rect('#tabs');
+			const parts = [...document.querySelectorAll('.topbar-row > *')]
+				.filter((part) => !part.hidden && part.getBoundingClientRect().width > 0)
+				.map((part) => ({ name: part.id || part.className || part.tagName, box: part.getBoundingClientRect() }));
+			const clashes = [];
 
-			// How many lines the points are spread over, from their own tops.
-			const tops = new Set([...document.querySelectorAll('#tabs .tab')]
-				.filter((tab) => !tab.hidden)
-				.map((tab) => Math.round(tab.getBoundingClientRect().top)));
+			for (let i = 0; i < parts.length; i++) {
+				for (let j = i + 1; j < parts.length; j++) {
+					const a = parts[i].box;
+					const b = parts[j].box;
 
-			return { bar, row, tabs, gap: tabs.top - row.bottom, rows: tops.size };
-		})())`, &out)
-
-		return out
-	}
-
-	// Wide enough for the whole row, which is where "centred" has to be exact.
-	p.run("a wide window", chromedp.EmulateViewport(1600, 900))
-
-	wide := read()
-
-	if wide.Rows != 1 {
-		t.Errorf("the points are spread over %d lines at 1600px", wide.Rows)
-	}
-
-	// Centred on the bar, not between neighbours: there are none on this line.
-	barMiddle := wide.Bar.Left + wide.Bar.Width/2
-	tabsMiddle := wide.Tabs.Left + wide.Tabs.Width/2
-
-	if math.Abs(barMiddle-tabsMiddle) > 2 {
-		t.Errorf("the points are centred at %.0f and the bar at %.0f", tabsMiddle, barMiddle)
-	}
-
-	// What this application is called sits in the middle, over the navigation: one
-	// vertical line down the bar rather than two things anchored to corners. The
-	// logo has the left end, and an installation with none leaves that column
-	// empty, which takes no room at all.
-	var title struct {
-		Centre float64 `json:"centre"`
-	}
-
-	p.evalJSON(`JSON.stringify((() => {
-		const box = document.querySelector('#app-title').getBoundingClientRect();
-
-		return { centre: box.left + box.width / 2 };
-	})())`, &title)
-
-	if math.Abs(title.Centre-barMiddle) > 2 {
-		t.Errorf("the name is centred at %.0f and the bar at %.0f",
-			title.Centre, barMiddle)
-	}
-
-	// Its own line: below everything on the row above rather than beside it. This
-	// is what the overlap in the first preview looked like from here.
-	if wide.Tabs.Top < wide.Row.Bottom {
-		t.Errorf("the points start at %.0f, above where the row above ends (%.0f)",
-			wide.Tabs.Top, wide.Row.Bottom)
-	}
-
-	// The line of space that was asked for.
-	if wide.Gap < 28 || wide.Gap > 36 {
-		t.Errorf("the space between the two rows is %.0fpx, want about 32", wide.Gap)
-	}
-
-	// A long name on the right cannot pull the points off centre, which is the
-	// reason this layout was chosen over centring between the neighbours.
-	p.run("a very long name", chromedp.Evaluate(`
-		(() => {
-			document.querySelector('#who').textContent =
-				'Maximiliane Freifrau von und zu Beispielhausen · Benutzer & Administrator';
-
-			return 1;
-		})()`, nil))
-
-	stretched := read()
-	stretchedMiddle := stretched.Tabs.Left + stretched.Tabs.Width/2
-
-	if math.Abs(stretchedMiddle-(stretched.Bar.Left+stretched.Bar.Width/2)) > 2 {
-		t.Errorf("a long name moved the points to %.0f", stretchedMiddle)
-	}
-
-	// And narrow, where the points are not on this line at all: they fold away
-	// behind one control, which TestTheNavigationFoldsAwayOnASmallScreen is about.
-	// What is left to check here is the row they used to share.
-	p.run("a telephone", chromedp.EmulateViewport(390, 760))
-
-	// Nothing on the narrow screen lies on top of anything else.
-	var overlaps string
-
-	p.evalJSON(`JSON.stringify((() => {
-		const parts = [...document.querySelectorAll('.topbar-row > *')]
-			.filter((part) => !part.hidden)
-			.map((part) => ({ name: part.id || part.tagName, box: part.getBoundingClientRect() }));
-
-		const clashes = [];
-
-		for (let i = 0; i < parts.length; i++) {
-			for (let j = i + 1; j < parts.length; j++) {
-				const a = parts[i].box;
-				const b = parts[j].box;
-
-				const over = a.left < b.right - 1 && b.left < a.right - 1
-					&& a.top < b.bottom - 1 && b.top < a.bottom - 1;
-
-				if (over) clashes.push(parts[i].name + '/' + parts[j].name);
+					if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) {
+						clashes.push(parts[i].name + '/' + parts[j].name);
+					}
+				}
 			}
+
+			return {
+				bar: rect('.topbar'),
+				title: rect('#app-title'),
+				tabs: rect('#tabs'),
+				who: rect('#who'),
+				rows: new Set([...document.querySelectorAll('#tabs .tab')].filter((tab) => !tab.hidden)
+					.map((tab) => Math.round(tab.getBoundingClientRect().top))).size,
+				overlaps: clashes.join(', '),
+			};
+		})()`, &bar)
+
+		if bar.Overlaps != "" {
+			t.Errorf("%s: these lie on top of each other on the bar: %s", where, bar.Overlaps)
 		}
-
-		return clashes.join(', ');
-	})())`, &overlaps)
-
-	if overlaps != "" {
-		t.Errorf("these lie on top of each other in the header: %s", overlaps)
 	}
+
+	middle := func(b box) float64 { return (b.Left + b.Right) / 2 }
+	height := func(b box) float64 { return (b.Top + b.Bottom) / 2 }
+
+	// Wide: one line, the places to go between the title and the account.
+	p.run("a wide window", chromedp.EmulateViewport(1600, 900))
+	read("1600px")
+
+	if bar.Rows != 1 {
+		t.Errorf("1600px: the places to go are spread over %d lines", bar.Rows)
+	}
+
+	if bar.Tabs.Left < bar.Title.Right || bar.Tabs.Right > bar.Who.Left {
+		t.Errorf("1600px: the places to go run from %.0f to %.0f, want them between the title (ending %.0f) and the account (starting %.0f)",
+			bar.Tabs.Left, bar.Tabs.Right, bar.Title.Right, bar.Who.Left)
+	}
+
+	if math.Abs(height(bar.Tabs)-height(bar.Title)) > 4 || math.Abs(height(bar.Who)-height(bar.Title)) > 4 {
+		t.Errorf("1600px: the title, the places to go and the account stand at %.0f, %.0f and %.0f, want one line",
+			height(bar.Title), height(bar.Tabs), height(bar.Who))
+	}
+
+	// A laptop: an administrator's places beside the title and the account do not
+	// fit, so they take a line of their own, centred, under a title in the middle.
+	p.run("a laptop", chromedp.EmulateViewport(1000, 800))
+	read("1000px")
+
+	if bar.Tabs.Top < bar.Title.Bottom {
+		t.Errorf("1000px: the places to go start at %.0f, beside the title rather than under it (ending %.0f)",
+			bar.Tabs.Top, bar.Title.Bottom)
+	}
+
+	barMiddle := middle(bar.Bar)
+
+	if math.Abs(middle(bar.Tabs)-barMiddle) > 2 || math.Abs(middle(bar.Title)-barMiddle) > 2 {
+		t.Errorf("1000px: the places to go are centred at %.0f and the title at %.0f, and the bar at %.0f",
+			middle(bar.Tabs), middle(bar.Title), barMiddle)
+	}
+
+	// A telephone, where the places to go are in the drawer: only the row is left.
+	p.run("a telephone", chromedp.EmulateViewport(390, 760))
+	read("390px")
 }
 
 // Nothing on any screen is wider than the screen.
@@ -254,7 +221,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		t.Error("a wide screen offers a way to open a navigation that is already open")
 	}
 
-	if !p.visible(`.tab[data-view="settings"]`) {
+	if !p.visible(`.tab[data-view="users"]`) {
 		t.Error("the points are not on screen at 1440px")
 	}
 
@@ -265,7 +232,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		t.Fatal("a telephone has no way to reach the navigation")
 	}
 
-	if p.visible(`.tab[data-view="settings"]`) {
+	if p.visible(`.tab[data-view="users"]`) {
 		t.Error("the points are still on screen on a telephone, where they do not fit")
 	}
 
@@ -279,8 +246,11 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		Overrun bool   `json:"overrun"`
 	}
 
+	// Shown rather than not hidden: a place the dock holds is left out of More by
+	// the stylesheet, and the administrator's dock holds three, which stood at
+	// the top of the window as one line of three.
 	p.evalJSON(`JSON.stringify((() => {
-		const tabs = [...document.querySelectorAll('#tabs .tab')].filter((t) => !t.hidden);
+		const tabs = [...document.querySelectorAll('#tabs .tab')].filter((t) => t.checkVisibility());
 		const tops = new Set(tabs.map((t) => Math.round(t.getBoundingClientRect().top)));
 		const doc = document.documentElement;
 
@@ -292,9 +262,10 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		};
 	})())`, &shown)
 
-	// However many this account may see - an administrator has four, an agent
-	// fewer. The claim is about how they are laid out, not how many there are.
-	if shown.Count < 3 {
+	// However many this account may see - My account and Settings went behind
+	// the round mark, and an agent has fewer places than an administrator. The
+	// claim is about how they are laid out, not how many there are.
+	if shown.Count < 2 {
 		t.Fatalf("the menu holds %d points", shown.Count)
 	}
 
@@ -314,7 +285,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 
 	// And it closes on the three things that mean "done": choosing a point,
 	// Escape, and a press elsewhere.
-	p.run("choose one", p.click(`.tab[data-view="settings"]`))
+	p.run("choose one", p.openFromTheAccount("settings"))
 
 	if p.attr("#nav-toggle", "aria-expanded") != "false" {
 		t.Error("choosing a point left the menu open over the screen it opened")
@@ -367,6 +338,15 @@ func TestEveryControlIsBigEnoughToPressOnAPhone(t *testing.T) {
 				view, small)
 		}
 	}
+
+	// And the account's controls, at the foot of More's sheet on a telephone,
+	// where the account's round stands in More's place.
+	p.run("open the sheet with the account", chromedp.Evaluate(`showNavigationMenu(true)`, nil))
+	p.waitShown("#logout")
+
+	if small := p.tooSmallToPress(); len(small) > 0 {
+		t.Errorf("with the account's controls in More's sheet these are too small to press with a thumb: %v", small)
+	}
 }
 
 // showANotice puts a fresh notice on the screen, so that its cross is among what
@@ -406,13 +386,20 @@ func (p *page) tooSmallToPress() []string {
 			.map((el) => (['checkbox', 'radio', 'file'].includes(el.type)
 				? (el.closest('label, td, th') ?? el)
 				: el))
-			.filter((el) => {
+			.map((el) => {
+				// What a finger can reach: the box, or the room drawn round it by
+				// nothing - a fold's line gets its 44 pixels that way, so they take
+				// no space from what stands around it.
 				const box = el.getBoundingClientRect();
+				const drawn = getComputedStyle(el, '::after');
+				const reach = drawn.content !== 'none' && drawn.position === 'absolute'
+					? Math.max(box.height, parseFloat(drawn.height) || 0)
+					: box.height;
 
-				return box.height > 0 && box.height < 44;
+				return { el, height: box.height, reach };
 			})
-			.map((el) => (el.id || el.className || el.tagName) + ':' +
-				Math.round(el.getBoundingClientRect().height))
+			.filter(({ height, reach }) => height > 0 && reach < 44)
+			.map(({ el, reach }) => (el.id || el.className || el.tagName) + ':' + Math.round(reach))
 			.filter((v, i, a) => a.indexOf(v) === i)
 			.slice(0, 8);
 	})()`, &small)
@@ -494,49 +481,35 @@ func TestTheSignInScreenIsUsableOnAShortWindow(t *testing.T) {
 // Switching tabs has to switch what is on screen. A tab that highlights but
 // changes nothing is a broken application with a healthy API.
 //
-// The built-in administrator's own tabs, the four this interface has. Deliberately
-// still the plain sign-in rather than readyWorker - what this checks is
-// that clicking a tab shows its panel, and it should stay the cheapest case in the
-// suite rather than growing a password change and a second account.
+// Four of the built-in administrator's places, two on the bar and two behind
+// the round mark. readyAdmin rather than the plain sign-in since 2026-12-07: on
+// the documented password every place but My account is held back until it is
+// replaced, so these tabs are not there before. Still not readyWorker - what
+// this checks is that clicking a tab shows its panel, and a second account
+// would only make it dearer.
 func TestTabsSwitchTheVisiblePanel(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 
-	p.signIn(harness.AdminEmail, harness.AdminPassword)
-	p.waitGone("#login-screen")
-
-	// Out of the way: it is an overlay, so nothing behind it can be clicked.
-	p.settleWizard()
-
-	// And so is the walk through, which was the actual fault here.
-	//
-	// It opens by itself on a first sign-in - startTour runs whenever the account
-	// has not seen it, and a fresh installation's built-in administrator has not.
-	// Its bubble is a modal, so the tab clicks below landed on it instead, and no
-	// amount of waiting afterwards helps: the click never reached the tab.
-	//
-	// Intermittent because it is a race rather than a rule. The tour opens after
-	// the /me it waits on, so whether it is up when the first tab is clicked
-	// depends on which arrives first - which is why this failed on two unrelated
-	// pull requests and passed on the two beside them.
-	p.settleWelcome()
-
-	// And the load has to be finished, not merely far enough along to have drawn
-	// the tabs. Signing in ends by choosing which screen to open on and putting
-	// the reader back where a reload took them from - both of which switch the
-	// view. A tab clicked before that lands, and is then switched away from, and
-	// the wait below spends forty-five seconds on a panel that was up for a
-	// moment. It reported the click as never having worked.
+	// Which also puts away the wizard and the walk through, overlays a tab click
+	// lands on instead, and waits for the load to finish: signing in ends by
+	// switching the view, and a tab clicked before that is switched away from.
+	p.readyAdmin()
 	p.settled()
 
-	for _, view := range []struct{ tab, panel string }{
-		{`.tab[data-view="roles"]`, "#view-roles"},
-		{`.tab[data-view="admin"]`, "#view-admin"},
-		{`.tab[data-view="settings"]`, "#view-settings"},
-		{`.tab[data-view="users"]`, "#view-users"},
+	// Settings and My account behind the account's round mark, the other two on
+	// the bar.
+	for _, view := range []struct {
+		panel string
+		reach chromedp.Action
+	}{
+		{"#view-roles", chromedp.Click(`.tab[data-view="roles"]`, chromedp.ByQuery)},
+		{"#view-admin", p.openFromTheAccount("admin")},
+		{"#view-settings", p.openFromTheAccount("settings")},
+		{"#view-users", chromedp.Click(`.tab[data-view="users"]`, chromedp.ByQuery)},
 	} {
-		p.run("switch to "+view.panel, chromedp.Click(view.tab, chromedp.ByQuery))
+		p.run("switch to "+view.panel, view.reach)
 
 		// Waited for rather than slept through. This is a click and a class
 		// change, so it is usually up within a frame - but "usually" is what a
@@ -560,7 +533,7 @@ func TestOnAShortWindowTheBarScrollsAwayWithThePage(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("open a long screen", p.click(`.tab[data-view="settings"]`),
+	p.run("open a long screen", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID))
 
@@ -595,5 +568,31 @@ func TestOnAShortWindowTheBarScrollsAwayWithThePage(t *testing.T) {
 		}
 
 		p.run("back to the top", chromedp.Evaluate(`window.scrollTo(0, 0)`, nil))
+	}
+}
+
+// A tap on a telephone leaves no box behind. A browser on a touch screen tints
+// what was tapped with a box of its own, blue in the Android app, over controls
+// that already answer a press themselves. Asked for by the maintainer on
+// 2026-11-27.
+func TestATapLeavesNoBoxBehind(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+	p.run("a telephone", chromedp.EmulateViewport(390, 844))
+
+	var tints map[string]string
+
+	p.evalJSON(`JSON.stringify(Object.fromEntries(['#nav-toggle', '#app-title', '.tab', '#logout', 'main'].map((selector) => {
+		const el = document.querySelector(selector);
+
+		return [selector, el ? getComputedStyle(el).webkitTapHighlightColor : 'missing'];
+	})))`, &tints)
+
+	for selector, tint := range tints {
+		if tint != "rgba(0, 0, 0, 0)" {
+			t.Errorf("a tap on %s is marked with %s", selector, tint)
+		}
 	}
 }

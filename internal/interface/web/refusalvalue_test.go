@@ -190,7 +190,12 @@ func notFoundEntities(t *testing.T) []string {
 	}
 
 	seen := map[string]bool{}
-	call := regexp.MustCompile(`apperror\.NotFound\("([a-z]+)"`)
+
+	// A store answers a missing row through problemReading, which names the kind
+	// to apperror.NotFound for it. Read only the direct calls, this was blind to
+	// a kind no other code names - the picture, the first such - and called its
+	// translation unused.
+	call := regexp.MustCompile(`(?:apperror\.NotFound\(|problemReading\([a-zA-Z]+, )"([a-z]+)"`)
 
 	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {

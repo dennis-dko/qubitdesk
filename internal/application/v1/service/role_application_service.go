@@ -4,7 +4,9 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
@@ -15,7 +17,7 @@ type RoleService interface {
 	ListRoles(ctx context.Context) ([]*model.Role, error)
 	GetRole(ctx context.Context, id uint) (*model.Role, error)
 	CreateRole(ctx context.Context, name, description string, permissions []string) (*model.Role, error)
-	UpdateRole(ctx context.Context, id uint, name, description *string, permissions []string) (*model.Role, error)
+	UpdateRole(ctx context.Context, id uint, name, description *string, permissions []string, version string) (*model.Role, error)
 	DeleteRole(ctx context.Context, id uint) error
 }
 
@@ -25,6 +27,11 @@ type RoleService interface {
 type RoleApplicationService struct {
 	roles    repository.RoleRepository
 	contacts repository.ContactRepository
+
+	// edits lets one change of a role through at a time, from the role as it
+	// stands to the write, so two changes sent with the same version cannot both
+	// pass the check before either has written.
+	edits sync.Mutex
 }
 
 // NewRoleApplicationService works on the roles, and asks the contacts how many
@@ -78,18 +85,26 @@ func (s *RoleApplicationService) UpdateRole(
 	id uint,
 	name, description *string,
 	permissions []string,
+	version string,
 ) (*model.Role, error) {
 	if id == 0 {
 		return nil, apperror.InvalidFields("id")
 	}
+
+	s.edits.Lock()
+	defer s.edits.Unlock()
 
 	role, err := s.roles.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
-	// A system role may be described differently, and nothing else: not renamed, and
-	// not given or taken a single permission.
+	if err := common.RequireUnchanged(version, common.RoleVersion(role)); err != nil {
+		return nil, err
+	}
+
+	// A shipped role is not changed in any part: not renamed, not given or taken a
+	// single permission, and not described differently.
 	//
 	// Narrowing was always refused - the application looks the role up by name, and
 	// stripping it would leave the installation unadministrable. Widening was allowed
@@ -201,23 +216,17 @@ func (s *RoleApplicationService) DeleteRole(ctx context.Context, id uint) error 
 	}
 
 	// The other shipped roles go the same way, and for a plainer reason than the
-	// admin role's.
-	//
-	// They are ordinary roles - what they grant is this installation's business
-	// and can be edited - but they are also the furniture: the role every account
-	// is given on arrival, and the one the directory synchronisation assigns by
-	// default. Deleting one leaves those without an answer, and putting it back by
-	// hand means reproducing a list of permissions exactly from memory.
-	//
-	// Undeletable rather than untouchable, which is the difference from IsSystem:
-	// an installation may still decide what its own users may do.
+	// admin role's: they are the answers to questions asked elsewhere - the role
+	// an account is given when nobody says otherwise, the one the directory
+	// synchronisation assigns by default, the one the portal hands a contact - and
+	// deleting one leaves those without an answer. See IsDefault.
 	if role.IsDefault() {
 		return apperror.Conflictf("%q is one of the roles this application ships "+
 			"with and cannot be deleted", role.Name).
 			WithCode("defaultRoleUndeletable", role.Name)
 	}
 
-	inUse, err := s.roles.CountUsers(ctx, id)
+	inUse, err := s.roles.DeleteUnassigned(ctx, id)
 	if err != nil {
 		return err
 	}
@@ -227,7 +236,7 @@ func (s *RoleApplicationService) DeleteRole(ctx context.Context, id uint) error 
 			WithCode("roleStillAssigned", role.Name, inUse)
 	}
 
-	return s.roles.Delete(ctx, id)
+	return nil
 }
 
 // validateRole checks the name and rejects permissions the application does

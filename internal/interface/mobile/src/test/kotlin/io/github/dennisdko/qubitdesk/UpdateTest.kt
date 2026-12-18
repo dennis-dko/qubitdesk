@@ -1,10 +1,12 @@
 package io.github.dennisdko.qubitdesk
 
+import android.content.pm.PackageInstaller
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -55,6 +57,74 @@ class UpdateTest {
         assertNull(offerFor("v0.4.20", answer("v0.4.24", null)))
         assertNull(offerFor("v0.4.20", answer("v0.4.24", " ")))
         assertNull(offerFor("v0.4.20", null))
+    }
+
+    // From the press until Android has had its last word, the offer is under way
+    // and cannot be pressed again: below Android 12 a few seconds pass between the
+    // end of the download and Android's question, and the question takes a moment
+    // to cover the screen. A press in either would download the app a second
+    // time. The question keeps the offer waiting, a no and the installation going
+    // ahead let it go, and a refusal says why.
+    @Test
+    fun theOfferWaitsForAndroidsLastWord() {
+        val offered = Update(Offer("v0.4.24", apk), said = "It could not be downloaded: timeout")
+        val downloading = offered.copy(loading = 0.5f, said = null)
+        val handedOver = downloading.handingOver()
+
+        assertFalse(offered.busy)
+        assertTrue(downloading.busy)
+        assertTrue("the offer handed to Android could be pressed again", handedOver.busy)
+        assertNull(handedOver.loading)
+        assertNull(handedOver.said)
+
+        val asked = handedOver.answered(Outcome(PackageInstaller.STATUS_PENDING_USER_ACTION, null), english)
+
+        assertTrue("the offer was let go when Android asked", asked.busy)
+        assertTrue(asked.asked)
+        assertNull(asked.said)
+
+        for (status in listOf(PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED)) {
+            val answered = asked.answered(Outcome(status, null), english)
+
+            assertFalse("the offer stayed under way after status $status", answered.busy)
+            assertFalse(answered.asked)
+            assertNull("the offer said \"${answered.said}\" after status $status", answered.said)
+        }
+
+        val refused = asked.answered(Outcome(PackageInstaller.STATUS_FAILURE_CONFLICT, "signatures differ"), english)
+
+        assertFalse(refused.busy)
+        assertEquals("Android did not install it: signatures differ", refused.said)
+
+        val givenUp = asked.givenUp()
+
+        assertFalse(givenUp.busy)
+        assertFalse(givenUp.asked)
+    }
+
+    // Android's question and the app's own step from the download to Android
+    // arrive on one thread in no fixed order, and a question that comes first is
+    // not forgotten by the step after it.
+    @Test
+    fun aQuestionThatOvertakesTheHandingOverIsKept() {
+        val downloading = Update(Offer("v0.4.24", apk), loading = 1f)
+        val overtaken = downloading.answered(Outcome(PackageInstaller.STATUS_PENDING_USER_ACTION, null), english).handingOver()
+
+        assertTrue("the offer was let go when Android's question came first", overtaken.busy)
+        assertTrue("handing over forgot that Android had asked", overtaken.asked)
+        assertNull(overtaken.loading)
+    }
+
+    // The app that replaced this one says so only where it is the app an update
+    // this one started was to install. An update that never arrived and an app
+    // installed by hand since are not announced, nor is an app nobody updated.
+    @Test
+    fun onlyTheAppAnUpdateWasStartedForSaysItArrived() {
+        assertTrue(announces("v0.4.34", "v0.4.34"))
+
+        assertFalse(announces(null, "v0.4.34"))
+        assertFalse(announces("v0.4.34", "v0.4.35"))
+        assertFalse(announces("v0.4.34", "v0.4.33"))
     }
 
     // The installation is asked with the app's own token, and its answer is read

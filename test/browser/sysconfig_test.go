@@ -30,7 +30,7 @@ func TestTheSystemConfigurationNamesTheTickets(t *testing.T) {
 		return true;
 	})()`, &made)
 
-	p.run("open the settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open the settings", p.openFromTheAccount("admin"),
 		chromedp.WaitVisible("#table-sysconfig", chromedp.ByID))
 	p.waitForText("#table-sysconfig tbody", "Ticket::Hook")
 
@@ -57,14 +57,23 @@ func TestTheSystemConfigurationNamesTheTickets(t *testing.T) {
 			chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
 		p.waitForText("#ticket-heading", "Printer")
 
-		return p.text("#ticket-heading")
+		got := p.text("#ticket-heading")
+
+		// Back to the list, which empties the heading: a ticket left open stays
+		// open on its screen under the name it was drawn with, so the next press
+		// would find that name standing until the ticket came back from the
+		// server, and the read raced the redraw.
+		p.run("back to the list", p.click("#ticket-close"))
+		p.waitGone("#ticket-detail")
+
+		return got
 	}
 
 	if got := heading(); !strings.HasPrefix(got, "Call#: 2026") {
 		t.Errorf("the ticket is headed %q; want it named Call#: and its number", got)
 	}
 
-	p.run("back to the settings", p.click(`.tab[data-view="admin"]`),
+	p.run("back to the settings", p.openFromTheAccount("admin"),
 		chromedp.WaitVisible("#table-sysconfig", chromedp.ByID))
 
 	for _, name := range []string{"Ticket::Hook", "Ticket::HookDivider"} {
@@ -104,7 +113,7 @@ func TestTheInstallationsCalendarIsChosenOnTheCard(t *testing.T) {
 		return made.id;
 	})()`, &office)
 
-	p.run("open the settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open the settings", p.openFromTheAccount("admin"),
 		chromedp.WaitVisible("#table-sysconfig", chromedp.ByID))
 	p.waitForText("#table-sysconfig tbody", "TimeWorkingHours")
 

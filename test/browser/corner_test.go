@@ -91,13 +91,19 @@ func TestTheRestartCardIsOnlyThereWhenSomethingNeedsIt(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#form-telemetry", chromedp.ByID))
 
 	p.waitForFilled("#tel-tracing-hint")
 
-	if p.visible("#restart-card") {
+	// Asked of the card itself, which stands on the Operation tab while the
+	// setting it waits for is on Logs: from here it is out of sight either way.
+	var offered bool
+
+	p.evalJSON(`JSON.stringify(!document.querySelector('#restart-card').hidden)`, &offered)
+
+	if offered {
 		t.Error("the restart card is offered on an installation with nothing " +
 			"waiting for one, beside the version card that restarts by itself")
 	}
@@ -105,12 +111,10 @@ func TestTheRestartCardIsOnlyThereWhenSomethingNeedsIt(t *testing.T) {
 	// Something only the next start reads.
 	p.run("ask for tracing",
 		chromedp.SetValue(`#form-telemetry [name="traceExporter"]`, "otlp", chromedp.ByQuery),
-		chromedp.Evaluate(
-			`document.querySelector('#form-telemetry [name="traceExporter"]')
-				.dispatchEvent(new Event('change', { bubbles: true }))`, nil),
 		chromedp.SetValue(`#form-telemetry [name="tracerUrl"]`, "jaeger:4317", chromedp.ByQuery),
 		p.click(`#form-telemetry button[type="submit"]`))
 
+	p.run("open Operation", p.click(`#admin-tabs [data-card-tab="operation"]`))
 	p.waitShown("#restart-card")
 
 	if !p.visible("#restart-card") {
@@ -129,17 +133,14 @@ func TestTheRestartNoticeCarriesItsLinkInsideTheSentence(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#form-telemetry", chromedp.ByID))
 
 	p.waitForFilled("#tel-tracing-hint")
 
 	p.run("ask for tracing",
 		chromedp.SetValue(`#form-telemetry [name="traceExporter"]`, "otlp", chromedp.ByQuery),
-		chromedp.Evaluate(
-			`document.querySelector('#form-telemetry [name="traceExporter"]')
-				.dispatchEvent(new Event('change', { bubbles: true }))`, nil),
 		chromedp.SetValue(`#form-telemetry [name="tracerUrl"]`, "jaeger:4317", chromedp.ByQuery),
 		p.click(`#form-telemetry button[type="submit"]`))
 
@@ -180,25 +181,21 @@ func TestTheRestartNoticeCarriesItsLinkInsideTheSentence(t *testing.T) {
 		t.Error("the sentence is nothing but the link")
 	}
 
-	// Left-aligned text in a column that sits in the middle of the bar.
+	// Left-aligned text from the notice's own left edge, as every card's: since
+	// 2026-12-01 a notice is a card of glass under the bar, where it was a strip
+	// across the whole window with its column in the middle.
 	var laidOut struct {
-		Align   string  `json:"align"`
-		Left    float64 `json:"left"`
-		Right   float64 `json:"right"`
-		BarWide float64 `json:"barWide"`
+		Align string  `json:"align"`
+		Left  float64 `json:"left"`
 	}
 
 	p.evalJSON(`(() => {
 		const banner = document.querySelector('#restart-banner');
 		const text = document.querySelector('#restart-summary');
-		const bar = banner.getBoundingClientRect();
-		const box = text.getBoundingClientRect();
 
 		return JSON.stringify({
 			align: window.getComputedStyle(banner).textAlign,
-			left: box.left - bar.left,
-			right: bar.right - box.right,
-			barWide: bar.width,
+			left: text.getBoundingClientRect().left - banner.getBoundingClientRect().left,
 		});
 	})()`, &laidOut)
 
@@ -206,16 +203,8 @@ func TestTheRestartNoticeCarriesItsLinkInsideTheSentence(t *testing.T) {
 		t.Errorf("the notice is set %q rather than flush left", laidOut.Align)
 	}
 
-	// The column is centred: the space on each side of it is about equal. Only
-	// asked where the bar is wider than the column, which is the case the
-	// centring exists for.
-	if laidOut.BarWide > 900 {
-		gap := laidOut.Left - laidOut.Right
-
-		if gap < -40 || gap > 40 {
-			t.Errorf("the column is not centred in the bar: %.0f on the left, "+
-				"%.0f on the right", laidOut.Left, laidOut.Right)
-		}
+	if laidOut.Left > 40 {
+		t.Errorf("the sentence starts %.0fpx into the notice, want it at the notice's own left edge", laidOut.Left)
 	}
 }
 
@@ -236,8 +225,8 @@ func TestTheConnectionTypeFollowsWhatIsRunningUntilSomebodyPicks(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 
 	p.waitForFilled("#datasource-active")
@@ -320,8 +309,8 @@ func TestADraftBelongsToTheAccountThatWroteIt(t *testing.T) {
 
 	p.createOrdinaryAccount(t, workerEmail, workerPassword)
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 
 	p.waitForFilled("#datasource-active")
@@ -338,8 +327,8 @@ func TestADraftBelongsToTheAccountThatWroteIt(t *testing.T) {
 	p.settled()
 	p.settleWelcome()
 
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 
 	if got := p.value(`#form-datasource [name="name"]`); !strings.Contains(got, halfWritten) {
@@ -348,7 +337,7 @@ func TestADraftBelongsToTheAccountThatWroteIt(t *testing.T) {
 	}
 
 	// And somebody else finds their own screen.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(workerEmail, workerPassword)

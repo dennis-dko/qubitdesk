@@ -86,7 +86,7 @@ func TestAContainerWithoutTheUpdaterIsToldHowToUpdateByHand(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the settings", p.click(`.tab[data-view="admin"]`))
+	p.run("open the settings", p.openFromTheAccount("admin"))
 	p.showTabOf("#update-card")
 
 	const command = "docker compose pull && docker compose up -d"

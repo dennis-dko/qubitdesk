@@ -86,7 +86,7 @@ func TestStartupRepairsASystemUserMarkedExternal(t *testing.T) {
 	user.IsExternal = true
 	user.ExternalID = "uuid-hijack"
 
-	if _, err := f.userRepo.Update(context.Background(), user); err != nil {
+	if err := f.userRepo.SetDirectoryEntry(context.Background(), user); err != nil {
 		t.Fatalf("simulate tampering: %v", err)
 	}
 

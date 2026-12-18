@@ -84,6 +84,10 @@ screen to say the others were there — and because the bar was as wide as the
 row, the *window* scrolled in its place, so the page could be dragged sideways.
 Behind the burger they are a list, one per line, which says how many there are.
 It closes on choosing a point, on Escape, and on a press anywhere else.
+The appearance, the language and the way out are not in it: they open from the
+account's name, on a telephone as on a wide screen - in one drawer with ten
+places to go they broke into a second column past its edge, where they were
+cut off.
 
 **Appearance belongs to the person, not to the machine.** Light or dark is
 stored on the account, like the language, and applied when that account signs
@@ -100,7 +104,11 @@ own name and mark, and the appearance last applied, cached so the first paint is
 not generic.
 
 **The release feed is asked at most four times a day**, however many
-administrators are looking at the screen. It used to be asked once a minute at
+administrators are looking at the screen - and once more at each
+administrator's sign-in, so that somebody arriving to run the installation
+sees what is out now rather than what was out up to six hours ago. A second
+look in the same session, or a reload, is answered from what that sign-in was
+told; a personal token never asks. It used to be asked once a minute at
 most, which sounds careful and is not: GitHub allows an unauthenticated caller
 sixty requests an hour *per address*, every administrator's sign-in starts a
 check, and every open tab repeats it hourly — so an installation with a few
@@ -109,6 +117,44 @@ problem with somebody else's service. A failed lookup no longer erases the last
 good answer either: the card shows the version it knows, with the trouble noted
 beside it. An installation that sets `UPDATE_TOKEN` gets five thousand an hour
 and never comes near either number.
+
+### Taking an account out of use
+
+Deleting an account erases it: the tickets it owned or was responsible for lose
+it, and what it wrote is named by a number alone. To keep somebody out and their
+account in, **access** in the menu of the account's row under **Users** takes
+the account out of use instead:
+
+- **Active** — the account works as usual.
+- **Deactivated** — until somebody makes it active again.
+- **Locked until** a day — to the end of that day where the account keeps its
+  days, and active again from the next one without anybody lifting it.
+
+An account out of use keeps its tickets, and its name stays on what it wrote.
+Nothing of it opens anything: it cannot sign in, and its open sessions and its
+personal tokens — the Android app's included — stop working at once. Its password is
+told how the account stands — *deactivated*, or *locked until* the day — once it
+has matched; a wrong password learns what every wrong password learns. A
+directory synchronisation never deletes an account an administrator took out of
+use, so deactivating somebody who leaves keeps their name on what they wrote
+even after their entry is gone.
+
+An account Active Directory switches off — its *disabled* flag set, or its
+`accountExpires` passed — is taken out of use by the next
+[synchronisation](#synchronisation), and its row says *switched off in the
+directory*. The directory undoes that by itself: switched on there again, the
+account is active again at the next run, or as soon as its owner signs in
+through the directory. An account an administrator deactivated stays deactivated
+whatever the directory says, and one the directory switched off becomes the
+administrator's the moment they change its access — though set active while the
+directory still has it switched off, the next run takes it out of use again. A
+directory without those two attributes, OpenLDAP for one, switches nobody off.
+
+Neither the built-in administrator nor your own account can be taken out of use:
+the one is the way back into the installation, and the other would lock you out.
+Every change an administrator makes is recorded in the administration log. What
+the directory changes is not, since nobody made it: the log of the process names
+each account a synchronisation took out of use or put back, whoever started it.
 
 ## API access with personal tokens
 
@@ -154,8 +200,11 @@ An account created here under the same address — by an administrator, or by an
 import — is taken over the first time its owner signs in through the directory,
 with everything it already had. From then on it is a directory account: it keeps no local
 password, so it is no longer asked for a new one and the initial password no
-longer opens it, and a synchronisation treats it like any other. An account that
-administers this installation is never taken over.
+longer opens it, and a synchronisation treats it like any other. An account
+holding a right beyond an agent's own work is never taken over: a right of the
+administration — over the accounts, the roles or the installation — or one that
+sets up how every ticket is sorted, worked on or acted on, such as the queues,
+the automation, the notifications and the catalog.
 
 Nor is one that already belongs to another directory entry. A directory account
 remembers its entry by the identifier the card names — `entryUUID`, or
@@ -184,10 +233,16 @@ what the browsers need.
 Under **Settings → Directory synchronisation** the whole directory is
 reconciled with the local accounts:
 
-- Accounts the directory has and this installation does not are **created**.
+- Accounts the directory has and this installation does not are **created** —
+  unless Active Directory has them switched off.
 - Accounts the directory no longer holds are **deleted**, together with their
-  API tokens, passkeys and sessions. The tickets they owned or were responsible
+  API tokens, passkeys and sessions — except an account an administrator has
+  [taken out of use](#taking-an-account-out-of-use), which is kept with
+  everything it holds. The tickets a deleted account owned or was responsible
   for stay, with nobody in that place.
+- Accounts Active Directory has switched off are **taken out of use**, and put
+  back once it switches them on again — as long as it was a run that took them
+  out, because an administrator's deactivation is the administrator's to lift.
 
 **The directory is only ever read.** Nothing is written back to LDAP.
 
@@ -279,10 +334,13 @@ administrator let back in by the recover command, which has no account to name
 and is shown as made on the server. Everybody holding `settings:manage` can read it, and nobody else.
 
 A change is recorded once it has gone through - a refused request changed
-nothing and is not there, and neither is *Check the file* before an import,
+nothing and is not there, and neither is *Check the data* before an import,
 which is the import's own request told not to write - by a middleware working
 from one table of routes, so no screen and no API client can change accounts,
-roles or settings past it.
+roles or settings past it. What runs on a schedule makes no request and is not
+there either: a scheduled backup is in the list of backups, and whom a scheduled
+directory run removed, took out of use or put back is in the log of the process,
+as [`deploy/OPERATION.md`](../deploy/OPERATION.md) describes.
 
 It keeps ids and reads the names when it is shown. An account renamed since
 appears under its new name; an account erased since appears by its number alone,

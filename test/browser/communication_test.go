@@ -28,7 +28,7 @@ func TestACommunicatorSetsCommunicationUpOnItsOwnScreen(t *testing.T) {
 		return true;
 	})()`, &made)
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn("cleo@example.com", "cleo-password-1")
 	p.waitGone("#login-screen")
 	p.settled()
@@ -41,5 +41,6 @@ func TestACommunicatorSetsCommunicationUpOnItsOwnScreen(t *testing.T) {
 	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
 		chromedp.WaitVisible("#notification-card", chromedp.ByID),
 		chromedp.WaitVisible("#template-card", chromedp.ByID))
-	p.run("offer a template in the desk", p.chooseOptionByText(`#form-template [name="queueId"]`, "Service Desk"))
+	p.run("offer a template in the desk", p.startCreating("template"),
+		p.chooseOptionByText(`#form-template [name="queueId"]`, "Service Desk"))
 }

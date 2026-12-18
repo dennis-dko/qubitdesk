@@ -227,9 +227,10 @@ func (s *TicketApplicationService) chosenType(ctx context.Context, id *uint) (ui
 // which each caller refuses as the field that named it.
 var errNotStaff = errors.New("not an account on the staff side")
 
-// staff is the account a request names as owner or responsible: one that exists
-// and works on the staff side. A customer's account owns no ticket.
-func (s *TicketApplicationService) staff(ctx context.Context, id *uint) (*uint, error) {
+// staff is the account a request newly names as owner or responsible: one that
+// exists, works on the staff side and is in use at now. A customer's account
+// owns no ticket, and one out of use is given none.
+func (s *TicketApplicationService) staff(ctx context.Context, id *uint, now time.Time) (*uint, error) {
 	if id == nil {
 		return nil, nil
 	}
@@ -245,6 +246,10 @@ func (s *TicketApplicationService) staff(ctx context.Context, id *uint) (*uint, 
 
 	if user.RoleName == model.RoleCustomer {
 		return nil, errNotStaff
+	}
+
+	if err := outOfUse(user, now); err != nil {
+		return nil, err
 	}
 
 	chosen := user.ID
@@ -343,7 +348,7 @@ func (s *TicketApplicationService) changePeople(
 	change *history,
 	now time.Time,
 ) error {
-	owner, err := s.person(ctx, ticket.OwnerID, cmd.OwnerID, cmd.ClearOwner)
+	owner, err := s.person(ctx, ticket.OwnerID, cmd.OwnerID, cmd.ClearOwner, now)
 	if errors.Is(err, errNotStaff) {
 		return apperror.InvalidFields("ownerId")
 	}
@@ -361,7 +366,7 @@ func (s *TicketApplicationService) changePeople(
 		ticket.OwnerID = owner
 	}
 
-	responsible, err := s.person(ctx, ticket.ResponsibleID, cmd.ResponsibleID, cmd.ClearResponsible)
+	responsible, err := s.person(ctx, ticket.ResponsibleID, cmd.ResponsibleID, cmd.ClearResponsible, now)
 	if errors.Is(err, errNotStaff) {
 		return apperror.InvalidFields("responsibleId")
 	}
@@ -389,14 +394,22 @@ func (s *TicketApplicationService) changePeople(
 	return nil
 }
 
-// person is who a ticket names after a change: the one it named, somebody new,
-// or nobody where the change clears it.
-func (s *TicketApplicationService) person(ctx context.Context, current, given *uint, clear bool) (*uint, error) {
+// person is who a ticket names after a change: the one it named - sent back as
+// it stands, which the form does with every field, it is kept without being
+// asked about again - somebody new, or nobody where the change clears it.
+func (s *TicketApplicationService) person(
+	ctx context.Context,
+	current, given *uint,
+	clear bool,
+	now time.Time,
+) (*uint, error) {
 	switch {
 	case clear:
 		return nil, nil
+	case given != nil && sameID(given, current):
+		return current, nil
 	case given != nil:
-		return s.staff(ctx, given)
+		return s.staff(ctx, given, now)
 	default:
 		return current, nil
 	}

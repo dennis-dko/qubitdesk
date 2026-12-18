@@ -74,6 +74,11 @@ func (s *SessionService) provisionExternal(ctx context.Context, directoryUser *E
 		return nil, apperror.Invalidf("invalid credentials").WithCode("invalidCredentials")
 	}
 
+	// Held from finding the role to writing the account, so the role cannot be
+	// deleted in between.
+	release := s.roles.Hold()
+	defer release()
+
 	role, err := roleForArrival(ctx, s.roles, directoryUser.Role, s.defaultRole)
 	if err != nil {
 		return nil, err
@@ -109,8 +114,29 @@ func (s *SessionService) reconcileExternal(
 		return nil, apperror.Invalidf("invalid credentials").WithCode("invalidCredentials")
 	}
 
-	// Nor may the directory claim any other account that administers this
-	// installation.
+	// Switched on again in the directory since a run took it out of use: the
+	// directory has just accepted the password and says the entry is on, so the
+	// account is in use again from this sign-in rather than from the next run.
+	// Only what the directory did is the directory's to undo.
+	if existing.DeactivatedByDirectory && !directoryUser.Disabled {
+		existing.DeactivatedAt, existing.LockedUntil, existing.DeactivatedByDirectory = nil, nil, false
+
+		if err := s.users.SetAccess(ctx, existing); err != nil {
+			return nil, err
+		}
+	}
+
+	// Nor an account an administrator took out of use, before anything below
+	// changes it: a sign-in refused leaves the account as it found it, rather
+	// than taken over by the directory or renamed on the way to the refusal. The
+	// directory has just accepted the password, so the refusal may say why.
+	if err := s.auth.refuseOutOfUse(ctx, existing); err != nil {
+		return nil, err
+	}
+
+	// Nor may the directory claim any other account whose rights reach beyond
+	// its own work: one that administers this installation, or a manager's,
+	// which reaches the accounts an administrator assigned to it.
 	//
 	// Matching by address is how an installation moves from local passwords to a
 	// directory without anybody losing their account and the tickets it owns, and
@@ -123,7 +149,8 @@ func (s *SessionService) reconcileExternal(
 	// The built-in account was refused above for exactly this reason, and it is
 	// not the only account that administers. An installation that gives somebody
 	// the admin role has decided that person administers it, which is precisely
-	// what makes their address worth claiming.
+	// what makes their address worth claiming. A manager's address is worth it
+	// for the same reason: the hours of the people assigned to them come with it.
 	//
 	// Only when the directory is claiming an account rather than signing in to
 	// one it already owns: an administrator whose account is directory-backed
@@ -131,12 +158,12 @@ func (s *SessionService) reconcileExternal(
 	changed := false
 
 	if !existing.IsExternal {
-		administers, err := s.administers(ctx, existing)
+		reaches, err := s.reachesOthers(ctx, existing)
 		if err != nil {
 			return nil, err
 		}
 
-		if administers {
+		if reaches {
 			return nil, apperror.Invalidf("invalid credentials").WithCode("invalidCredentials")
 		}
 
@@ -173,12 +200,15 @@ func (s *SessionService) reconcileExternal(
 		return existing, nil
 	}
 
-	return s.users.Update(ctx, existing)
+	if err := s.users.SetDirectoryEntry(ctx, existing); err != nil {
+		return nil, err
+	}
+
+	return s.users.GetByID(ctx, existing.ID)
 }
 
-// administers reports whether the account holds rights over the installation
-// rather than over the work done in it; Role.Administers says which rights
-// those are.
+// reachesOthers reports whether the account holds a right beyond an agent's
+// own work; roleReachesOthers says which rights those are.
 //
 // A role that is not there counts as no permissions, which is the reading
 // principalFor already takes of the same condition: an account pointing at a
@@ -191,7 +221,7 @@ func (s *SessionService) reconcileExternal(
 // database failing this one query let the directory adopt a local administrator
 // and sign in with everything they hold - the guard opening exactly when
 // nothing could be checked.
-func (s *SessionService) administers(ctx context.Context, user *model.User) (bool, error) {
+func (s *SessionService) reachesOthers(ctx context.Context, user *model.User) (bool, error) {
 	role, err := s.roles.GetByID(ctx, user.RoleID)
 	if err != nil {
 		if apperror.KindOf(err) == apperror.KindNotFound {
@@ -201,5 +231,5 @@ func (s *SessionService) administers(ctx context.Context, user *model.User) (boo
 		return false, err
 	}
 
-	return role.Administers(), nil
+	return roleReachesOthers(role), nil
 }

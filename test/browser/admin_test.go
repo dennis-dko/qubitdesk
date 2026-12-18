@@ -25,15 +25,15 @@ func TestAGrantedAdministratorIsOfferedTheDirectoryRun(t *testing.T) {
 	p.readyAdmin()
 	p.createAccount(t, "gerd@example.com", "granted-admin-password-1", "admin")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("gerd@example.com", "granted-admin-password-1")
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="signin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
 	// Waited for the screen to be filled, not for it to exist: every card here is
@@ -59,8 +59,8 @@ func TestTheSettingsScreenFillsTheTelemetryCardAndTheOnesAfterIt(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="logs"]`),
 		chromedp.WaitVisible("#form-telemetry", chromedp.ByID))
 
 	// Waited for the card to be filled, not for the card to exist.
@@ -154,8 +154,8 @@ func TestTheDatabaseCardSaysWhereAConnectionWithoutASavedSettingComesFrom(t *tes
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 
 	// The form is in index.html and therefore on screen before any answer has
@@ -202,8 +202,8 @@ func TestTheConnectionCardNamesWhatIsRunningAndInventsNothing(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")
 	p.settled()
@@ -250,8 +250,8 @@ func TestTheConnectionCardNamesWhatIsRunningAndInventsNothing(t *testing.T) {
 	p.settleWizard()
 	p.settled()
 
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="operation"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="data"]`),
 		chromedp.WaitVisible("#form-datasource", chromedp.ByID))
 	p.waitForFilled("#datasource-active")
 
@@ -307,7 +307,7 @@ func TestTheVersionCardCanBeAskedToLookAgain(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="operation"]`),
 		chromedp.WaitVisible("#update-card", chromedp.ByID))
 
@@ -385,8 +385,8 @@ func TestTheDirectoryRolePickerOffersTheRolesAfterADraftComesBack(t *testing.T) 
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="signin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
 	if p.count("#form-ldap select[name=defaultRole] option") == 0 {
@@ -402,8 +402,8 @@ func TestTheDirectoryRolePickerOffersTheRolesAfterADraftComesBack(t *testing.T) 
 	p.run("reload", chromedp.Reload(), chromedp.WaitVisible("#who", chromedp.ByID))
 	p.settled()
 
-	p.run("open Settings again", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="signin"]`),
+	p.run("open Settings again", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
 	// The draft is back - that part is deliberate and stays.
@@ -429,8 +429,8 @@ func TestTheDirectoryRolePickerIsNeverEmptyAndDefaultsToTheOrdinaryRole(t *testi
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="signin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
 	if n := p.count("#form-ldap select[name=defaultRole] option"); n == 0 {
@@ -473,8 +473,8 @@ func TestTheDirectoryRolePickerOffersNoRoleThatAdministers(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Settings", p.click(`.tab[data-view="admin"]`),
-		p.click(`#admin-tabs [data-card-tab="signin"]`),
+	p.run("open Settings", p.openFromTheAccount("admin"),
+		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
 	if n := p.count(`#form-ldap select[name=defaultRole] option[value="admin"]`); n != 0 {
@@ -504,7 +504,7 @@ func TestAnAdminCorrectsALocalAccountFromTheTable(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("add somebody", p.click(`.tab[data-view="users"]`),
-		chromedp.WaitVisible("#form-user", chromedp.ByID),
+		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
@@ -555,9 +555,13 @@ func TestAnAdminCorrectsALocalAccountFromTheTable(t *testing.T) {
 
 	// And the form is back to adding somebody, rather than sitting on the account
 	// that was just saved - which is how the next new account gets written over an
-	// existing one.
-	if p.visible("#user-cancel") {
-		t.Error("the form stayed in editing after saving")
+	// existing one. It stands in a window since 2026-12-01, which the save
+	// closes; opened again from the card, it is the form that adds somebody.
+	p.waitGone("#form-user")
+	p.run("start a new account", p.startCreating("user"))
+
+	if title := p.text("#user-form-title"); title != "Add user" {
+		t.Errorf("the form opened to add somebody is headed %q: it stayed in editing after saving", title)
 	}
 
 	if p.value(`#form-user input[name="name"]`) != "" {
@@ -629,7 +633,7 @@ func TestAnAdministratorResetsAPasswordFromTheTable(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("add somebody", p.click(`.tab[data-view="users"]`),
-		chromedp.WaitVisible("#form-user", chromedp.ByID),
+		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
@@ -692,7 +696,7 @@ func TestAnAdministratorResetsAPasswordFromTheTable(t *testing.T) {
 
 	// And it works: the account signs in with what was generated, and is made to
 	// choose its own before it can do anything.
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn("wilma@example.com", generated)

@@ -3,6 +3,7 @@ package rest
 import (
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
@@ -41,6 +42,10 @@ type LDAPRequest struct {
 	// empty for manual only. Unlike the rest of this payload it applies at the
 	// next start.
 	SyncSchedule string `json:"syncSchedule"`
+
+	// Version is what the card was filled with, sent back with a save; see
+	// SettingsHandler.saving.
+	Version string `json:"version"`
 }
 
 // LDAPResponse is the stored configuration without the password.
@@ -49,6 +54,12 @@ type LDAPResponse struct {
 
 	// HasPassword tells the UI a password is stored without revealing it.
 	HasPassword bool `json:"hasPassword"`
+
+	// FileSyncSchedule is the schedule the configuration file gives, which runs
+	// while nothing is saved here. A screen that showed only the saved one said
+	// the reconciliation ran only when its button was pressed, under a file that
+	// scheduled it every night.
+	FileSyncSchedule string `json:"fileSyncSchedule"`
 }
 
 // LDAP handles GET /api/v1/settings/ldap.
@@ -62,7 +73,7 @@ func (h *SettingsHandler) LDAP(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return newLDAPResponse(config), nil
+	return h.ldapResponse(config), nil
 }
 
 // SaveLDAP handles PUT /api/v1/settings/ldap.
@@ -71,9 +82,23 @@ func (h *SettingsHandler) SaveLDAP(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	config, err := h.bindLDAP(c)
+	// Held from before the binding, which keeps the stored password where none is
+	// sent: kept from a read before the lock, it could be one replaced since.
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	config, version, err := h.bindLDAP(c)
 	if err != nil {
 		return nil, err
+	}
+
+	current, err := h.settings.LDAP(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := common.RequireUnchanged(version, ldapVersion(current)); err != nil {
+		return nil, toHTTPError(err)
 	}
 
 	if err := h.settings.SaveLDAP(c, config); err != nil {
@@ -85,7 +110,7 @@ func (h *SettingsHandler) SaveLDAP(c *gofr.Context) (any, error) {
 		h.ldap.configure(config)
 	}
 
-	return newLDAPResponse(config), nil
+	return h.ldapResponse(config), nil
 }
 
 // TestLDAP handles POST /api/v1/settings/ldap/test.
@@ -94,7 +119,7 @@ func (h *SettingsHandler) TestLDAP(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	config, err := h.bindLDAP(c)
+	config, _, err := h.bindLDAP(c)
 	if err != nil {
 		return nil, err
 	}
@@ -124,13 +149,13 @@ func (h *SettingsHandler) TestLDAP(c *gofr.Context) (any, error) {
 
 // bindLDAP reads the payload, keeping the stored password when the client
 // sends none back.
-func (h *SettingsHandler) bindLDAP(c *gofr.Context) (model.LDAPConfig, error) {
+func (h *SettingsHandler) bindLDAP(c *gofr.Context) (config model.LDAPConfig, version string, err error) {
 	var req LDAPRequest
 	if err := bind(c, &req); err != nil {
-		return model.LDAPConfig{}, toHTTPError(err)
+		return model.LDAPConfig{}, "", toHTTPError(err)
 	}
 
-	config := model.LDAPConfig{
+	config = model.LDAPConfig{
 		Enabled:        req.Enabled,
 		Host:           req.Host,
 		Port:           req.Port,
@@ -151,13 +176,13 @@ func (h *SettingsHandler) bindLDAP(c *gofr.Context) (model.LDAPConfig, error) {
 	if config.BindPassword == "" {
 		stored, err := h.settings.LDAP(c)
 		if err != nil {
-			return model.LDAPConfig{}, toHTTPError(err)
+			return model.LDAPConfig{}, "", toHTTPError(err)
 		}
 
 		config.BindPassword = stored.BindPassword
 	}
 
-	return config, nil
+	return config, req.Version, nil
 }
 
 func newLDAPResponse(c model.LDAPConfig) LDAPResponse {
@@ -177,7 +202,26 @@ func newLDAPResponse(c model.LDAPConfig) LDAPResponse {
 			IDAttribute:    c.IDAttribute,
 			DefaultRole:    c.DefaultRole,
 			SyncSchedule:   c.SyncSchedule,
+			Version:        ldapVersion(c),
 		},
 		HasPassword: c.BindPassword != "",
 	}
+}
+
+// ldapResponse is the stored configuration as the screen reads it: without the
+// password, and with the schedule the configuration file gives beside it.
+func (h *SettingsHandler) ldapResponse(config model.LDAPConfig) LDAPResponse {
+	resp := newLDAPResponse(config)
+	resp.FileSyncSchedule = h.fileSchedule
+
+	return resp
+}
+
+// ldapVersion is the directory card's version: the password in it only as
+// whether there is one, as the card is shown it.
+func ldapVersion(config model.LDAPConfig) string {
+	shown := config
+	shown.BindPassword = ""
+
+	return common.Version(shown, config.BindPassword != "")
 }

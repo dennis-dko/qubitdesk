@@ -68,7 +68,7 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 	p.readyAdmin()
 
 	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
-		chromedp.WaitVisible("#mailbox-card", chromedp.ByID))
+		chromedp.WaitVisible("#mailbox-card", chromedp.ByID), p.startCreating("mailbox"))
 	p.run("fill in the mailbox",
 		chromedp.SendKeys(`#form-mailbox [name="name"]`, "Support", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-mailbox [name="host"]`, "127.0.0.1", chromedp.ByQuery),

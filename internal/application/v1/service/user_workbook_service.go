@@ -38,7 +38,7 @@ func NewUserWorkbookService(
 }
 
 // Export writes the accounts as a workbook.
-func (s *UserWorkbookService) Export(ctx context.Context, language string) ([]byte, error) {
+func (s *UserWorkbookService) Export(ctx context.Context, language string, only RecordSet) ([]byte, error) {
 	listed, err := s.accounts.ListUsers(ctx, query.ListUsersQuery{})
 	if err != nil {
 		return nil, err
@@ -47,6 +47,10 @@ func (s *UserWorkbookService) Export(ctx context.Context, language string) ([]by
 	rows := make([]spreadsheet.UserRow, 0, len(listed.Result))
 
 	for _, user := range listed.Result {
+		if !only.keeps(user.ID) {
+			continue
+		}
+
 		rows = append(rows, spreadsheet.UserRow{
 			Name:      user.Name,
 			Email:     user.Email,
@@ -98,6 +102,10 @@ func (s *UserWorkbookService) PlanUsers(
 	plan := &UserPlan{}
 	plan.Columns = spreadsheet.UserColumns(language)
 
+	// The first row to name each account, by the address it is matched on; see
+	// repeatedRow.
+	inFile := map[string]int{}
+
 	for _, problem := range problems {
 		plan.add(SheetRow{Number: problem.Number, Problem: problem.Reason,
 			Code: problem.Code, Values: problem.Values})
@@ -122,13 +130,36 @@ func (s *UserWorkbookService) PlanUsers(
 			continue
 		}
 
+		if first, twice := inFile[strings.ToLower(row.Email)]; twice {
+			plan.add(problemRow(row.Number, cells, repeatedRow(row.Email, first)))
+
+			continue
+		}
+
+		inFile[strings.ToLower(row.Email)] = row.Number
+
 		plan.writable = append(plan.writable, plannedUser{row: row, id: person.ID})
-		plan.add(SheetRow{Number: row.Number, Cells: cells})
+		plan.add(SheetRow{Number: row.Number, Cells: cells, State: userState(row, person)})
 	}
 
 	plan.sorted()
 
 	return plan, nil
+}
+
+// userState is what writing a row would do to the account it names. The name and
+// the role are all the write sets, and each only where its cell is filled, so an
+// account whose filled cells say what it already has is unchanged. A role is
+// matched as roles are everywhere, whatever its case.
+func userState(row spreadsheet.UserRow, person *model.User) string {
+	name := strings.TrimSpace(row.Name)
+	role := strings.TrimSpace(row.Role)
+
+	if (name == "" || name == person.Name) && (role == "" || strings.EqualFold(role, person.RoleName)) {
+		return RowUnchanged
+	}
+
+	return RowChanges
 }
 
 func (s *UserWorkbookService) roleNames(ctx context.Context) (map[string]bool, error) {
@@ -163,10 +194,11 @@ func userCells(language string, row spreadsheet.UserRow) []string {
 // goes through. Setting a field to the value it already has is what makes this safe
 // to run twice, so a run that stopped part way is finished by running it again.
 //
-// The name and the role, and nothing else. The daily target, the ceiling and the time
-// zone are time figures: they belong to the person they are about, who sets them
-// under My account. This wrote all three, which made a spreadsheet the widest way
-// into the very settings a single right was supposed to guard.
+// The name and the role, and nothing else, which is what the account form changes
+// too. The time zone and the language are the person's own, set under My account:
+// in the time recording this was cloned from, the import wrote its time figures as
+// well, which made a spreadsheet the widest way into settings a single right was
+// supposed to guard.
 func (s *UserWorkbookService) ApplyUsers(ctx context.Context, plan *UserPlan) (int, error) {
 	if plan == nil {
 		return 0, apperror.Invalidf("there is nothing to import").WithCode("importEmpty")
@@ -179,6 +211,10 @@ func (s *UserWorkbookService) ApplyUsers(ctx context.Context, plan *UserPlan) (i
 	written := 0
 
 	for _, planned := range plan.writable {
+		if !plan.keeps(planned.row.Number) {
+			continue
+		}
+
 		cmd := command.UpdateUserCommand{ID: planned.id}
 
 		// Only the cells that were filled in. An empty cell means "leave this as

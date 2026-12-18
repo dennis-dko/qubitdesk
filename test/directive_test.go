@@ -64,15 +64,15 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 			contains:  "netip.MustParsePrefix(",
 		},
 		{
-			reference: "internal/infrastructure/config/datasource.go:125",
+			reference: "internal/infrastructure/config/datasource.go:143",
 			resolved:  "internal/infrastructure/config/datasource.go",
-			line:      125,
+			line:      143,
 			contains:  "const configLocation",
 		},
 		{
-			reference: "restart_handler.go:488",
+			reference: "restart_handler.go:581",
 			resolved:  "internal/interface/api/v1/rest/restart_handler.go",
-			line:      488,
+			line:      581,
 			contains:  "time.Sleep(",
 		},
 	}
@@ -132,6 +132,47 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 		t.Errorf("CLAUDE.md or doc/audit-method.md cites %s for %q and line %d reads %q%s",
 			want.reference, want.contains, want.line,
 			strings.TrimSpace(lines[want.line-1]), whereItWent(lines, want.contains))
+	}
+}
+
+// CLAUDE.md counts its citations in prose and files that count among the numbers
+// it keeps exact, and the test above is not what keeps it so: it holds the
+// citations to its table and never reads the sentence counting them, which went
+// on saying seven after there were nine. A count this cannot find is reported
+// too, because passing over it would look exactly like one that agrees.
+func TestCLAUDEmdCountsTheCitationsItMakes(t *testing.T) {
+	directives := rules(t, "..")
+
+	cited := map[string]bool{}
+	for _, m := range regexp.MustCompile("`([a-zA-Z0-9_/.-]+\\.go:[0-9]+)`").FindAllStringSubmatch(directives, -1) {
+		cited[m[1]] = true
+	}
+
+	numbers := map[string]int{
+		"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+		"eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13,
+		"fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18,
+		"nineteen": 19, "twenty": 20,
+	}
+
+	counts := 0
+
+	for _, m := range regexp.MustCompile(`\b([a-z]+) citations\b`).FindAllStringSubmatch(directives, -1) {
+		said, isNumber := numbers[m[1]]
+		if !isNumber {
+			continue
+		}
+
+		counts++
+
+		if said != len(cited) {
+			t.Errorf("CLAUDE.md or doc/audit-method.md says %q and cites %d places", m[0], len(cited))
+		}
+	}
+
+	if counts == 0 {
+		t.Error("neither CLAUDE.md nor doc/audit-method.md counts its citations any more; " +
+			"drop this test if the count went on purpose")
 	}
 }
 

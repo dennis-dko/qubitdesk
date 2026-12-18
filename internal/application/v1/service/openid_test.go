@@ -247,7 +247,7 @@ func TestNeitherTheBuiltInNorADirectoryAccountIsSignedInThroughAProvider(t *test
 	}
 
 	user.IsExternal = true
-	if _, err := f.userRepo.Update(ctx, user); err != nil {
+	if err := f.userRepo.SetDirectoryEntry(ctx, user); err != nil {
 		t.Fatalf("hand the account to the directory: %v", err)
 	}
 

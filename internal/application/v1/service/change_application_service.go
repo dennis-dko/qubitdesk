@@ -226,10 +226,10 @@ type ChangePerson struct {
 	Works bool
 }
 
-// People are the accounts whose role may see changes, by name: those that may
-// work on them are whom a change can be managed and built by, and any of them
-// is whom a work order can be given to - what the screen offers for each, so
-// that it never offers somebody the server would refuse.
+// People are the accounts in use whose role may see changes, by name: those
+// that may work on them are whom a change can be managed and built by, and any
+// of them is whom a work order can be given to - what the screen offers for
+// each, so that it never offers somebody the server would refuse.
 func (s *ChangeApplicationService) People(ctx context.Context) ([]*ChangePerson, error) {
 	roles, err := s.roles.GetAll(ctx)
 	if err != nil {
@@ -249,9 +249,10 @@ func (s *ChangeApplicationService) People(ctx context.Context) ([]*ChangePerson,
 	}
 
 	people := []*ChangePerson{}
+	now := s.now()
 
 	for _, user := range users {
-		if sees[user.RoleID] {
+		if sees[user.RoleID] && user.AccessAt(now) == model.AccessActive {
 			people = append(people, &ChangePerson{ID: user.ID, Name: user.Name, Works: works[user.RoleID]})
 		}
 	}
@@ -336,13 +337,11 @@ func (s *ChangeApplicationService) apply(ctx context.Context, change *model.Chan
 		return apperror.InvalidFields("managerId", "builderId")
 	}
 
-	switch manager, err := s.worker(ctx, change.ManagerID, cmd.ManagerID); {
+	switch manager, err := s.worker(ctx, change.ManagerID, cmd.ManagerID, "managerId"); {
 	case cmd.ClearManager:
 		change.ManagerID = nil
 	case err != nil:
 		return err
-	case manager == nil && cmd.ManagerID != nil:
-		return apperror.InvalidFields("managerId")
 	case manager != nil && !manager.works:
 		return apperror.Conflictf("%s may not work on changes", manager.name).
 			WithCode("changeManagerCannotWork", manager.name)
@@ -350,13 +349,11 @@ func (s *ChangeApplicationService) apply(ctx context.Context, change *model.Chan
 		change.ManagerID = &manager.id
 	}
 
-	switch builder, err := s.worker(ctx, change.BuilderID, cmd.BuilderID); {
+	switch builder, err := s.worker(ctx, change.BuilderID, cmd.BuilderID, "builderId"); {
 	case cmd.ClearBuilder:
 		change.BuilderID = nil
 	case err != nil:
 		return err
-	case builder == nil && cmd.BuilderID != nil:
-		return apperror.InvalidFields("builderId")
 	case builder != nil && !builder.works:
 		return apperror.Conflictf("%s may not work on changes", builder.name).
 			WithCode("changeBuilderCannotWork", builder.name)
@@ -375,16 +372,30 @@ type changeWorker struct {
 	works bool
 }
 
-// worker is the account a command names as a manager or builder, or nil where
-// it names nobody new - none, or the one already named - or an account there
-// is not.
-func (s *ChangeApplicationService) worker(ctx context.Context, standing, given *uint) (*changeWorker, error) {
+// worker is the account a command newly names as a manager or builder, or nil
+// where it names nobody new: none, or the one already named, which a correction
+// sends back because the form sends every field. An id naming no account is
+// refused as field - not answered with nil, which the callers read as the one
+// already named.
+func (s *ChangeApplicationService) worker(
+	ctx context.Context,
+	standing, given *uint,
+	field string,
+) (*changeWorker, error) {
 	if given == nil || (standing != nil && *standing == *given) {
 		return nil, nil
 	}
 
 	user, role, err := accountWithRole(ctx, s.users, s.roles, *given)
-	if user == nil || err != nil {
+	if err != nil {
+		return nil, err
+	}
+
+	if user == nil {
+		return nil, apperror.InvalidFields(field)
+	}
+
+	if err := outOfUse(user, s.now()); err != nil {
 		return nil, err
 	}
 

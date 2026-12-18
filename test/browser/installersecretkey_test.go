@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/migration"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
 	"github.com/dennis-dko/qubitdesk/internal/support/backup"
 	"github.com/dennis-dko/qubitdesk/internal/support/security"
@@ -42,7 +44,7 @@ func backupSealedWith(t *testing.T, key, passphrase string) string {
 
 		for _, line := range []any{
 			sqldb.BackupHeader{Format: "qubitdesk-backup", Version: 1, Application: "QubitDesk",
-				Dialect: "sqlite", Schema: 20260730120000, CreatedAt: time.Now().UTC()},
+				Dialect: "sqlite", Schema: slices.Min(migration.Versions()), CreatedAt: time.Now().UTC()},
 			map[string]any{"table": "settings", "columns": []string{"key_name", "value", "updated_at"},
 				"kinds": []string{"text", "text", "time"}},
 			[]any{model.SettingSecretKeyCheck, check, "2026-11-20T00:00:00Z"},

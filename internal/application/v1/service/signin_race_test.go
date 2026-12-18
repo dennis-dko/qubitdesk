@@ -47,7 +47,7 @@ func TestASignInRacingAPasswordChangeKeepsNoSession(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := f.userRepo.Update(ctx, user); err != nil {
+	if err := f.userRepo.SetPassword(ctx, user.ID, user.PasswordHash, user.MustChangePassword); err != nil {
 		t.Fatal(err)
 	}
 
@@ -65,7 +65,7 @@ func TestASignInRacingAPasswordChangeKeepsNoSession(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if _, err := f.userRepo.Update(ctx, owner); err != nil {
+		if err := f.userRepo.SetPassword(ctx, owner.ID, owner.PasswordHash, owner.MustChangePassword); err != nil {
 			t.Fatal(err)
 		}
 

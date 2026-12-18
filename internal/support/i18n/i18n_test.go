@@ -237,3 +237,39 @@ func TestValuesGoWhereTheSentenceSays(t *testing.T) {
 		t.Errorf("a key German lacks says %q", got)
 	}
 }
+
+// A translator is made from the dictionary as it was first read, not from its
+// file read again: one is made for every calendar feed answered, every
+// notification pushed and every PDF footed, and reading the German file again
+// cost thousands of allocations each time.
+func TestATranslatorDoesNotReadItsDictionaryAgain(t *testing.T) {
+	i18n.For("de")
+
+	allocations := testing.AllocsPerRun(20, func() {
+		_ = i18n.For("de").Text("language.name", "English")
+	})
+
+	if allocations >= 100 {
+		t.Errorf("a German translator costs %.0f allocations, so its dictionary is read again "+
+			"every time it is made", allocations)
+	}
+}
+
+// What Dictionary hands out is the caller's own: changing it changes nothing
+// anybody else is told.
+func TestADictionaryHandedOutIsTheCallersOwn(t *testing.T) {
+	handed := i18n.Dictionary("de")
+	handed["language.name"] = "changed by a caller"
+
+	if got := i18n.Name("de"); got != "Deutsch" {
+		t.Errorf("German calls itself %q after a caller changed its copy", got)
+	}
+
+	if got := i18n.For("de").Text("language.name", "English"); got != "Deutsch" {
+		t.Errorf("a German translator says %q after a caller changed its copy", got)
+	}
+
+	if got := i18n.Dictionary("de")["language.name"]; got != "Deutsch" {
+		t.Errorf("the next copy handed out says %q", got)
+	}
+}

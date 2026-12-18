@@ -34,6 +34,40 @@ func (d Directory) Path() string {
 	return d.path
 }
 
+// stagingPrefix begins the name a backup is written under before it takes its
+// own, which no list shows.
+const stagingPrefix = ".staging-"
+
+// staleStaging is how old a staged file has to be before it counts as left by a
+// process that did not live to name it. A backup is written in seconds; an hour
+// is far beyond one still being written, by this process or by a second one
+// pointed at the same folder by mistake.
+const staleStaging = time.Hour
+
+// sweepStaged takes away what a process staged and never named: a whole sealed
+// backup that nothing lists and nothing would remove, left by a crash, a power
+// cut or a restart that landed while it was being written.
+func (d Directory) sweepStaged() {
+	entries, err := os.ReadDir(d.path)
+	if err != nil {
+		// Keep is about to make a file in this folder and says so if it cannot;
+		// what is left over is tried again with the next backup.
+		return
+	}
+
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasPrefix(entry.Name(), stagingPrefix) {
+			continue
+		}
+
+		if info, err := entry.Info(); err == nil && time.Since(info.ModTime()) > staleStaging {
+			// Not this backup's failure: a leftover that cannot go now is tried
+			// again with the next one.
+			_ = os.Remove(filepath.Join(d.path, entry.Name()))
+		}
+	}
+}
+
 // Stored is a backup in the directory.
 type Stored struct {
 	Name string
@@ -47,8 +81,9 @@ type Stored struct {
 // Keep writes a backup under its name.
 //
 // Staged and forced to the disk before it takes its name, so a power cut leaves
-// either the backup or nothing - never a file of the right name that is cut
-// short. A name that is taken is refused rather than written over.
+// the backup or a staged file no list shows - which the next backup takes away -
+// and never a file of the right name that is cut short. A name that is taken is
+// refused rather than written over.
 func (d Directory) Keep(name string, file []byte) error {
 	if !ValidName(name) {
 		return fmt.Errorf("%q is not a name a backup is given", name)
@@ -63,7 +98,9 @@ func (d Directory) Keep(name string, file []byte) error {
 		return fmt.Errorf("a backup named %s is there already", name)
 	}
 
-	staged, err := os.CreateTemp(d.path, ".staging-*")
+	d.sweepStaged()
+
+	staged, err := os.CreateTemp(d.path, stagingPrefix+"*")
 	if err != nil {
 		return fmt.Errorf("stage the backup in %s: %w", d.path, err)
 	}

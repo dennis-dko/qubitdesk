@@ -686,7 +686,7 @@ func TestTheSwapPutsTheWorkingBinaryBackIfTheInstallFails(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := swap(self, filepath.Join(dir, "never-downloaded"), "v9.9.9")
+	err := swap(os.Rename, self, filepath.Join(dir, "never-downloaded"), "v9.9.9")
 	if err == nil {
 		t.Fatal("an install from a staged file that is not there reported success")
 	}
@@ -729,7 +729,7 @@ func TestTheSwapKeepsThePreviousBinaryAndNotesTheVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := swap(self, staged, "v9.9.9"); err != nil {
+	if err := swap(os.Rename, self, staged, "v9.9.9"); err != nil {
 		t.Fatalf("swapping in a staged binary: %v", err)
 	}
 
@@ -953,5 +953,74 @@ func TestOnlyOneInstallRunsAtATime(t *testing.T) {
 		t.Fatalf("reading the program back: %v", err)
 	} else if string(got) != string(binary) {
 		t.Error("the program on disk is not the one that was installed")
+	}
+}
+
+// renamesFailing is os.Rename, except for the moves it is told to refuse - a
+// file held open by a scanner, a disk that filled up between two renames.
+func renamesFailing(refused ...[2]string) renamer {
+	return func(from, to string) error {
+		for _, move := range refused {
+			if from == move[0] && to == move[1] {
+				return fmt.Errorf("rename %s %s: the process cannot access the file", from, to)
+			}
+		}
+
+		return os.Rename(from, to)
+	}
+}
+
+// When the new binary cannot be put in place and the running one cannot be put
+// back either, nothing is at the installation's own path - and the answer says
+// so, where the binary went and what puts it back. It said only that the new one
+// could not be put in place, and every screen was then told nothing had changed.
+func TestASwapThatCannotPutTheRunningBinaryBackSaysWhereItIs(t *testing.T) {
+	dir := t.TempDir()
+	self := filepath.Join(dir, "qubitdesk"+exeSuffix())
+	staged := filepath.Join(dir, "staged")
+
+	for path, content := range map[string]string{self: "the version that works", staged: "the new one"} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	err := swap(renamesFailing([2]string{staged, self}, [2]string{self + ".old", self}), self, staged, "v9.9.9")
+	if err == nil {
+		t.Fatal("a swap that left nothing at the installation's path reported success")
+	}
+
+	if _, statErr := os.Stat(self); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("the case was meant to leave nothing at the path, and did not: %v", statErr)
+	}
+
+	for _, said := range []string{"nothing is at " + self, self + ".old", "--rollback"} {
+		if !strings.Contains(err.Error(), said) {
+			t.Errorf("the answer does not say %q: %v", said, err)
+		}
+	}
+}
+
+// The same of a rollback: when the previous version cannot be put in place and
+// the one it was replacing cannot be put back, the answer says where both are.
+func TestARollbackThatCannotPutEitherVersionBackSaysWhereTheyAre(t *testing.T) {
+	dir := t.TempDir()
+	self := filepath.Join(dir, "qubitdesk"+exeSuffix())
+
+	for path, content := range map[string]string{self: "the version that failed", self + ".old": "the one before"} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	err := rollbackOver(renamesFailing([2]string{self + ".old", self}, [2]string{self + ".failed", self}), self)
+	if err == nil {
+		t.Fatal("a rollback that left nothing at the installation's path reported success")
+	}
+
+	for _, said := range []string{"nothing is at " + self, self + ".old", self + ".failed"} {
+		if !strings.Contains(err.Error(), said) {
+			t.Errorf("the answer does not say %q: %v", said, err)
+		}
 	}
 }

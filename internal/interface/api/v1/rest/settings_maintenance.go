@@ -3,6 +3,7 @@ package rest
 import (
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/announce"
 )
@@ -11,6 +12,14 @@ import (
 type MaintenanceResponse struct {
 	Enabled bool   `json:"enabled"`
 	Message string `json:"message"`
+
+	// Version is what the card sends back with a save; see SettingsHandler.saving.
+	Version string `json:"version"`
+}
+
+// maintenanceVersion is the maintenance card's version.
+func maintenanceVersion(m model.Maintenance) string {
+	return common.Version(m.Enabled, m.Message)
 }
 
 // Maintenance handles GET /api/v1/maintenance.
@@ -25,7 +34,9 @@ func (h *SettingsHandler) Maintenance(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return MaintenanceResponse{Enabled: maintenance.Enabled, Message: maintenance.Message}, nil
+	return MaintenanceResponse{
+		Enabled: maintenance.Enabled, Message: maintenance.Message, Version: maintenanceVersion(maintenance),
+	}, nil
 }
 
 // SaveMaintenance handles PUT /api/v1/settings/maintenance.
@@ -36,6 +47,18 @@ func (h *SettingsHandler) SaveMaintenance(c *gofr.Context) (any, error) {
 
 	var req MaintenanceResponse
 	if err := bind(c, &req); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	h.saving.Lock()
+	defer h.saving.Unlock()
+
+	current, err := h.settings.Maintenance(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := common.RequireUnchanged(req.Version, maintenanceVersion(current)); err != nil {
 		return nil, toHTTPError(err)
 	}
 
@@ -70,5 +93,5 @@ func (h *SettingsHandler) SaveMaintenance(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return MaintenanceResponse{Enabled: stored.Enabled, Message: stored.Message}, nil
+	return MaintenanceResponse{Enabled: stored.Enabled, Message: stored.Message, Version: maintenanceVersion(stored)}, nil
 }

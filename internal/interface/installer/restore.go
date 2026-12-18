@@ -91,7 +91,9 @@ func (s *server) backup(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// The read deadline every other request keeps is thirty seconds, which a
-	// backup over a slow line does not fit in.
+	// backup over a slow line does not fit in. Only a writer that cannot move it
+	// refuses, and this one is net/http's own; refused, the upload would keep the
+	// thirty seconds and be answered below as not read whole.
 	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(backupUploadTime))
 
 	file, err := io.ReadAll(http.MaxBytesReader(w, r.Body, backup.MaxFileSize))
@@ -110,7 +112,7 @@ func (s *server) backup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	schema := s.cfg.Schema
+	schema := s.cfg.Chain.Newest()
 	if schema == 0 {
 		schema = math.MaxInt64
 	}

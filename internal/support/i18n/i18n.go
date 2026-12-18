@@ -4,10 +4,12 @@ import (
 	"embed"
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -55,15 +57,39 @@ func File(language string) ([]byte, bool) {
 	return body, err == nil
 }
 
-// Dictionary is a language's dictionary: empty for English and for a language
-// there is none of, so a lookup in it falls back to the English it carries. A
-// file that does not read is a broken build, which the tests stop before it
-// ships.
-func Dictionary(language string) map[string]string {
-	words := map[string]string{}
+// dictionaries is every dictionary, each read out of its file once. They are
+// compiled in, so a second reading can only find what the first did, and a
+// reading is not free: the German one costs about a millisecond and some 700 KB
+// in close to five thousand allocations, measured on 2026-12-17, and it is asked
+// for again and again - for every state, priority or type a notification names
+// in its recipient's language, among others. Nothing writes to what it holds -
+// For and Name only read, and Dictionary hands out a copy - which is why it
+// needs no lock.
+var dictionaries = sync.OnceValue(func() map[string]map[string]string {
+	all := map[string]map[string]string{}
 
-	if body, ok := File(language); ok {
-		_ = json.Unmarshal(body, &words)
+	for _, language := range Languages()[1:] {
+		words := map[string]string{}
+
+		// A file that does not read is a broken build, which the tests stop
+		// before it ships.
+		if body, ok := File(language); ok {
+			_ = json.Unmarshal(body, &words)
+		}
+
+		all[language] = words
+	}
+
+	return all
+})
+
+// Dictionary is a language's dictionary: empty for English and for a language
+// there is none of, so a lookup in it falls back to the English it carries. It
+// is the caller's own copy.
+func Dictionary(language string) map[string]string {
+	words := maps.Clone(dictionaries()[language])
+	if words == nil {
+		words = map[string]string{}
 	}
 
 	return words
@@ -77,7 +103,7 @@ func Name(language string) string {
 		return "English"
 	}
 
-	if name := Dictionary(language)["language.name"]; name != "" {
+	if name := dictionaries()[language]["language.name"]; name != "" {
 		return name
 	}
 
@@ -128,7 +154,7 @@ type Translator struct {
 // For is a Translator for a language. One there is no dictionary for says
 // everything in English.
 func For(language string) Translator {
-	return Translator{words: Dictionary(language)}
+	return Translator{words: dictionaries()[language]}
 }
 
 // Text is what a key says in this language, or english where the dictionary

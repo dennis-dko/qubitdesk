@@ -232,6 +232,36 @@ func TestAWorkOrderMovesAsTheMachineAllowsAndIsTimedAsOTRSTimesIt(t *testing.T) 
 	}
 }
 
+// An account out of use is given no work order, and stays on one that names it
+// already, as a retired value does.
+func TestAnAccountOutOfUseIsGivenNoWorkOrder(t *testing.T) {
+	ctx := context.Background()
+	w := newWorkOrderWorld(t)
+
+	order, err := w.orders.Create(ctx, w.adminCaller, w.change.ID,
+		service.WorkOrderCommand{Title: ptr("Install"), AgentID: &w.agent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	since := w.clock.Add(-time.Hour)
+
+	for _, out := range []uint{w.agent.ID, w.colleague.ID} {
+		if err := w.users.SetAccess(ctx, &model.User{ID: out, DeactivatedAt: &since}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	_, err = w.orders.Update(ctx, w.adminCaller, order.ID, service.WorkOrderCommand{AgentID: &w.colleague.ID})
+	refusedWith(t, err, "accountOutOfUse")
+
+	kept, err := w.orders.Update(ctx, w.adminCaller, order.ID,
+		service.WorkOrderCommand{Title: ptr("Install twice"), AgentID: &w.agent.ID})
+	if err != nil || kept.AgentID == nil || *kept.AgentID != w.agent.ID {
+		t.Errorf("correcting a work order its agent out of use was given answered %+v, %v; want it kept", kept, err)
+	}
+}
+
 // Without the right to work on changes a work order takes only a report, and
 // only from its agent - who is an account that may see changes.
 func TestOnlyAWorkOrdersAgentReportsOnItWithoutTheRightToWorkOnChanges(t *testing.T) {

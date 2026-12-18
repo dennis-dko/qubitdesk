@@ -116,7 +116,7 @@ func TestTheNotificationCardSubscribesThisBrowserAndSigningOutTakesItBack(t *tes
 	p.run("push to this browser again", p.click("#push-subscribe"))
 	p.waitShown("#push-unsubscribe")
 
-	p.run("sign out", chromedp.Click("#logout", chromedp.ByID),
+	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	p.signIn(workerEmail, workerPassword)

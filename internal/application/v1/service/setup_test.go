@@ -167,9 +167,7 @@ func TestStepsFollowWhatIsActuallyConfigured(t *testing.T) {
 		t.Fatalf("read the administrator: %v", err)
 	}
 
-	user.MustChangePassword = false
-
-	if _, err := f.userRepo.Update(ctx, user); err != nil {
+	if err := f.userRepo.SetPassword(ctx, user.ID, user.PasswordHash, false); err != nil {
 		t.Fatalf("change the password: %v", err)
 	}
 

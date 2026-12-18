@@ -38,7 +38,7 @@ Implemented, and verified against a running instance:
   implementation is checked against the RFC's published test vectors, so it
   interoperates with real authenticator apps.
 
-  Enrolment shows a **QR code** to scan, with the key to type folded away behind
+  Enrolment shows a **QR code** to scan, with the key to type open beside
   it for a machine with no camera and for when a code will not scan. The code is
   rendered by the binary as an inline SVG, so it needs no external service — the
   strict `Content-Security-Policy` already allows `data:` images. It is cleared
@@ -56,7 +56,9 @@ Implemented, and verified against a running instance:
   reverted the first — recording the guided tour as seen erased a two-factor secret
   issued a moment earlier. The settings a person changes in passing now write their
   own column, and the two two-factor columns are written together as the one fact
-  they are.
+  they are. Since 2026-12-10 nothing writes the whole row at all: a password
+  changed while an administrator moved the account to another role still put the
+  old role back, so every writer of an account now writes only its own columns.
 
   The consequence to be aware of: turning two-factor on does **not** force a
   second factor on somebody who has a passkey, because their passkey is a way in
@@ -68,13 +70,21 @@ Implemented, and verified against a running instance:
   `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: no-referrer`, `Permissions-Policy`, and the two
   `Cross-Origin-*` isolation headers. API responses carry `Cache-Control:
-  no-store`, because they contain personal data.
+  no-store`, because they contain personal data. The installer, which answers
+  on the same port until there is a database, sends a policy of its own with
+  the same frame refusal, `nosniff` and `no-referrer`: its page is one
+  self-contained file, so its inline script and style are allowed by their
+  hashes, and nothing else runs.
 - **HSTS** is sent only over connections that already are HTTPS. Sending it
   over plain HTTP could lock a host out of working at all.
-- **Rate limiting** on sign-in attempts and token-authenticated requests
-  (default 30 per minute per client), which is what makes password and token
-  guessing impractical. Ordinary browsing is not limited. A reverse proxy is
-  still the right place for a hard global limit — this one is per process.
+- **Rate limiting** on sign-in attempts - a password or a ticket, and the start
+  of a passkey or provider sign-in, which asks for nothing and keeps a round in
+  memory - and on token-authenticated requests (default 30 per minute per
+  client), which is what makes password and token guessing impractical. A client
+  is an IPv4 address, or an IPv6 network of a /64: one connection is handed a
+  whole /64 and can send from any address in it. Ordinary browsing is not
+  limited. A reverse proxy is still the right place for a hard global limit —
+  this one is per process.
 - **Secrets are never returned.** Database and LDAP passwords, and API tokens,
   are write-only over the API; clients get a `hasPassword` flag instead.
 - **Enumeration is avoided**: a wrong password and an unknown account fail

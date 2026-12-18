@@ -55,7 +55,9 @@ func TestATicketIsOpenedAndWorkedOnTheScreen(t *testing.T) {
 		t.Errorf("locking a ticket nobody owned left it without an owner: %q", facts)
 	}
 
-	p.run("read its history", p.click("#ticket-history summary"))
+	if !p.visible("#ticket-history-list") {
+		t.Error("a ticket's history starts folded away, where every fold starts open")
+	}
 
 	for _, want := range []string{"Opened the ticket", "Wrote a note", "Noted 15 minutes", "Locked it"} {
 		p.waitForText("#ticket-history-list", want)

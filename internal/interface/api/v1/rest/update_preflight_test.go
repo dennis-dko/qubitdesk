@@ -130,3 +130,35 @@ func binarySuffix() string {
 
 	return ""
 }
+
+// An image update into another application's database is refused, as a restart
+// into one is: the new image's first migration would end on a table already
+// there, and the updater removes the old image without looking.
+//
+// A later version's schema is not refused here, because the version being
+// installed may be the one it came from.
+//
+// Not parallel, because the stored connection is read from the working directory.
+func TestAnImageUpdateIntoAnotherApplicationsDatabaseIsRefused(t *testing.T) {
+	t.Chdir(t.TempDir())
+
+	sqliteWith(t, "foreign", "CREATE TABLE users (id INTEGER)")
+
+	if err := appconfig.SaveDatasource(appconfig.DatasourceFile, appconfig.Datasource{Dialect: "sqlite", Name: "foreign"}); err != nil {
+		t.Fatal(err)
+	}
+
+	h, hub, dir := imageUpdateUnderTest(t)
+	h.WithMigrationChain(schemaChain)
+
+	_, err := h.askForTheImage(requestContext(), "v9.9.9")
+	refusedWith(t, err, http.StatusConflict, "restartForeignDatabase")
+
+	if last, standing := hub.Last(); standing {
+		t.Errorf("%q was announced to every screen for an update that was refused", last.Kind)
+	}
+
+	if _, statErr := os.Stat(filepath.Join(dir, "request")); statErr == nil {
+		t.Error("the updater was asked to replace the container anyway")
+	}
+}

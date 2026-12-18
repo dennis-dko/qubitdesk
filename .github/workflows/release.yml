@@ -2,12 +2,15 @@ name: Release
 
 # Two ways in, and they mean different things.
 #
-# A merge to main releases the next version. The version is not written down
-# anywhere: this reads the newest tag and counts on, so there is no file to
-# forget to bump and no way for the tag and a constant to disagree. The patch
-# counts to 99 and then hands on to the minor - after v0.2.99 comes v0.3.0 - and
-# the minor does the same to the major; build/nextversion holds that rule and
-# its test. With no tags at all it starts at v0.1.0.
+# A merge to main releases the next version, when it changes something a
+# release is built from; one that changes only documentation, comments, tests or
+# this configuration goes in without a release, and build/shipped is what tells
+# the two apart. The version is not written down anywhere: this reads the newest
+# tag and counts on, so there is no file to forget to bump and no way for the
+# tag and a constant to disagree. The patch counts to 99 and then hands on to
+# the minor - after v0.2.99 comes v0.3.0 - and the minor does the same to the
+# major; build/nextversion holds that rule and its test. With no tags at all it
+# starts at v0.1.0.
 #
 # A tag pushed by hand (`task release VERSION=v1.2.3`) releases exactly that
 # version, and the next merge counts on from it - which is how a minor or major
@@ -145,6 +148,27 @@ jobs:
           # The newest version tag by version order, not by date: a patch tagged
           # late on an older line must not be read as the newest.
           latest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)"
+
+          # A merge that changes nothing a release is built from goes in without
+          # one - documentation, comments, tests, this configuration - rather
+          # than waiting for a release to ride with, or being released as the
+          # last version again under a new number. The maintainer's rule since
+          # 2026-12-13; build/shipped decides it, and says what it found.
+          #
+          # From the newest tag, not from the commit before: a merge whose own
+          # CI run the next one cancelled is still released by that one's.
+          if [ -n "$latest" ]; then
+            shipped="$(go run ./build/shipped "$latest" HEAD)"
+
+            if [ -z "$shipped" ]; then
+              echo "Nothing a release is built from has changed since $latest; nothing to release."
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+
+            echo "Changed since $latest in what a release is built from:"
+            echo "$shipped"
+          fi
 
           # The rule, and the test that holds it, live in build/nextversion: an
           # empty answer here becomes v0.1.0, and the patch hands on at 99.
@@ -524,6 +548,24 @@ jobs:
       # It also has to be this action that creates it. A tag pushed with
       # GITHUB_TOKEN triggers no further workflows, so a two-step "tag now,
       # release on the tag" arrangement would tag and then sit there.
+      # The contract the Android app of this release speaks with an installation.
+      # It is written into the release text as a comment GitHub does not show, so
+      # that an installation of an earlier release learns from the answer it
+      # already asks for whether this app fits it before offering it to its
+      # phones. It is read from the app's own declaration rather than written here
+      # a second time.
+      - name: Read the contract the app speaks
+        id: contract
+        run: |
+          set -euo pipefail
+          level=$(sed -n 's/^const val appContract = \([0-9][0-9]*\)$/\1/p' \
+            internal/interface/mobile/src/main/kotlin/io/github/dennisdko/qubitdesk/Installation.kt)
+          if [ -z "${level}" ]; then
+            echo "::error::Installation.kt declares no appContract, so no installation could tell whether this app fits it"
+            exit 1
+          fi
+          echo "level=${level}" >> "$GITHUB_OUTPUT"
+
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.version.outputs.version }}
@@ -552,8 +594,9 @@ jobs:
 
             `qubitdesk-web_*` is the installation: the server and its web
             interface. `qubitdesk-mobile_*.apk` is the Android app - the
-            installation's web interface in an app - which belongs to this release:
-            use it with an installation that runs this version. It is connected by
+            installation's web interface in an app. It works with every
+            installation that serves the contract it speaks, and an installation
+            offers it to its phones itself once it fits. It is connected by
             scanning the code a new personal token is shown with.
 
             An installation running a version from before the binary was called
@@ -574,6 +617,8 @@ jobs:
             read by docker compose and means nothing beside a binary.) Settings the
             interface can change are stored in the database and are **not** read
             from there.
+
+            <!-- qubitdesk-app-contract: ${{ steps.contract.outputs.level }} -->
           append_body: true
 
   # There is no deploy job, and that is the decision rather than a gap waiting to

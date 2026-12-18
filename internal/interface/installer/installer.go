@@ -4,14 +4,17 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,11 +58,14 @@ type Config struct {
 	// it. The password is never sent back.
 	Prefill appconfig.Datasource
 
-	// Schema is the newest migration this binary carries. A backup from a newer
-	// one is refused when it is uploaded, on this screen, rather than by the
-	// restore, which runs after the installer has handed over and can then only
-	// end the process. Zero sets no limit.
-	Schema int64
+	// Chain is this binary's migration chain, which what a database holds is read
+	// against before it is accepted - another application's tables or a later
+	// version's schema are refused here, while there is a screen to say so,
+	// because the start can only end on them. A backup from a schema newer than
+	// the chain's newest is refused when it is uploaded, for the same reason. A
+	// chain nobody attached reads every QubitDesk database as foreign and holds a
+	// backup to no limit.
+	Chain appconfig.Chain
 
 	// Secrets is the sealer built from this process's SECRET_KEY, which the
 	// installation it sets up will run with. A backup whose secrets it cannot open
@@ -162,16 +168,6 @@ func Serve(ctx context.Context, cfg Config) (Result, error) {
 
 	s := &server{cfg: cfg, done: make(chan handover, 1)}
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("/install/state", s.state)
-	mux.HandleFunc("/install/test", s.test)
-	mux.HandleFunc("/install/save", s.save)
-	mux.HandleFunc("/install/backup", s.backup)
-	mux.HandleFunc("/favicon.svg", s.favicon)
-	// Everything else is the page, so a bookmarked deep link into the
-	// application still lands somewhere that explains itself.
-	mux.HandleFunc("/", s.page)
-
 	// Bounded in every phase, because this answers anybody, before there is an
 	// account to sign in with, for as long as nobody answers it. Without
 	// IdleTimeout and ReadTimeout net/http waits for ever between two requests on
@@ -186,7 +182,7 @@ func Serve(ctx context.Context, cfg Config) (Result, error) {
 	// handler, only once the token has been checked.
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           mux,
+		Handler:           s.handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       120 * time.Second,
@@ -223,6 +219,8 @@ func Serve(ctx context.Context, cfg Config) (Result, error) {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
+	// Its listener is closed first whatever it answers; an error says only that a
+	// connection outlived the five seconds, which the application need not wait for.
 	_ = httpServer.Shutdown(shutdownCtx)
 
 	result := Result{
@@ -283,6 +281,83 @@ func portOf(addr net.Addr) string {
 	return ""
 }
 
+// handler answers every request the installer is sent.
+func (s *server) handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/install/state", s.state)
+	mux.HandleFunc("/install/test", s.test)
+	mux.HandleFunc("/install/save", s.save)
+	mux.HandleFunc("/install/backup", s.backup)
+	mux.HandleFunc("/favicon.svg", s.favicon)
+	// Everything else is the page, so a bookmarked deep link into the
+	// application still lands somewhere that explains itself.
+	mux.HandleFunc("/", s.page)
+
+	// Missing, the page answers 500 and the policy allows nothing inline.
+	page, _ := assets.ReadFile("asset/install.html")
+	csp := policy(page)
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := w.Header()
+
+		header.Set("Content-Security-Policy", csp)
+		// The frame refusal again, for a browser that predates frame-ancestors.
+		header.Set("X-Frame-Options", "DENY")
+		header.Set("X-Content-Type-Options", "nosniff")
+		header.Set("Referrer-Policy", "no-referrer")
+
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// policy is the Content-Security-Policy every answer of the installer carries.
+//
+// The application's, in rest.SecurityHeaders, refuses inline code altogether,
+// and this page is one self-contained file on purpose - served before there is
+// a database, by a process with nothing else to hand out - so what it carries
+// inline is allowed by its hash instead. The hashes are worked out from the page
+// the binary carries rather than written down, where the next edit to the page
+// would leave one stale and the installer blank.
+func policy(page []byte) string {
+	sources := map[string][]string{}
+
+	for _, m := range inlineCode.FindAllSubmatch(page, -1) {
+		kind, attributes, body := string(m[1]), m[2], m[3]
+
+		// A script with a type of its own is a data block, which is never run.
+		if kind == "script" && scriptType.Match(attributes) {
+			continue
+		}
+
+		sum := sha256.Sum256(body)
+		sources[kind] = append(sources[kind], "'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'")
+	}
+
+	allowed := func(kind string) string {
+		if len(sources[kind]) == 0 {
+			return "'none'"
+		}
+
+		return strings.Join(sources[kind], " ")
+	}
+
+	return strings.Join([]string{
+		"default-src 'none'",
+		"script-src " + allowed("script"),
+		"style-src " + allowed("style"),
+		"img-src 'self'",
+		"connect-src 'self'",
+		"form-action 'self'",
+		"base-uri 'none'",
+		"frame-ancestors 'none'",
+	}, "; ")
+}
+
+var (
+	inlineCode = regexp.MustCompile(`(?s)<(script|style)(\s[^>]*)?>(.*?)</(?:script|style)>`)
+	scriptType = regexp.MustCompile(`\btype\s*=`)
+)
+
 func (s *server) page(w http.ResponseWriter, r *http.Request) {
 	page, err := assets.ReadFile("asset/install.html")
 	if err != nil {
@@ -295,8 +370,6 @@ func (s *server) page(w http.ResponseWriter, r *http.Request) {
 	// Nothing here should be cached: the next request to this URL is meant to
 	// be answered by the application, not by a stale installer page.
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Referrer-Policy", "no-referrer")
 
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -408,19 +481,44 @@ func (s *server) state(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, response)
 }
 
+// test answers POST /install/test: whether the connection works, and what the
+// database behind it holds, so the page can say whether the start sets up a new
+// installation or takes over the one already there.
 func (s *server) test(w http.ResponseWriter, r *http.Request) {
 	given, ok := s.accept(w, r)
 	if !ok {
 		return
 	}
 
-	if err := appconfig.TestDatasource(r.Context(), given.Datasource); err != nil {
-		writeError(w, http.StatusBadRequest, probeFailure(err))
+	contents, refused := s.usable(r, given.Datasource)
+	if refused != nil {
+		writeError(w, http.StatusBadRequest, refused)
 
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "contents": contents})
+}
+
+// usable reads what the database a connection reaches holds, and refuses one the
+// start could not use: a connection that does not work, one the driver would read
+// otherwise than it was typed, another application's tables, a later version's
+// schema, and an empty database while the one its connection reached up to
+// v0.4.63 holds an installation.
+//
+// Asked on this screen because the start can only end on any of them, and the
+// connection it ends on is the one written down - so no start serves this screen
+// again to put it right, until somebody removes the file by hand. Otherwise an
+// empty database or a file that is not there yet is not asked about: a new
+// installation is what this screen is for. It reads without making anything, so
+// a file somebody only tried is not left behind.
+func (s *server) usable(r *http.Request, ds appconfig.Datasource) (appconfig.Contents, error) {
+	contents, err := appconfig.ChooseDatasource(r.Context(), ds, s.cfg.Chain)
+	if err != nil {
+		return "", probeFailure(err)
+	}
+
+	return contents, contents.Refusal()
 }
 
 // probeFailure is a connection that could not be opened, named so the page can
@@ -450,11 +548,11 @@ func (s *server) save(w http.ResponseWriter, r *http.Request) {
 	// handed over, the next start with the file, and the two must be one value.
 	ds := given.AsStored()
 
-	// Probed before it is written, not after. A saved connection that does not
-	// work would leave the process unable to start and unable to serve the
-	// screen that could fix it - the one state this design must not reach.
-	if err := appconfig.TestDatasource(r.Context(), ds); err != nil {
-		writeError(w, http.StatusBadRequest, probeFailure(err))
+	// Read before it is written, not after. A saved connection the start cannot
+	// use would leave the process unable to start and unable to serve the screen
+	// that could fix it - the one state this design must not reach.
+	if _, refused := s.usable(r, ds); refused != nil {
+		writeError(w, http.StatusBadRequest, refused)
 
 		return
 	}

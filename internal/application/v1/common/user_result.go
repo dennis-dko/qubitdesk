@@ -1,6 +1,10 @@
 package common
 
-import "github.com/dennis-dko/qubitdesk/internal/domain/model"
+import (
+	"time"
+
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+)
 
 // UserResult result model. It deliberately carries no password material, so a
 // hash cannot leak by being passed outwards.
@@ -42,6 +46,20 @@ type UserResult struct {
 	// Theme is the appearance this account reads in; empty follows the clock.
 	Theme    string
 	TourSeen bool
+
+	// Dashboard is the order of this account's tiles on the overview; empty is
+	// the order the screen ships with.
+	Dashboard []string
+
+	// Access is how the account stood when the result was built, and LockedUntil
+	// when a lock ends; see model.User.AccessAt. DeactivatedByDirectory says a
+	// run took it out of use because Active Directory switched it off.
+	Access                 model.Access
+	LockedUntil            *time.Time
+	DeactivatedByDirectory bool
+
+	// Version is what the account form sends back; see Version.
+	Version string
 }
 
 func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
@@ -50,6 +68,7 @@ func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
 	}
 
 	userResult := make([]*UserResult, 0, len(userModels))
+	now := time.Now()
 
 	for _, userModel := range userModels {
 		userResult = append(userResult, &UserResult{
@@ -67,6 +86,12 @@ func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
 			Timezone:           userModel.Timezone,
 			Theme:              userModel.Theme,
 			TourSeen:           userModel.TourSeen,
+			Dashboard:          userModel.Dashboard,
+			Access:             userModel.AccessAt(now),
+			LockedUntil:        userModel.LockedUntil,
+
+			DeactivatedByDirectory: userModel.DeactivatedByDirectory,
+			Version:                AccountVersion(userModel),
 		})
 	}
 

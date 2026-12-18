@@ -166,9 +166,15 @@ type Config struct {
 // rules rather than sensible ones, because a screen that shows what should have
 // happened instead of what did is worse than no screen.
 type Telemetry struct {
-	// LogLevel is how much this process is writing. Resolved the way GoFr does
-	// it, which means anything it could not read shows as INFO - because that is
-	// what it silently became.
+	// LogLevel is the level GoFr was started at. Resolved the way GoFr does it,
+	// which means anything it could not read shows as INFO - because that is what
+	// it silently became.
+	//
+	// It is not how much the log carries wherever main captures the output, which
+	// is wherever the capture can be made: main widens LOG_LEVEL to DEBUG for the
+	// log sink to filter before GoFr reads it, so this reads DEBUG there, and the
+	// level in force is the sink's. SettingsHandler.active and the restart card's
+	// liveLogLevel ask the sink for that reason, and so must anything else.
 	LogLevel string
 
 	// MetricsPort is where /metrics is served, or 0 when the endpoint is off.
@@ -187,9 +193,10 @@ type Telemetry struct {
 // MetricsPath is where GoFr serves the metrics on the metrics port.
 //
 // Beside them, on the same port, it serves Go's profiling endpoints under
-// /debug/pprof/ - with no authentication and outside the middleware chain, so
-// none of this application's own protections apply to either. Anywhere that port
-// is reachable, so is a heap dump.
+// /debug/pprof/ and, since v1.65.0, a /health naming the database's address and
+// name - with no authentication and outside the middleware chain, so none of this
+// application's own protections apply to any of them. Anywhere that port is
+// reachable, so is a heap dump.
 const MetricsPath = "/metrics"
 
 // MetricsServed reports whether this process serves the metrics endpoint.

@@ -21,8 +21,7 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
-		chromedp.WaitVisible("#form-notification", chromedp.ByID))
+	p.run("open the communication", p.click(`.tab[data-view="communication"]`), p.startCreating("notification"))
 
 	const english = `#notification-messages [data-language="en"]`
 

@@ -36,7 +36,7 @@ func TestAnUnfinishedEnrolmentDoesNotSurviveTheSignOut(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("start enrolling", p.click(`.tab[data-view="settings"]`),
+	p.run("start enrolling", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#totp-card", chromedp.ByID),
 		p.click("#totp-begin"),
@@ -75,8 +75,15 @@ func TestAnUnfinishedEnrolmentDoesNotSurviveTheSignOut(t *testing.T) {
 			"so this case would pass whatever the sign-out does", secret, shown)
 	}
 
-	p.run("sign out", p.click("#logout"),
+	// Through doLogout, which the way out calls: the setup stands in a window of
+	// its own since 2026-12-01 and covers the bar the way out is on, and a session
+	// the server ends reaches the same place with the window open.
+	p.run("sign out", chromedp.Evaluate(`doLogout(); true`, nil),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	if windows := p.count(".form-overlay"); windows != 0 {
+		t.Errorf("%d window(s) of the setup still stand over the sign-in after signing out", windows)
+	}
 
 	after, afterURI, afterSrc, stillShown := read("after signing out")
 
@@ -117,7 +124,7 @@ func TestAnEnrolmentUnderWayOutlivesAReloadOfItsScreen(t *testing.T) {
 	p := open(t)
 	p.readyWorker()
 
-	p.run("begin enrolling", p.click(`.tab[data-view="settings"]`),
+	p.run("begin enrolling", p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#totp-begin", chromedp.ByID),
 		p.click("#totp-begin"))

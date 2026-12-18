@@ -36,7 +36,41 @@ var scheduleBounds = [ScheduleFields][2]int{
 // An empty expression is valid and means "do not schedule it", which is the
 // default and the safe one: a run deletes accounts the directory no longer
 // holds, and leaves the tickets they owned without an owner.
+//
+// It takes less than ScheduleMatches reads, by three forms the scheduler refuses
+// and this once let through: a sign on a number, a number before a step's slash -
+// "5/20", which the scheduler wants as "5-59/20" - and a star in a list beside
+// something else. The scheduler itself is asked in cmd, by
+// TestEveryScheduleTheCardsTakeIsOneGoFrRuns.
 func ValidSchedule(expression string) bool {
+	if !readableSchedule(expression) {
+		return false
+	}
+
+	for _, field := range strings.Fields(expression) {
+		for item := range strings.SplitSeq(field, ",") {
+			base, _, stepped := strings.Cut(item, "/")
+
+			switch {
+			case strings.Contains(item, "+"):
+				return false
+			case stepped && base != "*" && !strings.Contains(base, "-"):
+				return false
+			case item == "*" && field != "*":
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
+// readableSchedule reports whether ScheduleMatches can read an expression: what
+// ValidSchedule takes, and the three forms it took before it was held to the
+// scheduler's grammar, so that a backup plan stored in one of them goes on
+// running rather than stopping without a word. Saving it again asks for it
+// written the scheduler's way.
+func readableSchedule(expression string) bool {
 	expression = strings.TrimSpace(expression)
 	if expression == "" {
 		return true
@@ -130,7 +164,7 @@ func validScheduleNumber(item string, minimum, maximum int) bool {
 // the week are alternatives when both are given, and only the one that is given
 // counts when the other is a star.
 func ScheduleMatches(expression string, at time.Time) bool {
-	if strings.TrimSpace(expression) == "" || !ValidSchedule(expression) {
+	if strings.TrimSpace(expression) == "" || !readableSchedule(expression) {
 		return false
 	}
 
@@ -156,7 +190,9 @@ func ScheduleMatches(expression string, at time.Time) bool {
 	}
 }
 
-// scheduleNames reports whether a field of a valid schedule names a value.
+// scheduleNames reports whether a field of a readable schedule names a value. A
+// number before a step's slash starts the step there and runs to the end of the
+// field, as it does in the cron it was written for.
 func scheduleNames(field string, minimum, maximum, value int) bool {
 	for item := range strings.SplitSeq(field, ",") {
 		from, to, step := minimum, maximum, 1

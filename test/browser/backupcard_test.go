@@ -21,7 +21,7 @@ func TestTheBackupCardMakesAndKeepsABackup(t *testing.T) {
 	p := openWith(t, "BACKUP_PASSPHRASE=the installation's own passphrase")
 	p.readyAdmin()
 
-	p.run("open the settings", p.click(`.tab[data-view="admin"]`))
+	p.run("open the settings", p.openFromTheAccount("admin"))
 	p.showTabOf("#backup-card")
 
 	if p.visible("#backup-off") || !p.visible("#backup-now") {
@@ -70,7 +70,7 @@ func TestTheBackupCardSaysWhatToSetWithoutAPassphrase(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the settings", p.click(`.tab[data-view="admin"]`))
+	p.run("open the settings", p.openFromTheAccount("admin"))
 	p.showTabOf("#backup-card")
 
 	if p.visible("#backup-now") {
@@ -99,7 +99,7 @@ func TestTheBackupPlanStandsApartFromTheButtonAboveIt(t *testing.T) {
 	p := openWith(t, "BACKUP_PASSPHRASE=the installation's own passphrase")
 	p.readyAdmin()
 
-	p.run("open the settings", p.click(`.tab[data-view="admin"]`))
+	p.run("open the settings", p.openFromTheAccount("admin"))
 	p.showTabOf("#backup-card")
 	p.waitShown("#backup-now")
 
@@ -143,7 +143,7 @@ func TestTheBackupCardsExplanationsAreNotWarnings(t *testing.T) {
 	p := openWith(t, "BACKUP_PASSPHRASE=the installation's own passphrase")
 	p.readyAdmin()
 
-	p.run("open the settings", p.click(`.tab[data-view="admin"]`))
+	p.run("open the settings", p.openFromTheAccount("admin"))
 	p.showTabOf("#backup-card")
 	p.waitShown("#backup-now")
 

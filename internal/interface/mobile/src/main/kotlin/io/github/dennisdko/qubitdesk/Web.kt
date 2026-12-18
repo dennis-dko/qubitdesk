@@ -20,7 +20,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
@@ -77,12 +76,10 @@ fun WebScreen(address: String, words: Language, shown: Int, onSignedOut: () -> U
         resources.openRawResource(R.raw.keep_download).bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
 
-    // The web interface's automatic appearance asks prefers-color-scheme, which a
-    // WebView answers from the isLightTheme of the theme it was made with rather
-    // than from the phone: the app's own theme is light, so it is made with the
-    // theme of the mode the phone is in. A change of mode makes the activity
-    // anew, and the WebView with it.
-    val dark = isSystemInDarkTheme()
+    // Made with the theme of the hour, which is what the page's automatic
+    // appearance follows too - see Daylight - so that what a WebView draws of its
+    // own, before the page has, is the page's colour rather than the phone's.
+    val dark = darkByTheClock()
 
     val view = remember {
         WebView(

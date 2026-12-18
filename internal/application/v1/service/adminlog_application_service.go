@@ -60,17 +60,91 @@ func (s *AdminLogService) Record(ctx context.Context, actorID uint, action strin
 	})
 }
 
-// Page reads up to limit changes older than beforeID - zero for the newest - with
-// the names their ids carry now, and says whether there are older ones still.
-func (s *AdminLogService) Page(ctx context.Context, beforeID uint, limit int) ([]AdminLogEntry, bool, error) {
-	events, err := s.events.Before(ctx, beforeID, limit+1)
-	if err != nil {
-		return nil, false, err
+// AdminLogQuery is the part of the log a page asks for. Its zero value is the
+// newest changes of every kind.
+type AdminLogQuery struct {
+	// Text keeps the changes made by or to an account or a role whose name
+	// contains it, or whose action or detail does, whatever its case.
+	Text string
+
+	// Actions keeps, beside what Text keeps, the changes of the actions whose
+	// sentence on screen contains it - which the screen works out, in its
+	// reader's language, since nothing here words the log.
+	Actions []string
+
+	// Area keeps the changes to one part of the installation: one of the keys
+	// of adminLogAreas, or empty for every change.
+	Area string
+
+	// BeforeID keeps the changes older than this one; zero reads from the newest.
+	BeforeID uint
+
+	// Offset skips that many of the changes kept, and Limit is the page's size.
+	Offset uint
+	Limit  uint
+
+	// Ascending reads the oldest change first, as an audit reads a period.
+	Ascending bool
+}
+
+// AdminLogPage is a page of the log: its changes, how many the query keeps
+// altogether, and whether older ones remain.
+type AdminLogPage struct {
+	Entries []AdminLogEntry
+	Total   uint
+	More    bool
+}
+
+// adminLogAreas sorts the changes by the part of the installation they were
+// made to, by how their action begins - which is what the log's filter offers.
+// Each action the log records belongs to exactly one, and test/adminlog_test.go
+// holds every one of them to that.
+var adminLogAreas = map[string][]string{
+	"accounts":      {"user.", "users.", "contact.portal"},
+	"roles":         {"role.", "roles."},
+	"settings":      {"settings.", "sysconfig."},
+	"installation":  {"installation."},
+	"directory":     {"directory."},
+	"ticketsetup":   {"queue.", "state.", "priority.", "type.", "calendar.", "serviceLevel.", "unlockStateTypes."},
+	"catalog":       {"catalog.", "classDefinition."},
+	"communication": {"template.", "notification.", "mailbox."},
+	"automation":    {"macro.", "execPlan.", "job."},
+}
+
+// Page reads the part of the log the query asks for, with the names its ids
+// carry now. An area the log does not have is refused rather than answered with
+// nothing, because an empty page would read as no change having been made.
+func (s *AdminLogService) Page(ctx context.Context, query AdminLogQuery) (AdminLogPage, error) {
+	filter := repository.AdminEventFilter{
+		Text: query.Text, Actions: query.Actions, BeforeID: query.BeforeID, Offset: query.Offset,
+		Limit: query.Limit + 1, Ascending: query.Ascending,
 	}
 
-	more := len(events) > limit
+	if query.Area != "" {
+		prefixes, known := adminLogAreas[query.Area]
+		if !known {
+			return AdminLogPage{}, apperror.InvalidFields("area")
+		}
+
+		filter.Prefixes = prefixes
+	}
+
+	if query.Text != "" {
+		var err error
+
+		if filter.People, filter.Roles, err = s.named(ctx, query.Text); err != nil {
+			return AdminLogPage{}, err
+		}
+	}
+
+	events, total, err := s.events.Find(ctx, filter)
+	if err != nil {
+		return AdminLogPage{}, err
+	}
+
+	more := uint(len(events)) > query.Limit
 	if more {
-		events = events[:limit]
+		events = events[:query.Limit]
 	}
 
 	names := namer{users: s.users, roles: s.roles, contacts: s.contacts, catalog: s.catalog, known: map[string]string{}}
@@ -80,7 +154,7 @@ func (s *AdminLogService) Page(ctx context.Context, beforeID uint, limit int) ([
 		entry := AdminLogEntry{AdminEvent: event}
 
 		if entry.ActorName, err = names.user(ctx, event.ActorID); err != nil {
-			return nil, false, err
+			return AdminLogPage{}, err
 		}
 
 		switch {
@@ -96,13 +170,45 @@ func (s *AdminLogService) Page(ctx context.Context, beforeID uint, limit int) ([
 		}
 
 		if err != nil {
-			return nil, false, err
+			return AdminLogPage{}, err
 		}
 
 		entries = append(entries, entry)
 	}
 
-	return entries, more, nil
+	return AdminLogPage{Entries: entries, Total: total, More: more}, nil
+}
+
+// named finds the accounts and the roles whose names contain text, whatever its
+// case, for the log to find the changes made by and to them: it keeps ids, so a
+// name can only be searched where the name is kept. Folded here rather than in
+// the database, so an umlaut finds its capital on every dialect.
+func (s *AdminLogService) named(ctx context.Context, text string) (people, roles []uint, err error) {
+	text = strings.ToLower(text)
+
+	users, err := s.users.GetAll(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	for _, user := range users {
+		if strings.Contains(strings.ToLower(user.Name), text) {
+			people = append(people, user.ID)
+		}
+	}
+
+	all, err := s.roles.GetAll(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	for _, role := range all {
+		if strings.Contains(strings.ToLower(role.Name), text) {
+			roles = append(roles, role.ID)
+		}
+	}
+
+	return people, roles, nil
 }
 
 // namer reads the names a page of the log needs, each once.
