@@ -4,6 +4,7 @@ package browser
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -125,7 +126,8 @@ func TestWhatWasTypedIsStillThereAfterAReload(t *testing.T) {
 // in the next ticket's form, and the answer went to them. So each ticket keeps
 // its own: another ticket opens on an empty form, its own words come back when
 // it is opened again - a template it was started from too, which no typing
-// announces - a reload keeps both where they were written, a ticket put away
+// announces - a reload keeps both where they were written, with the templates
+// still offered beside a draft put back, a ticket put away
 // takes its words out of the form, and an article sent takes its draft with it
 // and nobody else's, even when another ticket was opened while it was on its
 // way.
@@ -175,6 +177,16 @@ func TestAnArticleIsKeptWithTheTicketItWasWrittenFor(t *testing.T) {
 	p.run("open the tickets again", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
 
 	written("after a reload", "Beta screen", "We are on it.")
+
+	var offered []string
+
+	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#form-article [name="template"] option')]
+		.map((option) => option.textContent))`, &offered)
+
+	if !slices.Contains(offered, "On it") || !p.visible(`#form-article label:has(> [name="template"])`) {
+		t.Errorf("beside a draft put back after a reload, the templates offered are %q", offered)
+	}
+
 	written("after a reload", "Alpha printer", "Alpha's answer")
 
 	p.run("back to the list", p.click("#ticket-close"))

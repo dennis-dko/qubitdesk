@@ -8629,15 +8629,16 @@ function resetTemplateForm() {
 }
 
 /**
- * Offers the templates of the ticket that is open in the article form. Not over
- * an article somebody is part way through writing, whose choice of template is
- * theirs.
+ * Offers the templates of the ticket that is open in the article form, over an
+ * article being written too: a template is used the moment it is chosen and the
+ * choice goes back to none, so there is no choice to keep - and a draft put
+ * back marks its form as being written, which left the choice empty beside it.
  */
 function offerTemplates(templates) {
   const article = $('#form-article');
   cache.ticketTemplates = templates;
 
-  if (!article || beingEdited(article)) return;
+  if (!article) return;
 
   fillSelect(article.elements.template,
     templates.map((template) => ({ value: String(template.id), label: template.name })),
