@@ -10,7 +10,10 @@ import (
 
 // AddAttachment keeps a file with an article of a ticket the caller works on.
 // The file is bounded here rather than only where it arrives, because it will
-// arrive by more than one road: an upload now, a mail later.
+// arrive by more than one road: an upload now, a mail later. An answer by mail
+// takes no file once it is written: the message goes out with the files it was
+// written with, and one added later would be kept beside a message that went
+// without it - or with it, had the minute's sending not come round yet.
 func (s *TicketApplicationService) AddAttachment(
 	ctx context.Context,
 	caller *Principal,
@@ -22,8 +25,14 @@ func (s *TicketApplicationService) AddAttachment(
 		return nil, err
 	}
 
-	if err := s.articleOf(ctx, ticket.ID, articleID); err != nil {
+	article, err := s.articleOf(ctx, ticket.ID, articleID)
+	if err != nil {
 		return nil, err
+	}
+
+	if article.Sending != nil {
+		return nil, apperror.Conflictf("an answer by mail goes out with the files it was written with").
+			WithCode("mailAnswerFixed")
 	}
 
 	attachment, err := boundedAttachment(ticket.ID, articleID, file)
@@ -103,19 +112,20 @@ func (s *TicketApplicationService) Attachment(
 	return attachment, nil
 }
 
-// articleOf answers whether the article is one of the ticket's; one that is not
-// is not found, as it would be in a ticket the caller does not reach.
-func (s *TicketApplicationService) articleOf(ctx context.Context, ticketID, articleID uint) error {
+// articleOf is the article of the ticket's with the id given; one that is not
+// the ticket's is not found, as it would be in a ticket the caller does not
+// reach.
+func (s *TicketApplicationService) articleOf(ctx context.Context, ticketID, articleID uint) (*model.Article, error) {
 	articles, err := s.tickets.Articles(ctx, ticketID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	for _, article := range articles {
 		if article.ID == articleID {
-			return nil
+			return article, nil
 		}
 	}
 
-	return apperror.NotFound("article", strconv.FormatUint(uint64(articleID), 10))
+	return nil, apperror.NotFound("article", strconv.FormatUint(uint64(articleID), 10))
 }

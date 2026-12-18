@@ -256,3 +256,37 @@ func TestAnAnswerByMailIsOfferedToTheContactsAddress(t *testing.T) {
 		}
 	}
 }
+
+// An answer by mail goes out with the files it was written with, so none is
+// added to it afterwards: kept beside a message that went without it - or with
+// it, had the minute's sending not come round yet - the file would say
+// something about the message that nobody could check. A note still takes one.
+func TestNoFileIsAddedToAnAnswerByMailOnceItIsWritten(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	tickets := f.tickets.WithOutgoing(aServer)
+	ticket := f.open(t, f.agent, f.desk, "Printer jams")
+	file := service.AttachedFile{Name: "jam.txt", Type: "text/plain", Content: []byte("page 3")}
+
+	answer, err := tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+		Channel: ptr("email"), Body: ptr("It is fixed."), To: ptr("carl@example.com"),
+	})
+	if err != nil {
+		t.Fatalf("answer by mail: %v", err)
+	}
+
+	if _, err := tickets.AddAttachment(ctx, f.agent, ticket.ID, answer.ID, file); errorCode(err) != "mailAnswerFixed" {
+		t.Errorf("a file added to an answer by mail answered %v, want mailAnswerFixed", err)
+	}
+
+	note, err := tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+		Channel: ptr("note"), Body: ptr("Checked the roller."),
+	})
+	if err != nil {
+		t.Fatalf("write a note: %v", err)
+	}
+
+	if _, err := tickets.AddAttachment(ctx, f.agent, ticket.ID, note.ID, file); err != nil {
+		t.Errorf("a file added to a note answered %v", err)
+	}
+}

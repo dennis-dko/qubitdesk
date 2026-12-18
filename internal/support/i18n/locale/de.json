@@ -740,6 +740,7 @@
   "err.macroNameTaken": "Es gibt bereits ein Makro namens „{0}“.",
   "err.macroPassedOver": "Das Makro ist ungültig oder gelöscht und wurde übergangen.",
   "err.macroStepInvalid": "Schritt {0} des Makros kann so nicht ausgeführt werden: „{1}“ ist nicht gültig.",
+  "err.mailAnswerFixed": "Eine Antwort per Mail geht mit den Dateien hinaus, mit denen sie geschrieben wurde – nachträglich lässt sich keine anhängen.",
   "err.mailFolderMissing": "Das Postfach hat keinen Ordner „{0}“.",
   "err.mailMessageRefused": "Der Mailserver hat die Nachricht abgelehnt.",
   "err.mailPlainNotLocal": "Ein Postfach auf {0} wird nur von diesem Rechner aus unverschlüsselt erreicht – wähle TLS oder STARTTLS.",
