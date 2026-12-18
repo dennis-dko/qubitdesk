@@ -1796,6 +1796,7 @@
   "push.unsubscribe": "Nicht mehr an diesen Browser schicken",
   "queue.mail": "E-Mail",
   "queue.mailHint": "Eine Nachricht an die Adresse der Queue landet in der Queue, gleich über welches Postfach sie ankommt.",
+  "queue.signatureHint": "Die Signatur steht unter jeder Antwort per Mail aus der Queue. <KIX_CURRENT_UserFirstname>, <KIX_CURRENT_UserLastname>, <KIX_CURRENT_Email>, <KIX_QUEUE_Name> und <KIX_TICKET_Number> setzen ein, wer sie schreibt, die Queue und das Ticket.",
   "queueaccess.read": "liest ihre Tickets",
   "queueaccess.write": "arbeitet darin",
   "recipient.AgentMyQueues": "Wer seine Queue gewählt hat",

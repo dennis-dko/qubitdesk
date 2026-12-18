@@ -233,3 +233,67 @@ func TestAnArticleIsForwardedOnTheTicket(t *testing.T) {
 		t.Error("once the forward is written the form goes on forwarding")
 	}
 }
+
+// An answer by mail is signed with its queue's signature as the channel is
+// chosen, as KIX18 puts the team's signature under an answer: filled for the
+// ticket and the agent writing, below the place to write, and once however
+// often the channel is chosen. A forward puts it above what it quotes.
+func TestAnAnswerByMailIsSignedWithItsQueuesSignature(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`
+		await api('/mail-server', { method: 'PUT', body: JSON.stringify(
+			{ host: '127.0.0.1', port: 2525, security: 'none', from: 'desk@example.com' }) });
+		me.sendsMail = (await api('/me')).sendsMail;
+		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await api('/queues/' + desk.id, { method: 'PUT', body: JSON.stringify(
+			{ signature: 'Kind regards\n<KIX_CURRENT_UserFirstname>\n<KIX_QUEUE_Name>' }) });
+		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.' });`)
+
+	p.run("open the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
+	p.openTicketTitled("Printer jams")
+
+	choose := func(channel string) chromedp.Action {
+		return chromedp.Evaluate(`(() => {
+			const choice = document.querySelector('#form-article [name="channel"]');
+			choice.value = `+jsString(channel)+`;
+			choice.dispatchEvent(new Event('change', { bubbles: true }));
+			return true;
+		})()`, nil)
+	}
+
+	const signature = "Kind regards\nSystem\nService Desk"
+
+	// Read whole: p.value trims, and the place to write is the space above.
+	body := func() string {
+		var raw string
+
+		p.evalJSON(`JSON.stringify(document.querySelector('#form-article [name="body"]').value)`, &raw)
+
+		return raw
+	}
+
+	p.run("answer by mail", choose("email"))
+
+	if got := body(); got != "\n\n"+signature {
+		t.Errorf("chosen, an answer by mail reads %q; want the place to write and the signature below it", got)
+	}
+
+	p.run("a note after all, and mail again", choose("note"), choose("email"))
+
+	if got := body(); strings.Count(got, signature) != 1 {
+		t.Errorf("chosen twice, an answer by mail reads %q; want the signature once", got)
+	}
+
+	p.run("start over", chromedp.Evaluate(`document.querySelector('#form-article').reset()`, nil))
+	p.run("forward the opening", chromedp.Evaluate(`[...document.querySelectorAll('#ticket-articles > li')]
+		.find((entry) => entry.textContent.includes('It jams.')).querySelector('.row button.link').click()`, nil))
+
+	forward := body()
+	if at := strings.Index(forward, signature); at < 0 || at > strings.Index(forward, "Forwarded message") {
+		t.Errorf("a forward reads %q; want the signature above what it quotes", forward)
+	}
+}

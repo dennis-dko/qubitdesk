@@ -11927,6 +11927,9 @@ let replyAddress = '';
 /** The articles of the ticket that is open, which the article form may forward one of. */
 let articlesShown = [];
 
+/** What an answer by mail from the queue of the ticket that is open is signed with, filled for it. */
+let signatureShown = '';
+
 /**
  * Offers the article form its channels: a note and a call always, and an
  * answer by mail where an outgoing server is set up - the server refuses one
@@ -12005,10 +12008,25 @@ function forwardArticle(article) {
   if (!form.elements.subject.value.trim()) {
     form.elements.subject.value = /^fwd:/i.test(subject) ? subject : `Fwd: ${subject}`;
   }
-  body.value = body.value.trim() ? `${body.value.trimEnd()}\n\n${forwardedQuote(article)}` : `\n\n${forwardedQuote(article)}`;
+  const signed = signatureShown && !body.value.includes(signatureShown) ? `${signatureShown}\n\n` : '';
+  const quoted = `${signed}${forwardedQuote(article)}`;
+
+  body.value = body.value.trim() ? `${body.value.trimEnd()}\n\n${quoted}` : `\n\n${quoted}`;
 
   form.elements.channel.dispatchEvent(new Event('change', { bubbles: true }));
   form.elements.to.focus();
+}
+
+/**
+ * Signs an answer by mail with its queue's signature where it is not signed
+ * yet, as KIX18 puts the team's signature under an answer: below whatever is
+ * written, the place to write left above it.
+ */
+function signTheAnswer(form) {
+  const body = form.elements.body;
+  if (form.elements.channel.value !== 'email' || !signatureShown || body.value.includes(signatureShown)) return;
+
+  body.value = body.value.trim() ? `${body.value.trimEnd()}\n\n${signatureShown}` : `\n\n${signatureShown}`;
 }
 
 /** An article as a forward quotes it, its header in the reader's words. */
@@ -12936,13 +12954,15 @@ async function openTicket(id, { keepPlace = false } = {}) {
   let assignees;
 
   let templates;
+  let signed;
 
   try {
-    [ticket, articles, history, templates] = await Promise.all([
+    [ticket, articles, history, templates, signed] = await Promise.all([
       api(`/tickets/${id}`), api(`/tickets/${id}/articles`), api(`/tickets/${id}/history`),
       // Asked only of whoever may write in tickets, the right the server hands
       // them out to; anybody else would turn the whole ticket into a refusal.
       can('tickets:write') ? api(`/tickets/${id}/templates`) : { items: [] },
+      can('tickets:write') ? api(`/tickets/${id}/signature`) : { signature: '' },
     ]);
 
     assignees = (await api(`/tickets/assignees?queue=${ticket.queueId}`))?.items ?? [];
@@ -12959,6 +12979,7 @@ async function openTicket(id, { keepPlace = false } = {}) {
   if (!newest()) return;
 
   openTicketShown = ticket;
+  signatureShown = signed?.signature ?? '';
   drawTicketDetail(ticket, articles?.items ?? [], history?.items ?? []);
   offerTemplates(templates?.items ?? []);
 
@@ -13027,6 +13048,7 @@ function forgetTheOpenTicket() {
   ticketAsked = null;
   replyAddress = '';
   articlesShown = [];
+  signatureShown = '';
 
   const card = $('#ticket-detail');
   if (!card) return;
@@ -13637,7 +13659,10 @@ function wireTickets() {
 
   const article = $('#form-article');
   offerArticleChannels();
-  article.elements.channel.addEventListener('change', () => showMailFields(article));
+  article.elements.channel.addEventListener('change', () => {
+    showMailFields(article);
+    signTheAnswer(article);
+  });
   article.elements.forwards.addEventListener('change', () => showMailFields(article));
   $('#article-dont-forward').addEventListener('click', () => {
     article.elements.forwards.value = '';
@@ -14526,6 +14551,7 @@ function editQueue(queue) {
   form.elements.valid.checked = queue.valid;
   form.elements.portal.checked = queue.portal;
   form.elements.email.value = queue.email ?? '';
+  form.elements.signature.value = queue.signature ?? '';
 
   fillFollowUps(form);
   form.elements.followUp.value = queue.followUp;
@@ -14585,6 +14611,7 @@ function saveQueue(form) {
     valid: form.elements.valid.checked,
     portal: form.elements.portal.checked,
     email: form.elements.email.value.trim(),
+    signature: form.elements.signature.value.trim(),
 
     // Said out loud when there is none: a parent sent as nothing cannot be told
     // apart from one that was not sent, and a correction would keep the old one.
