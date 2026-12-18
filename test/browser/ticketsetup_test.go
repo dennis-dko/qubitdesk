@@ -173,6 +173,7 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 		chromedp.SetValue(`#form-queue [name="email"]`, "second@example.com", chromedp.ByQuery),
 		chromedp.SetValue(`#form-queue [name="signature"]`, "Kind regards\n<QBD_QUEUE_Name>", chromedp.ByQuery),
 		chromedp.SetValue(`#form-queue [name="autoReply"]`, "Thank you - ticket <QBD_TICKET_Number>.", chromedp.ByQuery),
+		chromedp.SetValue(`#form-queue [name="followUpRejection"]`, "It is closed.", chromedp.ByQuery),
 		p.click("#queue-submit"))
 	p.waitForText("#table-queue tbody", "Service Desk › Second level")
 
@@ -247,6 +248,10 @@ func (p *page) queueMailIs(which string) {
 
 	if receipt := p.value(`#form-queue [name="autoReply"]`); receipt != "Thank you - ticket <QBD_TICKET_Number>." {
 		p.t.Errorf("%s holds %q as its receipt", which, receipt)
+	}
+
+	if rejection := p.value(`#form-queue [name="followUpRejection"]`); rejection != "It is closed." {
+		p.t.Errorf("%s holds %q as its rejection", which, rejection)
 	}
 }
 

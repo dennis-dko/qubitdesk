@@ -54,6 +54,10 @@ const (
 	// MaxAutoReplyLength bounds a queue's receipt, a few sentences answering a
 	// customer's message, for the same reason.
 	MaxAutoReplyLength = MaxDescriptionLength
+
+	// MaxRejectionLength bounds what a queue tells the sender of an answer it
+	// takes no more, for the same reason; VARCHAR(2000) holds it.
+	MaxRejectionLength = MaxDescriptionLength
 )
 
 // What the installation may call itself.

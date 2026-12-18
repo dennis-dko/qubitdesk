@@ -262,6 +262,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261218010100: {UP: func(d migration.Datasource) error {
 			return createIndex(d, "idx_mail_outbox_due", "mail_outbox", "next_attempt_at")
 		}},
+
+		// What the sender of an answer a queue takes no more is told.
+		20261218020000: {UP: addQueueFollowUpRejection},
 	})
 }
 
@@ -1730,6 +1733,15 @@ func createMailOutbox(d migration.Datasource, dialect string) error {
 		sent_at %[3]s,
 		created_at %[3]s NOT NULL
 	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect)))
+}
+
+// addQueueFollowUpRejection keeps what the sender of an answer to a finished
+// ticket is told where the queue takes no answer to it. A VARCHAR with a
+// default rather than a text column: the column comes to queues that are there
+// already, PostgreSQL refuses NOT NULL without a default over a single row, and
+// MySQL allows no default on a text column.
+func addQueueFollowUpRejection(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE queues ADD COLUMN follow_up_rejection VARCHAR(2000) NOT NULL DEFAULT ''`)
 }
 
 // createFAQCategories keeps the headings the knowledge base is sorted under.

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
@@ -150,5 +151,79 @@ func TestAReceiptIsSentOnlyWhereItCannotBeginALoop(t *testing.T) {
 	if sent != model.MaxAutomaticMailsPerDay {
 		t.Errorf("an address writing %d times in a day was sent %d receipts, want %d",
 			model.MaxAutomaticMailsPerDay+2, sent, model.MaxAutomaticMailsPerDay)
+	}
+}
+
+// An answer by mail to a finished ticket whose queue takes none is answered with
+// the queue's rejection: by mail to the sender alone, as the application's
+// answer to their message, its placeholders filled, kept in the finished
+// ticket, which stays as it is - and the message counts as dealt with rather
+// than as one that could not be taken in. Where the queue has no rejection, or
+// a program wrote the answer, it is refused as before, for somebody to look at.
+func TestAnAnswerToAFinishedTicketIsToldItIsRejected(t *testing.T) {
+	ctx := context.Background()
+	f, tickets := receipting(t)
+
+	if _, err := tickets.Receive(ctx, mailFrom("carl@example.com", "m1@example.com", "Printer jams"), f.desk.ID,
+		nil); err != nil {
+		t.Fatal(err)
+	}
+
+	ticket := onlyTicket(t, f)
+	if _, err := tickets.UpdateTicket(ctx, f.agent, ticket.ID, command.UpdateTicketCommand{
+		StateID: &f.states["closed"].ID,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	f.desk.FollowUp = model.FollowUpReject
+	if _, err := f.queues.Update(ctx, f.desk); err != nil {
+		t.Fatal(err)
+	}
+
+	late := func(id string, automatic bool) *model.InboundMail {
+		answer := mailFrom("carl@example.com", id, "Re: Printer jams")
+		answer.InReplyTo = "m1@example.com"
+		answer.Automatic = automatic
+
+		return answer
+	}
+
+	if _, err := tickets.Receive(ctx, late("m2@example.com", false), f.desk.ID, nil); errorCode(err) != "followUpRejected" {
+		t.Errorf("an answer to a finished ticket in a queue with no rejection answered %v, want it refused", err)
+	}
+
+	f.desk.FollowUpRejection = "Ticket <QBD_TICKET_Number> is closed - please write a new message."
+	if _, err := f.queues.Update(ctx, f.desk); err != nil {
+		t.Fatal(err)
+	}
+
+	if outcome, err := tickets.Receive(ctx, late("m3@example.com", false), f.desk.ID, nil); err != nil ||
+		outcome != service.MailRejected {
+		t.Fatalf("an answer to a finished ticket answered %q, %v; want it rejected and told so", outcome, err)
+	}
+
+	sent := receiptsOf(t, f, ticket.ID)
+	rejection := sent[len(sent)-1]
+
+	if len(sent) != 2 || rejection.To != "carl@example.com" || rejection.InReplyTo != "m3@example.com" ||
+		rejection.Subject != "Re: Printer jams [Ticket#"+ticket.Number+"]" ||
+		rejection.Body != "Ticket "+ticket.Number+" is closed - please write a new message." {
+		t.Errorf("the ticket holds %d messages the application sent, the last %+v; want the receipt and the "+
+			"rejection to Carl, answering his late message", len(sent), rejection)
+	}
+
+	if now, _ := f.repo.GetByID(ctx, ticket.ID); now.StateID != f.states["closed"].ID {
+		t.Errorf("the rejected answer moved the ticket to state %d", now.StateID)
+	}
+
+	if articles, _ := f.repo.Articles(ctx, ticket.ID); len(articles) != 3 {
+		t.Errorf("the ticket holds %d articles; want the opening, the receipt and the rejection, and no answer",
+			len(articles))
+	}
+
+	if _, err := tickets.Receive(ctx, late("m4@example.com", true), f.desk.ID, nil); errorCode(err) != "followUpRejected" ||
+		len(receiptsOf(t, f, ticket.ID)) != 2 {
+		t.Errorf("an absence reply to a finished ticket answered %v; want it refused and told nothing", err)
 	}
 }

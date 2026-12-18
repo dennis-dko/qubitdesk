@@ -9643,6 +9643,11 @@
             "type": "string",
             "maxLength": 2000,
             "description": "What a customer is answered with when their message by mail opens a ticket in the queue - a receipt, with the placeholders <QBD_TICKET_...> and <QBD_QUEUE_...> filled; sent empty, it answers nothing. Never sent to a message a program wrote, and at most 40 automatic messages a day go to one address"
+          },
+          "followUpRejection": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "What the sender of an answer by mail to a finished ticket is told where the queue's followUp is reject, the placeholders filled; sent empty, it tells nothing and the answer is left for somebody to look at. Never sent to a message a program wrote"
           }
         }
       },

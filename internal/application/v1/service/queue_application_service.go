@@ -251,6 +251,10 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 		queue.AutoReply = strings.TrimSpace(*cmd.AutoReply)
 	}
 
+	if cmd.FollowUpRejection != nil {
+		queue.FollowUpRejection = strings.TrimSpace(*cmd.FollowUpRejection)
+	}
+
 	switch {
 	case cmd.ClearServiceLevel && cmd.ServiceLevelID != nil:
 		invalid = append(invalid, "serviceLevelId")
@@ -298,6 +302,10 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 
 	if model.TooLong(queue.AutoReply, model.MaxAutoReplyLength) {
 		invalid = append(invalid, "autoReply")
+	}
+
+	if model.TooLong(queue.FollowUpRejection, model.MaxRejectionLength) {
+		invalid = append(invalid, "followUpRejection")
 	}
 
 	if !slices.Contains(model.FollowUps(), queue.FollowUp) {

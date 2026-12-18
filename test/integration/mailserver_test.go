@@ -297,8 +297,9 @@ func TestAQueuesSignatureIsKeptAndFilledOverHTTP(t *testing.T) {
 }
 
 // A queue keeps the receipt a customer is answered with when their message by
-// mail opens a ticket in it, as it was written; one longer than a receipt may
-// be is refused by its field.
+// mail opens a ticket in it, and what the sender of an answer it takes no more
+// is told, each as it was written; a receipt longer than one may be is refused
+// by its field.
 func TestAQueuesReceiptIsKeptOverHTTP(t *testing.T) {
 	t.Parallel()
 
@@ -307,17 +308,21 @@ func TestAQueuesReceiptIsKeptOverHTTP(t *testing.T) {
 	path := "/queues/" + strconv.FormatUint(uint64(theDesk(t, admin)), 10)
 
 	admin.must(admin.api(http.MethodPut, path, map[string]any{
-		"autoReply": "Thank you - your message is ticket <QBD_TICKET_Number>.",
+		"autoReply":         "Thank you - your message is ticket <QBD_TICKET_Number>.",
+		"followUpRejection": "Ticket <QBD_TICKET_Number> is closed.",
 	}), http.StatusOK)
 
 	var queue struct {
-		AutoReply string `json:"autoReply"`
+		AutoReply         string `json:"autoReply"`
+		FollowUpRejection string `json:"followUpRejection"`
 	}
 
 	admin.must(admin.api(http.MethodGet, path, nil), http.StatusOK).Data(t, &queue)
 
-	if queue.AutoReply != "Thank you - your message is ticket <QBD_TICKET_Number>." {
-		t.Errorf("the queue keeps the receipt %q; want it as it was written", queue.AutoReply)
+	if queue.AutoReply != "Thank you - your message is ticket <QBD_TICKET_Number>." ||
+		queue.FollowUpRejection != "Ticket <QBD_TICKET_Number> is closed." {
+		t.Errorf("the queue keeps the receipt %q and the rejection %q; want them as they were written",
+			queue.AutoReply, queue.FollowUpRejection)
 	}
 
 	tooLong := admin.api(http.MethodPut, path, map[string]any{"autoReply": strings.Repeat("x", 2001)})

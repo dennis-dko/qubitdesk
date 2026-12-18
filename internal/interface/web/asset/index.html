@@ -1672,8 +1672,9 @@
               <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
               <label class="wide" data-i18n="field.signature">Signature<textarea name="signature" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
               <label class="wide" data-i18n="field.autoReply">Receipt<textarea name="autoReply" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
+              <label class="wide" data-i18n="field.followUpRejection">Rejection<textarea name="followUpRejection" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
             </div>
-            <p class="muted" data-i18n="queue.signatureHint">The signature goes under every answer by mail from the queue. &lt;QBD_CURRENT_UserFirstname&gt;, &lt;QBD_CURRENT_UserLastname&gt;, &lt;QBD_CURRENT_Email&gt;, &lt;QBD_QUEUE_Name&gt; and &lt;QBD_TICKET_Number&gt; put in who writes it, the queue and the ticket. The receipt answers a customer whose message by mail opens a ticket in the queue - never a message a program wrote.</p>
+            <p class="muted" data-i18n="queue.signatureHint">The signature goes under every answer by mail from the queue. &lt;QBD_CURRENT_UserFirstname&gt;, &lt;QBD_CURRENT_UserLastname&gt;, &lt;QBD_CURRENT_Email&gt;, &lt;QBD_QUEUE_Name&gt; and &lt;QBD_TICKET_Number&gt; put in who writes it, the queue and the ticket. The receipt answers a customer whose message by mail opens a ticket in the queue, and the rejection one who answers a finished ticket where the queue takes no answer - never a message a program wrote.</p>
           </fieldset>
           <div class="grid">
             <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offeredQueue">Tickets can be put into it</span></label>

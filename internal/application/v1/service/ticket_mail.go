@@ -31,6 +31,10 @@ const (
 	MailAnswered = "answered"
 	MailKnown    = "known"
 	MailOwn      = "own"
+
+	// MailRejected is an answer to a finished ticket whose queue takes none, the
+	// sender told so.
+	MailRejected = "rejected"
 )
 
 // aCustomerByMail is who writes a message that arrives: a customer whom no
@@ -108,6 +112,17 @@ func (s *TicketApplicationService) Receive(
 
 	if answered != nil {
 		if written, err = s.answerAsCustomer(ctx, caller, answered, contact, article); err != nil {
+			if detail, coded := apperror.Detail(err); coded && detail.Code == "followUpRejected" && !mail.Automatic {
+				told, tellErr := s.tellTheRejection(ctx, answered, mail)
+				if tellErr != nil {
+					return "", fmt.Errorf("the rejection of an answer to a finished ticket: %w", tellErr)
+				}
+
+				if told {
+					return MailRejected, nil
+				}
+			}
+
 			return "", err
 		}
 
@@ -172,25 +187,66 @@ func (s *TicketApplicationService) answerWithReceipt(ctx context.Context, ticket
 	}
 
 	queue, err := s.queues.GetByID(ctx, ticket.QueueID)
-	if err != nil || queue.AutoReply == "" || s.outgoing == nil {
+	if err != nil {
 		return err
+	}
+
+	_, err = s.answerAutomatically(ctx, ticket, queue, mail, queue.AutoReply)
+
+	return err
+}
+
+// tellTheRejection tells the sender of an answer to a finished ticket that its
+// queue takes none, with the queue's rejection, kept in the finished ticket; it
+// answers whether it told them, as the receipt goes and goes not.
+func (s *TicketApplicationService) tellTheRejection(
+	ctx context.Context,
+	ticket *model.Ticket,
+	mail *model.InboundMail,
+) (bool, error) {
+	queue, err := s.queues.GetByID(ctx, ticket.QueueID)
+	if err != nil {
+		return false, err
+	}
+
+	return s.answerAutomatically(ctx, ticket, queue, mail, queue.FollowUpRejection)
+}
+
+// answerAutomatically answers a message with a text of the queue's, as the
+// application: by mail to the sender's address alone, under "Re:" and their
+// subject behind the ticket's hook, as the answer to their message, the text's
+// placeholders filled for the ticket and the queue. It answers the ticket for
+// nothing - neither its first answer nor the next one owed - because nobody
+// wrote it. Nothing goes where the text is empty, no server sends, the sender
+// gave no address, or the address has been sent MaxAutomaticMailsPerDay
+// automatic messages in the last day, which is what stops two help desks
+// answering each other; it answers whether something went.
+func (s *TicketApplicationService) answerAutomatically(
+	ctx context.Context,
+	ticket *model.Ticket,
+	queue *model.Queue,
+	mail *model.InboundMail,
+	text string,
+) (bool, error) {
+	if text == "" || s.outgoing == nil {
+		return false, nil
 	}
 
 	server, err := s.outgoing(ctx)
 	if err != nil || !server.Sends() {
-		return err
+		return false, err
 	}
 
 	to := strings.ToLower(strings.TrimSpace(mail.From.Address))
 	if !validEmail(to) {
-		return nil
+		return false, nil
 	}
 
 	now := s.now().UTC()
 
 	sent, err := s.tickets.AutomaticMailsTo(ctx, to, now.Add(-24*time.Hour))
 	if err != nil || sent >= model.MaxAutomaticMailsPerDay {
-		return err
+		return false, err
 	}
 
 	refs := MacroReferences{
@@ -201,14 +257,14 @@ func (s *TicketApplicationService) answerWithReceipt(ctx context.Context, ticket
 
 	around, _, err := surroundingsOf(ctx, refs, ticket)
 	if err != nil {
-		return err
+		return false, err
 	}
 
 	from := sendingFrom(queue, server)
 	receipt := &model.Article{
 		TicketID: ticket.ID, Sender: model.SenderSystem, Channel: model.ChannelEmail, CustomerVisible: true,
 		Subject: hooked("", &model.Article{Subject: mail.Subject}, ticket),
-		Body:    fillPlaceholders(queue.AutoReply, around.words(""), nil, queue),
+		Body:    fillPlaceholders(text, around.words(""), nil, queue),
 		From:    from.String(), To: to, MessageID: newMessageID(ticket.Number, from.Address),
 		InReplyTo: mail.MessageID, CreatedAt: now, Sending: &model.ArticleSending{NextAttemptAt: &now},
 	}
@@ -216,9 +272,11 @@ func (s *TicketApplicationService) answerWithReceipt(ctx context.Context, ticket
 	change := historyBySystem(ticket.ID, now)
 	change.add(model.HistoryArticle, "", string(model.ChannelEmail))
 
-	_, err = s.tickets.AddArticle(ctx, receipt, 0, change.entries, nil, false, ticket.UpdateDue)
+	if _, err = s.tickets.AddArticle(ctx, receipt, 0, change.entries, nil, false, ticket.UpdateDue); err != nil {
+		return false, err
+	}
 
-	return err
+	return true, nil
 }
 
 // mailArticle is the article a message is written as: the customer's, shown to

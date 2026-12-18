@@ -615,6 +615,7 @@ const FIELD_NAMES = {
   forwards: 'Forwarded article',
   signature: 'Signature',
   autoReply: 'Receipt',
+  followUpRejection: 'Rejection',
   by: 'Counted by',
   query: 'The search',
   username: 'User name',
@@ -14554,6 +14555,7 @@ function editQueue(queue) {
   form.elements.email.value = queue.email ?? '';
   form.elements.signature.value = queue.signature ?? '';
   form.elements.autoReply.value = queue.autoReply ?? '';
+  form.elements.followUpRejection.value = queue.followUpRejection ?? '';
 
   fillFollowUps(form);
   form.elements.followUp.value = queue.followUp;
@@ -14615,6 +14617,7 @@ function saveQueue(form) {
     email: form.elements.email.value.trim(),
     signature: form.elements.signature.value.trim(),
     autoReply: form.elements.autoReply.value.trim(),
+    followUpRejection: form.elements.followUpRejection.value.trim(),
 
     // Said out loud when there is none: a parent sent as nothing cannot be told
     // apart from one that was not sent, and a correction would keep the old one.

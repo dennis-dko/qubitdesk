@@ -50,6 +50,10 @@ type QueueResponse struct {
 	// opens a ticket in the queue, its placeholders as they were written.
 	AutoReply string `json:"autoReply"`
 
+	// FollowUpRejection is what the sender of an answer to a finished ticket is
+	// told where the queue takes none, its placeholders as they were written.
+	FollowUpRejection string `json:"followUpRejection"`
+
 	// Reach is how far the caller reaches into the queue: read or write.
 	Reach string `json:"reach"`
 
@@ -89,6 +93,9 @@ type QueueRequest struct {
 
 	// AutoReply sent empty answers nothing.
 	AutoReply *string `json:"autoReply"`
+
+	// FollowUpRejection sent empty tells nothing.
+	FollowUpRejection *string `json:"followUpRejection"`
 }
 
 // QueueAccessRequest gives one role a level of access to a queue.
@@ -109,7 +116,7 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 		ID: queue.ID, Name: queue.Name, ParentID: queue.ParentID, Description: queue.Description,
 		FollowUp: string(queue.FollowUp), UnlockMinutes: queue.UnlockMinutes, Valid: queue.Valid, Portal: queue.Portal,
 		ServiceLevelID: queue.ServiceLevelID, Email: queue.Email, Signature: queue.Signature,
-		AutoReply: queue.AutoReply, Reach: string(reach),
+		AutoReply: queue.AutoReply, FollowUpRejection: queue.FollowUpRejection, Reach: string(reach),
 		Access: access,
 	}
 }
@@ -119,7 +126,7 @@ func (r QueueRequest) command() command.QueueCommand {
 		Name: r.Name, ParentID: r.ParentID, ClearParent: r.ClearParent, Description: r.Description,
 		FollowUp: r.FollowUp, UnlockMinutes: r.UnlockMinutes, Valid: r.Valid, Portal: r.Portal,
 		ServiceLevelID: r.ServiceLevelID, ClearServiceLevel: r.ClearServiceLevel,
-		Email: r.Email, Signature: r.Signature, AutoReply: r.AutoReply,
+		Email: r.Email, Signature: r.Signature, AutoReply: r.AutoReply, FollowUpRejection: r.FollowUpRejection,
 	}
 
 	if r.Access != nil {

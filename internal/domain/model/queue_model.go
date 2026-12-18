@@ -44,6 +44,12 @@ type Queue struct {
 	// placeholders filled for the ticket and the queue. Empty answers nothing.
 	AutoReply string
 
+	// FollowUpRejection is what the sender of an answer by mail to a finished
+	// ticket is told where the queue takes no answer to it, its placeholders
+	// filled for the ticket and the queue. Empty tells nothing, and the answer
+	// is left for somebody to look at.
+	FollowUpRejection string
+
 	// Valid says whether a ticket may still be put into the queue. One that is
 	// not keeps the tickets already in it.
 	Valid bool
