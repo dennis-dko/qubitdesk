@@ -4659,21 +4659,22 @@ function firstPage(table) {
   pagerOf(table).page = 0;
 }
 
-/** How many loads of each list a search fills have begun, by the list. */
+/** How many loads of what each place shows have begun, by the place. */
 const loadsBegun = new WeakMap();
 
 /** How many times somebody has signed out of this page. */
 let signOuts = 0;
 
 /**
- * beginLoad counts a load of a list a search fills as begun - a table, the
- * lines of a list, the options of a choice - and hands back whether it is still
- * the newest, for the loader to ask once its answer is in and before it draws
- * anything. A search answers once its typing pauses and a page step at once, so
- * two loads of one list can be under way together, and the older answer arriving
- * last drew its rows under the newer search's words. Nor is a load the newest
- * once somebody has signed out since it began: the server answered whoever
- * asked, and its rows would fill the lists the sign-out had just emptied.
+ * beginLoad counts a load of what a place on the screen shows as begun - a list
+ * a search fills, the options of a choice, the record a card holds - and hands
+ * back whether it is still the newest, for the loader to ask once each answer
+ * is in and before it draws anything. A search answers once its typing pauses
+ * and a page step at once, and a record opens at a press, so two loads of one
+ * place can be under way together, and the older answer arriving last drew
+ * itself over the newer one. Nor is a load the newest once somebody has signed
+ * out since it began: the server answered whoever asked, and what it drew would
+ * fill the places the sign-out had just emptied.
  */
 function beginLoad(list) {
   const begun = (loadsBegun.get(list) ?? 0) + 1;
@@ -4684,8 +4685,8 @@ function beginLoad(list) {
 }
 
 /**
- * dropLoads drops the answer of every load of a list still on its way, for
- * a list put back by hand: the words it answers are no longer in the box.
+ * dropLoads drops the answer of every load of a place still on its way, for a
+ * place put back by hand: what it was asked for is no longer what it shows.
  */
 function dropLoads(list) {
   loadsBegun.set(list, (loadsBegun.get(list) ?? 0) + 1);
@@ -10824,7 +10825,10 @@ function offerLinkKinds(form) {
  * record - the way to undo it and to link another.
  */
 async function drawLinks(section, object, id, canChange) {
+  const newest = beginLoad(section);
   const links = (await api(`/links?object=${object}&record=${id}`))?.items ?? [];
+  if (!newest()) return;
+
   const list = section.querySelector('.link-list');
 
   section.dataset.object = object;
@@ -10862,6 +10866,7 @@ function forgetLinks(section) {
   section.querySelector('.link-list').replaceChildren();
   delete section.dataset.object;
   delete section.dataset.record;
+  dropLoads(section);
 
   const form = section.querySelector('form');
   if (form) {
@@ -12697,8 +12702,16 @@ function ticketRow(ticket, byId) {
  *
  * A ticket this reader cannot reach any more - moved, or the role changed - is
  * said to be gone, which is what the server answers, and the list is read again.
+ *
+ * The ticket opened last is the one shown. An open overtaken by a later one, by
+ * the ticket being put away or by a sign-out stops at its next answer: drawn on,
+ * the ticket pressed first came back over the one pressed after it, and with
+ * its links arriving last it left one ticket's heading over the other's links
+ * and correction form, where a link made or a correction saved went to the
+ * ticket nobody was looking at.
  */
 async function openTicket(id, { keepPlace = false } = {}) {
+  const newest = beginLoad($('#ticket-detail'));
   let ticket;
   let articles;
   let history;
@@ -12716,12 +12729,16 @@ async function openTicket(id, { keepPlace = false } = {}) {
 
     assignees = (await api(`/tickets/assignees?queue=${ticket.queueId}`))?.items ?? [];
   } catch (err) {
+    if (!newest()) return;
+
     toastFailure(err);
     closeTicket();
     await loadTicketPage();
 
     return;
   }
+
+  if (!newest()) return;
 
   openTicketShown = ticket;
   drawTicketDetail(ticket, articles?.items ?? [], history?.items ?? []);
@@ -12734,6 +12751,7 @@ async function openTicket(id, { keepPlace = false } = {}) {
   if (!linked.hidden) {
     offerLinkKinds($('#form-ticket-link'));
     await drawLinks(linked, 'ticket', ticket.id, worksIn(ticket.queueId) && can('tickets:write'));
+    if (!newest()) return;
   }
 
   // Merged only where it is worked, and only once.
@@ -12782,7 +12800,8 @@ function closeTicket() {
  * the card. The card is not a table and the memory is not a form, so nothing
  * else on the way out of a session reaches either: a sign-out left the ticket in
  * the document under the sign-in screen, and opened it again for whoever signed
- * in next.
+ * in next. An open still on its way goes with it, or its answer opens the
+ * ticket again.
  */
 function forgetTheOpenTicket() {
   openTicketShown = null;
@@ -12790,6 +12809,7 @@ function forgetTheOpenTicket() {
   const card = $('#ticket-detail');
   if (!card) return;
 
+  dropLoads(card);
   card.hidden = true;
   for (const part of ['#ticket-heading', '#ticket-facts', '#ticket-delete-slot', '#ticket-articles', '#ticket-history-list']) {
     $(part)?.replaceChildren();
