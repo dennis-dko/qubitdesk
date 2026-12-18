@@ -100,6 +100,73 @@ func TestAFileIsAttachedListedAndDownloadedOverHTTP(t *testing.T) {
 	admin.must(admin.api(http.MethodDelete, ticketPath(printer), nil), http.StatusNoContent, http.StatusOK)
 }
 
+// An article is written with its files in the request that writes it, their
+// content in base64 as KIX18's API takes it: the files are handed back with it,
+// listed under it and downloaded whole, a file of two and a half megabytes
+// passing where an ordinary body may hold two; and a request carrying more than
+// an article's files may hold together is refused before it is read.
+func TestAnArticleIsWrittenWithItsFilesOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	var ticket ticketResponse
+
+	admin.must(admin.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "Printer", "queueId": desk, "body": "It jams.",
+	}), http.StatusCreated).Data(t, &ticket)
+
+	photo := bytes.Repeat([]byte{0x89, 'P', 'N', 'G'}, 5<<18)
+
+	var written struct {
+		ID          uint                 `json:"id"`
+		Attachments []attachmentResponse `json:"attachments"`
+	}
+
+	admin.must(admin.api(http.MethodPost, ticketPath(ticket.ID, "articles"), map[string]any{
+		"channel": "note", "body": "The log and a photo.",
+		"attachments": []map[string]any{
+			{"filename": "jam.log", "contentType": "text/plain", "content": []byte("page 3")},
+			{"filename": "photo.png", "contentType": "image/png", "content": photo},
+		},
+	}), http.StatusCreated).Data(t, &written)
+
+	if len(written.Attachments) != 2 || written.Attachments[1].Filename != "photo.png" ||
+		written.Attachments[1].Size != len(photo) || written.Attachments[0].ArticleID != written.ID {
+		t.Fatalf("the article written hands back %+v; want its two files", written.Attachments)
+	}
+
+	var articles struct {
+		Items []struct {
+			ID          uint                 `json:"id"`
+			Attachments []attachmentResponse `json:"attachments"`
+		} `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, ticketPath(ticket.ID, "articles"), nil), http.StatusOK).Data(t, &articles)
+
+	if last := articles.Items[len(articles.Items)-1]; last.ID != written.ID || len(last.Attachments) != 2 {
+		t.Errorf("the article lists %+v; want the two files it was written with", last)
+	}
+
+	download := admin.api(http.MethodGet,
+		ticketPath(ticket.ID, "attachments", strconv.FormatUint(uint64(written.Attachments[1].ID), 10)), nil)
+	if download.Status != http.StatusOK || !bytes.Equal(download.Body, photo) {
+		t.Errorf("downloading the photo was answered %d with %d bytes, want the %d written",
+			download.Status, len(download.Body), len(photo))
+	}
+
+	tooLarge := admin.api(http.MethodPost, ticketPath(ticket.ID, "articles"), map[string]any{
+		"channel": "note", "body": "Too much.",
+		"attachments": []map[string]any{{"filename": "big.bin", "content": make([]byte, 26<<20)}},
+	})
+	if tooLarge.Status != http.StatusRequestEntityTooLarge {
+		t.Errorf("an article carrying 26 MB was answered %d, want 413", tooLarge.Status)
+	}
+}
+
 // uploadTyped uploads one file in the field "file" under the type it declares,
 // which upload - through CreateFormFile - always sends as plain bytes, so a case
 // asking what becomes of a declared type could not tell.

@@ -4824,7 +4824,7 @@
           "tickets"
         ],
         "summary": "Write in a ticket",
-        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up.",
+        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up. Files go with any article in `attachments`, in base64, and are written with it or not at all: a file refused refuses the article.",
         "responses": {
           "201": {
             "description": "Written"
@@ -9847,9 +9847,10 @@
             "type": "string",
             "enum": [
               "note",
-              "phone"
+              "phone",
+              "email"
             ],
-            "description": "Mail and the portal have ways of their own"
+            "description": "email writes an answer by mail; the portal has a way of its own"
           },
           "customerVisible": {
             "type": "boolean",
@@ -9878,6 +9879,32 @@
           "bcc": {
             "type": "string",
             "description": "With the channel email: whom it is blind-copied to, in no header"
+          },
+          "attachments": {
+            "type": "array",
+            "description": "Files written with the article, in the same request and the same transaction - at most 50, and 18 MB together; an answer by mail takes its files this way, as it takes none afterwards",
+            "items": {
+              "type": "object",
+              "required": [
+                "filename",
+                "content"
+              ],
+              "properties": {
+                "filename": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "contentType": {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                "content": {
+                  "type": "string",
+                  "format": "byte",
+                  "description": "The file, in base64"
+                }
+              }
+            }
           }
         }
       }

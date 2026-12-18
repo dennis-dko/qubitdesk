@@ -130,17 +130,27 @@ type UpdateTicketRequest struct {
 	Locked            *bool      `json:"locked"`
 }
 
-// ArticleRequest writes an article in a ticket, with the time worked for it -
-// and, for an answer by mail, whom it goes to.
+// ArticleRequest writes an article in a ticket, with the time worked for it and
+// the files it is written with - and, for an answer by mail, whom it goes to.
 type ArticleRequest struct {
-	Channel         *string `json:"channel"`
-	CustomerVisible bool    `json:"customerVisible"`
-	Subject         *string `json:"subject"`
-	Body            *string `json:"body"`
-	Minutes         int     `json:"minutes"`
-	To              *string `json:"to"`
-	Cc              *string `json:"cc"`
-	Bcc             *string `json:"bcc"`
+	Channel         *string              `json:"channel"`
+	CustomerVisible bool                 `json:"customerVisible"`
+	Subject         *string              `json:"subject"`
+	Body            *string              `json:"body"`
+	Minutes         int                  `json:"minutes"`
+	To              *string              `json:"to"`
+	Cc              *string              `json:"cc"`
+	Bcc             *string              `json:"bcc"`
+	Attachments     []ArticleFileRequest `json:"attachments"`
+}
+
+// ArticleFileRequest is a file an article is written with, its content in
+// base64 as KIX18's API takes it, so that an article and its files are one
+// request and one transaction.
+type ArticleFileRequest struct {
+	Filename    string `json:"filename"`
+	ContentType string `json:"contentType"`
+	Content     []byte `json:"content"`
 }
 
 // ArticleResponse is an article as the API hands it out.
@@ -414,9 +424,14 @@ func (h *TicketHandler) AddArticle(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
+	files := make([]command.AttachedFile, 0, len(req.Attachments))
+	for _, file := range req.Attachments {
+		files = append(files, command.AttachedFile{Name: file.Filename, Type: file.ContentType, Content: file.Content})
+	}
+
 	article, err := h.tickets.AddArticle(c, caller, id, command.AddArticleCommand{
 		Channel: req.Channel, CustomerVisible: req.CustomerVisible, Subject: req.Subject, Body: req.Body,
-		Minutes: req.Minutes, To: req.To, Cc: req.Cc, Bcc: req.Bcc,
+		Minutes: req.Minutes, To: req.To, Cc: req.Cc, Bcc: req.Bcc, Files: files,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -427,7 +442,12 @@ func (h *TicketHandler) AddArticle(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return newArticleResponse(article, names), nil
+	response := newArticleResponse(article, names)
+	for _, file := range article.Files {
+		response.Attachments = append(response.Attachments, newAttachmentResponse(file))
+	}
+
+	return response, nil
 }
 
 // History handles GET /api/v1/tickets/{id}/history.

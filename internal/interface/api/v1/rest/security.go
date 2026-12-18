@@ -442,6 +442,11 @@ const (
 	// maxAttachmentBody is one file and the few lines of the form around it;
 	// the bound on the file itself is the domain's, model.MaxAttachmentBytes.
 	maxAttachmentBody = model.MaxAttachmentBytes + 64<<10
+
+	// maxArticleBody is an article written with its files, which travel in
+	// base64 - four bytes for every three of model.MaxArticleFilesBytes - beside
+	// what an ordinary body holds.
+	maxArticleBody = model.MaxArticleFilesBytes/3*4 + maxRequestBody
 )
 
 // LimitRequestBody refuses a body larger than the endpoint has any use for.
@@ -463,6 +468,12 @@ func LimitRequestBody() func(http.Handler) http.Handler {
 
 			if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/attachments") {
 				allowed = maxAttachmentBody
+			}
+
+			// The staff's articles alone: the portal's takes no files with it.
+			if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/tickets/") &&
+				strings.HasSuffix(r.URL.Path, "/articles") {
+				allowed = maxArticleBody
 			}
 
 			if r.ContentLength > allowed {
