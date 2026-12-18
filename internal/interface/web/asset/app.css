@@ -1926,7 +1926,9 @@ td.actions > .row-more:active { background: color-mix(in srgb, var(--accent) 24%
 .ticket-facts dt { color: var(--muted); }
 .ticket-facts dd { margin: 0; }
 .ticket-articles { list-style: none; margin: 0 0 16px; padding: 0; }
-.ticket-articles > li { border-top: 1px solid var(--border); padding: 10px 0; }
+/* Anywhere, because an address has nowhere to break: the line naming whom an
+   answer by mail went to ran past the card on a telephone. */
+.ticket-articles > li { border-top: 1px solid var(--border); overflow-wrap: anywhere; padding: 10px 0; }
 .ticket-articles > li > p { margin: 0 0 4px; }
 .ticket-article-body { overflow-wrap: anywhere; white-space: pre-wrap; }
 .ticket-attachments { margin: 6px 0 0; padding-left: 20px; }

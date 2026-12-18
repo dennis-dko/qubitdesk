@@ -101,3 +101,39 @@ func TestAnAnswerByMailIsWrittenOnTheTicket(t *testing.T) {
 		t.Errorf("the answer written reads %q; want whom it goes to and that it waits to go out", got)
 	}
 }
+
+// What an article says about where it went fits a telephone however long the
+// address. An address has nowhere to break, and the line naming whom an answer
+// by mail went to ran past the edge of its card - measured at 360 pixels, as
+// a line wider than its box rather than a page wider than the screen, which
+// is why the page's own width said nothing.
+func TestAnAnswerByMailToALongAddressFitsATelephone(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	const carl = "Carl Customer-Longname <carl.customer.with.a.long.address@example.com>"
+
+	p.makeThroughTheAPI(`
+		await api('/mail-server', { method: 'PUT', body: JSON.stringify(
+			{ host: '127.0.0.1', port: 2525, security: 'none', from: 'desk@example.com' }) });
+		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		const ticket = await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.' });
+		await send('/tickets/' + ticket.id + '/articles', { channel: 'email', body: 'It is fixed.', to: ` + jsString(carl) + ` });`)
+
+	p.run("open the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
+	p.openTicketTitled("Printer jams")
+	p.waitForText("#ticket-articles", "waiting to go out")
+	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
+
+	var over []string
+
+	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#ticket-articles > li')]
+		.filter((entry) => entry.scrollWidth > entry.clientWidth + 1)
+		.map((entry) => entry.scrollWidth + ' in ' + entry.clientWidth + ': ' + entry.textContent.slice(0, 80)))`, &over)
+
+	if len(over) > 0 {
+		t.Errorf("on a telephone, articles run past their card: %q", over)
+	}
+}
