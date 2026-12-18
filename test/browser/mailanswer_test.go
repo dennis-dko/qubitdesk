@@ -146,3 +146,90 @@ func TestAnAnswerByMailToALongAddressFitsATelephone(t *testing.T) {
 		t.Errorf("on a telephone, articles run past their card: %q", over)
 	}
 }
+
+// An article is forwarded from where it stands in the ticket, as KIX18 forwards
+// one: the form goes over to mail, to nobody yet, under "Fwd:" and the
+// article's subject, with the article quoted and its files said to go along,
+// and the switch for the customer's eyes offered, because a forward is mostly to
+// somebody else. A reload keeps the forward begun, as it keeps any draft.
+// Written, the forward names whom it went to and carries the file, kept from
+// the customer; the form forwards nothing after it.
+func TestAnArticleIsForwardedOnTheTicket(t *testing.T) {
+	t.Parallel()
+
+	smtp := smtptest.Start(t, "desk@example.com", "desk-password")
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`
+		await api('/mail-server', { method: 'PUT', body: JSON.stringify({ host: '127.0.0.1', port: ` +
+		strconv.Itoa(smtp.Port) + `, security: 'none', username: 'desk@example.com', password: 'desk-password',
+			from: 'desk@example.com' }) });
+		me.sendsMail = (await api('/me')).sendsMail;
+		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		const ticket = await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.' });
+		await send('/tickets/' + ticket.id + '/articles', { channel: 'note', subject: 'Photo of the jam',
+			body: 'See the photo.', attachments: [{ filename: 'jam.png', contentType: 'image/png', content: btoa('png') }] });`)
+
+	p.run("open the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
+	p.openTicketTitled("Printer jams")
+	p.waitForText("#ticket-articles", "See the photo.")
+	p.run("forward the note", chromedp.Evaluate(`[...document.querySelectorAll('#ticket-articles > li')]
+		.find((entry) => entry.textContent.includes('See the photo.'))
+		.querySelector('.row button.link').click()`, nil))
+
+	var form struct {
+		Channel string `json:"channel"`
+		To      string `json:"to"`
+		Subject string `json:"subject"`
+		Body    string `json:"body"`
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const form = document.querySelector('#form-article');
+		return { channel: form.elements.channel.value, to: form.elements.to.value,
+			subject: form.elements.subject.value, body: form.elements.body.value };
+	})())`, &form)
+
+	if form.Channel != "email" || form.To != "" || form.Subject != "Fwd: Photo of the jam" ||
+		!strings.Contains(form.Body, "Forwarded message") || !strings.Contains(form.Body, "See the photo.") {
+		t.Errorf("forwarding fills the form with %+v; want mail to nobody yet, Fwd: and the note quoted", form)
+	}
+
+	if got := p.text("#article-forwarding"); !strings.Contains(got, "jam.png") {
+		t.Errorf("the form says %q about what it forwards; want the note's file named", got)
+	}
+
+	if !p.visible(`#form-article label:has(> [name="customerVisible"])`) {
+		t.Error("a forward hides the switch for the customer's eyes, which it does not decide")
+	}
+
+	p.run("name the vendor", chromedp.SendKeys(`#form-article [name="to"]`, "vendor@example.com", chromedp.ByQuery))
+	p.run("reload", chromedp.Reload(), chromedp.WaitVisible("#tabs", chromedp.ByID))
+	p.waitGone("#login-screen")
+	p.settleWizard()
+	p.settled()
+	p.run("open the tickets again", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
+	p.openTicketTitled("Printer jams")
+
+	if got := p.text("#article-forwarding"); !strings.Contains(got, "jam.png") {
+		t.Errorf("after a reload the form says %q about what it forwards; want the forward begun", got)
+	}
+
+	p.run("forward it to the vendor", p.click(`#form-article button[type="submit"]`))
+	p.waitForText("#ticket-articles", "to vendor@example.com")
+
+	var forward string
+
+	p.evalJSON(`JSON.stringify(document.querySelector('#ticket-articles > li:last-child').textContent)`, &forward)
+
+	if !strings.Contains(forward, "jam.png") || !strings.Contains(forward, "internal") ||
+		!strings.Contains(forward, "Fwd: Photo of the jam") {
+		t.Errorf("the forward reads %q; want it with the file, kept from the customer, under Fwd:", forward)
+	}
+
+	if p.visible("#article-forwarding") || p.value(`#form-article [name="forwards"]`) != "" {
+		t.Error("once the forward is written the form goes on forwarding")
+	}
+}

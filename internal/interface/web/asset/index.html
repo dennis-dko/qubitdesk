@@ -1163,6 +1163,9 @@
         <ol class="ticket-articles" id="ticket-articles"></ol>
         <form method="post" id="form-article" class="form" data-perm="tickets:write">
           <h3 data-i18n="ticket.write">Write in the ticket</h3>
+          <!-- Which article an answer by mail forwards, with the files going along. -->
+          <input type="hidden" name="forwards">
+          <p class="muted" id="article-forwarding" hidden><span></span> <button type="button" class="link" id="article-dont-forward" data-i18n="article.dontForward">Don't forward</button></p>
           <div class="grid">
             <label class="wide" data-i18n="ticket.template">Start from a template<select name="template" data-not-an-edit></select></label>
             <label data-i18n="field.channel">Channel<select name="channel" required></select></label>

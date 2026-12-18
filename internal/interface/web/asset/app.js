@@ -612,6 +612,7 @@ const FIELD_NAMES = {
   recipient: 'To',
   cc: 'Cc',
   bcc: 'Bcc',
+  forwards: 'Forwarded article',
   by: 'Counted by',
   query: 'The search',
   username: 'User name',
@@ -11922,6 +11923,9 @@ function giveTheArticleFormTo(ticketId) {
  */
 let replyAddress = '';
 
+/** The articles of the ticket that is open, which the article form may forward one of. */
+let articlesShown = [];
+
 /**
  * Offers the article form its channels: a note and a call always, and an
  * answer by mail where an outgoing server is set up - the server refuses one
@@ -11941,15 +11945,82 @@ function offerArticleChannels() {
  * Shows the article form whom an answer by mail goes to while its channel is
  * email, with the address it is offered to put in where nothing is typed yet,
  * and leaves out the switch for the customer's eyes, because an answer sent to
- * the customer is theirs whatever the switch says.
+ * the customer is theirs whatever the switch says. A forward is mostly to
+ * somebody else: it is offered nobody, and keeps the switch. Another channel
+ * forwards nothing - which is also what empties the field after a reset, a
+ * hidden field keeping its value through one while the channel goes back to a
+ * note.
  */
 function showMailFields(form) {
   const mail = form.elements.channel.value === 'email';
+  if (!mail) form.elements.forwards.value = '';
+
+  const forwarding = Boolean(form.elements.forwards.value);
 
   for (const field of $$('.mail-only', form)) field.hidden = !mail;
-  for (const field of $$('.not-by-mail', form)) field.hidden = mail;
+  for (const field of $$('.not-by-mail', form)) field.hidden = mail && !forwarding;
   form.elements.to.required = mail;
-  if (mail && !form.elements.to.value) form.elements.to.value = replyAddress;
+  if (mail && !forwarding && !form.elements.to.value) form.elements.to.value = replyAddress;
+  showForwarding(form);
+}
+
+/**
+ * Says on the article form which article it forwards and the files going with
+ * it - nothing where it forwards none, or names an article this ticket does not
+ * have, which a draft from another ticket's form could.
+ */
+function showForwarding(form) {
+  const note = $('#article-forwarding');
+  const forwarded = articlesShown.find((article) => String(article.id) === form.elements.forwards.value);
+  if (!forwarded) form.elements.forwards.value = '';
+
+  note.hidden = !forwarded;
+  if (!forwarded) return;
+
+  const files = (forwarded.attachments ?? []).map((file) => file.filename);
+
+  $('span', note).textContent = files.length
+    ? fillIn(t('article.forwardingFiles', 'Forwards the article of {0}, with {1}.'), [fmtMoment(forwarded.createdAt), files.join(', ')])
+    : fillIn(t('article.forwarding', 'Forwards the article of {0}.'), [fmtMoment(forwarded.createdAt)]);
+}
+
+/**
+ * Starts forwarding an article by mail, as KIX18 forwards one from the article:
+ * the form goes over to mail, to nobody yet, under "Fwd:" and the article's
+ * subject where none is written, with the article quoted after whatever is
+ * written already - so that forwarding never takes away what somebody wrote -
+ * and its files going along.
+ */
+function forwardArticle(article) {
+  const form = $('#form-article');
+  if (!form) return;
+
+  const subject = article.subject || openTicketShown?.title || '';
+  const body = form.elements.body;
+
+  form.elements.forwards.value = String(article.id);
+  form.elements.channel.value = 'email';
+  form.elements.to.value = '';
+  if (!form.elements.subject.value.trim()) {
+    form.elements.subject.value = /^fwd:/i.test(subject) ? subject : `Fwd: ${subject}`;
+  }
+  body.value = body.value.trim() ? `${body.value.trimEnd()}\n\n${forwardedQuote(article)}` : `\n\n${forwardedQuote(article)}`;
+
+  form.elements.channel.dispatchEvent(new Event('change', { bubbles: true }));
+  form.elements.to.focus();
+}
+
+/** An article as a forward quotes it, its header in the reader's words. */
+function forwardedQuote(article) {
+  return [
+    t('article.forwardedMessage', '---------- Forwarded message ----------'),
+    `${fieldName('from')}: ${article.from || article.authorName || '–'}`,
+    `${t('field.date', 'Date')}: ${fmtMoment(article.createdAt)}`,
+    article.subject ? `${fieldName('subject')}: ${article.subject}` : null,
+    article.to ? `${fieldName('recipient')}: ${article.to}` : null,
+    '',
+    article.body,
+  ].filter((line) => line !== null).join('\n');
 }
 
 /** How an article or a ticket arrived, in the reader's language. */
@@ -12953,6 +13024,8 @@ function closeTicket() {
 function forgetTheOpenTicket() {
   openTicketShown = null;
   ticketAsked = null;
+  replyAddress = '';
+  articlesShown = [];
 
   const card = $('#ticket-detail');
   if (!card) return;
@@ -13091,6 +13164,7 @@ function drawTicketDetail(ticket, articles, history) {
   // its channel among those offered and is shown this ticket's address.
   replyAddress = [...articles].reverse().find((article) => article.sender === 'customer' && article.from)?.from
     ?? ticket.contactAddress ?? '';
+  articlesShown = articles;
   offerArticleChannels();
   giveTheArticleFormTo(ticket.id);
   showMailFields($('#form-article'));
@@ -13115,6 +13189,8 @@ function drawTicketDetail(ticket, articles, history) {
     things: THINGS.tickets,
   }));
 
+  const forwards = works && me?.sendsMail && can('tickets:write');
+
   $('#ticket-articles').replaceChildren(...articles.map((article) => el('li', {},
     el('p', { class: 'muted', text: [
       article.authorName || article.from || '–',
@@ -13132,6 +13208,9 @@ function drawTicketDetail(ticket, articles, history) {
         text: `${file.filename} (${fileSize(file.size)})`,
         onclick: () => downloadAttachment(ticket.id, file).catch((err) => toastFailure(err)),
       })))) : null,
+    forwards ? el('div', { class: 'row' }, el('button', {
+      type: 'button', class: 'link', text: t('article.forward', 'Forward'), onclick: () => forwardArticle(article),
+    })) : null,
   )));
 
   $('#ticket-history-list').replaceChildren(...history.map((entry) => el('li', {
@@ -13432,7 +13511,10 @@ function saveArticle(form) {
     subject: form.elements.subject.value.trim(),
     body: form.elements.body.value,
     minutes: Number(form.elements.minutes.value) || 0,
-    ...(mail ? { to: form.elements.to.value, cc: form.elements.cc.value, bcc: form.elements.bcc.value } : {}),
+    ...(mail ? {
+      to: form.elements.to.value, cc: form.elements.cc.value, bcc: form.elements.bcc.value,
+      forwards: Number(form.elements.forwards.value) || undefined,
+    } : {}),
   };
 
   // The files go with the article, in the request that writes it: a file
@@ -13555,6 +13637,11 @@ function wireTickets() {
   const article = $('#form-article');
   offerArticleChannels();
   article.elements.channel.addEventListener('change', () => showMailFields(article));
+  article.elements.forwards.addEventListener('change', () => showMailFields(article));
+  $('#article-dont-forward').addEventListener('click', () => {
+    article.elements.forwards.value = '';
+    showMailFields(article);
+  });
   article.addEventListener('submit', (e) => { e.preventDefault(); saveArticle(e.target); });
 }
 
