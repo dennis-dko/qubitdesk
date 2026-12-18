@@ -105,4 +105,8 @@ type AddArticleCommand struct {
 	// Files are written with the article, in the transaction that writes it:
 	// an answer by mail takes no file afterwards.
 	Files []AttachedFile
+
+	// Forwards names an article of the same ticket an answer by mail forwards:
+	// its files go along, and the message answers nothing.
+	Forwards *uint
 }

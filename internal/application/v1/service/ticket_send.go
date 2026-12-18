@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,11 +39,17 @@ func (s *TicketApplicationService) WithOutgoing(server OutgoingServer) *TicketAp
 // customer, because it is written to them; and put into the outbox, due at
 // once. Without a server to send through it is refused, rather than kept to
 // wait for one nobody may ever set up.
+//
+// An article that forwards another, as KIX18 forwards one, goes under "Fwd:" and
+// that article's subject, answers nothing, because it starts a conversation of
+// its own, and is shown to the customer only where the agent says so, because a
+// forward is mostly to somebody else.
 func (s *TicketApplicationService) readyToSend(
 	ctx context.Context,
 	ticket *model.Ticket,
 	article *model.Article,
 	cmd command.AddArticleCommand,
+	forwarded *model.Article,
 	now time.Time,
 ) error {
 	var server model.OutgoingMail
@@ -91,14 +98,22 @@ func (s *TicketApplicationService) readyToSend(
 		from = model.MailAddress{Address: server.From}
 	}
 
-	answered, err := s.lastHeard(ctx, ticket.ID)
-	if err != nil {
-		return err
+	var answered *model.Article
+
+	subject := article.Subject
+
+	if forwarded == nil {
+		if answered, err = s.lastHeard(ctx, ticket.ID); err != nil {
+			return err
+		}
+
+		article.CustomerVisible = true
+	} else if subject == "" {
+		subject = forwardSubject(forwarded, ticket)
 	}
 
 	article.From, article.To, article.Cc = from.String(), to, cc
-	article.CustomerVisible = true
-	article.Subject = hooked(article.Subject, answered, ticket)
+	article.Subject = hooked(subject, answered, ticket)
 	article.MessageID = newMessageID(ticket.Number, from.Address)
 
 	if answered != nil {
@@ -126,6 +141,58 @@ func (s *TicketApplicationService) lastHeard(ctx context.Context, ticketID uint)
 	}
 
 	return nil, nil
+}
+
+// forwardSubject is what an article forwarding another goes out under where
+// nothing else is written: "Fwd:" and the forwarded article's subject, or the
+// ticket's title where it has none.
+func forwardSubject(forwarded *model.Article, ticket *model.Ticket) string {
+	subject := forwarded.Subject
+	if subject == "" {
+		subject = ticket.Title
+	}
+
+	if strings.HasPrefix(strings.ToLower(subject), "fwd:") {
+		return subject
+	}
+
+	return "Fwd: " + subject
+}
+
+// withForwardedFiles are the files an article is written with: those it was
+// given, and the files of the article it forwards, read whole from where they
+// are kept rather than sent again.
+func (s *TicketApplicationService) withForwardedFiles(
+	ctx context.Context,
+	ticketID uint,
+	forwarded *model.Article,
+	given []command.AttachedFile,
+) ([]command.AttachedFile, error) {
+	if forwarded == nil {
+		return given, nil
+	}
+
+	kept, err := s.tickets.Attachments(ctx, ticketID)
+	if err != nil {
+		return nil, err
+	}
+
+	files := slices.Clone(given)
+
+	for _, listed := range kept {
+		if listed.ArticleID != forwarded.ID {
+			continue
+		}
+
+		file, err := s.tickets.Attachment(ctx, listed.ID)
+		if err != nil {
+			return nil, err
+		}
+
+		files = append(files, command.AttachedFile{Name: file.Filename, Type: file.ContentType, Content: file.Content})
+	}
+
+	return files, nil
 }
 
 // hooked is the subject an answer goes out under: the one written, or "Re:" and

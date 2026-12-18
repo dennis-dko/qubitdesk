@@ -142,6 +142,7 @@ type ArticleRequest struct {
 	Cc              *string              `json:"cc"`
 	Bcc             *string              `json:"bcc"`
 	Attachments     []ArticleFileRequest `json:"attachments"`
+	Forwards        *uint                `json:"forwards"`
 }
 
 // ArticleFileRequest is a file an article is written with, its content in
@@ -431,7 +432,7 @@ func (h *TicketHandler) AddArticle(c *gofr.Context) (any, error) {
 
 	article, err := h.tickets.AddArticle(c, caller, id, command.AddArticleCommand{
 		Channel: req.Channel, CustomerVisible: req.CustomerVisible, Subject: req.Subject, Body: req.Body,
-		Minutes: req.Minutes, To: req.To, Cc: req.Cc, Bcc: req.Bcc, Files: files,
+		Minutes: req.Minutes, To: req.To, Cc: req.Cc, Bcc: req.Bcc, Files: files, Forwards: req.Forwards,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)

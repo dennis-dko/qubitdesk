@@ -718,13 +718,30 @@ func (s *TicketApplicationService) AddArticle(
 		article.Sender = model.SenderSystem
 	}
 
-	if article.Channel == model.ChannelEmail {
-		if err := s.readyToSend(ctx, ticket, article, cmd, now); err != nil {
+	var forwarded *model.Article
+
+	if cmd.Forwards != nil {
+		if article.Channel != model.ChannelEmail {
+			return nil, apperror.InvalidFields("forwards")
+		}
+
+		if forwarded, err = s.articleOf(ctx, ticket.ID, *cmd.Forwards); err != nil {
 			return nil, err
 		}
 	}
 
-	if article.Files, err = writtenFiles(ticket.ID, cmd.Files); err != nil {
+	if article.Channel == model.ChannelEmail {
+		if err := s.readyToSend(ctx, ticket, article, cmd, forwarded, now); err != nil {
+			return nil, err
+		}
+	}
+
+	files, err := s.withForwardedFiles(ctx, ticket.ID, forwarded, cmd.Files)
+	if err != nil {
+		return nil, err
+	}
+
+	if article.Files, err = writtenFiles(ticket.ID, files); err != nil {
 		return nil, err
 	}
 

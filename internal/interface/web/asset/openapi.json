@@ -4824,7 +4824,7 @@
           "tickets"
         ],
         "summary": "Write in a ticket",
-        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up. Files go with any article in `attachments`, in base64, and are written with it or not at all: a file refused refuses the article.",
+        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up. With `forwards` it forwards an article of the ticket instead, as KIX18 forwards one: under \"Fwd:\" and that article's subject, with its files, answering nothing, and shown to the customer only with `customerVisible`. Files go with any article in `attachments`, in base64, and are written with it or not at all: a file refused refuses the article.",
         "responses": {
           "201": {
             "description": "Written"
@@ -9905,6 +9905,10 @@
                 }
               }
             }
+          },
+          "forwards": {
+            "type": "integer",
+            "description": "With the channel email: an article of the same ticket this forwards - its files go along, the message answers nothing, and the customer sees it only with customerVisible"
           }
         }
       }

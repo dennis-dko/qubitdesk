@@ -11,6 +11,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // aServer is an outgoing server set up, from noreply@example.com.
@@ -427,5 +428,75 @@ func TestAnAnswerByMailGoesOutWithItsFiles(t *testing.T) {
 			t.Errorf("file %d of the message reads %q %q %q; want %q %q %q",
 				i, got.Name, got.ContentType, got.Content, want.name, want.kind, want.content)
 		}
+	}
+}
+
+// An article is forwarded by mail as KIX18 forwards one: to whom the agent
+// names, under "Fwd:" and the article's subject with the ticket's number behind
+// the hook, so that an answer finds the ticket; with the article's files, which
+// go along without being sent again; as an answer to nothing, because it starts
+// a conversation of its own; and shown to the customer only where the agent
+// says so, because a forward is mostly to somebody else. Only by mail, and only
+// an article of the ticket's own.
+func TestAnArticleIsForwardedByMailWithItsFiles(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	tickets := f.tickets.WithOutgoing(aServer)
+	ticket := f.open(t, f.agent, f.desk, "Printer jams")
+	f.heard(t, ticket, "Printer jams", "m1@example.com")
+
+	original, err := tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+		Channel: ptr("note"), Subject: ptr("Photo of the jam"), Body: ptr("See the photo."),
+		Files: []command.AttachedFile{{Name: "jam.png", Type: "image/png", Content: []byte("\x89PNG jam")}},
+	})
+	if err != nil {
+		t.Fatalf("write the note with its photo: %v", err)
+	}
+
+	forward := func(channel string, article uint) command.AddArticleCommand {
+		return command.AddArticleCommand{
+			Channel: ptr(channel), Body: ptr("Can you have a look?"), To: ptr("vendor@example.com"),
+			Forwards: &article,
+		}
+	}
+
+	forwarded, err := tickets.AddArticle(ctx, f.agent, ticket.ID, forward("email", original.ID))
+	if err != nil {
+		t.Fatalf("forward the note: %v", err)
+	}
+
+	if forwarded.Subject != "Fwd: Photo of the jam [Ticket#"+ticket.Number+"]" || forwarded.InReplyTo != "" ||
+		forwarded.CustomerVisible || forwarded.To != "vendor@example.com" {
+		t.Errorf("the forward reads subject %q, answering %q, for the customer %v, to %q; want Fwd: and the "+
+			"hook, answering nothing, kept from the customer, to the vendor",
+			forwarded.Subject, forwarded.InReplyTo, forwarded.CustomerVisible, forwarded.To)
+	}
+
+	kept, err := tickets.Attachments(ctx, f.agent, ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var copied []string
+
+	for _, file := range kept {
+		if file.ArticleID == forwarded.ID {
+			copied = append(copied, file.Filename)
+		}
+	}
+
+	if len(copied) != 1 || copied[0] != "jam.png" {
+		t.Errorf("the forward goes with the files %v, want the note's photo", copied)
+	}
+
+	if _, err := tickets.AddArticle(ctx, f.agent, ticket.ID, forward("note", original.ID)); err == nil {
+		t.Error("a note forwarded an article; only mail forwards")
+	}
+
+	other := f.open(t, f.agent, f.desk, "Screen flickers")
+
+	if _, err := tickets.AddArticle(ctx, f.agent, other.ID, forward("email", original.ID)); apperror.KindOf(err) !=
+		apperror.KindNotFound {
+		t.Errorf("forwarding another ticket's article answered %v, want it not found", err)
 	}
 }
