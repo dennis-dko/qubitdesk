@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -124,5 +125,85 @@ func TestOnAPhoneTheDockHoldsThePlacesAThumbReaches(t *testing.T) {
 
 	if p.visible("#dock") || !p.visible(`.tab[data-view="tickets"]`) {
 		t.Error("on a wide screen the dock is shown, or the tabs are not")
+	}
+}
+
+// Every place in the dock is written within its own room, and the marks above
+// the words stand on one line. A place has a fifth of a telephone's width, and a
+// word longer than that ran into its neighbours - the German "Wissensdatenbank"
+// across "Übersicht" and "Mehr" - while a name of two words took two lines and
+// lifted its mark above the others'. No English word is broken to get there:
+// those that fit nowhere else are German, and German is hyphenated.
+func TestTheDockWritesEveryPlaceInItsOwnRoom(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	for _, language := range []string{"en", "de"} {
+		p.chooseLanguage(language)
+
+		for _, width := range []int64{320, 360, 412} {
+			p.run(fmt.Sprintf("a telephone %dpx wide", width),
+				chromedp.EmulateViewport(width, 780, chromedp.EmulateMobile, chromedp.EmulateTouch),
+				chromedp.Evaluate(`window.scrollTo(0, 0)`, nil))
+
+			var dock struct {
+				Spilled []string  `json:"spilled"`
+				Broken  []string  `json:"broken"`
+				Marks   []float64 `json:"marks"`
+			}
+
+			p.evalJSON(`JSON.stringify((() => {
+				const places = [...document.querySelectorAll('#dock .dock-item')]
+					.filter((place) => place.getBoundingClientRect().width > 0);
+				const spilled = [];
+				const broken = [];
+
+				for (const place of places) {
+					const room = place.getBoundingClientRect();
+
+					for (const node of place.childNodes) {
+						if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) continue;
+
+						const words = document.createRange();
+						words.selectNodeContents(node);
+
+						for (const line of words.getClientRects()) {
+							if (line.left < room.left - 0.5 || line.right > room.right + 0.5 || line.bottom > room.bottom + 0.5) {
+								spilled.push(node.textContent.trim() + ': ' + Math.round(line.left) + '-' + Math.round(line.right)
+									+ ' in ' + Math.round(room.left) + '-' + Math.round(room.right));
+							}
+						}
+
+						for (const word of node.textContent.matchAll(/\S+/g)) {
+							const one = document.createRange();
+							one.setStart(node, word.index);
+							one.setEnd(node, word.index + word[0].length);
+
+							if (one.getClientRects().length > 1) broken.push(word[0]);
+						}
+					}
+				}
+
+				const marks = places.map((place) => place.querySelector('.dock-icon'))
+					.filter((mark) => mark && mark.getBoundingClientRect().height > 0)
+					.map((mark) => mark.getBoundingClientRect().top);
+
+				return { spilled, broken, marks };
+			})())`, &dock)
+
+			if len(dock.Spilled) > 0 {
+				t.Errorf("in %s at %dpx a place's words run past its room: %v", language, width, dock.Spilled)
+			}
+
+			if language == "en" && len(dock.Broken) > 0 {
+				t.Errorf("in English at %dpx the dock breaks the words %v", width, dock.Broken)
+			}
+
+			if len(dock.Marks) > 0 && slices.Max(dock.Marks)-slices.Min(dock.Marks) > 1 {
+				t.Errorf("in %s at %dpx the marks stand at %v, not on one line", language, width, dock.Marks)
+			}
+		}
 	}
 }

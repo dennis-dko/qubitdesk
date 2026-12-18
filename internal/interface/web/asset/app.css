@@ -4170,6 +4170,12 @@ a.tab {
      press's way while it is gone - see wireDockFading. */
   .dock.faded { opacity: 0; pointer-events: none; }
 
+  /* A place's words may take two lines, its mark staying where every other
+     place's is. A fifth of a telephone's width is narrower than some names: the
+     German "Wissensdatenbank" ran across both its neighbours, and a name of two
+     words lifted its mark above theirs. Hyphenated where the browser knows the
+     language's rules, and broken anywhere where it does not, rather than
+     written over the next place. */
   .dock-item {
     align-items: center;
     background: none;
@@ -4183,10 +4189,21 @@ a.tab {
     font-size: 11px;
     font-weight: 500;
     gap: 3px;
-    justify-content: center;
+    hyphens: auto;
+    justify-content: flex-start;
+    line-height: 1.15;
     min-height: 64px;
     min-width: 0;
-    padding: 0;
+    overflow-wrap: anywhere;
+    padding: 4px 0 0;
+    text-align: center;
+  }
+
+  /* On the narrowest telephones a fifth of the width is too little for
+     "Knowledge" at eleven pixels, and English gives it no place to hyphenate:
+     it was broken after its g. Ten is what a telephone's own tab bar writes in. */
+  @media (max-width: 340px) {
+    .dock-item { font-size: 10px; }
   }
 
   /* The mark above the words, in their grey, and in the accent on a pill the
