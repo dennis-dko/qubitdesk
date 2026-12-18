@@ -21,6 +21,7 @@ const cache = {
   plans: [], planEvents: [], jobs: [],
   notifying: notifyingNothing(),
   templates: [], templateQueues: [], ticketTemplates: [],
+  mailboxes: [], mailboxQueues: [],
   faqCategories: [], faqVisibilities: [],
 };
 
@@ -17461,6 +17462,8 @@ function forgetTheLastAccount() {
   cache.templates = [];
   cache.templateQueues = [];
   cache.ticketTemplates = [];
+  cache.mailboxes = [];
+  cache.mailboxQueues = [];
   cache.faqCategories = [];
   cache.faqVisibilities = [];
   closeFAQArticle();
@@ -17597,7 +17600,6 @@ function forgetTheLastAccount() {
   resetNotificationForm();
   resetTemplateForm();
   resetMailboxForm();
-  cache.mailboxes = [];
   resetFAQArticleForm();
   resetFAQCategoryForm();
   resetTicketForm();
