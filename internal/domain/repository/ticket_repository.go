@@ -81,6 +81,11 @@ type TicketRepository interface {
 	// message's own id; not found where none was.
 	ArticleByMessageID(ctx context.Context, messageID string) (*model.Article, error)
 
+	// AutomaticMailsTo counts the messages the application wrote by itself to
+	// go out by mail to the address given since the moment given - an address
+	// as an article written to it alone keeps it.
+	AutomaticMailsTo(ctx context.Context, address string, since time.Time) (int, error)
+
 	// AddAttachment stores a file with an article and the history saying so,
 	// and marks the ticket changed at that moment.
 	AddAttachment(ctx context.Context, attachment *model.Attachment, at time.Time,

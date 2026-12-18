@@ -333,3 +333,87 @@ func TestAQueuesReceiptIsKeptOverHTTP(t *testing.T) {
 		t.Errorf("a receipt of 2001 characters was answered %d %s, want its field refused", tooLong.Status, tooLong.Body)
 	}
 }
+
+// A customer whose message opens a ticket is answered with the queue's receipt
+// over mail, end to end: the mailbox is read, the ticket opened, and within the
+// minute the local server takes the receipt for the customer alone, marked as
+// no person's answer to their message, its placeholders filled. An absence
+// reply arriving beside it opens a ticket and is answered with nothing.
+func TestAMessageOpeningATicketIsAnsweredWithAReceiptOverMail(t *testing.T) {
+	t.Parallel()
+
+	smtp := smtptest.Start(t, "desk@example.com", "desk-password")
+	port := imapForTheApplication(t,
+		"From: Carl <carl@example.com>\r\nTo: desk@example.com\r\nSubject: Printer jams\r\n"+
+			"Message-ID: <m1@example.com>\r\n\r\nIt jams on every page.\r\n",
+		"From: Away <away@example.com>\r\nTo: desk@example.com\r\nSubject: Out of office\r\n"+
+			"Message-ID: <m2@example.com>\r\nAuto-Submitted: auto-replied\r\n\r\nBack on Monday.\r\n")
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	admin.must(admin.api(http.MethodPut, "/mail-server", map[string]any{
+		"host": "127.0.0.1", "port": smtp.Port, "security": "none", "username": "desk@example.com",
+		"password": "desk-password", "from": "desk@example.com",
+	}), http.StatusOK)
+
+	admin.must(admin.api(http.MethodPut, "/queues/"+strconv.FormatUint(uint64(desk), 10), map[string]any{
+		"email": "desk@example.com", "autoReply": "Thank you - your message is ticket <QBD_TICKET_Number>.",
+	}), http.StatusOK)
+
+	var mailbox struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/mail-accounts", map[string]any{
+		"name": "Support", "host": "127.0.0.1", "port": port, "username": "desk@example.com",
+		"password": "desk-password", "security": "none", "queueId": desk,
+	}), http.StatusCreated).Data(t, &mailbox)
+
+	var reading struct {
+		Opened int `json:"opened"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/mail-accounts/"+strconv.FormatUint(uint64(mailbox.ID), 10)+"/read", nil),
+		http.StatusCreated, http.StatusOK).Data(t, &reading)
+
+	if reading.Opened != 2 {
+		t.Fatalf("the reading opened %d tickets, want one for each message", reading.Opened)
+	}
+
+	receipt := smtp.WaitFor(t, 1, 90*time.Second)[0]
+	message := string(receipt.Data)
+
+	if !slices.Equal(receipt.To, []string{"carl@example.com"}) || !strings.Contains(message, "Auto-Submitted: auto-replied") ||
+		!strings.Contains(message, "In-Reply-To: <m1@example.com>") || !strings.Contains(message, "Re: Printer jams") ||
+		!strings.Contains(message, "Thank you - your message is ticket ") || strings.Contains(message, "<QBD_") {
+		t.Errorf("the receipt went to %v and reads:\n%s\nwant it to Carl alone, answering his message, filled", receipt.To, message)
+	}
+
+	var away struct {
+		Items []struct {
+			ID uint `json:"id"`
+		} `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/tickets?text=Monday", nil), http.StatusOK).Data(t, &away)
+
+	if len(away.Items) != 1 {
+		t.Fatalf("the tickets saying the absence reply's words are %+v, want its one", away.Items)
+	}
+
+	var articles struct {
+		Items []struct {
+			Sending *struct{} `json:"sending"`
+		} `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, ticketPath(away.Items[0].ID, "articles"), nil), http.StatusOK).Data(t, &articles)
+
+	for _, article := range articles.Items {
+		if article.Sending != nil {
+			t.Error("the absence reply was answered with a receipt")
+		}
+	}
+}

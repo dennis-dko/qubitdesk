@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
@@ -145,7 +147,78 @@ func (s *TicketApplicationService) Receive(
 		}
 	}
 
+	if outcome == MailOpened && !mail.Automatic {
+		if err := s.answerWithReceipt(ctx, written.TicketID, mail); err != nil {
+			return "", fmt.Errorf("the receipt for the ticket the message opened: %w", err)
+		}
+	}
+
 	return outcome, nil
+}
+
+// answerWithReceipt answers a customer whose message by mail opened a ticket
+// with the receipt of the ticket's queue, as an answer by mail the application
+// writes: to their address alone, under "Re:" and their subject behind the
+// ticket's hook, as the answer to their message, its placeholders filled for
+// the ticket and the queue. It answers the ticket for nothing - neither its
+// first answer nor the next one owed - because nobody wrote it. Nothing goes
+// where the queue has no receipt, no server sends, the sender gave no address,
+// or the address has been sent MaxAutomaticMailsPerDay automatic messages in
+// the last day, which is what stops two help desks answering each other.
+func (s *TicketApplicationService) answerWithReceipt(ctx context.Context, ticketID uint, mail *model.InboundMail) error {
+	ticket, err := s.tickets.GetByID(ctx, ticketID)
+	if err != nil {
+		return err
+	}
+
+	queue, err := s.queues.GetByID(ctx, ticket.QueueID)
+	if err != nil || queue.AutoReply == "" || s.outgoing == nil {
+		return err
+	}
+
+	server, err := s.outgoing(ctx)
+	if err != nil || !server.Sends() {
+		return err
+	}
+
+	to := strings.ToLower(strings.TrimSpace(mail.From.Address))
+	if !validEmail(to) {
+		return nil
+	}
+
+	now := s.now().UTC()
+
+	sent, err := s.tickets.AutomaticMailsTo(ctx, to, now.Add(-24*time.Hour))
+	if err != nil || sent >= model.MaxAutomaticMailsPerDay {
+		return err
+	}
+
+	refs := MacroReferences{
+		Catalog:   TicketCatalogRepositories{States: s.states, Priorities: s.priorities, Types: s.types},
+		Customers: TicketCustomerRepositories{Contacts: s.contacts, Organisations: s.organisations},
+		Queues:    s.queues, Users: s.users,
+	}
+
+	around, _, err := surroundingsOf(ctx, refs, ticket)
+	if err != nil {
+		return err
+	}
+
+	from := sendingFrom(queue, server)
+	receipt := &model.Article{
+		TicketID: ticket.ID, Sender: model.SenderSystem, Channel: model.ChannelEmail, CustomerVisible: true,
+		Subject: hooked("", &model.Article{Subject: mail.Subject}, ticket),
+		Body:    fillPlaceholders(queue.AutoReply, around.words(""), nil, queue),
+		From:    from.String(), To: to, MessageID: newMessageID(ticket.Number, from.Address),
+		InReplyTo: mail.MessageID, CreatedAt: now, Sending: &model.ArticleSending{NextAttemptAt: &now},
+	}
+
+	change := historyBySystem(ticket.ID, now)
+	change.add(model.HistoryArticle, "", string(model.ChannelEmail))
+
+	_, err = s.tickets.AddArticle(ctx, receipt, 0, change.entries, nil, false, ticket.UpdateDue)
+
+	return err
 }
 
 // mailArticle is the article a message is written as: the customer's, shown to

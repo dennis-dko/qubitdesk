@@ -93,10 +93,7 @@ func (s *TicketApplicationService) readyToSend(
 		return err
 	}
 
-	from := model.MailAddress{Name: queue.Name, Address: queue.Email}
-	if queue.Email == "" {
-		from = model.MailAddress{Address: server.From}
-	}
+	from := sendingFrom(queue, server)
 
 	var answered *model.Article
 
@@ -141,6 +138,16 @@ func (s *TicketApplicationService) lastHeard(ctx context.Context, ticketID uint)
 	}
 
 	return nil, nil
+}
+
+// sendingFrom is the address mail about a ticket in the queue goes out from:
+// the queue's own, under its name, or the outgoing server's where it has none.
+func sendingFrom(queue *model.Queue, server model.OutgoingMail) model.MailAddress {
+	if queue.Email == "" {
+		return model.MailAddress{Address: server.From}
+	}
+
+	return model.MailAddress{Name: queue.Name, Address: queue.Email}
 }
 
 // forwardSubject is what an article forwarding another goes out under where

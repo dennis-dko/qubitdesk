@@ -101,3 +101,36 @@ func TestAnArticleWaitsInTheOutboxUntilItIsSent(t *testing.T) {
 		t.Error("an attempt was recorded for an article that is gone")
 	}
 }
+
+// What the application sent an address by itself is counted from the outbox:
+// its own messages to that address since the moment asked - not an agent's
+// answer, not another address's, not one older.
+func TestTheAutomaticMailsToAnAddressAreCountedSinceAMoment(t *testing.T) {
+	ctx := context.Background()
+	tables := newTicketTables(t)
+
+	at := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	ticket := tables.create(t, "Printer", at, 0)
+
+	write := func(sender model.Sender, to string, when time.Time) {
+		t.Helper()
+
+		due := when
+		if _, err := tables.tickets.AddArticle(ctx, &model.Article{
+			TicketID: ticket.ID, Sender: sender, Channel: model.ChannelEmail, CustomerVisible: true,
+			Body: "Received.", To: to, CreatedAt: when, Sending: &model.ArticleSending{NextAttemptAt: &due},
+		}, 0, nil, nil, false, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	write(model.SenderSystem, "carl@example.com", at)
+	write(model.SenderSystem, "carl@example.com", at.Add(time.Hour))
+	write(model.SenderSystem, "carl@example.com", at.Add(-25*time.Hour))
+	write(model.SenderAgent, "carl@example.com", at)
+	write(model.SenderSystem, "anna@example.com", at)
+
+	if count, err := tables.tickets.AutomaticMailsTo(ctx, "carl@example.com", at.Add(-time.Hour)); err != nil || count != 2 {
+		t.Errorf("Carl was sent %d automatic messages since the hour before (%v), want 2", count, err)
+	}
+}

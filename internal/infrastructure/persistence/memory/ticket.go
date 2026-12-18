@@ -383,6 +383,22 @@ func (r *TicketRepository) Articles(_ context.Context, ticketID uint) ([]*model.
 	return articles, nil
 }
 
+func (r *TicketRepository) AutomaticMailsTo(_ context.Context, address string, since time.Time) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	count := 0
+
+	for _, article := range r.articles {
+		if article.Sender == model.SenderSystem && article.Sending != nil && article.To == address &&
+			!article.CreatedAt.Before(since) {
+			count++
+		}
+	}
+
+	return count, nil
+}
+
 func (r *TicketRepository) ArticleByMessageID(_ context.Context, messageID string) (*model.Article, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

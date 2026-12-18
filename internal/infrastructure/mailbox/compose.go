@@ -20,7 +20,8 @@ import (
 //
 // automatic marks a message no person wrote, a receipt or a notification, as
 // RFC 3834 has it, so that whoever receives it answers nothing automatically -
-// the mark Parse reads to leave such a message unanswered here.
+// the mark Parse reads to leave such a message unanswered here: auto-replied
+// where it answers a message, auto-generated where it answers none.
 func Compose(article *model.Article, automatic bool) ([]byte, error) {
 	var header mail.Header
 
@@ -54,7 +55,12 @@ func Compose(article *model.Article, automatic bool) ([]byte, error) {
 	}
 
 	if automatic {
-		header.Set("Auto-Submitted", "auto-generated")
+		kind := "auto-generated"
+		if article.InReplyTo != "" {
+			kind = "auto-replied"
+		}
+
+		header.Set("Auto-Submitted", kind)
 	}
 
 	var message bytes.Buffer

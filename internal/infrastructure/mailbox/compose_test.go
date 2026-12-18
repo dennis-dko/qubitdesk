@@ -69,22 +69,26 @@ func TestAnAnswerIsPutTogetherAsItWasWritten(t *testing.T) {
 }
 
 // A message no person wrote says so, so that the help desk receiving it answers
-// nothing automatically - the mark this one reads on what arrives.
+// nothing automatically - the mark this one reads on what arrives - and says
+// which: RFC 3834's auto-replied where it answers a message, a receipt, and
+// auto-generated where it answers none.
 func TestAMessageNoPersonWroteSaysSo(t *testing.T) {
-	raw, err := mailbox.Compose(&model.Article{
-		From: "desk@example.com", To: "carl@example.com", Subject: "Ticket received", Body: "We have it.",
-		MessageID: "1@example.com", CreatedAt: time.Date(2026, 12, 18, 9, 30, 0, 0, time.UTC),
-	}, true)
-	if err != nil {
-		t.Fatal(err)
-	}
+	for answered, want := range map[string]string{"": "auto-generated", "m1@example.com": "auto-replied"} {
+		raw, err := mailbox.Compose(&model.Article{
+			From: "desk@example.com", To: "carl@example.com", Subject: "Ticket received", Body: "We have it.",
+			MessageID: "1@example.com", InReplyTo: answered, CreatedAt: time.Date(2026, 12, 18, 9, 30, 0, 0, time.UTC),
+		}, true)
+		if err != nil {
+			t.Fatal(err)
+		}
 
-	read, err := mailbox.Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
+		read, err := mailbox.Parse(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
 
-	if !read.Automatic {
-		t.Errorf("a receipt reads as written by a person:\n%s", raw)
+		if !read.Automatic || !strings.Contains(string(raw), "Auto-Submitted: "+want) {
+			t.Errorf("a message answering %q reads:\n%s\nwant it marked %s", answered, raw, want)
+		}
 	}
 }

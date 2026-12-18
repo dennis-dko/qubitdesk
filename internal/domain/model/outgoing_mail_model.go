@@ -3,6 +3,11 @@ package model
 // SettingOutgoingMail keeps the outgoing server, as JSON, its password sealed.
 const SettingOutgoingMail = "mail.outgoing"
 
+// MaxAutomaticMailsPerDay is how many messages no person wrote go to one
+// address in a day: enough for the receipts of a customer opening tickets all
+// day, few enough that two help desks answering each other stop within it.
+const MaxAutomaticMailsPerDay = 40
+
 // OutgoingMail is the server every message the installation sends goes out
 // through - one for the installation, as OTRS's SendmailModule is, rather than
 // one per queue: a relay or a mailbox provider's submission server

@@ -85,6 +85,22 @@ func (r *MailOutboxRepository) Due(ctx context.Context, now time.Time, limit int
 	return due, nil
 }
 
+// AutomaticMailsTo counts in the outbox rather than in the articles: every
+// message that went out by mail has its row there, and the outbox is a small
+// part of what the articles hold.
+func (r *TicketRepository) AutomaticMailsTo(ctx context.Context, address string, since time.Time) (int, error) {
+	var count int
+
+	if err := r.db.QueryRowContext(ctx, r.rebind(
+		"SELECT COUNT(*) FROM mail_outbox o JOIN articles a ON a.id = o.article_id "+
+			"WHERE a.sender = ? AND a.to_addresses = ? AND o.created_at >= ?"),
+		string(model.SenderSystem), address, since.UTC()).Scan(&count); err != nil {
+		return 0, apperror.Internal(err)
+	}
+
+	return count, nil
+}
+
 func (r *MailOutboxRepository) Files(ctx context.Context, articleID uint) ([]*model.Attachment, error) {
 	rows, err := r.db.QueryContext(ctx, r.rebind(
 		"SELECT a.id, a.article_id, ar.ticket_id, a.filename, a.content_type, a.size, a.content "+
