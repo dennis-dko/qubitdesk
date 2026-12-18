@@ -44,9 +44,7 @@ func Parse(raw []byte) (*model.InboundMail, error) {
 
 	message.References, _ = header.MsgIDList("References")
 
-	if auto := strings.TrimSpace(header.Get("Auto-Submitted")); auto != "" && !strings.EqualFold(auto, "no") {
-		message.Automatic = true
-	}
+	message.Automatic = fromAProgram(header)
 
 	var plain, rich string
 
@@ -193,4 +191,34 @@ func htmlText(document string) string {
 			}
 		}
 	}
+}
+
+// fromAProgram says a message is not to be answered automatically, by the marks
+// the programs that send such mail leave - RFC 3834's Auto-Submitted, a mailing
+// list's List-Id, the Precedence bulk mail and old auto-responders set, and the
+// empty Return-Path a bounce comes from - and by Exchange's request that its
+// message be answered by nothing automatic. Two help desks answering each other
+// is what is kept from happening.
+func fromAProgram(header mail.Header) bool {
+	if auto := strings.TrimSpace(header.Get("Auto-Submitted")); auto != "" && !strings.EqualFold(auto, "no") {
+		return true
+	}
+
+	switch strings.ToLower(strings.TrimSpace(header.Get("Precedence"))) {
+	case "bulk", "junk", "list":
+		return true
+	}
+
+	if header.Has("List-Id") || strings.TrimSpace(header.Get("Return-Path")) == "<>" {
+		return true
+	}
+
+	for suppress := range strings.SplitSeq(header.Get("X-Auto-Response-Suppress"), ",") {
+		switch strings.ToLower(strings.TrimSpace(suppress)) {
+		case "all", "oof", "autoreply":
+			return true
+		}
+	}
+
+	return false
 }

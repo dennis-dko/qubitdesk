@@ -99,6 +99,33 @@ func TestAMessageInHTMLAloneIsReadAsItIsShown(t *testing.T) {
 	}
 }
 
+// A message no person wrote is told by more than RFC 3834's mark, because the
+// programs that send most of it never set that one: a mailing list says so
+// with List-Id, bulk mail and old auto-responders with Precedence, Exchange
+// asks not to be answered with X-Auto-Response-Suppress, and a bounce comes
+// from nobody, its Return-Path empty. Any of them leaves the message without an
+// automatic answer; a person's message carries none of them.
+func TestAMessageFromAProgramIsToldByTheMarksProgramsLeave(t *testing.T) {
+	for header, want := range map[string]bool{
+		"Precedence: bulk":                  true,
+		"Precedence: junk":                  true,
+		"Precedence: list":                  true,
+		"Precedence: first-class":           false,
+		"List-Id: <printers.example.com>":   true,
+		"X-Auto-Response-Suppress: All":     true,
+		"X-Auto-Response-Suppress: OOF, DR": true,
+		"X-Auto-Response-Suppress: RN, NRN": false,
+		"Return-Path: <>":                   true,
+		"Return-Path: <carl@example.com>":   false,
+		"X-Mailer: A person's mail program": false,
+	} {
+		message, err := mailbox.Parse(crlf("From: carl@example.com", "Subject: Printer", header, "", "It jams."))
+		if err != nil || message.Automatic != want {
+			t.Errorf("%q was read as automatic %t (%v), want %t", header, message.Automatic, err, want)
+		}
+	}
+}
+
 // A message a program sent says so, and one saying it is no such thing does
 // not; a text longer than an article keeps is cut with a word that says so.
 func TestAMessageSaysWhatItIsAndWhatWasCut(t *testing.T) {

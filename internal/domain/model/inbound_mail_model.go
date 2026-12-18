@@ -22,9 +22,9 @@ type InboundMail struct {
 	Body       string
 	Files      []InboundFile
 
-	// Automatic says a program sent the message rather than a person - RFC
-	// 3834's Auto-Submitted, as an absence reply or a bounce carries it - which
-	// is never answered automatically, or two help desks answer each other.
+	// Automatic says the message is never to be answered automatically: a
+	// program sent it - an absence reply, a bounce, a mailing list - or its
+	// sender asked for no automatic answer, or two help desks answer each other.
 	Automatic bool
 
 	// Cut names what was left out for being larger than an article keeps: the
