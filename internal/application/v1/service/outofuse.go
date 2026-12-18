@@ -11,7 +11,7 @@ import (
 // given - a ticket, a change, a work order - and is nil for one in use. Only a
 // new choice asks: what names the account already goes on naming it, as a
 // retired value stays where it was chosen, because taking an account out of
-// use is how somebody who has left keeps their name on what they did. KIX18
+// use is how somebody who has left keeps their name on what they did. QubitDesk
 // offers and gives valid agents alone.
 func outOfUse(user *model.User, now time.Time) error {
 	if user.AccessAt(now) == model.AccessActive {

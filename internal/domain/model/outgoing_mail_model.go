@@ -4,8 +4,8 @@ package model
 const SettingOutgoingMail = "mail.outgoing"
 
 // OutgoingMail is the server every message the installation sends goes out
-// through - one for the installation, as KIX18's and OTRS's SendmailModule is,
-// rather than one per queue: a relay or a mailbox provider's submission server
+// through - one for the installation, as OTRS's SendmailModule is, rather than
+// one per queue: a relay or a mailbox provider's submission server
 // sends for every address it is allowed to, and a queue says which address
 // that is. An installation without a host sends nothing.
 type OutgoingMail struct {

@@ -431,7 +431,7 @@ func TestAnAnswerByMailGoesOutWithItsFiles(t *testing.T) {
 	}
 }
 
-// An article is forwarded by mail as KIX18 forwards one: to whom the agent
+// An article is forwarded by mail as QubitDesk forwards one: to whom the agent
 // names, under "Fwd:" and the article's subject with the ticket's number behind
 // the hook, so that an answer finds the ticket; with the article's files, which
 // go along without being sent again; as an answer to nothing, because it starts

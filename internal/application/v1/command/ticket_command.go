@@ -76,7 +76,7 @@ type UpdateTicketCommand struct {
 	ClearServiceLevel bool
 
 	// Locked locks the ticket to its owner, or frees it. Locking a ticket nobody
-	// owns makes the caller its owner, as KIX18 does.
+	// owns makes the caller its owner, as QubitDesk does.
 	Locked *bool
 }
 

@@ -11,7 +11,7 @@ import (
 
 // MailServerHandler serves the server the installation's mail goes out
 // through, set up with communication:write beside the mailboxes it answers,
-// as KIX18 keeps its outbox beside its inbox.
+// as QubitDesk keeps its outbox beside its inbox.
 type MailServerHandler struct {
 	outgoing *service.OutgoingMailApplicationService
 	authz    *Authorizer

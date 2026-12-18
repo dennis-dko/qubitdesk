@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// MailAccount is a mailbox tickets arrive through, as KIX18's mail accounts and
+// MailAccount is a mailbox tickets arrive through, as QubitDesk's mail accounts and
 // OTRS's PostMaster mail accounts are: where it is, how it is signed in to,
 // which of its folders is read, and the queue what arrives in it goes to.
 //

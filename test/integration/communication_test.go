@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Communication is set up with a right of its own, as KIX18 keeps it in an area
+// Communication is set up with a right of its own, as QubitDesk keeps it in an area
 // of its own: an account holding communication:write alone makes notifications
 // and answer templates and reads what their criteria and queues can name, and
 // the right to set the queues up no longer does either.

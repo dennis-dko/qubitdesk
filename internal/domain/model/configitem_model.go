@@ -2,7 +2,7 @@ package model
 
 import "time"
 
-// ConfigItem is one configuration item, as KIX18 keeps an asset: a numbered
+// ConfigItem is one configuration item, as QubitDesk keeps an asset: a numbered
 // thing of a class, with where in its life it is and how it is doing.
 //
 // What it holds lives in its versions, each written under the definition its

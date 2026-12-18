@@ -117,9 +117,9 @@ func TestAnOpenedTicketTellsTheAgentsWhoWorkItsQueue(t *testing.T) {
 	n.define(t, command.NotificationDefinitionCommand{
 		Name: ptr("Opened"), Events: &[]string{"TicketCreate"}, Recipients: &[]string{"AgentWritePermissions"},
 		Messages: &[]command.NotificationMessageCommand{
-			{Language: "en", Subject: "New: <KIX_TICKET_Title>",
-				Body: "In <KIX_TICKET_Queue>, <kix_ticket_state>, <KIX_TICKET_Nonsense>"},
-			{Language: "de", Subject: "Neu: <KIX_TICKET_Title>", Body: "&lt;KIX_TICKET_State&gt;"},
+			{Language: "en", Subject: "New: <QBD_TICKET_Title>",
+				Body: "In <QBD_TICKET_Queue>, <qbd_ticket_state>, <QBD_TICKET_Nonsense>"},
+			{Language: "de", Subject: "Neu: <QBD_TICKET_Title>", Body: "&lt;QBD_TICKET_State&gt;"},
 		},
 	})
 
@@ -225,7 +225,7 @@ func TestANotificationTellsWhomItNamesAroundTheTicket(t *testing.T) {
 
 // An account taken out of use is told nothing, whatever a notification names it
 // as - deactivated, or locked to the end of a day still to come - and is told
-// again once its lock has ended, as KIX18 tells valid agents alone: what an
+// again once its lock has ended, as QubitDesk tells valid agents alone: what an
 // account is told is pushed to the browsers it subscribed, which are the
 // devices of somebody who has left.
 func TestAnAccountOutOfUseIsToldNothing(t *testing.T) {
@@ -387,7 +387,7 @@ func TestWhatAnAgentIsToldIsPushedOnce(t *testing.T) {
 	n.define(t, command.NotificationDefinitionCommand{
 		Name: ptr("Opened"), Events: &[]string{"TicketCreate"}, Recipients: &[]string{"AgentWritePermissions"},
 		Messages: &[]command.NotificationMessageCommand{
-			{Language: "en", Subject: "New: <KIX_TICKET_Title>", Body: "Opened."},
+			{Language: "en", Subject: "New: <QBD_TICKET_Title>", Body: "Opened."},
 		},
 	})
 

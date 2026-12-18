@@ -12,7 +12,7 @@ import (
 )
 
 // LinkApplicationService keeps the links between records - a ticket and a
-// configuration item, or two items - as KIX18 links its objects.
+// configuration item, or two items - as QubitDesk links its objects.
 //
 // A link is made through the record it starts from, which the caller has to be
 // able to change, to one the caller can read. Reading a record's links leaves

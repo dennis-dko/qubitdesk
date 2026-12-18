@@ -2,11 +2,11 @@ package model
 
 import "slices"
 
-// CatalogItem is a value of the general catalog, as KIX18 keeps the lists the
+// CatalogItem is a value of the general catalog, as QubitDesk keeps the lists the
 // configuration items and the changes pick from: a class naming the list, and
 // the value's name in it.
 //
-// A value is retired - made invalid - and never deleted, as KIX18 allows: the
+// A value is retired - made invalid - and never deleted, as QubitDesk allows: the
 // configuration items and the changes that picked it go on naming it.
 type CatalogItem struct {
 	ID    uint
@@ -22,7 +22,7 @@ type CatalogItem struct {
 	Valid   bool
 }
 
-// The classes of the general catalog the code reads, under KIX18's names.
+// The classes of the general catalog the code reads, under QubitDesk's names.
 const (
 	// CatalogDeploymentState lists where in its life a configuration item is,
 	// each value saying whether that is before, during or after its use.
@@ -37,7 +37,7 @@ const (
 const MaxCatalogClassLength = 100
 
 // Functionalities lists what a value of the class may mean to the code, as
-// KIX18's Functionality preference does - and nothing for a class whose values
+// QubitDesk's Functionality preference does - and nothing for a class whose values
 // mean nothing to it, where a functionality is refused rather than kept as a
 // word nothing reads.
 func Functionalities(class string) []string {

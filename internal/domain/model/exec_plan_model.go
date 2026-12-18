@@ -3,7 +3,7 @@ package model
 import "time"
 
 // ExecPlan says when the jobs that name it run: at times of day on the
-// weekdays it names, or when something happens to a ticket - KIX18's two kinds
+// weekdays it names, or when something happens to a ticket - QubitDesk's two kinds
 // of execution plan. A retired plan runs nothing, and is kept by the jobs that
 // name it rather than taken from them.
 type ExecPlan struct {
@@ -23,7 +23,7 @@ type ExecPlan struct {
 	Events []TicketEvent
 }
 
-// ExecPlanType is whether a plan runs at times or on events, named as KIX18
+// ExecPlanType is whether a plan runs at times or on events, named as QubitDesk
 // names its two.
 type ExecPlanType string
 
@@ -33,13 +33,12 @@ const (
 	PlanEventBased ExecPlanType = "EventBased"
 )
 
-// TicketEvent is something that happens to a ticket, named as KIX18 names its
-// ticket events, so that a plan reads the same to somebody coming from KIX.
+// TicketEvent is something that happens to a ticket, under the names a help
+// desk's administrators read their ticket events by.
 type TicketEvent string
 
 // The events an event-based plan can run on. TicketCustomerUpdate is a change
-// of the contact or the organisation a ticket is for, which KIX18 calls its
-// customer.
+// of the contact or the organisation a ticket is for, together its customer.
 const (
 	EventTicketCreate            TicketEvent = "TicketCreate"
 	EventTicketTitleUpdate       TicketEvent = "TicketTitleUpdate"
@@ -67,7 +66,7 @@ func TicketEvents() []TicketEvent {
 
 // EventsOf are the events a change raised, read off the history lines it wrote,
 // each once and in the order a form offers them. The time noted, a file added
-// and a ticket's service level raise none, as KIX18 raises none for them.
+// and a ticket's service level raise none, as QubitDesk raises none for them.
 func EventsOf(entries []HistoryEntry) []TicketEvent {
 	raised := map[HistoryEvent]TicketEvent{
 		HistoryCreated: EventTicketCreate, HistoryTitle: EventTicketTitleUpdate, HistoryQueue: EventTicketQueueUpdate,

@@ -13,7 +13,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// TicketHook is what a ticket's number stands behind in a subject, as KIX18's
+// TicketHook is what a ticket's number stands behind in a subject, as QubitDesk's
 // and OTRS's Ticket::Hook writes it: "[Ticket#2026112300000001]". An answer is
 // found by its number only behind the hook, because a subject carries other
 // long numbers - an order, an invoice - and one of them must not put a stranger's
@@ -34,11 +34,11 @@ const (
 // aCustomerByMail is who writes a message that arrives: a customer whom no
 // account stands for. Not the application, whose own changes the automation
 // does not hear - a ticket that arrived by mail is the customer's doing, and
-// KIX18's event-based jobs run for it as they do for one opened in the portal.
+// QubitDesk's event-based jobs run for it as they do for one opened in the portal.
 func aCustomerByMail() *Principal { return &Principal{} }
 
 // Receive writes a message that arrived through a mailbox into the tickets, as
-// KIX18's and OTRS's postmaster does, and says what it did:
+// OTRS's postmaster does, and says what it did:
 //
 //   - A message whose id an article already has is known, and written once.
 //   - One from an address of the installation's own - every queue's, and those

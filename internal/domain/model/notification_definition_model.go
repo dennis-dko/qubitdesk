@@ -3,7 +3,7 @@ package model
 import "slices"
 
 // NotificationDefinition is what the installation tells the agents around a
-// ticket when something happens to it - KIX18's ticket notifications: the events
+// ticket when something happens to it - QubitDesk's ticket notifications: the events
 // it is sent on, the tickets it is about, who is told, and what each is told in
 // their language. A retired one tells nobody.
 type NotificationDefinition struct {
@@ -23,14 +23,14 @@ type NotificationDefinition struct {
 	// OncePerDay tells each recipient about one ticket once a day at most.
 	OncePerDay bool
 
-	// Optional lets an agent switch it off for themselves, as KIX18's
+	// Optional lets an agent switch it off for themselves, as QubitDesk's
 	// VisibleForAgent does; one that is not optional reaches everybody it names.
 	Optional bool
 
 	Messages []NotificationMessage
 }
 
-// NotificationRecipient is who a notification is sent to, named as KIX18 names
+// NotificationRecipient is who a notification is sent to, named as QubitDesk names
 // its recipients: the agent who owns the ticket, the one responsible for it,
 // those watching it, those who chose its queue as one of theirs, and those whose
 // role works in or reads its queue.
@@ -55,7 +55,7 @@ func NotificationRecipients() []NotificationRecipient {
 }
 
 // NotificationMessage is what a notification says to a recipient who reads one
-// language: a subject and a text, each of which may carry KIX18's placeholders
+// language: a subject and a text, each of which may carry QubitDesk's placeholders
 // for the ticket it is about.
 type NotificationMessage struct {
 	Language string

@@ -38,7 +38,7 @@ type classDefinition struct {
 	CreatedBy  uint             `json:"createdBy"`
 }
 
-// Every shipped class comes with KIX18's definition as its first version, on
+// Every shipped class comes with QubitDesk's definition as its first version, on
 // every database, and is read by anybody signed in; a change is written by
 // whoever holds catalog:write alone, kept as the next version beside the ones
 // before it, refused whole where no item could be written under it or where it
@@ -59,7 +59,7 @@ func TestClassDefinitionsAreKeptInVersionsOverHTTP(t *testing.T) {
 
 	for _, class := range classes.Items {
 		if class.Version != 1 {
-			t.Errorf("the shipped class %s stands at version %d, want KIX18's as version 1", class.Name, class.Version)
+			t.Errorf("the shipped class %s stands at version %d, want QubitDesk's as version 1", class.Name, class.Version)
 		}
 
 		if class.Name == "computer" {
@@ -68,7 +68,7 @@ func TestClassDefinitionsAreKeptInVersionsOverHTTP(t *testing.T) {
 	}
 
 	if len(classes.Items) != 7 || computer.ID == 0 {
-		t.Fatalf("the classes shipped are %+v; want KIX18's seven, the computer among them", classes.Items)
+		t.Fatalf("the classes shipped are %+v; want QubitDesk's seven, the computer among them", classes.Items)
 	}
 
 	var versions struct {
@@ -99,7 +99,7 @@ func TestClassDefinitionsAreKeptInVersionsOverHTTP(t *testing.T) {
 
 	if len(versions.Items) != 1 || len(versions.Items[0].Attributes) == 0 ||
 		versions.Items[0].Attributes[0].Key != "SectionGeneral" || versions.Items[0].CreatedBy != 0 {
-		t.Fatalf("the computer's definition reads %+v; want KIX18's, shipped, its general section first", versions.Items)
+		t.Fatalf("the computer's definition reads %+v; want QubitDesk's, shipped, its general section first", versions.Items)
 	}
 
 	shipped := versions.Items[0].Attributes

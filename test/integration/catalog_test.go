@@ -15,8 +15,8 @@ type catalogItem struct {
 	Valid         bool   `json:"valid"`
 }
 
-// The general catalog ships KIX18's, on every database - the deployment states
-// with the functionality KIX18 gives each, the incident states, and the lists
+// The general catalog ships QubitDesk's, on every database - the deployment states
+// with the functionality QubitDesk gives each, the incident states, and the lists
 // the classes' details pick from - and is read by anybody signed in and changed
 // by whoever holds catalog:write alone: a value added in a class of its own, a
 // name a class holds refused a second time, a value retired rather than
@@ -40,7 +40,7 @@ func TestTheGeneralCatalogIsKeptOverHTTP(t *testing.T) {
 
 	if len(states.Items) != 10 || functionality["planned"] != "preproductive" ||
 		functionality["production"] != "productive" || functionality["retired"] != "postproductive" {
-		t.Errorf("the deployment states shipped are %+v; want KIX18's ten with their functionality", states.Items)
+		t.Errorf("the deployment states shipped are %+v; want QubitDesk's ten with their functionality", states.Items)
 	}
 
 	var classes struct {

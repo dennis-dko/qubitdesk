@@ -386,7 +386,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.GET(base+"/portal/faq/categories", h.FAQ.PublishedCategories)
 
 	// The general catalog, read by everybody signed in and changed with
-	// catalog:write. No DELETE: a value is retired, as KIX18 retires it.
+	// catalog:write. No DELETE: a value is retired, as QubitDesk retires it.
 	app.GET(base+"/general-catalog", h.GeneralCatalog.Items)
 	app.GET(base+"/general-catalog/classes", h.GeneralCatalog.Classes)
 	app.POST(base+"/general-catalog", h.GeneralCatalog.Create)

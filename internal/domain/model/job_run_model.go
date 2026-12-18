@@ -15,7 +15,7 @@ const (
 
 // JobRun is what one run of a job did: how many tickets it found, on how many
 // every step was taken and on how many one was refused, and a line for each
-// refusal and each macro it passed over - KIX18's job run and its automation
+// refusal and each macro it passed over - QubitDesk's job run and its automation
 // log.
 type JobRun struct {
 	ID         uint

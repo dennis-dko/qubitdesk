@@ -2,13 +2,13 @@ package model
 
 import "time"
 
-// CatalogCIClass lists the classes a configuration item can be of, as KIX18
+// CatalogCIClass lists the classes a configuration item can be of, as QubitDesk
 // keeps them in the general catalog: computer, hardware, location and the rest.
 // Each class has a definition of its own - see ClassDefinition.
 const CatalogCIClass = "ITSM::ConfigItem::Class"
 
 // ClassDefinition is what a configuration item of a class holds beside its name
-// and its two states: an ordered list of attributes, as KIX18 defines a class.
+// and its two states: an ordered list of attributes, as QubitDesk defines a class.
 //
 // A definition is never changed in place. A change is a new version, numbered
 // on from the last, because an item is written under the version that stood when
@@ -31,13 +31,13 @@ type ClassDefinition struct {
 	CreatedBy uint
 }
 
-// AttributeType is what one attribute of a class holds, by KIX18's names for its
+// AttributeType is what one attribute of a class holds, by QubitDesk's names for its
 // input types.
 type AttributeType string
 
 // The attribute types a definition may use.
 const (
-	// AttributeSection is KIX18's Dummy: a heading over its sub-attributes,
+	// AttributeSection is QubitDesk's Dummy: a heading over its sub-attributes,
 	// holding no value of its own, so a long definition reads in parts.
 	AttributeSection AttributeType = "Section"
 
@@ -67,7 +67,7 @@ func AttributeTypes() []AttributeType {
 	}
 }
 
-// ClassAttribute is one attribute of a class, as KIX18 writes it.
+// ClassAttribute is one attribute of a class, as QubitDesk writes it.
 //
 // How often it occurs in an item is three numbers: at least CountMin, at most
 // CountMax, and CountDefault where a new item is begun - a computer starts with
@@ -86,7 +86,7 @@ type ClassAttribute struct {
 	CountMax     int `json:"countMax"`
 	CountDefault int `json:"countDefault"`
 
-	// Required says that a value given may not be empty, as KIX18's
+	// Required says that a value given may not be empty, as QubitDesk's
 	// Input.Required does; how many there must be is CountMin's.
 	Required bool `json:"required,omitempty"`
 

@@ -8,22 +8,22 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
-// kixWriter is one of KIX18's placeholders for the agent writing,
-// <KIX_CURRENT_UserFirstname> and the like, and kixQueue one for the queue,
-// <KIX_QUEUE_Name> or <KIX_QUEUE> on its own - written in any case, and escaped
-// where a text came from a page, as KIX18 reads them.
+// writerTag is one of the placeholders for the agent writing,
+// <QBD_CURRENT_UserFirstname> and the like, and queueTag one for the queue,
+// <QBD_QUEUE_Name> or <QBD_QUEUE> on its own - written in any case, and escaped
+// where a text came from a page.
 var (
-	kixWriter = regexp.MustCompile(`(?i)(?:<|&lt;)KIX_CURRENT_([A-Z]+)(?:>|&gt;)`)
-	kixQueue  = regexp.MustCompile(`(?i)(?:<|&lt;)KIX_QUEUE(?:_([A-Z]+))?(?:>|&gt;)`)
+	writerTag = regexp.MustCompile(`(?i)(?:<|&lt;)QBD_CURRENT_([A-Z]+)(?:>|&gt;)`)
+	queueTag  = regexp.MustCompile(`(?i)(?:<|&lt;)QBD_QUEUE(?:_([A-Z]+))?(?:>|&gt;)`)
 )
 
-// fillPlaceholders fills KIX18's placeholders for a ticket, the agent writing
-// and the ticket's queue, as KIX18 fills them wherever it writes a text. One
-// naming nothing they have is written as a dash, as KIX18 writes it; one they
-// have and leave empty - an agent with no last name - as nothing.
+// fillPlaceholders fills the placeholders for a ticket, the agent writing and
+// the ticket's queue, wherever the application writes a text for an agent to
+// send. One naming nothing they have is written as a dash; one they have and
+// leave empty - an agent with no last name - as nothing.
 func fillPlaceholders(text string, ticket map[string]string, writer *Principal, queue *model.Queue) string {
-	text = fillFamily(text, kixWriter, writerWords(writer))
-	text = fillFamily(text, kixQueue, queueWords(queue))
+	text = fillFamily(text, writerTag, writerWords(writer))
+	text = fillFamily(text, queueTag, queueWords(queue))
 
 	return fillTags(text, ticket)
 }
@@ -40,10 +40,9 @@ func fillFamily(text string, tag *regexp.Regexp, words map[string]string) string
 	})
 }
 
-// writerWords are what KIX18 fills <KIX_CURRENT_...> with, by the names its
-// code gives them. KIX18 reads the first and the last name from the agent's
-// contact; an account here has one name, so they are its first word and the
-// rest.
+// writerWords are what <QBD_CURRENT_...> is filled with. An account has one
+// name, so its first name is the name's first word and its last name the
+// rest; UserFirstname and UserLastname say the same as Firstname and Lastname.
 func writerWords(writer *Principal) map[string]string {
 	if writer == nil || writer.User == nil {
 		return map[string]string{}
@@ -59,8 +58,8 @@ func writerWords(writer *Principal) map[string]string {
 	}
 }
 
-// queueWords are what KIX18 fills <KIX_QUEUE_...> with: the queue's name - on
-// its own as well - its id, and the address answers from it go out from.
+// queueWords are what <QBD_QUEUE_...> is filled with: the queue's name - on its
+// own as well - its id, and the address answers from it go out from.
 func queueWords(queue *model.Queue) map[string]string {
 	if queue == nil {
 		return map[string]string{}

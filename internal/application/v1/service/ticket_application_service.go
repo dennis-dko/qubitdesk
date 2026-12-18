@@ -655,7 +655,7 @@ func (s *TicketApplicationService) UpdateTicket(
 	return changed, nil
 }
 
-// releaseOnMove takes a moved ticket's lock off, as KIX18 does unless the
+// releaseOnMove takes a moved ticket's lock off, as QubitDesk does unless the
 // installation switched it off (model.ConfigTicketUnlockOnMove): the lock says
 // somebody in the old queue is on the ticket, and the agents of the queue it
 // arrives in could otherwise not take it up.

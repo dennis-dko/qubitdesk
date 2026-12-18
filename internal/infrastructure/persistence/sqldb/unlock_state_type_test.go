@@ -10,7 +10,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
 )
 
-// A fresh installation lets locks run out in new and open, as KIX18 ships it,
+// A fresh installation lets locks run out in new and open, as QubitDesk ships it,
 // and keeps both as its own whatever replaces the others - in the order the
 // types are listed, not the order they were added.
 func TestNewAndOpenShipAsTheStateTypesALockRunsOutIn(t *testing.T) {

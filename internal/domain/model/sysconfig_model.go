@@ -18,7 +18,7 @@ const (
 	ConfigCalendar ConfigType = "calendar"
 )
 
-// ConfigAccess says who may read an option, KIX18's distinction: an external
+// ConfigAccess says who may read an option, QubitDesk's distinction: an external
 // one every account signed in, because a screen shows it, an internal one only
 // whoever may change the installation's settings, because it says how the
 // installation works rather than what anybody sees.
@@ -50,17 +50,15 @@ type ConfigOption struct {
 	MaxLength   int
 }
 
-// The options, under KIX18's names where KIX has the option, so that somebody
-// who knows KIX finds it under the name they know. KIX unlocks a moved ticket
-// through an event handler rather than a value, so that one has a name of its
-// own.
+// The options, under names of the form Area::Option, which is how a help desk's
+// administrators look for one.
 const (
 	ConfigTicketHook         = "Ticket::Hook"
 	ConfigTicketHookDivider  = "Ticket::HookDivider"
 	ConfigTicketUnlockOnMove = "Ticket::UnlockOnMove"
 
 	// ConfigTimeWorkingHours names the calendar the installation works in, under
-	// the name KIX18 gives its main calendar's working hours: a queue's unlock
+	// the name QubitDesk gives its main calendar's working hours: a queue's unlock
 	// time is counted in it, and so is a service level that names no calendar of
 	// its own - around the clock while none is named, as a fresh installation
 	// ships.

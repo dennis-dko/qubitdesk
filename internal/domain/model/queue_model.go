@@ -1,6 +1,6 @@
 package model
 
-// Queue is where tickets are sorted to - a team's inbox, in KIX18's words - and
+// Queue is where tickets are sorted to - a team's inbox - and
 // what it decides for the tickets in it.
 type Queue struct {
 	ID   uint
@@ -16,7 +16,7 @@ type Queue struct {
 
 	// UnlockMinutes is how long a ticket may stay locked to its owner before it
 	// is free for somebody else, counted from the lock or from the last answer
-	// the customer was given under it, as KIX18 counts it; zero never frees it.
+	// the customer was given under it, as QubitDesk counts it; zero never frees it.
 	UnlockMinutes int
 
 	// ServiceLevelID is the service level a ticket opened in the queue starts
@@ -35,7 +35,7 @@ type Queue struct {
 	Email string
 
 	// Signature is what an answer by mail from the queue is signed with, as
-	// KIX18 signs one from the team, KIX18's placeholders filled for the ticket,
+	// QubitDesk signs one from the team, QubitDesk's placeholders filled for the ticket,
 	// the agent writing and the queue; empty signs nothing.
 	Signature string
 
@@ -71,7 +71,7 @@ func AccessLevels() []AccessLevel {
 	return []AccessLevel{AccessRead, AccessWrite}
 }
 
-// FollowUp is what an answer to a closed ticket in the queue does, as KIX18's
+// FollowUp is what an answer to a closed ticket in the queue does, as QubitDesk's
 // queues decide it.
 type FollowUp string
 

@@ -37,12 +37,12 @@ type TicketCatalogService interface {
 }
 
 // TicketCatalogApplicationService is the TicketCatalogService the application
-// runs with. Three rules hold for all three tables, as KIX18 has them with one
+// runs with. Three rules hold for all three tables, as QubitDesk has them with one
 // addition Dennis allowed.
 //
 // A value the code moves tickets into by itself (IsSystem) stays exactly as it
 // shipped - neither renamed, retyped, retired nor deleted - because the code
-// finds it by its name. That is the addition: KIX18 lets an installation break
+// finds it by its name. That is the addition: QubitDesk lets an installation break
 // its own defaults.
 //
 // A value a ticket uses is retired rather than deleted: made invalid, it is no

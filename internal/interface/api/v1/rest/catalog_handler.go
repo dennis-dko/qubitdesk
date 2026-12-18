@@ -122,7 +122,7 @@ func (h *GeneralCatalogHandler) Create(c *gofr.Context) (any, error) {
 }
 
 // Update handles PUT /api/v1/general-catalog/{id}. There is no DELETE: a value
-// no longer offered is retired, as KIX18 retires it.
+// no longer offered is retired, as QubitDesk retires it.
 func (h *GeneralCatalogHandler) Update(c *gofr.Context) (any, error) {
 	if _, err := h.authz.Require(c, model.PermCatalogWrite); err != nil {
 		return nil, err

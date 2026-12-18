@@ -18,7 +18,7 @@ import (
 
 // NotificationService sends the notifications: when something happens to a
 // ticket it works out, for every notification set up for that event and that
-// ticket, who is told - as KIX18's notification event works it out - and keeps
+// ticket, who is told - as QubitDesk's notification event works it out - and keeps
 // for each of them what the notification says, in their language.
 //
 // It is told of every change, the application's own included, because a ticket
@@ -344,7 +344,7 @@ func (s *NotificationService) choosable(
 // whoever cannot read the ticket, an account out of use - whose browsers are the
 // devices of somebody who has left - whoever switched it off where it lets them,
 // and - for one sent once a day - whoever it has told about the ticket today, as
-// KIX18 leaves each of them out.
+// QubitDesk leaves each of them out.
 func (s *NotificationService) toldBy(
 	ctx context.Context,
 	definition *model.NotificationDefinition,
@@ -594,15 +594,15 @@ func shortened(text string, limit int) string {
 	return string(runes[:limit])
 }
 
-// kixTag is one of KIX18's ticket placeholders, <KIX_TICKET_Title> and the like,
+// ticketTag is one of QubitDesk's ticket placeholders, <QBD_TICKET_Title> and the like,
 // written in any case, and as an escaped one where a text came from a page.
-var kixTag = regexp.MustCompile(`(?i)(?:<|&lt;)KIX_TICKET_([A-Z]+)(?:>|&gt;)`)
+var ticketTag = regexp.MustCompile(`(?i)(?:<|&lt;)QBD_TICKET_([A-Z]+)(?:>|&gt;)`)
 
 // fillTags puts the ticket's words in for its placeholders. One that names
-// nothing this ticket has is written as a dash, as KIX18 writes it.
+// nothing this ticket has is written as a dash, as QubitDesk writes it.
 func fillTags(text string, words map[string]string) string {
-	return kixTag.ReplaceAllStringFunc(text, func(tag string) string {
-		word, known := words[strings.ToLower(kixTag.FindStringSubmatch(tag)[1])]
+	return ticketTag.ReplaceAllStringFunc(text, func(tag string) string {
+		word, known := words[strings.ToLower(ticketTag.FindStringSubmatch(tag)[1])]
 		if !known || word == "" {
 			return "-"
 		}

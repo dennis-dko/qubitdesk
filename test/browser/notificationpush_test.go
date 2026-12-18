@@ -31,7 +31,7 @@ func TestALateNotificationIsShownWhileItIsUnread(t *testing.T) {
 		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 		await send('/notification-definitions', { name: 'Opened', events: ['TicketCreate'],
 			recipients: ['AgentWritePermissions'],
-			messages: [{ language: 'en', subject: 'New: <KIX_TICKET_Title>', body: 'Opened.' }] });
+			messages: [{ language: 'en', subject: 'New: <QBD_TICKET_Title>', body: 'Opened.' }] });
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		await send('/tickets', { title: 'Printer', queueId: desk.id, body: 'It jams.' });
 		return true;

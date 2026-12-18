@@ -7335,7 +7335,7 @@ function wireSla() {
 // -------------------------------------------------------------- automation
 
 /**
- * What each step a macro can take is called. The server names them as KIX18
+ * What each step a macro can take is called. The server names them as QubitDesk
  * names its ticket macro actions, which is right for the wire and nobody's word
  * on a screen.
  */
@@ -7836,7 +7836,7 @@ function resetMacroForm() {
 }
 
 /**
- * What each event a plan can run on is called. The server names them as KIX18
+ * What each event a plan can run on is called. The server names them as QubitDesk
  * names its ticket events.
  */
 const PLAN_EVENT_TITLES = {
@@ -8323,7 +8323,7 @@ function notifyingNothing() {
 }
 
 /**
- * Who a notification can be sent to, in words. The server names them as KIX18
+ * Who a notification can be sent to, in words. The server names them as QubitDesk
  * names its recipients.
  */
 const RECIPIENT_TITLES = {
@@ -8687,7 +8687,7 @@ function wireTemplates() {
 
 // ----------------------------------------------------------- knowledge base
 
-/** Who may read an article, in words; the server names them as KIX18 does. */
+/** Who may read an article, in words; the server names them as QubitDesk does. */
 const FAQ_VISIBILITY_TITLES = {
   internal: 'the staff alone',
   external: 'customers signed in, and the staff',
@@ -9022,7 +9022,7 @@ function configValue(name) {
 }
 
 /**
- * A ticket's number as the installation writes it, KIX18's way: after the word
+ * A ticket's number as the installation writes it, QubitDesk's way: after the word
  * it calls a ticket and the divider, Ticket::Hook and Ticket::HookDivider.
  */
 function ticketName(number) {
@@ -11989,7 +11989,7 @@ function showForwarding(form) {
 }
 
 /**
- * Starts forwarding an article by mail, as KIX18 forwards one from the article:
+ * Starts forwarding an article by mail, as QubitDesk forwards one from the article:
  * the form goes over to mail, to nobody yet, under "Fwd:" and the article's
  * subject where none is written, with the article quoted after whatever is
  * written already - so that forwarding never takes away what somebody wrote -
@@ -12019,7 +12019,7 @@ function forwardArticle(article) {
 
 /**
  * Signs an answer by mail with its queue's signature where it is not signed
- * yet, as KIX18 puts the team's signature under an answer: below whatever is
+ * yet, as QubitDesk puts the team's signature under an answer: below whatever is
  * written, the place to write left above it.
  */
 function signTheAnswer(form) {
@@ -13849,7 +13849,7 @@ async function loadTicketSetup() {
 
 /**
  * Fills the communication screen, for whoever may set communication up: the
- * notifications and the answer templates, KIX18's communication area. What a
+ * notifications and the answer templates, QubitDesk's communication area. What a
  * notification's criteria and a template's queue name is read through the
  * rules' own choices, which this right reads as the automation's does, so that
  * setting communication up takes no right to set the queues up.
@@ -18645,7 +18645,7 @@ const TOUR_STEPS = [
     permission: 'settings:manage',
     title: () => t('tour.sysconfig.title', 'How the installation behaves'),
     text: () => t('tour.sysconfig.text',
-      'The options of the system configuration with their defaults, under the names KIX18 gives them. '
+      'The options of the system configuration with their defaults, under the names QubitDesk gives them. '
       + 'Only what was changed is kept, and putting an option back to its default forgets it again.'),
   },
   {

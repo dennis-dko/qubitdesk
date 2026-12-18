@@ -14,7 +14,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// ConfigItemApplicationService keeps the configuration items, as KIX18 keeps
+// ConfigItemApplicationService keeps the configuration items, as QubitDesk keeps
 // its assets: an item of a class, in versions each written under the
 // definition its class has when it is written. A version is never changed; a
 // change to an item is its next version, so what it said before stays readable

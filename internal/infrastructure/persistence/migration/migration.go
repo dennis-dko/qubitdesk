@@ -212,11 +212,11 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261117040200: {UP: func(d migration.Datasource) error { return createNotificationOptOuts(d, dialect) }},
 
 		// The general catalog, the lists the configuration items and the changes
-		// pick from, as KIX18 ships them.
+		// pick from, as QubitDesk ships them.
 		20261118010000: {UP: func(d migration.Datasource) error { return createGeneralCatalog(d, dialect) }},
 		20261118010100: {UP: func(d migration.Datasource) error { return seedGeneralCatalog(d, dialect) }},
 
-		// What a configuration item of each class holds, versioned, as KIX18
+		// What a configuration item of each class holds, versioned, as QubitDesk
 		// ships the definitions of its classes.
 		20261121010000: {UP: func(d migration.Datasource) error { return createClassDefinitions(d, dialect) }},
 		20261121010100: {UP: func(d migration.Datasource) error { return seedClassDefinitions(d, dialect) }},
@@ -585,11 +585,11 @@ func catalogID(d migration.Datasource, dialect, class, name string) (int64, erro
 	return id, nil
 }
 
-// createGeneralCatalog keeps the general catalog, KIX18's general_catalog with
+// createGeneralCatalog keeps the general catalog, QubitDesk's general_catalog with
 // its one preference, the functionality, as a column: a class's name, a value's
 // name in it, what the value means to the code where its class means something,
 // and whether it is still offered. A class holds a name once. Nothing is
-// deleted from it, as KIX18 deletes nothing from it.
+// deleted from it, as QubitDesk deletes nothing from it.
 func createGeneralCatalog(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE general_catalog (
 		%[1]s,
@@ -602,9 +602,9 @@ func createGeneralCatalog(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), boolean(dialect), trueLiteral(dialect)))
 }
 
-// seedGeneralCatalog gives a new installation KIX18's general catalog: the
+// seedGeneralCatalog gives a new installation QubitDesk's general catalog: the
 // classes a configuration item can be of, the deployment and incident states
-// with the functionality KIX18 gives each - an expired item counts as
+// with the functionality QubitDesk gives each - an expired item counts as
 // productive there, and so it does here - and the lists the classes' attributes
 // pick from. Under identifiers the interface translates, as the ticket states
 // are.
@@ -718,7 +718,7 @@ func createNotificationOptOuts(d migration.Datasource, dialect string) error {
 }
 
 // createNotificationDefinitions keeps the notifications the installation sends,
-// as KIX18 keeps its ticket notifications: the events, the tickets and the
+// as QubitDesk keeps its ticket notifications: the events, the tickets and the
 // recipients in data, a JSON object, beside the name.
 func createNotificationDefinitions(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE notification_definitions (
@@ -744,7 +744,7 @@ func createNotificationMessages(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), longText(dialect)))
 }
 
-// createJobRuns keeps what each run of a job did, as KIX18 keeps its job runs.
+// createJobRuns keeps what each run of a job did, as QubitDesk keeps its job runs.
 func createJobRuns(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE job_runs (
 		%[1]s,
@@ -758,7 +758,7 @@ func createJobRuns(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect)))
 }
 
-// createJobRunLines keeps what a run said about a ticket and a step, as KIX18's
+// createJobRunLines keeps what a run said about a ticket and a step, as QubitDesk's
 // automation log does. The ticket and the macro are ids without a key: the
 // ticket may be one the run itself deleted.
 func createJobRunLines(d migration.Datasource, dialect string) error {
@@ -775,7 +775,7 @@ func createJobRunLines(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect)))
 }
 
-// createJobs keeps what the automation does by itself, as KIX18 keeps its jobs:
+// createJobs keeps what the automation does by itself, as QubitDesk keeps its jobs:
 // the criteria a ticket has to meet, as a JSON object, and when the job last
 // ran, which a time-based plan counts from.
 func createJobs(d migration.Datasource, dialect string) error {
@@ -811,15 +811,15 @@ func createJobPlans(d migration.Datasource, dialect string) error {
 
 // addStateNextState names, for a state that waits to move a ticket on by
 // itself, the state it moves it on to - by id, so that renaming either leaves
-// it standing, where KIX18's Ticket::StateAfterPending names both by name and a
-// rename leaves the ticket waiting for ever.
+// it standing, where a map naming both by name would leave the ticket waiting
+// for ever after a rename.
 func addStateNextState(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE ticket_states ADD COLUMN next_state_id %s REFERENCES ticket_states(id)`,
 		foreignKeyID(dialect)))
 }
 
 // seedPendingCloseNextState moves the shipped waiting state on to closed, as
-// KIX18 ships it. Read first and written second, because MySQL refuses an
+// QubitDesk ships it. Read first and written second, because MySQL refuses an
 // UPDATE that reads the table it writes.
 func seedPendingCloseNextState(d migration.Datasource, dialect string) error {
 	var closed uint
@@ -837,7 +837,7 @@ func seedPendingCloseNextState(d migration.Datasource, dialect string) error {
 }
 
 // createUnlockStateTypes keeps the state types a queue's unlock time frees a
-// lock in, as KIX18's Ticket::UnlockStateType lists them - in the database
+// lock in, as QubitDesk's Ticket::UnlockStateType lists them - in the database
 // rather than in the code, so that an installation can add to them.
 func createUnlockStateTypes(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE unlock_state_types (
@@ -846,7 +846,7 @@ func createUnlockStateTypes(d migration.Datasource, dialect string) error {
 	)`, boolean(dialect), falseLiteral(dialect)))
 }
 
-// seedUnlockStateTypes ships new and open, as KIX18 does, marked as the
+// seedUnlockStateTypes ships new and open, as QubitDesk does, marked as the
 // installation's own: a lock that could never run out on a ticket somebody is
 // working on would make a queue's unlock time mean nothing. Written out rather
 // than taken from the model, as every seed is.
@@ -862,7 +862,7 @@ func seedUnlockStateTypes(d migration.Datasource, dialect string) error {
 	return nil
 }
 
-// createExecPlans keeps when the jobs that name a plan run, as KIX18 keeps its
+// createExecPlans keeps when the jobs that name a plan run, as QubitDesk keeps its
 // execution plans: the weekdays, times or events in parameters, a JSON object,
 // so that the two kinds of plan share one table.
 func createExecPlans(d migration.Datasource, dialect string) error {
@@ -877,7 +877,7 @@ func createExecPlans(d migration.Datasource, dialect string) error {
 }
 
 // createMacros keeps the named runs of steps the automation takes on a ticket,
-// as KIX18 keeps its macros.
+// as QubitDesk keeps its macros.
 func createMacros(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE macros (
 		%[1]s,
@@ -899,7 +899,7 @@ func createMacroActions(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), longText(dialect)))
 }
 
-// createCalendars keeps when a service is given, as KIX18 keeps it. An empty
+// createCalendars keeps when a service is given, as QubitDesk keeps it. An empty
 // zone or place for public holidays follows the installation's own.
 func createCalendars(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE calendars (
@@ -1247,7 +1247,7 @@ func createTicketStates(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), boolean(dialect), trueLiteral(dialect), falseLiteral(dialect)))
 }
 
-// seedTicketStates gives a new installation the states KIX18 ships, named by
+// seedTicketStates gives a new installation the states QubitDesk ships, named by
 // identifiers the interface translates, and with no description: one stored in
 // English would be shown in English to every reader, and the type says what each
 // is for. Four are the code's own - a ticket
@@ -1296,7 +1296,7 @@ func createTicketPriorities(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), boolean(dialect), trueLiteral(dialect), falseLiteral(dialect)))
 }
 
-// seedTicketPriorities gives a new installation KIX18's five priorities. normal
+// seedTicketPriorities gives a new installation QubitDesk's five priorities. normal
 // is what a ticket starts with when nobody says otherwise, so it is the code's
 // own and marked is_system; the others are the installation's.
 func seedTicketPriorities(d migration.Datasource, dialect string) error {
@@ -1335,7 +1335,7 @@ func createServiceLevels(d migration.Datasource, dialect string) error {
 // with, what an answer to a closed ticket does, and after how many minutes
 // without its owner doing anything a ticket is free for somebody else again.
 //
-// parent_id puts a queue under another, as KIX18 nests its teams; the tree is
+// parent_id puts a queue under another, as QubitDesk nests its teams; the tree is
 // for finding a queue, and a queue's access is its own rather than its
 // parent's. valid says whether a ticket may still be moved into it.
 //
@@ -1418,7 +1418,7 @@ func seedTheFirstQueue(d migration.Datasource, dialect string) error {
 	return nil
 }
 
-// seedTicketTypes gives a new installation KIX18's three types. unclassified is
+// seedTicketTypes gives a new installation QubitDesk's three types. unclassified is
 // what a ticket is when nobody has said what it is, so it is the code's own and
 // marked is_system; the other two are the installation's to rename, retire or
 // delete.
@@ -1447,7 +1447,7 @@ func createUserQueues(d migration.Datasource, dialect string) error {
 
 // createOrganisations keeps the companies tickets come from. The name is not
 // unique: two customers may well be called the same, and the number an
-// installation gives each - its customer number, as KIX18 has one - is what
+// installation gives each - its customer number, as QubitDesk has one - is what
 // tells them apart. That number is unique and may be absent, which is why it is
 // nullable rather than empty: every database counts two empty strings as the
 // same value where it counts two NULLs as different.
@@ -1617,7 +1617,7 @@ func createTicketHistory(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect)))
 }
 
-// createLinks keeps the links between records, as KIX18's link_relation keeps
+// createLinks keeps the links between records, as QubitDesk's link_relation keeps
 // them: each end by its kind and id, so that a ticket, a configuration item and
 // the kinds still to come are joined through one table and shown by one part of
 // the screen. No key can follow an end named that way, so a record's repository
@@ -1672,7 +1672,7 @@ func createNotifications(d migration.Datasource, dialect string) error {
 }
 
 // createResponseTemplates keeps the answers written once and sent often, as
-// KIX18 keeps its text modules: a subject and a text, offered in the queue named
+// QubitDesk keeps its text modules: a subject and a text, offered in the queue named
 // or, without one, in every queue, while valid.
 func createResponseTemplates(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE response_templates (
@@ -1842,7 +1842,7 @@ type seedAttribute struct {
 	Sub          []seedAttribute `json:"sub,omitempty"`
 }
 
-// counted gives an attribute KIX18's counts: at least, at most, and where a new
+// counted gives an attribute QubitDesk's counts: at least, at most, and where a new
 // item begins.
 func (a seedAttribute) counted(least, most, begin int) seedAttribute {
 	a.CountMin, a.CountMax, a.CountDefault = least, most, begin
@@ -1866,7 +1866,7 @@ func (a seedAttribute) with(sub ...seedAttribute) seedAttribute {
 
 // seedSection is a heading over the attributes given, occurring once. Like
 // every shipped attribute below it occurs once in an item unless counted says
-// otherwise, and the others are searchable, as KIX18 marks them, unless quiet
+// otherwise, and the others are searchable, as QubitDesk marks them, unless quiet
 // is said.
 func seedSection(key, name string, sub ...seedAttribute) seedAttribute {
 	return seedAttribute{Key: key, Name: name, Type: "Section", CountMin: 1, CountMax: 1, CountDefault: 1, Sub: sub}
@@ -1908,11 +1908,11 @@ func quiet(a seedAttribute) seedAttribute {
 	return a
 }
 
-// seedClassDefinitions gives each shipped class the definition KIX18 ships it
-// with, as version 1 - read from kix-backend's scripts/database/
-// kix-initial_insert.xml. Two things are left out: the Attachment attributes,
-// until an item can hold files, and the patterns KIX18 checks some texts
-// against, which nothing here reads yet. A class an installation adds has no
+// seedClassDefinitions gives each shipped class the definition it ships with, as
+// version 1, following the function plan's definitions of a help desk's CMDB.
+// Two things are left out: the Attachment attributes, until an item can hold
+// files, and the patterns that plan checks some texts against, which nothing
+// here reads yet. A class an installation adds has no
 // definition until somebody writes one.
 func seedClassDefinitions(d migration.Datasource, dialect string) error {
 	note := seedOf("TextArea", "Note", "Note").counted(0, 1, 0).required()
@@ -1974,9 +1974,10 @@ func seedClassDefinitions(d migration.Datasource, dialect string) error {
 				quiet(seedText("HardDisk", "Hard disk", 100)).counted(1, 8, 1).with(
 					quiet(seedText("Capacity", "Capacity", 10)),
 				),
-				// KIX18 writes CountMin twice here, 0 and then 1, beside a default of 0;
-				// read as a hash the 1 wins and the default lies below it, which no
-				// item could begin with. The 0 is what the default says was meant.
+				// The plan's definition writes CountMin twice here, 0 and then 1, beside
+				// a default of 0; read as a hash the 1 wins and the default lies below
+				// it, which no item could begin with. The 0 is what the default says
+				// was meant.
 				quiet(seedText("GraphicAdapter", "Graphic adapter", 100)).counted(0, 1, 0),
 				quiet(seedOf("TextArea", "OtherEquipment", "Other equipment")).counted(0, 1, 0).required(),
 			),

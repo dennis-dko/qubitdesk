@@ -39,8 +39,8 @@ func TestAnArticleStartsFromAnAnswerTemplate(t *testing.T) {
 	p.run("set the desk's template up",
 		chromedp.SetValue(`#form-template [name="name"]`, "Desk thanks", chromedp.ByQuery),
 		p.chooseOptionByText(`#form-template [name="queueId"]`, "Service Desk"),
-		chromedp.SetValue(`#form-template [name="subject"]`, "Re: <KIX_TICKET_Title>", chromedp.ByQuery),
-		chromedp.SetValue(`#form-template [name="body"]`, "We have <KIX_TICKET_Title> in hand.", chromedp.ByQuery),
+		chromedp.SetValue(`#form-template [name="subject"]`, "Re: <QBD_TICKET_Title>", chromedp.ByQuery),
+		chromedp.SetValue(`#form-template [name="body"]`, "We have <QBD_TICKET_Title> in hand.", chromedp.ByQuery),
 		p.click("#template-submit"))
 	p.waitForText("#table-template tbody", "Desk thanks")
 

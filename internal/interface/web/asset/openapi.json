@@ -64,11 +64,11 @@
     },
     {
       "name": "catalog",
-      "description": "The general catalog, as KIX18 keeps it: the lists the configuration items and the changes pick from. Read by every account signed in; changed with `catalog:write`. Nothing is deleted from it - a value no longer offered is retired."
+      "description": "The general catalog, as QubitDesk keeps it: the lists the configuration items and the changes pick from. Read by every account signed in; changed with `catalog:write`. Nothing is deleted from it - a value no longer offered is retired."
     },
     {
       "name": "assets",
-      "description": "The configuration items, as KIX18 keeps its assets: an item of a class, in versions each written under the definition its class had then. Read with `assets:read`, written with `assets:write`; a version is never changed, a change to an item is its next version."
+      "description": "The configuration items, as QubitDesk keeps its assets: an item of a class, in versions each written under the definition its class had then. Read with `assets:read`, written with `assets:write`; a version is never changed, a change to an item is its next version."
     },
     {
       "name": "changes",
@@ -4824,7 +4824,7 @@
           "tickets"
         ],
         "summary": "Write in a ticket",
-        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up. With `forwards` it forwards an article of the ticket instead, as KIX18 forwards one: under \"Fwd:\" and that article's subject, with its files, answering nothing, and shown to the customer only with `customerVisible`. Files go with any article in `attachments`, in base64, and are written with it or not at all: a file refused refuses the article.",
+        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up. With `forwards` it forwards an article of the ticket instead, as QubitDesk forwards one: under \"Fwd:\" and that article's subject, with its files, answering nothing, and shown to the customer only with `customerVisible`. Files go with any article in `attachments`, in base64, and are written with it or not at all: a file refused refuses the article.",
         "responses": {
           "201": {
             "description": "Written"
@@ -5256,7 +5256,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "The option's name, as KIX18 names it - `Ticket::Hook`."
+            "description": "The option's name, as QubitDesk names it - `Ticket::Hook`."
           }
         ],
         "requestBody": {
@@ -5309,7 +5309,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "The option's name, as KIX18 names it - `Ticket::Hook`."
+            "description": "The option's name, as QubitDesk names it - `Ticket::Hook`."
           }
         ],
         "responses": {
@@ -6450,7 +6450,7 @@
           "tickets"
         ],
         "summary": "List the state types a lock runs out in",
-        "description": "The state types a queue's unlock time frees a lock in, as KIX18's Ticket::UnlockStateType lists them; `isSystem` marks new and open, which ship with the application and stay. Takes `queues:write`.",
+        "description": "The state types a queue's unlock time frees a lock in, as QubitDesk's Ticket::UnlockStateType lists them; `isSystem` marks new and open, which ship with the application and stay. Takes `queues:write`.",
         "responses": {
           "200": {
             "description": "The state types"
@@ -6911,8 +6911,8 @@
                 "messages": [
                   {
                     "language": "en",
-                    "subject": "New ticket: <KIX_TICKET_Title>",
-                    "body": "A ticket arrived in <KIX_TICKET_Queue>."
+                    "subject": "New ticket: <QBD_TICKET_Title>",
+                    "body": "A ticket arrived in <QBD_TICKET_Queue>."
                   }
                 ]
               }
@@ -7032,8 +7032,8 @@
                 "messages": [
                   {
                     "language": "en",
-                    "subject": "New ticket: <KIX_TICKET_Title>",
-                    "body": "A ticket arrived in <KIX_TICKET_Queue>."
+                    "subject": "New ticket: <QBD_TICKET_Title>",
+                    "body": "A ticket arrived in <QBD_TICKET_Queue>."
                   }
                 ]
               }
@@ -7210,7 +7210,7 @@
           "tickets"
         ],
         "summary": "List the answer templates",
-        "description": "Answers written once and sent often, as KIX18's text modules. Takes `communication:write`.",
+        "description": "Answers written once and sent often, as QubitDesk's text modules. Takes `communication:write`.",
         "responses": {
           "200": {
             "description": "The templates"
@@ -7225,7 +7225,7 @@
           "tickets"
         ],
         "summary": "Create an answer template",
-        "description": "Needs a `name` and a `body`; both it and the `subject` may carry KIX18's ticket placeholders. Takes `communication:write`.",
+        "description": "Needs a `name` and a `body`; both it and the `subject` may carry QubitDesk's ticket placeholders. Takes `communication:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7258,7 +7258,7 @@
               "example": {
                 "name": "Password reset",
                 "subject": "Your new password",
-                "body": "Hello <KIX_CONTACT_Firstname>, your password has been reset.",
+                "body": "Hello <QBD_CONTACT_Firstname>, your password has been reset.",
                 "queueId": 1,
                 "valid": true
               }
@@ -7332,7 +7332,7 @@
               "example": {
                 "name": "Password reset",
                 "subject": "Your new password",
-                "body": "Hello <KIX_CONTACT_Firstname>, your password has been reset.",
+                "body": "Hello <QBD_CONTACT_Firstname>, your password has been reset.",
                 "clearQueue": true,
                 "valid": true
               }
@@ -8269,7 +8269,7 @@
           "catalog"
         ],
         "summary": "Read the versions of a class's definition",
-        "description": "Every version of what an item of the class holds, the newest first: its `attributes` as KIX18 writes them - each with a `key`, a `name`, a `type` (Section, Text, TextArea, Date, DateTime, GeneralCatalog, CIClassReference, Contact, Organisation), how often it occurs (`countMin`, `countMax`, `countDefault`), whether a value given may be empty (`required`), and its `sub` attributes.",
+        "description": "Every version of what an item of the class holds, the newest first: its `attributes` as QubitDesk writes them - each with a `key`, a `name`, a `type` (Section, Text, TextArea, Date, DateTime, GeneralCatalog, CIClassReference, Contact, Organisation), how often it occurs (`countMin`, `countMax`, `countDefault`), whether a value given may be empty (`required`), and its `sub` attributes.",
         "parameters": [
           {
             "name": "id",
@@ -8694,7 +8694,7 @@
           "assets"
         ],
         "summary": "Link two records",
-        "description": "From a record the caller may change to one they may read, in one of KIX18's types: Normal, ParentChild or DependsOn. Two records are joined once.",
+        "description": "From a record the caller may change to one they may read, in one of QubitDesk's types: Normal, ParentChild or DependsOn. Two records are joined once.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9323,7 +9323,7 @@
           "tickets"
         ],
         "summary": "What an answer by mail is signed with",
-        "description": "The signature of the ticket's queue, as KIX18 signs an answer from the team, its placeholders filled for the ticket, the caller writing and the queue in the caller's language; empty where the queue has none. A ticket the caller may not read is not found. Takes `tickets:write`.",
+        "description": "The signature of the ticket's queue, as QubitDesk signs an answer from the team, its placeholders filled for the ticket, the caller writing and the queue in the caller's language; empty where the queue has none. A ticket the caller may not read is not found. Takes `tickets:write`.",
         "responses": {
           "200": {
             "description": "The signature, filled"
@@ -9637,7 +9637,7 @@
           "signature": {
             "type": "string",
             "maxLength": 2000,
-            "description": "What an answer by mail from the queue is signed with, with KIX18's placeholders - <KIX_TICKET_...>, <KIX_CURRENT_UserFirstname>, <KIX_CURRENT_UserLastname>, <KIX_CURRENT_Email>, <KIX_QUEUE_Name>, <KIX_QUEUE_SystemAddress> and the like; sent empty, it signs nothing"
+            "description": "What an answer by mail from the queue is signed with, with QubitDesk's placeholders - <QBD_TICKET_...>, <QBD_CURRENT_UserFirstname>, <QBD_CURRENT_UserLastname>, <QBD_CURRENT_Email>, <QBD_QUEUE_Name>, <QBD_QUEUE_SystemAddress> and the like; sent empty, it signs nothing"
           }
         }
       },

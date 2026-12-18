@@ -8,10 +8,9 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// An answer by mail is signed with its queue's signature, as KIX18 signs one
-// from the team: KIX18's placeholders filled for the ticket, for the agent
-// writing - their first and last name, which KIX18 reads from the agent's
-// contact and this from their name - and for the queue, one naming nothing
+// An answer by mail is signed with its queue's signature: its placeholders
+// filled for the ticket, for the agent writing - their first and last name, the
+// first word of their name and the rest - and for the queue, one naming nothing
 // written as a dash. A queue without a signature signs nothing, and a ticket
 // the caller may not read is not found. An answer template fills the same
 // placeholders.
@@ -19,8 +18,8 @@ func TestAnAnswerIsSignedWithItsQueuesSignature(t *testing.T) {
 	ctx := context.Background()
 	f := newTemplating(t)
 
-	f.desk.Signature = "Kind regards\n<KIX_CURRENT_UserFirstname> <KIX_CURRENT_UserLastname>, &lt;KIX_CURRENT_Email&gt;\n" +
-		"<KIX_QUEUE_Name> <KIX_QUEUE_SystemAddress> - <KIX_TICKET_Number> <KIX_CURRENT_Shoesize>"
+	f.desk.Signature = "Kind regards\n<QBD_CURRENT_UserFirstname> <QBD_CURRENT_UserLastname>, &lt;QBD_CURRENT_Email&gt;\n" +
+		"<QBD_QUEUE_Name> <QBD_QUEUE_SystemAddress> - <QBD_TICKET_Number> <QBD_CURRENT_Shoesize>"
 	f.desk.Email = "desk@example.com"
 
 	if _, err := f.queues.Update(ctx, f.desk); err != nil {
@@ -50,7 +49,7 @@ func TestAnAnswerIsSignedWithItsQueuesSignature(t *testing.T) {
 		t.Errorf("the signature of a ticket the agent does not reach was answered %v", err)
 	}
 
-	f.make(t, command.ResponseTemplateCommand{Name: ptr("Thanks"), Body: ptr("Thanks, <KIX_CURRENT_UserFirstname>.")})
+	f.make(t, command.ResponseTemplateCommand{Name: ptr("Thanks"), Body: ptr("Thanks, <QBD_CURRENT_UserFirstname>.")})
 
 	if offered, err := f.templates.ForTicket(ctx, f.agent, printer.ID); err != nil || len(offered) != 1 ||
 		offered[0].Body != "Thanks, Agnes." {

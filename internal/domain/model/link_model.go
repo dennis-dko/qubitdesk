@@ -22,7 +22,7 @@ func LinkObjects() []LinkObject {
 	return []LinkObject{LinkTicket, LinkConfigItem, LinkChange}
 }
 
-// LinkType is how two records are joined, by KIX18's names. A Normal link reads
+// LinkType is how two records are joined, by QubitDesk's names. A Normal link reads
 // the same from either end; ParentChild and DependsOn have a direction, read one
 // way from the link's source and the other from its target.
 type LinkType string

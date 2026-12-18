@@ -237,7 +237,7 @@ func TestAnAnswerByMailGoesOutThroughTheOutgoingServer(t *testing.T) {
 }
 
 // A queue's signature is kept with the queue over HTTP and handed to whoever
-// writes an answer in one of its tickets with KIX18's placeholders filled for
+// writes an answer in one of its tickets with QubitDesk's placeholders filled for
 // the ticket, the agent writing and the queue; one longer than a signature may
 // be is refused by its field.
 func TestAQueuesSignatureIsKeptAndFilledOverHTTP(t *testing.T) {
@@ -249,7 +249,7 @@ func TestAQueuesSignatureIsKeptAndFilledOverHTTP(t *testing.T) {
 	path := "/queues/" + strconv.FormatUint(uint64(desk), 10)
 
 	admin.must(admin.api(http.MethodPut, path, map[string]any{
-		"signature": "Kind regards\n<KIX_CURRENT_UserFirstname>\n<KIX_QUEUE_Name> - <KIX_TICKET_Number>",
+		"signature": "Kind regards\n<QBD_CURRENT_UserFirstname>\n<QBD_QUEUE_Name> - <QBD_TICKET_Number>",
 	}), http.StatusOK)
 
 	var queue struct {
@@ -258,7 +258,7 @@ func TestAQueuesSignatureIsKeptAndFilledOverHTTP(t *testing.T) {
 
 	admin.must(admin.api(http.MethodGet, path, nil), http.StatusOK).Data(t, &queue)
 
-	if !strings.HasPrefix(queue.Signature, "Kind regards\n<KIX_CURRENT_UserFirstname>") {
+	if !strings.HasPrefix(queue.Signature, "Kind regards\n<QBD_CURRENT_UserFirstname>") {
 		t.Errorf("the queue keeps the signature %q; want it as it was written", queue.Signature)
 	}
 

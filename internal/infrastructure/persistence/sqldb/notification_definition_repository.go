@@ -28,7 +28,7 @@ var _ repository.NotificationDefinitionRepository = (*NotificationDefinitionRepo
 const notificationDefinitionColumns = "id, name, description, valid, data"
 
 // notificationData is how a notification's events, tickets and recipients are
-// kept in its data column, as KIX18 keeps them beside the notification.
+// kept in its data column, as QubitDesk keeps them beside the notification.
 type notificationData struct {
 	Events     []string    `json:"events"`
 	Criteria   jobCriteria `json:"criteria"`

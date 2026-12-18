@@ -52,8 +52,8 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 		"name": "Opened", "events": []string{"TicketCreate"}, "recipients": []string{"AgentWritePermissions"},
 		"criteria": map[string]any{"queueIds": []uint{desk}},
 		"messages": []map[string]string{
-			{"language": "en", "subject": "New: <KIX_TICKET_Title>", "body": "A ticket was opened."},
-			{"language": "de", "subject": "Neu: <KIX_TICKET_Title>", "body": "Ein Ticket wurde eröffnet."},
+			{"language": "en", "subject": "New: <QBD_TICKET_Title>", "body": "A ticket was opened."},
+			{"language": "de", "subject": "Neu: <QBD_TICKET_Title>", "body": "Ein Ticket wurde eröffnet."},
 		},
 	}
 
@@ -62,7 +62,7 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 	admin.must(admin.api(http.MethodPost, "/notification-definitions", sent), http.StatusCreated).Data(t, &made)
 
 	if !slices.Equal(made.Events, []string{"TicketCreate"}) || !slices.Equal(made.Criteria.QueueIDs, []uint{desk}) ||
-		len(made.Messages) != 2 || made.Messages[0].Language != "de" || made.Messages[0].Subject != "Neu: <KIX_TICKET_Title>" {
+		len(made.Messages) != 2 || made.Messages[0].Language != "de" || made.Messages[0].Subject != "Neu: <QBD_TICKET_Title>" {
 		t.Fatalf("the notification was made as %+v", made)
 	}
 

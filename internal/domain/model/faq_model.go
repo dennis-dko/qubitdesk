@@ -2,7 +2,7 @@ package model
 
 import "time"
 
-// FAQCategory is a heading of the knowledge base, as KIX18 files its FAQ: a
+// FAQCategory is a heading of the knowledge base, as QubitDesk files its FAQ: a
 // tree, each category under one or none. A retired one is offered for no new
 // article and keeps the ones filed under it.
 type FAQCategory struct {
@@ -14,7 +14,7 @@ type FAQCategory struct {
 }
 
 // FAQArticle is what the knowledge base says about one thing, and who may read
-// it: the staff alone, customers who are signed in, or anybody - KIX18's three
+// it: the staff alone, customers who are signed in, or anybody - QubitDesk's three
 // visibilities. A retired article is shown to nobody but whoever writes the
 // knowledge base.
 type FAQArticle struct {
@@ -39,7 +39,7 @@ type FAQArticle struct {
 	UpdatedBy *uint
 }
 
-// FAQVisibility is who may read an article, named as KIX18 names its three.
+// FAQVisibility is who may read an article, named as QubitDesk names its three.
 type FAQVisibility string
 
 // Who may read an article: the staff alone, customers signed in to the portal

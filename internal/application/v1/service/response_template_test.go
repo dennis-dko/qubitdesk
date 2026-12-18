@@ -51,8 +51,8 @@ func TestAnAnswerTemplateIsOfferedWhereItSays(t *testing.T) {
 	ctx := context.Background()
 	f := newTemplating(t)
 
-	f.make(t, command.ResponseTemplateCommand{Name: ptr("Thanks"), Subject: ptr("Re: <KIX_TICKET_Title>"),
-		Body: ptr("Thank you. It is <KIX_TICKET_State> now.")})
+	f.make(t, command.ResponseTemplateCommand{Name: ptr("Thanks"), Subject: ptr("Re: <QBD_TICKET_Title>"),
+		Body: ptr("Thank you. It is <QBD_TICKET_State> now.")})
 	f.make(t, command.ResponseTemplateCommand{Name: ptr("Desk"), Body: ptr("The desk has it."), QueueID: &f.desk.ID})
 	f.make(t, command.ResponseTemplateCommand{Name: ptr("Finance"), Body: ptr("Finance has it."),
 		QueueID: &f.readOnly.ID})

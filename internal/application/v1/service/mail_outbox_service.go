@@ -36,7 +36,7 @@ type (
 	Transient func(err error) bool
 )
 
-// MailOutboxService sends what waits in the outbox, once a minute, as KIX18's
+// MailOutboxService sends what waits in the outbox, once a minute, as QubitDesk's
 // and OTRS's mail queue does: each article due is put together as a message and
 // handed to the outgoing server; what the server takes is sent, what fails in a
 // way trying again can mend waits a while longer, and what it refuses for good

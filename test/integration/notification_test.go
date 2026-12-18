@@ -39,8 +39,8 @@ func TestAnOpenedTicketIsSentToTheAgentsAroundIt(t *testing.T) {
 	admin.must(admin.api(http.MethodPost, "/notification-definitions", map[string]any{
 		"name": "Opened", "events": []string{"TicketCreate"}, "recipients": []string{"AgentWritePermissions"},
 		"messages": []map[string]string{
-			{"language": "en", "subject": "New: <KIX_TICKET_Title>", "body": "<KIX_TICKET_State>"},
-			{"language": "de", "subject": "Neu: <KIX_TICKET_Title>", "body": "<KIX_TICKET_State>"},
+			{"language": "en", "subject": "New: <QBD_TICKET_Title>", "body": "<QBD_TICKET_State>"},
+			{"language": "de", "subject": "Neu: <QBD_TICKET_Title>", "body": "<QBD_TICKET_State>"},
 		},
 	}), http.StatusCreated)
 

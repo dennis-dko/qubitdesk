@@ -10,7 +10,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// ResponseTemplateApplicationService administers the answer templates - KIX18's
+// ResponseTemplateApplicationService administers the answer templates - QubitDesk's
 // text modules - and hands an agent the ones offered for a ticket, with the
 // ticket's placeholders filled in the agent's words. What a template becomes is
 // the agent's to change before it is sent: it starts an article, it does not
@@ -136,7 +136,7 @@ func (s *ResponseTemplateApplicationService) ForTicket(
 }
 
 // Signature is what an answer by mail from a ticket's queue is signed with, as
-// KIX18 signs one from the team: the queue's signature, its placeholders filled
+// QubitDesk signs one from the team: the queue's signature, its placeholders filled
 // for the ticket, the caller writing and the queue, in the caller's language;
 // nothing where the queue has none. A ticket the caller may not read is not
 // found, as everywhere else.

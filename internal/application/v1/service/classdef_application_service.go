@@ -15,7 +15,7 @@ import (
 )
 
 // ClassDefinitionApplicationService keeps what a configuration item of each
-// class holds, as KIX18 defines its classes: a class is a value of the general
+// class holds, as QubitDesk defines its classes: a class is a value of the general
 // catalog's ITSM::ConfigItem::Class, and its definition is a list of attributes
 // written as a new version each time it changes - never changed in place,
 // because an item is read under the version it was written with.
@@ -130,7 +130,7 @@ func (s *ClassDefinitionApplicationService) class(ctx context.Context, id uint) 
 	return class, nil
 }
 
-// attributeKey is a key KIX18 accepts: a letter, then letters and digits.
+// attributeKey is a key QubitDesk accepts: a letter, then letters and digits.
 var attributeKey = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
 
 // check refuses a definition an item could not be written under, naming the

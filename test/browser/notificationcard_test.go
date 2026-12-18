@@ -33,7 +33,7 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 			document.querySelector('#notification-recipients [data-recipient="AgentWritePermissions"]').click();
 			[...document.querySelectorAll('#notification-queues label')]
 				.find((label) => label.textContent.includes('Service Desk')).querySelector('input').click();`, nil),
-		chromedp.SetValue(english+`[data-part="subject"]`, "New: <KIX_TICKET_Title>", chromedp.ByQuery),
+		chromedp.SetValue(english+`[data-part="subject"]`, "New: <QBD_TICKET_Title>", chromedp.ByQuery),
 		chromedp.SetValue(english+`[data-part="body"]`, "Opened.", chromedp.ByQuery))
 
 	required := func(selector string) bool {
@@ -95,7 +95,7 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 
 	p.evalJSON(`JSON.stringify(document.querySelector('#notification-events [data-event="TicketCreate"]').checked)`, &ticked)
 
-	if !ticked || p.value(english+`[data-part="subject"]`) != "New: <KIX_TICKET_Title>" {
+	if !ticked || p.value(english+`[data-part="subject"]`) != "New: <QBD_TICKET_Title>" {
 		t.Errorf("the opened notification shows its event %v and its subject %q", ticked,
 			p.value(english+`[data-part="subject"]`))
 	}

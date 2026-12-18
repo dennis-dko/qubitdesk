@@ -1,7 +1,7 @@
 package model
 
 // Macro is a named run of steps taken on a ticket, in order: what a job does to
-// every ticket it finds, as KIX18's macros are. A retired macro is skipped by
+// every ticket it finds, as QubitDesk's macros are. A retired macro is skipped by
 // the jobs that name it rather than refused, the way a retired queue is kept
 // where it already stands.
 type Macro struct {
@@ -19,9 +19,9 @@ type MacroAction struct {
 	Parameters map[string]string
 }
 
-// MacroActionType is what a step does to a ticket, named as KIX18 names its
-// ticket macro actions so that somebody coming from KIX finds each under the
-// word they know - TeamSet is the queue, which KIX18 calls a team.
+// MacroActionType is what a step does to a ticket, under the names a help
+// desk's administrators know macro steps by - TeamSet sets the queue, a team's
+// inbox.
 type MacroActionType string
 
 // The steps a macro can take on a ticket. Each goes through the rules a
@@ -65,7 +65,7 @@ const (
 )
 
 // MacroParameter is one value a step reads. A record is named by its id rather
-// than by its name, as KIX18 names it: a rename leaves an id standing, where it
+// than by its name, as QubitDesk names it: a rename leaves an id standing, where it
 // leaves a name pointing at nothing. Max bounds the length of a text and the
 // number of minutes, and is the bound the same value has where a person enters
 // it.

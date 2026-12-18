@@ -30,7 +30,7 @@ func (s *TicketApplicationService) WithOutgoing(server OutgoingServer) *TicketAp
 	return s
 }
 
-// readyToSend readies an agent's article to go out by mail, as KIX18's and
+// readyToSend readies an agent's article to go out by mail, as QubitDesk's and
 // OTRS's article send does: to the addresses given, from the address of the
 // ticket's queue or, where that has none, the outgoing server's own; under a
 // subject carrying the ticket's number behind the hook, which is how an answer
@@ -40,7 +40,7 @@ func (s *TicketApplicationService) WithOutgoing(server OutgoingServer) *TicketAp
 // once. Without a server to send through it is refused, rather than kept to
 // wait for one nobody may ever set up.
 //
-// An article that forwards another, as KIX18 forwards one, goes under "Fwd:" and
+// An article that forwards another, as QubitDesk forwards one, goes under "Fwd:" and
 // that article's subject, answers nothing, because it starts a conversation of
 // its own, and is shown to the customer only where the agent says so, because a
 // forward is mostly to somebody else.

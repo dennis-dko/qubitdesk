@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Job is what the automation does by itself, as KIX18's ticket jobs are: the
+// Job is what the automation does by itself, as QubitDesk's ticket jobs are: the
 // tickets its criteria find, and the macros it runs on each of them in order,
 // whenever one of its plans says so - or somebody runs it by hand. A retired
 // job runs on no plan.
@@ -25,7 +25,7 @@ type Job struct {
 
 // TicketCriteria are what a ticket has to be for a job to take it: in one of
 // the queues, states, priorities and types named - a list naming none takes
-// every one - and locked or not where that is said. KIX18 lets a filter name
+// every one - and locked or not where that is said. QubitDesk lets a filter name
 // any field; these are the ones this ticket model sorts by.
 type TicketCriteria struct {
 	QueueIDs    []uint
@@ -54,12 +54,12 @@ func (c TicketCriteria) Matches(ticket *Ticket) bool {
 
 // DueOn says whether a time-based plan owes the job a run at now, read off the
 // wall in zone: one of the plan's times today, on one of its weekdays, that has
-// come and lies after the job's last run - as KIX18's TimeBased plan decides
-// it, so that a time missed while the application was down is run once it is
-// back. A job that has never run is owed only a time that has just come, and
-// not one that passed before it was set up, which KIX18 would run at once: a
-// job runs at the times its plan names, as a cron schedule and the scheduled
-// rules of current help desks do, and whoever wants it at once runs it by hand.
+// come and lies after the job's last run, so that a time missed while the
+// application was down is run once it is back. A job that has never run is owed
+// only a time that has just come, and not one that passed before it was set up,
+// which would run it the moment it is saved: a job runs at the times its plan
+// names, as a cron schedule and the scheduled rules of current help desks do,
+// and whoever wants it at once runs it by hand.
 func (j Job) DueOn(plan ExecPlan, now time.Time, zone *time.Location) bool {
 	wall := now.In(zone)
 	if plan.Type != PlanTimeBased || !plan.Valid || !slices.Contains(plan.Weekdays, wall.Weekday()) {

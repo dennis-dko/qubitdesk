@@ -23,10 +23,10 @@ type catalogList struct {
 	Items []catalogEntry `json:"items"`
 }
 
-// A fresh installation sorts its tickets by what KIX18 ships: seven states, one
-// of each type, five priorities with the most urgent first, and three types -
-// and only what the code moves tickets into by itself is marked as its own.
-func TestTheTicketCatalogShipsWhatKIX18Ships(t *testing.T) {
+// A fresh installation sorts its tickets by what ships with it: seven states,
+// one of each type, five priorities with the most urgent first, and three types
+// - and only what the code moves tickets into by itself is marked as its own.
+func TestAFreshInstallationShipsItsTicketCatalog(t *testing.T) {
 	t.Parallel()
 
 	a := start(t)

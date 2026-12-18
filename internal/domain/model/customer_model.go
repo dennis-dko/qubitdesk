@@ -53,7 +53,7 @@ type Contact struct {
 
 	// SeesOrganisation lets the contact follow their organisation's tickets in
 	// the portal as well as their own. Off unless somebody says otherwise, as
-	// KIX18's customer role ships the organisation's line switched off: a
+	// QubitDesk's customer role ships the organisation's line switched off: a
 	// colleague's ticket is not news to everybody at the same company.
 	SeesOrganisation bool
 

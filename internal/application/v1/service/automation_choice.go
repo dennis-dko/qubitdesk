@@ -9,7 +9,7 @@ import (
 
 // AutomationChoices are what a macro's step and a job's criteria can name, read
 // for whoever may set the automation up. A rule names records by id, and
-// choosing one takes its name: KIX18 offers every value of every list to whoever
+// choosing one takes its name: QubitDesk offers every value of every list to whoever
 // may build a job, and so does every help desk whose administrators write rules.
 // Reading them through the rights that read them for work - the tickets, the
 // accounts, the customers - left a role given the automation and not those an

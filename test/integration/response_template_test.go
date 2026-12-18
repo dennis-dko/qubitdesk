@@ -42,7 +42,7 @@ func TestAnAnswerTemplateIsUsedOverHTTP(t *testing.T) {
 	}
 
 	admin.must(admin.api(http.MethodPost, "/response-templates", map[string]any{
-		"name": "Desk thanks", "subject": "Re: <KIX_TICKET_Title>", "body": "We have <KIX_TICKET_Title> in hand.",
+		"name": "Desk thanks", "subject": "Re: <QBD_TICKET_Title>", "body": "We have <QBD_TICKET_Title> in hand.",
 		"queueId": queue.ID,
 	}), http.StatusCreated).Data(t, &made)
 

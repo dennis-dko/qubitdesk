@@ -571,7 +571,7 @@ func TestAnAccountOutOfUseIsGivenNoTicket(t *testing.T) {
 	}
 }
 
-// Moving a ticket to another queue releases its lock, as KIX18 does, so that the
+// Moving a ticket to another queue releases its lock, as QubitDesk does, so that the
 // agents of the queue it arrives in can take it up - unless the installation
 // switched that off, and except where the same request asks for the lock.
 func TestMovingATicketReleasesItsLock(t *testing.T) {

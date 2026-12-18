@@ -13,7 +13,7 @@ import (
 // An option changed on the system configuration's card is obeyed at once: a
 // ticket is named after the installation's own word for one, with a divider
 // whose space is kept as typed, and putting the options back to their defaults
-// names it as KIX18 does.
+// names it as QubitDesk does.
 func TestTheSystemConfigurationNamesTheTickets(t *testing.T) {
 	t.Parallel()
 
@@ -90,7 +90,7 @@ func TestTheSystemConfigurationNamesTheTickets(t *testing.T) {
 	}
 
 	if got := heading(); !strings.HasPrefix(got, "Ticket#2026") {
-		t.Errorf("the ticket is headed %q; want KIX18's Ticket# and its number", got)
+		t.Errorf("the ticket is headed %q; want QubitDesk's Ticket# and its number", got)
 	}
 }
 

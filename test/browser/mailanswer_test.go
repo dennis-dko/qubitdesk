@@ -147,7 +147,7 @@ func TestAnAnswerByMailToALongAddressFitsATelephone(t *testing.T) {
 	}
 }
 
-// An article is forwarded from where it stands in the ticket, as KIX18 forwards
+// An article is forwarded from where it stands in the ticket, as QubitDesk forwards
 // one: the form goes over to mail, to nobody yet, under "Fwd:" and the
 // article's subject, with the article quoted and its files said to go along,
 // and the switch for the customer's eyes offered, because a forward is mostly to
@@ -235,7 +235,7 @@ func TestAnArticleIsForwardedOnTheTicket(t *testing.T) {
 }
 
 // An answer by mail is signed with its queue's signature as the channel is
-// chosen, as KIX18 puts the team's signature under an answer: filled for the
+// chosen, as QubitDesk puts the team's signature under an answer: filled for the
 // ticket and the agent writing, below the place to write, and once however
 // often the channel is chosen. A forward puts it above what it quotes.
 func TestAnAnswerByMailIsSignedWithItsQueuesSignature(t *testing.T) {
@@ -250,7 +250,7 @@ func TestAnAnswerByMailIsSignedWithItsQueuesSignature(t *testing.T) {
 		me.sendsMail = (await api('/me')).sendsMail;
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		await api('/queues/' + desk.id, { method: 'PUT', body: JSON.stringify(
-			{ signature: 'Kind regards\n<KIX_CURRENT_UserFirstname>\n<KIX_QUEUE_Name>' }) });
+			{ signature: 'Kind regards\n<QBD_CURRENT_UserFirstname>\n<QBD_QUEUE_Name>' }) });
 		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.' });`)
 
 	p.run("open the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))

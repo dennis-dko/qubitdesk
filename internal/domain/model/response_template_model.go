@@ -1,8 +1,8 @@
 package model
 
-// ResponseTemplate is an answer written once and sent often - KIX18's text
+// ResponseTemplate is an answer written once and sent often - QubitDesk's text
 // modules: a subject and a text an agent starts an article from, offered in the
-// queue it names or, naming none, in every queue. Both may carry KIX18's
+// queue it names or, naming none, in every queue. Both may carry QubitDesk's
 // placeholders, filled for the ticket the template is used on. A retired one is
 // offered nowhere.
 type ResponseTemplate struct {

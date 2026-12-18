@@ -53,7 +53,7 @@ func FinishedStateTypes() []StateType {
 }
 
 // UnlockStateType is a state type a queue's unlock time frees a lock in, as
-// KIX18's Ticket::UnlockStateType lists them. They are kept in the database so
+// QubitDesk's Ticket::UnlockStateType lists them. They are kept in the database so
 // that an installation can add to them; the shipped ones, new and open, are its
 // own and stay.
 type UnlockStateType struct {

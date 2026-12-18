@@ -75,7 +75,7 @@ func (s *TicketApplicationService) AddArticle(
 	}
 
 	// The first article of an agent the customer sees answers the ticket, and
-	// every one starts the time its lock runs for again, as KIX18 counts it.
+	// every one starts the time its lock runs for again, as QubitDesk counts it.
 	var answered *time.Time
 	if article.CustomerVisible && ticket.FirstResponseAt == nil {
 		answered = &now

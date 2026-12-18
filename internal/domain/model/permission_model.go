@@ -45,7 +45,7 @@ const (
 
 	// PermCommunicationWrite sets up what the installation says to people: the
 	// notifications the agents around a ticket are told, the answer templates an
-	// article starts from, and the mailboxes still to come - KIX18's
+	// article starts from, and the mailboxes still to come - QubitDesk's
 	// communication area, which sets none of the tickets' sorting up and is its
 	// own right rather than part of setting up the queues.
 	PermCommunicationWrite = "communication:write"
