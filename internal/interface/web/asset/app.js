@@ -11946,6 +11946,12 @@ const HISTORY_SENTENCES = {
 /** The ticket that is open, as the server last answered it, or nobody. */
 let openTicketShown = null;
 
+/**
+ * The ticket the newest open asked for, or nobody: the one shown, or the one
+ * about to be while its open is on its way - see readTheTicketAgain.
+ */
+let ticketAsked = null;
+
 /** The zone a moment is read and written in: the account's, or the browser's before it has one. */
 function readerZone() {
   return me.user?.effectiveTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -12813,6 +12819,7 @@ function ticketRow(ticket, byId) {
  */
 async function openTicket(id, { keepPlace = false } = {}) {
   const newest = beginLoad($('#ticket-detail'));
+  ticketAsked = Number(id);
   let ticket;
   let articles;
   let history;
@@ -12907,6 +12914,7 @@ function closeTicket() {
  */
 function forgetTheOpenTicket() {
   openTicketShown = null;
+  ticketAsked = null;
 
   const card = $('#ticket-detail');
   if (!card) return;
@@ -13051,7 +13059,7 @@ function drawTicketDetail(ticket, articles, history) {
   watch.onclick = () => mutate(
     () => api(`/tickets/${ticket.id}/watch`, { method: ticket.watching ? 'DELETE' : 'PUT' }),
     ticket.watching ? t('msg.ticketUnwatched', 'No longer watching') : t('msg.ticketWatched', 'Watching'),
-    () => openTicket(ticket.id, { keepPlace: true }),
+    () => readTheTicketAgain(ticket.id),
   );
 
   $('#ticket-delete-slot').replaceChildren(deleteButton({
@@ -13105,6 +13113,18 @@ function describeHistory(entry) {
   return sentence ? fillIn(sentence(), [word(entry.oldValue), word(entry.newValue)]) : entry.event;
 }
 
+/**
+ * Reads a ticket again once a save about it is answered, while it is the ticket
+ * last asked for. A save answered after another ticket was opened read the one
+ * it was about, and brought it back over the one the reader had gone on to -
+ * even while that one was on its way, when the shown ticket was still the old
+ * one, which is why this asks what was asked for rather than what is shown -
+ * and opened it again once it had been put away.
+ */
+async function readTheTicketAgain(id) {
+  if (ticketAsked === Number(id)) await openTicket(Number(id), { keepPlace: true });
+}
+
 /** Changes what the request says about the ticket that is open, and reads it again. */
 function changeOpenTicket(change) {
   if (!openTicketShown) return;
@@ -13114,7 +13134,7 @@ function changeOpenTicket(change) {
   mutate(
     () => api(`/tickets/${id}`, { method: 'PUT', body: JSON.stringify(change) }),
     t('msg.ticketSaved', 'Ticket saved'),
-    async () => { await openTicket(id, { keepPlace: true }); await loadTicketPage(); },
+    async () => { await readTheTicketAgain(id); await loadTicketPage(); },
   );
 }
 
@@ -13307,7 +13327,7 @@ function saveTicket(form) {
   // the ticket made somebody its owner.
   saveForm(form, () => api(`/tickets/${id}`, { method: 'PUT', body: JSON.stringify(change) }),
     t('msg.ticketSaved', 'Ticket saved'),
-    async () => { await openTicket(Number(id), { keepPlace: true }); await loadTicketPage(); });
+    async () => { await readTheTicketAgain(id); await loadTicketPage(); });
 }
 
 /**
@@ -13354,7 +13374,7 @@ function saveArticle(form) {
       if (form.dataset.writtenFor === String(id)) form.reset();
       else forgetDraft(form, String(id));
       await attachFiles(id, article?.id, files);
-      await openTicket(id, { keepPlace: true });
+      await readTheTicketAgain(id);
       await loadTicketPage();
     });
 }

@@ -126,6 +126,95 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 	}
 }
 
+// A save answered once another ticket is open leaves that one shown. Locking,
+// watching, writing in or correcting a ticket reads it again when the save is
+// answered, and read it whatever had happened meanwhile: the ticket the save was
+// about came back over the one the reader had gone on to - also while that one
+// was still on its way, when the ticket the save was about was the one shown -
+// and opened again once it had been put away.
+func TestASaveAnsweredOnceAnotherTicketIsOpenLeavesThatOneShown(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var alpha int
+
+	// Beta first, so that Alpha's path is no part of any of Beta's: the
+	// request held is found by its path.
+	p.awaitJSON(`(async () => {
+		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'Beta screen', queueId: desk.id, body: 'It flickers.' });
+		const alpha = await send('/tickets', { title: 'Alpha printer', queueId: desk.id, body: 'It broke.' });
+		await refreshAll();
+		return alpha.id;
+	})()`, &alpha)
+
+	ticket := fmt.Sprintf("/tickets/%d", alpha)
+
+	p.run("open the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
+
+	held := func(save, path string, press ...chromedp.Action) {
+		t.Helper()
+
+		p.openTicketTitled("Alpha printer")
+		p.holdTheAnswerTo(path)
+		p.run(save, press...)
+		p.awaitTheHeldRequest()
+	}
+
+	shown := func(save string) {
+		t.Helper()
+
+		p.atRest()
+
+		if got := p.text("#ticket-heading"); !strings.Contains(got, "Beta screen") {
+			t.Errorf("%s, answered once Beta was asked for, shows %q", save, got)
+		}
+	}
+
+	for _, s := range []struct {
+		save, path string
+		press      []chromedp.Action
+	}{
+		{"lock Alpha", ticket, []chromedp.Action{p.click("#ticket-lock")}},
+		{"watch Alpha", ticket + "/watch", []chromedp.Action{p.click("#ticket-watch")}},
+		{"write in Alpha", ticket + "/articles", []chromedp.Action{
+			chromedp.SetValue(`#form-article [name="body"]`, "Checked the cable.", chromedp.ByQuery),
+			p.click(`#form-article button[type="submit"]`),
+		}},
+		{"correct Alpha", ticket, []chromedp.Action{
+			chromedp.SetValue(`#form-ticket [name="title"]`, "Alpha printer upstairs", chromedp.ByQuery),
+			p.click("#ticket-submit"),
+		}},
+	} {
+		held(s.save, s.path, s.press...)
+		p.openTicketTitled("Beta screen")
+		p.answerTheHeldRequest()
+		shown(s.save)
+	}
+
+	held("unlock Alpha", ticket, p.click("#ticket-lock"))
+	p.awaitTheHeldAnswer()
+	p.run("ask for Beta as the answer lands", chromedp.Evaluate(`(() => {
+		[...document.querySelectorAll('#table-tickets tbody tr')]
+			.find((row) => row.textContent.includes('Beta screen')).querySelector('button.link').click();
+		answerHeld();
+		return true;
+	})()`, nil))
+	shown("unlock Alpha")
+
+	held("lock Alpha", ticket, p.click("#ticket-lock"))
+	p.run("put Alpha away", p.click("#ticket-close"))
+	p.answerTheHeldRequest()
+	p.atRest()
+
+	if p.visible("#ticket-detail") {
+		t.Errorf("a save answered once its ticket was put away opened %q again", p.text("#ticket-heading"))
+	}
+}
+
 // The item opened last is the one shown, and a new item's fields are those of
 // the class chosen last. An earlier open answered later drew itself over the
 // later one, and one answered once the item was put away opened it again; a

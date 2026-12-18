@@ -370,18 +370,20 @@ func (p *page) holdTheAnswerTo(words string) {
 		const real = api;
 		let release;
 		const held = new Promise((resolve) => { release = resolve; });
-		const hold = { asked: false, answered: false };
+		const hold = { asked: false, arrived: false, answered: false };
 
 		window.api = (path, options) => {
 			if (!String(path).includes(`+jsString(words)+`)) return real(path, options);
 
 			hold.asked = true;
 			const answer = real(path, options);
+			answer.then(() => { hold.arrived = true; }, () => { hold.arrived = true; });
 
 			return held.then(() => answer).finally(() => { hold.answered = true; });
 		};
 
 		window.heldAsked = () => hold.asked;
+		window.heldArrived = () => hold.arrived;
 		window.answerHeld = async () => {
 			release();
 			while (!hold.answered) await new Promise((resolve) => setTimeout(resolve, 20));
@@ -399,6 +401,17 @@ func (p *page) awaitTheHeldRequest() {
 
 	p.awaitJSON(`(async () => { while (!window.heldAsked()) await new Promise((r) => setTimeout(r, 20)); return true; })()`,
 		&asked)
+}
+
+// awaitTheHeldAnswer waits until the server has answered the held request, so
+// that letting the answer go hands it to the page at once rather than whenever
+// the server is done: a case that lets it go together with something else
+// otherwise races the server rather than the page.
+func (p *page) awaitTheHeldAnswer() {
+	var arrived bool
+
+	p.awaitJSON(`(async () => { while (!window.heldArrived()) await new Promise((r) => setTimeout(r, 20)); return true; })()`,
+		&arrived)
 }
 
 // answerTheHeldRequest lets the held answer arrive, and waits for whatever it
