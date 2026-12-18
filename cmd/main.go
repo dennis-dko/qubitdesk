@@ -1225,7 +1225,8 @@ func main() {
 		Queues:   rest.NewQueueHandler(queues, authorizer),
 		Tickets:  rest.NewTicketHandler(tickets, authorizer),
 		Customer: rest.NewCustomerHandler(customers, authorizer).WithSessionEnder(resetEnds),
-		Me:       rest.NewMeHandler(auth, sessions, authorizer, instanceTimezone).WithPictures(pictures),
+		Me: rest.NewMeHandler(auth, sessions, authorizer, instanceTimezone).WithPictures(pictures).
+			WithOutgoing(outgoingMail.OutgoingMail),
 		Push:     rest.NewPushHandler(push, authorizer),
 		Tokens:   rest.NewAPITokenHandler(apiTokens, authorizer),
 		LDAPSync: rest.NewLDAPSyncHandler(ldapSync, authorizer),

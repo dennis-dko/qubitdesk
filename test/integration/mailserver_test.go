@@ -5,8 +5,11 @@ package integration
 import (
 	"maps"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/test/smtptest"
 )
@@ -98,6 +101,128 @@ func TestTheOutgoingServerIsSetUpAndTriedOverHTTP(t *testing.T) {
 	} {
 		if got := agent.api(method, route, body); got.Status != http.StatusForbidden {
 			t.Errorf("an agent's %s %s answered %d, want 403", method, route, got.Status)
+		}
+	}
+}
+
+// An answer by mail goes out through the outgoing server, from the minute's
+// sending rather than the request that wrote it: written, it waits; within the
+// minute the server takes it from the address the queue goes out from, for whom
+// it is to and blind-copied to, under the ticket's number; and then the article
+// reads as sent. /me says mail can go out once a server is set up, which is
+// what the article form offers the channel by, and a ticket read on its own
+// offers its contact's address, which the form puts in where the customer has
+// not written by mail.
+func TestAnAnswerByMailGoesOutThroughTheOutgoingServer(t *testing.T) {
+	t.Parallel()
+
+	smtp := smtptest.Start(t, "desk@example.com", "desk-password")
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	var me struct {
+		SendsMail bool `json:"sendsMail"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &me)
+
+	if me.SendsMail {
+		t.Error("with no outgoing server set up /me says mail goes out")
+	}
+
+	admin.must(admin.api(http.MethodPut, "/mail-server", map[string]any{
+		"host": "127.0.0.1", "port": smtp.Port, "security": "none", "username": "desk@example.com",
+		"password": "desk-password", "from": "desk@example.com",
+	}), http.StatusOK)
+
+	admin.must(admin.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &me)
+
+	if !me.SendsMail {
+		t.Error("with an outgoing server set up /me does not say mail goes out")
+	}
+
+	var carl struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/contacts", map[string]any{
+		"name": "Carl Customer", "email": "carl@example.com",
+	}), http.StatusCreated, http.StatusOK).Data(t, &carl)
+
+	var ticket struct {
+		ID             uint   `json:"id"`
+		Number         string `json:"number"`
+		ContactAddress string `json:"contactAddress"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "Printer jams", "queueId": desk, "body": "It jams on every page.", "contactId": carl.ID,
+	}), http.StatusCreated, http.StatusOK).Data(t, &ticket)
+
+	read := "/tickets/" + strconv.FormatUint(uint64(ticket.ID), 10)
+	articles := read + "/articles"
+
+	admin.must(admin.api(http.MethodGet, read, nil), http.StatusOK).Data(t, &ticket)
+
+	if ticket.ContactAddress != "Carl Customer <carl@example.com>" {
+		t.Errorf("a ticket for Carl offers an answer by mail to %q", ticket.ContactAddress)
+	}
+
+	var written struct {
+		ID      uint   `json:"id"`
+		Subject string `json:"subject"`
+		Sending struct {
+			State string `json:"state"`
+		} `json:"sending"`
+	}
+
+	admin.must(admin.api(http.MethodPost, articles, map[string]any{
+		"channel": "email", "body": "It is fixed.", "to": ticket.ContactAddress, "bcc": "boss@example.com",
+	}), http.StatusCreated, http.StatusOK).Data(t, &written)
+
+	if written.Sending.State != "waiting" || !strings.Contains(written.Subject, "[Ticket#"+ticket.Number+"]") {
+		t.Errorf("written, the answer reads %+v; want it waiting under the ticket's number", written)
+	}
+
+	sent := smtp.WaitFor(t, 1, 90*time.Second)[0]
+
+	if sent.From != "desk@example.com" || !slices.Equal(sent.To, []string{"carl@example.com", "boss@example.com"}) {
+		t.Errorf("the server took a message from %q for %v; want the desk's address, Carl and the blind copy",
+			sent.From, sent.To)
+	}
+
+	if message := string(sent.Data); !strings.Contains(message, "It is fixed.") ||
+		!strings.Contains(message, "Ticket#"+ticket.Number) || strings.Contains(message, "boss@example.com") {
+		t.Errorf("the message taken reads:\n%s\nwant the answer under the ticket's number and no blind copy", message)
+	}
+
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		var listed struct {
+			Items []struct {
+				ID      uint `json:"id"`
+				Sending *struct {
+					State string `json:"state"`
+				} `json:"sending"`
+			} `json:"items"`
+		}
+
+		admin.must(admin.api(http.MethodGet, articles, nil), http.StatusOK).Data(t, &listed)
+
+		state := ""
+		for _, item := range listed.Items {
+			if item.ID == written.ID && item.Sending != nil {
+				state = item.Sending.State
+			}
+		}
+
+		if state == "sent" {
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("after the server took it the answer reads %q, want sent", state)
 		}
 	}
 }

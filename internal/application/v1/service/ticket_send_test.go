@@ -223,3 +223,36 @@ func TestTheOutboxSendsTriesAgainAndGivesUp(t *testing.T) {
 		t.Errorf("with no server set up the busy one was tried: %+v", sending)
 	}
 }
+
+// The address an answer by mail is offered to, where the customer has not
+// written by mail, is that of the contact the ticket is for, as a header reads
+// to somebody - and nobody's where the ticket is for nobody, or for somebody
+// without an address.
+func TestAnAnswerByMailIsOfferedToTheContactsAddress(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+
+	carl, _ := f.contacts.Save(ctx, &model.Contact{Name: "Carl Customer", Email: "carl@example.com", Valid: true})
+	anna, _ := f.contacts.Save(ctx, &model.Contact{Name: "Anna", Valid: true})
+
+	for _, c := range []struct {
+		whom    string
+		contact *uint
+		want    string
+	}{
+		{"Carl", &carl.ID, "Carl Customer <carl@example.com>"},
+		{"Anna, who has no address", &anna.ID, ""},
+		{"nobody", nil, ""},
+	} {
+		ticket, err := f.tickets.CreateTicket(ctx, f.agent, command.CreateTicketCommand{
+			Title: ptr("Printer"), QueueID: &f.desk.ID, Body: ptr("It jams."), ContactID: c.contact,
+		})
+		if err != nil {
+			t.Fatalf("open a ticket for %s: %v", c.whom, err)
+		}
+
+		if got, err := f.tickets.ContactAddress(ctx, ticket); err != nil || got != c.want {
+			t.Errorf("a ticket for %s offers an answer by mail to %q (%v), want %q", c.whom, got, err, c.want)
+		}
+	}
+}

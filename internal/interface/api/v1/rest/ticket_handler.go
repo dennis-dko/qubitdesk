@@ -80,6 +80,11 @@ type TicketDetailResponse struct {
 
 	AccountedMinutes int  `json:"accountedMinutes"`
 	Watching         bool `json:"watching"`
+
+	// ContactAddress is the contact's address, which an answer by mail is
+	// offered to where the customer has not written by mail. Read with one
+	// ticket rather than with a list, which has no answer to write.
+	ContactAddress string `json:"contactAddress,omitempty"`
 }
 
 // CreateTicketRequest opens a ticket with the article it starts from.
@@ -125,13 +130,17 @@ type UpdateTicketRequest struct {
 	Locked            *bool      `json:"locked"`
 }
 
-// ArticleRequest writes an article in a ticket, with the time worked for it.
+// ArticleRequest writes an article in a ticket, with the time worked for it -
+// and, for an answer by mail, whom it goes to.
 type ArticleRequest struct {
 	Channel         *string `json:"channel"`
 	CustomerVisible bool    `json:"customerVisible"`
 	Subject         *string `json:"subject"`
 	Body            *string `json:"body"`
 	Minutes         int     `json:"minutes"`
+	To              *string `json:"to"`
+	Cc              *string `json:"cc"`
+	Bcc             *string `json:"bcc"`
 }
 
 // ArticleResponse is an article as the API hands it out.
@@ -147,11 +156,31 @@ type ArticleResponse struct {
 	CreatedAt       time.Time `json:"createdAt"`
 
 	// From is the sender a message that arrived by mail named, which is who
-	// wrote an article no account wrote; empty for one written here.
+	// wrote an article no account wrote, or the address an answer by mail goes
+	// out from; empty for one that went nowhere. To and Cc are whom a message
+	// was written and copied to.
 	From string `json:"from"`
+	To   string `json:"to"`
+	Cc   string `json:"cc"`
+
+	// Sending is how an answer by mail goes out; none for an article that goes
+	// nowhere.
+	Sending *ArticleSendingResponse `json:"sending"`
 
 	// Attachments are the files that came with the article, never null.
 	Attachments []AttachmentResponse `json:"attachments"`
+}
+
+// ArticleSendingResponse is how far an answer by mail has come: waiting for an
+// attempt, sent, or failed for good with what the server said - and its blind
+// copies, which the staff are shown and the customer never is.
+type ArticleSendingResponse struct {
+	State         string     `json:"state"`
+	Bcc           string     `json:"bcc"`
+	Attempts      int        `json:"attempts"`
+	LastError     string     `json:"lastError"`
+	NextAttemptAt *time.Time `json:"nextAttemptAt"`
+	SentAt        *time.Time `json:"sentAt"`
 }
 
 // HistoryResponse is one line of a ticket's history.
@@ -387,7 +416,7 @@ func (h *TicketHandler) AddArticle(c *gofr.Context) (any, error) {
 
 	article, err := h.tickets.AddArticle(c, caller, id, command.AddArticleCommand{
 		Channel: req.Channel, CustomerVisible: req.CustomerVisible, Subject: req.Subject, Body: req.Body,
-		Minutes: req.Minutes,
+		Minutes: req.Minutes, To: req.To, Cc: req.Cc, Bcc: req.Bcc,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -520,8 +549,14 @@ func (h *TicketHandler) detail(c *gofr.Context, caller *service.Principal, id ui
 		return nil, toHTTPError(err)
 	}
 
+	address, err := h.tickets.ContactAddress(c, ticket)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	return TicketDetailResponse{
 		TicketResponse: newTicketResponse(ticket, names), AccountedMinutes: minutes, Watching: watching,
+		ContactAddress: address,
 	}, nil
 }
 
@@ -587,7 +622,19 @@ func newArticleResponse(article *model.Article, names map[uint]string) ArticleRe
 		ID: article.ID, Sender: string(article.Sender), Channel: string(article.Channel),
 		CustomerVisible: article.CustomerVisible, Subject: article.Subject, Body: article.Body,
 		AuthorID: article.AuthorID, AuthorName: nameIn(names, article.AuthorID), From: article.From,
+		To: article.To, Cc: article.Cc, Sending: newArticleSendingResponse(article.Sending),
 		CreatedAt: article.CreatedAt, Attachments: []AttachmentResponse{},
+	}
+}
+
+func newArticleSendingResponse(sending *model.ArticleSending) *ArticleSendingResponse {
+	if sending == nil {
+		return nil
+	}
+
+	return &ArticleSendingResponse{
+		State: string(sending.State()), Bcc: sending.Bcc, Attempts: sending.Attempts, LastError: sending.LastError,
+		NextAttemptAt: sending.NextAttemptAt, SentAt: sending.SentAt,
 	}
 }
 

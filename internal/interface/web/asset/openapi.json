@@ -417,7 +417,7 @@
           "auth"
         ],
         "summary": "The signed-in user and their permissions",
-        "description": "Answers {\"user\", \"permissions\", \"authEnabled\", \"permissionsRevision\", \"pictureVersion\": 0}. permissionsRevision changes exactly when what the account may do changes; every response carries the current one in the X-Permissions-Revision header, and this is the baseline to compare it against. pictureVersion is when your picture last changed, in milliseconds, and 0 while you have none; the picture itself is GET /me/picture.",
+        "description": "Answers {\"user\", \"permissions\", \"authEnabled\", \"permissionsRevision\", \"pictureVersion\": 0, \"sendsMail\": false}. permissionsRevision changes exactly when what the account may do changes; every response carries the current one in the X-Permissions-Revision header, and this is the baseline to compare it against. pictureVersion is when your picture last changed, in milliseconds, and 0 while you have none; the picture itself is GET /me/picture. sendsMail says whether an outgoing mail server is set up, which an answer by mail needs.",
         "responses": {
           "200": {
             "description": "Identity and permissions"
@@ -4630,7 +4630,7 @@
           "tickets"
         ],
         "summary": "Read a ticket",
-        "description": "Takes `tickets:read`. With the minutes noted on it and whether the caller watches it. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused.",
+        "description": "Takes `tickets:read`. With the minutes noted on it, whether the caller watches it, and contactAddress: the address of the contact it is for, which an answer by mail is offered to where the customer has not written by mail - left out where the ticket is for nobody, or for somebody without an address. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused.",
         "responses": {
           "200": {
             "description": "Ticket"
@@ -4824,7 +4824,7 @@
           "tickets"
         ],
         "summary": "Write in a ticket",
-        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused.",
+        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up.",
         "responses": {
           "201": {
             "description": "Written"
@@ -9866,6 +9866,18 @@
             "type": "integer",
             "minimum": 0,
             "description": "The time worked for it"
+          },
+          "to": {
+            "type": "string",
+            "description": "With the channel email: whom the answer goes to, comma separated; required there, read nowhere else"
+          },
+          "cc": {
+            "type": "string",
+            "description": "With the channel email: whom it is copied to"
+          },
+          "bcc": {
+            "type": "string",
+            "description": "With the channel email: whom it is blind-copied to, in no header"
           }
         }
       }

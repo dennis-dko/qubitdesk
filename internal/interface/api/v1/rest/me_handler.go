@@ -15,6 +15,7 @@ type MeHandler struct {
 	authz    *Authorizer
 	timezone InstanceTimezoneFunc
 	pictures *service.PictureService
+	outgoing service.OutgoingServer
 }
 
 // NewMeHandler creates the handler.
@@ -30,6 +31,13 @@ func NewMeHandler(
 // WithPictures lets /me say which picture the account is shown by.
 func (h *MeHandler) WithPictures(pictures *service.PictureService) *MeHandler {
 	h.pictures = pictures
+
+	return h
+}
+
+// WithOutgoing lets /me say whether an answer by mail can go out.
+func (h *MeHandler) WithOutgoing(outgoing service.OutgoingServer) *MeHandler {
+	h.outgoing = outgoing
 
 	return h
 }
@@ -54,7 +62,14 @@ func (h *MeHandler) Me(c *gofr.Context) (any, error) {
 		}
 	}
 
+	sendsMail := false
+	if h.outgoing != nil {
+		server, err := h.outgoing(c)
+		sendsMail = err == nil && server.Sends()
+	}
+
 	return MeResponse{
+		SendsMail:   sendsMail,
 		User:        newUserResponseFromModel(principal.User, h.timezone.resolve(c)),
 		Permissions: permissions,
 		AuthEnabled: h.authz.Enabled(),

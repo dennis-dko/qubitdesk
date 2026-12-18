@@ -186,6 +186,12 @@ type MeResponse struct {
 	// itself is GET /me/picture, asked for when this moves rather than carried on
 	// every answer to /me.
 	PictureVersion int64 `json:"pictureVersion"`
+
+	// SendsMail says an outgoing server is set up, so that an answer by mail is
+	// offered where it can go out and nowhere else - the server refuses one
+	// while none is, and a channel offered to be refused teaches somebody the
+	// screen is broken.
+	SendsMail bool `json:"sendsMail"`
 }
 
 func newUserResponse(r *common.UserResult, instanceTimezone string) UserResponse {

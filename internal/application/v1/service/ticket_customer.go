@@ -106,6 +106,31 @@ func (s *TicketApplicationService) chooseCustomer(
 	return nil
 }
 
+// ContactAddress is the address of the contact a ticket is for, as a header
+// reads to somebody: what an answer by mail is offered to where the customer
+// has not written by mail - a ticket opened on the phone or in the portal. It
+// is empty where the ticket is for nobody, or for somebody without an address.
+func (s *TicketApplicationService) ContactAddress(ctx context.Context, ticket *model.Ticket) (string, error) {
+	if ticket.ContactID == nil {
+		return "", nil
+	}
+
+	contact, err := s.contacts.GetByID(ctx, *ticket.ContactID)
+	if apperror.KindOf(err) == apperror.KindNotFound {
+		return "", nil
+	}
+
+	if err != nil {
+		return "", err
+	}
+
+	if contact.Email == "" {
+		return "", nil
+	}
+
+	return model.MailAddress{Name: contact.Name, Address: contact.Email}.String(), nil
+}
+
 // CustomerNames are the names of the contacts and organisations tickets name,
 // for a reader who may not list the customers and still has to see who a ticket
 // is for. One that is gone has none.

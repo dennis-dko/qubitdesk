@@ -50,6 +50,9 @@ type TicketService interface {
 	// CustomerNames are the names of the contacts and the organisations the
 	// tickets name, by id.
 	CustomerNames(ctx context.Context, tickets []*model.Ticket) (map[uint]string, map[uint]string, error)
+	// ContactAddress is the address an answer by mail is offered to where the
+	// customer has not written by mail.
+	ContactAddress(ctx context.Context, ticket *model.Ticket) (string, error)
 }
 
 // TicketListFilter is what a listing asks for: a page, and what narrows it.
