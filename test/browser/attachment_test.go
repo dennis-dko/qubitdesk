@@ -5,6 +5,7 @@ package browser
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/cdproto/browser"
@@ -69,5 +70,45 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 
 	if content, err := os.ReadFile(saved); err != nil || string(content) != "The roller is worn." {
 		t.Errorf("the saved report reads %q, %v", content, err)
+	}
+}
+
+// An article whose file is refused is not written. The files go with the
+// article in the request that writes it, so a refusal leaves nothing written
+// and the text where it was typed, for the file to be taken off and the article
+// written once - where the article used to be written first and the file
+// refused after it, with the text gone from the form.
+func TestAnArticleWhoseFileIsRefusedIsNotWritten(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	empty := filepath.Join(t.TempDir(), "empty.txt")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	p.makeThroughTheAPI(`
+		const queue = (await api('/queues')).items[0];
+		await send('/tickets', { title: 'Printer', queueId: queue.id, body: 'It jams.' });`)
+
+	p.run("open the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
+	p.openTicketTitled("Printer")
+
+	p.run("choose an empty file", chromedp.SetUploadFiles(`#form-article [name="files"]`, []string{empty}, chromedp.ByQuery))
+	p.waitForText(`[data-files-of="article-attach"]`, "empty.txt")
+	p.run("write in it",
+		chromedp.SendKeys(`#form-article [name="body"]`, "The report is attached.", chromedp.ByQuery),
+		p.click(`#form-article button[type="submit"]`))
+	p.waitForText("#toast", "no file was uploaded")
+	p.atRest()
+
+	if got := p.text("#ticket-articles"); strings.Contains(got, "The report is attached.") {
+		t.Errorf("an article whose file was refused was written: %q", got)
+	}
+
+	if got := p.value(`#form-article [name="body"]`); got != "The report is attached." {
+		t.Errorf("after the refusal the text reads %q, want it where it was typed", got)
 	}
 }

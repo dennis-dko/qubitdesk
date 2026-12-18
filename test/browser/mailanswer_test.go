@@ -3,6 +3,8 @@
 package browser
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,9 +20,9 @@ import (
 // server is set up - and from the moment the card setting one up is saved.
 // Choosing it shows whom the answer goes to, put in from the address it is
 // offered to - here the contact's, who has not written by mail - and leaves out
-// what an answer by mail does not carry: the switch for the customer's eyes,
-// and files. Written, the answer says whom it goes to and that it waits to go
-// out.
+// the switch for the customer's eyes, which an answer sent to them is whatever
+// it says. Written with a file, the answer says whom it goes to, that it waits
+// to go out, and the file it takes along.
 func TestAnAnswerByMailIsWrittenOnTheTicket(t *testing.T) {
 	t.Parallel()
 
@@ -84,21 +86,28 @@ func TestAnAnswerByMailIsWrittenOnTheTicket(t *testing.T) {
 		`#form-article [name="to"]`:                           true,
 		`#form-article [name="bcc"]`:                          true,
 		`#form-article label:has(> [name="customerVisible"])`: false,
-		`#form-article [data-file]`:                           false,
+		`#form-article [data-file]`:                           true,
 	} {
 		if got := p.visible(selector); got != want {
 			t.Errorf("while the channel is email, %s is shown: %v, want %v", selector, got, want)
 		}
 	}
 
+	report := filepath.Join(t.TempDir(), "jam report.txt")
+	if err := os.WriteFile(report, []byte("The roller is worn."), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	p.run("choose the report", chromedp.SetUploadFiles(`#form-article [name="files"]`, []string{report}, chromedp.ByQuery))
+	p.waitForText(`[data-files-of="article-attach"]`, "jam report.txt")
 	p.run("write the answer",
 		chromedp.SendKeys(`#form-article [name="body"]`, "It is fixed.", chromedp.ByQuery),
 		p.click(`#form-article button[type="submit"]`))
 	p.waitForText("#ticket-articles", "It is fixed.")
 
 	if got := p.text("#ticket-articles"); !strings.Contains(got, "to Carl Customer <carl@example.com>") ||
-		!strings.Contains(got, "waiting to go out") {
-		t.Errorf("the answer written reads %q; want whom it goes to and that it waits to go out", got)
+		!strings.Contains(got, "waiting to go out") || !strings.Contains(got, "jam report.txt") {
+		t.Errorf("the answer written reads %q; want whom it goes to, that it waits to go out and its file", got)
 	}
 }
 

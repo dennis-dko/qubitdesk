@@ -11940,10 +11940,8 @@ function offerArticleChannels() {
 /**
  * Shows the article form whom an answer by mail goes to while its channel is
  * email, with the address it is offered to put in where nothing is typed yet,
- * and leaves out what an answer by mail does not carry: the switch for the
- * customer's eyes, because an answer sent to the customer is theirs whatever it
- * says, and files, which the message does not take along yet - those chosen
- * before go, rather than be kept with an answer that went without them.
+ * and leaves out the switch for the customer's eyes, because an answer sent to
+ * the customer is theirs whatever the switch says.
  */
 function showMailFields(form) {
   const mail = form.elements.channel.value === 'email';
@@ -11952,11 +11950,6 @@ function showMailFields(form) {
   for (const field of $$('.not-by-mail', form)) field.hidden = mail;
   form.elements.to.required = mail;
   if (mail && !form.elements.to.value) form.elements.to.value = replyAddress;
-
-  if (mail && form.elements.files.files?.length) {
-    form.elements.files.value = '';
-    form.elements.files.dispatchEvent(new Event('change', { bubbles: true }));
-  }
 }
 
 /** How an article or a ticket arrived, in the reader's language. */
@@ -13433,29 +13426,45 @@ function saveArticle(form) {
   const id = openTicketShown.id;
   const files = [...(form.elements.files.files ?? [])];
   const mail = form.elements.channel.value === 'email';
-  const body = JSON.stringify({
+  const fields = {
     channel: form.elements.channel.value,
     customerVisible: form.elements.customerVisible.checked,
     subject: form.elements.subject.value.trim(),
     body: form.elements.body.value,
     minutes: Number(form.elements.minutes.value) || 0,
     ...(mail ? { to: form.elements.to.value, cc: form.elements.cc.value, bcc: form.elements.bcc.value } : {}),
-  });
+  };
 
-  // The files go once the article is written, after the form is emptied: a file
-  // refused then cannot leave the text behind for a second press to write again.
-  mutate(() => api(`/tickets/${id}/articles`, { method: 'POST', body }), t('msg.articleWritten', 'Written'),
-    async (article) => {
-      if (form.dataset.writtenFor === String(id)) {
-        form.reset();
-        showMailFields(form);
-      } else {
-        forgetDraft(form, String(id));
-      }
-      await attachFiles(id, article?.id, files);
-      await readTheTicketAgain(id);
-      await loadTicketPage();
+  // The files go with the article, in the request that writes it: a file
+  // refused refuses the article, which leaves nothing written and the text in
+  // the form - and an answer by mail takes no file afterwards.
+  mutate(async () => api(`/tickets/${id}/articles`, {
+    method: 'POST',
+    body: JSON.stringify({ ...fields, attachments: await Promise.all(files.map(fileInBase64)) }),
+  }), t('msg.articleWritten', 'Written'),
+  async () => {
+    if (form.dataset.writtenFor === String(id)) {
+      form.reset();
+      showMailFields(form);
+    } else {
+      forgetDraft(form, String(id));
+    }
+    await readTheTicketAgain(id);
+    await loadTicketPage();
+  });
+}
+
+/** A file as the API takes it with an article: its name, its type and its content in base64. */
+function fileInBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve({
+      filename: file.name, contentType: file.type, content: String(reader.result).replace(/^data:[^,]*,/, ''),
     });
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 }
 
 /**
