@@ -7520,7 +7520,8 @@ function orderedHead(row, name, next) {
 /**
  * Moves a row one place up or down. Moving a node takes the focus off it, so the
  * button that was pressed is given it back: somebody moving a row from the
- * keyboard presses again to move it further.
+ * keyboard presses again to move it further - or, at an end, where that move is
+ * no longer offered, the move the row can still make is.
  */
 function moveRow(row, button, by) {
   const neighbour = by < 0 ? row.previousElementSibling : row.nextElementSibling;
@@ -7529,7 +7530,8 @@ function moveRow(row, button, by) {
   if (by < 0) neighbour.before(row);
   else neighbour.after(row);
 
-  button.focus();
+  const atTheEnd = getComputedStyle(button).visibility === 'hidden';
+  (atTheEnd ? row.querySelector(by < 0 ? '.ordered-down' : '.ordered-up') : button).focus();
   rowsChanged(row.closest('form'));
 }
 

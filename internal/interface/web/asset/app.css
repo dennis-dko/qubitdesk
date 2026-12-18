@@ -1937,6 +1937,12 @@ td.actions > .row-more:active { background: color-mix(in srgb, var(--accent) 24%
 .ordered { margin: 0 0 12px; padding-left: 24px; }
 .ordered > li { border-top: 1px solid var(--border); padding: 10px 0; }
 .ordered-head { align-items: baseline; margin-bottom: 6px; }
+
+/* Only the moves a row can make: the first goes nowhere up and the last nowhere
+   down, and a move offered there was a press that moved nothing. Hidden rather
+   than taken out, so that every row's buttons stand where every other row's do. */
+.ordered > li:first-child > .ordered-head > .ordered-up,
+.ordered > li:last-child > .ordered-head > .ordered-down { visibility: hidden; }
 .ordered-new { align-items: flex-end; margin-bottom: 12px; }
 .run-lines { margin: 0; padding-left: 18px; }
 .notification-message { border: 0; margin: 0 0 8px; padding: 0; }
