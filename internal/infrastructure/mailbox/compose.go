@@ -3,6 +3,7 @@ package mailbox
 import (
 	"bytes"
 	"fmt"
+	"html"
 	"io"
 	"strings"
 
@@ -108,6 +109,70 @@ func Compose(article *model.Article, automatic bool) ([]byte, error) {
 		}
 
 		if err := writePart(part, file.Content); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := parts.Close(); err != nil {
+		return nil, fmt.Errorf("the message cannot be finished: %w", err)
+	}
+
+	return message.Bytes(), nil
+}
+
+// ComposeNotification puts a notification together as a message no person
+// wrote: from the address given to the agent's, under its subject, its text as
+// plain text and again as a page of HTML, in which nothing it says is markup -
+// a ticket's title is somebody's words, and a mail program runs what a page
+// says. Its id is made for the sender's domain rather than for the machine,
+// whose name is nobody's business outside it.
+func ComposeNotification(notified model.NotificationMail, from string) ([]byte, error) {
+	var header mail.Header
+
+	sender, err := mail.ParseAddress(from)
+	if err != nil {
+		return nil, fmt.Errorf("the address the message goes out from cannot be read: %w", err)
+	}
+
+	to, err := mail.ParseAddress(notified.To)
+	if err != nil {
+		return nil, fmt.Errorf("the address the message goes to cannot be read: %w", err)
+	}
+
+	header.SetAddressList("From", []*mail.Address{sender})
+	header.SetAddressList("To", []*mail.Address{to})
+	header.SetSubject(notified.Notification.Subject)
+	header.SetDate(notified.Notification.CreatedAt)
+	header.Set("Auto-Submitted", "auto-generated")
+
+	_, domain, _ := strings.Cut(sender.Address, "@")
+	if err := header.GenerateMessageIDWithHostname(domain); err != nil {
+		return nil, fmt.Errorf("the message cannot be given an id: %w", err)
+	}
+
+	var message bytes.Buffer
+
+	parts, err := mail.CreateInlineWriter(&message, header)
+	if err != nil {
+		return nil, fmt.Errorf("the message cannot be written: %w", err)
+	}
+
+	page := "<!DOCTYPE html>\n<html><body>\n<p><strong>" + html.EscapeString(notified.Notification.Subject) +
+		"</strong></p>\n<p>" + strings.ReplaceAll(html.EscapeString(notified.Notification.Body), "\n", "<br>\n") +
+		"</p>\n</body></html>\n"
+
+	for _, part := range []struct{ kind, content string }{
+		{"text/plain", notified.Notification.Body}, {"text/html", page},
+	} {
+		var inline mail.InlineHeader
+		inline.SetContentType(part.kind, map[string]string{"charset": "utf-8"})
+
+		body, err := parts.CreatePart(inline)
+		if err != nil {
+			return nil, fmt.Errorf("the message's %s cannot be written: %w", part.kind, err)
+		}
+
+		if err := writePart(body, []byte(part.content)); err != nil {
 			return nil, err
 		}
 	}

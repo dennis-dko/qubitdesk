@@ -49,7 +49,17 @@ type MailOutboxService struct {
 	send       MailSender
 	transient  Transient
 	now        func() time.Time
+
+	// notified are the notifications going out by mail, and composeNotification
+	// puts one together; without them only the answers go - see
+	// WithNotifications.
+	notified            repository.NotificationMailRepository
+	composeNotification NotificationComposer
 }
+
+// NotificationComposer puts a notification together as a message from the
+// address given.
+type NotificationComposer func(notified model.NotificationMail, from string) ([]byte, error)
 
 // MailSendingReport is what one minute's sending did.
 type MailSendingReport struct {
@@ -70,6 +80,17 @@ func NewMailOutboxService(
 		outbox: outbox, server: server, compose: compose, recipients: recipients, send: send, transient: transient,
 		now: time.Now,
 	}
+}
+
+// WithNotifications sends the notifications going out by mail as well, each
+// minute beside the answers.
+func (s *MailOutboxService) WithNotifications(
+	notified repository.NotificationMailRepository,
+	compose NotificationComposer,
+) *MailOutboxService {
+	s.notified, s.composeNotification = notified, compose
+
+	return s
 }
 
 // WithClock replaces the clock, for a test that needs a minute of its own.
@@ -129,7 +150,73 @@ func (s *MailOutboxService) SendDue(ctx context.Context) (MailSendingReport, err
 		}
 	}
 
-	return report, nil
+	if s.notified == nil {
+		return report, nil
+	}
+
+	return report, s.sendNotifications(ctx, server, now, &report)
+}
+
+// sendNotifications sends the notifications due by mail, from the server's own
+// address, and records what each attempt came to as an answer's is recorded.
+func (s *MailOutboxService) sendNotifications(
+	ctx context.Context,
+	server model.OutgoingMail,
+	now time.Time,
+	report *MailSendingReport,
+) error {
+	due, err := s.notified.Due(ctx, now, sendingBatch)
+	if err != nil {
+		return err
+	}
+
+	for _, notified := range due {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		failure := s.deliverNotification(ctx, server, notified)
+		attempts := notified.Attempts + 1
+		id := notified.Notification.ID
+
+		switch {
+		case failure == nil:
+			err = s.notified.Sent(ctx, id, attempts, now)
+			report.Sent++
+		case s.transient(failure) && attempts <= len(sendingDelays):
+			err = s.notified.Retry(ctx, id, attempts, now.Add(sendingDelays[attempts-1]), failure.Error())
+			report.Retried++
+		default:
+			err = s.notified.GiveUp(ctx, id, attempts, failure.Error())
+			report.Failed++
+		}
+
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// deliverNotification puts one notification together and hands it to the
+// server, from the server's own address.
+func (s *MailOutboxService) deliverNotification(
+	ctx context.Context,
+	server model.OutgoingMail,
+	notified model.NotificationMail,
+) error {
+	message, err := s.composeNotification(notified, server.From)
+	if err != nil {
+		return err
+	}
+
+	from, err := envelopeFrom(server.From)
+	if err != nil {
+		return err
+	}
+
+	return s.send(ctx, server, server.Password, from, []string{notified.To}, message)
 }
 
 // deliver puts one article together and hands it to the server, from the

@@ -11,6 +11,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
@@ -498,5 +499,68 @@ func TestAnArticleIsForwardedByMailWithItsFiles(t *testing.T) {
 	if _, err := tickets.AddArticle(ctx, f.agent, other.ID, forward("email", original.ID)); apperror.KindOf(err) !=
 		apperror.KindNotFound {
 		t.Errorf("forwarding another ticket's article answered %v, want it not found", err)
+	}
+}
+
+// A notification by mail goes out from the outbox each minute beside the
+// answers, from the installation's address: what the server takes is sent,
+// what fails in a way trying again can mend waits, and what it refuses for good
+// is given up.
+func TestANotificationByMailIsSentFromTheOutbox(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	told := memory.NewNotificationRepository()
+	now := time.Now().UTC()
+	ticket := f.open(t, f.agent, f.desk, "Printer jams")
+
+	if err := told.Add(ctx, []model.Notification{
+		{UserID: f.agentUser.ID, TicketID: ticket.ID, DefinitionID: 1, Subject: "New: Printer jams", Body: "Opened.",
+			CreatedAt: now, MailTo: "taken@example.com"},
+		{UserID: f.agentUser.ID, TicketID: ticket.ID, DefinitionID: 1, Subject: "Busy", Body: "Opened.",
+			CreatedAt: now, MailTo: "busy@example.com"},
+		{UserID: f.agentUser.ID, TicketID: ticket.ID, DefinitionID: 1, Subject: "Refused", Body: "Opened.",
+			CreatedAt: now, MailTo: "refused@example.com"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	busy := errors.New("421 try again later")
+	handed := map[string]string{}
+
+	send := func(_ context.Context, _ model.OutgoingMail, _, from string, to []string, message []byte) error {
+		handed[to[0]] = from
+
+		switch {
+		case !strings.Contains(string(message), "Opened."):
+			return errors.New("no text")
+		case to[0] == "busy@example.com":
+			return busy
+		case to[0] == "refused@example.com":
+			return errors.New("550 no such recipient")
+		}
+
+		return nil
+	}
+
+	outbox := service.NewMailOutboxService(f.repo, aServer, mailbox.Compose, mailbox.Recipients, send,
+		func(err error) bool { return errors.Is(err, busy) }).
+		WithNotifications(told, mailbox.ComposeNotification).WithClock(func() time.Time { return now.Add(time.Second) })
+
+	report, err := outbox.SendDue(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if report != (service.MailSendingReport{Sent: 1, Retried: 1, Failed: 1}) {
+		t.Errorf("a minute's sending did %+v, want one each sent, tried again and given up", report)
+	}
+
+	if handed["taken@example.com"] != "noreply@example.com" {
+		t.Errorf("the notification was handed over from %q; want the server's address", handed["taken@example.com"])
+	}
+
+	later, _ := told.Due(ctx, now.Add(time.Hour), 10)
+	if len(later) != 1 || later[0].To != "busy@example.com" || later[0].Attempts != 1 {
+		t.Errorf("due later: %+v; want the busy one alone, tried once", later)
 	}
 }

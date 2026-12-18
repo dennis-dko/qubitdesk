@@ -1374,7 +1374,8 @@ func main() {
 	// as the intake reads what comes in: a server that answers slowly holds up
 	// nobody's answer.
 	mailOutbox := appservice.NewMailOutboxService(sqldb.NewMailOutboxRepository(db, cfg.Dialect),
-		outgoingMail.OutgoingMail, mailbox.Compose, mailbox.Recipients, mailbox.Send, mailbox.Temporary)
+		outgoingMail.OutgoingMail, mailbox.Compose, mailbox.Recipients, mailbox.Send, mailbox.Temporary).
+		WithNotifications(sqldb.NewNotificationMailRepository(db, cfg.Dialect), mailbox.ComposeNotification)
 
 	app.AddCronJob("* * * * *", "mail-sending", func(ctx *gofr.Context) {
 		report, err := mailOutbox.SendDue(ctx)

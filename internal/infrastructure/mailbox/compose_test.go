@@ -92,3 +92,39 @@ func TestAMessageNoPersonWroteSaysSo(t *testing.T) {
 		}
 	}
 }
+
+// A notification goes out by mail as a message no person wrote, from the
+// installation's address to the agent's, under its subject: its text as plain
+// text and again in a page of HTML, in which nothing it says is markup - a
+// ticket's title is somebody's words, and a mail program runs what a page says.
+func TestANotificationIsPutTogetherAsAMessageNoPersonWrote(t *testing.T) {
+	raw, err := mailbox.ComposeNotification(model.NotificationMail{
+		Notification: model.Notification{
+			ID: 7, Subject: "New: <script>alert(1)</script>", Body: "A ticket was opened.\nIn the desk.",
+			CreatedAt: time.Date(2026, 12, 18, 9, 30, 0, 0, time.UTC),
+		},
+		To: "bob@example.com",
+	}, "desk@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	read, err := mailbox.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	message := string(raw)
+
+	if read.Subject != "New: <script>alert(1)</script>" || !read.Automatic || read.From.Address != "desk@example.com" ||
+		len(read.To) != 1 || read.To[0].Address != "bob@example.com" || !strings.Contains(read.Body, "In the desk.") {
+		t.Errorf("the notification was put together as %+v", read)
+	}
+
+	// The subject's header carries the words as they are, which no mail program
+	// reads as a page; the page is what follows its own type.
+	_, page, found := strings.Cut(message, "text/html")
+	if !found || strings.Contains(page, "<script>") || !strings.Contains(page, "&lt;script&gt;") {
+		t.Errorf("the notification's page reads:\n%s\nwant its words escaped", page)
+	}
+}

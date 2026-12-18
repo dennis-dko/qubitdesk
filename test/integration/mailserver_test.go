@@ -422,3 +422,52 @@ func TestAMessageOpeningATicketIsAnsweredWithAReceiptOverMail(t *testing.T) {
 		}
 	}
 }
+
+// A notification set up to go out by mail reaches an agent's mailbox as well,
+// end to end: a ticket opened, the agent who works its queue told, and within
+// the minute the local server takes the notification for the agent's address,
+// in their language, from the installation's own, marked as no person's.
+func TestANotificationGoesOutByMail(t *testing.T) {
+	t.Parallel()
+
+	smtp := smtptest.Start(t, "desk@example.com", "desk-password")
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	agnes := a.signInAsAgent(admin, "Agnes", "agnes@example.com")
+	desk := theDesk(t, admin)
+
+	agnes.must(agnes.api(http.MethodPut, "/me/language", map[string]string{"language": "de"}), http.StatusOK)
+
+	admin.must(admin.api(http.MethodPut, "/mail-server", map[string]any{
+		"host": "127.0.0.1", "port": smtp.Port, "security": "none", "username": "desk@example.com",
+		"password": "desk-password", "from": "desk@example.com",
+	}), http.StatusOK)
+
+	admin.must(admin.api(http.MethodPost, "/notification-definitions", map[string]any{
+		"name": "Opened", "events": []string{"TicketCreate"}, "recipients": []string{"AgentWritePermissions"},
+		"byMail": true,
+		"messages": []map[string]string{
+			{"language": "en", "subject": "New: <QBD_TICKET_Title>", "body": "A ticket was opened."},
+			{"language": "de", "subject": "Neu: <QBD_TICKET_Title>", "body": "Ein Ticket wurde eröffnet."},
+		},
+	}), http.StatusCreated)
+
+	admin.must(admin.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "Printer jams", "queueId": desk, "body": "It jams.",
+	}), http.StatusCreated)
+
+	sent := smtp.WaitFor(t, 1, 90*time.Second)[0]
+
+	read, err := mailbox.Parse(sent.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(sent.To, []string{"agnes@example.com"}) || sent.From != "desk@example.com" ||
+		read.Subject != "Neu: Printer jams" || !strings.Contains(read.Body, "Ein Ticket wurde eröffnet.") ||
+		!read.Automatic {
+		t.Errorf("the notification went from %q to %v as %+v; want Agnes's, in German, from the desk, no person's",
+			sent.From, sent.To, read)
+	}
+}
