@@ -201,6 +201,10 @@ type Article struct {
 	MessageID string
 	InReplyTo string
 
+	// Sending is how an article written to go out by mail goes out, and how far
+	// that has come; none for an article that goes nowhere.
+	Sending *ArticleSending
+
 	CreatedAt time.Time
 }
 

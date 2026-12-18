@@ -256,6 +256,12 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261121040300: {UP: func(d migration.Datasource) error { return createWorkOrderTransitions(d, dialect) }},
 		20261121040400: {UP: func(d migration.Datasource) error { return seedWorkOrderTransitions(d, dialect) }},
 		20261123010000: {UP: func(d migration.Datasource) error { return createTicketSearches(d, dialect) }},
+
+		// What waits to go out by mail.
+		20261218010000: {UP: func(d migration.Datasource) error { return createMailOutbox(d, dialect) }},
+		20261218010100: {UP: func(d migration.Datasource) error {
+			return createIndex(d, "idx_mail_outbox_due", "mail_outbox", "next_attempt_at")
+		}},
 	})
 }
 
@@ -1702,6 +1708,28 @@ func createMailAccounts(d migration.Datasource, dialect string) error {
 		last_fetch_at %[5]s,
 		last_error VARCHAR(500) NOT NULL DEFAULT ''
 	)`, primaryKey(dialect), foreignKeyID(dialect), boolean(dialect), trueLiteral(dialect), timestamp(dialect)))
+}
+
+// createMailOutbox keeps the articles written to go out by mail until the server
+// has taken them: whom else they go to - the blind copies, which no header
+// carries - and how far their sending has come. A message is put together from
+// its article when it is sent, so that a file it carries is kept once; one the
+// server refused for good keeps the reason, for somebody to read on the article.
+//
+// next_attempt_at is when the server is tried next, NULL once it took the
+// message or refused it for good, which is what the minute's sending looks for.
+// article_id is unique: an article goes out once.
+func createMailOutbox(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE mail_outbox (
+		%[1]s,
+		article_id %[2]s NOT NULL UNIQUE REFERENCES articles(id),
+		bcc_addresses VARCHAR(2000) NOT NULL DEFAULT '',
+		attempts INT NOT NULL DEFAULT 0,
+		next_attempt_at %[3]s,
+		last_error VARCHAR(500) NOT NULL DEFAULT '',
+		sent_at %[3]s,
+		created_at %[3]s NOT NULL
+	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect)))
 }
 
 // createFAQCategories keeps the headings the knowledge base is sorted under.

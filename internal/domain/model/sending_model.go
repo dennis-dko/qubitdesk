@@ -1,0 +1,45 @@
+package model
+
+import "time"
+
+// ArticleSending is how an article written to go out by mail goes out: to whom
+// beside the addresses it names - its blind copies, which no header carries -
+// and how far its sending has come. The message is put together from the
+// article when it is sent, so that a file it carries is kept once.
+type ArticleSending struct {
+	// Bcc are the blind copies' addresses, comma separated, handed to the
+	// server and written into no header.
+	Bcc string
+
+	// Attempts is how often the server was tried, NextAttemptAt when it is
+	// tried next - none once it took the message or refused it for good -
+	// LastError what the last attempt failed on, and SentAt when it was taken.
+	Attempts      int
+	NextAttemptAt *time.Time
+	LastError     string
+	SentAt        *time.Time
+}
+
+// SendingState is where an article's sending stands.
+type SendingState string
+
+// The states of a sending: waiting for its next attempt, taken by the server,
+// or refused for good.
+const (
+	SendingWaiting SendingState = "waiting"
+	SendingSent    SendingState = "sent"
+	SendingFailed  SendingState = "failed"
+)
+
+// State says where the sending stands: sent once the server took it, waiting
+// while another attempt is due, and failed once none is.
+func (s *ArticleSending) State() SendingState {
+	switch {
+	case s.SentAt != nil:
+		return SendingSent
+	case s.NextAttemptAt != nil:
+		return SendingWaiting
+	default:
+		return SendingFailed
+	}
+}

@@ -375,6 +375,7 @@ func (r *TicketRepository) Articles(_ context.Context, ticketID uint) ([]*model.
 	for _, article := range r.articles {
 		if article.TicketID == ticketID {
 			found := article
+			found.Sending = copySending(article.Sending)
 			articles = append(articles, &found)
 		}
 	}
@@ -389,6 +390,8 @@ func (r *TicketRepository) ArticleByMessageID(_ context.Context, messageID strin
 	for _, article := range r.articles {
 		if article.MessageID != "" && article.MessageID == messageID {
 			found := article
+			found.Sending = copySending(article.Sending)
+
 			return &found, nil
 		}
 	}
@@ -488,7 +491,10 @@ func (r *TicketRepository) Watchers(_ context.Context, ticketID uint) ([]uint, e
 func (r *TicketRepository) addArticle(article *model.Article, minutes int) {
 	article.ID = r.nextArticle
 	r.nextArticle++
-	r.articles = append(r.articles, *article)
+
+	kept := *article
+	kept.Sending = copySending(article.Sending)
+	r.articles = append(r.articles, kept)
 
 	if minutes > 0 {
 		id := article.ID

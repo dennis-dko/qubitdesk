@@ -59,6 +59,7 @@ var BackupTables = []string{
 	"tickets",
 	"articles",
 	"attachments",
+	"mail_outbox",
 	"time_accounting",
 	"ticket_history",
 	"links",

@@ -300,6 +300,15 @@ func (r *TicketRepository) Articles(ctx context.Context, ticketID uint) ([]*mode
 		return nil, apperror.Internal(err)
 	}
 
+	sendings, err := sendingsOf(ctx, r.base, ticketID)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, article := range articles {
+		article.Sending = sendings[article.ID]
+	}
+
 	return articles, nil
 }
 
@@ -362,6 +371,7 @@ func (r *TicketRepository) Delete(ctx context.Context, id uint) error {
 		for _, statement := range []string{
 			"DELETE FROM time_accounting WHERE ticket_id = ?",
 			"DELETE FROM attachments WHERE article_id IN (SELECT id FROM articles WHERE ticket_id = ?)",
+			"DELETE FROM mail_outbox WHERE article_id IN (SELECT id FROM articles WHERE ticket_id = ?)",
 			"DELETE FROM articles WHERE ticket_id = ?",
 			"DELETE FROM ticket_history WHERE ticket_id = ?",
 			"DELETE FROM ticket_watchers WHERE ticket_id = ?",
@@ -438,6 +448,12 @@ func insertArticle(ctx context.Context, tx base, article *model.Article, minutes
 		article.MessageID, article.InReplyTo, article.CreatedAt)
 	if err != nil {
 		return 0, apperror.Internal(err)
+	}
+
+	if article.Sending != nil {
+		if err := insertSending(ctx, tx, id, article.Sending, article.CreatedAt); err != nil {
+			return 0, err
+		}
 	}
 
 	if minutes > 0 {
