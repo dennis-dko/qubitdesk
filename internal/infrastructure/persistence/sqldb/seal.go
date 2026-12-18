@@ -170,6 +170,10 @@ func rewriteStoredSecrets(
 			return rewritePlainSetting(ctx, db, dialect, model.SettingWebPushKey, change)
 		},
 		func() (int, error) {
+			return rewriteSettingSecret(ctx, db, dialect, model.SettingOutgoingMail,
+				func(server *model.OutgoingMail) *string { return &server.Password }, change)
+		},
+		func() (int, error) {
 			return rewriteSecretColumn(ctx, db, dialect, "mailbox password",
 				"SELECT id, password FROM mail_accounts WHERE password <> ''",
 				"UPDATE mail_accounts SET password = ? WHERE id = ?", change)

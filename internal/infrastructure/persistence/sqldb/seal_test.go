@@ -169,6 +169,8 @@ func TestTheCredentialsInTheSettingsAreBroughtUnderTheKey(t *testing.T) {
 	for key, value := range map[string]any{
 		model.SettingLDAPSettings: model.LDAPConfig{Host: "ldap.example.com", BindPassword: "the-bind-password"},
 		model.SettingOpenID:       model.OpenIDConfig{Issuer: "https://id.example.com", ClientSecret: "the-client-secret"},
+		model.SettingOutgoingMail: model.OutgoingMail{Host: "smtp.example.com", Port: 587,
+			Security: model.MailSecurityStartTLS, Username: "desk", Password: "the-mail-password", From: "desk@example.com"},
 	} {
 		raw, err := json.Marshal(value)
 		if err != nil {
@@ -187,24 +189,25 @@ func TestTheCredentialsInTheSettingsAreBroughtUnderTheKey(t *testing.T) {
 		t.Fatalf("bring under the key: %v", err)
 	}
 
-	if moved != 2 {
-		t.Errorf("moved %d values, want the bind password and the client secret", moved)
+	if moved != 3 {
+		t.Errorf("moved %d values, want the bind password, the client secret and the mail server's password", moved)
 	}
 
-	for key, secret := range map[string]string{
-		model.SettingLDAPSettings: "the-bind-password",
-		model.SettingOpenID:       "the-client-secret",
+	for key, kept := range map[string]struct{ secret, rest string }{
+		model.SettingLDAPSettings: {"the-bind-password", "ldap.example.com"},
+		model.SettingOpenID:       {"the-client-secret", "https://id.example.com"},
+		model.SettingOutgoingMail: {"the-mail-password", "smtp.example.com"},
 	} {
 		raw, err := settings.Get(ctx, key)
 		if err != nil {
 			t.Fatalf("read %s: %v", key, err)
 		}
 
-		if strings.Contains(raw, secret) {
+		if strings.Contains(raw, kept.secret) {
 			t.Errorf("%s still holds its credential in the clear: %s", key, raw)
 		}
 
-		if !strings.Contains(raw, "https://id.example.com") && !strings.Contains(raw, "ldap.example.com") {
+		if !strings.Contains(raw, kept.rest) {
 			t.Errorf("%s lost the rest of the setting: %s", key, raw)
 		}
 	}
