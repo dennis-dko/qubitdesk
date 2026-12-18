@@ -139,11 +139,17 @@ const (
 	ChannelEmail Channel = "email"
 )
 
-// AgentChannels lists the channels an agent writes a ticket or an article in by
-// hand. Mail arrives and leaves through the mailboxes, and the portal is the
-// customer's, so neither is chosen on the staff side.
+// AgentChannels lists the channels an agent opens a ticket in by hand. Mail
+// arrives through the mailboxes, and the portal is the customer's, so neither
+// is chosen on the staff side.
 func AgentChannels() []Channel {
 	return []Channel{ChannelNote, ChannelPhone}
+}
+
+// ArticleChannels lists the channels an agent writes an article in: those a
+// ticket is opened in, and an answer that leaves by mail.
+func ArticleChannels() []Channel {
+	return append(AgentChannels(), ChannelEmail)
 }
 
 // Sender is who an article came from, or who did something to a ticket.

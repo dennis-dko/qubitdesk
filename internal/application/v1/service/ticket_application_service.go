@@ -171,6 +171,8 @@ type TicketApplicationService struct {
 	// unlockTypes are the state types a queue's unlock time frees a lock in.
 	unlockTypes repository.UnlockStateTypeRepository
 
+	outgoing OutgoingServer
+
 	// raised hears what a person's change did to a ticket, for the jobs whose
 	// event-based plans wait for it; nil hears nothing - see WithEvents.
 	raised func(ctx context.Context, ticketID uint, events []model.TicketEvent)
@@ -476,7 +478,8 @@ func (s *TicketApplicationService) CreateTicket(
 		invalid = append(invalid, "queueId")
 	}
 
-	article, minutes, articleInvalid := s.article(cmd.Channel, cmd.CustomerVisible, cmd.Subject, cmd.Body, cmd.Minutes)
+	article, minutes, articleInvalid := s.article(cmd.Channel, cmd.CustomerVisible, cmd.Subject, cmd.Body, cmd.Minutes,
+		model.AgentChannels())
 	invalid = append(invalid, articleInvalid...)
 
 	if len(invalid) > 0 {
@@ -697,7 +700,8 @@ func (s *TicketApplicationService) AddArticle(
 		return nil, err
 	}
 
-	article, minutes, invalid := s.article(cmd.Channel, cmd.CustomerVisible, cmd.Subject, cmd.Body, cmd.Minutes)
+	article, minutes, invalid := s.article(cmd.Channel, cmd.CustomerVisible, cmd.Subject, cmd.Body, cmd.Minutes,
+		model.ArticleChannels())
 	if len(invalid) > 0 {
 		return nil, apperror.InvalidFields(invalid...)
 	}
@@ -709,6 +713,12 @@ func (s *TicketApplicationService) AddArticle(
 
 	if caller.System {
 		article.Sender = model.SenderSystem
+	}
+
+	if article.Channel == model.ChannelEmail {
+		if err := s.readyToSend(ctx, ticket, article, cmd, now); err != nil {
+			return nil, err
+		}
 	}
 
 	change := historyOf(ticket.ID, now, caller)

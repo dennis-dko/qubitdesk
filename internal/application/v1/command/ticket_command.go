@@ -87,4 +87,10 @@ type AddArticleCommand struct {
 	Subject         *string
 	Body            *string
 	Minutes         int
+
+	// To, Cc and Bcc are whom an answer by mail is for, comma separated; read
+	// only where the channel is email.
+	To  *string
+	Cc  *string
+	Bcc *string
 }

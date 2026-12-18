@@ -47,6 +47,7 @@ func (s *TicketApplicationService) article(
 	customerVisible bool,
 	subject, body *string,
 	minutes int,
+	channels []model.Channel,
 ) (*model.Article, int, []string) {
 	var invalid []string
 
@@ -62,7 +63,7 @@ func (s *TicketApplicationService) article(
 		article.Channel = model.ChannelNote
 	}
 
-	if !slices.Contains(model.AgentChannels(), article.Channel) {
+	if !slices.Contains(channels, article.Channel) {
 		invalid = append(invalid, "channel")
 	}
 

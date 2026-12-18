@@ -732,6 +732,10 @@ func main() {
 	sysConfig.WithCheck(model.ConfigTimeWorkingHours, calendars.CanBeTheInstallations)
 	jobRepo := sqldb.NewJobRepository(db, cfg.Dialect)
 	ticketRepo := sqldb.NewTicketRepository(db, cfg.Dialect)
+	// The server mail goes out through: set up on the communication screen, read
+	// by an answer written to go out and by the minute's sending.
+	outgoingMail := appservice.NewOutgoingMailApplicationService(settingsRepo, secrets, mailbox.CheckOutgoing)
+
 	tickets := appservice.NewTicketApplicationService(ticketRepo, queueRepo,
 		catalogRepos, customerRepos, userRepo, roleRepo, func(ctx context.Context) string {
 			name, err := settingsService.Timezone(ctx)
@@ -740,7 +744,7 @@ func main() {
 			}
 
 			return name
-		}).WithMetrics(app.Metrics()).WithConfig(sysConfig).
+		}).WithMetrics(app.Metrics()).WithConfig(sysConfig).WithOutgoing(outgoingMail.OutgoingMail).
 		WithServiceLevels(levelRepo, calendarRepo, func(ctx context.Context) string {
 			place, err := settingsService.HolidayPlace(ctx)
 			if err != nil {
@@ -1279,8 +1283,7 @@ func main() {
 		Templates: rest.NewResponseTemplateHandler(templates, authorizer),
 		MailAccounts: rest.NewMailAccountHandler(appservice.NewMailAccountApplicationService(
 			mailAccountRepo, queueRepo, secrets, mailbox.Check), mailIntake, authorizer),
-		MailServer: rest.NewMailServerHandler(
-			appservice.NewOutgoingMailApplicationService(settingsRepo, secrets, mailbox.CheckOutgoing), authorizer),
+		MailServer: rest.NewMailServerHandler(outgoingMail, authorizer),
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
 		FAQ:    rest.NewFAQHandler(faq, authorizer),
@@ -1363,6 +1366,26 @@ func main() {
 				ctx.Logger.Infof("the mailbox %q opened %d ticket(s) and answered %d", reading.Name,
 					reading.Opened, reading.Answered)
 			}
+		}
+	})
+
+	// What waits to go out by mail, handed to the outgoing server every minute,
+	// as the intake reads what comes in: a server that answers slowly holds up
+	// nobody's answer.
+	mailOutbox := appservice.NewMailOutboxService(sqldb.NewMailOutboxRepository(db, cfg.Dialect),
+		outgoingMail.OutgoingMail, mailbox.Compose, mailbox.Recipients, mailbox.Send, mailbox.Temporary)
+
+	app.AddCronJob("* * * * *", "mail-sending", func(ctx *gofr.Context) {
+		report, err := mailOutbox.SendDue(ctx)
+		if err != nil {
+			ctx.Logger.Errorf("sending the mail that waits: %v", err)
+
+			return
+		}
+
+		if report.Sent+report.Retried+report.Failed > 0 {
+			ctx.Logger.Infof("mail sent: %d, to be tried again: %d, given up: %d",
+				report.Sent, report.Retried, report.Failed)
 		}
 	})
 

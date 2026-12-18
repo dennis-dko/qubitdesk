@@ -1,0 +1,225 @@
+package service_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
+)
+
+// aServer is an outgoing server set up, from noreply@example.com.
+func aServer(context.Context) (model.OutgoingMail, error) {
+	return model.OutgoingMail{
+		Host: "127.0.0.1", Port: 25, Security: model.MailSecurityNone, From: "noreply@example.com",
+	}, nil
+}
+
+// heard writes a customer's message by mail into a ticket, as the intake would.
+func (f ticketFixture) heard(t *testing.T, ticket *model.Ticket, subject, messageID string) {
+	t.Helper()
+
+	if _, err := f.repo.AddArticle(context.Background(), &model.Article{
+		TicketID: ticket.ID, Sender: model.SenderCustomer, Channel: model.ChannelEmail, CustomerVisible: true,
+		Subject: subject, Body: "It still jams.", From: "Carl <carl@example.com>", MessageID: messageID,
+		CreatedAt: time.Now().UTC(),
+	}, 0, nil, nil, false, nil); err != nil {
+		t.Fatalf("hear %q: %v", subject, err)
+	}
+}
+
+// An answer by mail is readied to go out from the address of the ticket's
+// queue, under the customer's subject with the ticket's number behind the
+// hook, as an answer to the customer's last message, shown to them, and put
+// into the outbox due at once - its blind copy in the outbox alone.
+func TestAnAnswerByMailWaitsToGoOutFromTheQueuesAddress(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+
+	f.desk.Email = "desk@example.com"
+	if _, err := f.queues.Update(ctx, f.desk); err != nil {
+		t.Fatal(err)
+	}
+
+	tickets := f.tickets.WithOutgoing(aServer)
+	ticket := f.open(t, f.agent, f.desk, "Printer jams")
+	f.heard(t, ticket, "Printer jams", "m1@example.com")
+	f.heard(t, ticket, "Re: Printer jams", "m2@example.com")
+
+	written, err := tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+		Channel: ptr("email"), Body: ptr("It is fixed."),
+		To: ptr("Carl Car <carl@example.com>"), Cc: ptr("anna@example.com"), Bcc: ptr("boss@example.com"),
+	})
+	if err != nil {
+		t.Fatalf("answer by mail: %v", err)
+	}
+
+	if written.From != "Service Desk <desk@example.com>" || written.To != "Carl Car <carl@example.com>" ||
+		written.Cc != "anna@example.com" {
+		t.Errorf("from %q to %q cc %q; want the queue's address and the addresses given",
+			written.From, written.To, written.Cc)
+	}
+
+	if want := "Re: Printer jams [Ticket#" + ticket.Number + "]"; written.Subject != want {
+		t.Errorf("subject %q, want %q", written.Subject, want)
+	}
+
+	if written.InReplyTo != "m2@example.com" || !strings.HasPrefix(written.MessageID, ticket.Number+".") ||
+		!strings.HasSuffix(written.MessageID, "@example.com") {
+		t.Errorf("id %q answering %q; want one of the ticket's own, answering the customer's last message",
+			written.MessageID, written.InReplyTo)
+	}
+
+	if !written.CustomerVisible || written.Sending == nil || written.Sending.Bcc != "boss@example.com" ||
+		written.Sending.State() != model.SendingWaiting {
+		t.Errorf("visible %v, sending %+v; want it shown to the customer and waiting with its blind copy",
+			written.CustomerVisible, written.Sending)
+	}
+
+	due, err := f.repo.Due(ctx, time.Now().UTC(), 10)
+	if err != nil || len(due) != 1 || due[0].ID != written.ID {
+		t.Errorf("due: %+v (%v); want the answer", due, err)
+	}
+}
+
+// An answer by mail goes out from the server's own address where the queue has
+// none, and is refused while no server is set up, or without an address to go
+// to, rather than kept to wait for nothing.
+func TestAnAnswerByMailNeedsAServerAndSomebodyToGoTo(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	ticket := f.open(t, f.agent, f.desk, "Printer jams")
+
+	answer := func(to string) command.AddArticleCommand {
+		return command.AddArticleCommand{Channel: ptr("email"), Body: ptr("It is fixed."), To: ptr(to)}
+	}
+
+	if _, err := f.tickets.AddArticle(ctx, f.agent, ticket.ID, answer("carl@example.com")); errorCode(err) !=
+		"mailServerMissing" {
+		t.Errorf("with no server set up an answer by mail answered %v, want mailServerMissing", err)
+	}
+
+	tickets := f.tickets.WithOutgoing(aServer)
+
+	for _, to := range []string{"", "not an address", "carl@"} {
+		if _, err := tickets.AddArticle(ctx, f.agent, ticket.ID, answer(to)); err == nil {
+			t.Errorf("an answer by mail to %q was taken", to)
+		}
+	}
+
+	written, err := tickets.AddArticle(ctx, f.agent, ticket.ID, answer("carl@example.com"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if written.From != "noreply@example.com" || written.Subject != "Re: Printer jams [Ticket#"+ticket.Number+"]" {
+		t.Errorf("from %q under %q; want the server's address and the ticket's title answered", written.From,
+			written.Subject)
+	}
+}
+
+// The outbox sends what is due once a minute: what the server takes is sent,
+// what fails in a way trying again can mend waits a while longer, and what it
+// refuses for good is given up with the reason. Without a server set up nothing
+// is tried and nothing counts as an attempt.
+func TestTheOutboxSendsTriesAgainAndGivesUp(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	tickets := f.tickets.WithOutgoing(aServer)
+	ticket := f.open(t, f.agent, f.desk, "Printer jams")
+
+	written := map[string]uint{}
+
+	for _, to := range []string{"taken@example.com", "busy@example.com", "refused@example.com"} {
+		article, err := tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+			Channel: ptr("email"), Body: ptr("It is fixed."), To: ptr(to), Bcc: ptr("boss@example.com"),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		written[to] = article.ID
+	}
+
+	busy := errors.New("421 try again later")
+	handed := map[string][]string{}
+
+	send := func(_ context.Context, _ model.OutgoingMail, _, from string, to []string, message []byte) error {
+		handed[to[0]] = append([]string{from}, to...)
+
+		switch {
+		case !strings.Contains(string(message), "It is fixed."):
+			return errors.New("no text")
+		case to[0] == "busy@example.com":
+			return busy
+		case to[0] == "refused@example.com":
+			return errors.New("550 no such recipient")
+		}
+
+		return nil
+	}
+
+	now := time.Now().UTC().Add(time.Second)
+	outbox := service.NewMailOutboxService(f.repo, aServer, mailbox.Compose, mailbox.Recipients, send,
+		func(err error) bool { return errors.Is(err, busy) }).WithClock(func() time.Time { return now })
+
+	report, err := outbox.SendDue(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if report != (service.MailSendingReport{Sent: 1, Retried: 1, Failed: 1}) {
+		t.Errorf("a minute's sending did %+v, want one each sent, tried again and given up", report)
+	}
+
+	if got := handed["taken@example.com"]; len(got) != 3 || got[0] != "noreply@example.com" || got[2] != "boss@example.com" {
+		t.Errorf("handed to the server as %v; want from the server's address, to the address and the blind copy", got)
+	}
+
+	states := func() map[uint]*model.ArticleSending {
+		articles, err := f.repo.Articles(ctx, ticket.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		sendings := map[uint]*model.ArticleSending{}
+		for _, article := range articles {
+			sendings[article.ID] = article.Sending
+		}
+
+		return sendings
+	}
+
+	sendings := states()
+	if sending := sendings[written["busy@example.com"]]; sending.State() != model.SendingWaiting ||
+		!sending.NextAttemptAt.Equal(now.Add(time.Minute)) || sending.LastError != busy.Error() {
+		t.Errorf("the busy one reads %+v; want it waiting a minute with the reason", sending)
+	}
+
+	if sending := sendings[written["refused@example.com"]]; sending.State() != model.SendingFailed ||
+		sending.LastError != "550 no such recipient" {
+		t.Errorf("the refused one reads %+v; want it given up with the server's reason", sending)
+	}
+
+	if sending := sendings[written["taken@example.com"]]; sending.State() != model.SendingSent {
+		t.Errorf("the taken one reads %+v; want it sent", sending)
+	}
+
+	none := func(context.Context) (model.OutgoingMail, error) { return model.OutgoingMail{}, nil }
+	now = now.Add(time.Minute)
+
+	report, err = service.NewMailOutboxService(f.repo, none, mailbox.Compose, mailbox.Recipients, send,
+		func(error) bool { return true }).WithClock(func() time.Time { return now }).SendDue(ctx)
+	if err != nil || report != (service.MailSendingReport{}) {
+		t.Errorf("with no server set up the sending did %+v (%v), want nothing", report, err)
+	}
+
+	if sending := states()[written["busy@example.com"]]; sending.Attempts != 1 {
+		t.Errorf("with no server set up the busy one was tried: %+v", sending)
+	}
+}
