@@ -3,9 +3,10 @@
 package integration
 
 import (
-	"os"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -18,18 +19,22 @@ import (
 // that gets it wrong fails somewhere else entirely, seconds later, on a port that
 // has closed in between.
 //
-// Two cases asked it. One asked through waitForTheApplication and one had its own
+// Two cases asked it. One asked through the shared wait and one had its own
 // copy, and when the shared one was corrected the copy was left behind - so the
 // fix held for one case and the other went on failing, in CI, on a different job,
 // as "GET /: EOF". One bug in two places, half-fixed, is worse than either half:
 // it reads as a flake that was already dealt with.
 //
+// The wait is the harness's now, AwaitTheApplication, because the browser suite
+// installs the demo for the README's pictures and asks the same question.
 // So the question has one implementation, and this is what keeps it that way.
 func TestOnlyTheSharedWaitAsksWhetherTheApplicationHasTakenOver(t *testing.T) {
 	sources, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	files := token.NewFileSet()
 
 	var elsewhere []string
 
@@ -39,69 +44,45 @@ func TestOnlyTheSharedWaitAsksWhetherTheApplicationHasTakenOver(t *testing.T) {
 			continue
 		}
 
-		body, readErr := os.ReadFile(name)
-		if readErr != nil {
-			t.Fatalf("reading %s: %v", name, readErr)
+		file, parseErr := parser.ParseFile(files, name, nil, 0)
+		if parseErr != nil {
+			t.Fatalf("reading %s: %v", name, parseErr)
 		}
 
-		for i, line := range strings.Split(string(body), "\n") {
-			// tryGet is the marker, not the path. tryGet swallows a refused
-			// connection and answers "", which is what a poll needs and what makes
-			// it a poll - a case that merely reads the branding once uses get(),
-			// which fails the test if the request does not work, and is asking a
-			// different question entirely.
-			if !polls.MatchString(line) || strings.HasPrefix(strings.TrimSpace(line), "//") {
-				continue
+		// A loop whose body asks the branding route is a poll, whatever it
+		// calls to ask: read from the code rather than by the name of a helper,
+		// which is what the first copy was written without. A route named in
+		// what a loop ranges over is a list of routes, not a question repeated.
+		ast.Inspect(file, func(node ast.Node) bool {
+			var body *ast.BlockStmt
+
+			switch loop := node.(type) {
+			case *ast.ForStmt:
+				body = loop.Body
+			case *ast.RangeStmt:
+				body = loop.Body
+			default:
+				return true
 			}
 
-			if name == "install_test.go" && withinTheSharedWait(string(body), i+1) {
-				continue
-			}
+			ast.Inspect(body, func(inner ast.Node) bool {
+				if text, ok := inner.(*ast.BasicLit); ok && text.Kind == token.STRING &&
+					strings.Contains(text.Value, "/api/v1/branding") {
+					elsewhere = append(elsewhere, files.Position(text.Pos()).String())
+				}
 
-			elsewhere = append(elsewhere, name+":"+strings.TrimSpace(line))
-		}
+				return true
+			})
+
+			return false
+		})
 	}
 
 	for _, at := range elsewhere {
-		t.Errorf("%s polls the application awake outside waitForTheApplication. That is the question "+
+		t.Errorf("%s polls the application awake outside the harness's AwaitTheApplication. That is the question "+
 			"the installer can answer wrongly - its page is served for every path - "+
 			"so a second copy of the test for it is a second chance to accept the "+
 			"installer and hand back a port that is about to close. Call the shared "+
 			"wait", at)
 	}
-}
-
-// polls matches a loop asking whether the application is up yet.
-var polls = regexp.MustCompile(`tryGet\(.*branding`)
-
-// withinTheSharedWait reports whether that line is inside waitForTheApplication.
-func withinTheSharedWait(body string, line int) bool {
-	lines := strings.Split(body, "\n")
-
-	start := -1
-
-	for i, at := range lines {
-		if regexp.MustCompile(`^func waitForTheApplication\(`).MatchString(at) {
-			start = i + 1
-
-			break
-		}
-	}
-
-	if start < 0 {
-		return false
-	}
-
-	// To the next top-level declaration.
-	for i := start; i < len(lines); i++ {
-		if i+1 > line && regexp.MustCompile(`^(func |// )`).MatchString(lines[i]) {
-			return false
-		}
-
-		if i+1 == line {
-			return true
-		}
-	}
-
-	return false
 }

@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -28,11 +27,6 @@ import (
 // one must become the actual application on the same port without being
 // restarted.
 
-// tokenPattern finds the token the process logs. Read from the log rather than
-// set through SETUP_TOKEN, because reading it is what an operator does and the
-// message being findable is part of what is under test.
-var tokenPattern = regexp.MustCompile(`setup token: ([0-9a-f]{32})`)
-
 // installerClient talks to the installer, which has its own tiny API - no
 // session, no CSRF, a token header instead.
 type installerClient struct {
@@ -46,22 +40,7 @@ func openInstaller(t *testing.T, env ...string) *installerClient {
 
 	app := harness.StartUnconfigured(t, env...)
 
-	// The token is logged during start-up, and waitUntilReady already waited for
-	// the port to answer - but the log is written by a different goroutine, so
-	// give it a moment rather than assuming an ordering.
-	deadline := time.Now().Add(20 * time.Second)
-
-	for time.Now().Before(deadline) {
-		if match := tokenPattern.FindStringSubmatch(app.Log()); match != nil {
-			return &installerClient{t: t, app: app, token: match[1]}
-		}
-
-		time.Sleep(100 * time.Millisecond)
-	}
-
-	t.Fatalf("the installer never logged a setup token:\n%s", app.Log())
-
-	return nil
+	return &installerClient{t: t, app: app, token: app.SetupToken(t)}
 }
 
 // post calls one of the installer's endpoints and returns the status and body.
@@ -264,7 +243,7 @@ func TestChoosingADatabaseHandsOverToTheApplication(t *testing.T) {
 	//
 	// That is the second race in this handover, and it was one bug in two places:
 	// fixing the helper and leaving the copy behind fixed half of it.
-	waitForTheApplication(t, c)
+	c.app.AwaitTheApplication(t)
 
 	// Signing in proves the database was really provisioned rather than the port
 	// merely being answered.
@@ -307,62 +286,6 @@ func claim(t *testing.T, c *client, token string) response {
 	return c.send(req, http.MethodPost, "/api/v1/setup/claim")
 }
 
-// waitForTheApplication blocks until the process that was serving an installer
-// is serving the application instead.
-func waitForTheApplication(t *testing.T, c *installerClient) {
-	t.Helper()
-
-	deadline := time.Now().Add(harness.StartupTimeout)
-
-	for time.Now().Before(deadline) {
-		if theApplicationAnswered(tryGet(c.app.BaseURL() + "/api/v1/branding")) {
-			return
-		}
-
-		time.Sleep(250 * time.Millisecond)
-	}
-
-	t.Fatalf("the application never took over the port:\n%s", c.app.Log())
-}
-
-// theApplicationAnswered reports whether that body came from the application
-// rather than from the installer still standing on the port.
-//
-// It has to be told apart, and a substring could not do it. The installer mounts
-// its page at "/" and therefore answers *every* path, including the one this
-// polls - and its markup carries `data-i18n="title"`, which is the exact string
-// the old check searched for. So the wait could be satisfied by the installer,
-// return while the handover had not begun, and hand the caller a port that was
-// about to close: the installer stops, and ProbeDatasource, ApplyDatasource,
-// gofr.New and the migrations all run before anything binds it again. The next
-// request in the test then met "connection refused".
-//
-// It is rare because the installer has usually stopped answering by the first
-// poll, 250ms after the save. It is not rare enough: it took CI on main red
-// once, which skipped the release, since Release triggers on CI completing.
-//
-// Decoded rather than searched. The application answers this route with JSON and
-// the installer answers it with HTML, so parsing is the difference itself rather
-// than a proxy for it, and a title that happens to appear in future markup cannot
-// bring the confusion back.
-func theApplicationAnswered(body string) bool {
-	// Through GoFr's envelope, which is where the answer actually is. Decoding
-	// the bare object instead parses this perfectly well and finds no title, so
-	// the wait never returns at all - which is how the first attempt at this fix
-	// turned one occasional flake into three reliable timeouts.
-	var answer struct {
-		Data struct {
-			Title *string `json:"title"`
-		} `json:"data"`
-	}
-
-	if err := json.Unmarshal([]byte(body), &answer); err != nil {
-		return false
-	}
-
-	return answer.Data.Title != nil
-}
-
 // Answering the installer is the sign-in.
 //
 // Whoever completes it has proved more than a password does: the setup token is
@@ -384,7 +307,7 @@ func TestTheInstallerHandsTheBrowserASignedInSession(t *testing.T) {
 		t.Fatalf("saving a working connection: got %d, %v", status, body)
 	}
 
-	waitForTheApplication(t, c)
+	c.app.AwaitTheApplication(t)
 
 	browser := (&app{App: c.app, t: t}).newClient()
 
@@ -439,7 +362,7 @@ func TestTheHandedOverSessionNeedsTheInstallersOwnToken(t *testing.T) {
 		t.Fatalf("saving a working connection: got %d, %v", status, body)
 	}
 
-	waitForTheApplication(t, c)
+	c.app.AwaitTheApplication(t)
 
 	browser := (&app{App: c.app, t: t}).newClient()
 
@@ -481,8 +404,8 @@ func TestAnInstallationThatSkippedTheInstallerHandsOutNoSession(t *testing.T) {
 
 // The wait for the application is not satisfied by the installer.
 //
-// waitForTheApplication is what every handover case leans on, so a wait that can
-// be satisfied early makes all of them flaky at once - and it was: the installer
+// The harness's AwaitTheApplication is what every handover case leans on, so a
+// wait that can be satisfied early makes all of them flaky at once - and it was: the installer
 // answers every path with its own page, and that page carried the exact string
 // the wait searched for.
 //
@@ -494,13 +417,13 @@ func TestTheWaitForTheApplicationIsNotSatisfiedByTheInstaller(t *testing.T) {
 
 	c := openInstaller(t)
 
-	body := tryGet(c.app.BaseURL() + "/api/v1/branding")
+	body := get(t, c.app.BaseURL()+"/api/v1/branding")
 	if body == "" {
 		t.Fatal("the installer did not answer the path the wait polls; if it has " +
 			"stopped answering every path, this case is no longer about anything")
 	}
 
-	if theApplicationAnswered(body) {
+	if harness.ApplicationAnswered(body) {
 		t.Errorf("the wait accepts the installer's own page as the application, so "+
 			"it returns before the handover has begun and hands back a port that is "+
 			"about to close. The installer answered:\n%.200s", body)
@@ -521,7 +444,7 @@ func TestTheHandOverStopsOnceAPasswordHasBeenChosen(t *testing.T) {
 		t.Fatalf("saving a working connection: got %d, %v", status, body)
 	}
 
-	waitForTheApplication(t, c)
+	c.app.AwaitTheApplication(t)
 
 	instance := &app{App: c.app, t: t}
 

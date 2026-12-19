@@ -266,7 +266,7 @@ func TestABackupIsRestoredThroughTheInstallerOfANewInstallation(t *testing.T) {
 		t.Fatalf("saving the connection with the restore asked for: %d %v", status, body)
 	}
 
-	waitForTheApplication(t, c)
+	c.app.AwaitTheApplication(t)
 
 	restored := &app{App: c.app, t: t}
 
@@ -414,7 +414,7 @@ func TestTheInstallerAsksForTheKeyABackupWasSealedWith(t *testing.T) {
 		t.Fatalf("saving the connection with the restore asked for: %d %v", status, body)
 	}
 
-	waitForTheApplication(t, c)
+	c.app.AwaitTheApplication(t)
 
 	(&app{App: c.app, t: t}).newClient().signIn(adminEmail, "a-much-better-password")
 }
@@ -459,7 +459,7 @@ func TestABackupMadeUnderAnotherKeyIsRestoredWithItOrWithoutItsSecrets(t *testin
 			t.Fatalf("saving the connection with the restore asked for: %d %v", status, body)
 		}
 
-		waitForTheApplication(t, c)
+		c.app.AwaitTheApplication(t)
 
 		return &app{App: c.app, t: t}
 	}
@@ -579,7 +579,7 @@ func TestABackupMovesBetweenSQLiteAndTheSuitesDatabase(t *testing.T) {
 				t.Fatalf("saving the connection with the restore asked for: %d %v", status, body)
 			}
 
-			waitForTheApplication(t, c)
+			c.app.AwaitTheApplication(t)
 
 			back := (&app{App: c.app, t: t}).newClient()
 			back.signIn("wera@example.com", "another-password-1")

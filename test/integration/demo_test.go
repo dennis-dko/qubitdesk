@@ -27,7 +27,7 @@ func TestTheInstallerCanFillTheNewDatabaseWithDemoData(t *testing.T) {
 		t.Fatalf("saving a working connection with demo data: got %d, %v", status, body)
 	}
 
-	waitForTheApplication(t, c)
+	c.app.AwaitTheApplication(t)
 
 	a := &app{App: c.app, t: t}
 	admin := a.signInAsAdmin("a-much-better-password")
@@ -120,7 +120,7 @@ func TestTheInstallerFillsNothingUnasked(t *testing.T) {
 		t.Fatalf("saving a working connection: got %d, %v", status, body)
 	}
 
-	waitForTheApplication(t, c)
+	c.app.AwaitTheApplication(t)
 
 	admin := (&app{App: c.app, t: t}).signInAsAdmin("a-much-better-password")
 

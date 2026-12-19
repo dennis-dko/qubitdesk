@@ -575,17 +575,6 @@ func get(t *testing.T, url string) string {
 	return body
 }
 
-// tryGet is get for a URL that is expected to fail while something is starting
-// up. It returns an empty string rather than failing the test.
-func tryGet(url string) string {
-	body, err := fetch(url)
-	if err != nil {
-		return ""
-	}
-
-	return body
-}
-
 func fetch(url string) (string, error) {
 	res, err := (&http.Client{Timeout: 10 * time.Second}).Get(url)
 	if err != nil {

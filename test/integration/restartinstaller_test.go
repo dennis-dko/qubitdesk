@@ -34,7 +34,7 @@ func TestARestartWithNoConnectionLeftComesBackAsTheInstaller(t *testing.T) {
 		t.Fatalf("saving a working connection: got %d, %v", status, body)
 	}
 
-	waitForTheApplication(t, c)
+	c.app.AwaitTheApplication(t)
 
 	admin := (&app{App: c.app, t: t}).signInAsAdmin("a-much-better-password")
 
