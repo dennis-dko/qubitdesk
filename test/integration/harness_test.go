@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -51,6 +52,28 @@ func start(t *testing.T, env ...string) *app {
 }
 
 func (a *app) log() string { return a.Log() }
+
+// goroutinesIfUnanswered is where every goroutine of the instance stood, read
+// from its profiling endpoint, when a request went unanswered until the client
+// gave up - and "" for any other failure. A request that hangs leaves nothing in
+// the log, so this is the only account of what it was waiting for.
+func (a *app) goroutinesIfUnanswered(err error) string {
+	var timeout interface{ Timeout() bool }
+	if !errors.As(err, &timeout) || !timeout.Timeout() {
+		return ""
+	}
+
+	res, err := (&http.Client{Timeout: 10 * time.Second}).Get(
+		fmt.Sprintf("http://localhost:%d/debug/pprof/goroutine?debug=2", a.MetricsPort()))
+	if err != nil {
+		return "\nthe instance's goroutines could not be read: " + err.Error()
+	}
+	defer func() { _ = res.Body.Close() }()
+
+	dump, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+
+	return "\nwhere every goroutine of the instance stood:\n" + string(dump)
+}
 
 // logShows waits for the log to carry every one of the given words, and reports
 // whether it came to.
@@ -300,7 +323,7 @@ func (c *client) send(req *http.Request, method, path string) response {
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		c.t.Fatalf("%s %s failed: %v\n%s", method, path, err, c.app.log())
+		c.t.Fatalf("%s %s failed: %v\n%s%s", method, path, err, c.app.log(), c.app.goroutinesIfUnanswered(err))
 	}
 
 	defer func() { _ = resp.Body.Close() }()
