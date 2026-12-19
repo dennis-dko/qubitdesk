@@ -608,12 +608,21 @@ func (s *TicketApplicationService) UpdateTicket(
 		ticket.QueueID = target.ID
 	}
 
+	stateBefore, lockedBefore := ticket.StateID, ticket.Locked
+
 	if err := s.changeCatalog(ctx, ticket, cmd, change, now); err != nil {
 		return nil, err
 	}
 
 	if err := s.changePeople(ctx, caller, ticket, cmd, change, now); err != nil {
 		return nil, err
+	}
+
+	stateChosen := cmd.StateID != nil && *cmd.StateID != stateBefore
+	if ticket.Locked && !lockedBefore && !stateChosen {
+		if err := s.openOnLock(ctx, ticket, change, now); err != nil {
+			return nil, err
+		}
 	}
 
 	// After the people, so that a request moving the ticket and asking for the
@@ -655,6 +664,35 @@ func (s *TicketApplicationService) UpdateTicket(
 	s.raise(ctx, caller, changed.ID, model.EventsOf(change.entries))
 
 	return changed, nil
+}
+
+// openOnLock moves a ticket in a state of type new on to the shipped open state
+// once a change locks it, because whoever locks a ticket nobody has worked on
+// yet starts working on it - unless the change chose a state of its own, which
+// a state sent back as it stands, as a form sends every field, is not.
+func (s *TicketApplicationService) openOnLock(
+	ctx context.Context,
+	ticket *model.Ticket,
+	change *history,
+	now time.Time,
+) error {
+	state, err := s.states.GetByID(ctx, ticket.StateID)
+	if err != nil || state.Type != model.StateTypeNew {
+		return err
+	}
+
+	open, err := s.stateNamed(ctx, model.StateOpen)
+	if err != nil {
+		return err
+	}
+
+	if err := s.placeInState(ticket, open, nil, now); err != nil {
+		return err
+	}
+
+	change.add(model.HistoryState, state.Name, open.Name)
+
+	return nil
 }
 
 // releaseOnMove takes a moved ticket's lock off unless the installation
