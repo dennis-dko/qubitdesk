@@ -3,63 +3,31 @@
 package integration
 
 import (
-	"bytes"
 	"encoding/json"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/emersion/go-imap/v2"
-	"github.com/emersion/go-imap/v2/imapserver"
-	"github.com/emersion/go-imap/v2/imapserver/imapmemserver"
+	"github.com/dennis-dko/qubitdesk/test/imaptest"
 )
 
-// imapForTheApplication starts an IMAP server in memory on the loopback address,
-// in the clear, holding the messages given in desk@example.com's inbox - one
-// about a printer where none are given - for the application under test to
-// sign in to; it answers the port.
+// imapForTheApplication starts the tests' IMAP server holding the messages
+// given in desk@example.com's inbox - one about a printer where none are
+// given - for the application under test to sign in to; it answers the port.
 func imapForTheApplication(t *testing.T, messages ...string) int {
 	t.Helper()
-
-	memory := imapmemserver.New()
-	user := imapmemserver.NewUser("desk@example.com", "desk-password")
-
-	if err := user.Create("INBOX", nil); err != nil {
-		t.Fatal(err)
-	}
 
 	if len(messages) == 0 {
 		messages = []string{"From: carl@example.com\r\nTo: desk@example.com\r\nSubject: Printer\r\n\r\nIt jams.\r\n"}
 	}
 
+	held := make([][]byte, 0, len(messages))
 	for _, message := range messages {
-		if _, err := user.Append("INBOX", bytes.NewReader([]byte(message)), &imap.AppendOptions{}); err != nil {
-			t.Fatal(err)
-		}
+		held = append(held, []byte(message))
 	}
 
-	memory.AddUser(user)
-
-	server := imapserver.New(&imapserver.Options{
-		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return memory.NewSession(), nil, nil
-		},
-		Caps:         imap.CapSet{imap.CapIMAP4rev1: {}},
-		InsecureAuth: true,
-	})
-
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	go func() { _ = server.Serve(listener) }()
-
-	t.Cleanup(func() { _ = server.Close() })
-
-	return listener.Addr().(*net.TCPAddr).Port
+	return imaptest.Start(t, imaptest.Holding(held...)).Port
 }
 
 // A mailbox is set up, tried, changed and deleted over HTTP by whoever may set

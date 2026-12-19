@@ -1,7 +1,6 @@
 package mailbox_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -12,57 +11,24 @@ import (
 
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
-	"github.com/emersion/go-imap/v2/imapserver"
-	"github.com/emersion/go-imap/v2/imapserver/imapmemserver"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/test/imaptest"
 )
 
-// imapOnLoopback starts an IMAP server in memory on the loopback address, in
-// the clear, holding the messages given in desk@example.com's inbox - one about
-// a printer where none are given - and answers the port it listens on.
+// imapOnLoopback starts the tests' IMAP server holding the messages given in
+// desk@example.com's inbox - one about a printer where none are given - and
+// answers the port it listens on.
 func imapOnLoopback(t *testing.T, messages ...[]byte) int {
 	t.Helper()
-
-	memory := imapmemserver.New()
-	user := imapmemserver.NewUser("desk@example.com", "desk-password")
-
-	if err := user.Create("INBOX", nil); err != nil {
-		t.Fatal(err)
-	}
 
 	if len(messages) == 0 {
 		messages = [][]byte{crlf("From: carl@example.com", "To: desk@example.com", "Subject: Printer", "", "It jams.")}
 	}
 
-	for _, message := range messages {
-		if _, err := user.Append("INBOX", bytes.NewReader(message), &imap.AppendOptions{}); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	memory.AddUser(user)
-
-	server := imapserver.New(&imapserver.Options{
-		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return memory.NewSession(), nil, nil
-		},
-		Caps:         imap.CapSet{imap.CapIMAP4rev1: {}},
-		InsecureAuth: true,
-	})
-
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	go func() { _ = server.Serve(listener) }()
-
-	t.Cleanup(func() { _ = server.Close() })
-
-	return listener.Addr().(*net.TCPAddr).Port
+	return imaptest.Start(t, imaptest.Holding(messages...)).Port
 }
 
 // codeOf is the code a refusal carries.
