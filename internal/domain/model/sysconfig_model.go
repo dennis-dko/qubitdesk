@@ -57,6 +57,10 @@ const (
 	ConfigTicketHookDivider  = "Ticket::HookDivider"
 	ConfigTicketUnlockOnMove = "Ticket::UnlockOnMove"
 
+	// ConfigTicketResponsibleAutoSet makes whoever is made a ticket's owner by
+	// hand its responsible agent too, while it has none.
+	ConfigTicketResponsibleAutoSet = "Ticket::ResponsibleAutoSet"
+
 	// ConfigTimeWorkingHours names the calendar the installation works in, under
 	// the name QubitDesk gives its main calendar's working hours: a queue's unlock
 	// time is counted in it, and so is a service level that names no calendar of
@@ -88,6 +92,12 @@ func ConfigOptions() []ConfigOption {
 			Default: "true",
 			Description: "Moving a ticket to another queue releases its lock, so that the agents of the queue " +
 				"it arrives in can take it up.",
+		},
+		{
+			Name: ConfigTicketResponsibleAutoSet, Group: "Ticket", Type: ConfigBool, Access: ConfigInternal,
+			Default: "true",
+			Description: "Whoever is made a ticket's owner by hand becomes its responsible agent too, while it " +
+				"has none - not by the automation, the mail or the API.",
 		},
 		{
 			Name: ConfigTimeWorkingHours, Group: "Framework", Type: ConfigCalendar, Access: ConfigInternal,

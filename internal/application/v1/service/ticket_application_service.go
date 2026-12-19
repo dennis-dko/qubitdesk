@@ -531,6 +531,10 @@ func (s *TicketApplicationService) CreateTicket(
 		return nil, err
 	}
 
+	if _, err := s.responsibleFromOwner(ctx, caller, ticket); err != nil {
+		return nil, err
+	}
+
 	if err := s.chooseCustomer(ctx, ticket, customerChoice{
 		contactID: cmd.ContactID, organisationID: cmd.OrganisationID,
 	}, nil); err != nil {

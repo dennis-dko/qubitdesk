@@ -340,7 +340,9 @@ func (s *TicketApplicationService) changeCatalog(
 }
 
 // changePeople applies what a change says about the owner, the responsible and
-// the lock. Locking a ticket nobody owns makes the caller its owner.
+// the lock. Locking a ticket nobody owns makes the caller its owner, and an owner
+// given by hand to a ticket nobody is responsible for is made responsible too -
+// see responsibleFromOwner - unless the change clears the responsible.
 func (s *TicketApplicationService) changePeople(
 	ctx context.Context,
 	caller *Principal,
@@ -362,7 +364,8 @@ func (s *TicketApplicationService) changePeople(
 		owner = callerID(caller)
 	}
 
-	if !sameID(owner, ticket.OwnerID) {
+	ownerChanged := !sameID(owner, ticket.OwnerID)
+	if ownerChanged {
 		change.add(model.HistoryOwner, s.nameOf(ctx, ticket.OwnerID), s.nameOf(ctx, owner))
 		ticket.OwnerID = owner
 	}
@@ -381,6 +384,17 @@ func (s *TicketApplicationService) changePeople(
 		ticket.ResponsibleID = responsible
 	}
 
+	if ownerChanged && !cmd.ClearResponsible {
+		made, err := s.responsibleFromOwner(ctx, caller, ticket)
+		if err != nil {
+			return err
+		}
+
+		if made {
+			change.add(model.HistoryResponsible, "", s.nameOf(ctx, ticket.ResponsibleID))
+		}
+	}
+
 	if cmd.Locked != nil && *cmd.Locked != ticket.Locked {
 		change.add(model.HistoryLock, strconv.FormatBool(ticket.Locked), strconv.FormatBool(*cmd.Locked))
 		ticket.Locked = *cmd.Locked
@@ -393,6 +407,39 @@ func (s *TicketApplicationService) changePeople(
 	}
 
 	return nil
+}
+
+// responsibleFromOwner makes a ticket's owner its responsible agent too while it
+// has none, where a person signed in made the change and the installation has
+// not switched it off (model.ConfigTicketResponsibleAutoSet). It answers whether
+// it did. Not for the automation, the mail or a personal token's change - the
+// API - because the rule is about somebody taking a ticket on by hand, which
+// none of them is.
+func (s *TicketApplicationService) responsibleFromOwner(
+	ctx context.Context,
+	caller *Principal,
+	ticket *model.Ticket,
+) (bool, error) {
+	if ticket.OwnerID == nil || ticket.ResponsibleID != nil || !byHand(caller) {
+		return false, nil
+	}
+
+	on, err := s.switchOn(ctx, model.ConfigTicketResponsibleAutoSet)
+	if err != nil || !on {
+		return false, err
+	}
+
+	owner := *ticket.OwnerID
+	ticket.ResponsibleID = &owner
+
+	return true, nil
+}
+
+// byHand reports whether a person signed in through a session made a change,
+// which a personal token's principal, the automation's and a customer writing by
+// mail are not.
+func byHand(caller *Principal) bool {
+	return caller != nil && !caller.System && caller.User != nil && !caller.SignedInAt.IsZero()
 }
 
 // person is who a ticket names after a change: the one it named - sent back as

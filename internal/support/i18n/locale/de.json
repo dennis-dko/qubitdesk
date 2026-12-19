@@ -2101,6 +2101,7 @@
   "sync.wouldSwitchOn": "Würden wieder aktiv",
   "sysconfig.Ticket::Hook": "Das Wort vor der Nummer eines Tickets, wie in Ticket#2026111500000001 – Call# oder Case#, wo die Installation ein Ticket so nennt.",
   "sysconfig.Ticket::HookDivider": "Was zwischen diesem Wort und der Nummer steht: nichts, oder ein Doppelpunkt und ein Leerzeichen.",
+  "sysconfig.Ticket::ResponsibleAutoSet": "Wer von Hand zum Bearbeiter eines Tickets wird, wird auch sein Verantwortlicher, solange es keinen hat – nicht durch die Automatisierung, die Mail oder die API.",
   "sysconfig.Ticket::UnlockOnMove": "Ein Ticket in eine andere Queue zu verschieben gibt seine Sperre frei, damit die Agenten der Queue, in der es ankommt, es übernehmen können.",
   "sysconfig.TimeWorkingHours": "Der Kalender, in dem die Installation arbeitet: In ihm zählt die Freigabezeit einer Queue, und ebenso ein Service-Level, der keinen eigenen Kalender nennt. Rund um die Uhr, solange keiner genannt ist.",
   "sysconfig.changed": "geändert",
