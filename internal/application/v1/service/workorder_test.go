@@ -11,7 +11,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// workOrderWorld is a change world with OTRS's work order states, types and
+// workOrderWorld is a change world with the work order states, types and
 // state machine, a change to carry out, a clock a test moves, and beside the
 // agent a colleague who may see changes as well and a customer who may not.
 type workOrderWorld struct {
@@ -117,7 +117,7 @@ func (w workOrderWorld) moved(t *testing.T, order *model.WorkOrder, steps ...str
 	return order
 }
 
-// A work order starts created and of OTRS's default type, takes its place in
+// A work order starts created and of the default type, takes its place in
 // its change's plan, and is planned from a start to a later end or for no
 // moment at all.
 func TestAWorkOrderStartsCreatedAndTakesItsPlaceInThePlan(t *testing.T) {
@@ -176,10 +176,10 @@ func TestAWorkOrderStartsCreatedAndTakesItsPlaceInThePlan(t *testing.T) {
 	}
 }
 
-// A work order moves as OTRS's machine allows, and is given the moment it began
+// A work order moves as its machine allows, and is given the moment it began
 // once it is in progress and the moment it ended once its state ends it -
 // unless somebody has said them.
-func TestAWorkOrderMovesAsTheMachineAllowsAndIsTimedAsOTRSTimesIt(t *testing.T) {
+func TestAWorkOrderMovesAsTheMachineAllowsAndIsTimedByItsState(t *testing.T) {
 	ctx := context.Background()
 	w := newWorkOrderWorld(t)
 	order := w.create(t, "Install")

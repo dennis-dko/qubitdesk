@@ -9,8 +9,8 @@
 // written here would have been the largest parser of untrusted input in the tree,
 // tested against the one server a test starts. The library's v2 line is still
 // marked a beta, and it is the line being developed, while v1 has not released
-// since 2022. POP3 is left out, though OTRS offers it: it keeps no seen flag on
-// the server, so a fetcher has to delete what it read or remember it.
+// since 2022. POP3 is left out: it keeps no seen flag on the server, so a
+// fetcher has to delete what it read or remember it.
 //
 // SMTP is the standard library's net/smtp, as K7 decided, because sending is a
 // short conversation whose replies are three digits and a line; it speaks

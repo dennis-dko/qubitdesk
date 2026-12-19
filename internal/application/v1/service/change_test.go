@@ -11,9 +11,9 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// changeWorld is the change catalog as it ships, OTRS's state machine and its
-// matrix, an administrator who may work on changes and an agent who may only
-// read them.
+// changeWorld is the change catalog, the state machine and the matrix as they
+// ship, an administrator who may work on changes and an agent who may only read
+// them.
 type changeWorld struct {
 	changes *service.ChangeApplicationService
 	repo    *memory.ChangeRepository
@@ -102,7 +102,7 @@ func (w changeWorld) state(name string) uint { return w.value(model.CatalogChang
 
 // A change starts in the state the machine starts with, numbered by the day in
 // the installation's zone, ranked normal where nobody says otherwise, and given
-// the priority OTRS's matrix gives its category and impact - unless it is given
+// the priority the matrix gives its category and impact - unless it is given
 // one.
 func TestAChangeStartsRequestedAndRankedByTheMatrix(t *testing.T) {
 	ctx := context.Background()
@@ -155,7 +155,7 @@ func TestAChangeMovesOnlyAsTheStateMachineAllows(t *testing.T) {
 
 	next, err := w.changes.NextStates(ctx, change)
 	if err != nil || len(next) != 4 {
-		t.Errorf("a requested change may move to %v (%v), want OTRS's four", next, err)
+		t.Errorf("a requested change may move to %v (%v), want the machine's four", next, err)
 	}
 
 	_, err = w.changes.Update(ctx, w.adminCaller, change.ID, service.ChangeCommand{StateID: ptr(w.state("approved"))})

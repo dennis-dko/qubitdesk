@@ -9,24 +9,26 @@ import (
 	"testing"
 )
 
-// foreignName matches the name of the help desk whose function plan this one is
-// laid out after, in any case and with or without its version. Dennis decided
-// on 2026-12-18 that the plan is read for how it is built and its name is taken
-// over in no form: what it calls its placeholders this project writes as its
-// own, <QBD_CURRENT_UserFirstname> and the like, and a comment describes what
-// this project does rather than whom it does it like.
+// foreignName matches the names of the help desks this one is modelled on, in
+// any case and with or without a version: the one whose function plan it is
+// laid out after, and the one its change management and its mail were first
+// read from. Dennis decided on 2026-12-18 and on 2026-12-19 that they are read
+// for how they are built and their names are taken over in no form: what they
+// call their placeholders this project writes as its own,
+// <QBD_CURRENT_UserFirstname> and the like, and a comment describes what this
+// project does rather than whom it does it like.
 //
-// The name counts as a word of its own after anything but a letter, a digit, a
-// + or a /, so that neither Go's certificate package, which carries the three
+// A name counts as a word of its own after anything but a letter, a digit, a +
+// or a /, so that neither Go's certificate package, which carries three of the
 // letters at the end of its name, nor the inside of a base64 hash in go.sum is
-// taken for it. Spelled so that this file does not match it.
-var foreignName = regexp.MustCompile(`(?i)(^|[^a-z0-9+/])k[i]x`)
+// taken for one. Spelled so that this file does not match them.
+var foreignName = regexp.MustCompile(`(?i)(^|[^a-z0-9+/])(k[i]x|o[t]rs)`)
 
 // Every text file git keeps and the name of every file is read for it, as the
 // former names are read for in TestNothingStillCarriesTheFormerName - the same
 // sweep for the same reason: a name somebody stopped writing comes back with
 // the next comment written from the old notes.
-func TestNoFileNamesTheHelpDeskItIsModelledOn(t *testing.T) {
+func TestNoFileNamesTheHelpDesksItIsModelledOn(t *testing.T) {
 	// safe.directory, for the reason TestNothingStillCarriesTheFormerName gives.
 	out, err := exec.Command("git", "-c", "safe.directory=*", "-C", "..", "ls-files", "--eol").Output()
 	if err != nil {

@@ -9,10 +9,10 @@ const SettingOutgoingMail = "mail.outgoing"
 const MaxAutomaticMailsPerDay = 40
 
 // OutgoingMail is the server every message the installation sends goes out
-// through - one for the installation, as OTRS's SendmailModule is, rather than
-// one per queue: a relay or a mailbox provider's submission server
-// sends for every address it is allowed to, and a queue says which address
-// that is. An installation without a host sends nothing.
+// through - one for the installation rather than one per queue: a relay or a
+// mailbox provider's submission server sends for every address it is allowed
+// to, and a queue says which address that is. An installation without a host
+// sends nothing.
 type OutgoingMail struct {
 	Host     string
 	Port     int

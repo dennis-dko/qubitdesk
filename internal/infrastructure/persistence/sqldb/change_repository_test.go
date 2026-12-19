@@ -31,10 +31,10 @@ func catalogValue(t *testing.T, catalog *sqldb.GeneralCatalogRepository, class, 
 	return 0
 }
 
-// The migration ships OTRS's state machine and matrix, and a deleted change
+// The migration ships the state machine and the matrix, and a deleted change
 // takes its links with it - which nothing above the repository could see, as
 // a link whose end is gone is left out like one its reader may not see.
-func TestAChangeIsKeptWithTheMachineAndMatrixOTRSShips(t *testing.T) {
+func TestAChangeIsKeptWithTheMachineAndMatrixItShips(t *testing.T) {
 	ctx := context.Background()
 	db := newTestDBWithKeys(t)
 	catalog := sqldb.NewGeneralCatalogRepository(db, sqldb.DialectSQLite)
@@ -45,7 +45,7 @@ func TestAChangeIsKeptWithTheMachineAndMatrixOTRSShips(t *testing.T) {
 
 	transitions, err := changes.Transitions(ctx)
 	if err != nil || len(transitions) != 17 {
-		t.Errorf("the state machine has %d steps (%v), want OTRS's seventeen", len(transitions), err)
+		t.Errorf("the state machine has %d steps (%v), want the seventeen it ships", len(transitions), err)
 	}
 
 	priority, err := changes.Priority(ctx, value(model.CatalogChangeCategory, "5-very-high"),
@@ -85,10 +85,10 @@ func TestAChangeIsKeptWithTheMachineAndMatrixOTRSShips(t *testing.T) {
 	}
 }
 
-// The migration ships OTRS's work order state machine, a work order keeps a
+// The migration ships the work order state machine, a work order keeps a
 // moment nobody gave as none, and a deleted change takes its work orders with
 // it - which the key from a work order to its change demands.
-func TestAWorkOrderIsKeptWithTheMachineOTRSShipsAndGoesWithItsChange(t *testing.T) {
+func TestAWorkOrderIsKeptWithTheMachineItShipsAndGoesWithItsChange(t *testing.T) {
 	ctx := context.Background()
 	db := newTestDBWithKeys(t)
 	catalog := sqldb.NewGeneralCatalogRepository(db, sqldb.DialectSQLite)
@@ -98,7 +98,7 @@ func TestAWorkOrderIsKeptWithTheMachineOTRSShipsAndGoesWithItsChange(t *testing.
 
 	transitions, err := orders.Transitions(ctx)
 	if err != nil || len(transitions) != 9 {
-		t.Errorf("the work order state machine has %d steps (%v), want OTRS's nine", len(transitions), err)
+		t.Errorf("the work order state machine has %d steps (%v), want the nine it ships", len(transitions), err)
 	}
 
 	now := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)

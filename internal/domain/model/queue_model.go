@@ -23,15 +23,14 @@ type Queue struct {
 	// with, where it names one.
 	ServiceLevelID *uint
 
-	// Portal says whether customers open tickets in the queue from the portal,
-	// as the queues OTRS offers a customer to choose from: a team's inbox is not
-	// every team's door to the customers.
+	// Portal says whether customers open tickets in the queue from the portal:
+	// a team's inbox is not every team's door to the customers.
 	Portal bool
 
 	// Email is the queue's own address: a message written to it lands in the
-	// queue whichever mailbox it arrives through, as OTRS sorts a message by the
-	// system address it was written to. Empty where the queue has none, and no
-	// other queue's where given, or a message to it would have two homes.
+	// queue whichever mailbox it arrives through. Empty where the queue has
+	// none, and no other queue's where given, or a message to it would have two
+	// homes.
 	Email string
 
 	// Signature is what an answer by mail from the queue is signed with, as

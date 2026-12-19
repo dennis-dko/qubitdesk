@@ -232,11 +232,10 @@ func All(dialect string) map[int64]migration.Migrate {
 			return createIndex(d, "idx_config_item_versions_item", "config_item_versions", "item_id")
 		}},
 
-		// The lists a change and its work orders pick from, as OTRS::ITSM ships
-		// its change management.
+		// The lists a change and its work orders pick from.
 		20261121030000: {UP: func(d migration.Datasource) error { return seedChangeCatalog(d, dialect) }},
 
-		// The changes, OTRS's state machine for them, and its matrix of category
+		// The changes, the state machine for them, and the matrix of category
 		// and impact.
 		20261121030100: {UP: func(d migration.Datasource) error { return createChanges(d, dialect) }},
 		20261121030200: {UP: func(d migration.Datasource) error {
@@ -247,8 +246,8 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261121030500: {UP: func(d migration.Datasource) error { return createChangeCIP(d, dialect) }},
 		20261121030600: {UP: func(d migration.Datasource) error { return seedChangeCIP(d, dialect) }},
 
-		// The work orders a change is carried out in, and OTRS's state machine
-		// for them.
+		// The work orders a change is carried out in, and the state machine for
+		// them.
 		20261121040100: {UP: func(d migration.Datasource) error { return createWorkOrders(d, dialect) }},
 		20261121040200: {UP: func(d migration.Datasource) error {
 			return createIndex(d, "idx_work_orders_change", "work_orders", "change_id")
@@ -305,9 +304,8 @@ func everyStepRecorded(steps map[int64]migration.Migrate) map[int64]migration.Mi
 }
 
 // createTicketSearches keeps the searches of the ticket list an agent saved
-// under names of their own, as OTRS keeps search profiles and current help desks
-// keep views. A name is the agent's alone, so it is unique per account and not
-// across them.
+// under names of their own, as current help desks keep views. A name is the
+// agent's alone, so it is unique per account and not across them.
 func createTicketSearches(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE ticket_searches (
 		%[1]s,
@@ -320,12 +318,12 @@ func createTicketSearches(d migration.Datasource, dialect string) error {
 }
 
 // seedChangeCatalog adds the lists change management picks from to the general
-// catalog, as OTRS::ITSM's ITSMChangeManagement.sopm ships them, in its order:
-// a change's category, impact and priority on one scale, its states and its
-// work orders' states and types. Under identifiers the interface translates,
-// as every shipped value; the scale keeps OTRS's number in front, which is what
-// keeps it in order wherever values are sorted by name. Which state may follow
-// which is behaviour, kept beside the changes rather than here.
+// catalog: a change's category, impact and priority on one scale, its states
+// and its work orders' states and types. Under identifiers the interface
+// translates, as every shipped value; the scale keeps its number in front,
+// which is what keeps it in order wherever values are sorted by name. Which
+// state may follow which is behaviour, kept beside the changes rather than
+// here.
 func seedChangeCatalog(d migration.Datasource, dialect string) error {
 	insert := sqldb.Rebind(dialect, "INSERT INTO general_catalog (catalog_class, name, functionality) VALUES (?, ?, '')")
 
@@ -375,8 +373,8 @@ func seedChangeCatalog(d migration.Datasource, dialect string) error {
 	return nil
 }
 
-// createChanges keeps the changes, as OTRS::ITSM's change management keeps
-// them. The number is written in the transaction that makes the row, as a
+// createChanges keeps the changes. The number is written in the transaction
+// that makes the row, as a
 // ticket's is, and is nullable for that moment. The manager and the builder are
 // accounts and lose them when they are erased; created_by and changed_by are ids
 // without a key, read as names when shown.
@@ -401,10 +399,10 @@ func createChanges(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect), longText(dialect)))
 }
 
-// createChangeTransitions keeps OTRS's change state machine: which state may
+// createChangeTransitions keeps the change state machine: which state may
 // follow which, a state a change starts in having no state before it, and a
-// state nothing leads out of ending a change. Data rather than code, as OTRS
-// keeps it, because the states are the installation's.
+// state nothing leads out of ending a change. Data rather than code, because
+// the states are the installation's.
 func createChangeTransitions(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE change_transitions (
 		from_state_id %[1]s REFERENCES general_catalog(id),
@@ -413,10 +411,10 @@ func createChangeTransitions(d migration.Datasource, dialect string) error {
 	)`, foreignKeyID(dialect)))
 }
 
-// seedChangeTransitions writes OTRS's default change state machine, from
-// _StateMachineDefaultSet in ITSMChangeManagement's package setup: a change is
-// requested, may wait for approval, is approved, is in progress, may wait for
-// its review, and ends rejected, retracted, failed, successful or canceled.
+// seedChangeTransitions writes the change state machine an installation starts
+// with: a change is requested, may wait for approval, is approved, is in
+// progress, may wait for its review, and ends rejected, retracted, failed,
+// successful or canceled.
 func seedChangeTransitions(d migration.Datasource, dialect string) error {
 	insert := sqldb.Rebind(dialect, "INSERT INTO change_transitions (from_state_id, to_state_id) VALUES (?, ?)")
 
@@ -454,12 +452,12 @@ func seedChangeTransitions(d migration.Datasource, dialect string) error {
 	return nil
 }
 
-// createWorkOrders keeps the work orders a change is carried out in, as
-// OTRS::ITSM keeps them. Their number is not kept: it is a work order's place in
+// createWorkOrders keeps the work orders a change is carried out in. Their
+// number is not kept: it is a work order's place in
 // its change's plan, worked out whenever they are read. The agent is an account
 // and loses them when erased; created_by and changed_by are ids without a key,
-// read as names when shown. A moment nobody has given is NULL, where OTRS writes
-// 9999-01-01.
+// read as names when shown. A moment nobody has given is NULL rather than a
+// date far ahead standing in for none.
 func createWorkOrders(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE work_orders (
 		%[1]s,
@@ -483,7 +481,7 @@ func createWorkOrders(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect), longText(dialect)))
 }
 
-// createWorkOrderTransitions keeps OTRS's work order state machine, shaped as
+// createWorkOrderTransitions keeps the work order state machine, shaped as
 // the change's is and kept apart from it, so that each machine has one state to
 // start in.
 func createWorkOrderTransitions(d migration.Datasource, dialect string) error {
@@ -494,10 +492,9 @@ func createWorkOrderTransitions(d migration.Datasource, dialect string) error {
 	)`, foreignKeyID(dialect)))
 }
 
-// seedWorkOrderTransitions writes OTRS's default work order state machine, from
-// _StateMachineDefaultSet in ITSMChangeManagement's package setup: a work order
-// is created, accepted, ready and in progress, and ends closed - or canceled
-// from any of those.
+// seedWorkOrderTransitions writes the work order state machine an installation
+// starts with: a work order is created, accepted, ready and in progress, and
+// ends closed - or canceled from any of those.
 func seedWorkOrderTransitions(d migration.Datasource, dialect string) error {
 	insert := sqldb.Rebind(dialect, "INSERT INTO work_order_transitions (from_state_id, to_state_id) VALUES (?, ?)")
 
@@ -532,7 +529,7 @@ func seedWorkOrderTransitions(d migration.Datasource, dialect string) error {
 	return nil
 }
 
-// createChangeCIP keeps OTRS's matrix of category and impact: the priority a
+// createChangeCIP keeps the matrix of category and impact: the priority a
 // change of each is given unless it is given another.
 func createChangeCIP(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE change_cip (
@@ -543,8 +540,8 @@ func createChangeCIP(d migration.Datasource, dialect string) error {
 	)`, foreignKeyID(dialect)))
 }
 
-// seedChangeCIP writes OTRS's default matrix, from _CIPDefaultMatrixSet: a row
-// an impact, a column a category, each cell the priority on the same scale.
+// seedChangeCIP writes the matrix an installation starts with: a row an
+// impact, a column a category, each cell the priority on the same scale.
 func seedChangeCIP(d migration.Datasource, dialect string) error {
 	scale := []string{"1-very-low", "2-low", "3-normal", "4-high", "5-very-high"}
 	matrix := [5][5]int{

@@ -7,11 +7,10 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
-// The time between answers is counted as OTRS counts it: from the agent's last
-// answer the customer saw, or - once the customer has written since - from
-// the first of what they wrote; a note nobody outside saw and what the
-// application wrote count for neither, and with neither it counts from the
-// opening.
+// The time between answers is counted from the agent's last answer the
+// customer saw, or - once the customer has written since - from the first of
+// what they wrote; a note nobody outside saw and what the application wrote
+// count for neither, and with neither it counts from the opening.
 func TestTheTimeBetweenAnswersIsCountedFromTheLastContact(t *testing.T) {
 	opened := time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC)
 	at := func(minutes int) time.Time { return opened.Add(time.Duration(minutes) * time.Minute) }

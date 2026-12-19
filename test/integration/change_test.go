@@ -46,9 +46,9 @@ func catalogValue(t *testing.T, c *client, class, name string) uint {
 	return 0
 }
 
-// Changes are kept over HTTP on every database, as OTRS::ITSM keeps them: read
-// with changes:read, which agents hold, and written with changes:write, which
-// the administrator does; started requested and ranked by OTRS's matrix; moved
+// Changes are kept over HTTP on every database: read with changes:read, which
+// agents hold, and written with changes:write, which the administrator does;
+// started requested and ranked by the matrix; moved
 // only as its state machine allows; their manager released when that account
 // is erased; and linked to a ticket by an agent who works the ticket.
 func TestChangesAreKeptOverHTTP(t *testing.T) {

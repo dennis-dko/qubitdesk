@@ -179,8 +179,8 @@ func (l ticketLink) far(ticketID uint) linkEnd {
 	return l.source
 }
 
-// mergeLinks hands the merged ticket's links to the other, as OTRS's
-// TicketMergeLinkedObjects does. A link between the two goes, and so does one
+// mergeLinks hands the merged ticket's links to the other. A link between the
+// two goes, and so does one
 // to a record the other is linked to already, because two records are joined
 // once; the rest are moved.
 func mergeLinks(ctx context.Context, tx base, merged *model.Ticket) error {

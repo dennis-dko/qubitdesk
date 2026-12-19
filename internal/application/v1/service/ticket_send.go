@@ -30,9 +30,9 @@ func (s *TicketApplicationService) WithOutgoing(server OutgoingServer) *TicketAp
 	return s
 }
 
-// readyToSend readies an agent's article to go out by mail, as QubitDesk's and
-// OTRS's article send does: to the addresses given, from the address of the
-// ticket's queue or, where that has none, the outgoing server's own; under a
+// readyToSend readies an agent's article to go out by mail: to the addresses
+// given, from the address of the ticket's queue or, where that has none, the
+// outgoing server's own; under a
 // subject carrying the ticket's number behind the hook, which is how an answer
 // to it finds the ticket again; as an answer to the last message the customer
 // sent, so that their mail keeps the conversation together; shown to the

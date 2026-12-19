@@ -9,7 +9,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// MergeTicket folds a ticket into another, as OTRS's TicketMerge does: its
+// MergeTicket folds a ticket into another: its
 // articles, the time noted on it, its watchers and its links go to the other,
 // the two are linked as parent and child, and the ticket is left merged and
 // unlocked, naming the one it went into. Both change, so the caller works in
@@ -17,9 +17,9 @@ import (
 // already.
 //
 // The other ticket's next answer stays owed as it was until it next changes.
-// OTRS writes no note into the merged ticket either way here: the ticket names
-// what it went into, and every screen says so in its reader's own words, where
-// a note would be written once, in one language, for every reader after.
+// No note is written into the merged ticket: the ticket names what it went
+// into, and every screen says so in its reader's own words, where a note would
+// be written once, in one language, for every reader after.
 func (s *TicketApplicationService) MergeTicket(
 	ctx context.Context,
 	caller *Principal,

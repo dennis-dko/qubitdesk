@@ -12,10 +12,9 @@ func at(day, hour int) *time.Time {
 	return &moment
 }
 
-// A change's schedule is what its work orders say, as OTRS works it out:
-// planned only once every work order is planned, begun with the first to
-// begin, ended only once every one has ended, and the effort and the time of
-// them all.
+// A change's schedule is what its work orders say: planned only once every
+// work order is planned, begun with the first to begin, ended only once every
+// one has ended, and the effort and the time of them all.
 func TestAChangesScheduleIsWhatItsWorkOrdersSay(t *testing.T) {
 	first := &WorkOrder{ID: 1, PlannedStartAt: at(23, 8), PlannedEndAt: at(23, 12), ActualStartAt: at(23, 9),
 		ActualEndAt: at(23, 11), PlannedMinutes: 240, AccountedMinutes: 120}

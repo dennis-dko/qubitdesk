@@ -11,18 +11,16 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// WorkOrderApplicationService keeps the work orders a change is carried out in,
-// as OTRS::ITSM keeps them. A work order starts in the state OTRS's work order
-// state machine starts with and moves only as the machine allows, and the
-// moments it began and ended are given to it as OTRS's WorkOrderActualTimesSet
-// gives them, wherever nobody has said them. Its planned moments are both given
-// or neither, the start before the end, and its actual end needs its start, as
-// OTRS's _CheckTimestamps has it. Its agent is an account that may see changes,
-// since a work order is read through its change.
+// WorkOrderApplicationService keeps the work orders a change is carried out in.
+// A work order starts in the state the work order state machine starts with and
+// moves only as the machine allows, and the moments it began and ended are
+// given to it wherever nobody has said them. Its planned moments are both given
+// or neither, the start before the end, and its actual end needs its start. Its
+// agent is an account that may see changes, since a work order is read through
+// its change.
 //
 // The agent reports on their work order - its report, its state, the moments it
-// began and ended, the time they accounted - without changes:write, as OTRS's
-// WorkOrderAgentCheck grants a work order's agent the work order: the account
+// began and ended, the time they accounted - without changes:write: the account
 // carrying a step out is seldom the one planning the change, and an agent who
 // cannot say that their step is done leaves the change waiting on somebody who
 // can. Everything else about a work order takes changes:write.
@@ -58,7 +56,7 @@ func (s *WorkOrderApplicationService) WithClock(now func() time.Time) *WorkOrder
 // it corrects a work order: nil leaves a field as it is. ClearAgent takes the
 // agent away, ClearPlanned both planned moments and ClearActual both actual
 // ones, which nil cannot say. Minutes is time accounted on top of what the work
-// order has accounted, as a report adds it in OTRS.
+// order has accounted, as a report adds it.
 type WorkOrderCommand struct {
 	Title, Instruction, Report *string
 	TypeID, StateID            *uint
@@ -153,7 +151,7 @@ func (s *WorkOrderApplicationService) NextStatesOf(
 }
 
 // Create adds a work order to a change, by the caller, in the state the
-// machine starts with and of OTRS's default type where it is given none.
+// machine starts with and of the default type where it is given none.
 func (s *WorkOrderApplicationService) Create(
 	ctx context.Context,
 	caller *Principal,
@@ -384,9 +382,9 @@ func momentWritten(standing, given *time.Time, cleared bool) *time.Time {
 	return standing
 }
 
-// checkedMoments refuses the moments OTRS's _CheckTimestamps refuses: a planned
-// start without a planned end or the other way round, an actual end without an
-// actual start, and a start that is not before its end.
+// checkedMoments refuses moments that cannot be: a planned start without a
+// planned end or the other way round, an actual end without an actual start,
+// and a start that is not before its end.
 func checkedMoments(order *model.WorkOrder) error {
 	var invalid []string
 
@@ -500,11 +498,11 @@ func (s *WorkOrderApplicationService) moving(ctx context.Context, stood *model.W
 		WithCode("workOrderStateNotAllowed", standing.Name, entry.Name)
 }
 
-// timed gives a work order that has just moved the moments OTRS's
-// WorkOrderActualTimesSet gives it, wherever nobody has said them: the moment
-// it began once it is in progress, and once its state ends it the moment it
-// ended as well - a second after now, as OTRS has it, so that a work order
-// begun and ended at once still begins before it ends.
+// timed gives a work order that has just moved the moments its state says it
+// has, wherever nobody has said them: the moment it began once it is in
+// progress, and once its state ends it the moment it ended as well - a second
+// after now, so that a work order begun and ended at once still begins before
+// it ends.
 func (s *WorkOrderApplicationService) timed(ctx context.Context, order *model.WorkOrder) error {
 	state, err := s.catalog.GetByID(ctx, order.StateID)
 	if err != nil {

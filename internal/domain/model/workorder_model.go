@@ -6,8 +6,7 @@ import (
 	"time"
 )
 
-// The general catalog's classes a work order picks from, as OTRS::ITSM ships
-// them.
+// The general catalog's classes a work order picks from.
 const (
 	// CatalogWorkOrderState lists where a work order stands; which state may
 	// follow which is a StateTransition's.
@@ -17,10 +16,9 @@ const (
 	CatalogWorkOrderType = "ITSM::ChangeManagement::WorkOrder::Type"
 )
 
-// WorkOrderDefaultType is the type a work order is given where nobody says,
-// OTRS's ITSMWorkOrder::Type::Default. WorkOrderStartedState is the state whose
-// arrival says a work order has begun, so that it is given the moment it began
-// where nobody has said one - OTRS's ITSMWorkOrder::ActualStartTimeSet::States.
+// WorkOrderDefaultType is the type a work order is given where nobody says
+// one. WorkOrderStartedState is the state whose arrival says a work order has
+// begun, so that it is given the moment it began where nobody has said one.
 const (
 	WorkOrderDefaultType  = "workorder"
 	WorkOrderStartedState = "in-progress"
@@ -31,11 +29,10 @@ const (
 // digit or two is caught here rather than in a plan nobody believes.
 const MaxWorkOrderPlannedMinutes = 366 * 24 * 60
 
-// WorkOrder is one step of carrying out a change, as OTRS::ITSM keeps one: what
-// is to be done and what was, by whom, when it is planned and when it happened,
-// the effort planned and the time accounted. Its number is its place in the
-// change's plan, given by NumberWorkOrders whenever a change's work orders are
-// read.
+// WorkOrder is one step of carrying out a change: what is to be done and what
+// was, by whom, when it is planned and when it happened, the effort planned and
+// the time accounted. Its number is its place in the change's plan, given by
+// NumberWorkOrders whenever a change's work orders are read.
 type WorkOrder struct {
 	ID               uint
 	ChangeID         uint
@@ -59,12 +56,11 @@ type WorkOrder struct {
 }
 
 // NumberWorkOrders sorts a change's work orders into their place in its plan
-// and numbers them from one, as OTRS renumbers them after every change to one:
-// the earliest planned start first, of two starting together the one ending
-// later, and by id where nothing tells them apart. A work order planned for no
-// moment comes after every planned one, as OTRS's empty moment sorts. OTRS
-// stores the number and writes it again on every change; worked out on reading
-// it is the same number without the writes.
+// and numbers them from one: the earliest planned start first, of two starting
+// together the one ending later, and by id where nothing tells them apart. A
+// work order planned for no moment comes after every planned one. The number
+// is worked out on reading rather than stored, because a stored one would have
+// to be written again for the change's other work orders whenever one moves.
 func NumberWorkOrders(orders []*WorkOrder) {
 	slices.SortStableFunc(orders, func(a, b *WorkOrder) int {
 		return cmp.Or(compareMoments(a.PlannedStartAt, b.PlannedStartAt),
@@ -90,8 +86,7 @@ func compareMoments(a, b *time.Time) int {
 	return a.Compare(*b)
 }
 
-// Schedule is what a change's work orders say of the change, as OTRS works it
-// out in WorkOrderChangeTimeGet and WorkOrderChangeEffortsGet: planned from the
+// Schedule is what a change's work orders say of the change: planned from the
 // earliest planned start to the latest planned end, but only once every work
 // order is planned; begun when the first began; ended when the last ended, and
 // only once every one has; the effort planned and the time accounted of them

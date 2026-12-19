@@ -15,11 +15,10 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// TicketHook is what a ticket's number stands behind in a subject, as QubitDesk's
-// and OTRS's Ticket::Hook writes it: "[Ticket#2026112300000001]". An answer is
-// found by its number only behind the hook, because a subject carries other
-// long numbers - an order, an invoice - and one of them must not put a stranger's
-// message into somebody's ticket.
+// TicketHook is what a ticket's number stands behind in a subject:
+// "[Ticket#2026112300000001]". An answer is found by its number only behind the
+// hook, because a subject carries other long numbers - an order, an invoice -
+// and one of them must not put a stranger's message into somebody's ticket.
 const TicketHook = "Ticket#"
 
 // hookedNumber finds a ticket's number behind the hook in a subject.
@@ -43,8 +42,8 @@ const (
 // QubitDesk's event-based jobs run for it as they do for one opened in the portal.
 func aCustomerByMail() *Principal { return &Principal{} }
 
-// Receive writes a message that arrived through a mailbox into the tickets, as
-// OTRS's postmaster does, and says what it did:
+// Receive writes a message that arrived through a mailbox into the tickets, and
+// says what it did:
 //
 //   - A message whose id an article already has is known, and written once.
 //   - One from an address of the installation's own - every queue's, and those
@@ -346,9 +345,9 @@ func (s *TicketApplicationService) answeredTicket(ctx context.Context, mail *mod
 	return nil, nil
 }
 
-// mailQueue is the queue a new ticket from a message lands in, as OTRS's
-// postmaster sorts by the system address a message was written to: the first
-// queue still taking tickets whose address its To names, then its Cc - so a
+// mailQueue is the queue a new ticket from a message lands in, sorted by the
+// address the message was written to: the first queue still taking tickets
+// whose address its To names, then its Cc - so a
 // message reaches the team it was written to whichever mailbox fetched it -
 // and otherwise queueID, the mailbox's. That one is refused where it is
 // retired, rather than a ticket being put where nobody works any more; a

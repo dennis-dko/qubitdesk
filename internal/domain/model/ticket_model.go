@@ -88,11 +88,11 @@ func (t Ticket) Escalated(now time.Time) bool {
 		(t.SolutionDue != nil && t.ClosedAt == nil && now.After(*t.SolutionDue))
 }
 
-// UpdateFrom is the moment the time between answers is counted from, as OTRS
-// counts it, read from a ticket's articles oldest first: the customer's first
-// article since the last answer they were shown, or that answer where the
-// agent wrote last. A note nobody outside saw and what the application wrote
-// count for neither, and a ticket with neither counts from its opening.
+// UpdateFrom is the moment the time between answers is counted from, read from
+// a ticket's articles oldest first: the customer's first article since the last
+// answer they were shown, or that answer where the agent wrote last. A note
+// nobody outside saw and what the application wrote count for neither, and a
+// ticket with neither counts from its opening.
 //
 // From the customer's first article of the run rather than their last, because
 // writing again while waiting is not a reason to be owed an answer later.

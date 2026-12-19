@@ -72,7 +72,7 @@
     },
     {
       "name": "changes",
-      "description": "Changes to what the organisation runs, as OTRS::ITSM's change management keeps them."
+      "description": "Changes to what the organisation runs, and the work orders they are carried out in."
     }
   ],
   "paths": {
@@ -4774,7 +4774,7 @@
             }
           }
         ],
-        "description": "As OTRS merges one: the ticket's articles, the time noted on it, its watchers and its links go to the ticket the request names, the two are linked as parent and child, and the ticket is left merged and unlocked, naming the one it went into. Takes tickets:write and working in both tickets' queues; neither may be merged already.",
+        "description": "The ticket's articles, the time noted on it, its watchers and its links go to the ticket the request names, the two are linked as parent and child, and the ticket is left merged and unlocked, naming the one it went into. Takes tickets:write and working in both tickets' queues; neither may be merged already.",
         "requestBody": {
           "required": true,
           "content": {
@@ -8862,7 +8862,7 @@
           "changes"
         ],
         "summary": "Make a change",
-        "description": "In the state OTRS's state machine starts with; category and impact are 3 normal unless given, and the priority follows their matrix unless given. Takes changes:write.",
+        "description": "In the state the state machine starts with; category and impact are 3 normal unless given, and the priority follows their matrix unless given. Takes changes:write.",
         "requestBody": {
           "required": true,
           "content": {

@@ -157,8 +157,8 @@ func (s *TicketApplicationService) owe(ctx context.Context, ticket *model.Ticket
 // updateOwed is when the ticket's next answer is owed, counted from
 // model.UpdateFrom in the service level's calendar: never where the level
 // promises no time between answers, and never while the ticket waits or is
-// finished - nobody owes an answer to a ticket waiting for something, as OTRS
-// counts no update time in a pending state, nor to one that is done.
+// finished - nobody owes an answer to a ticket waiting for something, nor to one
+// that is done.
 //
 // Worked out from the articles every time rather than kept up by each change,
 // because which article it counts from depends on the ones around it: a

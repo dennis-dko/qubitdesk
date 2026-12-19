@@ -7,7 +7,7 @@ import (
 )
 
 // WorkOrderRepository keeps the work orders the changes are carried out in, and
-// OTRS's state machine for them.
+// the state machine for them.
 type WorkOrderRepository interface {
 	// OfChanges is every work order of the changes given, in no order.
 	OfChanges(ctx context.Context, changeIDs []uint) ([]*model.WorkOrder, error)

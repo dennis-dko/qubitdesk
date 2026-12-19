@@ -14,9 +14,9 @@ import (
 // ReportDimension is what the rows of a report are the values of.
 type ReportDimension string
 
-// What a report's rows can be by, as OTRS's ticket statistics and every help
-// desk's reports offer them: where the tickets were, how urgent, of what kind,
-// whose, for whom, and under what promise.
+// What a report's rows can be by, as every help desk's reports offer them:
+// where the tickets were, how urgent, of what kind, whose, for whom, and under
+// what promise.
 const (
 	ReportByQueue        ReportDimension = "queue"
 	ReportByPriority     ReportDimension = "priority"

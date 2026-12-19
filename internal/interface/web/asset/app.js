@@ -11146,7 +11146,7 @@ function fillItsmChangeForm(form, change) {
   fillSelect(form.elements.builderId, peopleChoices(true, change?.builderId, change?.builderName), nobody);
 }
 
-/** Opens the form for a new change, ranked in the middle of the scale, as OTRS ranks one nobody ranks. */
+/** Opens the form for a new change, ranked in the middle of the scale where nobody ranks it. */
 function startItsmChange() {
   const form = $('#form-itsmchange');
   const normal = (entries) => String(entries.find((entry) => entry.name === '3-normal')?.id ?? '');
@@ -11390,7 +11390,7 @@ function workOrderRow(order) {
 }
 
 /**
- * Fills the work order form from a work order, or empty and of OTRS's default
+ * Fills the work order form from a work order, or empty and of the default
  * type for a new one. Its state offers where it stands and where the machine
  * lets it go from there.
  */

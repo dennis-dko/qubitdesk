@@ -19,8 +19,8 @@ type ChangeFilter struct {
 	Page  int
 }
 
-// ChangeRepository keeps the changes, OTRS's state machine for them and its
-// matrix of category and impact.
+// ChangeRepository keeps the changes, the state machine for them and the matrix
+// of category and impact.
 type ChangeRepository interface {
 	// List is one page of the changes the filter allows, the most recently
 	// changed first, and how many it allows altogether.

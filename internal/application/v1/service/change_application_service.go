@@ -12,11 +12,11 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// ChangeApplicationService keeps the changes, as OTRS::ITSM's change management
-// keeps them. A change is ranked by category, impact and priority, and its
-// priority follows OTRS's matrix of the other two unless it is given one; it
-// starts in the state OTRS's state machine starts with and moves only as the
-// machine allows, which is data, because the states are the installation's. Its
+// ChangeApplicationService keeps the changes. A change is ranked by category,
+// impact and priority, and its priority follows the matrix of the other two
+// unless it is given one; it starts in the state the state machine starts with
+// and moves only as the machine allows, which is data, because the states are
+// the installation's. Its
 // manager and its builder are accounts that may work on changes. A retired
 // value is not chosen anew and stays where the change already names it, the
 // rule a ticket keeps for its state.
@@ -75,8 +75,8 @@ type ChangeListFilter struct {
 	Page     int
 }
 
-// normal is the middle of the scale, which a change is ranked at where nobody
-// says otherwise - OTRS's default for category and impact.
+// normal is the middle of the scale, which a change's category and impact are
+// ranked at where nobody says otherwise.
 const normal = "3-normal"
 
 // List is one page of the changes the filter allows, the most recently changed

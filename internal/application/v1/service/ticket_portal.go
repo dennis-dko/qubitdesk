@@ -434,7 +434,7 @@ func (s *TicketApplicationService) numbered(ctx context.Context, now time.Time) 
 }
 
 // AnswerFromPortal is a customer's answer to a ticket they follow, and what it
-// does to the ticket is what an answer by mail does, here as in OTRS: a ticket
+// does to the ticket is what an answer by mail does: a ticket
 // that waits is open again, because the customer's answer is what it waited
 // for; one that is finished follows its queue - opened again, refused, or left
 // as it is while the answer opens a new ticket - and the answer says which

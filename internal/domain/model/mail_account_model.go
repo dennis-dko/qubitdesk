@@ -6,9 +6,9 @@ import (
 	"time"
 )
 
-// MailAccount is a mailbox tickets arrive through, as QubitDesk's mail accounts and
-// OTRS's PostMaster mail accounts are: where it is, how it is signed in to,
-// which of its folders is read, and the queue what arrives in it goes to.
+// MailAccount is a mailbox tickets arrive through: where it is, how it is
+// signed in to, which of its folders is read, and the queue what arrives in it
+// goes to.
 //
 // Password is stored sealed where the installation has a key, and is never
 // handed out: whoever sets a mailbox up types it, and nobody reads it back.

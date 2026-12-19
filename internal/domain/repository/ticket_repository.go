@@ -40,7 +40,7 @@ type TicketRepository interface {
 	Update(ctx context.Context, ticket *model.Ticket, history []model.HistoryEntry) (*model.Ticket, error)
 
 	// Merge folds the ticket given into the one it names as MergedInto, in one
-	// transaction, as OTRS's TicketMerge does: its articles, the time noted on
+	// transaction: its articles, the time noted on
 	// it, its watchers and its links go to the other, the two are linked as
 	// parent and child by the account given, the ticket is written as given,
 	// the other is noted as changed when the ticket was, and the history lines

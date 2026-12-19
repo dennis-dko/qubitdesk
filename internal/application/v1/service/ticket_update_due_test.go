@@ -10,7 +10,7 @@ import (
 )
 
 // A ticket is owed its next answer by the time between answers its service
-// level promises, counted as OTRS counts it: from the opening, then from each
+// level promises, counted from the opening, then from each
 // answer the customer sees, then from the first of what the customer wrote
 // since - not from their second, and not moved by a note nobody outside saw. A
 // ticket put to wait or finished owes none, one opened again by the customer's
