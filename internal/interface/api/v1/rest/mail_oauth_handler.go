@@ -11,6 +11,11 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
+// MailOAuthCallbackPath is where a provider sends the browser back to after a
+// sign-in for a mail profile. Not an API route but a page, as the OpenID
+// sign-in's is: the interface hands what came back to Finish.
+const MailOAuthCallbackPath = "/mail-oauth/done"
+
 // MailOAuthHandler serves the profiles the installation signs in to a mail
 // provider with, set up with communication:write beside the mailboxes and the
 // outgoing server that sign in through them.
@@ -66,6 +71,73 @@ func newMailOAuthProfileResponse(profile *model.MailOAuthProfile) MailOAuthProfi
 		ClientID: profile.ClientID, ClientSecretSet: profile.ClientSecret != "", Scope: profile.Scope,
 		PKCE: profile.PKCE, Valid: profile.Valid, Authorized: profile.Authorized(), AuthorizedAt: profile.AuthorizedAt,
 	}
+}
+
+// MailOAuthSignInResponse is where the browser goes to sign in at the
+// provider, and the address the provider sends it back to, which is the one to
+// register with the application there.
+type MailOAuthSignInResponse struct {
+	URL         string `json:"url"`
+	RedirectURI string `json:"redirectUri"`
+}
+
+// FinishMailOAuthRequest is what the provider sent the browser back with.
+type FinishMailOAuthRequest struct {
+	State string `json:"state"`
+	Code  string `json:"code"`
+}
+
+// Authorize handles POST /api/v1/mail-oauth-profiles/{id}/authorize: where the
+// caller's browser goes to sign in at the provider through the profile.
+func (h *MailOAuthHandler) Authorize(c *gofr.Context) (any, error) {
+	principal, err := h.authz.Require(c, model.PermCommunicationWrite)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := pathID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	redirect := MailOAuthCallbackPath
+	if request := requestOf(c); request != nil {
+		redirect = requestOrigin(request) + MailOAuthCallbackPath
+	}
+
+	address, err := h.profiles.BeginSignIn(c, id, principal.User.ID, redirect)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return MailOAuthSignInResponse{URL: address, RedirectURI: redirect}, nil
+}
+
+// Finish handles POST /api/v1/mail-oauth-profiles/{id}/finish: the code the
+// provider sent the caller's browser back with, traded for the refresh token
+// the installation keeps.
+func (h *MailOAuthHandler) Finish(c *gofr.Context) (any, error) {
+	principal, err := h.authz.Require(c, model.PermCommunicationWrite)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := pathID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	var request FinishMailOAuthRequest
+	if err := c.Bind(&request); err != nil {
+		return nil, toHTTPError(apperror.Invalidf("invalid request body"))
+	}
+
+	profile, err := h.profiles.FinishSignIn(c, id, principal.User.ID, request.State, request.Code)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return newMailOAuthProfileResponse(profile), nil
 }
 
 // List handles GET /api/v1/mail-oauth-profiles.

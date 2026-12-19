@@ -16415,6 +16415,7 @@ const CHANGE_SENTENCES = {
   'mailOAuth.created': () => t('change.mailOAuthCreated', 'Created the sign-in profile {0}'),
   'mailOAuth.updated': () => t('change.mailOAuthUpdated', 'Changed the sign-in profile {0}'),
   'mailOAuth.deleted': () => t('change.mailOAuthDeleted', 'Deleted the sign-in profile {0}'),
+  'mailOAuth.authorized': () => t('change.mailOAuthAuthorized', 'Signed in at the provider through {0}'),
   'mailServer.saved': () => t('change.mailServerSaved', 'Set up the outgoing mail'),
   'notification.created': () => t('change.notificationCreated', 'Created the notification {0}'),
   'notification.updated': () => t('change.notificationUpdated', 'Changed the notification {0}'),

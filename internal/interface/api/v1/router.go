@@ -225,6 +225,8 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.POST(base+"/mail-oauth-profiles", h.MailOAuth.Create)
 	app.PUT(base+"/mail-oauth-profiles/{id}", h.MailOAuth.Update)
 	app.DELETE(base+"/mail-oauth-profiles/{id}", h.MailOAuth.Delete)
+	app.POST(base+"/mail-oauth-profiles/{id}/authorize", h.MailOAuth.Authorize)
+	app.POST(base+"/mail-oauth-profiles/{id}/finish", h.MailOAuth.Finish)
 	app.GET(base+"/mail-server", h.MailServer.Get)
 	app.PUT(base+"/mail-server", h.MailServer.Save)
 	app.POST(base+"/mail-server/check", h.MailServer.Check)

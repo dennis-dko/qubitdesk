@@ -52,6 +52,13 @@ type Provider struct {
 	forge  bool
 
 	exchanged int
+
+	// refresh are the refresh tokens handed out and not yet turned in, and
+	// access the access tokens handed out, for a mail server under test to ask
+	// after.
+	refresh   map[string]bool
+	access    map[string]bool
+	refreshed int
 }
 
 // grant is a code the provider has handed out and not yet traded.
@@ -73,9 +80,11 @@ func Start(t testing.TB) *Provider {
 	}
 
 	p := &Provider{
-		key:    key,
-		next:   Person{Subject: "wera-subject", Email: "wera@example.com", Name: "Wera"},
-		grants: map[string]grant{},
+		key:     key,
+		next:    Person{Subject: "wera-subject", Email: "wera@example.com", Name: "Wera"},
+		grants:  map[string]grant{},
+		refresh: map[string]bool{},
+		access:  map[string]bool{},
 	}
 
 	mux := http.NewServeMux()
@@ -250,6 +259,12 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.PostForm.Get("grant_type") == "refresh_token" {
+		p.refreshAccess(w, r.PostForm.Get("refresh_token"))
+
+		return
+	}
+
 	p.mu.Lock()
 	given, found := p.grants[r.PostForm.Get("code")]
 	delete(p.grants, r.PostForm.Get("code"))
@@ -272,13 +287,59 @@ func (p *Provider) token(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	access, refresh := random(), random()
+
 	p.mu.Lock()
 	p.exchanged++
+	p.access[access] = true
+	p.refresh[refresh] = true
 	p.mu.Unlock()
 
 	answer(w, http.StatusOK, map[string]any{
-		"access_token": random(), "token_type": "Bearer", "expires_in": 300, "id_token": token,
+		"access_token": access, "token_type": "Bearer", "expires_in": 300, "id_token": token,
+		"refresh_token": refresh,
 	})
+}
+
+// refreshAccess trades a refresh token for access, turning it in for a new
+// one as Microsoft does, so that a client keeping the old one is refused next
+// time.
+func (p *Provider) refreshAccess(w http.ResponseWriter, given string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	if !p.refresh[given] {
+		answer(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
+
+		return
+	}
+
+	delete(p.refresh, given)
+
+	access, refresh := random(), random()
+	p.access[access] = true
+	p.refresh[refresh] = true
+	p.refreshed++
+
+	answer(w, http.StatusOK, map[string]any{
+		"access_token": access, "token_type": "Bearer", "expires_in": 300, "refresh_token": refresh,
+	})
+}
+
+// GaveAccess reports whether the provider handed this access token out.
+func (p *Provider) GaveAccess(token string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.access[token]
+}
+
+// Refreshed is how many refresh tokens the provider has traded for access.
+func (p *Provider) Refreshed() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.refreshed
 }
 
 // clientAuthenticated reports whether the request names this provider's client

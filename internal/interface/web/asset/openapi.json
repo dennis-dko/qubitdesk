@@ -2911,7 +2911,7 @@
           "settings"
         ],
         "summary": "Who changed how the installation is run",
-        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, notification.created, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, notification.created, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
         "parameters": [
           {
             "name": "q",
@@ -4892,6 +4892,70 @@
         "responses": {
           "204": {
             "description": "Deleted"
+          },
+          "404": {
+            "description": "No such profile"
+          }
+        }
+      }
+    },
+    "/mail-oauth-profiles/{id}/authorize": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Begin a sign-in at the provider through a sign-in profile",
+        "description": "Takes `communication:write`. Answers `url`, where the caller's browser goes to sign in at the provider - with a state and, where the profile says so, a code challenge - and `redirectUri`, the page of this installation the provider sends it back to, which is the address to register with the application there. The sign-in may take ten minutes and is the caller's alone to finish. A profile no longer offered begins none.",
+        "responses": {
+          "201": {
+            "description": "Where to sign in"
+          },
+          "404": {
+            "description": "No such profile"
+          },
+          "409": {
+            "description": "The profile is no longer offered"
+          }
+        }
+      }
+    },
+    "/mail-oauth-profiles/{id}/finish": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Finish a sign-in at the provider",
+        "description": "Takes `communication:write`. Trades the `code` the provider sent the browser back with, and the `state` beside it, for the refresh token the installation gets access with from then on, kept sealed; answers the profile, `authorized` from now on. Only the account that began the sign-in finishes it, once and for the profile it began it for; a provider that gives no refresh token - one not asked for offline access - leaves the profile as it was.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "description": "As the provider sent it back"
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "As the provider sent it back"
+                  }
+                }
+              },
+              "example": {
+                "state": "state-the-provider-sent-back",
+                "code": "code-the-provider-sent-back"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The profile"
+          },
+          "400": {
+            "description": "No sign-in of the caller's waits for the answer, the provider did not trade the code, or it gave no refresh token"
           },
           "404": {
             "description": "No such profile"

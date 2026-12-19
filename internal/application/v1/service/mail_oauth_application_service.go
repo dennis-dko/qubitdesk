@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -24,6 +25,9 @@ const maxOAuthSecretLength = 500
 type MailOAuthApplicationService struct {
 	profiles repository.MailOAuthProfileRepository
 	secrets  *security.Sealer
+	client   MailOAuthClient
+	rounds   pendingStore[mailOAuthRound]
+	now      func() time.Time
 }
 
 // NewMailOAuthApplicationService wires the profiles. secrets may be nil, which
@@ -33,7 +37,10 @@ func NewMailOAuthApplicationService(
 	profiles repository.MailOAuthProfileRepository,
 	secrets *security.Sealer,
 ) *MailOAuthApplicationService {
-	return &MailOAuthApplicationService{profiles: profiles, secrets: secrets}
+	return &MailOAuthApplicationService{
+		profiles: profiles, secrets: secrets, rounds: pendingStore[mailOAuthRound]{lifetime: mailOAuthRoundLifetime},
+		now: time.Now,
+	}
 }
 
 // List reads every profile, by name.

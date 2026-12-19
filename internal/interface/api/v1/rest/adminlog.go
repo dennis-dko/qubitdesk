@@ -102,6 +102,7 @@ var administrativeChanges = []struct {
 	{http.MethodPost, "/api/v1/mail-oauth-profiles", "mailOAuth.created", "name"},
 	{http.MethodPut, "/api/v1/mail-oauth-profiles/{id}", "mailOAuth.updated", "name"},
 	{http.MethodDelete, "/api/v1/mail-oauth-profiles/{id}", "mailOAuth.deleted", ""},
+	{http.MethodPost, "/api/v1/mail-oauth-profiles/{id}/finish", "mailOAuth.authorized", ""},
 	{http.MethodPut, "/api/v1/mail-server", "mailServer.saved", ""},
 	{http.MethodPost, "/api/v1/response-templates", "template.created", "name"},
 	{http.MethodPut, "/api/v1/response-templates/{id}", "template.updated", "name"},

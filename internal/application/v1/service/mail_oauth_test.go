@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
 	"github.com/dennis-dko/qubitdesk/internal/support/security"
 )
@@ -163,4 +165,112 @@ func TestASignInBelongsToTheProviderAndTheApplicationItWasMadeWith(t *testing.T)
 			t.Errorf("after a change of %+v the table still holds a refresh token", change)
 		}
 	}
+}
+
+// fakeMailProvider is a mail provider that hands out what a case says, and remembers
+// what it was asked.
+type fakeMailProvider struct {
+	state, verifier, refresh string
+	refused                  error
+}
+
+func (p *fakeMailProvider) AuthCodeURL(_ model.MailOAuthProfile, _, _, state, verifier string) string {
+	p.state, p.verifier = state, verifier
+
+	return "https://provider.example/authorize?state=" + state
+}
+
+func (p *fakeMailProvider) Exchange(_ context.Context, _ model.MailOAuthProfile, _, _, _, verifier string) (string, error) {
+	if verifier != p.verifier {
+		return "", errors.New("the verifier does not fit the challenge")
+	}
+
+	return p.refresh, p.refused
+}
+
+func (p *fakeMailProvider) Refresh(context.Context, model.MailOAuthProfile, string, string) (string, string, time.Time, error) {
+	return "", "", time.Time{}, errors.New("not asked for in these cases")
+}
+
+// A sign-in at the provider is finished by the account that began it, once,
+// for the profile it began it for, and within ten minutes: the refresh token it
+// brings is kept sealed. A provider that refuses the code, or gives no refresh
+// token, leaves the profile as it was; a retired profile begins nothing.
+func TestASignInAtTheProviderIsFinishedByWhoeverBeganIt(t *testing.T) {
+	ctx := context.Background()
+	profiles, table, secrets := newMailOAuthFixture(t)
+	provider := &fakeMailProvider{refresh: "refresh-token-1"}
+	clock := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	profiles.WithClient(provider).WithClock(func() time.Time { return clock })
+
+	made, err := profiles.Create(ctx, microsoft())
+	if err != nil {
+		t.Fatalf("create the profile: %v", err)
+	}
+
+	address, err := profiles.BeginSignIn(ctx, made.ID, 7, "https://desk.example/mail-oauth/done")
+	if err != nil || !strings.Contains(address, provider.state) || provider.verifier == "" {
+		t.Fatalf("beginning answered %q, %v; want the provider's address for a fresh state", address, err)
+	}
+
+	_, err = profiles.FinishSignIn(ctx, made.ID, 7, "a-state-nobody-gave", "code")
+	refusedWith(t, err, "mailOAuthRoundUnknown")
+
+	_, err = profiles.FinishSignIn(ctx, made.ID, 8, provider.state, "code")
+	refusedWith(t, err, "mailOAuthRoundUnknown")
+
+	if _, err := profiles.BeginSignIn(ctx, made.ID, 7, "https://desk.example/mail-oauth/done"); err != nil {
+		t.Fatal(err)
+	}
+
+	finished, err := profiles.FinishSignIn(ctx, made.ID, 7, provider.state, "code")
+	if err != nil || !finished.Authorized() || finished.AuthorizedAt == nil || !finished.AuthorizedAt.Equal(clock) {
+		t.Fatalf("finishing answered %+v, %v; want the profile signed in now", finished, err)
+	}
+
+	stored, _ := table.GetByID(ctx, made.ID)
+	if opened, err := secrets.Open(stored.RefreshToken); err != nil || stored.RefreshToken == "refresh-token-1" ||
+		opened != "refresh-token-1" {
+		t.Errorf("the refresh token was stored as %q (opens to %q, %v); want it sealed", stored.RefreshToken, opened, err)
+	}
+
+	_, err = profiles.FinishSignIn(ctx, made.ID, 7, provider.state, "code")
+	refusedWith(t, err, "mailOAuthRoundUnknown")
+
+	if _, err := profiles.BeginSignIn(ctx, made.ID, 7, "https://desk.example/mail-oauth/done"); err != nil {
+		t.Fatal(err)
+	}
+
+	clock = clock.Add(11 * time.Minute)
+	_, err = profiles.FinishSignIn(ctx, made.ID, 7, provider.state, "code")
+	refusedWith(t, err, "mailOAuthRoundUnknown")
+
+	for _, c := range []struct {
+		refresh string
+		refused error
+		code    string
+	}{
+		{"", nil, "mailOAuthNoRefreshToken"},
+		{"refresh-token-2", errors.New("invalid_grant"), "mailOAuthExchangeFailed"},
+	} {
+		provider.refresh, provider.refused = c.refresh, c.refused
+
+		if _, err := profiles.BeginSignIn(ctx, made.ID, 7, "https://desk.example/mail-oauth/done"); err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = profiles.FinishSignIn(ctx, made.ID, 7, provider.state, "code")
+		refusedWith(t, err, c.code)
+
+		if kept, _ := table.GetByID(ctx, made.ID); kept.RefreshToken != stored.RefreshToken {
+			t.Errorf("a finish refused with %s changed the refresh token kept", c.code)
+		}
+	}
+
+	if _, err := profiles.Update(ctx, made.ID, command.MailOAuthProfileCommand{Valid: ptr(false)}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = profiles.BeginSignIn(ctx, made.ID, 7, "https://desk.example/mail-oauth/done")
+	refusedWith(t, err, "mailOAuthRetired")
 }

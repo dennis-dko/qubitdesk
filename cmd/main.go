@@ -1300,7 +1300,8 @@ func main() {
 		MailServer:  rest.NewMailServerHandler(outgoingMail, authorizer),
 		MailFilters: rest.NewMailFilterHandler(mailFilters, authorizer),
 		MailOAuth: rest.NewMailOAuthHandler(appservice.NewMailOAuthApplicationService(
-			sqldb.NewMailOAuthProfileRepository(db, cfg.Dialect), secrets), authorizer),
+			sqldb.NewMailOAuthProfileRepository(db, cfg.Dialect), secrets).
+			WithClient(mailbox.NewOAuth(15*time.Second)), authorizer),
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
 		FAQ:    rest.NewFAQHandler(faq, authorizer),

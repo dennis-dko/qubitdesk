@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/dennis-dko/qubitdesk/test/oidctest"
 )
 
 type mailOAuthResponse struct {
@@ -74,5 +76,52 @@ func TestASignInProfileIsKeptOverHTTP(t *testing.T) {
 
 	if gone := admin.api(http.MethodGet, path, nil); gone.Status != http.StatusNotFound {
 		t.Errorf("a deleted profile was answered %d, want 404", gone.Status)
+	}
+}
+
+// A sign-in at the provider through a profile goes there and back over HTTP on
+// every database: the installation sends the browser to the provider with a
+// code challenge, takes the code the provider sends it back with, and keeps the
+// refresh token - once; the same answer brought back again finishes nothing.
+func TestASignInAtTheProviderGoesThereAndBackOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	provider := oidctest.Start(t)
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	var profile mailOAuthResponse
+
+	admin.must(admin.api(http.MethodPost, "/mail-oauth-profiles", map[string]any{
+		"name": "Provider", "authUrl": provider.URL + "/authorize", "tokenUrl": provider.URL + "/token",
+		"clientId": oidctest.ClientID, "clientSecret": oidctest.ClientSecret, "scope": "mail offline_access",
+	}), http.StatusCreated).Data(t, &profile)
+
+	path := "/mail-oauth-profiles/" + strconv.FormatUint(uint64(profile.ID), 10)
+
+	var begun struct {
+		URL         string `json:"url"`
+		RedirectURI string `json:"redirectUri"`
+	}
+
+	admin.must(admin.api(http.MethodPost, path+"/authorize", nil), http.StatusCreated, http.StatusOK).Data(t, &begun)
+
+	if !strings.HasSuffix(begun.RedirectURI, "/mail-oauth/done") || !strings.Contains(begun.URL, "code_challenge=") {
+		t.Fatalf("beginning answered %+v; want the provider's address with a challenge and this installation's page",
+			begun)
+	}
+
+	back := oidctest.Follow(t, begun.URL)
+	answer := map[string]any{"state": back.Query().Get("state"), "code": back.Query().Get("code")}
+
+	admin.must(admin.api(http.MethodPost, path+"/finish", answer), http.StatusCreated, http.StatusOK).Data(t, &profile)
+
+	if !profile.Authorized || provider.Exchanged() != 1 {
+		t.Errorf("finishing left %+v after %d exchange(s); want it signed in after one", profile, provider.Exchanged())
+	}
+
+	if again := admin.api(http.MethodPost, path+"/finish", answer); again.Status != http.StatusBadRequest ||
+		codeOf(again) != "mailOAuthRoundUnknown" {
+		t.Errorf("the same answer brought back again was answered %d %s", again.Status, again.Body)
 	}
 }
