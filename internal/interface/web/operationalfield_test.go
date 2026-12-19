@@ -169,6 +169,12 @@ func TestTheFormLimitsAreTheOnesTheServerEnforces(t *testing.T) {
 		"form-contact/phone":        model.MaxPhoneLength,
 		"form-contact/note":         model.MaxDescriptionLength,
 
+		"form-mailoauth/name":     model.MaxCatalogNameLength,
+		"form-mailoauth/authUrl":  model.MaxOAuthURLLength,
+		"form-mailoauth/tokenUrl": model.MaxOAuthURLLength,
+		"form-mailoauth/clientId": model.MaxOAuthClientLength,
+		"form-mailoauth/scope":    model.MaxOAuthScopeLength,
+
 		"form-macro/name":        model.MaxCatalogNameLength,
 		"form-macro/description": model.MaxDescriptionLength,
 		"form-plan/name":         model.MaxCatalogNameLength,

@@ -2160,6 +2160,59 @@
         </form>
       </div>
 
+      <!-- How the installation signs in to a mail provider that takes no
+           password: the application it is registered as there, and a sign-in
+           at the provider made once, whose refresh token it keeps. -->
+      <div class="card" id="mailoauth-card" data-perm="communication:write">
+        <div class="card-head">
+          <h2 data-i18n="mailoauth.title">Sign-in at mail providers</h2>
+          <div class="row">
+            <button type="button" id="mailoauth-new" data-i18n="mailoauth.new">+ New sign-in profile</button>
+          </div>
+        </div>
+        <p class="muted" data-i18n="mailoauth.hint">Microsoft 365 and Google take no password for reading and sending mail. Register the installation as an application at the provider, enter it here and sign in there once; a mailbox and the outgoing server then sign in through the profile.</p>
+        <div class="table-wrap">
+          <table id="table-mailoauth">
+            <thead>
+              <tr>
+                <th data-i18n="field.name">Name</th>
+                <th data-i18n="mailoauth.provider">Provider</th>
+                <th data-i18n="mailoauth.signedIn">Signed in</th>
+                <th data-i18n="catalog.valid">Valid</th>
+                <th class="actions" data-i18n="field.action">Action</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <form method="post" id="form-mailoauth" class="form popup-form">
+          <h3 id="mailoauth-form-title" data-i18n="mailoauth.create">Add a sign-in profile</h3>
+          <input type="hidden" name="id">
+          <div class="grid">
+            <label data-i18n="mailoauth.preset">Start from<select name="preset" data-not-an-edit>
+              <option value="" data-i18n="mailoauth.presetNone">nothing</option>
+              <option value="microsoft" data-i18n="mailoauth.presetMicrosoft">Microsoft 365</option>
+              <option value="google" data-i18n="mailoauth.presetGoogle">Google</option>
+            </select></label>
+            <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
+            <label class="wide" data-i18n="field.authUrl">Sign-in address<input type="url" name="authUrl" maxlength="500" required></label>
+            <label class="wide" data-i18n="field.tokenUrl">Token address<input type="url" name="tokenUrl" maxlength="500" required></label>
+            <label data-i18n="field.clientId">Client ID<input type="text" name="clientId" maxlength="255" required autocomplete="off"></label>
+            <label data-i18n="field.clientSecret">Client secret<input type="password" name="clientSecret" maxlength="500" autocomplete="new-password"></label>
+            <label class="wide" data-i18n="field.scope">Scope<input type="text" name="scope" maxlength="1000"></label>
+          </div>
+          <p class="muted"><span data-i18n="mailoauth.redirect">The address to register at the provider:</span> <code id="mailoauth-redirect"></code></p>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="pkce" checked><span class="switch-track"></span><span class="switch-label" data-i18n="mailoauth.pkce">Send a code challenge (PKCE)</span></label>
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="mailoauth.valid">Offered to the mailboxes and the outgoing server</span></label>
+          </div>
+          <div class="row">
+            <button type="submit" id="mailoauth-submit" data-i18n="action.create">Create</button>
+            <button type="button" class="link" id="mailoauth-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+          </div>
+        </form>
+      </div>
+
       <!-- The server mail goes out through, one for every queue. A password is typed and never shown again. -->
       <div class="card" id="mailserver-card" data-perm="communication:write">
         <h2 data-i18n="mailserver.title">Outgoing mail</h2>

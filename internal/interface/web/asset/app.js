@@ -23,6 +23,7 @@ const cache = {
   templates: [], templateQueues: [], ticketTemplates: [],
   mailboxes: [], mailboxQueues: [],
   mailFilters: [],
+  mailOAuthProfiles: [],
   mailFilterLists: { queues: [], states: [], priorities: [], types: [], accounts: [], levels: [] },
   faqCategories: [], faqVisibilities: [],
 };
@@ -3164,6 +3165,7 @@ const THINGS = {
   contacts: () => t('things.contacts', 'Contacts'),
   mailboxes: () => t('things.mailboxes', 'Mailboxes'),
   mailfilters: () => t('things.mailfilters', 'Mail filters'),
+  mailoauth: () => t('things.mailoauth', 'Sign-in profiles'),
   rows: () => t('things.rows', 'Rows'),
 };
 
@@ -8700,6 +8702,7 @@ function wireTemplates() {
   article.elements.template.addEventListener('change', () => useTemplate(article));
   wireMailboxes();
   wireMailFilters();
+  wireMailOAuth();
   wireMailServer();
 }
 
@@ -13889,9 +13892,9 @@ async function loadTicketSetup() {
 async function loadCommunication() {
   if (!can('communication:write')) return;
 
-  const [notifying, templates, choices, mailboxes, mailServer, mailFilters, levels] = await Promise.all([
+  const [notifying, templates, choices, mailboxes, mailServer, mailFilters, mailOAuth, levels] = await Promise.all([
     ...['/notification-definitions', '/response-templates', '/automation/choices', '/mail-accounts', '/mail-server',
-      '/mail-filters'].map((path) => api(path)),
+      '/mail-filters', '/mail-oauth-profiles'].map((path) => api(path)),
     // The service levels a filter can choose are read with the tickets or the
     // queues; without either the choice is offered empty.
     can('tickets:read') || can('queues:write') ? api('/service-levels') : null,
@@ -13904,6 +13907,7 @@ async function loadCommunication() {
   drawTemplates(templates, choices?.queues ?? []);
   drawMailboxes(mailboxes, choices?.queues ?? []);
   drawMailServer(mailServer);
+  drawMailOAuth(mailOAuth);
   drawMailFilters(mailFilters, {
     queues: choices?.queues ?? [], states: choices?.states ?? [], priorities: choices?.priorities ?? [],
     types: choices?.types ?? [], accounts: choices?.accounts ?? [], levels: levels?.items ?? [],
@@ -14481,6 +14485,221 @@ function wireMailFilters() {
   form.elements.ignore.addEventListener('change', () => showMailFilterChoices(form));
   form.elements.stateId.addEventListener('change', () => showMailFilterWait(form));
   $('#mailfilter-conditions').replaceChildren(mailConditionRow());
+}
+
+// --------------------------------------------------- sign-in at mail providers
+
+/** Where a mail provider sends the browser back to; the server names the same page. */
+const MAIL_OAUTH_CALLBACK = '/mail-oauth/done';
+
+/** The key the profile a sign-in is for waits under while the browser is at the provider. */
+const MAIL_OAUTH_WAITING = 'qubitdesk.mailOAuthProfile';
+
+/**
+ * What a profile starts from for the two providers asked for most: their
+ * addresses for any organisation, and the scope that reads and sends mail -
+ * with offline_access for Microsoft, which brings the refresh token, where
+ * Google is asked for offline access in the sign-in itself.
+ */
+const MAIL_OAUTH_PRESETS = {
+  microsoft: {
+    name: 'Microsoft 365',
+    authUrl: 'https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize',
+    tokenUrl: 'https://login.microsoftonline.com/organizations/oauth2/v2.0/token',
+    scope: 'https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access',
+  },
+  google: {
+    name: 'Google',
+    authUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
+    tokenUrl: 'https://oauth2.googleapis.com/token',
+    scope: 'https://mail.google.com/',
+  },
+};
+
+/** The sign-in profiles, and whether and when somebody signed in at the provider through each. */
+function drawMailOAuth(page) {
+  cache.mailOAuthProfiles = page?.items ?? [];
+
+  fillTable($('#table-mailoauth tbody'), cache.mailOAuthProfiles.map((profile) => el('tr', {},
+    el('td', { class: 'text', text: profile.name }),
+    el('td', { class: 'text', text: hostOf(profile.authUrl) }),
+    el('td', {
+      text: profile.authorizedAt ? fmtMoment(profile.authorizedAt) : t('mailoauth.notYet', 'not yet'),
+    }),
+    el('td', { text: profile.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { class: 'actions' },
+      el('button', {
+        class: 'link',
+        'data-action': 'authorize',
+        text: t('mailoauth.signInNow', 'sign in at the provider'),
+        onclick: (e) => signInThroughProfile(profile, e.currentTarget),
+      }),
+      el('button', {
+        class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editMailOAuth(profile),
+      }),
+      deleteButton({
+        label: `${t('entity.mailoauth', 'Sign-in profile')} "${profile.name}"`,
+        path: `/mail-oauth-profiles/${profile.id}`,
+        message: t('msg.mailOAuthDeleted', 'Sign-in profile deleted'),
+        after: refreshAll,
+        things: THINGS.mailoauth,
+      })),
+  )), 5, t('mailoauth.empty', 'No sign-in profiles yet.'));
+}
+
+/** The host an address names, or the address where it names none. */
+function hostOf(address) {
+  try {
+    return new URL(address).host;
+  } catch {
+    return address;
+  }
+}
+
+/** Fills the form from a preset, leaving the client's own fields as they are. */
+function applyMailOAuthPreset(form) {
+  const preset = MAIL_OAUTH_PRESETS[form.elements.preset.value];
+  if (!preset) return;
+
+  for (const field of ['name', 'authUrl', 'tokenUrl', 'scope']) form.elements[field].value = preset[field];
+  form.dataset.editing = 'yes';
+}
+
+/** What the sign-in profile form says, as the API takes it; the secret only where one was typed. */
+function mailOAuthBody(form) {
+  const body = {
+    name: form.elements.name.value.trim(),
+    authUrl: form.elements.authUrl.value.trim(),
+    tokenUrl: form.elements.tokenUrl.value.trim(),
+    clientId: form.elements.clientId.value.trim(),
+    scope: form.elements.scope.value.trim(),
+    pkce: form.elements.pkce.checked,
+    valid: form.elements.valid.checked,
+  };
+
+  if (form.elements.clientSecret.value) body.clientSecret = form.elements.clientSecret.value;
+
+  return body;
+}
+
+/** Saves the sign-in profile form: a new profile, or the one it corrects. */
+function saveMailOAuth(form) {
+  const id = form.elements.id.value;
+  const body = JSON.stringify(mailOAuthBody(form));
+
+  mutate(
+    () => (id ? api(`/mail-oauth-profiles/${id}`, { method: 'PUT', body })
+      : api('/mail-oauth-profiles', { method: 'POST', body })),
+    id ? t('msg.mailOAuthSaved', 'Sign-in profile saved') : t('msg.mailOAuthCreated', 'Sign-in profile created'),
+    async () => { resetMailOAuthForm(); await refreshAll(); },
+  );
+}
+
+/** Opens a profile in the form, to correct it; its secret stays unless one is typed. */
+function editMailOAuth(profile) {
+  const form = $('#form-mailoauth');
+
+  form.elements.id.value = String(profile.id);
+  form.elements.preset.value = '';
+  for (const field of ['name', 'authUrl', 'tokenUrl', 'clientId', 'scope']) form.elements[field].value = profile[field];
+  form.elements.clientSecret.value = '';
+  form.elements.clientSecret.placeholder = profile.clientSecretSet ? t('mailbox.passwordKept', 'kept unless typed again') : '';
+  form.elements.pkce.checked = profile.pkce;
+  form.elements.valid.checked = profile.valid;
+
+  const heading = $('#mailoauth-form-title');
+  delete heading.dataset.i18n;
+  delete heading.dataset.i18nSource;
+
+  redrawable('mailOAuthFormTitle', () => {
+    heading.textContent = t('mailoauth.edit', 'Change the sign-in profile {0}').replace('{0}', profile.name);
+  });
+
+  swapTheLabel($('#mailoauth-submit'), 'action.save', 'Save');
+  correctInAWindow(form, resetMailOAuthForm, $('#mailoauth-cancel'));
+  form.elements.name.focus();
+}
+
+/** Puts the sign-in profile form back to adding a new profile. */
+function resetMailOAuthForm() {
+  const form = $('#form-mailoauth');
+  if (!form) return;
+
+  form.reset();
+  form.elements.id.value = '';
+  form.elements.clientSecret.placeholder = '';
+
+  stopRedrawing('mailOAuthFormTitle');
+  swapTheLabel($('#mailoauth-form-title'), 'mailoauth.create', 'Add a sign-in profile');
+  swapTheLabel($('#mailoauth-submit'), 'action.create', 'Create');
+  $('#mailoauth-cancel').hidden = true;
+  closeFormPopup(form);
+}
+
+/**
+ * Sends the browser to the provider to sign in through a profile. It comes back
+ * to MAIL_OAUTH_CALLBACK, where finishTheMailSignIn finds the profile it was for.
+ */
+function signInThroughProfile(profile, button) {
+  const back = holdFocus(button);
+  button.disabled = true;
+
+  mutate(() => api(`/mail-oauth-profiles/${profile.id}/authorize`, { method: 'POST' }), null, (begun) => {
+    sessionStorage.setItem(MAIL_OAUTH_WAITING, String(profile.id));
+    window.location.assign(begun.url);
+  }).finally(() => {
+    button.disabled = false;
+    back();
+  });
+}
+
+/**
+ * Finishes a sign-in at a mail provider the browser came back from, before the
+ * first load, and answers what the page should say once it has. The code and
+ * the state are taken off the address at once, as an OpenID round's are.
+ */
+async function finishTheMailSignIn() {
+  if (window.location.pathname !== MAIL_OAUTH_CALLBACK) return null;
+
+  const back = new URLSearchParams(window.location.search);
+  window.history.replaceState(null, '', '/');
+
+  const profile = sessionStorage.getItem(MAIL_OAUTH_WAITING);
+  sessionStorage.removeItem(MAIL_OAUTH_WAITING);
+
+  const notConfirmed = t('mailoauth.notConfirmed', 'The provider did not confirm the sign-in.');
+  if (!profile || !back.get('code') || !back.get('state')) return { problem: notConfirmed };
+
+  try {
+    const answer = await api(`/mail-oauth-profiles/${profile}/finish`, {
+      method: 'POST', body: JSON.stringify({ state: back.get('state'), code: back.get('code') }),
+    });
+
+    return { signedIn: answer?.name ?? '' };
+  } catch (err) {
+    return { problem: err.message || notConfirmed };
+  }
+}
+
+/** Says what a sign-in at a mail provider came to, on the screen it was begun from. */
+function sayWhatTheMailSignInCameTo(returned) {
+  if (!returned) return;
+
+  switchView('communication');
+
+  if (returned.problem) toast(returned.problem, 'error');
+  else toast(fillIn(t('mailoauth.signedInNow', 'Signed in at the provider through {0}.'), [returned.signedIn]), 'ok');
+}
+
+/** Wires the sign-in profile form, and shows the address to register at the provider. */
+function wireMailOAuth() {
+  const form = $('#form-mailoauth');
+  if (!form) return;
+
+  $('#mailoauth-redirect').textContent = window.location.origin + MAIL_OAUTH_CALLBACK;
+  form.addEventListener('submit', (e) => { e.preventDefault(); saveMailOAuth(form); });
+  $('#mailoauth-cancel').addEventListener('click', resetMailOAuthForm);
+  form.elements.preset.addEventListener('change', () => applyMailOAuthPreset(form));
 }
 
 /**
@@ -18103,6 +18322,7 @@ function forgetTheLastAccount() {
   cache.mailboxes = [];
   cache.mailboxQueues = [];
   cache.mailFilters = [];
+  cache.mailOAuthProfiles = [];
   cache.mailFilterLists = { queues: [], states: [], priorities: [], types: [], accounts: [], levels: [] };
   cache.faqCategories = [];
   cache.faqVisibilities = [];
@@ -19179,6 +19399,15 @@ const TOUR_STEPS = [
     text: () => t('tour.mailfilters.text',
       'The mail filters test every message before anything of it is written: one can ignore it, or choose the '
       + 'queue, the state, the priority and whom its ticket is for. They run in the order of their names.'),
+  },
+  {
+    target: '#mailoauth-card',
+    view: 'communication',
+    permission: 'communication:write',
+    title: () => t('tour.mailoauth.title', 'Mail without a password'),
+    text: () => t('tour.mailoauth.text',
+      'Microsoft 365 and Google take no password for mail. A sign-in profile names the application registered '
+      + 'there; sign in at the provider once, and the mailboxes and the outgoing server sign in through it.'),
   },
   {
     target: '#mailserver-card',
@@ -25916,7 +26145,7 @@ function wireForms() {
     ['priority', () => resetCatalogForm('priority')], ['type', () => resetCatalogForm('type')],
     ['calendar', resetCalendarForm], ['sla', resetSlaForm],
     ['notification', resetNotificationForm], ['template', resetTemplateForm], ['mailbox', resetMailboxForm],
-    ['mailfilter', resetMailFilterForm],
+    ['mailfilter', resetMailFilterForm], ['mailoauth', resetMailOAuthForm],
     ['catalog', resetGeneralCatalogForm],
     ['macro', resetMacroForm], ['plan', resetPlanForm], ['job', resetJobForm],
   ]) {
@@ -26140,6 +26369,7 @@ async function init() {
 
   // Before the first load, which then finds the session the round opened.
   const returned = await finishTheProviderRound();
+  const mailSignIn = await finishTheMailSignIn();
 
   try {
     await refreshAll();
@@ -26164,6 +26394,7 @@ async function init() {
 
     // And what a round through the provider came to, if this page is its way back.
     sayWhatTheProviderRoundCameTo(returned);
+    sayWhatTheMailSignInCameTo(mailSignIn);
   } catch (err) {
     afterAFailedFirstLoad(err);
 
