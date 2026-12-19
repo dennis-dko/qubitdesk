@@ -146,10 +146,15 @@ func submission(ctx context.Context, server model.OutgoingMail, password string)
 	return client, nil
 }
 
-// signIn is how the server is signed in to: PLAIN where it offers it, which
-// net/smtp speaks, and LOGIN otherwise - Exchange Online offers nothing else
-// beside XOAUTH2.
+// signIn is how the server is signed in to: XOAUTH2 with the access token
+// password then holds where the server names a sign-in profile, else PLAIN
+// where it offers it, which net/smtp speaks, and LOGIN otherwise - Exchange
+// Online offers nothing else beside XOAUTH2.
 func signIn(client *smtp.Client, server model.OutgoingMail, password string) smtp.Auth {
+	if server.OAuthProfileID != nil {
+		return &xoauth2Auth{username: server.Username, token: password, host: server.Host}
+	}
+
 	_, offered := client.Extension("AUTH")
 	if slices.Contains(strings.Fields(strings.ToUpper(offered)), "PLAIN") {
 		return smtp.PlainAuth("", server.Username, password, server.Host)

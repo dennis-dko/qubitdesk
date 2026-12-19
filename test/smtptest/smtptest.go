@@ -27,6 +27,7 @@ type Server struct {
 	username, password string
 	mechanisms         string
 	listener           net.Listener
+	accepts            func(token string) bool
 
 	mu       sync.Mutex
 	received []Message
@@ -39,6 +40,15 @@ type Option func(*Server)
 // LoginOnly offers signing in with LOGIN alone, as Exchange Online does beside
 // XOAUTH2.
 func LoginOnly() Option { return func(s *Server) { s.mechanisms = "LOGIN" } }
+
+// XOAuth2 offers signing in with XOAUTH2 beside LOGIN, as Exchange Online
+// does, taking an access token where accepts says it is good and refusing the
+// password, as Exchange does once passwords are switched off. A token it does
+// not take is answered as a provider answers one: with a challenge carrying
+// the error, and the refusal once the client has answered that with nothing.
+func XOAuth2(accepts func(token string) bool) Option {
+	return func(s *Server) { s.mechanisms, s.accepts = "LOGIN XOAUTH2", accepts }
+}
 
 // Start runs a server until the test ends. With a username it asks to be signed
 // in to with that name and password before it takes a message; without one it
@@ -147,14 +157,8 @@ func (s *Server) converse(conn net.Conn) {
 
 			_, _ = conn.Write([]byte(offer + "\r\n"))
 		case "AUTH":
-			name, password, ok := s.signIn(text, argument)
-			if !ok {
-				reply("535 5.7.8 Authentication credentials invalid")
-
-				continue
-			}
-
-			if name != s.username || password != s.password {
+			name, ok := s.signIn(text, argument)
+			if !ok || name != s.username {
 				reply("535 5.7.8 Authentication credentials invalid")
 
 				continue
@@ -221,11 +225,17 @@ func (s *Server) converse(conn net.Conn) {
 	}
 }
 
-// signIn reads a name and a password the way the mechanism named says them.
-func (s *Server) signIn(text *textproto.Conn, argument string) (string, string, bool) {
+// signIn reads who signs in, the way the mechanism named says it, and whether
+// what they prove it with holds: the password, or an access token where the
+// server takes one, and then never the password.
+func (s *Server) signIn(text *textproto.Conn, argument string) (string, bool) {
 	mechanism, initial, _ := strings.Cut(argument, " ")
 	if !strings.Contains(" "+s.mechanisms+" ", " "+strings.ToUpper(mechanism)+" ") {
-		return "", "", false
+		return "", false
+	}
+
+	byPassword := func(name, password string) (string, bool) {
+		return name, s.accepts == nil && password == s.password
 	}
 
 	ask := func(prompt string) (string, bool) {
@@ -243,40 +253,66 @@ func (s *Server) signIn(text *textproto.Conn, argument string) (string, string, 
 		return string(decoded), err == nil
 	}
 
+	initially := func() (string, bool) {
+		if initial == "" {
+			return ask("")
+		}
+
+		decoded, err := base64.StdEncoding.DecodeString(initial)
+
+		return string(decoded), err == nil
+	}
+
 	switch strings.ToUpper(mechanism) {
 	case "PLAIN":
-		var said string
-
-		if initial != "" {
-			decoded, err := base64.StdEncoding.DecodeString(initial)
-			if err != nil {
-				return "", "", false
-			}
-
-			said = string(decoded)
-		} else {
-			var ok bool
-			if said, ok = ask(""); !ok {
-				return "", "", false
-			}
+		said, ok := initially()
+		if !ok {
+			return "", false
 		}
 
 		parts := strings.Split(said, "\x00")
 		if len(parts) != 3 {
-			return "", "", false
+			return "", false
 		}
 
-		return parts[1], parts[2], true
+		return byPassword(parts[1], parts[2])
+	case "XOAUTH2":
+		said, ok := initially()
+		if !ok {
+			return "", false
+		}
+
+		name, token, ok := bearer(said)
+		if !ok || !s.accepts(token) {
+			_, _ = ask(`{"status":"401","schemes":"Bearer"}`)
+
+			return "", false
+		}
+
+		return name, true
 	default:
 		name, ok := ask("Username:")
 		if !ok {
-			return "", "", false
+			return "", false
 		}
 
 		password, ok := ask("Password:")
+		if !ok {
+			return "", false
+		}
 
-		return name, password, ok
+		return byPassword(name, password)
 	}
+}
+
+// bearer reads what XOAUTH2 says - user=, then auth=Bearer and the token, each
+// ended by a ^A and the whole by another - into the user and the token.
+func bearer(said string) (string, string, bool) {
+	fields, ended := strings.CutSuffix(said, "\x01\x01")
+	user, token, cut := strings.Cut(fields, "\x01auth=Bearer ")
+	user, named := strings.CutPrefix(user, "user=")
+
+	return user, token, ended && cut && named
 }
 
 func (s *Server) isRefused(address string) bool {

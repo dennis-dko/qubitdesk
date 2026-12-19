@@ -24,6 +24,11 @@ type OutgoingMail struct {
 	Username string
 	Password string
 
+	// OAuthProfileID names the sign-in profile the server is signed in to
+	// through instead of a password - XOAUTH2 with the access token the profile
+	// gets - for a provider that takes no password, as Microsoft 365 does not.
+	OAuthProfileID *uint
+
 	// From is the address a message goes out from where its queue has none.
 	From string
 }

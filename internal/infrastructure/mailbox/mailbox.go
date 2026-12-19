@@ -29,7 +29,7 @@ func Check(ctx context.Context, account model.MailAccount, password string) (uin
 	}
 	defer func() { _ = client.Close() }()
 
-	if err := client.Login(account.Username, password).Wait(); err != nil {
+	if err := signInTo(client, account, password); err != nil {
 		return 0, apperror.Invalidf("the mailbox refused the sign-in: %v", err).
 			WithCode("mailSignInRefused", account.Username)
 	}

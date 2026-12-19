@@ -25,6 +25,11 @@ type MailAccount struct {
 	Active      bool
 	LastFetchAt *time.Time
 	LastError   string
+
+	// OAuthProfileID names the sign-in profile the mailbox is signed in to
+	// through instead of its password - XOAUTH2 with the access token the
+	// profile gets - for a provider that takes no password.
+	OAuthProfileID *uint
 }
 
 // MailSecurity is how a mailbox is reached: over TLS from the first byte, over
