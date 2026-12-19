@@ -13931,7 +13931,13 @@ function drawMailboxes(page, queues) {
         class: 'link',
         'data-action': 'read',
         text: t('mailbox.readNow', 'read now'),
-        onclick: (e) => readMailbox(mailbox, e.currentTarget),
+        onclick: (e) => readMailbox(mailbox, e.currentTarget, 'read'),
+      }),
+      el('button', {
+        class: 'link',
+        'data-action': 'reread',
+        text: t('mailbox.rereadNow', 'read again what failed'),
+        onclick: (e) => readMailbox(mailbox, e.currentTarget, 'reread'),
       }),
       el('button', {
         class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editMailbox(mailbox),
@@ -14017,17 +14023,18 @@ function checkMailbox(form) {
 }
 
 /**
- * Reads a mailbox now and says what came of it. The button is off while the
- * reading takes its time, as a job's run is; see holdFocus.
+ * Reads a mailbox now - its unseen messages, or with how 'reread' those a
+ * reading could not take in - and says what came of it. The button is off while
+ * the reading takes its time, as a job's run is; see holdFocus.
  */
-function readMailbox(mailbox, button) {
+function readMailbox(mailbox, button, how) {
   const back = holdFocus(button);
   button.disabled = true;
 
   mutate(
     async () => {
       try {
-        return await api(`/mail-accounts/${mailbox.id}/read`, { method: 'POST' });
+        return await api(`/mail-accounts/${mailbox.id}/${how}`, { method: 'POST' });
       } catch (err) {
         // A reading that failed is noted on the mailbox as well, and its row
         // would otherwise go on showing the last reading that worked. A list

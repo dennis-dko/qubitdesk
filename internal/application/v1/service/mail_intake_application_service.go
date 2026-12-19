@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -50,6 +51,7 @@ type MailIntakeApplicationService struct {
 	tickets  *TicketApplicationService
 	secrets  *security.Sealer
 	read     MailReader
+	reread   MailReader
 	parse    MailParser
 	now      func() time.Time
 	reading  sync.Mutex
@@ -66,6 +68,14 @@ func NewMailIntakeApplicationService(
 	return &MailIntakeApplicationService{
 		accounts: accounts, tickets: tickets, secrets: secrets, read: read, parse: parse, now: time.Now,
 	}
+}
+
+// WithReread attaches how a mailbox's flagged messages are read again.
+// Optional: without it nothing is read again.
+func (s *MailIntakeApplicationService) WithReread(reread MailReader) *MailIntakeApplicationService {
+	s.reread = reread
+
+	return s
 }
 
 // ReadAll reads every mailbox that is to be read, once - nothing where a
@@ -87,7 +97,7 @@ func (s *MailIntakeApplicationService) ReadAll(ctx context.Context) ([]MailboxRe
 
 	for _, account := range accounts {
 		if account.Active {
-			readings = append(readings, s.readOne(ctx, account, own))
+			readings = append(readings, s.readOne(ctx, account, own, s.read))
 		}
 	}
 
@@ -97,6 +107,23 @@ func (s *MailIntakeApplicationService) ReadAll(ctx context.Context) ([]MailboxRe
 // ReadOne reads one mailbox now, whether it is to be read every minute or not,
 // waiting for a reading that is running to end first.
 func (s *MailIntakeApplicationService) ReadOne(ctx context.Context, id uint) (MailboxReading, error) {
+	return s.readNow(ctx, id, s.read)
+}
+
+// RereadOne reads again the messages of one mailbox that a reading could not
+// take in, once whatever refused them has been put right - a queue offered
+// again, a filter set up - waiting for a reading that is running to end first.
+func (s *MailIntakeApplicationService) RereadOne(ctx context.Context, id uint) (MailboxReading, error) {
+	if s.reread == nil {
+		return MailboxReading{}, apperror.Internal(errors.New("no way to read a mailbox again is attached"))
+	}
+
+	return s.readNow(ctx, id, s.reread)
+}
+
+// readNow reads one mailbox the way read reads it, waiting for a reading that
+// is running to end first.
+func (s *MailIntakeApplicationService) readNow(ctx context.Context, id uint, read MailReader) (MailboxReading, error) {
 	s.reading.Lock()
 	defer s.reading.Unlock()
 
@@ -110,14 +137,16 @@ func (s *MailIntakeApplicationService) ReadOne(ctx context.Context, id uint) (Ma
 		return MailboxReading{}, err
 	}
 
-	return s.readOne(ctx, account, ownAddresses(accounts)), nil
+	return s.readOne(ctx, account, ownAddresses(accounts), read), nil
 }
 
-// readOne reads a mailbox and notes on it when that was and what it failed on.
+// readOne reads a mailbox the way read reads it, and notes on it when that was
+// and what it failed on.
 func (s *MailIntakeApplicationService) readOne(
 	ctx context.Context,
 	account *model.MailAccount,
 	own []string,
+	read MailReader,
 ) MailboxReading {
 	reading := MailboxReading{AccountID: account.ID, Name: account.Name}
 
@@ -125,7 +154,7 @@ func (s *MailIntakeApplicationService) readOne(
 	if err != nil {
 		reading.Err = apperror.Internal(err)
 	} else {
-		_, reading.Failed, reading.Err = s.read(ctx, *account, password, func(ctx context.Context, raw []byte) error {
+		_, reading.Failed, reading.Err = read(ctx, *account, password, func(ctx context.Context, raw []byte) error {
 			mail, err := s.parse(raw)
 			if err != nil {
 				return err

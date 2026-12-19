@@ -5,8 +5,11 @@ package browser
 import (
 	"bytes"
 	"net"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/chromedp/chromedp"
 	"github.com/emersion/go-imap/v2"
@@ -107,6 +110,31 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 
 	p.run("read it again", p.click(`#table-mailbox tbody button[data-action="read"]`))
 	p.waitForText("#toast", "0 ticket(s) opened, 0 answer(s) written.")
+
+	// Reading again what failed answers as a reading does, so the request is
+	// what tells the two apart.
+	p.run("watch what the page asks", chromedp.Evaluate(`(() => {
+		window.askedFor = [];
+		const fetched = window.fetch;
+		window.fetch = (...args) => { window.askedFor.push(String(args[0])); return fetched(...args); };
+	})()`, nil))
+	p.run("read again what failed", p.click(`#table-mailbox tbody button[data-action="reread"]`))
+
+	asked := func() []string {
+		var paths []string
+
+		p.evalJSON(`JSON.stringify(window.askedFor)`, &paths)
+
+		return paths
+	}
+
+	for deadline := time.Now().Add(waitPatience); !slices.ContainsFunc(asked(), func(path string) bool {
+		return strings.HasSuffix(path, "/reread")
+	}); time.Sleep(100 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("reading again what failed asked for %v; want the mailbox's reread", asked())
+		}
+	}
 
 	p.run("give it a wrong password", p.click(`#table-mailbox tbody button[data-action="edit"]`),
 		chromedp.SendKeys(`#form-mailbox [name="password"]`, "guessed", chromedp.ByQuery),

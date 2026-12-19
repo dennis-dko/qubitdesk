@@ -240,3 +240,64 @@ func TestReadingAMailboxWritesWhatArrivedIntoTheTickets(t *testing.T) {
 		t.Errorf("after the readings the mailbox reads %+v; want when it was read and nothing failed", mailbox)
 	}
 }
+
+// A message a reading could not take in is read again once what refused it is
+// put right, over a real IMAP server and on every database: a mailbox whose
+// queue was retired leaves its message flagged, and with the queue offered
+// again reading again opens its ticket - and a second time finds nothing.
+func TestReadingAgainTakesInWhatAReadingRefused(t *testing.T) {
+	t.Parallel()
+
+	port := imapForTheApplication(t,
+		"From: Carl <carl@example.com>\r\nTo: someone@example.com\r\nSubject: Printer jams\r\n"+
+			"Message-ID: <r1@example.com>\r\n\r\nIt jams on every page.\r\n")
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	var queue struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/queues", map[string]any{"name": "Printers"}),
+		http.StatusCreated).Data(t, &queue)
+
+	var made struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/mail-accounts", map[string]any{
+		"name": "Printers", "host": "127.0.0.1", "port": port, "username": "desk@example.com",
+		"password": "desk-password", "security": "none", "queueId": queue.ID,
+	}), http.StatusCreated).Data(t, &made)
+
+	queuePath := "/queues/" + strconv.FormatUint(uint64(queue.ID), 10)
+	mailbox := "/mail-accounts/" + strconv.FormatUint(uint64(made.ID), 10)
+
+	admin.must(admin.api(http.MethodPut, queuePath, map[string]any{"valid": false}), http.StatusOK)
+
+	var reading struct {
+		Opened int      `json:"opened"`
+		Failed []string `json:"failed"`
+	}
+
+	admin.must(admin.api(http.MethodPost, mailbox+"/read", nil), http.StatusCreated, http.StatusOK).Data(t, &reading)
+
+	if reading.Opened != 0 || len(reading.Failed) != 1 {
+		t.Fatalf("reading into a retired queue did %+v; want the message refused", reading)
+	}
+
+	admin.must(admin.api(http.MethodPut, queuePath, map[string]any{"valid": true}), http.StatusOK)
+
+	admin.must(admin.api(http.MethodPost, mailbox+"/reread", nil), http.StatusCreated, http.StatusOK).Data(t, &reading)
+
+	if reading.Opened != 1 || len(reading.Failed) != 0 {
+		t.Errorf("reading again with the queue offered did %+v; want the ticket opened", reading)
+	}
+
+	admin.must(admin.api(http.MethodPost, mailbox+"/reread", nil), http.StatusCreated, http.StatusOK).Data(t, &reading)
+
+	if reading.Opened != 0 || len(reading.Failed) != 0 {
+		t.Errorf("reading again a second time did %+v; want nothing left to read", reading)
+	}
+}

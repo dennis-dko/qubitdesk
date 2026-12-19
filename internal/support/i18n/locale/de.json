@@ -1382,6 +1382,7 @@
   "mailbox.passwordKept": "bleibt, solange keins eingegeben wird",
   "mailbox.read": "{0} Ticket(s) geöffnet, {1} Antwort(en) geschrieben.",
   "mailbox.readNow": "jetzt lesen",
+  "mailbox.rereadNow": "Fehlgeschlagenes erneut lesen",
   "mailbox.starttls": "STARTTLS",
   "mailbox.title": "Postfächer",
   "mailbox.tls": "TLS",

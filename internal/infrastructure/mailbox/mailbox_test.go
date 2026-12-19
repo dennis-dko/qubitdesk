@@ -268,3 +268,65 @@ func TestAReadingTakesNoMoreThanItIsAllowed(t *testing.T) {
 			small.Taken, small.Failed, handed-1, err)
 	}
 }
+
+// A reread hands the messages a reading flagged to receive again, once what
+// refused them has been put right: one taken now loses its flag and stays seen,
+// one refused again keeps it for the next try, and a message no reading flagged
+// is not handed over again.
+func TestARereadTakesAgainWhatAReadingFlagged(t *testing.T) {
+	port := imapOnLoopback(t,
+		crlf("From: a@example.com", "Subject: First", "", "One."),
+		crlf("From: b@example.com", "Subject: Mended", "", "Two."),
+		crlf("From: c@example.com", "Subject: Still refused", "", "Three."))
+	account := model.MailAccount{
+		Host: "127.0.0.1", Port: port, Username: "desk@example.com", Security: model.MailSecurityNone, Folder: "INBOX",
+	}
+	limits := mailbox.Limits{Messages: 10, Bytes: model.MaxMailBytes}
+	refused := map[string]bool{"Mended": true, "Still refused": true}
+
+	var received []string
+
+	receive := func(_ context.Context, raw []byte) error {
+		message, err := mailbox.Parse(raw)
+		if err != nil {
+			return err
+		}
+
+		received = append(received, message.Subject)
+		if refused[message.Subject] {
+			return errors.New("not wanted")
+		}
+
+		return nil
+	}
+
+	if _, err := mailbox.Read(context.Background(), account, "desk-password", limits, receive); err != nil {
+		t.Fatal(err)
+	}
+
+	delete(refused, "Mended")
+	received = nil
+
+	report, err := mailbox.Reread(context.Background(), account, "desk-password", limits, receive)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if report.Taken != 1 || len(report.Failed) != 1 || !slices.Equal(received, []string{"Mended", "Still refused"}) {
+		t.Errorf("the reread took %d and failed %v, handing over %v; want the mended one taken and the other refused",
+			report.Taken, report.Failed, received)
+	}
+
+	flags := flagsOf(t, port)
+	if len(flags) != 3 || slices.Contains(flags[0], imap.FlagFlagged) || !slices.Contains(flags[1], imap.FlagSeen) ||
+		slices.Contains(flags[1], imap.FlagFlagged) || !slices.Contains(flags[2], imap.FlagFlagged) {
+		t.Errorf("the messages carry %v; want the mended one seen without its flag and the other still flagged", flags)
+	}
+
+	received = nil
+
+	if _, err := mailbox.Reread(context.Background(), account, "desk-password", limits, receive); err != nil ||
+		!slices.Equal(received, []string{"Still refused"}) {
+		t.Errorf("a second reread handed over %v (%v); want only the message still flagged", received, err)
+	}
+}

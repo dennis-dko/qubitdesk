@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"context"
 	"time"
 
 	"gofr.dev/pkg/gofr"
@@ -41,6 +42,21 @@ type MailReadingResponse struct {
 // Read handles POST /api/v1/mail-accounts/{id}/read: reads the mailbox now,
 // as the minute's reading would.
 func (h *MailAccountHandler) Read(c *gofr.Context) (any, error) {
+	return h.readNow(c, h.intake.ReadOne)
+}
+
+// Reread handles POST /api/v1/mail-accounts/{id}/reread: reads again the
+// messages a reading could not take in.
+func (h *MailAccountHandler) Reread(c *gofr.Context) (any, error) {
+	return h.readNow(c, h.intake.RereadOne)
+}
+
+// readNow reads the mailbox the path names the way read does, and says what
+// came of it.
+func (h *MailAccountHandler) readNow(
+	c *gofr.Context,
+	read func(ctx context.Context, id uint) (service.MailboxReading, error),
+) (any, error) {
 	if _, err := h.authz.Require(c, model.PermCommunicationWrite); err != nil {
 		return nil, err
 	}
@@ -50,7 +66,7 @@ func (h *MailAccountHandler) Read(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	reading, err := h.intake.ReadOne(c, id)
+	reading, err := read(c, id)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}

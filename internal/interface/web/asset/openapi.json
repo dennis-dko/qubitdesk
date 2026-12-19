@@ -4246,6 +4246,26 @@
         }
       }
     },
+    "/mail-accounts/{id}/reread": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Read again what a mailbox reading could not take in",
+        "description": "Takes `communication:write`. A message a reading could not take in is left seen and flagged in the mailbox; once whatever refused it is put right - a queue offered again, a mail filter set up - this hands every such message to the tickets again, as a reading does. One taken in now loses its flag; one refused again keeps it and is named in `failed`. Answers as a reading does: how many tickets were `opened` and `answered`, and how many messages were `known`, `own` or `ignored`.",
+        "responses": {
+          "201": {
+            "description": "What reading again did"
+          },
+          "400": {
+            "description": "The mailbox could not be reached, encrypted, signed in to or opened"
+          },
+          "404": {
+            "description": "No such mailbox"
+          }
+        }
+      }
+    },
     "/mail-accounts/{id}": {
       "get": {
         "tags": [

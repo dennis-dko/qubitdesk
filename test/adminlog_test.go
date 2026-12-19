@@ -20,6 +20,7 @@ var changesNothing = map[string]string{
 	"POST /api/v1/mail-accounts/check":        "signs in to a mailbox and keeps nothing",
 	"POST /api/v1/mail-server/check":          "signs in to the outgoing server and keeps nothing",
 	"POST /api/v1/mail-accounts/{id}/read":    "reads a mailbox now, as the minute's reading would, and sets nothing up",
+	"POST /api/v1/mail-accounts/{id}/reread":  "reads again what a reading could not take in, and sets nothing up",
 	"POST /api/v1/settings/update/check":      "asks whether a newer release exists",
 	"POST /api/v1/setup/claim":                "signs in the browser that answered the installer, which is a sign-in",
 }

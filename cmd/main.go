@@ -842,7 +842,15 @@ func main() {
 				mailbox.Limits{Messages: 50, Bytes: model.MaxMailBytes}, receive)
 
 			return report.Taken, report.Failed, err
-		}, mailbox.Parse)
+		}, mailbox.Parse).
+		WithReread(func(ctx context.Context, account model.MailAccount, password string,
+			receive func(context.Context, []byte) error,
+		) (int, []string, error) {
+			report, err := mailbox.Reread(ctx, account, password,
+				mailbox.Limits{Messages: 50, Bytes: model.MaxMailBytes}, receive)
+
+			return report.Taken, report.Failed, err
+		})
 
 	templates := appservice.NewResponseTemplateApplicationService(templateRepo, tickets, automationRefs)
 	faq := appservice.NewFAQApplicationService(sqldb.NewFAQCategoryRepository(db, cfg.Dialect),

@@ -38,6 +38,48 @@ func Read(
 	limits Limits,
 	receive func(ctx context.Context, raw []byte) error,
 ) (Report, error) {
+	return readAs(ctx, account, password, limits, receive, pass{
+		looks: &imap.SearchCriteria{NotFlag: []imap.Flag{imap.FlagSeen}},
+		taken: &imap.StoreFlags{Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.FlagSeen}},
+		refused: &imap.StoreFlags{
+			Op: imap.StoreFlagsAdd, Silent: true, Flags: []imap.Flag{imap.FlagSeen, imap.FlagFlagged},
+		},
+	})
+}
+
+// Reread hands the messages a reading could not take in - seen and flagged, as
+// Read leaves them - to receive again, oldest first and no more than limits
+// allow, once whatever refused them has been put right. One receive keeps now
+// loses its flag; one it refuses again keeps it, for the next try.
+func Reread(
+	ctx context.Context,
+	account model.MailAccount,
+	password string,
+	limits Limits,
+	receive func(ctx context.Context, raw []byte) error,
+) (Report, error) {
+	return readAs(ctx, account, password, limits, receive, pass{
+		looks: &imap.SearchCriteria{Flag: []imap.Flag{imap.FlagSeen, imap.FlagFlagged}},
+		taken: &imap.StoreFlags{Op: imap.StoreFlagsDel, Silent: true, Flags: []imap.Flag{imap.FlagFlagged}},
+	})
+}
+
+// pass is what one way of reading a mailbox looks for and what it marks a
+// message with once receive has kept it or refused it; nil marks nothing.
+type pass struct {
+	looks          *imap.SearchCriteria
+	taken, refused *imap.StoreFlags
+}
+
+// readAs reads a mailbox the way a pass says, see Read.
+func readAs(
+	ctx context.Context,
+	account model.MailAccount,
+	password string,
+	limits Limits,
+	receive func(ctx context.Context, raw []byte) error,
+	way pass,
+) (Report, error) {
 	var report Report
 
 	client, err := dial(ctx, account)
@@ -56,7 +98,7 @@ func Read(
 			WithCode("mailFolderMissing", account.Folder)
 	}
 
-	found, err := client.UIDSearch(&imap.SearchCriteria{NotFlag: []imap.Flag{imap.FlagSeen}}, nil).Wait()
+	found, err := client.UIDSearch(way.looks, nil).Wait()
 	if err != nil {
 		return report, fmt.Errorf("searching the mailbox: %w", err)
 	}
@@ -106,16 +148,19 @@ func Read(
 			}
 		}
 
-		flags := []imap.Flag{imap.FlagSeen}
+		marks := way.taken
 		if failure != "" {
-			flags = append(flags, imap.FlagFlagged)
+			marks = way.refused
 			report.Failed = append(report.Failed, failure)
 		} else {
 			report.Taken++
 		}
 
-		if err := client.Store(imap.UIDSetNum(uid),
-			&imap.StoreFlags{Op: imap.StoreFlagsAdd, Silent: true, Flags: flags}, nil).Close(); err != nil {
+		if marks == nil {
+			continue
+		}
+
+		if err := client.Store(imap.UIDSetNum(uid), marks, nil).Close(); err != nil {
 			return report, fmt.Errorf("marking message %d: %w", uid, err)
 		}
 	}
