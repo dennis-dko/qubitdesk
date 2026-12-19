@@ -841,6 +841,7 @@ func main() {
 	// messages a mailbox a minute: a backlog is worked through over the minutes
 	// that follow rather than in one reading nobody can wait for.
 	mailAccountRepo := sqldb.NewMailAccountRepository(db, cfg.Dialect)
+	mailOAuth.WithUsers(mailAccountRepo, outgoingMail.OutgoingMail)
 	mailIntake := appservice.NewMailIntakeApplicationService(mailAccountRepo, tickets, secrets,
 		func(ctx context.Context, account model.MailAccount, password string,
 			receive func(context.Context, []byte) error,

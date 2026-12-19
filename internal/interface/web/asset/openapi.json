@@ -4912,7 +4912,7 @@
           "communication"
         ],
         "summary": "Delete a sign-in profile for a mail provider",
-        "description": "Takes `communication:write`. Its secrets go with it.",
+        "description": "Takes `communication:write`. Its secrets go with it. A profile a mailbox or the outgoing server still signs in through is refused with `mailOAuthInUse` and how many of each; retiring it would not help, since a retired profile goes on signing in what names it, so those are switched to another way of signing in first.",
         "responses": {
           "204": {
             "description": "Deleted"

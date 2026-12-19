@@ -762,6 +762,7 @@
   "err.mailFolderMissing": "Das Postfach hat keinen Ordner „{0}“.",
   "err.mailMessageRefused": "Der Mailserver hat die Nachricht abgelehnt.",
   "err.mailOAuthExchangeFailed": "Der Anbieter hat den Code nicht eingetauscht.",
+  "err.mailOAuthInUse": "{1} Postfach/Postfächer und {2} Ausgangsserver melden sich über das Anmeldeprofil „{0}“ an – stell sie zuerst auf eine andere Anmeldung um.",
   "err.mailOAuthNameTaken": "Es gibt bereits ein Anmeldeprofil namens „{0}“.",
   "err.mailOAuthNoRefreshToken": "Der Anbieter hat kein Refresh-Token ausgegeben; bitte ihn um Offline-Zugriff (offline_access).",
   "err.mailOAuthNotSignedIn": "Über das Anmeldeprofil „{0}“ hat sich noch niemand beim Anbieter angemeldet.",

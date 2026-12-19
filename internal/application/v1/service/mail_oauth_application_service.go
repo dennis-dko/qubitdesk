@@ -34,6 +34,10 @@ type MailOAuthApplicationService struct {
 	// the access tokens got, by profile - see AccessToken.
 	access sync.Mutex
 	tokens map[uint]mailAccess
+
+	// accounts and outgoing are what signs in through a profile - see WithUsers.
+	accounts repository.MailAccountRepository
+	outgoing OutgoingServer
 }
 
 // NewMailOAuthApplicationService wires the profiles. secrets may be nil, which
@@ -47,6 +51,18 @@ func NewMailOAuthApplicationService(
 		profiles: profiles, secrets: secrets, rounds: pendingStore[mailOAuthRound]{lifetime: mailOAuthRoundLifetime},
 		now: time.Now, tokens: map[uint]mailAccess{},
 	}
+}
+
+// WithUsers attaches what signs in through a profile - the mailboxes and the
+// outgoing server - so that a profile one of them still signs in through is not
+// deleted from under it. Optional: without them nothing is counted.
+func (s *MailOAuthApplicationService) WithUsers(
+	accounts repository.MailAccountRepository,
+	outgoing OutgoingServer,
+) *MailOAuthApplicationService {
+	s.accounts, s.outgoing = accounts, outgoing
+
+	return s
 }
 
 // List reads every profile, by name.
@@ -132,12 +148,61 @@ func (s *MailOAuthApplicationService) Update(
 	return updated, nil
 }
 
+// Delete removes a profile nothing signs in through any more. One a mailbox or
+// the outgoing server still names is refused with how many of each, and not
+// retired in its place: a retired profile goes on signing in what names it, so
+// the way out is to switch those to another way of signing in first.
 func (s *MailOAuthApplicationService) Delete(ctx context.Context, id uint) error {
-	if id == 0 {
-		return apperror.InvalidFields("id")
+	profile, err := s.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	mailboxes, servers, err := s.signingInThrough(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	if mailboxes > 0 || servers > 0 {
+		return apperror.Conflictf("%d mailbox(es) and %d outgoing server(s) sign in through the sign-in profile %q",
+			mailboxes, servers, profile.Name).WithCode("mailOAuthInUse", profile.Name, mailboxes, servers)
 	}
 
 	return s.profiles.Delete(ctx, id)
+}
+
+// signingInThrough counts the mailboxes and the outgoing servers, of which
+// there is one, that name the profile, whether or not they are in use: a
+// mailbox not read or a server without a host signs in through it again once
+// it is.
+func (s *MailOAuthApplicationService) signingInThrough(ctx context.Context, id uint) (int, int, error) {
+	var mailboxes, servers int
+
+	if s.accounts != nil {
+		accounts, err := s.accounts.GetAll(ctx)
+		if err != nil {
+			return 0, 0, err
+		}
+
+		for _, account := range accounts {
+			if account.OAuthProfileID != nil && *account.OAuthProfileID == id {
+				mailboxes++
+			}
+		}
+	}
+
+	if s.outgoing != nil {
+		server, err := s.outgoing(ctx)
+		if err != nil {
+			return 0, 0, err
+		}
+
+		if server.OAuthProfileID != nil && *server.OAuthProfileID == id {
+			servers++
+		}
+	}
+
+	return mailboxes, servers, nil
 }
 
 // apply writes what cmd says onto profile and refuses what a profile cannot

@@ -47,7 +47,8 @@ func profileSignedInAt(t *testing.T, admin *client, provider *oidctest.Provider)
 // password, it is tried and read with an access token the provider gave for the
 // refresh token the sign-in left - got once for both, because it lasts - and
 // what it holds becomes a ticket. Its row names the profile and has no
-// password; the mailbox's password is not what opens it.
+// password; the mailbox's password is not what opens it, and the profile is
+// not deleted from under it.
 func TestAMailboxSignsInThroughAProfileOverHTTP(t *testing.T) {
 	t.Parallel()
 
@@ -112,6 +113,12 @@ func TestAMailboxSignsInThroughAProfileOverHTTP(t *testing.T) {
 
 	if refused := admin.api(http.MethodPost, "/mail-accounts/check", byPassword); codeOf(refused) != "mailSignInRefused" {
 		t.Errorf("trying the mailbox by its password was answered %d %s; want the sign-in refused",
+			refused.Status, refused.Body)
+	}
+
+	profilePath := "/mail-oauth-profiles/" + strconv.FormatUint(uint64(profile), 10)
+	if refused := admin.api(http.MethodDelete, profilePath, nil); codeOf(refused) != "mailOAuthInUse" {
+		t.Errorf("deleting the profile the mailbox signs in through was answered %d %s; want it refused",
 			refused.Status, refused.Body)
 	}
 }
