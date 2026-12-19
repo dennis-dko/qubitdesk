@@ -3526,7 +3526,7 @@ const PERMISSION_DETAILS = {
   'settings:manage': 'The installation itself: the database connection, the directory, the mailboxes tickets arrive through, appearance, maintenance mode, telemetry, the log and the restart. This is the right that makes somebody an administrator.',
   'queues:write': 'Make and change queues and decide which role reaches each - and with them the states, priorities and types tickets are sorted by and the service levels. Whoever holds it reaches every queue.',
   'automation:write': 'Make and change the macros and what runs them. A macro acts as the application on every ticket it is given, in any queue and deleting included - so this reaches further than any right on tickets.',
-  'communication:write': 'Make and change the notifications the agents around a ticket are told and the answer templates an article starts from - and the mailboxes still to come.',
+  'communication:write': 'Make and change the notifications the agents around a ticket are told and the answer templates an article starts from, and set up the mail: the mailboxes, the outgoing server and the mail filters.',
   'tickets:read': 'The tickets in the queues this role reaches, with everything written in them. A queue the role does not reach is not there for it.',
   'tickets:create': 'Open a ticket for a customer - one who called, or one to write to - in a queue this role may work in.',
   'tickets:write': 'Answer, note, change state and priority, take a ticket and hand it over, move it to another queue - in the queues this role may work in.',

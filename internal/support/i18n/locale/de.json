@@ -1720,7 +1720,7 @@
   "perm.desc.catalog:write": "Den allgemeinen Katalog ergänzen und ändern - die Klassen, die ein Configuration Item haben kann, seine Verwendungs- und Vorfallstatus und was jeder bedeutet, und die Listen, aus denen seine Angaben wählen - und einen Wert stilllegen, den niemand mehr wählen soll.",
   "perm.desc.changes:read": "Jeden Change und seine Arbeitsaufträge, gleich worum es geht und wer ihn leitet - und über einen Arbeitsauftrag berichten, der dem Konto gegeben ist: was getan wurde, sein Status, wann er lief und wie lange es dauerte.",
   "perm.desc.changes:write": "Einen Change anlegen, korrigieren, so weiterführen, wie seine Status es erlauben, und löschen - und seine Arbeitsaufträge planen, vergeben und korrigieren.",
-  "perm.desc.communication:write": "Die Benachrichtigungen an die Agenten rund um ein Ticket und die Antwortvorlagen, mit denen ein Artikel beginnt, anlegen und ändern – und die Postfächer, die noch kommen.",
+  "perm.desc.communication:write": "Die Benachrichtigungen an die Agenten rund um ein Ticket und die Antwortvorlagen, mit denen ein Artikel beginnt, anlegen und ändern und die Mail einrichten: die Postfächer, den Ausgangsserver und die Mail-Filter.",
   "perm.desc.customers:read": "Die Organisationen und Kontakte, von denen Tickets kommen.",
   "perm.desc.customers:write": "Organisationen und Kontakte anlegen und ändern und einem Kontakt Zugang zum Kundenportal geben.",
   "perm.desc.faq:read": "Die Wissensdatenbank, einschließlich ihrer internen Artikel.",
