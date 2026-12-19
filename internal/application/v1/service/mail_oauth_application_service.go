@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
@@ -28,6 +29,11 @@ type MailOAuthApplicationService struct {
 	client   MailOAuthClient
 	rounds   pendingStore[mailOAuthRound]
 	now      func() time.Time
+
+	// access is held while a refresh token is used or written, and tokens are
+	// the access tokens got, by profile - see AccessToken.
+	access sync.Mutex
+	tokens map[uint]mailAccess
 }
 
 // NewMailOAuthApplicationService wires the profiles. secrets may be nil, which
@@ -39,7 +45,7 @@ func NewMailOAuthApplicationService(
 ) *MailOAuthApplicationService {
 	return &MailOAuthApplicationService{
 		profiles: profiles, secrets: secrets, rounds: pendingStore[mailOAuthRound]{lifetime: mailOAuthRoundLifetime},
-		now: time.Now,
+		now: time.Now, tokens: map[uint]mailAccess{},
 	}
 }
 
@@ -116,7 +122,7 @@ func (s *MailOAuthApplicationService) Update(
 	moved := was.AuthURL != profile.AuthURL || was.TokenURL != profile.TokenURL ||
 		was.ClientID != profile.ClientID || was.Scope != profile.Scope
 	if moved && updated.Authorized() {
-		if err := s.profiles.SetRefreshToken(ctx, id, "", nil); err != nil {
+		if err := s.setRefreshToken(ctx, id, "", nil); err != nil {
 			return nil, err
 		}
 

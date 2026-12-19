@@ -135,7 +135,7 @@ func (s *MailOAuthApplicationService) FinishSignIn(
 	}
 
 	now := s.now().UTC()
-	if err := s.profiles.SetRefreshToken(ctx, id, sealed, &now); err != nil {
+	if err := s.setRefreshToken(ctx, id, sealed, &now); err != nil {
 		return nil, err
 	}
 

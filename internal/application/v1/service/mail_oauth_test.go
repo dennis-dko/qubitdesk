@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -172,6 +173,15 @@ func TestASignInBelongsToTheProviderAndTheApplicationItWasMadeWith(t *testing.T)
 type fakeMailProvider struct {
 	state, verifier, refresh string
 	refused                  error
+
+	// A renewal hands out access-1, access-2 and so on, each running out at
+	// expires, keeps rotate in place of the refresh token where it is set, and
+	// is remembered by the refresh token it was asked with - unless
+	// renewalRefused says no.
+	expires        time.Time
+	rotate         string
+	renewedWith    []string
+	renewalRefused error
 }
 
 func (p *fakeMailProvider) AuthCodeURL(_ model.MailOAuthProfile, _, _, state, verifier string) string {
@@ -188,8 +198,21 @@ func (p *fakeMailProvider) Exchange(_ context.Context, _ model.MailOAuthProfile,
 	return p.refresh, p.refused
 }
 
-func (p *fakeMailProvider) Refresh(context.Context, model.MailOAuthProfile, string, string) (string, string, time.Time, error) {
-	return "", "", time.Time{}, errors.New("not asked for in these cases")
+func (p *fakeMailProvider) Refresh(
+	_ context.Context, _ model.MailOAuthProfile, _, refreshToken string,
+) (string, string, time.Time, error) {
+	if p.renewalRefused != nil {
+		return "", "", time.Time{}, p.renewalRefused
+	}
+
+	p.renewedWith = append(p.renewedWith, refreshToken)
+
+	keep := refreshToken
+	if p.rotate != "" {
+		keep = p.rotate
+	}
+
+	return "access-" + strconv.Itoa(len(p.renewedWith)), keep, p.expires, nil
 }
 
 // A sign-in at the provider is finished by the account that began it, once,

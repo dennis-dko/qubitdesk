@@ -764,6 +764,8 @@
   "err.mailOAuthExchangeFailed": "Der Anbieter hat den Code nicht eingetauscht.",
   "err.mailOAuthNameTaken": "Es gibt bereits ein Anmeldeprofil namens „{0}“.",
   "err.mailOAuthNoRefreshToken": "Der Anbieter hat kein Refresh-Token ausgegeben; bitte ihn um Offline-Zugriff (offline_access).",
+  "err.mailOAuthNotSignedIn": "Über das Anmeldeprofil „{0}“ hat sich noch niemand beim Anbieter angemeldet.",
+  "err.mailOAuthRefreshFailed": "Der Anbieter gibt über das Anmeldeprofil „{0}“ keinen Zugang mehr; melde dich über das Profil erneut an.",
   "err.mailOAuthRetired": "Das Anmeldeprofil „{0}“ wird nicht mehr angeboten.",
   "err.mailOAuthRoundUnknown": "Auf diese Antwort wartet keine Anmeldung von dir beim Anbieter.",
   "err.mailPlainNotLocal": "Ein Postfach auf {0} wird nur von diesem Rechner aus unverschlüsselt erreicht – wähle TLS oder STARTTLS.",
