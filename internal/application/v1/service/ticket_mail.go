@@ -53,8 +53,9 @@ func aCustomerByMail() *Principal { return &Principal{} }
 //     or carrying a ticket's number behind the hook in its subject is that
 //     ticket's customer's answer, written as the portal writes one.
 //   - Anything else opens a ticket for the contact the sender's address belongs
-//     to where one does: in the queue whose address it was written to, or else
-//     in queueID, the mailbox's queue - see mailQueue.
+//     to - made for them where nobody knew it, see senderContact: in the queue
+//     whose address it was written to, or else in queueID, the mailbox's
+//     queue - see mailQueue.
 //
 // The files it carried are kept with its article, and what was cut for being
 // larger than an article keeps is named at the end of the text.
@@ -90,10 +91,8 @@ func (s *TicketApplicationService) Receive(
 		return MailOwn, nil
 	}
 
-	contact, err := s.contacts.GetByEmail(ctx, mail.From.Address)
-	if apperror.KindOf(err) == apperror.KindNotFound || mail.From.Address == "" {
-		contact = nil
-	} else if err != nil {
+	contact, err := s.senderContact(ctx, mail)
+	if err != nil {
 		return "", err
 	}
 
@@ -300,6 +299,53 @@ func (s *TicketApplicationService) mailArticle(mail *model.InboundMail, contact 
 	}
 
 	return article
+}
+
+// senderContact is the contact a message's sender is: the one their address
+// belongs to, or - for a person nobody knew - one made for them, under the name
+// their message gives or else their address, at the organisation whose domains
+// take the address. A program is made none: a bounce or a notice writes from an
+// address no person answers at, and a contact is a person tickets come from.
+// Nil where the message names no sender, or none a contact can be kept for.
+func (s *TicketApplicationService) senderContact(ctx context.Context, mail *model.InboundMail) (*model.Contact, error) {
+	address := normalizeEmail(mail.From.Address)
+	if address == "" {
+		return nil, nil
+	}
+
+	contact, err := s.contacts.GetByEmail(ctx, address)
+	if err == nil {
+		return contact, nil
+	}
+
+	if apperror.KindOf(err) != apperror.KindNotFound {
+		return nil, err
+	}
+
+	if mail.Automatic || !validEmail(address) || model.TooLong(address, model.MaxEmailLength) {
+		return nil, nil
+	}
+
+	organisation, err := organisationOfAddress(ctx, s.organisations, address)
+	if err != nil {
+		return nil, err
+	}
+
+	name := strings.TrimSpace(mail.From.Name)
+	if name == "" {
+		name = address
+	}
+
+	made, err := s.contacts.Save(ctx, &model.Contact{
+		Name: cut(name, model.MaxNameLength), Email: address, OrganisationID: organisation, Valid: true,
+		CreatedAt: s.now().UTC(),
+	})
+	if detail, coded := apperror.Detail(err); coded && detail.Code == "contactEmailTaken" {
+		// Somebody added the address a moment ago; theirs is the contact.
+		return s.contacts.GetByEmail(ctx, address)
+	}
+
+	return made, err
 }
 
 // What an article keeps of a message's header, as its columns hold it.
