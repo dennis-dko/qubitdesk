@@ -763,8 +763,11 @@ label {
 /* The fields a form is made of: pills on a tint of the text, with a border that
    appears under the pointer, so a field says it can be typed in before it is
    clicked. As high as the buttons, so a field and a button side by side end on
-   the same line. */
-input, select {
+   the same line. A text box of several lines is the same field, drawn by this
+   rule rather than by the browser - which gave every one a typewriter face on a
+   grey box - with the pill's curve at its corners rather than at its ends,
+   which on several lines would cut into the text. */
+input, select, textarea {
   background: var(--field-bg);
   border: 1px solid var(--glass-line);
   border-radius: var(--pill);
@@ -777,10 +780,18 @@ input, select {
 }
 
 @media (hover: hover) {
-  input:hover:not(:focus, :disabled, [readonly]), select:hover:not(:focus, :disabled) { border-color: var(--field-border-hover); }
+  input:hover:not(:focus, :disabled, [readonly]), select:hover:not(:focus, :disabled),
+  textarea:hover:not(:focus, :disabled, [readonly]) { border-color: var(--field-border-hover); }
 }
 
-input:disabled, select:disabled {
+textarea {
+  border-radius: calc(var(--control) / 2);
+  min-height: calc(var(--control) * 2);
+  padding: 12px 20px;
+  resize: vertical;
+}
+
+input:disabled, select:disabled, textarea:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -966,7 +977,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible {
    than a hard line round the box. The transparent outline is for forced
    colours, where shadows are not drawn and an outline is given a system colour
    that shows. */
-input:focus, select:focus {
+input:focus, select:focus, textarea:focus {
   background: var(--surface);
   border-color: var(--violet);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 24%, transparent);
@@ -2490,14 +2501,18 @@ button.secondary:active,
 
 .screen-tabs[hidden], .screen-tab[hidden] { display: none; }
 
-.perms { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--button-space); padding: 12px 14px; }
-.perms legend { color: var(--muted); font-size: 12px; padding: 0 6px; text-transform: uppercase; }
+/* A fieldset holds fields together and is framed by nothing, unless its class
+   makes it a group: a fieldset no rule named kept the browser's grooved frame,
+   round a change's fields among them. */
+fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
+
+.perms, .queue-access, .queue-mail { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--button-space); padding: 12px 14px; }
+.perms legend, .queue-access legend, .queue-mail legend { color: var(--muted); font-size: 12px; padding: 0 6px; text-transform: uppercase; }
 
 /* A configuration item's attributes, laid out as its class's definition orders
    them: a section is a bordered group named by its legend, nested as deep as
    the definition nests it, and an attribute that may occur more than once keeps
    its occurrences together with the way to add and remove one. */
-.ci-fields { border: 0; margin: 0; min-width: 0; padding: 0; }
 .ci-section { border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 12px; min-width: 0; padding: 10px 12px; }
 .ci-section > legend { color: var(--muted); font-size: 12px; padding: 0 6px; text-transform: uppercase; }
 .ci-attribute { display: grid; gap: 6px; margin-bottom: 10px; }
