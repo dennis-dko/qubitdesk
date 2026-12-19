@@ -150,22 +150,11 @@ func (r *JobRunRepository) fill(ctx context.Context, run *model.JobRun) error {
 			line.Values = nil
 		}
 
-		line.TicketID, line.MacroID, line.At = idOf(ticket), idOf(macro), at.Time
+		line.TicketID, line.MacroID, line.At = optionalID(ticket), optionalID(macro), at.Time
 		run.Lines = append(run.Lines, line)
 	}
 
 	return rows.Err()
-}
-
-// idOf is a nullable id as the model keeps it.
-func idOf(id sql.NullInt64) *uint {
-	if !id.Valid {
-		return nil
-	}
-
-	value := uint(id.Int64)
-
-	return &value
 }
 
 // cutTo keeps a value within its column, by characters rather than bytes so a
