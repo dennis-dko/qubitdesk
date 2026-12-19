@@ -227,9 +227,8 @@ func TestANotificationTellsWhomItNamesAroundTheTicket(t *testing.T) {
 
 // An account taken out of use is told nothing, whatever a notification names it
 // as - deactivated, or locked to the end of a day still to come - and is told
-// again once its lock has ended, as QubitDesk tells valid agents alone: what an
-// account is told is pushed to the browsers it subscribed, which are the
-// devices of somebody who has left.
+// again once its lock has ended: what an account is told is pushed to the
+// browsers it subscribed, which are the devices of somebody who has left.
 func TestAnAccountOutOfUseIsToldNothing(t *testing.T) {
 	ctx := context.Background()
 	n := newNotifying(t)

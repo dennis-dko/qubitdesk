@@ -9,9 +9,8 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// MailServerHandler serves the server the installation's mail goes out
-// through, set up with communication:write beside the mailboxes it answers,
-// as QubitDesk keeps its outbox beside its inbox.
+// MailServerHandler serves the server the installation's mail goes out through,
+// set up with communication:write beside the mailboxes it answers.
 type MailServerHandler struct {
 	outgoing *service.OutgoingMailApplicationService
 	authz    *Authorizer

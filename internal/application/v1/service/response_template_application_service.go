@@ -135,11 +135,10 @@ func (s *ResponseTemplateApplicationService) ForTicket(
 	return offered, nil
 }
 
-// Signature is what an answer by mail from a ticket's queue is signed with, as
-// QubitDesk signs one from the team: the queue's signature, its placeholders filled
-// for the ticket, the caller writing and the queue, in the caller's language;
-// nothing where the queue has none. A ticket the caller may not read is not
-// found, as everywhere else.
+// Signature is what an answer by mail from a ticket's queue is signed with: the
+// queue's signature, its placeholders filled for the ticket, the caller writing
+// and the queue, in the caller's language; nothing where the queue has none. A
+// ticket the caller may not read is not found, as everywhere else.
 func (s *ResponseTemplateApplicationService) Signature(
 	ctx context.Context,
 	caller *Principal,

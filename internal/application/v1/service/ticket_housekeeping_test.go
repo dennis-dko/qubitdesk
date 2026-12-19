@@ -314,9 +314,9 @@ func TestTheHousekeepingLeavesWhatSomebodyChangedMeanwhile(t *testing.T) {
 	})
 }
 
-// A ticket whose wait closes it loses its lock with it, as QubitDesk's pending check
-// has it, both lines written by the application; a wait that ends in a state
-// that does not close the ticket leaves the lock to its owner.
+// A ticket whose wait closes it loses its lock with it, both lines written by
+// the application; a wait that ends in a state that does not close the ticket
+// leaves the lock to its owner.
 func TestAWaitThatClosesATicketFreesItsLock(t *testing.T) {
 	ctx := context.Background()
 	f := newTicketFixture(t)
@@ -447,10 +447,9 @@ func TestALockRunsOutInTheStateTypesTheInstallationNames(t *testing.T) {
 }
 
 // A lock's time runs in the installation's calendar where the system
-// configuration names one, as QubitDesk counts it in its own: a lock taken an hour
-// before Friday's end, under a queue allowing two hours, is not freed over the
-// weekend nor in Monday's first half hour, and is once Monday's first hour has
-// passed.
+// configuration names one: a lock taken an hour before Friday's end, under a
+// queue allowing two hours, is not freed over the weekend nor in Monday's first
+// half hour, and is once Monday's first hour has passed.
 func TestALockRunsOutInTheInstallationsWorkingHours(t *testing.T) {
 	ctx := context.Background()
 	f := newTicketFixture(t)

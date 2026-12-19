@@ -147,13 +147,13 @@ func TestAnAnswerByMailToALongAddressFitsATelephone(t *testing.T) {
 	}
 }
 
-// An article is forwarded from where it stands in the ticket, as QubitDesk forwards
-// one: the form goes over to mail, to nobody yet, under "Fwd:" and the
-// article's subject, with the article quoted and its files said to go along,
-// and the switch for the customer's eyes offered, because a forward is mostly to
-// somebody else. A reload keeps the forward begun, as it keeps any draft.
-// Written, the forward names whom it went to and carries the file, kept from
-// the customer; the form forwards nothing after it.
+// An article is forwarded from where it stands in the ticket: the form goes
+// over to mail, to nobody yet, under "Fwd:" and the article's subject, with the
+// article quoted and its files said to go along, and the switch for the
+// customer's eyes offered, because a forward is mostly to somebody else. A
+// reload keeps the forward begun, as it keeps any draft. Written, the forward
+// names whom it went to and carries the file, kept from the customer; the form
+// forwards nothing after it.
 func TestAnArticleIsForwardedOnTheTicket(t *testing.T) {
 	t.Parallel()
 
@@ -235,9 +235,9 @@ func TestAnArticleIsForwardedOnTheTicket(t *testing.T) {
 }
 
 // An answer by mail is signed with its queue's signature as the channel is
-// chosen, as QubitDesk puts the team's signature under an answer: filled for the
-// ticket and the agent writing, below the place to write, and once however
-// often the channel is chosen. A forward puts it above what it quotes.
+// chosen: filled for the ticket and the agent writing, below the place to
+// write, and once however often the channel is chosen. A forward puts it above
+// what it quotes.
 func TestAnAnswerByMailIsSignedWithItsQueuesSignature(t *testing.T) {
 	t.Parallel()
 

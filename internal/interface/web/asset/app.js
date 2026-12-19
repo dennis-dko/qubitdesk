@@ -8701,7 +8701,7 @@ function wireTemplates() {
 
 // ----------------------------------------------------------- knowledge base
 
-/** Who may read an article, in words; the server names them as QubitDesk does. */
+/** Who may read an article, in words, as the server names them. */
 const FAQ_VISIBILITY_TITLES = {
   internal: 'the staff alone',
   external: 'customers signed in, and the staff',
@@ -12019,11 +12019,10 @@ function showForwarding(form) {
 }
 
 /**
- * Starts forwarding an article by mail, as QubitDesk forwards one from the article:
- * the form goes over to mail, to nobody yet, under "Fwd:" and the article's
- * subject where none is written, with the article quoted after whatever is
- * written already - so that forwarding never takes away what somebody wrote -
- * and its files going along.
+ * Starts forwarding an article by mail: the form goes over to mail, to nobody
+ * yet, under "Fwd:" and the article's subject where none is written, with the
+ * article quoted after whatever is written already - so that forwarding never
+ * takes away what somebody wrote - and its files going along.
  */
 function forwardArticle(article) {
   const form = $('#form-article');
@@ -12049,8 +12048,7 @@ function forwardArticle(article) {
 
 /**
  * Signs an answer by mail with its queue's signature where it is not signed
- * yet, as QubitDesk puts the team's signature under an answer: below whatever is
- * written, the place to write left above it.
+ * yet: below whatever is written, the place to write left above it.
  */
 function signTheAnswer(form) {
   const body = form.elements.body;

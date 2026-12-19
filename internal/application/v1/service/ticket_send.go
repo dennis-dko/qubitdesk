@@ -40,10 +40,10 @@ func (s *TicketApplicationService) WithOutgoing(server OutgoingServer) *TicketAp
 // once. Without a server to send through it is refused, rather than kept to
 // wait for one nobody may ever set up.
 //
-// An article that forwards another, as QubitDesk forwards one, goes under "Fwd:" and
-// that article's subject, answers nothing, because it starts a conversation of
-// its own, and is shown to the customer only where the agent says so, because a
-// forward is mostly to somebody else.
+// An article that forwards another goes under "Fwd:" and that article's
+// subject, answers nothing, because it starts a conversation of its own, and is
+// shown to the customer only where the agent says so, because a forward is
+// mostly to somebody else.
 func (s *TicketApplicationService) readyToSend(
 	ctx context.Context,
 	ticket *model.Ticket,

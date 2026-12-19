@@ -64,11 +64,11 @@
     },
     {
       "name": "catalog",
-      "description": "The general catalog, as QubitDesk keeps it: the lists the configuration items and the changes pick from. Read by every account signed in; changed with `catalog:write`. Nothing is deleted from it - a value no longer offered is retired."
+      "description": "The general catalog: the lists the configuration items and the changes pick from. Read by every account signed in; changed with `catalog:write`. Nothing is deleted from it - a value no longer offered is retired."
     },
     {
       "name": "assets",
-      "description": "The configuration items, as QubitDesk keeps its assets: an item of a class, in versions each written under the definition its class had then. Read with `assets:read`, written with `assets:write`; a version is never changed, a change to an item is its next version."
+      "description": "The configuration items: an item of a class, in versions each written under the definition its class had then. Read with `assets:read`, written with `assets:write`; a version is never changed, a change to an item is its next version."
     },
     {
       "name": "changes",
@@ -5171,7 +5171,7 @@
           "tickets"
         ],
         "summary": "Write in a ticket",
-        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up. With `forwards` it forwards an article of the ticket instead, as QubitDesk forwards one: under \"Fwd:\" and that article's subject, with its files, answering nothing, and shown to the customer only with `customerVisible`. Files go with any article in `attachments`, in base64, and are written with it or not at all: a file refused refuses the article.",
+        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up. With `forwards` it forwards an article of the ticket instead: under \"Fwd:\" and that article's subject, with its files, answering nothing, and shown to the customer only with `customerVisible`. Files go with any article in `attachments`, in base64, and are written with it or not at all: a file refused refuses the article.",
         "responses": {
           "201": {
             "description": "Written"
@@ -5611,7 +5611,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "The option's name, as QubitDesk names it - `Ticket::Hook`."
+            "description": "The option's name - `Ticket::Hook`."
           }
         ],
         "requestBody": {
@@ -5664,7 +5664,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "The option's name, as QubitDesk names it - `Ticket::Hook`."
+            "description": "The option's name - `Ticket::Hook`."
           }
         ],
         "responses": {
@@ -6805,7 +6805,7 @@
           "tickets"
         ],
         "summary": "List the state types a lock runs out in",
-        "description": "The state types a queue's unlock time frees a lock in, as QubitDesk's Ticket::UnlockStateType lists them; `isSystem` marks new and open, which ship with the application and stay. Takes `queues:write`.",
+        "description": "The state types a queue's unlock time frees a lock in; `isSystem` marks new and open, which ship with the application and stay. Takes `queues:write`.",
         "responses": {
           "200": {
             "description": "The state types"
@@ -7573,7 +7573,7 @@
           "tickets"
         ],
         "summary": "List the answer templates",
-        "description": "Answers written once and sent often, as QubitDesk's text modules. Takes `communication:write`.",
+        "description": "Answers written once and sent often. Takes `communication:write`.",
         "responses": {
           "200": {
             "description": "The templates"
@@ -8632,7 +8632,7 @@
           "catalog"
         ],
         "summary": "Read the versions of a class's definition",
-        "description": "Every version of what an item of the class holds, the newest first: its `attributes` as QubitDesk writes them - each with a `key`, a `name`, a `type` (Section, Text, TextArea, Date, DateTime, GeneralCatalog, CIClassReference, Contact, Organisation), how often it occurs (`countMin`, `countMax`, `countDefault`), whether a value given may be empty (`required`), and its `sub` attributes.",
+        "description": "Every version of what an item of the class holds, the newest first: its `attributes` - each with a `key`, a `name`, a `type` (Section, Text, TextArea, Date, DateTime, GeneralCatalog, CIClassReference, Contact, Organisation), how often it occurs (`countMin`, `countMax`, `countDefault`), whether a value given may be empty (`required`), and its `sub` attributes.",
         "parameters": [
           {
             "name": "id",
@@ -9686,7 +9686,7 @@
           "tickets"
         ],
         "summary": "What an answer by mail is signed with",
-        "description": "The signature of the ticket's queue, as QubitDesk signs an answer from the team, its placeholders filled for the ticket, the caller writing and the queue in the caller's language; empty where the queue has none. A ticket the caller may not read is not found. Takes `tickets:write`.",
+        "description": "The signature of the ticket's queue, its placeholders filled for the ticket, the caller writing and the queue in the caller's language; empty where the queue has none. A ticket the caller may not read is not found. Takes `tickets:write`.",
         "responses": {
           "200": {
             "description": "The signature, filled"

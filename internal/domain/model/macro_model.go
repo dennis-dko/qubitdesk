@@ -1,9 +1,8 @@
 package model
 
 // Macro is a named run of steps taken on a ticket, in order: what a job does to
-// every ticket it finds, as QubitDesk's macros are. A retired macro is skipped by
-// the jobs that name it rather than refused, the way a retired queue is kept
-// where it already stands.
+// every ticket it finds. A retired macro is skipped by the jobs that name it
+// rather than refused, the way a retired queue is kept where it already stands.
 type Macro struct {
 	ID          uint
 	Name        string
@@ -65,10 +64,9 @@ const (
 )
 
 // MacroParameter is one value a step reads. A record is named by its id rather
-// than by its name, as QubitDesk names it: a rename leaves an id standing, where it
-// leaves a name pointing at nothing. Max bounds the length of a text and the
-// number of minutes, and is the bound the same value has where a person enters
-// it.
+// than by its name: a rename leaves an id standing, where it leaves a name
+// pointing at nothing. Max bounds the length of a text and the number of
+// minutes, and is the bound the same value has where a person enters it.
 type MacroParameter struct {
 	Name     string
 	Kind     MacroParameterKind

@@ -1358,7 +1358,7 @@
       </div>
     </section>
 
-    <!-- The knowledge base, as QubitDesk keeps its FAQ: searched by everybody who
+    <!-- The knowledge base: searched by everybody who
          reads it, written - categories included - by whoever writes it. -->
     <section id="view-faq" class="view" hidden>
       <div class="card" id="faq-card">
@@ -1617,8 +1617,7 @@
       </div>
     </section>
 
-    <!-- Ticket setup: what tickets are sorted by, as QubitDesk has an administration
-         module for each. Behind queues:write, the right that sets up how tickets
+    <!-- Ticket setup: what tickets are sorted by, a card for each. Behind queues:write, the right that sets up how tickets
          are sorted, rather than settings:manage, which is the installation: the
          person deciding what a ticket can be is not necessarily the one holding
          the database connection. Each card is a table and one form that makes a
@@ -1913,12 +1912,11 @@
       </div>
     </section>
 
-    <!-- What the installation says to people, as QubitDesk's communication area
-         keeps it: the notifications the agents around a ticket are told, and
-         the answer templates an article starts from. -->
+    <!-- What the installation says to people: the notifications the agents
+         around a ticket are told, the answer templates an article starts from,
+         and the mail that comes in and goes out. -->
     <section id="view-communication" class="view" hidden>
-      <!-- What the agents around a ticket are told when something happens to it,
-           as QubitDesk's ticket notifications tell them. -->
+      <!-- What the agents around a ticket are told when something happens to it. -->
       <div class="card" id="notification-card" data-perm="communication:write">
         <div class="card-head">
           <h2 data-i18n="notification.title">Notifications</h2>
@@ -1993,7 +1991,7 @@
         </form>
       </div>
 
-      <!-- Answers written once and sent often, as QubitDesk's text modules. -->
+      <!-- Answers written once and sent often. -->
       <div class="card" id="template-card" data-perm="communication:write">
         <div class="card-head">
           <h2 data-i18n="template.title">Answer templates</h2>
@@ -2162,8 +2160,7 @@
         </form>
       </div>
 
-      <!-- The server mail goes out through, one for every queue, as QubitDesk's
-           outbox is. A password is typed and never shown again. -->
+      <!-- The server mail goes out through, one for every queue. A password is typed and never shown again. -->
       <div class="card" id="mailserver-card" data-perm="communication:write">
         <h2 data-i18n="mailserver.title">Outgoing mail</h2>
         <p class="muted" data-i18n="mailserver.hint">Answers, receipts and notifications by mail go out through this server, from the address of the ticket's queue, or from the one here where the queue has none. Without a host nothing is sent.</p>
@@ -2188,7 +2185,7 @@
       </div>
     </section>
 
-    <!-- The configuration management database, as QubitDesk keeps it. So far its
+    <!-- The configuration management database. So far its
          general catalog - the lists the configuration items pick from - and
          what an item of each class holds. -->
     <section id="view-assets" class="view" hidden>
@@ -2320,7 +2317,7 @@
         </form>
       </div>
 
-      <!-- What an item of each class holds, written as QubitDesk writes it: the
+      <!-- What an item of each class holds: the
            definition as one document, here JSON, checked whole by the server.
            A save is a new version, never a change of the standing one, which is
            why the form has no id to correct. -->

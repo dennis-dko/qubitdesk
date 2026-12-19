@@ -5,10 +5,9 @@ import (
 	"time"
 )
 
-// Job is what the automation does by itself, as QubitDesk's ticket jobs are: the
-// tickets its criteria find, and the macros it runs on each of them in order,
-// whenever one of its plans says so - or somebody runs it by hand. A retired
-// job runs on no plan.
+// Job is what the automation does by itself: the tickets its criteria find, and
+// the macros it runs on each of them in order, whenever one of its plans says
+// so - or somebody runs it by hand. A retired job runs on no plan.
 type Job struct {
 	ID          uint
 	Name        string

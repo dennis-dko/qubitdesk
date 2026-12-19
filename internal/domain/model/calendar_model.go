@@ -7,8 +7,7 @@ import (
 
 // Calendar is when a service is given: the hours of each weekday in a zone,
 // less the public holidays of a place and the days an installation keeps free
-// of its own. A service level's minutes are counted in one, as QubitDesk counts
-// them.
+// of its own. A service level's minutes are counted in one.
 //
 // Zone and HolidayPlace may be left empty, and then the calendar follows the
 // installation's own zone and public holidays - the one place either is

@@ -37,13 +37,12 @@ type TicketCatalogService interface {
 }
 
 // TicketCatalogApplicationService is the TicketCatalogService the application
-// runs with. Three rules hold for all three tables, as QubitDesk has them with one
-// addition Dennis allowed.
+// runs with. Three rules hold for all three tables.
 //
 // A value the code moves tickets into by itself (IsSystem) stays exactly as it
 // shipped - neither renamed, retyped, retired nor deleted - because the code
-// finds it by its name. That is the addition: QubitDesk lets an installation break
-// its own defaults.
+// finds it by its name; without that rule, decided by Dennis on 2026-11-13,
+// an installation could break its own defaults.
 //
 // A value a ticket uses is retired rather than deleted: made invalid, it is no
 // longer offered, and the tickets already carrying it keep it. A ticket in no

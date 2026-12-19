@@ -97,8 +97,7 @@ type Contact struct {
 	UserID *uint
 
 	// SeesOrganisation lets the contact follow their organisation's tickets in
-	// the portal as well as their own. Off unless somebody says otherwise, as
-	// QubitDesk's customer role ships the organisation's line switched off: a
+	// the portal as well as their own. Off unless somebody says otherwise: a
 	// colleague's ticket is not news to everybody at the same company.
 	SeesOrganisation bool
 

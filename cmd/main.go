@@ -1326,8 +1326,7 @@ func main() {
 	app.UseMiddleware(assistant)
 
 	// What a ticket is owed without anybody asking: a wait that is over moves
-	// the ticket on, and a lock that has run its time is freed. Every minute, as
-	// QubitDesk's daemon looks.
+	// the ticket on, and a lock that has run its time is freed. Every minute.
 	app.AddCronJob("* * * * *", "ticket-housekeeping", func(ctx *gofr.Context) {
 		moved, freed, err := tickets.Housekeep(ctx, time.Now())
 		if err != nil {
@@ -1342,8 +1341,7 @@ func main() {
 		}
 	})
 
-	// The jobs whose time-based plans owe them a run. Every minute, as QubitDesk's
-	// daemon looks.
+	// The jobs whose time-based plans owe them a run. Every minute.
 	app.AddCronJob("* * * * *", "automation-time-plans", func(ctx *gofr.Context) {
 		ran, err := automation.RunDue(ctx, time.Now())
 		if err != nil {
@@ -1357,9 +1355,9 @@ func main() {
 		}
 	})
 
-	// The mailboxes, read every minute as QubitDesk's daemon reads them: what arrived
-	// becomes tickets and answers. A reading still running when the next minute
-	// comes is left to finish rather than joined by a second.
+	// The mailboxes, read every minute: what arrived becomes tickets and
+	// answers. A reading still running when the next minute comes is left to
+	// finish rather than joined by a second.
 	app.AddCronJob("* * * * *", "mail-intake", func(ctx *gofr.Context) {
 		readings, err := mailIntake.ReadAll(ctx)
 		if err != nil {
@@ -1406,9 +1404,8 @@ func main() {
 	})
 
 	// What the agents were told, pushed to the browsers they subscribed. Every
-	// minute, as QubitDesk sends its notifications in the background rather than in
-	// the request that raised them: a push service that answers slowly holds up
-	// nobody's save.
+	// minute, in the background rather than in the request that raised them: a
+	// push service that answers slowly holds up nobody's save.
 	app.AddCronJob("* * * * *", "send-notifications", func(ctx *gofr.Context) {
 		sent, err := notifications.SendUnsent(ctx)
 		if err != nil {

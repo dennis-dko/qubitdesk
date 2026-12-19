@@ -2,9 +2,9 @@ package model
 
 import "time"
 
-// FAQCategory is a heading of the knowledge base, as QubitDesk files its FAQ: a
-// tree, each category under one or none. A retired one is offered for no new
-// article and keeps the ones filed under it.
+// FAQCategory is a heading of the knowledge base: a tree, each category under
+// one or none. A retired one is offered for no new article and keeps the ones
+// filed under it.
 type FAQCategory struct {
 	ID          uint
 	ParentID    *uint
@@ -39,7 +39,7 @@ type FAQArticle struct {
 	UpdatedBy *uint
 }
 
-// FAQVisibility is who may read an article, named as QubitDesk names its three.
+// FAQVisibility is who may read an article, one of three.
 type FAQVisibility string
 
 // Who may read an article: the staff alone, customers signed in to the portal

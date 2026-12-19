@@ -211,8 +211,8 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261117040100: {UP: func(d migration.Datasource) error { return createNotificationMessages(d, dialect) }},
 		20261117040200: {UP: func(d migration.Datasource) error { return createNotificationOptOuts(d, dialect) }},
 
-		// The general catalog, the lists the configuration items and the changes
-		// pick from, as QubitDesk ships them.
+		// The general catalog, the lists the configuration items and the
+		// changes pick from.
 		20261118010000: {UP: func(d migration.Datasource) error { return createGeneralCatalog(d, dialect) }},
 		20261118010100: {UP: func(d migration.Datasource) error { return seedGeneralCatalog(d, dialect) }},
 
@@ -597,11 +597,10 @@ func catalogID(d migration.Datasource, dialect, class, name string) (int64, erro
 	return id, nil
 }
 
-// createGeneralCatalog keeps the general catalog, QubitDesk's general_catalog with
-// its one preference, the functionality, as a column: a class's name, a value's
-// name in it, what the value means to the code where its class means something,
-// and whether it is still offered. A class holds a name once. Nothing is
-// deleted from it, as QubitDesk deletes nothing from it.
+// createGeneralCatalog keeps the general catalog, with what a value means to
+// the code as a column: a class's name, a value's name in it, what the value
+// means to the code where its class means something, and whether it is still
+// offered. A class holds a name once. Nothing is deleted from it.
 func createGeneralCatalog(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE general_catalog (
 		%[1]s,
@@ -729,9 +728,9 @@ func createNotificationOptOuts(d migration.Datasource, dialect string) error {
 	)`, foreignKeyID(dialect)))
 }
 
-// createNotificationDefinitions keeps the notifications the installation sends,
-// as QubitDesk keeps its ticket notifications: the events, the tickets and the
-// recipients in data, a JSON object, beside the name.
+// createNotificationDefinitions keeps the notifications the installation sends:
+// the events, the tickets and the recipients in data, a JSON object, beside the
+// name.
 func createNotificationDefinitions(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE notification_definitions (
 		%[1]s,
@@ -756,7 +755,7 @@ func createNotificationMessages(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), longText(dialect)))
 }
 
-// createJobRuns keeps what each run of a job did, as QubitDesk keeps its job runs.
+// createJobRuns keeps what each run of a job did.
 func createJobRuns(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE job_runs (
 		%[1]s,
@@ -770,9 +769,9 @@ func createJobRuns(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect)))
 }
 
-// createJobRunLines keeps what a run said about a ticket and a step, as QubitDesk's
-// automation log does. The ticket and the macro are ids without a key: the
-// ticket may be one the run itself deleted.
+// createJobRunLines keeps what a run said about a ticket and a step. The ticket
+// and the macro are ids without a key: the ticket may be one the run itself
+// deleted.
 func createJobRunLines(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE job_run_lines (
 		%[1]s,
@@ -787,9 +786,9 @@ func createJobRunLines(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect)))
 }
 
-// createJobs keeps what the automation does by itself, as QubitDesk keeps its jobs:
-// the criteria a ticket has to meet, as a JSON object, and when the job last
-// ran, which a time-based plan counts from.
+// createJobs keeps what the automation does by itself: the criteria a ticket
+// has to meet, as a JSON object, and when the job last ran, which a time-based
+// plan counts from.
 func createJobs(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE jobs (
 		%[1]s,
@@ -830,9 +829,9 @@ func addStateNextState(d migration.Datasource, dialect string) error {
 		foreignKeyID(dialect)))
 }
 
-// seedPendingCloseNextState moves the shipped waiting state on to closed, as
-// QubitDesk ships it. Read first and written second, because MySQL refuses an
-// UPDATE that reads the table it writes.
+// seedPendingCloseNextState moves the shipped waiting state on to closed. Read
+// first and written second, because MySQL refuses an UPDATE that reads the
+// table it writes.
 func seedPendingCloseNextState(d migration.Datasource, dialect string) error {
 	var closed uint
 	if err := d.SQL.QueryRow(sqldb.Rebind(dialect, "SELECT id FROM ticket_states WHERE name = ?"), "closed").
@@ -849,8 +848,8 @@ func seedPendingCloseNextState(d migration.Datasource, dialect string) error {
 }
 
 // createUnlockStateTypes keeps the state types a queue's unlock time frees a
-// lock in, as QubitDesk's Ticket::UnlockStateType lists them - in the database
-// rather than in the code, so that an installation can add to them.
+// lock in - in the database rather than in the code, so that an installation
+// can add to them.
 func createUnlockStateTypes(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE unlock_state_types (
 		state_type VARCHAR(32) NOT NULL PRIMARY KEY,
@@ -858,10 +857,10 @@ func createUnlockStateTypes(d migration.Datasource, dialect string) error {
 	)`, boolean(dialect), falseLiteral(dialect)))
 }
 
-// seedUnlockStateTypes ships new and open, as QubitDesk does, marked as the
-// installation's own: a lock that could never run out on a ticket somebody is
-// working on would make a queue's unlock time mean nothing. Written out rather
-// than taken from the model, as every seed is.
+// seedUnlockStateTypes ships new and open, marked as the installation's own: a
+// lock that could never run out on a ticket somebody is working on would make a
+// queue's unlock time mean nothing. Written out rather than taken from the
+// model, as every seed is.
 func seedUnlockStateTypes(d migration.Datasource, dialect string) error {
 	insert := sqldb.Rebind(dialect, "INSERT INTO unlock_state_types (state_type, is_system) VALUES (?, ?)")
 
@@ -874,9 +873,9 @@ func seedUnlockStateTypes(d migration.Datasource, dialect string) error {
 	return nil
 }
 
-// createExecPlans keeps when the jobs that name a plan run, as QubitDesk keeps its
-// execution plans: the weekdays, times or events in parameters, a JSON object,
-// so that the two kinds of plan share one table.
+// createExecPlans keeps when the jobs that name a plan run: the weekdays, times
+// or events in parameters, a JSON object, so that the two kinds of plan share
+// one table.
 func createExecPlans(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE exec_plans (
 		%[1]s,
@@ -888,8 +887,7 @@ func createExecPlans(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), boolean(dialect), trueLiteral(dialect), longText(dialect)))
 }
 
-// createMacros keeps the named runs of steps the automation takes on a ticket,
-// as QubitDesk keeps its macros.
+// createMacros keeps the named runs of steps the automation takes on a ticket.
 func createMacros(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE macros (
 		%[1]s,
@@ -911,8 +909,8 @@ func createMacroActions(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), longText(dialect)))
 }
 
-// createCalendars keeps when a service is given, as QubitDesk keeps it. An empty
-// zone or place for public holidays follows the installation's own.
+// createCalendars keeps when a service is given. An empty zone or place for
+// public holidays follows the installation's own.
 func createCalendars(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE calendars (
 		%[1]s,
@@ -1347,9 +1345,9 @@ func createServiceLevels(d migration.Datasource, dialect string) error {
 // with, what an answer to a closed ticket does, and after how many minutes
 // without its owner doing anything a ticket is free for somebody else again.
 //
-// parent_id puts a queue under another, as QubitDesk nests its teams; the tree is
-// for finding a queue, and a queue's access is its own rather than its
-// parent's. valid says whether a ticket may still be moved into it.
+// parent_id puts a queue under another; the tree is for finding a queue, and a
+// queue's access is its own rather than its parent's. valid says whether a
+// ticket may still be moved into it.
 //
 // email is unique where it is given and NULL where it is not, because every
 // database counts two empty strings as one value: a message written to the
@@ -1459,10 +1457,10 @@ func createUserQueues(d migration.Datasource, dialect string) error {
 
 // createOrganisations keeps the companies tickets come from. The name is not
 // unique: two customers may well be called the same, and the number an
-// installation gives each - its customer number, as QubitDesk has one - is what
-// tells them apart. That number is unique and may be absent, which is why it is
-// nullable rather than empty: every database counts two empty strings as the
-// same value where it counts two NULLs as different.
+// installation gives each - its customer number - is what tells them apart.
+// That number is unique and may be absent, which is why it is nullable rather
+// than empty: every database counts two empty strings as the same value where
+// it counts two NULLs as different.
 //
 // valid says whether the organisation is offered for a ticket or a contact from
 // now on; one that is not keeps the tickets and contacts it has.
@@ -1629,14 +1627,14 @@ func createTicketHistory(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect)))
 }
 
-// createLinks keeps the links between records, as QubitDesk's link_relation keeps
-// them: each end by its kind and id, so that a ticket, a configuration item and
-// the kinds still to come are joined through one table and shown by one part of
-// the screen. No key can follow an end named that way, so a record's repository
-// deletes its links in the transaction that deletes the record. A link is found
-// from its source through the unique index and from its target through an
-// index of its own. created_by is an id without a key, read as a name when
-// shown, as an article's author is.
+// createLinks keeps the links between records: each end by its kind and id, so
+// that a ticket, a configuration item, a change and the kinds still to come are
+// joined through one table and shown by one part of the screen. No key can
+// follow an end named that way, so a record's repository deletes its links in
+// the transaction that deletes the record. A link is found from its source
+// through the unique index and from its target through an index of its own.
+// created_by is an id without a key, read as a name when shown, as an article's
+// author is.
 func createLinks(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE links (
 		%[1]s,
@@ -1683,9 +1681,9 @@ func createNotifications(d migration.Datasource, dialect string) error {
 		longText(dialect)))
 }
 
-// createResponseTemplates keeps the answers written once and sent often, as
-// QubitDesk keeps its text modules: a subject and a text, offered in the queue named
-// or, without one, in every queue, while valid.
+// createResponseTemplates keeps the answers written once and sent often: a
+// subject and a text, offered in the queue named or, without one, in every
+// queue, while valid.
 func createResponseTemplates(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE response_templates (
 		%[1]s,
@@ -1931,8 +1929,7 @@ func (a seedAttribute) with(sub ...seedAttribute) seedAttribute {
 
 // seedSection is a heading over the attributes given, occurring once. Like
 // every shipped attribute below it occurs once in an item unless counted says
-// otherwise, and the others are searchable, as QubitDesk marks them, unless quiet
-// is said.
+// otherwise, and the others are searchable unless quiet is said.
 func seedSection(key, name string, sub ...seedAttribute) seedAttribute {
 	return seedAttribute{Key: key, Name: name, Type: "Section", CountMin: 1, CountMax: 1, CountDefault: 1, Sub: sub}
 }

@@ -146,8 +146,7 @@ type ArticleRequest struct {
 }
 
 // ArticleFileRequest is a file an article is written with, its content in
-// base64 as QubitDesk's API takes it, so that an article and its files are one
-// request and one transaction.
+// base64, so that an article and its files are one request and one transaction.
 type ArticleFileRequest struct {
 	Filename    string `json:"filename"`
 	ContentType string `json:"contentType"`

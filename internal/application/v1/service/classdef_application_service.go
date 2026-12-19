@@ -15,10 +15,10 @@ import (
 )
 
 // ClassDefinitionApplicationService keeps what a configuration item of each
-// class holds, as QubitDesk defines its classes: a class is a value of the general
-// catalog's ITSM::ConfigItem::Class, and its definition is a list of attributes
-// written as a new version each time it changes - never changed in place,
-// because an item is read under the version it was written with.
+// class holds: a class is a value of the general catalog's
+// ITSM::ConfigItem::Class, and its definition is a list of attributes written
+// as a new version each time it changes - never changed in place, because an
+// item is read under the version it was written with.
 //
 // A definition is checked whole before it is kept: every key, type, count and
 // what a reference names, so that a definition that saves is one an item can

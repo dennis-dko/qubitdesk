@@ -13,7 +13,7 @@ import (
 // An option changed on the system configuration's card is obeyed at once: a
 // ticket is named after the installation's own word for one, with a divider
 // whose space is kept as typed, and putting the options back to their defaults
-// names it as QubitDesk does.
+// names it as a fresh installation does.
 func TestTheSystemConfigurationNamesTheTickets(t *testing.T) {
 	t.Parallel()
 

@@ -432,13 +432,13 @@ func TestAnAnswerByMailGoesOutWithItsFiles(t *testing.T) {
 	}
 }
 
-// An article is forwarded by mail as QubitDesk forwards one: to whom the agent
-// names, under "Fwd:" and the article's subject with the ticket's number behind
-// the hook, so that an answer finds the ticket; with the article's files, which
-// go along without being sent again; as an answer to nothing, because it starts
-// a conversation of its own; and shown to the customer only where the agent
-// says so, because a forward is mostly to somebody else. Only by mail, and only
-// an article of the ticket's own.
+// An article is forwarded by mail to whom the agent names, under "Fwd:" and the
+// article's subject with the ticket's number behind the hook, so that an answer
+// finds the ticket; with the article's files, which go along without being sent
+// again; as an answer to nothing, because it starts a conversation of its own;
+// and shown to the customer only where the agent says so, because a forward is
+// mostly to somebody else. Only by mail, and only an article of the ticket's
+// own.
 func TestAnArticleIsForwardedByMailWithItsFiles(t *testing.T) {
 	ctx := context.Background()
 	f := newTicketFixture(t)

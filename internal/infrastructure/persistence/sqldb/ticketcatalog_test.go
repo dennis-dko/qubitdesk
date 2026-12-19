@@ -153,8 +153,8 @@ func TestTheStateRepositoryKeepsTheRulesOfTheTable(t *testing.T) {
 	}
 }
 
-// The shipped waiting state moves a ticket on to closed, as QubitDesk ships it, and
-// a waiting state's next state reads back by id and is counted for the state it
+// The shipped waiting state moves a ticket on to closed, as it ships, and a
+// waiting state's next state reads back by id and is counted for the state it
 // names - so the catalog can keep that state able to end the wait.
 func TestTheShippedWaitingStateMovesOnToClosed(t *testing.T) {
 	ctx := context.Background()

@@ -42,8 +42,7 @@ func (s *TicketApplicationService) Housekeep(ctx context.Context, now time.Time)
 }
 
 // endWaits moves every ticket whose pending-auto wait is over on to the state
-// its waiting state names, and frees the lock of one that state closes, as
-// QubitDesk's pending check does.
+// its waiting state names, and frees the lock of one that state closes.
 func (s *TicketApplicationService) endWaits(ctx context.Context, states []*model.TicketState, now time.Time) (int, error) {
 	due, err := s.tickets.PendingDue(ctx, ofType(states, model.StateTypePendingAuto), now)
 	if err != nil || len(due) == 0 {
@@ -117,12 +116,11 @@ func nextAfter(states []*model.TicketState, from uint, closed *model.TicketState
 	return closed
 }
 
-// freeLocks frees every lock that has run as long as its ticket's queue
-// allows, counted from when it was taken or last answered under, in the
-// installation's calendar as QubitDesk counts in its own - around the clock while
-// the installation names none; a queue allowing nothing frees nothing. Only a ticket in a state of a type the
-// installation names loses its lock - new and open as it ships, as QubitDesk's
-// Ticket::UnlockStateType does.
+// freeLocks frees every lock that has run as long as its ticket's queue allows,
+// counted from when it was taken or last answered under, in the installation's
+// calendar - around the clock while the installation names none; a queue
+// allowing nothing frees nothing. Only a ticket in a state of a type the
+// installation names loses its lock - new and open as it ships.
 func (s *TicketApplicationService) freeLocks(ctx context.Context, states []*model.TicketState, now time.Time) (int, error) {
 	locked, err := s.tickets.LockedTickets(ctx)
 	if err != nil || len(locked) == 0 {

@@ -16,7 +16,7 @@ type Queue struct {
 
 	// UnlockMinutes is how long a ticket may stay locked to its owner before it
 	// is free for somebody else, counted from the lock or from the last answer
-	// the customer was given under it, as QubitDesk counts it; zero never frees it.
+	// the customer was given under it; zero never frees it.
 	UnlockMinutes int
 
 	// ServiceLevelID is the service level a ticket opened in the queue starts
@@ -33,9 +33,9 @@ type Queue struct {
 	// homes.
 	Email string
 
-	// Signature is what an answer by mail from the queue is signed with, as
-	// QubitDesk signs one from the team, QubitDesk's placeholders filled for the ticket,
-	// the agent writing and the queue; empty signs nothing.
+	// Signature is what an answer by mail from the queue is signed with, its
+	// placeholders filled for the ticket, the agent writing and the queue;
+	// empty signs nothing.
 	Signature string
 
 	// AutoReply is what a customer is answered with when their message by mail
@@ -81,8 +81,7 @@ func AccessLevels() []AccessLevel {
 	return []AccessLevel{AccessRead, AccessWrite}
 }
 
-// FollowUp is what an answer to a closed ticket in the queue does, as QubitDesk's
-// queues decide it.
+// FollowUp is what an answer to a closed ticket in the queue does.
 type FollowUp string
 
 const (

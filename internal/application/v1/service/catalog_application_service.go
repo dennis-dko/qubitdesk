@@ -10,11 +10,10 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// GeneralCatalogApplicationService keeps the general catalog, as QubitDesk keeps
-// it: values are made and changed, a value no longer offered is retired, and
-// nothing is deleted - what picked a value goes on naming it. A value's
-// functionality is one its class allows, and none in a class whose values mean
-// nothing to the code.
+// GeneralCatalogApplicationService keeps the general catalog: values are made
+// and changed, a value no longer offered is retired, and nothing is deleted -
+// what picked a value goes on naming it. A value's functionality is one its
+// class allows, and none in a class whose values mean nothing to the code.
 type GeneralCatalogApplicationService struct {
 	items repository.GeneralCatalogRepository
 }

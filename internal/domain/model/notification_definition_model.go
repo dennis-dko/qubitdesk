@@ -3,9 +3,9 @@ package model
 import "slices"
 
 // NotificationDefinition is what the installation tells the agents around a
-// ticket when something happens to it - QubitDesk's ticket notifications: the events
-// it is sent on, the tickets it is about, who is told, and what each is told in
-// their language. A retired one tells nobody.
+// ticket when something happens to it: the events it is sent on, the tickets it
+// is about, who is told, and what each is told in their language. A retired one
+// tells nobody.
 type NotificationDefinition struct {
 	ID          uint
 	Name        string
@@ -23,8 +23,8 @@ type NotificationDefinition struct {
 	// OncePerDay tells each recipient about one ticket once a day at most.
 	OncePerDay bool
 
-	// Optional lets an agent switch it off for themselves, as QubitDesk's
-	// VisibleForAgent does; one that is not optional reaches everybody it names.
+	// Optional lets an agent switch it off for themselves; one that is not
+	// optional reaches everybody it names.
 	Optional bool
 
 	// ByMail sends it to each recipient's address as well, beside the screen
@@ -34,10 +34,9 @@ type NotificationDefinition struct {
 	Messages []NotificationMessage
 }
 
-// NotificationRecipient is who a notification is sent to, named as QubitDesk names
-// its recipients: the agent who owns the ticket, the one responsible for it,
-// those watching it, those who chose its queue as one of theirs, and those whose
-// role works in or reads its queue.
+// NotificationRecipient is who a notification is sent to: the agent who owns
+// the ticket, the one responsible for it, those watching it, those who chose
+// its queue as one of theirs, and those whose role works in or reads its queue.
 type NotificationRecipient string
 
 // The recipients a notification can name.

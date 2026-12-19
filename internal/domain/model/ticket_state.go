@@ -52,10 +52,9 @@ func FinishedStateTypes() []StateType {
 	return []StateType{StateTypeClosed, StateTypeRemoved, StateTypeMerged}
 }
 
-// UnlockStateType is a state type a queue's unlock time frees a lock in, as
-// QubitDesk's Ticket::UnlockStateType lists them. They are kept in the database so
-// that an installation can add to them; the shipped ones, new and open, are its
-// own and stay.
+// UnlockStateType is a state type a queue's unlock time frees a lock in. They
+// are kept in the database so that an installation can add to them; the shipped
+// ones, new and open, are its own and stay.
 type UnlockStateType struct {
 	Type     StateType
 	IsSystem bool

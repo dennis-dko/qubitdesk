@@ -23,7 +23,7 @@ const (
 	Customer FAQReader = true
 )
 
-// visibilities are what the reader may read, as QubitDesk's FAQ divides it.
+// visibilities are what the reader may read.
 func (r FAQReader) visibilities() []model.FAQVisibility {
 	if r == Customer {
 		return []model.FAQVisibility{model.VisibilityExternal, model.VisibilityPublic}

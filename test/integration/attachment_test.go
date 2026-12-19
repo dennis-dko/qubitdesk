@@ -101,10 +101,10 @@ func TestAFileIsAttachedListedAndDownloadedOverHTTP(t *testing.T) {
 }
 
 // An article is written with its files in the request that writes it, their
-// content in base64 as QubitDesk's API takes it: the files are handed back with it,
-// listed under it and downloaded whole, a file of two and a half megabytes
-// passing where an ordinary body may hold two; and a request carrying more than
-// an article's files may hold together is refused before it is read.
+// content in base64: the files are handed back with it, listed under it and
+// downloaded whole, a file of two and a half megabytes passing where an
+// ordinary body may hold two; and a request carrying more than an article's
+// files may hold together is refused before it is read.
 func TestAnArticleIsWrittenWithItsFilesOverHTTP(t *testing.T) {
 	t.Parallel()
 

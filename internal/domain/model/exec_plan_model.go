@@ -66,7 +66,7 @@ func TicketEvents() []TicketEvent {
 
 // EventsOf are the events a change raised, read off the history lines it wrote,
 // each once and in the order a form offers them. The time noted, a file added
-// and a ticket's service level raise none, as QubitDesk raises none for them.
+// and a ticket's service level raise none.
 func EventsOf(entries []HistoryEntry) []TicketEvent {
 	raised := map[HistoryEvent]TicketEvent{
 		HistoryCreated: EventTicketCreate, HistoryTitle: EventTicketTitleUpdate, HistoryQueue: EventTicketQueueUpdate,

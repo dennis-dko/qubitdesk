@@ -18,8 +18,8 @@ import (
 
 // NotificationService sends the notifications: when something happens to a
 // ticket it works out, for every notification set up for that event and that
-// ticket, who is told - as QubitDesk's notification event works it out - and keeps
-// for each of them what the notification says, in their language.
+// ticket, who is told, and keeps for each of them what the notification says,
+// in their language.
 //
 // It is told of every change, the application's own included, because a ticket
 // a job moved on is news to the agents around it as much as one a person moved;
@@ -347,10 +347,10 @@ func (s *NotificationService) choosable(
 
 // toldBy is who a notification tells about a ticket: the recipients it names,
 // each once, less the account that made the change, the built-in administrator,
-// whoever cannot read the ticket, an account out of use - whose browsers are the
-// devices of somebody who has left - whoever switched it off where it lets them,
-// and - for one sent once a day - whoever it has told about the ticket today, as
-// QubitDesk leaves each of them out.
+// whoever cannot read the ticket, an account out of use - whose browsers are
+// the devices of somebody who has left - whoever switched it off where it lets
+// them, and - for one sent once a day - whoever it has told about the ticket
+// today.
 func (s *NotificationService) toldBy(
 	ctx context.Context,
 	definition *model.NotificationDefinition,
@@ -605,7 +605,8 @@ func shortened(text string, limit int) string {
 var ticketTag = regexp.MustCompile(`(?i)(?:<|&lt;)QBD_TICKET_([A-Z]+)(?:>|&gt;)`)
 
 // fillTags puts the ticket's words in for its placeholders. One that names
-// nothing this ticket has is written as a dash, as QubitDesk writes it.
+// nothing this ticket has is written as a dash rather than left out, so that
+// the sentence around it still reads.
 func fillTags(text string, words map[string]string) string {
 	return ticketTag.ReplaceAllStringFunc(text, func(tag string) string {
 		word, known := words[strings.ToLower(ticketTag.FindStringSubmatch(tag)[1])]

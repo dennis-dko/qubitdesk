@@ -100,9 +100,9 @@ func TestTheSystemConfigurationIsChangedAndPutBackOverHTTP(t *testing.T) {
 	}
 }
 
-// The tickets obey a switch of the system configuration through the whole stack:
-// with Ticket::UnlockOnMove off a moved ticket keeps its lock, and put back to
-// its default the switch releases it again, as QubitDesk does.
+// The tickets obey a switch of the system configuration through the whole
+// stack: with Ticket::UnlockOnMove off a moved ticket keeps its lock, and put
+// back to its default the switch releases it again.
 func TestTheTicketsObeyTheSystemConfiguration(t *testing.T) {
 	t.Parallel()
 

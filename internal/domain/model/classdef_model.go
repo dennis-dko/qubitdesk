@@ -8,7 +8,7 @@ import "time"
 const CatalogCIClass = "ITSM::ConfigItem::Class"
 
 // ClassDefinition is what a configuration item of a class holds beside its name
-// and its two states: an ordered list of attributes, as QubitDesk defines a class.
+// and its two states: an ordered list of attributes.
 //
 // A definition is never changed in place. A change is a new version, numbered
 // on from the last, because an item is written under the version that stood when
@@ -67,7 +67,7 @@ func AttributeTypes() []AttributeType {
 	}
 }
 
-// ClassAttribute is one attribute of a class, as QubitDesk writes it.
+// ClassAttribute is one attribute of a class.
 //
 // How often it occurs in an item is three numbers: at least CountMin, at most
 // CountMax, and CountDefault where a new item is begun - a computer starts with
@@ -86,8 +86,8 @@ type ClassAttribute struct {
 	CountMax     int `json:"countMax"`
 	CountDefault int `json:"countDefault"`
 
-	// Required says that a value given may not be empty, as QubitDesk's
-	// Input.Required does; how many there must be is CountMin's.
+	// Required says that a value given may not be empty; how many there must be
+	// is CountMin's.
 	Required bool `json:"required,omitempty"`
 
 	// Searchable offers the attribute to a search for items.

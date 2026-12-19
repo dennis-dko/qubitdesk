@@ -2,12 +2,12 @@ package model
 
 import "slices"
 
-// CatalogItem is a value of the general catalog, as QubitDesk keeps the lists the
+// CatalogItem is a value of the general catalog, which keeps the lists the
 // configuration items and the changes pick from: a class naming the list, and
 // the value's name in it.
 //
-// A value is retired - made invalid - and never deleted, as QubitDesk allows: the
-// configuration items and the changes that picked it go on naming it.
+// A value is retired - made invalid - and never deleted: the configuration
+// items and the changes that picked it go on naming it.
 type CatalogItem struct {
 	ID    uint
 	Class string
@@ -36,10 +36,9 @@ const (
 // MaxCatalogClassLength bounds a class's name, as the column does.
 const MaxCatalogClassLength = 100
 
-// Functionalities lists what a value of the class may mean to the code, as
-// QubitDesk's Functionality preference does - and nothing for a class whose values
-// mean nothing to it, where a functionality is refused rather than kept as a
-// word nothing reads.
+// Functionalities lists what a value of the class may mean to the code - and
+// nothing for a class whose values mean nothing to it, where a functionality is
+// refused rather than kept as a word nothing reads.
 func Functionalities(class string) []string {
 	switch class {
 	case CatalogDeploymentState:

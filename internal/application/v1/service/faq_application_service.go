@@ -13,11 +13,11 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// FAQApplicationService keeps the knowledge base, as QubitDesk keeps its FAQ: a tree
-// of categories and the articles filed under them, each saying who may read it.
-// The staff read every visibility; whoever writes the knowledge base also sees
-// what is retired, which is hidden from everybody else - a retired article is
-// one that has stopped being true, and only its writers need it.
+// FAQApplicationService keeps the knowledge base: a tree of categories and the
+// articles filed under them, each saying who may read it. The staff read every
+// visibility; whoever writes the knowledge base also sees what is retired,
+// which is hidden from everybody else - a retired article is one that has
+// stopped being true, and only its writers need it.
 type FAQApplicationService struct {
 	categories repository.FAQCategoryRepository
 	articles   repository.FAQArticleRepository

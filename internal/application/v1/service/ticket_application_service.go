@@ -657,10 +657,10 @@ func (s *TicketApplicationService) UpdateTicket(
 	return changed, nil
 }
 
-// releaseOnMove takes a moved ticket's lock off, as QubitDesk does unless the
-// installation switched it off (model.ConfigTicketUnlockOnMove): the lock says
-// somebody in the old queue is on the ticket, and the agents of the queue it
-// arrives in could otherwise not take it up.
+// releaseOnMove takes a moved ticket's lock off unless the installation
+// switched that off (model.ConfigTicketUnlockOnMove): the lock says somebody in
+// the old queue is on the ticket, and the agents of the queue it arrives in
+// could otherwise not take it up.
 func (s *TicketApplicationService) releaseOnMove(ctx context.Context, ticket *model.Ticket, change *history) error {
 	releases, err := s.switchOn(ctx, model.ConfigTicketUnlockOnMove)
 	if err != nil || !releases {
