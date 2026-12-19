@@ -332,18 +332,22 @@ func (s *MailFilterApplicationService) checkSet(ctx context.Context, set model.M
 		}
 	}
 
-	for field, id := range map[string]*uint{"ownerId": set.OwnerID, "responsibleId": set.ResponsibleID} {
-		if id == nil {
+	// In the order the form asks for them, which a map would not keep.
+	for _, agent := range []struct {
+		id    *uint
+		field string
+	}{{set.OwnerID, "ownerId"}, {set.ResponsibleID, "responsibleId"}} {
+		if agent.id == nil {
 			continue
 		}
 
-		works, err := s.worksOnTickets(ctx, *id)
+		works, err := s.worksOnTickets(ctx, *agent.id)
 		if err != nil {
 			return err
 		}
 
 		if !works {
-			return apperror.InvalidFields(field)
+			return apperror.InvalidFields(agent.field)
 		}
 	}
 

@@ -309,3 +309,18 @@ func names(filters []*model.MailFilter) []string {
 
 	return named
 }
+
+// A filter choosing two accounts neither of which may be given a ticket is
+// refused for the owner, which the form asks for first - every time, not by
+// the order a map happens to keep.
+func TestAMailFilterRefusingBothAccountsNamesTheOwner(t *testing.T) {
+	ctx := context.Background()
+	f := newMailFilterFixture(t)
+	gone, viewer := f.ids["gone"], f.ids["viewer"]
+
+	_, err := f.filters.Create(ctx, command.MailFilterCommand{
+		Name: ptr("Agents"), Conditions: ptr(subjectSays("x")),
+		Set: &command.MailFilterSetCommand{OwnerID: &gone, ResponsibleID: &viewer},
+	})
+	invalidFields(t, err, "ownerId")
+}
