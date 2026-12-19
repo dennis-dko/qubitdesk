@@ -119,6 +119,48 @@ func (s *MailFilterApplicationService) Delete(ctx context.Context, id uint) erro
 	return s.filters.Delete(ctx, id)
 }
 
+// ChoiceNames are the names of the contacts and organisations the filters
+// choose, so that a filter says by itself whom it chooses; one that is gone has
+// none, and is shown by its number.
+func (s *MailFilterApplicationService) ChoiceNames(
+	ctx context.Context,
+	filters []*model.MailFilter,
+) (contacts, organisations map[uint]string, err error) {
+	contacts, organisations = map[uint]string{}, map[uint]string{}
+
+	for _, filter := range filters {
+		if id := filter.Set.ContactID; id != nil {
+			if _, known := contacts[*id]; !known {
+				contact, err := s.refs.Customers.Contacts.GetByID(ctx, *id)
+				if err != nil && apperror.KindOf(err) != apperror.KindNotFound {
+					return nil, nil, err
+				}
+
+				contacts[*id] = ""
+				if contact != nil {
+					contacts[*id] = contact.Name
+				}
+			}
+		}
+
+		if id := filter.Set.OrganisationID; id != nil {
+			if _, known := organisations[*id]; !known {
+				organisation, err := s.refs.Customers.Organisations.GetByID(ctx, *id)
+				if err != nil && apperror.KindOf(err) != apperror.KindNotFound {
+					return nil, nil, err
+				}
+
+				organisations[*id] = ""
+				if organisation != nil {
+					organisations[*id] = organisation.Name
+				}
+			}
+		}
+	}
+
+	return contacts, organisations, nil
+}
+
 // Verdict runs the filters still offered on a message, in the order of their
 // names: each whose conditions all hold lays its set over what the earlier
 // ones gave, and one that stops after a match ends the run.

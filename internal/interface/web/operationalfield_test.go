@@ -232,6 +232,8 @@ func TestTheRowsAFormAddsStopWhereTheServerDoes(t *testing.T) {
 	for name, limit := range map[string]int{
 		"MAX_MACRO_STEPS": model.MaxMacroActions,
 		"MAX_JOB_MACROS":  model.MaxJobMacros,
+
+		"MAX_MAIL_CONDITIONS": model.MaxMailFilterConditions,
 	} {
 		found := regexp.MustCompile(`const ` + name + ` = (\d+);`).FindStringSubmatch(js)
 		if found == nil {

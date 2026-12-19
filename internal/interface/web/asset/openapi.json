@@ -6297,7 +6297,7 @@
             }
           }
         ],
-        "description": "A page of contacts by name and address, narrowed by q and valid; with id, the one a step names. Takes automation:write.",
+        "description": "A page of contacts by name and address, narrowed by q and valid; with id, the one a step or a mail filter names. Takes automation:write or communication:write, as the choices do.",
         "responses": {
           "200": {
             "description": "OK"
@@ -6341,7 +6341,7 @@
             }
           }
         ],
-        "description": "A page of organisations by name and number, narrowed by q and valid; with id, the one a step names. Takes automation:write.",
+        "description": "A page of organisations by name and number, narrowed by q and valid; with id, the one a step or a mail filter names. Takes automation:write or communication:write, as the choices do.",
         "responses": {
           "200": {
             "description": "OK"

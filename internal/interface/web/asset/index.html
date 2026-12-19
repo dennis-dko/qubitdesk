@@ -2087,6 +2087,81 @@
         </form>
       </div>
 
+      <!-- The mail filters: what becomes of a message before anything of it is
+           written. They run by name, and the table lists them in that order. -->
+      <div class="card" id="mailfilter-card" data-perm="communication:write">
+        <div class="card-head">
+          <h2 data-i18n="mailfilter.title">Mail filters</h2>
+          <div class="row">
+            <button type="button" id="mailfilter-new" data-i18n="mailfilter.new">+ New mail filter</button>
+          </div>
+        </div>
+        <p class="muted" data-i18n="mailfilter.hint">Every message that arrives is tested against these filters before anything of it is written, in the order of their names. A filter whose conditions all hold ignores the message or decides the ticket it opens; a later filter's choice wins over an earlier one's, and a filter can end the run.</p>
+        <div class="table-wrap">
+          <table id="table-mailfilter">
+            <thead>
+              <tr>
+                <th data-i18n="field.name">Name</th>
+                <th data-i18n="field.conditions">Conditions</th>
+                <th data-i18n="field.set">What it does</th>
+                <th data-i18n="catalog.valid">Valid</th>
+                <th class="actions" data-i18n="field.action">Action</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <form method="post" id="form-mailfilter" class="form popup-form">
+          <h3 id="mailfilter-form-title" data-i18n="mailfilter.create">Add a mail filter</h3>
+          <input type="hidden" name="id">
+          <div class="grid">
+            <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
+            <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+          </div>
+          <h4 data-i18n="field.conditions">Conditions</h4>
+          <ul id="mailfilter-conditions" class="ordered"></ul>
+          <datalist id="mailfilter-headers">
+            <option value="From"></option>
+            <option value="To"></option>
+            <option value="Cc"></option>
+            <option value="Reply-To"></option>
+            <option value="Subject"></option>
+            <option value="Body"></option>
+            <option value="List-Id"></option>
+            <option value="X-Spam-Flag"></option>
+          </datalist>
+          <div class="row ordered-new">
+            <button type="button" class="secondary" id="mailfilter-add-condition" data-i18n="mailfilter.addCondition">+ Add a condition</button>
+          </div>
+          <h4 data-i18n="field.set">What it does</h4>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="ignore"><span class="switch-track"></span><span class="switch-label" data-i18n="mailfilter.ignore">Ignore the message</span></label>
+          </div>
+          <div class="grid" id="mailfilter-choices">
+            <label data-i18n="field.queueId">Queue<select name="queueId"></select></label>
+            <label data-i18n="field.stateId">State<select name="stateId"></select></label>
+            <label data-i18n="field.pendingMinutes">Waits (minutes)<input type="number" name="pendingMinutes" min="1" max="527040" step="1"></label>
+            <label data-i18n="field.priorityId">Priority<select name="priorityId"></select></label>
+            <label data-i18n="field.typeId">Type<select name="typeId"></select></label>
+            <label data-i18n="field.ownerId">Owner<select name="ownerId"></select></label>
+            <label data-i18n="field.responsibleId">Responsible<select name="responsibleId"></select></label>
+            <label data-i18n="ticket.contactSearch">Find the contact<input type="search" name="contactSearch" maxlength="255" data-not-an-edit data-i18n-placeholder="ticket.contactSearchHint" placeholder="name or address"></label>
+            <label data-i18n="field.contactId">Contact<select name="contactId"></select></label>
+            <label data-i18n="customer.organisationSearch">Find the organisation<input type="search" name="organisationSearch" maxlength="255" data-not-an-edit data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
+            <label data-i18n="field.organisationId">Organisation<select name="organisationId"></select></label>
+            <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevelId"></select></label>
+          </div>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="stopAfterMatch"><span class="switch-track"></span><span class="switch-label" data-i18n="mailfilter.stop">No filter after this one when it takes a message</span></label>
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="mailfilter.valid">Tests the messages</span></label>
+          </div>
+          <div class="row">
+            <button type="submit" id="mailfilter-submit" data-i18n="action.create">Create</button>
+            <button type="button" class="link" id="mailfilter-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+          </div>
+        </form>
+      </div>
+
       <!-- The server mail goes out through, one for every queue, as QubitDesk's
            outbox is. A password is typed and never shown again. -->
       <div class="card" id="mailserver-card" data-perm="communication:write">

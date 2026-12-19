@@ -46,15 +46,18 @@ type MailFilterSetBody struct {
 	ServiceLevelID *uint `json:"serviceLevelId"`
 }
 
-// MailFilterResponse is a mail filter as the API hands it out.
+// MailFilterResponse is a mail filter as the API hands it out, naming the
+// contact and the organisation it chooses as well as numbering them.
 type MailFilterResponse struct {
-	ID             uint                `json:"id"`
-	Name           string              `json:"name"`
-	Comment        string              `json:"comment"`
-	Valid          bool                `json:"valid"`
-	StopAfterMatch bool                `json:"stopAfterMatch"`
-	Conditions     []MailConditionBody `json:"conditions"`
-	Set            MailFilterSetBody   `json:"set"`
+	ID               uint                `json:"id"`
+	Name             string              `json:"name"`
+	Comment          string              `json:"comment"`
+	Valid            bool                `json:"valid"`
+	StopAfterMatch   bool                `json:"stopAfterMatch"`
+	Conditions       []MailConditionBody `json:"conditions"`
+	Set              MailFilterSetBody   `json:"set"`
+	ContactName      string              `json:"contactName"`
+	OrganisationName string              `json:"organisationName"`
 }
 
 // SaveMailFilterRequest creates or changes a mail filter; on a change an absent
@@ -96,7 +99,7 @@ func (r SaveMailFilterRequest) command() command.MailFilterCommand {
 	return cmd
 }
 
-func newMailFilterResponse(filter *model.MailFilter) MailFilterResponse {
+func newMailFilterResponse(filter *model.MailFilter, contacts, organisations map[uint]string) MailFilterResponse {
 	conditions := make([]MailConditionBody, 0, len(filter.Conditions))
 	for _, c := range filter.Conditions {
 		conditions = append(conditions, MailConditionBody{
@@ -114,7 +117,19 @@ func newMailFilterResponse(filter *model.MailFilter) MailFilterResponse {
 			PriorityID: set.PriorityID, TypeID: set.TypeID, OwnerID: set.OwnerID, ResponsibleID: set.ResponsibleID,
 			ContactID: set.ContactID, OrganisationID: set.OrganisationID, ServiceLevelID: set.ServiceLevelID,
 		},
+		ContactName: nameIn(contacts, set.ContactID), OrganisationName: nameIn(organisations, set.OrganisationID),
 	}
+}
+
+// named is a filter as the API hands it out, with the names of what it
+// chooses.
+func (h *MailFilterHandler) named(c *gofr.Context, filter *model.MailFilter) (any, error) {
+	contacts, organisations, err := h.filters.ChoiceNames(c, []*model.MailFilter{filter})
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return newMailFilterResponse(filter, contacts, organisations), nil
 }
 
 // List handles GET /api/v1/mail-filters: every filter, in the order they run
@@ -129,9 +144,14 @@ func (h *MailFilterHandler) List(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
+	contacts, organisations, err := h.filters.ChoiceNames(c, filters)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	items := make([]MailFilterResponse, 0, len(filters))
 	for _, filter := range filters {
-		items = append(items, newMailFilterResponse(filter))
+		items = append(items, newMailFilterResponse(filter, contacts, organisations))
 	}
 
 	return listResponse[MailFilterResponse]{Items: items, TotalCount: uint(len(items))}, nil
@@ -153,7 +173,7 @@ func (h *MailFilterHandler) Get(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return newMailFilterResponse(filter), nil
+	return h.named(c, filter)
 }
 
 // Create handles POST /api/v1/mail-filters.
@@ -172,7 +192,7 @@ func (h *MailFilterHandler) Create(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return newMailFilterResponse(filter), nil
+	return h.named(c, filter)
 }
 
 // Update handles PUT /api/v1/mail-filters/{id}.
@@ -196,7 +216,7 @@ func (h *MailFilterHandler) Update(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return newMailFilterResponse(filter), nil
+	return h.named(c, filter)
 }
 
 // Delete handles DELETE /api/v1/mail-filters/{id}.

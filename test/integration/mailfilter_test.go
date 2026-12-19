@@ -205,3 +205,46 @@ func TestReadingAMailboxAsksTheMailFilters(t *testing.T) {
 		t.Errorf("Operations holds %+v; want the alert, at high priority", page.Items)
 	}
 }
+
+// Whoever may set communication up finds the contacts and organisations a mail
+// filter can name through the automation's own searches, on every database,
+// without any right to the customers themselves.
+func TestAMailFiltersChoicesTakeTheRightToSetCommunicationUp(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	admin.must(admin.api(http.MethodPost, "/roles", map[string]any{"name": "communicator",
+		"permissions": []string{"communication:write"}}), http.StatusCreated, http.StatusOK)
+	admin.must(admin.api(http.MethodPost, "/users", map[string]any{"name": "Cora", "email": "cora@example.com",
+		"role": "communicator", "password": "cora-password-1"}), http.StatusCreated, http.StatusOK)
+	admin.must(admin.api(http.MethodPost, "/organisations", map[string]any{"name": "Acme"}),
+		http.StatusCreated, http.StatusOK)
+	admin.must(admin.api(http.MethodPost, "/contacts", map[string]any{"name": "Ann Archer"}),
+		http.StatusCreated, http.StatusOK)
+
+	cora := a.newClient()
+	cora.signIn("cora@example.com", "cora-password-1")
+
+	type named struct {
+		Name string `json:"name"`
+	}
+
+	for path, want := range map[string]string{
+		"/automation/contacts?q=ann":       "Ann Archer",
+		"/automation/organisations?q=acme": "Acme",
+	} {
+		var found listOf[named]
+
+		cora.must(cora.api(http.MethodGet, path, nil), http.StatusOK).Data(t, &found)
+
+		if len(found.Items) != 1 || found.Items[0].Name != want {
+			t.Errorf("%s found %+v, want %s alone", path, found.Items, want)
+		}
+	}
+
+	if refused := cora.api(http.MethodGet, "/contacts", nil); refused.Status != http.StatusForbidden {
+		t.Errorf("whoever sets communication up read the customers themselves with %d, want 403", refused.Status)
+	}
+}

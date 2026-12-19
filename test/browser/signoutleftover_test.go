@@ -156,6 +156,8 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		await send('/response-templates', { name: 'Thanks', body: 'Thank you.' });
 		await send('/mail-accounts', { name: 'Support', host: 'imap.example.com', port: 993,
 			username: 'support@example.com', password: 'mail-password', security: 'tls', queueId: queue.id });
+		await send('/mail-filters', { name: 'Newsletters', conditions: [{ header: 'List-Id', pattern: '.' }],
+			set: { ignore: true } });
 		const printers = await send('/faq/categories', { name: 'Printers' });
 		await send('/faq/articles', { categoryId: printers.id, title: 'Toner', body: 'Shake it.' });
 		await send('/notification-definitions', { name: 'Opened', events: ['TicketCreate'],
@@ -201,6 +203,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		"form-notification": `#table-notification tbody td.actions button.link:not(.danger)`,
 		"form-template":     `#table-template tbody td.actions button.link:not(.danger)`,
 		"form-mailbox":      `#table-mailbox tbody button[data-action="edit"]`,
+		"form-mailfilter":   `#table-mailfilter tbody button[data-action="edit"]`,
 		"form-faq-category": `#table-faq-category tbody td.actions button.link:not(.danger)`,
 		"form-faq-article":  `#table-faq tbody td.actions button.link:not(.danger)`,
 		"form-catalog":      `#table-catalog tbody td.actions button.link`,

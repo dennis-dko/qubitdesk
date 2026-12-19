@@ -192,6 +192,7 @@ var numberRules = map[string]numberRule{
 	"form-mailserver/port":                    {"1", figure(model.MaxPort), "1"},
 	"form-priority/level":                     {"1", figure(model.MaxPriorityLevel), "1"},
 	"form-queue/unlockMinutes":                {"0", figure(model.MaxUnlockMinutes), "1"},
+	"form-mailfilter/pendingMinutes":          {"1", figure(model.MaxServiceMinutes), "1"},
 	"form-sla/firstResponseMinutes":           {"0", figure(model.MaxServiceMinutes), "1"},
 	"form-sla/updateMinutes":                  {"0", figure(model.MaxServiceMinutes), "1"},
 	"form-sla/solutionMinutes":                {"0", figure(model.MaxServiceMinutes), "1"},

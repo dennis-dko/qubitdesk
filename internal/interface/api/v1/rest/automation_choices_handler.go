@@ -93,10 +93,10 @@ func (h *MacroHandler) Choices(c *gofr.Context) (any, error) {
 }
 
 // Contacts handles GET /api/v1/automation/contacts: a page of the contacts a
-// step can name, narrowed by ?q= and ?valid=true, or with ?id= the one a step
-// names.
+// step or a mail filter can name, narrowed by ?q= and ?valid=true, or with ?id=
+// the one it names - for whoever sets either up, as the choices are.
 func (h *MacroHandler) Contacts(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermAutomationWrite); err != nil {
+	if _, err := h.authz.RequireAny(c, model.PermAutomationWrite, model.PermCommunicationWrite); err != nil {
 		return nil, err
 	}
 
@@ -131,10 +131,10 @@ func (h *MacroHandler) Contacts(c *gofr.Context) (any, error) {
 }
 
 // Organisations handles GET /api/v1/automation/organisations: a page of the
-// organisations a step can name, narrowed by ?q= and ?valid=true, or with ?id=
-// the one a step names.
+// organisations a step or a mail filter can name, narrowed by ?q= and
+// ?valid=true, or with ?id= the one it names - for whoever sets either up.
 func (h *MacroHandler) Organisations(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermAutomationWrite); err != nil {
+	if _, err := h.authz.RequireAny(c, model.PermAutomationWrite, model.PermCommunicationWrite); err != nil {
 		return nil, err
 	}
 

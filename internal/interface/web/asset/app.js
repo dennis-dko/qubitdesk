@@ -22,6 +22,8 @@ const cache = {
   notifying: notifyingNothing(),
   templates: [], templateQueues: [], ticketTemplates: [],
   mailboxes: [], mailboxQueues: [],
+  mailFilters: [],
+  mailFilterLists: { queues: [], states: [], priorities: [], types: [], accounts: [], levels: [] },
   faqCategories: [], faqVisibilities: [],
 };
 
@@ -3157,6 +3159,7 @@ const THINGS = {
   organisations: () => t('things.organisations', 'Organisations'),
   contacts: () => t('things.contacts', 'Contacts'),
   mailboxes: () => t('things.mailboxes', 'Mailboxes'),
+  mailfilters: () => t('things.mailfilters', 'Mail filters'),
   rows: () => t('things.rows', 'Rows'),
 };
 
@@ -8692,6 +8695,7 @@ function wireTemplates() {
   $('#template-cancel').addEventListener('click', resetTemplateForm);
   article.elements.template.addEventListener('change', () => useTemplate(article));
   wireMailboxes();
+  wireMailFilters();
   wireMailServer();
 }
 
@@ -9242,6 +9246,16 @@ const SEARCHED = {
     form: '#form-ticket', search: 'organisationSearch', select: 'organisationId', kind: 'organisation',
     none: () => t('ticket.nobody', 'nobody'),
   },
+  // A mail filter's, searched where the right to set communication up reads,
+  // which is not the customers' own list.
+  mailFilterContact: {
+    form: '#form-mailfilter', search: 'contactSearch', select: 'contactId', kind: 'contact',
+    path: '/automation/contacts', none: () => t('mailfilter.sendersContact', 'the sender'),
+  },
+  mailFilterOrganisation: {
+    form: '#form-mailfilter', search: 'organisationSearch', select: 'organisationId', kind: 'organisation',
+    path: '/automation/organisations', none: () => t('mailfilter.asItComes', 'as it comes'),
+  },
 };
 
 /** How many entries a search offers: more wants better words, not scrolling. */
@@ -9297,7 +9311,7 @@ async function searchChoices(name) {
   const words = form.elements[choice.search].value.trim();
   if (words) query.set('q', words);
 
-  const entries = (await api(`${SEARCHED_KINDS[choice.kind].path}?${query}`))?.items ?? [];
+  const entries = (await api(`${choice.path ?? SEARCHED_KINDS[choice.kind].path}?${query}`))?.items ?? [];
   if (cache.found[name] !== search) return;
 
   search.entries = entries;
@@ -13873,10 +13887,13 @@ async function loadTicketSetup() {
 async function loadCommunication() {
   if (!can('communication:write')) return;
 
-  const [notifying, templates, choices, mailboxes, mailServer] = await Promise.all(
-    ['/notification-definitions', '/response-templates', '/automation/choices', '/mail-accounts', '/mail-server']
-      .map((path) => api(path)),
-  );
+  const [notifying, templates, choices, mailboxes, mailServer, mailFilters, levels] = await Promise.all([
+    ...['/notification-definitions', '/response-templates', '/automation/choices', '/mail-accounts', '/mail-server',
+      '/mail-filters'].map((path) => api(path)),
+    // The service levels a filter can choose are read with the tickets or the
+    // queues; without either the choice is offered empty.
+    can('tickets:read') || can('queues:write') ? api('/service-levels') : null,
+  ]);
 
   drawNotifications(notifying, {
     queues: choices?.queues ?? [], states: choices?.states ?? [], priorities: choices?.priorities ?? [],
@@ -13885,6 +13902,10 @@ async function loadCommunication() {
   drawTemplates(templates, choices?.queues ?? []);
   drawMailboxes(mailboxes, choices?.queues ?? []);
   drawMailServer(mailServer);
+  drawMailFilters(mailFilters, {
+    queues: choices?.queues ?? [], states: choices?.states ?? [], priorities: choices?.priorities ?? [],
+    types: choices?.types ?? [], accounts: choices?.accounts ?? [], levels: levels?.items ?? [],
+  });
 }
 
 // ---------------------------------------------------------------- mailboxes
@@ -14143,6 +14164,314 @@ function wireMailboxes() {
   form.addEventListener('submit', (e) => { e.preventDefault(); saveMailbox(form); });
   $('#mailbox-check').addEventListener('click', () => checkMailbox(form));
   $('#mailbox-cancel').addEventListener('click', resetMailboxForm);
+}
+
+// ------------------------------------------------------------- mail filters
+
+/**
+ * How many conditions the mail filter form holds at most, the server's
+ * model.MaxMailFilterConditions; TestTheRowsAFormAddsStopWhereTheServerDoes holds
+ * the two together.
+ */
+const MAX_MAIL_CONDITIONS = 20;
+
+/**
+ * The mail filters, in the order they run in, each saying in words what it
+ * tests and what it does - so that the list reads as the run does.
+ */
+function drawMailFilters(page, lists) {
+  cache.mailFilters = page?.items ?? [];
+  cache.mailFilterLists = lists;
+
+  fillTable($('#table-mailfilter tbody'), cache.mailFilters.map((filter) => el('tr', {},
+    el('td', { class: 'text', text: filter.name }),
+    el('td', { class: 'text', text: filter.conditions.map(conditionInWords).join(' · ') }),
+    el('td', { class: 'text', text: mailFilterDoes(filter) }),
+    el('td', { text: filter.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { class: 'actions' },
+      el('button', {
+        class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editMailFilter(filter),
+      }),
+      deleteButton({
+        label: `${t('entity.mailfilter', 'Mail filter')} "${filter.name}"`,
+        path: `/mail-filters/${filter.id}`,
+        message: t('msg.mailFilterDeleted', 'Mail filter deleted'),
+        after: refreshAll,
+        things: THINGS.mailfilters,
+      })),
+  )), 5, t('mailfilter.empty', 'No mail filters yet.'));
+
+  const form = $('#form-mailfilter');
+  if (form && !beingEdited(form) && !form.elements.id.value) fillMailFilterChoices(form, {}, {});
+}
+
+/** A condition of a mail filter in words: the header, how it is tested, and what for. */
+function conditionInWords(condition) {
+  const header = condition.header === 'Body' ? t('mailfilter.body', 'the text') : condition.header;
+  let sentence = t('mailfilter.contains', '{0} contains {1}');
+
+  if (condition.address && condition.negate) sentence = t('mailfilter.isNot', '{0} is not {1}');
+  else if (condition.address) sentence = t('mailfilter.is', '{0} is {1}');
+  else if (condition.negate) sentence = t('mailfilter.lacks', '{0} does not contain {1}');
+
+  return fillIn(sentence, [header, condition.pattern]);
+}
+
+/** What a mail filter does to a message it takes, in words: what it ignores or chooses, and whether it ends the run. */
+function mailFilterDoes(filter) {
+  const lists = cache.mailFilterLists;
+  const { set } = filter;
+  const said = [];
+
+  if (set.ignore) said.push(t('mailfilter.ignores', 'ignores the message'));
+
+  for (const [field, list, word] of [
+    ['queueId', lists.queues, (entry) => entry.name],
+    ['stateId', lists.states, (entry) => statusName(entry.name)],
+    ['priorityId', lists.priorities, (entry) => priorityName(entry.name)],
+    ['typeId', lists.types, (entry) => ticketTypeName(entry.name)],
+    ['ownerId', lists.accounts, (entry) => entry.name],
+    ['responsibleId', lists.accounts, (entry) => entry.name],
+    ['serviceLevelId', lists.levels, (entry) => entry.name],
+  ]) {
+    if (!set[field]) continue;
+
+    const entry = list.find((candidate) => candidate.id === set[field]);
+    said.push(`${fieldName(field)}: ${entry ? word(entry) : `#${set[field]}`}`);
+
+    if (field === 'stateId' && set.pendingMinutes) {
+      said.push(fillIn(t('mailfilter.waits', 'waits {0} minutes'), [set.pendingMinutes]));
+    }
+  }
+
+  if (set.contactId) said.push(`${fieldName('contactId')}: ${filter.contactName || `#${set.contactId}`}`);
+  if (set.organisationId) {
+    said.push(`${fieldName('organisationId')}: ${filter.organisationName || `#${set.organisationId}`}`);
+  }
+
+  if (filter.stopAfterMatch) said.push(t('mailfilter.stops', 'ends the run'));
+
+  return said.join(' · ');
+}
+
+/**
+ * Fills the mail filter form's choices: each list's entries still offered, and
+ * the one the filter names whatever it is now, behind a first entry choosing
+ * nothing - the message decides it as if no filter had taken it.
+ */
+function fillMailFilterChoices(form, set, names) {
+  const lists = cache.mailFilterLists;
+  const offer = (select, list, current, word = (entry) => entry.name, keep = () => true) => {
+    const entries = list.filter((entry) => (entry.valid && keep(entry)) || entry.id === current)
+      .map((entry) => ({ value: String(entry.id), label: word(entry) }));
+
+    fillSelect(select, entries,
+      { placeholder: t('mailfilter.asItComes', 'as it comes'), labelKey: 'label', valueKey: 'value' });
+    select.value = current ? String(current) : '';
+  };
+
+  offer(form.elements.queueId, lists.queues, set.queueId);
+  offer(form.elements.stateId, lists.states, set.stateId, (state) => statusName(state.name),
+    (state) => state.type !== 'merged');
+  offer(form.elements.priorityId, lists.priorities, set.priorityId, (priority) => priorityName(priority.name));
+  offer(form.elements.typeId, lists.types, set.typeId, (type) => ticketTypeName(type.name));
+  offer(form.elements.ownerId, lists.accounts, set.ownerId);
+  offer(form.elements.responsibleId, lists.accounts, set.responsibleId);
+  offer(form.elements.serviceLevelId, lists.levels, set.serviceLevelId);
+  offerFound('mailFilterContact', keptEntry(set.contactId, names.contact));
+  offerFound('mailFilterOrganisation', keptEntry(set.organisationId, names.organisation));
+  showMailFilterWait(form);
+}
+
+/** Shows the wait only where the state chosen waits, as a macro's step shows it. */
+function showMailFilterWait(form) {
+  const state = cache.mailFilterLists.states
+    .find((candidate) => String(candidate.id) === form.elements.stateId.value);
+  const waits = state?.type === 'pending-reminder' || state?.type === 'pending-auto';
+  const minutes = form.elements.pendingMinutes;
+
+  minutes.closest('label').hidden = !waits;
+  minutes.required = waits && !form.elements.ignore.checked;
+  if (!waits) minutes.value = '';
+}
+
+/**
+ * An ignored message opens no ticket, so the choices for one are put away
+ * while ignore is on - and nothing put away stays required, or the form would
+ * refuse to be sent for a field nobody can see.
+ */
+function showMailFilterChoices(form) {
+  $('#mailfilter-choices').hidden = form.elements.ignore.checked;
+  showMailFilterWait(form);
+}
+
+/**
+ * One condition of the mail filter form: the header, what is looked for in it,
+ * whether that is an address compared exactly, whether the condition holds where
+ * it is not found, and the button that takes it out. The conditions all hold or
+ * the filter takes nothing, so their order says nothing and is not offered.
+ */
+function mailConditionRow(condition = { header: 'Subject', pattern: '' }) {
+  const row = el('li', { class: 'mail-condition' });
+  const header = el('input', {
+    type: 'text', list: 'mailfilter-headers', maxlength: '100', required: true, value: condition.header,
+  });
+  const pattern = el('input', { type: 'text', maxlength: '500', required: true, value: condition.pattern });
+  const tick = (name, checked) => {
+    const box = el('input', { type: 'checkbox', checked: Boolean(checked) });
+    const words = el('span', { class: 'switch-label' });
+
+    box.dataset.condition = name;
+
+    return [el('label', { class: 'switch' }, box, el('span', { class: 'switch-track' }), words), words];
+  };
+  const [address, addressWords] = tick('address', condition.address);
+  const [negate, negateWords] = tick('negate', condition.negate);
+  const out = el('button', { type: 'button', class: 'link' });
+
+  header.dataset.condition = 'header';
+  pattern.dataset.condition = 'pattern';
+  swapTheLabel(addressWords, 'mailfilter.exactAddress', 'An address, compared exactly');
+  swapTheLabel(negateWords, 'mailfilter.negate', 'Holds where it is not found');
+  swapTheLabel(out, 'macro.removeStep', 'remove');
+  out.addEventListener('click', () => {
+    const form = row.closest('form');
+
+    row.remove();
+    rowsChanged(form);
+    showConditionBound();
+    $('#mailfilter-add-condition').focus();
+  });
+
+  row.append(
+    el('div', { class: 'grid' }, fieldLabelled('header', header), fieldLabelled('pattern', pattern), address, negate),
+    el('div', { class: 'row' }, out),
+  );
+
+  return row;
+}
+
+/** Offers another condition only while the form holds fewer than the server takes. */
+function showConditionBound() {
+  const add = $('#mailfilter-add-condition');
+  if (add) add.disabled = $$('#mailfilter-conditions > li').length >= MAX_MAIL_CONDITIONS;
+}
+
+/** The conditions the form holds, as the API takes them. */
+function mailConditionsOf() {
+  return $$('#mailfilter-conditions > li').map((row) => ({
+    header: $('[data-condition="header"]', row).value.trim(),
+    pattern: $('[data-condition="pattern"]', row).value.trim(),
+    address: $('[data-condition="address"]', row).checked,
+    negate: $('[data-condition="negate"]', row).checked,
+  }));
+}
+
+/** What the mail filter form says, as the API takes it: an ignored message is given nothing else. */
+function mailFilterBody(form) {
+  const chosen = (name) => (form.elements[name].value ? Number(form.elements[name].value) : null);
+  const set = form.elements.ignore.checked ? { ignore: true } : {
+    queueId: chosen('queueId'),
+    stateId: chosen('stateId'),
+    pendingMinutes: Number(form.elements.pendingMinutes.value) || 0,
+    priorityId: chosen('priorityId'),
+    typeId: chosen('typeId'),
+    ownerId: chosen('ownerId'),
+    responsibleId: chosen('responsibleId'),
+    contactId: chosen('contactId'),
+    organisationId: chosen('organisationId'),
+    serviceLevelId: chosen('serviceLevelId'),
+  };
+
+  return {
+    name: form.elements.name.value.trim(),
+    comment: form.elements.comment.value.trim(),
+    valid: form.elements.valid.checked,
+    stopAfterMatch: form.elements.stopAfterMatch.checked,
+    conditions: mailConditionsOf(),
+    set,
+  };
+}
+
+/** Saves the mail filter form: a new filter, or the one it corrects. */
+function saveMailFilter(form) {
+  const id = form.elements.id.value;
+  const body = JSON.stringify(mailFilterBody(form));
+
+  mutate(
+    () => (id ? api(`/mail-filters/${id}`, { method: 'PUT', body }) : api('/mail-filters', { method: 'POST', body })),
+    id ? t('msg.mailFilterSaved', 'Mail filter saved') : t('msg.mailFilterCreated', 'Mail filter created'),
+    async () => { resetMailFilterForm(); await refreshAll(); },
+  );
+}
+
+/** Opens a mail filter in the form, to correct it. */
+function editMailFilter(filter) {
+  const form = $('#form-mailfilter');
+
+  form.elements.id.value = String(filter.id);
+  form.elements.name.value = filter.name;
+  form.elements.comment.value = filter.comment;
+  form.elements.valid.checked = filter.valid;
+  form.elements.stopAfterMatch.checked = filter.stopAfterMatch;
+  form.elements.ignore.checked = filter.set.ignore;
+  $('#mailfilter-conditions').replaceChildren(...filter.conditions.map((condition) => mailConditionRow(condition)));
+  showConditionBound();
+  fillMailFilterChoices(form, filter.set, { contact: filter.contactName, organisation: filter.organisationName });
+  form.elements.pendingMinutes.value = filter.set.pendingMinutes ? String(filter.set.pendingMinutes) : '';
+  showMailFilterChoices(form);
+
+  const heading = $('#mailfilter-form-title');
+  delete heading.dataset.i18n;
+  delete heading.dataset.i18nSource;
+
+  redrawable('mailFilterFormTitle', () => {
+    heading.textContent = t('mailfilter.edit', 'Change the mail filter {0}').replace('{0}', filter.name);
+  });
+
+  swapTheLabel($('#mailfilter-submit'), 'action.save', 'Save');
+  correctInAWindow(form, resetMailFilterForm, $('#mailfilter-cancel'));
+  form.elements.name.focus();
+}
+
+/** Puts the mail filter form back to adding a new filter, with one empty condition. */
+function resetMailFilterForm() {
+  const form = $('#form-mailfilter');
+  if (!form) return;
+
+  form.reset();
+  form.elements.id.value = '';
+  $('#mailfilter-conditions').replaceChildren(mailConditionRow());
+  showConditionBound();
+  fillMailFilterChoices(form, {}, {});
+  showMailFilterChoices(form);
+
+  stopRedrawing('mailFilterFormTitle');
+  swapTheLabel($('#mailfilter-form-title'), 'mailfilter.create', 'Add a mail filter');
+  swapTheLabel($('#mailfilter-submit'), 'action.create', 'Create');
+  $('#mailfilter-cancel').hidden = true;
+  closeFormPopup(form);
+}
+
+/** Wires the mail filter form: saving, a condition more, ignore and the wait. */
+function wireMailFilters() {
+  const form = $('#form-mailfilter');
+  if (!form) return;
+
+  form.addEventListener('submit', (e) => { e.preventDefault(); saveMailFilter(form); });
+  $('#mailfilter-cancel').addEventListener('click', resetMailFilterForm);
+  $('#mailfilter-add-condition').addEventListener('click', () => {
+    if ($$('#mailfilter-conditions > li').length >= MAX_MAIL_CONDITIONS) return;
+
+    const row = mailConditionRow();
+    $('#mailfilter-conditions').append(row);
+    rowsChanged(form);
+    showConditionBound();
+    $('[data-condition="header"]', row).focus();
+  });
+  form.elements.ignore.addEventListener('change', () => showMailFilterChoices(form));
+  form.elements.stateId.addEventListener('change', () => showMailFilterWait(form));
+  $('#mailfilter-conditions').replaceChildren(mailConditionRow());
 }
 
 /**
@@ -17760,6 +18089,8 @@ function forgetTheLastAccount() {
   cache.ticketTemplates = [];
   cache.mailboxes = [];
   cache.mailboxQueues = [];
+  cache.mailFilters = [];
+  cache.mailFilterLists = { queues: [], states: [], priorities: [], types: [], accounts: [], levels: [] };
   cache.faqCategories = [];
   cache.faqVisibilities = [];
   closeFAQArticle();
@@ -18826,6 +19157,15 @@ const TOUR_STEPS = [
     text: () => t('tour.mailboxes.text',
       'The mailboxes read every minute. A message opens a ticket in its mailbox\'s queue, or lands in the ticket '
       + 'it answers; check a mailbox before you rely on it, or read it now.'),
+  },
+  {
+    target: '#mailfilter-card',
+    view: 'communication',
+    permission: 'communication:write',
+    title: () => t('tour.mailfilters.title', 'What becomes of a message'),
+    text: () => t('tour.mailfilters.text',
+      'The mail filters test every message before anything of it is written: one can ignore it, or choose the '
+      + 'queue, the state, the priority and whom its ticket is for. They run in the order of their names.'),
   },
   {
     target: '#mailserver-card',
@@ -25563,6 +25903,7 @@ function wireForms() {
     ['priority', () => resetCatalogForm('priority')], ['type', () => resetCatalogForm('type')],
     ['calendar', resetCalendarForm], ['sla', resetSlaForm],
     ['notification', resetNotificationForm], ['template', resetTemplateForm], ['mailbox', resetMailboxForm],
+    ['mailfilter', resetMailFilterForm],
     ['catalog', resetGeneralCatalogForm],
     ['macro', resetMacroForm], ['plan', resetPlanForm], ['job', resetJobForm],
   ]) {
