@@ -276,6 +276,9 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// What becomes of a message that arrives, before anything of it is written.
 		20261219010000: {UP: func(d migration.Datasource) error { return createMailFilters(d, dialect) }},
+
+		// How the installation signs in to a mail provider that takes no password.
+		20261219020000: {UP: func(d migration.Datasource) error { return createMailOAuthProfiles(d, dialect) }},
 	})
 }
 
@@ -1784,6 +1787,28 @@ func createMailFilters(d migration.Datasource, dialect string) error {
 		stop_after_match %[2]s NOT NULL DEFAULT %[4]s,
 		data %[5]s NOT NULL
 	)`, primaryKey(dialect), boolean(dialect), trueLiteral(dialect), falseLiteral(dialect), longText(dialect)))
+}
+
+// createMailOAuthProfiles keeps how the installation signs in to a mail
+// provider through OAuth 2: the provider's addresses, the application it is
+// registered as, what it asks for, and the refresh token a sign-in at the
+// provider left. The client secret and the refresh token are stored sealed,
+// which makes them longer than they were typed or given - a refresh token from
+// some providers runs past a thousand characters before it is sealed.
+func createMailOAuthProfiles(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE mail_oauth_profiles (
+		%[1]s,
+		name VARCHAR(120) NOT NULL UNIQUE,
+		auth_url VARCHAR(500) NOT NULL,
+		token_url VARCHAR(500) NOT NULL,
+		client_id VARCHAR(255) NOT NULL,
+		client_secret VARCHAR(1000) NOT NULL DEFAULT '',
+		scope VARCHAR(1000) NOT NULL DEFAULT '',
+		pkce %[2]s NOT NULL DEFAULT %[3]s,
+		valid %[2]s NOT NULL DEFAULT %[3]s,
+		refresh_token VARCHAR(4000) NOT NULL DEFAULT '',
+		authorized_at %[4]s
+	)`, primaryKey(dialect), boolean(dialect), trueLiteral(dialect), timestamp(dialect)))
 }
 
 // addQueueFollowUpRejection keeps what the sender of an answer to a finished

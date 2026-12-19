@@ -22,11 +22,13 @@ type Handlers struct {
 	TicketSearches *rest.TicketSearchHandler
 
 	// MailAccounts are the mailboxes tickets arrive through, MailServer the
-	// server mail goes out through, and MailFilters the rules deciding what
-	// becomes of a message that arrives.
+	// server mail goes out through, MailFilters the rules deciding what becomes
+	// of a message that arrives, and MailOAuth the profiles the installation
+	// signs in to a mail provider with.
 	MailAccounts *rest.MailAccountHandler
 	MailServer   *rest.MailServerHandler
 	MailFilters  *rest.MailFilterHandler
+	MailOAuth    *rest.MailOAuthHandler
 	Customer     *rest.CustomerHandler
 	Me           *rest.MeHandler
 	Settings     *rest.SettingsHandler
@@ -218,6 +220,11 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.POST(base+"/mail-filters", h.MailFilters.Create)
 	app.PUT(base+"/mail-filters/{id}", h.MailFilters.Update)
 	app.DELETE(base+"/mail-filters/{id}", h.MailFilters.Delete)
+	app.GET(base+"/mail-oauth-profiles", h.MailOAuth.List)
+	app.GET(base+"/mail-oauth-profiles/{id}", h.MailOAuth.Get)
+	app.POST(base+"/mail-oauth-profiles", h.MailOAuth.Create)
+	app.PUT(base+"/mail-oauth-profiles/{id}", h.MailOAuth.Update)
+	app.DELETE(base+"/mail-oauth-profiles/{id}", h.MailOAuth.Delete)
 	app.GET(base+"/mail-server", h.MailServer.Get)
 	app.PUT(base+"/mail-server", h.MailServer.Save)
 	app.POST(base+"/mail-server/check", h.MailServer.Check)

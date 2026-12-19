@@ -55,6 +55,7 @@ var BackupTables = []string{
 	"response_templates",
 	"mail_accounts",
 	"mail_filters",
+	"mail_oauth_profiles",
 	"organisations",
 	"organisation_domains",
 	"contacts",

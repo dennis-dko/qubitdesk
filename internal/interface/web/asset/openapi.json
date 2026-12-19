@@ -2911,7 +2911,7 @@
           "settings"
         ],
         "summary": "Who changed how the installation is run",
-        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, notification.created, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, notification.created, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
         "parameters": [
           {
             "name": "q",
@@ -4697,6 +4697,204 @@
           },
           "404": {
             "description": "No such mail filter"
+          }
+        }
+      }
+    },
+    "/mail-oauth-profiles": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "List the sign-in profiles for mail providers",
+        "description": "Takes `communication:write`. Every profile, by name. A profile is how the installation signs in to a mail provider that takes no password - Microsoft 365, Google - through OAuth 2: `name` (unique, case aside), the provider's `authUrl` and `tokenUrl` - https, or http only on the loopback address - the application it is registered as there, `clientId` and `clientSecret`, stored sealed where the installation has a key and never handed out, `clientSecretSet` saying whether there is one, `scope`, what it asks for, `pkce`, whether a code challenge goes with the sign-in, and `valid`. `authorized` and `authorizedAt` say whether and when somebody signed in at the provider through it; a change of the provider, the application or the scope takes that sign-in away.",
+        "responses": {
+          "200": {
+            "description": "Sign-in profiles"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Add a sign-in profile for a mail provider",
+        "description": "Takes `communication:write`. A profile is how the installation signs in to a mail provider that takes no password - Microsoft 365, Google - through OAuth 2: `name` (unique, case aside), the provider's `authUrl` and `tokenUrl` - https, or http only on the loopback address - the application it is registered as there, `clientId` and `clientSecret`, stored sealed where the installation has a key and never handed out, `clientSecretSet` saying whether there is one, `scope`, what it asks for, `pkce`, whether a code challenge goes with the sign-in, and `valid`. `authorized` and `authorizedAt` say whether and when somebody signed in at the provider through it; a change of the provider, the application or the scope takes that sign-in away. `name`, `authUrl`, `tokenUrl` and `clientId` are needed.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "description": "Unique, case aside"
+                  },
+                  "authUrl": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Where the provider's sign-in starts"
+                  },
+                  "tokenUrl": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Where codes and refresh tokens are exchanged"
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "The application as the provider knows it"
+                  },
+                  "clientSecret": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Never handed out again; on a change, one not given is kept and one given empty is taken away"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "What is asked for, separated by spaces; offline_access is what brings a refresh token"
+                  },
+                  "pkce": {
+                    "type": "boolean",
+                    "description": "Send a code challenge with the sign-in; on unless given"
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "description": "Offered to the mailboxes and the outgoing server"
+                  }
+                }
+              },
+              "example": {
+                "name": "Microsoft 365",
+                "authUrl": "https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize",
+                "tokenUrl": "https://login.microsoftonline.com/organizations/oauth2/v2.0/token",
+                "clientId": "00000000-0000-0000-0000-000000000000",
+                "clientSecret": "application-secret",
+                "scope": "https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access",
+                "pkce": true,
+                "valid": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The profile"
+          },
+          "400": {
+            "description": "A field missing or out of bounds, or a provider's address that is not https or local"
+          },
+          "409": {
+            "description": "A profile of that name exists"
+          }
+        }
+      }
+    },
+    "/mail-oauth-profiles/{id}": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Read a sign-in profile for a mail provider",
+        "description": "Takes `communication:write`. One profile, never its secrets.",
+        "responses": {
+          "200": {
+            "description": "The profile"
+          },
+          "404": {
+            "description": "No such profile"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Change a sign-in profile for a mail provider",
+        "description": "Takes `communication:write`. Changes what the body names and leaves the rest; a client secret not given is kept. A change of `authUrl`, `tokenUrl`, `clientId` or `scope` takes away the sign-in made through the profile.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "description": "Unique, case aside"
+                  },
+                  "authUrl": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Where the provider's sign-in starts"
+                  },
+                  "tokenUrl": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Where codes and refresh tokens are exchanged"
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "maxLength": 255,
+                    "description": "The application as the provider knows it"
+                  },
+                  "clientSecret": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Never handed out again; on a change, one not given is kept and one given empty is taken away"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "What is asked for, separated by spaces; offline_access is what brings a refresh token"
+                  },
+                  "pkce": {
+                    "type": "boolean",
+                    "description": "Send a code challenge with the sign-in; on unless given"
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "description": "Offered to the mailboxes and the outgoing server"
+                  }
+                }
+              },
+              "example": {
+                "valid": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The profile"
+          },
+          "400": {
+            "description": "A field out of bounds, or a provider's address that is not https or local"
+          },
+          "404": {
+            "description": "No such profile"
+          },
+          "409": {
+            "description": "Another profile has that name"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Delete a sign-in profile for a mail provider",
+        "description": "Takes `communication:write`. Its secrets go with it.",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "No such profile"
           }
         }
       }

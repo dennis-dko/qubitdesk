@@ -178,6 +178,16 @@ func rewriteStoredSecrets(
 				"SELECT id, password FROM mail_accounts WHERE password <> ''",
 				"UPDATE mail_accounts SET password = ? WHERE id = ?", change)
 		},
+		func() (int, error) {
+			return rewriteSecretColumn(ctx, db, dialect, "sign-in profile's client secret",
+				"SELECT id, client_secret FROM mail_oauth_profiles WHERE client_secret <> ''",
+				"UPDATE mail_oauth_profiles SET client_secret = ? WHERE id = ?", change)
+		},
+		func() (int, error) {
+			return rewriteSecretColumn(ctx, db, dialect, "sign-in profile's refresh token",
+				"SELECT id, refresh_token FROM mail_oauth_profiles WHERE refresh_token <> ''",
+				"UPDATE mail_oauth_profiles SET refresh_token = ? WHERE id = ?", change)
+		},
 	} {
 		n, err := rewrite()
 		changed += n

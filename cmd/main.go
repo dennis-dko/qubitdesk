@@ -1299,6 +1299,8 @@ func main() {
 			mailAccountRepo, queueRepo, secrets, mailbox.Check), mailIntake, authorizer),
 		MailServer:  rest.NewMailServerHandler(outgoingMail, authorizer),
 		MailFilters: rest.NewMailFilterHandler(mailFilters, authorizer),
+		MailOAuth: rest.NewMailOAuthHandler(appservice.NewMailOAuthApplicationService(
+			sqldb.NewMailOAuthProfileRepository(db, cfg.Dialect), secrets), authorizer),
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
 		FAQ:    rest.NewFAQHandler(faq, authorizer),
