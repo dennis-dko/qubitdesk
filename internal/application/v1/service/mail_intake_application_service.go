@@ -27,9 +27,9 @@ type MailReader func(
 type MailParser func(raw []byte) (*model.InboundMail, error)
 
 // MailboxReading is what reading one mailbox did: the tickets its messages
-// opened and answered, the messages already written and those from the
-// installation's own addresses, and why each that could not be taken in was
-// not.
+// opened and answered, the messages already written, those from the
+// installation's own addresses and those a mail filter left untaken, and why
+// each that could not be taken in was not.
 type MailboxReading struct {
 	AccountID uint
 	Name      string
@@ -37,6 +37,7 @@ type MailboxReading struct {
 	Answered  int
 	Known     int
 	Own       int
+	Ignored   int
 	Failed    []string
 	Err       error
 }
@@ -144,6 +145,8 @@ func (s *MailIntakeApplicationService) readOne(
 				reading.Known++
 			case MailOwn:
 				reading.Own++
+			case MailIgnored:
+				reading.Ignored++
 			}
 
 			return nil

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -328,7 +327,7 @@ func (s *TicketApplicationService) OpenFromPortal(
 	return s.openForCustomer(ctx, caller, contact, queue, &model.Article{
 		Sender: model.SenderCustomer, Channel: model.ChannelWeb, CustomerVisible: true,
 		Subject: title, Body: body, AuthorID: callerID(caller), CreatedAt: now,
-	}, title)
+	}, title, model.MailFilterSet{})
 }
 
 // portalQueue is the queue a ticket from the portal is opened in: the one named,
@@ -360,77 +359,6 @@ func (s *TicketApplicationService) portalQueue(ctx context.Context, id *uint) (*
 	}
 
 	return nil, apperror.InvalidFields("queueId")
-}
-
-// openForCustomer opens a ticket in the queue for the contact, with the article
-// as its first.
-func (s *TicketApplicationService) openForCustomer(
-	ctx context.Context,
-	caller *Principal,
-	contact *model.Contact,
-	queue *model.Queue,
-	article *model.Article,
-	title string,
-) (*model.Ticket, error) {
-	now := article.CreatedAt
-	ticket := &model.Ticket{
-		Title: title, QueueID: queue.ID, Channel: article.Channel,
-		CreatedBy: callerID(caller), CreatedAt: now, UpdatedAt: now,
-	}
-
-	state, err := s.stateNamed(ctx, model.StateNew)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := s.placeInState(ticket, state, nil, now); err != nil {
-		return nil, err
-	}
-
-	if ticket.PriorityID, err = s.chosenPriority(ctx, nil); err != nil {
-		return nil, err
-	}
-
-	if ticket.TypeID, err = s.chosenType(ctx, nil); err != nil {
-		return nil, err
-	}
-
-	if contact != nil {
-		if err := s.chooseCustomer(ctx, ticket, customerChoice{contactID: &contact.ID}, nil); err != nil {
-			return nil, err
-		}
-	}
-
-	if err := s.openOwed(ctx, ticket, nil, queue); err != nil {
-		return nil, err
-	}
-
-	if ticket.UpdateDue, err = s.updateOwed(ctx, ticket, []*model.Article{article}, state.Type); err != nil {
-		return nil, err
-	}
-
-	opened, err := s.tickets.Create(ctx, ticket, article, 0, s.numbered(ctx, now))
-	if err != nil {
-		return nil, err
-	}
-
-	s.count(ctx, MetricTicketsOpened, "channel", string(opened.Channel))
-	s.raise(ctx, caller, opened.ID, []model.TicketEvent{model.EventTicketCreate, model.EventArticleCreate})
-
-	return opened, nil
-}
-
-// numbered numbers a ticket opened at the moment: the day in the installation's
-// zone, then the id.
-func (s *TicketApplicationService) numbered(ctx context.Context, now time.Time) func(id uint) string {
-	zone, err := time.LoadLocation(s.zone(ctx))
-	if err != nil {
-		zone = time.UTC
-	}
-
-	day := now.In(zone).Format("20060102")
-
-	return func(id uint) string { return fmt.Sprintf("%s%08d", day, id) }
 }
 
 // AnswerFromPortal is a customer's answer to a ticket they follow, and what it
@@ -528,7 +456,7 @@ func (s *TicketApplicationService) answerAsCustomer(
 
 			article.TicketID = 0
 
-			opened, err := s.openForCustomer(ctx, caller, contact, queue, article, ticket.Title)
+			opened, err := s.openForCustomer(ctx, caller, contact, queue, article, ticket.Title, model.MailFilterSet{})
 			if err != nil {
 				return nil, err
 			}

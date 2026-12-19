@@ -4232,7 +4232,7 @@
           "communication"
         ],
         "summary": "Read a mailbox now",
-        "description": "Takes `communication:write`. Reads the mailbox now, as the minute's reading does: each unseen message is written into the tickets - a ticket of its own in the mailbox's queue for the contact its sender's address belongs to, or an answer in the ticket it answers, found by the id it replies to or by the number behind `Ticket#` in its subject - and marked seen; one already written, or one from a mailbox's own address, is left. A message that cannot be taken in is marked seen and flagged, and named in `failed`. Answers how many tickets were `opened` and `answered`, and how many messages were `known` or `own`.",
+        "description": "Takes `communication:write`. Reads the mailbox now, as the minute's reading does: each unseen message is asked of the mail filters and written into the tickets - a ticket of its own, in the queue a filter names or else the mailbox's, for the contact its sender's address belongs to - made for a person nobody knew - or an answer in the ticket it answers, found by the id it replies to or by the number behind `Ticket#` in its subject - and marked seen; one already written, one from a mailbox's own address, or one a filter ignores, is left. A message that cannot be taken in is marked seen and flagged, and named in `failed`. Answers how many tickets were `opened` and `answered`, and how many messages were `known`, `own` or `ignored`.",
         "responses": {
           "201": {
             "description": "What the reading did"

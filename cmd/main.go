@@ -749,6 +749,7 @@ func main() {
 
 			return name
 		}).WithMetrics(app.Metrics()).WithConfig(sysConfig).WithOutgoing(outgoingMail.OutgoingMail).
+		WithMailFilters(mailFilters).
 		WithServiceLevels(levelRepo, calendarRepo, func(ctx context.Context) string {
 			place, err := settingsService.HolidayPlace(ctx)
 			if err != nil {

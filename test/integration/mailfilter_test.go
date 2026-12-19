@@ -121,3 +121,87 @@ func TestMailFiltersAreKeptOverHTTP(t *testing.T) {
 		t.Errorf("a deleted filter was answered %d, want 404", gone.Status)
 	}
 }
+
+// Reading a mailbox asks the mail filters, over a real IMAP server and on every
+// database: a newsletter the filters ignore is left untaken and counted so,
+// and an alert whose filter names a queue and a priority opens its ticket
+// there, with that priority.
+func TestReadingAMailboxAsksTheMailFilters(t *testing.T) {
+	t.Parallel()
+
+	port := imapForTheApplication(t,
+		"From: Offers <news@shop.example>\r\nTo: desk@example.com\r\nList-Id: Offers <offers.shop.example>\r\n"+
+			"Subject: This week's offers\r\nMessage-ID: <n1@shop.example>\r\n\r\nBuy now.\r\n",
+		"From: Monitor <alerts@monitor.example>\r\nTo: desk@example.com\r\nSubject: CRITICAL: disk full\r\n"+
+			"Message-ID: <a1@monitor.example>\r\n\r\nThe disk on db1 is full.\r\n")
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	var operations struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/queues", map[string]any{"name": "Operations"}),
+		http.StatusCreated).Data(t, &operations)
+
+	var priorities catalogList
+
+	admin.must(admin.api(http.MethodGet, "/ticket-priorities", nil), http.StatusOK).Data(t, &priorities)
+
+	var high uint
+
+	for _, priority := range priorities.Items {
+		if priority.Name == "high" {
+			high = priority.ID
+		}
+	}
+
+	admin.must(admin.api(http.MethodPost, "/mail-filters", map[string]any{
+		"name": "Newsletters", "conditions": []map[string]any{{"header": "List-Id", "pattern": "."}},
+		"set": map[string]any{"ignore": true},
+	}), http.StatusCreated)
+
+	admin.must(admin.api(http.MethodPost, "/mail-filters", map[string]any{
+		"name": "Alerts", "conditions": []map[string]any{
+			{"header": "From", "pattern": "alerts@monitor.example", "address": true},
+			{"header": "Subject", "pattern": "^critical"},
+		},
+		"set": map[string]any{"queueId": operations.ID, "priorityId": high},
+	}), http.StatusCreated)
+
+	var made struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/mail-accounts", map[string]any{
+		"name": "Support", "host": "127.0.0.1", "port": port, "username": "desk@example.com",
+		"password": "desk-password", "security": "none", "queueId": desk,
+	}), http.StatusCreated).Data(t, &made)
+
+	var reading struct {
+		Opened  int      `json:"opened"`
+		Ignored int      `json:"ignored"`
+		Failed  []string `json:"failed"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/mail-accounts/"+strconv.FormatUint(uint64(made.ID), 10)+"/read", nil),
+		http.StatusCreated, http.StatusOK).Data(t, &reading)
+
+	if reading.Opened != 1 || reading.Ignored != 1 || len(reading.Failed) != 0 {
+		t.Errorf("the reading did %+v; want the alert opened and the newsletter ignored", reading)
+	}
+
+	var page struct {
+		Items []ticketResponse `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/tickets?queue="+strconv.FormatUint(uint64(operations.ID), 10), nil),
+		http.StatusOK).Data(t, &page)
+
+	if len(page.Items) != 1 || page.Items[0].Title != "CRITICAL: disk full" ||
+		page.Items[0].QueueID != operations.ID || page.Items[0].PriorityID != high {
+		t.Errorf("Operations holds %+v; want the alert, at high priority", page.Items)
+	}
+}

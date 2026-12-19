@@ -176,6 +176,8 @@ type TicketApplicationService struct {
 
 	outgoing OutgoingServer
 
+	filters MailFilters
+
 	// raised hears what a person's change did to a ticket, for the jobs whose
 	// event-based plans wait for it; nil hears nothing - see WithEvents.
 	raised func(ctx context.Context, ticketID uint, events []model.TicketEvent)

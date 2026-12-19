@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net/textproto"
 	"strings"
 
 	_ "github.com/emersion/go-message/charset" // the charsets mail is written in, from x/text
@@ -45,6 +46,7 @@ func Parse(raw []byte) (*model.InboundMail, error) {
 	message.References, _ = header.MsgIDList("References")
 
 	message.Automatic = fromAProgram(header)
+	message.Header = headerFields(header)
 
 	var plain, rich string
 
@@ -85,6 +87,25 @@ func Parse(raw []byte) (*model.InboundMail, error) {
 	message.Body = strings.TrimSpace(message.Body)
 
 	return message, nil
+}
+
+// headerFields is every field of a header by its canonical name, decoded to
+// text - a field in a charset nobody knows kept as it arrived - for a mail
+// filter to test.
+func headerFields(header mail.Header) map[string][]string {
+	fields := map[string][]string{}
+
+	for each := header.Fields(); each.Next(); {
+		text, err := each.Text()
+		if err != nil {
+			text = each.Value()
+		}
+
+		key := textproto.CanonicalMIMEHeaderKey(each.Key())
+		fields[key] = append(fields[key], text)
+	}
+
+	return fields
 }
 
 // addresses reads a header's list of addresses, none where it cannot be read.

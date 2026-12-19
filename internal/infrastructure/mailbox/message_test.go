@@ -154,3 +154,31 @@ func TestAMessageSaysWhatItIsAndWhatWasCut(t *testing.T) {
 			len(long), len(message.Body), message.Cut)
 	}
 }
+
+// Every field of a message's header is kept for the mail filters to test, by
+// its canonical name, decoded to text, and each time it occurs.
+func TestAMessageKeepsEveryFieldOfItsHeaderForTheFilters(t *testing.T) {
+	message, err := mailbox.Parse(crlf(
+		"From: Carl <carl@example.com>",
+		"Subject: Printer",
+		"x-spam-flag: YES",
+		"X-Customer: =?iso-8859-1?q?M=FCller_GmbH?=",
+		"Received: from relay.example.net",
+		"Received: from mx.example.org",
+		"",
+		"It jams."))
+	if err != nil {
+		t.Fatalf("parse the message: %v", err)
+	}
+
+	for name, want := range map[string][]string{
+		"X-Spam-Flag": {"YES"},
+		"X-Customer":  {"Müller GmbH"},
+		"Received":    {"from relay.example.net", "from mx.example.org"},
+		"From":        {"Carl <carl@example.com>"},
+	} {
+		if got := message.Header[name]; !slices.Equal(got, want) {
+			t.Errorf("the header %s was kept as %q, want %q", name, got, want)
+		}
+	}
+}

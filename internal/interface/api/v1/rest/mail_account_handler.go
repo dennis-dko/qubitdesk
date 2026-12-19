@@ -34,6 +34,7 @@ type MailReadingResponse struct {
 	Answered int      `json:"answered"`
 	Known    int      `json:"known"`
 	Own      int      `json:"own"`
+	Ignored  int      `json:"ignored"`
 	Failed   []string `json:"failed"`
 }
 
@@ -64,7 +65,8 @@ func (h *MailAccountHandler) Read(c *gofr.Context) (any, error) {
 	}
 
 	return MailReadingResponse{
-		Opened: reading.Opened, Answered: reading.Answered, Known: reading.Known, Own: reading.Own, Failed: failed,
+		Opened: reading.Opened, Answered: reading.Answered, Known: reading.Known, Own: reading.Own,
+		Ignored: reading.Ignored, Failed: failed,
 	}, nil
 }
 

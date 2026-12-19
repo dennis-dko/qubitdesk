@@ -34,7 +34,24 @@ const (
 	// MailRejected is an answer to a finished ticket whose queue takes none, the
 	// sender told so.
 	MailRejected = "rejected"
+
+	// MailIgnored is a message a mail filter left untaken.
+	MailIgnored = "ignored"
 )
+
+// MailFilters decide what becomes of a message that arrives, before anything
+// of it is written.
+type MailFilters interface {
+	Verdict(ctx context.Context, message *model.InboundMail) (MailVerdict, error)
+}
+
+// WithMailFilters attaches the mail filters. Optional: without them every
+// message is taken in as it is.
+func (s *TicketApplicationService) WithMailFilters(filters MailFilters) *TicketApplicationService {
+	s.filters = filters
+
+	return s
+}
 
 // aCustomerByMail is who writes a message that arrives: a customer whom no
 // account stands for. Not the application, whose own changes the automation
@@ -91,9 +108,24 @@ func (s *TicketApplicationService) Receive(
 		return MailOwn, nil
 	}
 
-	contact, err := s.senderContact(ctx, mail)
+	verdict, err := s.filtered(ctx, mail)
 	if err != nil {
 		return "", err
+	}
+
+	if verdict.Set.Ignore {
+		return MailIgnored, nil
+	}
+
+	contact, err := s.filteredContact(ctx, verdict.Set.ContactID)
+	if err != nil {
+		return "", err
+	}
+
+	if contact == nil {
+		if contact, err = s.senderContact(ctx, mail); err != nil {
+			return "", err
+		}
 	}
 
 	article := s.mailArticle(mail, contact)
@@ -128,12 +160,14 @@ func (s *TicketApplicationService) Receive(
 			outcome = MailOpened
 		}
 	} else {
-		queue, err := mailQueue(queues, mail, queueID)
-		if err != nil {
-			return "", err
+		queue := filteredQueue(queues, verdict.Set.QueueID)
+		if queue == nil {
+			if queue, err = mailQueue(queues, mail, queueID); err != nil {
+				return "", err
+			}
 		}
 
-		opened, err := s.openForCustomer(ctx, caller, contact, queue, article, mailTitle(mail))
+		opened, err := s.openForCustomer(ctx, caller, contact, queue, article, mailTitle(mail), verdict.Set)
 		if err != nil {
 			return "", err
 		}
@@ -299,6 +333,55 @@ func (s *TicketApplicationService) mailArticle(mail *model.InboundMail, contact 
 	}
 
 	return article
+}
+
+// filtered is what the mail filters make of a message, nothing where none are
+// attached.
+func (s *TicketApplicationService) filtered(ctx context.Context, mail *model.InboundMail) (MailVerdict, error) {
+	if s.filters == nil {
+		return MailVerdict{}, nil
+	}
+
+	return s.filters.Verdict(ctx, mail)
+}
+
+// filteredContact is the contact a mail filter chose, while it is there and
+// still offered; nil otherwise, for the sender's own to be found.
+func (s *TicketApplicationService) filteredContact(ctx context.Context, id *uint) (*model.Contact, error) {
+	if id == nil {
+		return nil, nil
+	}
+
+	contact, err := s.contacts.GetByID(ctx, *id)
+	if apperror.KindOf(err) == apperror.KindNotFound {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	if !contact.Valid {
+		return nil, nil
+	}
+
+	return contact, nil
+}
+
+// filteredQueue is the queue a mail filter chose, while it still takes tickets;
+// nil otherwise, for the message's own addresses and its mailbox to decide.
+func filteredQueue(queues []*model.Queue, id *uint) *model.Queue {
+	if id == nil {
+		return nil
+	}
+
+	for _, queue := range queues {
+		if queue.ID == *id && queue.Valid {
+			return queue
+		}
+	}
+
+	return nil
 }
 
 // senderContact is the contact a message's sender is: the one their address
