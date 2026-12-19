@@ -5,10 +5,13 @@ package integration
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/test/imaptest"
 	"github.com/dennis-dko/qubitdesk/test/oidctest"
+	"github.com/dennis-dko/qubitdesk/test/smtptest"
 )
 
 // profileSignedInAt sets up a sign-in profile for provider and signs in at the
@@ -110,5 +113,61 @@ func TestAMailboxSignsInThroughAProfileOverHTTP(t *testing.T) {
 	if refused := admin.api(http.MethodPost, "/mail-accounts/check", byPassword); codeOf(refused) != "mailSignInRefused" {
 		t.Errorf("trying the mailbox by its password was answered %d %s; want the sign-in refused",
 			refused.Status, refused.Body)
+	}
+}
+
+// The outgoing server at a provider that takes no password signs in through a
+// sign-in profile over HTTP on every database: kept naming the profile and no
+// password, it is tried, and the minute's sending hands an answer by mail to it
+// signed in with an access token the provider gave.
+func TestTheOutgoingServerSignsInThroughAProfileOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	provider := oidctest.Start(t)
+	smtp := smtptest.Start(t, "desk@example.com", "desk-password", smtptest.XOAuth2(provider.GaveAccess))
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+	profile := profileSignedInAt(t, admin, provider)
+
+	server := map[string]any{
+		"host": "127.0.0.1", "port": smtp.Port, "security": "none", "username": "desk@example.com",
+		"from": "desk@example.com", "oauthProfileId": profile,
+	}
+
+	admin.must(admin.api(http.MethodPost, "/mail-server/check", server), http.StatusCreated, http.StatusOK)
+
+	var kept struct {
+		PasswordSet    bool  `json:"passwordSet"`
+		OAuthProfileID *uint `json:"oauthProfileId"`
+	}
+
+	admin.must(admin.api(http.MethodPut, "/mail-server", server), http.StatusOK).Data(t, &kept)
+
+	if kept.PasswordSet || kept.OAuthProfileID == nil || *kept.OAuthProfileID != profile {
+		t.Errorf("the server was kept as %+v; want it naming profile %d with no password", kept, profile)
+	}
+
+	var carl, ticket struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/contacts", map[string]any{
+		"name": "Carl Customer", "email": "carl@example.com",
+	}), http.StatusCreated, http.StatusOK).Data(t, &carl)
+
+	admin.must(admin.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "Printer jams", "queueId": desk, "body": "It jams on every page.", "contactId": carl.ID,
+	}), http.StatusCreated, http.StatusOK).Data(t, &ticket)
+
+	admin.must(admin.api(http.MethodPost, "/tickets/"+strconv.FormatUint(uint64(ticket.ID), 10)+"/articles",
+		map[string]any{"channel": "email", "body": "It is fixed.", "to": "carl@example.com"}),
+		http.StatusCreated, http.StatusOK)
+
+	if sent := smtp.WaitFor(t, 1, 90*time.Second)[0]; sent.User != "desk@example.com" ||
+		!strings.Contains(string(sent.Data), "It is fixed.") {
+		t.Errorf("the server took %q signed in as %q; want the answer, signed in through the profile",
+			sent.Data, sent.User)
 	}
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 
@@ -25,6 +26,7 @@ type OutgoingMailApplicationService struct {
 	settings repository.SettingsRepository
 	secrets  *security.Sealer
 	check    OutgoingChecker
+	profiles *MailOAuthApplicationService
 }
 
 // NewOutgoingMailApplicationService wires the outgoing server. secrets may be
@@ -36,6 +38,16 @@ func NewOutgoingMailApplicationService(
 	check OutgoingChecker,
 ) *OutgoingMailApplicationService {
 	return &OutgoingMailApplicationService{settings: settings, secrets: secrets, check: check}
+}
+
+// WithSignInProfiles attaches the profiles the server can sign in through
+// instead of a password. Without them a server naming one is refused.
+func (s *OutgoingMailApplicationService) WithSignInProfiles(
+	profiles *MailOAuthApplicationService,
+) *OutgoingMailApplicationService {
+	s.profiles = profiles
+
+	return s
 }
 
 // OutgoingMail is the outgoing server with its password opened, for whatever
@@ -61,6 +73,38 @@ func (s *OutgoingMailApplicationService) OutgoingMail(ctx context.Context) (mode
 	server.Password = password
 
 	return server, nil
+}
+
+// ForSending is the outgoing server as a message is handed to it: with what it
+// signs in with in place of its password, which is the access token its
+// sign-in profile gets where it names one. A token that cannot be had fails
+// the sending before anything is tried, so that no message counts an attempt
+// for a sign-in nobody can make.
+func (s *OutgoingMailApplicationService) ForSending(ctx context.Context) (model.OutgoingMail, error) {
+	server, err := s.OutgoingMail(ctx)
+	if err != nil || !server.Sends() {
+		return server, err
+	}
+
+	if server.Password, err = s.secretOf(ctx, server); err != nil {
+		return model.OutgoingMail{}, err
+	}
+
+	return server, nil
+}
+
+// secretOf is what the server signs in with: the access token its sign-in
+// profile gets, or else its password.
+func (s *OutgoingMailApplicationService) secretOf(ctx context.Context, server model.OutgoingMail) (string, error) {
+	if server.OAuthProfileID == nil {
+		return server.Password, nil
+	}
+
+	if s.profiles == nil {
+		return "", apperror.Internal(errors.New("no sign-in profiles are attached"))
+	}
+
+	return s.profiles.AccessToken(ctx, *server.OAuthProfileID)
 }
 
 // Save checks the outgoing server whole and keeps it.
@@ -102,13 +146,20 @@ func (s *OutgoingMailApplicationService) Check(ctx context.Context, cmd command.
 		return apperror.InvalidFields("host")
 	}
 
-	return s.check(ctx, server, server.Password)
+	secret, err := s.secretOf(ctx, server)
+	if err != nil {
+		return err
+	}
+
+	return s.check(ctx, server, secret)
 }
 
 // apply turns what the card says into an outgoing server and checks it whole:
 // with a host, a port that is a port, a way of reaching it that exists - in the
-// clear only on the loopback address - and an address to send from. Without a
-// host it sends nothing, and the rest is kept as it was typed.
+// clear only on the loopback address - an address to send from, and one way of
+// signing in: a password, or a sign-in profile that can be chosen, which keeps
+// no password and needs the name to sign in as. Without a host it sends
+// nothing, and the rest is kept as it was typed.
 func (s *OutgoingMailApplicationService) apply(
 	ctx context.Context,
 	cmd command.OutgoingMailCommand,
@@ -116,10 +167,11 @@ func (s *OutgoingMailApplicationService) apply(
 	server := model.OutgoingMail{
 		Host: strings.TrimSpace(cmd.Host), Port: cmd.Port, Security: model.MailSecurity(strings.TrimSpace(cmd.Security)),
 		Username: strings.TrimSpace(cmd.Username), Password: cmd.Password, From: normalizeEmail(cmd.From),
+		OAuthProfileID: cmd.OAuthProfileID,
 	}
 
 	switch {
-	case server.Username == "":
+	case server.Username == "" || server.OAuthProfileID != nil:
 		server.Password = ""
 	case server.Password == "":
 		stored, err := s.OutgoingMail(ctx)
@@ -153,8 +205,12 @@ func (s *OutgoingMailApplicationService) apply(
 		invalid = append(invalid, "username")
 	}
 
-	if model.TooLong(server.Password, model.MaxMailPassword) {
+	if model.TooLong(server.Password, model.MaxMailPassword) || (server.OAuthProfileID != nil && cmd.Password != "") {
 		invalid = append(invalid, "password")
+	}
+
+	if server.OAuthProfileID != nil && server.Username == "" {
+		invalid = append(invalid, "username")
 	}
 
 	if !validEmail(server.From) || model.TooLong(server.From, model.MaxEmailLength) {
@@ -168,6 +224,17 @@ func (s *OutgoingMailApplicationService) apply(
 	if server.Security == model.MailSecurityNone && !model.Loopback(server.Host) {
 		return model.OutgoingMail{}, apperror.Invalidf("a mail server on %s is reached in the clear only from this "+
 			"machine", server.Host).WithCode("mailPlainNotLocal", server.Host)
+	}
+
+	if server.OAuthProfileID != nil {
+		stored, err := s.OutgoingMail(ctx)
+		if err != nil {
+			return model.OutgoingMail{}, err
+		}
+
+		if err := choosableProfile(ctx, s.profiles, *server.OAuthProfileID, stored.OAuthProfileID); err != nil {
+			return model.OutgoingMail{}, err
+		}
 	}
 
 	return server, nil

@@ -14167,17 +14167,21 @@ function drawMailServer(server) {
   form.elements.password.value = '';
   form.elements.password.placeholder = server?.passwordSet ? t('mailbox.passwordKept', 'kept unless typed again') : '';
   form.elements.from.value = server?.from ?? '';
+  fillSignInChoice(form, server?.oauthProfileId ?? null);
 }
 
-/** What the outgoing server's card says, as the API takes it. */
+/** What the outgoing server's card says, as the API takes it: a profile, or else the password. */
 function mailServerBody(form) {
+  const profile = form.elements.oauthProfileId.value;
+
   return JSON.stringify({
     host: form.elements.host.value.trim(),
     port: Number(form.elements.port.value) || 0,
     security: form.elements.security.value,
     username: form.elements.username.value.trim(),
-    password: form.elements.password.value,
+    password: profile ? '' : form.elements.password.value,
     from: form.elements.from.value.trim(),
+    oauthProfileId: profile ? Number(profile) : null,
   });
 }
 
@@ -14190,6 +14194,7 @@ function wireMailServer() {
   const form = $('#form-mailserver');
   if (!form) return;
 
+  form.elements.oauthProfileId.addEventListener('change', () => showThePasswordFor(form));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     mutate(() => api('/mail-server', { method: 'PUT', body: mailServerBody(form) }),

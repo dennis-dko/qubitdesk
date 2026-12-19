@@ -220,6 +220,31 @@ func (s *MailOAuthApplicationService) apply(
 	return nil
 }
 
+// choosableProfile refuses a sign-in profile that cannot be chosen: one not
+// there, or one no longer offered unless named is it already - a profile
+// retired since stays where it is named. The refusal names oauthProfileId, the
+// field every form chooses a profile in; without profiles nothing is choosable.
+func choosableProfile(ctx context.Context, profiles *MailOAuthApplicationService, id uint, named *uint) error {
+	if profiles == nil {
+		return apperror.InvalidFields("oauthProfileId")
+	}
+
+	profile, err := profiles.Get(ctx, id)
+	if apperror.KindOf(err) == apperror.KindNotFound {
+		return apperror.InvalidFields("oauthProfileId")
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if !profile.Valid && (named == nil || *named != profile.ID) {
+		return apperror.InvalidFields("oauthProfileId")
+	}
+
+	return nil
+}
+
 // nameIsFree refuses a name another profile has, case aside.
 func (s *MailOAuthApplicationService) nameIsFree(ctx context.Context, profile *model.MailOAuthProfile) error {
 	all, err := s.profiles.GetAll(ctx)

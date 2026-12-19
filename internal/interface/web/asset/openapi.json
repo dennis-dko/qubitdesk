@@ -4993,7 +4993,7 @@
           "communication"
         ],
         "summary": "Read the outgoing mail server",
-        "description": "Takes `communication:write`. The server the installation's mail goes out through, one for every queue: `host` and `port`, `security` - `tls`, `starttls`, or `none` on this machine alone - `username`, whether a password is kept (`passwordSet`; the password itself is never handed out) and `from`, the address mail goes out from where its queue has none. Without a host nothing is sent.",
+        "description": "Takes `communication:write`. The server the installation's mail goes out through, one for every queue: `host` and `port`, `security` - `tls`, `starttls`, or `none` on this machine alone - `username`, whether a password is kept (`passwordSet`; the password itself is never handed out), or `oauthProfileId`, the sign-in profile it signs in through instead with the access token the profile gets, for a provider that takes no password and `from`, the address mail goes out from where its queue has none. Without a host nothing is sent.",
         "responses": {
           "200": {
             "description": "The outgoing server, without its password"
@@ -5005,7 +5005,7 @@
           "communication"
         ],
         "summary": "Set the outgoing mail server up",
-        "description": "Takes `communication:write`. Keeps the server whole as the body has it: a password left empty keeps the stored one, a username left empty signs in to nothing and keeps no password, and a host left empty sends nothing. The password is sealed where the installation has a key.",
+        "description": "Takes `communication:write`. Keeps the server whole as the body has it: a password left empty keeps the stored one, a username left empty signs in to nothing and keeps no password, `oauthProfileId` signs in through a sign-in profile instead - it keeps no password then, needs the username, and a profile no longer offered is not newly chosen - and a host left empty sends nothing. The password is sealed where the installation has a key.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5037,6 +5037,10 @@
                   "password": {
                     "type": "string",
                     "description": "Never handed out again; left empty, the stored one is kept"
+                  },
+                  "oauthProfileId": {
+                    "type": "integer",
+                    "description": "The sign-in profile it signs in through instead of a password; none where absent"
                   },
                   "from": {
                     "type": "string",
@@ -5071,7 +5075,7 @@
           "communication"
         ],
         "summary": "Try the outgoing mail server",
-        "description": "Takes `communication:write`. Signs in to the server as the body has it - with the stored password where none is typed - and offers it the address mail goes out from as sender and recipient, then takes both back: nothing is sent and nothing kept. Answers `{\"checked\": true}`.",
+        "description": "Takes `communication:write`. Signs in to the server as the body has it - with the stored password where none is typed, or the access token its sign-in profile gets - and offers it the address mail goes out from as sender and recipient, then takes both back: nothing is sent and nothing kept. Answers `{\"checked\": true}`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -5103,6 +5107,10 @@
                   "password": {
                     "type": "string",
                     "description": "Never handed out again; left empty, the stored one is kept"
+                  },
+                  "oauthProfileId": {
+                    "type": "integer",
+                    "description": "The sign-in profile it signs in through instead of a password; none where absent"
                   },
                   "from": {
                     "type": "string",

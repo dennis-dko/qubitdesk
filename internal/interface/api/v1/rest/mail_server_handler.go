@@ -31,6 +31,8 @@ type MailServerRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
 	From     string `json:"from"`
+
+	OAuthProfileID *uint `json:"oauthProfileId"`
 }
 
 // MailServerResponse is the outgoing server without its password, which is
@@ -42,6 +44,8 @@ type MailServerResponse struct {
 	Username    string `json:"username"`
 	PasswordSet bool   `json:"passwordSet"`
 	From        string `json:"from"`
+
+	OAuthProfileID *uint `json:"oauthProfileId"`
 }
 
 // MailServerCheckResponse is what trying the outgoing server found: that it
@@ -53,13 +57,14 @@ type MailServerCheckResponse struct {
 func (r MailServerRequest) command() command.OutgoingMailCommand {
 	return command.OutgoingMailCommand{
 		Host: r.Host, Port: r.Port, Security: r.Security, Username: r.Username, Password: r.Password, From: r.From,
+		OAuthProfileID: r.OAuthProfileID,
 	}
 }
 
 func newMailServerResponse(server model.OutgoingMail) MailServerResponse {
 	return MailServerResponse{
 		Host: server.Host, Port: server.Port, Security: string(server.Security), Username: server.Username,
-		PasswordSet: server.Password != "", From: server.From,
+		PasswordSet: server.Password != "", From: server.From, OAuthProfileID: server.OAuthProfileID,
 	}
 }
 

@@ -736,9 +736,16 @@ func main() {
 	sysConfig.WithCheck(model.ConfigTimeWorkingHours, calendars.CanBeTheInstallations)
 	jobRepo := sqldb.NewJobRepository(db, cfg.Dialect)
 	ticketRepo := sqldb.NewTicketRepository(db, cfg.Dialect)
+	// The profiles a mailbox or the outgoing server signs in to its provider
+	// through, and the access tokens they get: one service for the routes, the
+	// readings and the sending alike, so that one lock holds every renewal of a
+	// refresh token and every write of one.
+	mailOAuth := appservice.NewMailOAuthApplicationService(sqldb.NewMailOAuthProfileRepository(db, cfg.Dialect),
+		secrets).WithClient(mailbox.NewOAuth(15 * time.Second))
 	// The server mail goes out through: set up on the communication screen, read
 	// by an answer written to go out and by the minute's sending.
-	outgoingMail := appservice.NewOutgoingMailApplicationService(settingsRepo, secrets, mailbox.CheckOutgoing)
+	outgoingMail := appservice.NewOutgoingMailApplicationService(settingsRepo, secrets, mailbox.CheckOutgoing).
+		WithSignInProfiles(mailOAuth)
 
 	tickets := appservice.NewTicketApplicationService(ticketRepo, queueRepo,
 		catalogRepos, customerRepos, userRepo, roleRepo, func(ctx context.Context) string {
@@ -834,12 +841,6 @@ func main() {
 	// messages a mailbox a minute: a backlog is worked through over the minutes
 	// that follow rather than in one reading nobody can wait for.
 	mailAccountRepo := sqldb.NewMailAccountRepository(db, cfg.Dialect)
-	// The profiles a mailbox signs in to its provider through, and the access
-	// tokens they get: one service for the routes and the readings alike, so
-	// that one lock holds every renewal of a refresh token and every write of
-	// one.
-	mailOAuth := appservice.NewMailOAuthApplicationService(sqldb.NewMailOAuthProfileRepository(db, cfg.Dialect),
-		secrets).WithClient(mailbox.NewOAuth(15 * time.Second))
 	mailIntake := appservice.NewMailIntakeApplicationService(mailAccountRepo, tickets, secrets,
 		func(ctx context.Context, account model.MailAccount, password string,
 			receive func(context.Context, []byte) error,
@@ -1393,7 +1394,7 @@ func main() {
 	// as the intake reads what comes in: a server that answers slowly holds up
 	// nobody's answer.
 	mailOutbox := appservice.NewMailOutboxService(sqldb.NewMailOutboxRepository(db, cfg.Dialect),
-		outgoingMail.OutgoingMail, mailbox.Compose, mailbox.Recipients, mailbox.Send, mailbox.Temporary).
+		outgoingMail.ForSending, mailbox.Compose, mailbox.Recipients, mailbox.Send, mailbox.Temporary).
 		WithNotifications(sqldb.NewNotificationMailRepository(db, cfg.Dialect), mailbox.ComposeNotification)
 
 	app.AddCronJob("* * * * *", "mail-sending", func(ctx *gofr.Context) {

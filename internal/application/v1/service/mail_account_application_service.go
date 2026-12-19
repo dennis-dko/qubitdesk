@@ -265,9 +265,11 @@ func (s *MailAccountApplicationService) apply(
 	}
 
 	if cmd.OAuthProfileID != nil {
-		if err := s.signInThrough(ctx, account, *cmd.OAuthProfileID); err != nil {
+		if err := choosableProfile(ctx, s.profiles, *cmd.OAuthProfileID, account.OAuthProfileID); err != nil {
 			return err
 		}
+
+		account.OAuthProfileID = cmd.OAuthProfileID
 	}
 
 	if err := s.nameIsFree(ctx, account); err != nil {
@@ -285,33 +287,6 @@ func (s *MailAccountApplicationService) apply(
 
 		account.Password = sealed
 	}
-
-	return nil
-}
-
-// signInThrough names the profile given as the one the mailbox signs in
-// through: one that is there and still offered, or the one it names already,
-// which a profile retired since does not take from it.
-func (s *MailAccountApplicationService) signInThrough(ctx context.Context, account *model.MailAccount, id uint) error {
-	if s.profiles == nil {
-		return apperror.InvalidFields("oauthProfileId")
-	}
-
-	profile, err := s.profiles.Get(ctx, id)
-	if apperror.KindOf(err) == apperror.KindNotFound {
-		return apperror.InvalidFields("oauthProfileId")
-	}
-
-	if err != nil {
-		return err
-	}
-
-	named := account.OAuthProfileID != nil && *account.OAuthProfileID == profile.ID
-	if !profile.Valid && !named {
-		return apperror.InvalidFields("oauthProfileId")
-	}
-
-	account.OAuthProfileID = &profile.ID
 
 	return nil
 }

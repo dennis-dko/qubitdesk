@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
@@ -13,6 +14,7 @@ import (
 // one signed in at a fake provider, and a retired one.
 type profileMailFixture struct {
 	mailFixture
+	profiles          *service.MailOAuthApplicationService
 	signedIn, retired *model.MailOAuthProfile
 }
 
@@ -25,6 +27,7 @@ func newProfileMailFixture(t *testing.T) profileMailFixture {
 	profiles, _, _ := newMailOAuthFixture(t)
 	provider := &fakeMailProvider{expires: time.Now().Add(time.Hour)}
 	profiles.WithClient(provider)
+	f.profiles = profiles
 
 	var err error
 	if f.signedIn, err = profiles.Create(ctx, microsoft()); err != nil {
