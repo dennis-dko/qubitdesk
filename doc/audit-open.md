@@ -18,7 +18,16 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-None.
+- The ticket list scrolls sideways on every screen narrower than 1,929 pixels:
+  its eight columns need 1,285 pixels, and the content column is 1,080 there,
+  as decided on 2026-11-30 so that the backdrop's pulse and clock stay beside
+  the cards. Owner and Changed lie off to the right until the list is
+  scrolled. Three ways out, each a matter of taste rather than of correctness:
+  let the ticket list alone use more of a wide screen, covering part of the
+  backdrop; shorten what is wide - the number's pill and the date in Changed;
+  or show fewer columns until a heading asks for more. Raised on 2026-12-19
+  while taking the README's pictures, whose picture of the list is taken on a
+  screen wide enough to show them all.
 
 ## Measurements reading cannot make
 

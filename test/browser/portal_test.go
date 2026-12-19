@@ -164,9 +164,18 @@ func (p *page) becomeCustomer() {
 	p.awaitJSON(`api('/contacts/`+strconv.FormatUint(uint64(carl.ID), 10)+`/portal-access', { method: 'PUT',
 		body: JSON.stringify({ password: 'initial-password-1' }) })`, nil)
 
+	p.enterThePortalAs("carl@example.com")
+}
+
+// enterThePortalAs signs out and signs in to the portal as the contact whose
+// address is given, past the initial password the portal was given them with -
+// initial-password-1 - the greeting settled.
+func (p *page) enterThePortalAs(address string) {
+	p.t.Helper()
+
 	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
-	p.signIn("carl@example.com", "initial-password-1")
+	p.signIn(address, "initial-password-1")
 	p.waitGone("#login-screen")
 	p.settled()
 
@@ -175,7 +184,7 @@ func (p *page) becomeCustomer() {
 		p.click(`#settings-tabs [data-card-tab="signin"]`),
 		chromedp.WaitVisible("#form-password", chromedp.ByID),
 		chromedp.SendKeys(`#form-password input[name="currentPassword"]`, "initial-password-1", chromedp.ByQuery),
-		chromedp.SendKeys(`#form-password input[name="newPassword"]`, "carls-own-password", chromedp.ByQuery),
+		chromedp.SendKeys(`#form-password input[name="newPassword"]`, "a-customers-own-password", chromedp.ByQuery),
 		p.click(`#form-password button[type="submit"]`))
 	p.waitGone("#password-banner")
 	p.settleWelcome()

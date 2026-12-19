@@ -1,9 +1,10 @@
 <h1 align="center"><img src="internal/interface/web/asset/favicon.svg" alt="" width="72" align="absmiddle"> QubitDesk</h1>
 
 <p align="center">
-  <b>Project time tracking in a single self-contained binary.</b><br>
-  A web interface, a REST API and an Android app for recording where working
-  hours go — self-hosted, on SQLite, PostgreSQL or MySQL.
+  <b>A help desk in a single self-contained binary.</b><br>
+  Tickets by mail and in a portal, customers, a knowledge base, configuration
+  items and changes — with a web interface, a REST API and an Android app,
+  self-hosted on SQLite, PostgreSQL or MySQL.
 </p>
 
 <p align="center">
@@ -23,8 +24,8 @@
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="doc/image/calendar-dark.png">
-  <img src="doc/image/calendar.png" alt="The calendar: a month of booked hours, with two days of leave, a day off sick and a public holiday marked">
+  <source media="(prefers-color-scheme: dark)" srcset="doc/image/overview-dark.png">
+  <img src="doc/image/overview.png" alt="The overview: the tickets still to do for the agent signed in, what waits in each queue, and the tickets opened and finished over the last two weeks">
 </picture>
 
 ## Why QubitDesk
@@ -32,14 +33,21 @@
 - 📦 **One file to run.** The interface, the API, the schema migrations and the
   timezone database are compiled into one binary — for Linux, Windows and macOS,
   and as an image for amd64 and arm64. Nothing to unpack beside it.
-- 🔒 **Your hours stay yours.** Every project belongs to one person, and nobody
-  else — the administrator included — can read, total or correct anybody's time.
-  An installation may switch on managers for the people an administrator assigns
-  them, and then those people are told who, and see their name on every entry a
-  manager touched. No team totals, no approval queue.
+- 📨 **Tickets from wherever they come.** Mailboxes are read every minute over
+  IMAP — Microsoft 365 and Google signed in to through OAuth 2 — and answered by
+  mail; customers open and follow their tickets in a portal; agents take calls
+  down. Mail filters sort what arrives before anything of it is written.
+- 🗂️ **The whole service desk, not only the tickets.** Queues with the roles that
+  work in them, service levels counted in calendars of working hours and public
+  holidays, customers and their organisations, a knowledge base, configuration
+  items, change management with work orders, macros and jobs, and
+  notifications in the app, by push and by mail.
+- 🔒 **What a role may not see is not there.** A queue decides who reads its
+  tickets, and a ticket outside them is *not found* rather than refused. A
+  customer sees their own tickets, and of those only what is written for them.
 - 🗄️ **The database you already run.** SQLite in a single file, or PostgreSQL or
   MySQL. Started without one, the binary serves an installer on its own port and
-  waits.
+  waits — and can fill the new database with a demo to try it out.
 - 🔑 **Signing in the way your organisation does.** Passwords with an
   authenticator app, passkeys, LDAP and Active Directory with Kerberos single
   sign-on, and OpenID Connect providers such as Keycloak, Authentik, Entra ID or
@@ -53,60 +61,44 @@
 ## A tour
 
 Every picture below is taken from the running application by
-[a test](test/browser/readmepicture_test.go) that books a year of somebody's
-working time first — `task readme:pictures` takes them again.
+[a test](test/browser/readmepicture_test.go) that installs it with the demo
+first — `task readme:pictures` takes them again.
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="doc/image/week.png" alt="The week grid: projects as rows and days as columns, with the hours booked, what each day asked and the balance underneath">
-      <p><b>The week as a grid.</b> Type hours straight into the cells; what each day asked and the balance sit underneath, and <i>Copy last week</i> fills the days that are still empty.</p>
+      <img src="doc/image/ticketlist.png" alt="The ticket list: the demo's tickets still to do, each with its number, title, customer, queue, state, priority, owner and when it last changed, two of them marked overdue">
+      <p><b>The tickets still to do, first.</b> Narrowed by queue, state, priority, type, service level, lock, dates and the words written in them; a search kept under a name; overdue marked in the list.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="doc/image/stopwatch.png" alt="The stopwatch, running for an hour and twenty minutes on the website relaunch">
-      <p><b>A stopwatch that counts seconds.</b> Switch to the next project without losing one; a start pressed late can be corrected, and a clock left running is booked up to when the work ended.</p>
+      <img src="doc/image/ticket.png" alt="A ticket about a VPN connection that drops: its queue, state, priority, service level and the moments its answers are owed, and the conversation - a call taken down, an answer the customer reads and a call back">
+      <p><b>A ticket and its conversation.</b> Calls, notes and answers by mail in one place, with the files that came with them; the moments the service level owes an answer beside it, and every change in its history.</p>
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <img src="doc/image/activity.png" alt="Charts of the month's hours per project and per activity">
-      <p><b>Your own figures, as charts.</b> Hours per project, and per activity: write <code>#meeting</code> or <code>#review</code> into a description and it is counted — nothing to set up first.</p>
+      <img src="doc/image/portal.png" alt="The customer portal: the customer's own ticket, the knowledge base articles meant for customers, and a form to open a ticket">
+      <p><b>A portal for customers.</b> Their tickets and their organisation's where allowed, answered with files of their own; never an internal note, a queue or an owner. A ticket opened there lands in the queue the portal offers.</p>
     </td>
     <td valign="top">
-      <img src="doc/image/report.png" alt="A report of the month as a pie chart, one slice per project">
-      <p><b>Reports in the shape the question needs.</b> Bars, columns or a pie, each project keeping its colour in all three, and a PDF or a workbook of the same.</p>
+      <img src="doc/image/faq.png" alt="The knowledge base: four articles in two categories, each saying who may read it - the staff alone, customers signed in as well, or anybody">
+      <p><b>A knowledge base that knows its readers.</b> Each article for the staff, for customers signed in, or for anybody — and found by customers in the portal and by anybody from the sign-in screen.</p>
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <img src="doc/image/year.png" alt="The year as tiles, one per day, darker for more hours, with public holidays and days away outlined">
-      <p><b>The year at a glance.</b> A tile a day, as dark as the hours on it; public holidays and days away outlined rather than told by colour alone, beside the year before.</p>
+      <img src="doc/image/inventory.png" alt="The configuration items: a laptop, a shop and a web server, each with its class, deployment and incident state, and its versions">
+      <p><b>The inventory, versioned.</b> Configuration items of classes whose attributes you define; every change is kept as the item's next version, so what it said before stays readable.</p>
     </td>
     <td valign="top">
-      <img src="doc/image/project.png" alt="The project list: one project in the last fifth of its hour budget, one past it, and the hourly rate of those that are charged for">
-      <p><b>Projects with budgets and rates.</b> The list says how much of a budget is booked, marked from four fifths and in red once it is past, and what a project is charged an hour.</p>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2" valign="top">
-      <img src="doc/image/statement.png" alt="A statement of work for the month: the hours of three billable projects, their hourly rates and what they come to, totalled in euros">
-      <p><b>A statement of work at the end of the month.</b> The hours of the projects you charge for, at their rate, totalled per currency, as a PDF or a workbook. Not an invoice: the number, the tax and the customer stay yours to write.</p>
+      <img src="doc/image/change.png" alt="A change to renew a web server's certificate, in progress: where its states may lead it next, and its three work orders with their agents and plans">
+      <p><b>Changes carried out in work orders.</b> A change moves on only as its states allow, is ranked by its category and impact, and is planned from the work orders it is carried out in.</p>
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <img src="doc/image/overtime.png" alt="The overtime balance of the month, day by day">
-      <p><b>An overtime balance against your own target.</b> Choose a day, and from then on every working day counts — less what a public holiday or a day away takes off it.</p>
-    </td>
-    <td valign="top">
-      <img src="doc/image/workday.png" alt="The working time of the month: when each day began and ended, its breaks, and the hours booked beside them">
-      <p><b>Your working time, on record.</b> When each day began and ended and how long the breaks were, beside the hours booked; a gap shows as one, and the month leaves as a PDF or a workbook.</p>
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <img src="doc/image/entry.png" alt="The entry list narrowed to the month's meetings">
-      <p><b>Every entry, findable.</b> Narrow the list by project, period or words in the description — the export follows the same filter — and every correction keeps the version it replaced.</p>
+      <img src="doc/image/report.png" alt="The statistics of the last thirty days: tickets opened and finished, first answers and solutions in time, and the average time to a first answer and to finishing">
+      <p><b>How the service desk is doing.</b> Opened and finished, what the service levels promised and kept, and the average times — by queue, priority, type, owner, organisation or service level, of what the reader may see.</p>
     </td>
     <td valign="top">
       <img src="doc/image/signin.png" alt="The sign-in form in front of a clock and a pulse drawn as tubes of glowing glass, offering a password, a passkey and the organisation's provider">
@@ -120,46 +112,51 @@ working time first — `task readme:pictures` takes them again.
     </td>
     <td valign="top">
       <img src="doc/image/installer.png" alt="The installer asking for the setup token and a database">
-      <p><b>Set up in the browser.</b> Without a database the binary serves this screen, guarded by a token from its log, and then takes its port over in the same process — starting empty, with demo data, or from a backup.</p>
+      <p><b>Set up in the browser.</b> Without a database the binary serves this screen, guarded by a token from its log, and then takes its port over in the same process — starting empty, with the demo, or from a backup.</p>
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <img src="doc/image/calendar-de.png" alt="The calendar in German">
-      <p><b>English and German</b>, every screen and every refusal — dates and figures written the way the reader's language writes them.</p>
+      <img src="doc/image/overview-de.png" alt="The overview in German">
+      <p><b>English and German</b>, every screen and every refusal — dates and figures written the way the reader's language writes them, and the notifications in each agent's own.</p>
     </td>
     <td valign="top" align="center">
-      <img src="doc/image/phone.png" alt="The stopwatch on a telephone" width="240">
-      <p><b>From a telephone to a wide screen</b>, and installable as an app with the installation's own name - which opens without a network, and keeps what is booked meanwhile until it is back.</p>
+      <img src="doc/image/phone.png" alt="A ticket in the customer portal on a telephone: its conversation with the service desk" width="240">
+      <p><b>From a telephone to a wide screen</b>, and installable as an app with the installation's own name.</p>
     </td>
   </tr>
 </table>
 
 ## How it fits together
 
-One process answers everybody: the browser, the phone, the scripts, the
-calendar apps.
+One process answers everybody: the agents, the customers, the mail servers, the
+scripts and the assistants.
 
 ```mermaid
 flowchart TB
-    people(["People<br/>browser · telephone"])
-    scripts(["Scripts and tools<br/>personal API token"])
-    calendars(["Calendar apps<br/>iCalendar subscription"])
+    agents(["Agents<br/>browser · Android app"])
+    customers(["Customers<br/>portal · mail"])
+    tools(["Scripts and AI assistants<br/>personal API token · MCP"])
 
     subgraph binary["qubitdesk-web — one binary"]
         installer["Installer<br/>until a database exists"]
         ui["Web interface<br/>embedded"]
         api["REST API<br/>/api/v1 · /api-docs"]
+        mailing["Mail intake and outbox<br/>every minute"]
     end
 
     db[("SQLite · PostgreSQL · MySQL")]
+    mail["Mail servers<br/>IMAP · SMTP · OAuth 2"]
     directory["LDAP · Active Directory<br/>Kerberos"]
     provider["OpenID Connect provider"]
     telemetry["Prometheus · OpenTelemetry"]
 
-    people --> ui --> api
-    scripts --> api
-    calendars --> api
+    agents --> ui --> api
+    customers --> ui
+    customers -. mail .-> mail
+    tools --> api
+    mailing <--> mail
+    mailing --> db
     installer -. chooses .-> db
     api --> db
     api -. sign-in .-> directory
@@ -167,21 +164,20 @@ flowchart TB
     api -. metrics · traces .-> telemetry
 ```
 
-Everything a person books ends up in one place, and every figure is read from
-there:
+Wherever a ticket starts, it lands in one queue, and everything else follows
+from there:
 
 ```mermaid
 flowchart LR
-    stopwatch["Stopwatch"] --> entry
-    form["Entry form"] --> entry
-    grid["Week grid"] --> entry
-    workbook["Spreadsheet import"] --> entry
-    entry[("Time entry<br/>day · hours · project · activity")]
-    entry --> calendar["Calendar and year"]
-    entry --> figures["Charts and reports<br/>PDF · spreadsheet"]
-    entry --> balance["Overtime balance"]
-    entry --> feed["Calendar subscription"]
-    plan["Planned week<br/>public holidays · days away"] --> balance
+    message["A message by mail"] --> filters["Mail filters"] --> ticket
+    portal["The portal"] --> ticket
+    call["A call taken down"] --> ticket
+    ticket[("Ticket<br/>queue · state · priority · service level")]
+    ticket --> told["The agents around it<br/>in the app · by push · by mail"]
+    ticket --> jobs["Jobs and their macros"]
+    ticket --> answers["Answers<br/>by mail · in the portal"]
+    ticket --> linked["Linked configuration items and changes"]
+    ticket --> figures["Statistics"]
 ```
 
 The first start, when nothing is configured yet:
@@ -193,7 +189,7 @@ sequenceDiagram
     participant DB as Database
     You->>App: start it, with no database configured
     App-->>You: installer on :8000, setup token in the log
-    You->>App: the token, and SQLite, PostgreSQL or MySQL
+    You->>App: the token, SQLite, PostgreSQL or MySQL, and empty, the demo or a backup
     App->>DB: test the connection, create the schema
     App-->>You: same port, same process — signed in, choose a password
 ```
@@ -218,10 +214,11 @@ chmod +x qubitdesk-web_*_linux_amd64
 ```
 
 Then open <http://localhost:8000>. Without a database the binary serves the
-installer, which asks for the setup token printed in its log; with one, sign in
-as `admin@local` with the initial password `changeme123`, and the first thing
-asked for is a new one. Windows warns about an unknown publisher the first time
-— [here is why](doc/getting-started.md#windows-says-unknown-publisher).
+installer, which asks for the setup token printed in its log — choose the demo
+there to look around a help desk already at work; with a database, sign in as
+`admin@local` with the initial password `changeme123`, and the first thing asked
+for is a new one. Windows warns about an unknown publisher the first time —
+[here is why](doc/getting-started.md#windows-says-unknown-publisher).
 
 **From the source**, with [Task](https://taskfile.dev):
 
@@ -254,12 +251,12 @@ open. The address and the token can be typed in instead.
       <p><b>Scanned in the app.</b> Its own camera screen fills the form; it connects only once Connect is pressed.</p>
     </td>
     <td width="25%" valign="top">
-      <img src="doc/image/app-stopwatch.png" alt="The web interface in the app: the stopwatch running on a project for an hour and twenty minutes, and the dock at the foot of the screen with the running time in its middle">
+      <img src="doc/image/app-stopwatch.png" alt="The web interface in the app, and the dock at the foot of the screen">
       <p><b>The web interface.</b> Every screen the browser has, in the same design.</p>
     </td>
     <td width="25%" valign="top">
       <img src="doc/image/app-menu.png" alt="The app with the dock at the foot of the screen, the account's picture in More's place, and More opened above it holding the account and the places the dock does not">
-      <p><b>Its menu.</b> The places used most in a dock at the foot of the screen, the stopwatch in its middle, the rest behind More; My account, Settings where the role allows them and the way out open from the account's picture or initials; the appearance and the language are on My account's profile.</p>
+      <p><b>Its menu.</b> The places used most in a dock at the foot of the screen, the rest behind More; My account, Settings where the role allows them and the way out open from the account's picture or initials.</p>
     </td>
   </tr>
 </table>
@@ -272,13 +269,11 @@ the phone, and it keeps the web interface signed in for as long as the token is
 good. Signing out in it disconnects the app as well, so a phone handed on does
 not sign its next holder back in; and a phone that is lost is signed out by
 revoking its token under **My account → API tokens**, at once - from wherever it
-is revoked, the app then stops its reminders and asks for a new token's code. A file the web interface saves - a report, an
-export - is saved where the phone's file picker says, and a file it asks for
-is chosen there too. The reminders are notifications of the app's own, whether
-it is open or not, once they are allowed under **My account → Reminders**: the
-stopwatch past the hours chosen, and the last working day with nothing booked.
-Two things stay in a browser: passkeys and signing in through your organisation,
-which are set up there.
+is revoked, the app then asks for a new token's code. A file the web interface
+saves - an export, a ticket's attachment - is saved where the phone's file
+picker says, and a file it asks for is chosen there too. Two things stay in a
+browser: passkeys and signing in through your organisation, which are set up
+there.
 
 **The installation chooses the app.** **My account → Install the Android app**
 shows the newest `qubitdesk-mobile_<version>.apk` that fits the installation as
@@ -308,14 +303,15 @@ as the phone's browser does.
 
 | Area | What you get | Read more |
 | --- | --- | --- |
-| **Recording** | Stopwatch, entry form and week grid; templates for what is booked often; changes to many entries at once; import from a spreadsheet, and the entries out as a PDF or a spreadsheet | [Features](doc/feature.md) |
-| **History** | Every correction keeps the version it replaced, for the entry's owner | [Features](doc/feature.md#business-rules) |
-| **Evaluating** | Charts per day, project and activity, reports as bars, columns or a pie, the year as tiles, statements of work, PDF and .xlsx exports | [Features](doc/feature.md) |
-| **Projects** | Private to their owner, with a period, a status, an hour budget and an hourly rate | [Projects](doc/feature.md#projects) |
-| **Targets and time off** | A planned week, the public holidays of seventeen countries and their states or regions, leave with its entitlement and carry-over, sick days and days taken against overtime | [Overtime](doc/feature.md#overtime) |
-| **Working time** | When each day began and ended and its breaks, for each person's own record | [Working time](doc/feature.md#your-own-record-of-your-working-time) |
-| **Calendar subscription** | Booked days and days away in Outlook, Google or a telephone's calendar | [Calendar](doc/feature.md#your-days-in-your-own-calendar) |
-| **Accounts and roles** | Roles and their rights administered at run time; an administrator who runs the installation without keeping hours in it; managers for the accounts assigned to them, where an installation switches them on | [Access](doc/access.md) |
+| **Tickets** | Queues as a tree with the roles that read and work in them; states, priorities and types an installation sorts by; owner, responsible agent, watchers and locks; merge, links, files and a history of every change; searches kept under a name | [Features](doc/feature.md) |
+| **Mail** | Mailboxes read every minute over IMAP, Microsoft 365 and Google through OAuth 2; answers and forwards by mail with the queue's address and signature; receipts, rejections and loop protection; mail filters; contacts made for unknown senders | [Features](doc/feature.md) |
+| **Service levels** | The first answer, the next one and the solution owed, counted in calendars of working hours, free days and the public holidays of seventeen countries | [Features](doc/feature.md) |
+| **Customers and the portal** | Organisations with the mail domains they are known by, contacts, and a portal where a customer opens and follows their tickets | [Features](doc/feature.md) |
+| **Knowledge base** | Articles in categories, each for the staff, customers signed in or anybody, searched in the portal and from the sign-in screen | [Features](doc/feature.md) |
+| **Assets and changes** | A general catalog, classes whose definitions are versioned, configuration items kept version by version, and change management with work orders, its state machines and its priority matrix | [Features](doc/feature.md) |
+| **Automation and notifications** | Macros of ticket steps, execution plans by time or by event, jobs over the tickets their criteria take; notifications per language in the app, by push and by mail | [Features](doc/feature.md) |
+| **Statistics** | Opened and finished, service levels kept, average times, by queue, priority, type, owner, organisation or service level, over a span of your choosing | [Features](doc/feature.md) |
+| **Accounts and roles** | Roles and their rights administered at run time, shipped as administrator, agent and customer; accounts taken out of use rather than deleted | [Access](doc/access.md) |
 | **Sign-in** | Passwords with TOTP, passkeys, LDAP and Active Directory with synchronisation, Kerberos, OpenID Connect | [Sign-in](doc/access.md#ldap) |
 | **API** | REST under `/api/v1`, described at `/api-docs`, reached with personal tokens that never outrank their owner - one of which signs the Android app in, and another an AI assistant through the Model Context Protocol | [API](doc/api.md) |
 | **Operations** | Health, metrics, traces, live log, maintenance mode, backups sealed with a passphrase and restored into any of the three databases, updates, restart, a command on the server that lets the built-in administrator back in, HTTPS with Let's Encrypt, the installation's own name and logo | [Configuration](doc/configuration.md) |

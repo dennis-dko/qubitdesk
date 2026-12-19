@@ -160,7 +160,14 @@ var aMouse = chromedp.Flag("blink-settings",
 func openWithBrowser(t *testing.T, browser []chromedp.ExecAllocatorOption, env ...string) *page {
 	t.Helper()
 
-	app := harness.Start(t, env...)
+	return pageOn(t, harness.Start(t, env...), browser)
+}
+
+// pageOn starts a browser on an instance that is running already and loads the
+// interface, for a case whose instance is made ready some other way first - the
+// README's camera answers an installer with the demo.
+func pageOn(t *testing.T, app *harness.App, browser []chromedp.ExecAllocatorOption) *page {
+	t.Helper()
 
 	// The language is pinned, because the interface writes figures and dates the
 	// way the reader's own browser writes them - so without this the suite

@@ -648,9 +648,9 @@ tasks:
   readme:pictures:
     desc: 'Upkeep: take the README''s pictures again, from the running application.'
     summary: |
-      Books a year of somebody's working time into a fresh instance and
-      photographs the screens that show it, into doc/image - the pictures the
-      README shows. Run it after changing a screen one of them shows, and look
+      Installs a fresh instance with the demo, as somebody trying QubitDesk
+      out does, and photographs the screens that show it, into doc/image - the
+      pictures the README shows. Run it after changing a screen one of them shows, and look
       at what it took before committing it: nothing checks how a picture looks,
       only that the README shows what the camera takes.
 

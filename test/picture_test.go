@@ -69,7 +69,7 @@ func TestTheReadmeShowsWhatTheCameraTakes(t *testing.T) {
 }
 
 // picturesTheCameraTakes reads the file names the camera's case writes - the
-// second argument of shoot and shootCard, and the third of keep - and the
+// second argument of shoot, shootAt and shootCard, and the third of keep - and the
 // name the app's camera hands shoot on a line of its own.
 func picturesTheCameraTakes(t *testing.T) map[string]bool {
 	t.Helper()
@@ -80,7 +80,7 @@ func picturesTheCameraTakes(t *testing.T) map[string]bool {
 		t.Fatalf("parsing the camera: %v", err)
 	}
 
-	position := map[string]int{"shoot": 1, "shootCard": 1, "keep": 2}
+	position := map[string]int{"shoot": 1, "shootAt": 1, "shootCard": 1, "keep": 2}
 	taken := map[string]bool{}
 
 	ast.Inspect(file, func(n ast.Node) bool {
