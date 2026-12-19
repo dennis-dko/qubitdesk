@@ -3,8 +3,11 @@ package service
 import (
 	"context"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
+
+	"golang.org/x/net/idna"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -212,6 +215,17 @@ func (s *CustomerApplicationService) CreateContact(ctx context.Context, cmd comm
 		return nil, err
 	}
 
+	// A contact somebody added without saying which organisation, and without
+	// saying none, belongs to the one its address is at.
+	if contact.OrganisationID == nil && cmd.OrganisationID == nil && !cmd.ClearOrganisation {
+		organisation, err := organisationOfAddress(ctx, s.organisations, contact.Email)
+		if err != nil {
+			return nil, err
+		}
+
+		contact.OrganisationID = organisation
+	}
+
 	return s.contacts.Save(ctx, contact)
 }
 
@@ -229,6 +243,18 @@ func (s *CustomerApplicationService) UpdateContact(
 
 	if err := s.applyContact(ctx, contact, cmd); err != nil {
 		return nil, err
+	}
+
+	// An address that changes on a contact belonging nowhere finds its
+	// organisation as a new contact's does; one whose organisation was just
+	// taken away keeps having none, because somebody said so.
+	if contact.Email != was.Email && was.OrganisationID == nil && contact.OrganisationID == nil {
+		organisation, err := organisationOfAddress(ctx, s.organisations, contact.Email)
+		if err != nil {
+			return nil, err
+		}
+
+		contact.OrganisationID = organisation
 	}
 
 	account, err := s.accountInStep(ctx, &was, contact)
@@ -293,6 +319,15 @@ func applyOrganisation(organisation *model.Organisation, cmd command.Organisatio
 
 	var invalid []string
 
+	if cmd.Domains != nil {
+		domains, ok := domainPatterns(*cmd.Domains)
+		if !ok {
+			invalid = append(invalid, "domains")
+		}
+
+		organisation.Domains = domains
+	}
+
 	if organisation.Name == "" || model.TooLong(organisation.Name, model.MaxNameLength) {
 		invalid = append(invalid, "name")
 	}
@@ -318,6 +353,92 @@ func applyOrganisation(organisation *model.Organisation, cmd command.Organisatio
 	}
 
 	return nil
+}
+
+// organisationOfAddress is the organisation still offered whose domains take
+// the address, or nil where none does - an address without a domain of two
+// labels included.
+func organisationOfAddress(
+	ctx context.Context,
+	organisations repository.OrganisationRepository,
+	address string,
+) (*uint, error) {
+	domain, ok := asciiDomain(model.DomainOf(address))
+	if !ok {
+		return nil, nil
+	}
+
+	owners, err := organisations.DomainsOffered(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	id, found := model.OrganisationOfDomain(owners, domain)
+	if !found {
+		return nil, nil
+	}
+
+	return &id, nil
+}
+
+// domainPatterns are the domains an organisation is to be recognised by, as
+// they are kept: each lower-cased and in its ASCII form, so that "Müller.de"
+// takes the address a mail server writes as xn--mller-kva.de; each once, and in
+// order. A domain behind "*." takes every domain below it. Not ok where one is
+// not a domain name of at least two labels, or where there are more than an
+// organisation names.
+func domainPatterns(given []string) ([]string, bool) {
+	patterns := make([]string, 0, len(given))
+
+	for _, raw := range given {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+
+		wildcard := strings.HasPrefix(raw, "*.")
+
+		domain, ok := asciiDomain(strings.TrimPrefix(raw, "*."))
+		if !ok {
+			return nil, false
+		}
+
+		if wildcard {
+			domain = "*." + domain
+		}
+
+		if !slices.Contains(patterns, domain) {
+			patterns = append(patterns, domain)
+		}
+	}
+
+	slices.Sort(patterns)
+
+	return patterns, len(patterns) <= model.MaxOrganisationDomains
+}
+
+// asciiDomain is a domain name in the form a mail server writes it, or not ok
+// where it is none: letters, digits and hyphens in labels of up to 63
+// characters, at least two of them - a "*." in front of a single label would
+// take a whole top-level domain.
+func asciiDomain(domain string) (string, bool) {
+	ascii, err := idna.Lookup.ToASCII(strings.ToLower(domain))
+	if err != nil || len(ascii) > model.MaxDomainPatternLength-len("*.") {
+		return "", false
+	}
+
+	labels := strings.Split(ascii, ".")
+	if len(labels) < 2 {
+		return "", false
+	}
+
+	for _, label := range labels {
+		if label == "" || len(label) > 63 {
+			return "", false
+		}
+	}
+
+	return ascii, true
 }
 
 // applyContact writes what cmd says onto contact and refuses the result if any of

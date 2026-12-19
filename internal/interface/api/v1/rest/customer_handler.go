@@ -43,6 +43,7 @@ type OrganisationResponse struct {
 	Address   string    `json:"address"`
 	URL       string    `json:"url"`
 	Note      string    `json:"note"`
+	Domains   []string  `json:"domains"`
 	Valid     bool      `json:"valid"`
 	CreatedAt time.Time `json:"createdAt"`
 }
@@ -50,12 +51,13 @@ type OrganisationResponse struct {
 // OrganisationRequest creates or changes an organisation; on a change an absent
 // field is left as it was.
 type OrganisationRequest struct {
-	Name    *string `json:"name"`
-	Number  *string `json:"number"`
-	Address *string `json:"address"`
-	URL     *string `json:"url"`
-	Note    *string `json:"note"`
-	Valid   *bool   `json:"valid"`
+	Name    *string   `json:"name"`
+	Number  *string   `json:"number"`
+	Address *string   `json:"address"`
+	URL     *string   `json:"url"`
+	Note    *string   `json:"note"`
+	Domains *[]string `json:"domains"`
+	Valid   *bool     `json:"valid"`
 }
 
 // ContactResponse is a contact as the API hands it out, naming its organisation
@@ -99,7 +101,7 @@ type PortalAccessRequest struct {
 func newOrganisationResponse(o *model.Organisation) OrganisationResponse {
 	return OrganisationResponse{
 		ID: o.ID, Name: o.Name, Number: o.Number, Address: o.Address, URL: o.URL, Note: o.Note,
-		Valid: o.Valid, CreatedAt: o.CreatedAt,
+		Domains: append([]string{}, o.Domains...), Valid: o.Valid, CreatedAt: o.CreatedAt,
 	}
 }
 
@@ -412,7 +414,8 @@ func customerListFilter(c *gofr.Context) (service.CustomerListFilter, error) {
 
 func (r OrganisationRequest) command() command.OrganisationCommand {
 	return command.OrganisationCommand{
-		Name: r.Name, Number: r.Number, Address: r.Address, URL: r.URL, Note: r.Note, Valid: r.Valid,
+		Name: r.Name, Number: r.Number, Address: r.Address, URL: r.URL, Note: r.Note, Domains: r.Domains,
+		Valid: r.Valid,
 	}
 }
 

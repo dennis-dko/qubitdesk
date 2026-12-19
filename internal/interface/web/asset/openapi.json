@@ -4950,6 +4950,10 @@
                 "url": "https://www.example.com",
                 "address": "Am Hafen 4\n20457 Hamburg",
                 "note": "Support contract until 2027",
+                "domains": [
+                  "nordwind-logistik.example",
+                  "*.nordwind-logistik.example"
+                ],
                 "valid": true
               }
             }
@@ -5005,6 +5009,10 @@
                 "url": "https://www.example.com",
                 "address": "Am Hafen 6\n20457 Hamburg",
                 "note": "Support contract until 2027",
+                "domains": [
+                  "nordwind-logistik.example",
+                  "*.nordwind-logistik.example"
+                ],
                 "valid": true
               }
             }
@@ -9520,6 +9528,15 @@
           "note": {
             "type": "string",
             "maxLength": 2000
+          },
+          "domains": {
+            "type": "array",
+            "maxItems": 25,
+            "items": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "description": "The mail domains the organisation is recognised by: a new contact whose address is at one of them belongs to it unless told otherwise. A domain behind *. takes every domain below it and not the domain itself, and a domain is one organisation's. Kept lower-cased and in its ASCII form; an empty list takes them all away"
           },
           "valid": {
             "type": "boolean",

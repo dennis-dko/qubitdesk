@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Organisation is a company tickets come from.
 type Organisation struct {
@@ -19,11 +22,53 @@ type Organisation struct {
 
 	Note string
 
+	// Domains are the mail domains the organisation is recognised by: a new
+	// contact whose address is at one of them belongs to it unless somebody
+	// says otherwise. Each is a domain name in its ASCII form, or one behind
+	// "*.", which takes every domain below it and not the domain itself. A
+	// domain is one organisation's, or two would claim the same people.
+	Domains []string
+
 	// Valid says whether the organisation is offered for a ticket or a contact
 	// from now on; one that is not keeps what it already has.
 	Valid bool
 
 	CreatedAt time.Time
+}
+
+// DomainOf is the domain of an address, lower-cased, or "" for an address
+// without one.
+func DomainOf(address string) string {
+	at := strings.LastIndexByte(address, '@')
+	if at < 0 {
+		return ""
+	}
+
+	return strings.ToLower(address[at+1:])
+}
+
+// OrganisationOfDomain finds the organisation whose domains take a domain,
+// among owners, which maps each domain an organisation names to it: one naming
+// the domain itself before one taking it by "*.", and of those the one nearest
+// the domain, so a department naming its own subdomain is not outranked by its
+// company.
+func OrganisationOfDomain(owners map[string]uint, domain string) (uint, bool) {
+	if id, named := owners[domain]; named {
+		return id, true
+	}
+
+	for below := domain; ; {
+		_, above, found := strings.Cut(below, ".")
+		if !found {
+			return 0, false
+		}
+
+		if id, taken := owners["*."+above]; taken {
+			return id, true
+		}
+
+		below = above
+	}
 }
 
 // Contact is a person tickets come from.

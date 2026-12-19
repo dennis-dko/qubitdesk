@@ -162,6 +162,8 @@ func TestTheFormLimitsAreTheOnesTheServerEnforces(t *testing.T) {
 		"form-organisation/url":     model.MaxURLLength,
 		"form-organisation/address": model.MaxAddressLength,
 		"form-organisation/note":    model.MaxDescriptionLength,
+		// A domain a line, as many as an organisation names.
+		"form-organisation/domains": model.MaxOrganisationDomains * (model.MaxDomainPatternLength + 1),
 		"form-contact/name":         model.MaxNameLength,
 		"form-contact/email":        model.MaxEmailLength,
 		"form-contact/phone":        model.MaxPhoneLength,

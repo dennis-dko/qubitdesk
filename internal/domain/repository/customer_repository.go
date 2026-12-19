@@ -21,6 +21,11 @@ type OrganisationRepository interface {
 	// organisation, so deleting one in use is refused rather than leaving them
 	// pointing at nothing.
 	CountUses(ctx context.Context, id uint) (contacts, tickets int, err error)
+
+	// DomainsOffered maps every domain an organisation still offered names to
+	// that organisation, for a new contact to be given the one its address is
+	// at.
+	DomainsOffered(ctx context.Context) (map[string]uint, error)
 }
 
 // ContactRepository keeps the people tickets come from.

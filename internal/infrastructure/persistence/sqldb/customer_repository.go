@@ -64,6 +64,10 @@ func (r *OrganisationRepository) List(
 		return nil, 0, apperror.Internal(err)
 	}
 
+	if err := r.readDomains(ctx, organisations...); err != nil {
+		return nil, 0, err
+	}
+
 	return organisations, total, nil
 }
 
@@ -78,49 +82,203 @@ func (r *OrganisationRepository) GetByID(ctx context.Context, id uint) (*model.O
 		return nil, apperror.Internal(err)
 	}
 
+	if err := r.readDomains(ctx, organisation); err != nil {
+		return nil, err
+	}
+
 	return organisation, nil
 }
 
+// Save stores a new organisation with its domains, in one transaction: an
+// organisation whose domain was refused is not half kept without it.
 func (r *OrganisationRepository) Save(ctx context.Context, organisation *model.Organisation) (*model.Organisation, error) {
-	id, err := r.insert(ctx,
-		"INSERT INTO organisations (name, number, address, url, note, valid, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		organisation.Name, nullableText(organisation.Number), organisation.Address, organisation.URL,
-		organisation.Note, organisation.Valid, organisation.CreatedAt)
+	var id uint
+
+	err := r.withTx(ctx, func(tx base) error {
+		var insertErr error
+
+		id, insertErr = tx.insert(ctx,
+			"INSERT INTO organisations (name, number, address, url, note, valid, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+			organisation.Name, nullableText(organisation.Number), organisation.Address, organisation.URL,
+			organisation.Note, organisation.Valid, organisation.CreatedAt)
+		if insertErr != nil {
+			return translateOrganisationErr(insertErr, organisation.Number)
+		}
+
+		return writeDomains(ctx, tx, id, organisation.Domains)
+	})
 	if err != nil {
-		return nil, translateOrganisationErr(err, organisation.Number)
+		return nil, r.namedOwner(ctx, err)
 	}
 
 	return r.GetByID(ctx, id)
 }
 
+// Update stores an organisation and its domains as they are now, in one
+// transaction for the reason Save is one.
 func (r *OrganisationRepository) Update(ctx context.Context, organisation *model.Organisation) (*model.Organisation, error) {
-	found, err := r.update(ctx, "organisations",
-		"UPDATE organisations SET name = ?, number = ?, address = ?, url = ?, note = ?, valid = ? WHERE id = ?",
-		organisation.ID,
-		organisation.Name, nullableText(organisation.Number), organisation.Address, organisation.URL,
-		organisation.Note, organisation.Valid, organisation.ID)
-	if err != nil {
-		return nil, translateOrganisationErr(err, organisation.Number)
-	}
+	err := r.withTx(ctx, func(tx base) error {
+		found, updateErr := tx.update(ctx, "organisations",
+			"UPDATE organisations SET name = ?, number = ?, address = ?, url = ?, note = ?, valid = ? WHERE id = ?",
+			organisation.ID,
+			organisation.Name, nullableText(organisation.Number), organisation.Address, organisation.URL,
+			organisation.Note, organisation.Valid, organisation.ID)
+		if updateErr != nil {
+			return translateOrganisationErr(updateErr, organisation.Number)
+		}
 
-	if !found {
-		return nil, apperror.NotFound("organisation", strconv.FormatUint(uint64(organisation.ID), 10))
+		if !found {
+			return apperror.NotFound("organisation", strconv.FormatUint(uint64(organisation.ID), 10))
+		}
+
+		return writeDomains(ctx, tx, organisation.ID, organisation.Domains)
+	})
+	if err != nil {
+		return nil, r.namedOwner(ctx, err)
 	}
 
 	return r.GetByID(ctx, organisation.ID)
 }
 
+// Delete removes an organisation and its domains, which nothing else names.
 func (r *OrganisationRepository) Delete(ctx context.Context, id uint) error {
-	affected, err := r.exec(ctx, "DELETE FROM organisations WHERE id = ?", id)
+	return r.withTx(ctx, func(tx base) error {
+		if _, err := tx.exec(ctx, "DELETE FROM organisation_domains WHERE organisation_id = ?", id); err != nil {
+			return apperror.Internal(err)
+		}
+
+		affected, err := tx.exec(ctx, "DELETE FROM organisations WHERE id = ?", id)
+		if err != nil {
+			return apperror.Internal(err)
+		}
+
+		if affected == 0 {
+			return apperror.NotFound("organisation", strconv.FormatUint(uint64(id), 10))
+		}
+
+		return nil
+	})
+}
+
+func (r *OrganisationRepository) DomainsOffered(ctx context.Context) (map[string]uint, error) {
+	rows, err := r.db.QueryContext(ctx, r.rebind(
+		"SELECT d.domain, d.organisation_id FROM organisation_domains d "+
+			"JOIN organisations o ON o.id = d.organisation_id WHERE o.valid = ?"), true)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	owners := map[string]uint{}
+
+	for rows.Next() {
+		var (
+			domain string
+			id     uint
+		)
+
+		if err := rows.Scan(&domain, &id); err != nil {
+			return nil, apperror.Internal(err)
+		}
+
+		owners[domain] = id
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return owners, nil
+}
+
+// readDomains fills in the domains of the organisations, in one read for all
+// of them.
+func (r *OrganisationRepository) readDomains(ctx context.Context, organisations ...*model.Organisation) error {
+	if len(organisations) == 0 {
+		return nil
+	}
+
+	byID := make(map[uint]*model.Organisation, len(organisations))
+	ids := make([]any, 0, len(organisations))
+
+	for _, organisation := range organisations {
+		organisation.Domains = []string{}
+		byID[organisation.ID] = organisation
+		ids = append(ids, organisation.ID)
+	}
+
+	rows, err := r.db.QueryContext(ctx, r.rebind(
+		"SELECT organisation_id, domain FROM organisation_domains WHERE organisation_id IN ("+
+			placeholders(len(ids))+") ORDER BY domain"), ids...)
 	if err != nil {
 		return apperror.Internal(err)
 	}
+	defer func() { _ = rows.Close() }()
 
-	if affected == 0 {
-		return apperror.NotFound("organisation", strconv.FormatUint(uint64(id), 10))
+	for rows.Next() {
+		var (
+			id     uint
+			domain string
+		)
+
+		if err := rows.Scan(&id, &domain); err != nil {
+			return apperror.Internal(err)
+		}
+
+		byID[id].Domains = append(byID[id].Domains, domain)
+	}
+
+	if err := rows.Err(); err != nil {
+		return apperror.Internal(err)
 	}
 
 	return nil
+}
+
+// domainTaken is a domain another organisation already names, refused inside
+// a transaction that can no longer say whose it is.
+type domainTaken struct{ domain string }
+
+func (d domainTaken) Error() string { return "the domain " + d.domain + " is taken" }
+
+// writeDomains replaces an organisation's domains with these, in tx.
+func writeDomains(ctx context.Context, tx base, id uint, domains []string) error {
+	if _, err := tx.exec(ctx, "DELETE FROM organisation_domains WHERE organisation_id = ?", id); err != nil {
+		return apperror.Internal(err)
+	}
+
+	for _, domain := range domains {
+		if _, err := tx.exec(ctx,
+			"INSERT INTO organisation_domains (organisation_id, domain) VALUES (?, ?)", id, domain); err != nil {
+			if isUniqueViolation(err) {
+				return domainTaken{domain: domain}
+			}
+
+			return apperror.Internal(err)
+		}
+	}
+
+	return nil
+}
+
+// namedOwner turns a domain refused for being taken into a refusal naming the
+// organisation that has it, read once the transaction is over: PostgreSQL
+// answers nothing more inside one a statement failed in.
+func (r *OrganisationRepository) namedOwner(ctx context.Context, err error) error {
+	var taken domainTaken
+	if !errors.As(err, &taken) {
+		return err
+	}
+
+	var owner string
+
+	if readErr := r.db.QueryRowContext(ctx, r.rebind(
+		"SELECT o.name FROM organisation_domains d JOIN organisations o ON o.id = d.organisation_id "+
+			"WHERE d.domain = ?"), taken.domain).Scan(&owner); readErr != nil && !errors.Is(readErr, sql.ErrNoRows) {
+		return apperror.Internal(readErr)
+	}
+
+	return organisationDomainTaken(taken.domain, owner)
 }
 
 func (r *OrganisationRepository) CountUses(ctx context.Context, id uint) (int, int, error) {
@@ -399,6 +557,12 @@ func translateOrganisationErr(err error, number string) error {
 	}
 
 	return apperror.Internal(err)
+}
+
+// organisationDomainTaken refuses a domain another organisation names.
+func organisationDomainTaken(domain, owner string) error {
+	return apperror.Conflictf("the domain %q belongs to %q already", domain, owner).
+		WithCode("organisationDomainTaken", domain, owner)
 }
 
 func translateContactErr(err error, email string) error {

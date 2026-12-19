@@ -16,6 +16,7 @@ var literalPlaceholders = map[string]string{
 	"https://id.example.com/realms/acme": "a provider's address",
 	"Keycloak":                           "a provider's name",
 	"jaeger:4317":                        "a collector's host and port",
+	"example.com":                        "a mail domain, as an organisation names one",
 }
 
 // TestEveryWordForAScreenReaderIsTranslated holds the words the markup gives an

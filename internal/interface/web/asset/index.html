@@ -1291,7 +1291,9 @@
             <label data-i18n="field.url">Website<input type="url" name="url" maxlength="255" placeholder="https://"></label>
             <label class="wide" data-i18n="field.address">Address<input type="text" name="address" maxlength="1000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label class="wide" data-i18n="field.note">Note<input type="text" name="note" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.domains">Mail domains<textarea name="domains" rows="3" maxlength="6400" placeholder="example.com"></textarea></label>
           </div>
+          <p class="muted" data-i18n="customer.domainsHint">A contact added without an organisation, or whose address changes while it has none, belongs to this organisation where its address is at one of these domains. One per line; *.example.com takes every domain below example.com.</p>
           <div class="grid">
             <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="customer.offered">Offered for tickets</span></label>
           </div>

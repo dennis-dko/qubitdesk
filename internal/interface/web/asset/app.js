@@ -494,6 +494,7 @@ const FIELD_NAMES = {
   defaultRole: 'Default role',
   deploymentStateId: 'Deployment state',
   description: 'Description',
+  domains: 'Mail domains',
   email: 'Email',
   expiresInDays: 'Valid for (days)',
   followUp: 'Answer to a closed ticket',
@@ -11802,6 +11803,8 @@ function editCustomer(kind, entry) {
   if (kind === 'contact') {
     form.elements.seesOrganisation.checked = entry.seesOrganisation;
     offerFound('contactOrganisation', keptEntry(entry.organisationId, entry.organisationName));
+  } else {
+    form.elements.domains.value = (entry.domains ?? []).join('\n');
   }
 
   // Drawn rather than declared with a key, because it carries the entry's name;
@@ -11852,6 +11855,10 @@ function saveCustomer(kind, form) {
     else if (id) sent.clearOrganisation = true;
 
     sent.seesOrganisation = form.elements.seesOrganisation.checked;
+  } else {
+    // One per line as the field asks, and forgiving of a list pasted with
+    // commas: a domain holds neither.
+    sent.domains = form.elements.domains.value.split(/[\s,;]+/).filter(Boolean);
   }
 
   const body = JSON.stringify(sent);

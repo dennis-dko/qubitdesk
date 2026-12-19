@@ -270,6 +270,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261218030100: {UP: func(d migration.Datasource) error {
 			return createIndex(d, "idx_notification_mails_due", "notification_mails", "next_attempt_at")
 		}},
+
+		// The mail domains an organisation is recognised by.
+		20261218040000: {UP: func(d migration.Datasource) error { return createOrganisationDomains(d, dialect) }},
 	})
 }
 
@@ -1754,6 +1757,18 @@ func createNotificationMails(d migration.Datasource, dialect string) error {
 		sent_at %[3]s,
 		created_at %[3]s NOT NULL
 	)`, primaryKey(dialect), foreignKeyID(dialect), timestamp(dialect)))
+}
+
+// createOrganisationDomains keeps the mail domains each organisation is
+// recognised by. A domain is unique across them, because two organisations
+// naming one would claim the same people; the key is the pair, so an
+// organisation's own are read by its index.
+func createOrganisationDomains(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE organisation_domains (
+		organisation_id %s NOT NULL REFERENCES organisations(id),
+		domain VARCHAR(255) NOT NULL UNIQUE,
+		PRIMARY KEY (organisation_id, domain)
+	)`, foreignKeyID(dialect)))
 }
 
 // addQueueFollowUpRejection keeps what the sender of an answer to a finished

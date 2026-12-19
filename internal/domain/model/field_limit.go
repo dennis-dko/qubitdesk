@@ -34,6 +34,11 @@ const (
 	MaxAddressLength = 1000
 	// MaxURLLength covers organisations.url, VARCHAR(255).
 	MaxURLLength = 255
+	// MaxDomainPatternLength covers organisation_domains.domain, VARCHAR(255): a
+	// domain name's 253 characters and the "*." before it.
+	MaxDomainPatternLength = 255
+	// MaxOrganisationDomains is how many mail domains one organisation names.
+	MaxOrganisationDomains = 25
 	// MaxPhoneLength covers contacts.phone, VARCHAR(64).
 	MaxPhoneLength = 64
 	// MaxCatalogNameLength covers the names of what tickets are sorted by:

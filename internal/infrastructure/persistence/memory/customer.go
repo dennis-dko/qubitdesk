@@ -65,7 +65,14 @@ func (r *OrganisationRepository) Save(_ context.Context, organisation *model.Org
 		return nil, organisationNumberTaken(organisation.Number)
 	}
 
-	return r.items.add(organisation, func(o *model.Organisation, id uint) { o.ID = id }), nil
+	if err := r.domainTaken(organisation); err != nil {
+		return nil, err
+	}
+
+	kept := *organisation
+	kept.Domains = slices.Clone(organisation.Domains)
+
+	return r.items.add(&kept, func(o *model.Organisation, id uint) { o.ID = id }), nil
 }
 
 func (r *OrganisationRepository) Update(_ context.Context, organisation *model.Organisation) (*model.Organisation, error) {
@@ -73,7 +80,14 @@ func (r *OrganisationRepository) Update(_ context.Context, organisation *model.O
 		return nil, organisationNumberTaken(organisation.Number)
 	}
 
-	return r.items.update(organisation.ID, organisation)
+	if err := r.domainTaken(organisation); err != nil {
+		return nil, err
+	}
+
+	kept := *organisation
+	kept.Domains = slices.Clone(organisation.Domains)
+
+	return r.items.update(organisation.ID, &kept)
 }
 
 func (r *OrganisationRepository) Delete(_ context.Context, id uint) error {
@@ -85,6 +99,41 @@ func (r *OrganisationRepository) CountUses(_ context.Context, id uint) (int, int
 	defer r.mu.Unlock()
 
 	return r.uses[id][0], r.uses[id][1], nil
+}
+
+func (r *OrganisationRepository) DomainsOffered(_ context.Context) (map[string]uint, error) {
+	owners := map[string]uint{}
+
+	for _, organisation := range r.items.all() {
+		if !organisation.Valid {
+			continue
+		}
+
+		for _, domain := range organisation.Domains {
+			owners[domain] = organisation.ID
+		}
+	}
+
+	return owners, nil
+}
+
+// domainTaken refuses a domain another organisation names, as the database's
+// unique index does.
+func (r *OrganisationRepository) domainTaken(organisation *model.Organisation) error {
+	for _, other := range r.items.all() {
+		if other.ID == organisation.ID {
+			continue
+		}
+
+		for _, domain := range organisation.Domains {
+			if slices.Contains(other.Domains, domain) {
+				return apperror.Conflictf("the domain %q belongs to %q already", domain, other.Name).
+					WithCode("organisationDomainTaken", domain, other.Name)
+			}
+		}
+	}
+
+	return nil
 }
 
 func (r *OrganisationRepository) numberTaken(organisation *model.Organisation) bool {
