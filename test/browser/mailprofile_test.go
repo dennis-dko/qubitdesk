@@ -1,0 +1,73 @@
+//go:build browser
+
+package browser
+
+import (
+	"strconv"
+	"testing"
+
+	"github.com/chromedp/chromedp"
+
+	"github.com/dennis-dko/qubitdesk/test/imaptest"
+	"github.com/dennis-dko/qubitdesk/test/oidctest"
+)
+
+// A mailbox at a provider that takes no password is set up on its card to sign
+// in through a sign-in profile: choosing the profile puts the password away,
+// and the mailbox is tried and kept with the access token the profile gets.
+// Corrected, it shows the profile it signs in through, and choosing its
+// password again brings the field back.
+func TestAMailboxIsSetUpToSignInThroughAProfileOnItsCard(t *testing.T) {
+	t.Parallel()
+
+	provider := oidctest.Start(t)
+	port := imaptest.Start(t, imaptest.XOAuth2(provider.GaveAccess), imaptest.Holding([]byte(
+		"From: Carl <carl@example.com>\r\nTo: desk@example.com\r\nSubject: Printer jams\r\n\r\nIt jams.\r\n"))).Port
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`await send('/mail-oauth-profiles', {
+		name: 'Provider', authUrl: '` + provider.URL + `/authorize', tokenUrl: '` + provider.URL + `/token',
+		clientId: '` + oidctest.ClientID + `', clientSecret: '` + oidctest.ClientSecret + `',
+		scope: 'mail offline_access',
+	});`)
+
+	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
+		chromedp.WaitVisible("#mailoauth-card", chromedp.ByID))
+	p.run("sign in at the provider", p.click(`#table-mailoauth tbody button[data-action="authorize"]`))
+	p.waitForText("#toast", "Signed in at the provider through Provider.")
+
+	p.run("start a mailbox", chromedp.WaitVisible("#mailbox-card", chromedp.ByID), p.startCreating("mailbox"))
+
+	if !p.visible(`#form-mailbox [name="password"]`) {
+		t.Error("a new mailbox does not ask for its password")
+	}
+
+	p.run("fill in the mailbox",
+		chromedp.SendKeys(`#form-mailbox [name="name"]`, "Provider mail", chromedp.ByQuery),
+		chromedp.SendKeys(`#form-mailbox [name="host"]`, "127.0.0.1", chromedp.ByQuery),
+		chromedp.SetValue(`#form-mailbox [name="port"]`, strconv.Itoa(port), chromedp.ByQuery),
+		chromedp.SetValue(`#form-mailbox [name="security"]`, "none", chromedp.ByQuery),
+		chromedp.SendKeys(`#form-mailbox [name="username"]`, "desk@example.com", chromedp.ByQuery),
+		p.chooseOptionByText(`#form-mailbox [name="queueId"]`, "Service Desk"),
+		p.chooseOptionByText(`#form-mailbox [name="oauthProfileId"]`, "Provider"))
+	p.waitGone(`#form-mailbox [name="password"]`)
+
+	p.run("check it", p.click("#mailbox-check"))
+	p.waitForText("#toast", "Signed in: 1 messages in the folder.")
+
+	p.run("keep it", p.click("#mailbox-submit"))
+	p.waitForText("#toast", "Mailbox set up")
+	p.waitForText("#table-mailbox tbody", "Provider mail")
+
+	p.run("correct it", p.click(`#table-mailbox tbody button[data-action="edit"]`))
+	p.waitShown(`#form-mailbox [name="oauthProfileId"]`)
+
+	if chosen := p.value(`#form-mailbox [name="oauthProfileId"]`); chosen == "" || p.visible(`#form-mailbox [name="password"]`) {
+		t.Errorf("correcting the mailbox shows the choice %q and the password; want the profile and no password", chosen)
+	}
+
+	p.run("choose its password again", chromedp.SetValue(`#form-mailbox [name="oauthProfileId"]`, "", chromedp.ByQuery))
+	p.waitShown(`#form-mailbox [name="password"]`)
+}

@@ -101,9 +101,13 @@ type MailAccountResponse struct {
 	Active      bool       `json:"active"`
 	LastFetchAt *time.Time `json:"lastFetchAt"`
 	LastError   string     `json:"lastError"`
+
+	OAuthProfileID *uint `json:"oauthProfileId"`
 }
 
 // SaveMailAccountRequest is a mailbox to make, or what to change about one.
+// ClearOAuthProfile takes its sign-in profile away, which an absent
+// OAuthProfileID cannot say.
 type SaveMailAccountRequest struct {
 	Name     *string `json:"name"`
 	Host     *string `json:"host"`
@@ -114,6 +118,9 @@ type SaveMailAccountRequest struct {
 	Folder   *string `json:"folder"`
 	QueueID  *uint   `json:"queueId"`
 	Active   *bool   `json:"active"`
+
+	OAuthProfileID    *uint `json:"oauthProfileId"`
+	ClearOAuthProfile bool  `json:"clearOAuthProfile"`
 }
 
 // CheckMailAccountRequest is a mailbox to try, and the one it would replace.
@@ -132,6 +139,7 @@ func (r SaveMailAccountRequest) command() command.SaveMailAccountCommand {
 	return command.SaveMailAccountCommand{
 		Name: r.Name, Host: r.Host, Port: r.Port, Username: r.Username, Password: r.Password,
 		Security: r.Security, Folder: r.Folder, QueueID: r.QueueID, Active: r.Active,
+		OAuthProfileID: r.OAuthProfileID, ClearOAuthProfile: r.ClearOAuthProfile,
 	}
 }
 
@@ -140,7 +148,7 @@ func newMailAccountResponse(account *model.MailAccount) MailAccountResponse {
 		ID: account.ID, Name: account.Name, Host: account.Host, Port: account.Port, Username: account.Username,
 		PasswordSet: account.Password != "", Security: string(account.Security), Folder: account.Folder,
 		QueueID: account.QueueID, Active: account.Active, LastFetchAt: account.LastFetchAt,
-		LastError: account.LastError,
+		LastError: account.LastError, OAuthProfileID: account.OAuthProfileID,
 	}
 }
 

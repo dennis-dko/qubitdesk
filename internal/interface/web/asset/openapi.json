@@ -4054,7 +4054,7 @@
           "communication"
         ],
         "summary": "List the mailboxes",
-        "description": "Takes `communication:write`. A mailbox is `name` (unique, case aside), `host` and `port`, `username` and `password` - stored sealed where the installation has a key and never handed out, `passwordSet` saying whether there is one - `security` (`tls` from the first byte, `starttls` upgraded, or `none`, in the clear, only to a loopback host), `folder` (`INBOX` unless given) and `queueId`, the queue what arrives goes to, which must be there and still offered. `lastFetchAt` and `lastError` say when it was last read and what that failed on.",
+        "description": "Takes `communication:write`. A mailbox is `name` (unique, case aside), `host` and `port`, `username` and `password` - stored sealed where the installation has a key and never handed out, `passwordSet` saying whether there is one - or else `oauthProfileId`, the sign-in profile it signs in through with the access token the profile gets, for a provider that takes no password: it keeps no password then, `clearOAuthProfile` takes the profile away again, and a profile no longer offered is not newly chosen - `security` (`tls` from the first byte, `starttls` upgraded, or `none`, in the clear, only to a loopback host), `folder` (`INBOX` unless given) and `queueId`, the queue what arrives goes to, which must be there and still offered. `lastFetchAt` and `lastError` say when it was last read and what that failed on.",
         "responses": {
           "200": {
             "description": "Mailboxes"
@@ -4066,7 +4066,7 @@
           "communication"
         ],
         "summary": "Set up a mailbox",
-        "description": "Takes `communication:write`. A mailbox is `name` (unique, case aside), `host` and `port`, `username` and `password` - stored sealed where the installation has a key and never handed out, `passwordSet` saying whether there is one - `security` (`tls` from the first byte, `starttls` upgraded, or `none`, in the clear, only to a loopback host), `folder` (`INBOX` unless given) and `queueId`, the queue what arrives goes to, which must be there and still offered. `lastFetchAt` and `lastError` say when it was last read and what that failed on. Every field but `folder`, `security` and `active` is needed.",
+        "description": "Takes `communication:write`. A mailbox is `name` (unique, case aside), `host` and `port`, `username` and `password` - stored sealed where the installation has a key and never handed out, `passwordSet` saying whether there is one - or else `oauthProfileId`, the sign-in profile it signs in through with the access token the profile gets, for a provider that takes no password: it keeps no password then, `clearOAuthProfile` takes the profile away again, and a profile no longer offered is not newly chosen - `security` (`tls` from the first byte, `starttls` upgraded, or `none`, in the clear, only to a loopback host), `folder` (`INBOX` unless given) and `queueId`, the queue what arrives goes to, which must be there and still offered. `lastFetchAt` and `lastError` say when it was last read and what that failed on. Every field but `folder`, `security` and `active` is needed - `password` only where no `oauthProfileId` is given.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4091,6 +4091,14 @@
                   "password": {
                     "type": "string",
                     "description": "Never handed out again; on a change, one not given is kept"
+                  },
+                  "oauthProfileId": {
+                    "type": "integer",
+                    "description": "The sign-in profile it signs in through instead of a password"
+                  },
+                  "clearOAuthProfile": {
+                    "type": "boolean",
+                    "description": "Takes the sign-in profile away, which an absent oauthProfileId cannot say; a password is needed then"
                   },
                   "security": {
                     "type": "string",
@@ -4177,6 +4185,14 @@
                   "password": {
                     "type": "string",
                     "description": "Never handed out again; on a change, one not given is kept"
+                  },
+                  "oauthProfileId": {
+                    "type": "integer",
+                    "description": "The sign-in profile it signs in through instead of a password"
+                  },
+                  "clearOAuthProfile": {
+                    "type": "boolean",
+                    "description": "Takes the sign-in profile away, which an absent oauthProfileId cannot say; a password is needed then"
                   },
                   "security": {
                     "type": "string",
@@ -4312,6 +4328,14 @@
                   "password": {
                     "type": "string",
                     "description": "Never handed out again; on a change, one not given is kept"
+                  },
+                  "oauthProfileId": {
+                    "type": "integer",
+                    "description": "The sign-in profile it signs in through instead of a password"
+                  },
+                  "clearOAuthProfile": {
+                    "type": "boolean",
+                    "description": "Takes the sign-in profile away, which an absent oauthProfileId cannot say; a password is needed then"
                   },
                   "security": {
                     "type": "string",

@@ -496,6 +496,7 @@ const FIELD_NAMES = {
   authUrl: 'Sign-in address',
   tokenUrl: 'Token address',
   scope: 'Scope',
+  oauthProfileId: 'Sign-in profile',
   issuer: 'Issuer address',
   justification: 'Justification',
   label: 'Name on the sign-in form',
@@ -13905,9 +13906,9 @@ async function loadCommunication() {
     types: choices?.types ?? [],
   });
   drawTemplates(templates, choices?.queues ?? []);
+  drawMailOAuth(mailOAuth);
   drawMailboxes(mailboxes, choices?.queues ?? []);
   drawMailServer(mailServer);
-  drawMailOAuth(mailOAuth);
   drawMailFilters(mailFilters, {
     queues: choices?.queues ?? [], states: choices?.states ?? [], priorities: choices?.priorities ?? [],
     types: choices?.types ?? [], accounts: choices?.accounts ?? [], levels: levels?.items ?? [],
@@ -13958,7 +13959,10 @@ function drawMailboxes(page, queues) {
   )), 5, t('mailbox.empty', 'No mailboxes yet.'));
 
   const form = $('#form-mailbox');
-  if (form && !beingEdited(form) && !form.elements.id.value) fillMailboxQueues(form, null);
+  if (form && !beingEdited(form) && !form.elements.id.value) {
+    fillMailboxQueues(form, null);
+    fillSignInChoice(form, null);
+  }
 }
 
 /**
@@ -13988,7 +13992,38 @@ function fillMailboxQueues(form, current) {
   if (current) form.elements.queueId.value = String(current);
 }
 
-/** What the mailbox form says, as the API takes it; the password only where one was typed. */
+/**
+ * Fills a form's choice of how it signs in - with its password, or through one
+ * of the sign-in profiles still offered or the one it names already - and shows
+ * the password only where it is the password.
+ */
+function fillSignInChoice(form, current) {
+  const select = form.elements.oauthProfileId;
+
+  fillSelect(select, [
+    { value: '', label: t('mailbox.byPassword', 'its password') },
+    ...cache.mailOAuthProfiles.filter((profile) => profile.valid || profile.id === current)
+      .map((profile) => ({ value: String(profile.id), label: profile.name }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  ], { labelKey: 'label', valueKey: 'value' });
+
+  select.value = current ? String(current) : '';
+  showThePasswordFor(form);
+}
+
+/** Shows a form's password only while it signs in with one, emptied once it does not. */
+function showThePasswordFor(form) {
+  const throughProfile = form.elements.oauthProfileId.value !== '';
+
+  form.elements.password.closest('label').hidden = throughProfile;
+  if (throughProfile) form.elements.password.value = '';
+}
+
+/**
+ * What the mailbox form says, as the API takes it: the profile it signs in
+ * through, or else the password where one was typed - and then no profile,
+ * which only clearOAuthProfile can say to a mailbox that had one.
+ */
 function mailboxBody(form) {
   const body = {
     name: form.elements.name.value.trim(),
@@ -14001,7 +14036,12 @@ function mailboxBody(form) {
     active: form.elements.active.checked,
   };
 
-  if (form.elements.password.value) body.password = form.elements.password.value;
+  if (form.elements.oauthProfileId.value) {
+    body.oauthProfileId = Number(form.elements.oauthProfileId.value);
+  } else {
+    body.clearOAuthProfile = true;
+    if (form.elements.password.value) body.password = form.elements.password.value;
+  }
 
   return body;
 }
@@ -14071,11 +14111,12 @@ function editMailbox(mailbox) {
   form.elements.port.value = String(mailbox.port);
   form.elements.username.value = mailbox.username;
   form.elements.password.value = '';
-  form.elements.password.placeholder = t('mailbox.passwordKept', 'kept unless typed again');
+  form.elements.password.placeholder = mailbox.passwordSet ? t('mailbox.passwordKept', 'kept unless typed again') : '';
   form.elements.security.value = mailbox.security;
   form.elements.folder.value = mailbox.folder;
   form.elements.active.checked = mailbox.active;
   fillMailboxQueues(form, mailbox.queueId);
+  fillSignInChoice(form, mailbox.oauthProfileId ?? null);
 
   const heading = $('#mailbox-form-title');
   delete heading.dataset.i18n;
@@ -14099,6 +14140,7 @@ function resetMailboxForm() {
   form.elements.id.value = '';
   form.elements.password.placeholder = '';
   fillMailboxQueues(form, null);
+  fillSignInChoice(form, null);
 
   stopRedrawing('mailboxFormTitle');
   swapTheLabel($('#mailbox-form-title'), 'mailbox.create', 'Set up a mailbox');
@@ -14175,6 +14217,7 @@ function wireMailboxes() {
   if (!form) return;
 
   form.addEventListener('submit', (e) => { e.preventDefault(); saveMailbox(form); });
+  form.elements.oauthProfileId.addEventListener('change', () => showThePasswordFor(form));
   $('#mailbox-check').addEventListener('click', () => checkMailbox(form));
   $('#mailbox-cancel').addEventListener('click', resetMailboxForm);
 }

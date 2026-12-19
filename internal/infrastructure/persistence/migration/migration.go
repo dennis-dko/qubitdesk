@@ -279,6 +279,9 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// How the installation signs in to a mail provider that takes no password.
 		20261219020000: {UP: func(d migration.Datasource) error { return createMailOAuthProfiles(d, dialect) }},
+
+		// The profile a mailbox signs in through instead of its password.
+		20261219030000: {UP: func(d migration.Datasource) error { return addMailAccountProfile(d, dialect) }},
 	})
 }
 
@@ -1809,6 +1812,15 @@ func createMailOAuthProfiles(d migration.Datasource, dialect string) error {
 		refresh_token VARCHAR(4000) NOT NULL DEFAULT '',
 		authorized_at %[4]s
 	)`, primaryKey(dialect), boolean(dialect), trueLiteral(dialect), timestamp(dialect)))
+}
+
+// addMailAccountProfile names the sign-in profile a mailbox is signed in to
+// through instead of its password. Added rather than written into the table,
+// because the profiles arrived after it and a key must point at a table that
+// exists; a mailbox without one signs in with its password.
+func addMailAccountProfile(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE mail_accounts ADD COLUMN oauth_profile_id %s REFERENCES mail_oauth_profiles(id)`,
+		foreignKeyID(dialect)))
 }
 
 // addQueueFollowUpRejection keeps what the sender of an answer to a finished

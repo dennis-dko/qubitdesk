@@ -50,6 +50,7 @@ type MailIntakeApplicationService struct {
 	accounts repository.MailAccountRepository
 	tickets  *TicketApplicationService
 	secrets  *security.Sealer
+	profiles *MailOAuthApplicationService
 	read     MailReader
 	reread   MailReader
 	parse    MailParser
@@ -74,6 +75,16 @@ func NewMailIntakeApplicationService(
 // Optional: without it nothing is read again.
 func (s *MailIntakeApplicationService) WithReread(reread MailReader) *MailIntakeApplicationService {
 	s.reread = reread
+
+	return s
+}
+
+// WithSignInProfiles attaches the profiles a mailbox signs in through instead
+// of a password. Without them a mailbox naming one fails at every reading.
+func (s *MailIntakeApplicationService) WithSignInProfiles(
+	profiles *MailOAuthApplicationService,
+) *MailIntakeApplicationService {
+	s.profiles = profiles
 
 	return s
 }
@@ -150,9 +161,9 @@ func (s *MailIntakeApplicationService) readOne(
 ) MailboxReading {
 	reading := MailboxReading{AccountID: account.ID, Name: account.Name}
 
-	password, err := s.secrets.Open(account.Password)
+	password, err := mailboxSecret(ctx, *account, s.secrets, s.profiles)
 	if err != nil {
-		reading.Err = apperror.Internal(err)
+		reading.Err = err
 	} else {
 		_, reading.Failed, reading.Err = read(ctx, *account, password, func(ctx context.Context, raw []byte) error {
 			mail, err := s.parse(raw)

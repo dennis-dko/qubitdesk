@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -24,6 +25,7 @@ type MailAccountApplicationService struct {
 	queues   repository.QueueRepository
 	secrets  *security.Sealer
 	check    MailChecker
+	profiles *MailOAuthApplicationService
 }
 
 // NewMailAccountApplicationService wires the mailboxes. secrets may be nil,
@@ -36,6 +38,16 @@ func NewMailAccountApplicationService(
 	check MailChecker,
 ) *MailAccountApplicationService {
 	return &MailAccountApplicationService{accounts: accounts, queues: queues, secrets: secrets, check: check}
+}
+
+// WithSignInProfiles attaches the profiles a mailbox can sign in through
+// instead of a password. Without them a mailbox naming one is refused.
+func (s *MailAccountApplicationService) WithSignInProfiles(
+	profiles *MailOAuthApplicationService,
+) *MailAccountApplicationService {
+	s.profiles = profiles
+
+	return s
 }
 
 // List reads every mailbox, by name.
@@ -88,7 +100,8 @@ func (s *MailAccountApplicationService) Delete(ctx context.Context, id uint) err
 
 // Check signs in to a mailbox as it would be saved, without saving it: the one
 // ID names with what the command changes, or a new one. A password not typed
-// again is the stored one's.
+// again is the stored one's, and a mailbox naming a sign-in profile signs in
+// with the access token the profile gets.
 func (s *MailAccountApplicationService) Check(ctx context.Context, cmd command.CheckMailAccountCommand) (uint32, error) {
 	account := &model.MailAccount{Active: true, Folder: "INBOX", Security: model.MailSecurityTLS}
 
@@ -105,18 +118,45 @@ func (s *MailAccountApplicationService) Check(ctx context.Context, cmd command.C
 		return 0, err
 	}
 
-	password, err := s.secrets.Open(account.Password)
+	secret, err := mailboxSecret(ctx, *account, s.secrets, s.profiles)
 	if err != nil {
-		return 0, apperror.Internal(err)
+		return 0, err
 	}
 
-	return s.check(ctx, *account, password)
+	return s.check(ctx, *account, secret)
+}
+
+// mailboxSecret is what a mailbox signs in with: the access token its sign-in
+// profile gets, or else its own password.
+func mailboxSecret(
+	ctx context.Context,
+	account model.MailAccount,
+	secrets *security.Sealer,
+	profiles *MailOAuthApplicationService,
+) (string, error) {
+	if account.OAuthProfileID == nil {
+		password, err := secrets.Open(account.Password)
+		if err != nil {
+			return "", apperror.Internal(err)
+		}
+
+		return password, nil
+	}
+
+	if profiles == nil {
+		return "", apperror.Internal(errors.New("no sign-in profiles are attached"))
+	}
+
+	return profiles.AccessToken(ctx, *account.OAuthProfileID)
 }
 
 // apply writes what a command says onto a mailbox and checks the result whole:
 // every field present and within its column, a port a port, a way of reaching
-// it that exists - in the clear only on the loopback address - and a queue that
-// is there and still offered. making says every field must be given.
+// it that exists - in the clear only on the loopback address - a queue that is
+// there and still offered, and one way of signing in: a password, or a sign-in
+// profile that is there and still offered unless the mailbox names it already.
+// A mailbox signing in through a profile keeps no password, because a secret
+// nothing uses is one more to lose. making says every field must be given.
 func (s *MailAccountApplicationService) apply(
 	ctx context.Context,
 	account *model.MailAccount,
@@ -174,8 +214,17 @@ func (s *MailAccountApplicationService) apply(
 		account.Security = security
 	}
 
+	throughProfile := cmd.OAuthProfileID != nil || (account.OAuthProfileID != nil && !cmd.ClearOAuthProfile)
+
+	if cmd.OAuthProfileID != nil && cmd.ClearOAuthProfile {
+		invalid = append(invalid, "oauthProfileId")
+	}
+
 	switch {
-	case cmd.Password == nil && making:
+	case throughProfile && cmd.Password != nil:
+		invalid = append(invalid, "password")
+	case throughProfile:
+	case cmd.Password == nil && account.Password == "":
 		invalid = append(invalid, "password")
 	case cmd.Password != nil && (*cmd.Password == "" || model.TooLong(*cmd.Password, model.MaxMailPassword)):
 		invalid = append(invalid, "password")
@@ -211,11 +260,24 @@ func (s *MailAccountApplicationService) apply(
 		account.QueueID = queue.ID
 	}
 
+	if cmd.ClearOAuthProfile {
+		account.OAuthProfileID = nil
+	}
+
+	if cmd.OAuthProfileID != nil {
+		if err := s.signInThrough(ctx, account, *cmd.OAuthProfileID); err != nil {
+			return err
+		}
+	}
+
 	if err := s.nameIsFree(ctx, account); err != nil {
 		return err
 	}
 
-	if cmd.Password != nil {
+	switch {
+	case throughProfile:
+		account.Password = ""
+	case cmd.Password != nil:
 		sealed, err := s.secrets.Seal(*cmd.Password)
 		if err != nil {
 			return apperror.Internal(err)
@@ -223,6 +285,33 @@ func (s *MailAccountApplicationService) apply(
 
 		account.Password = sealed
 	}
+
+	return nil
+}
+
+// signInThrough names the profile given as the one the mailbox signs in
+// through: one that is there and still offered, or the one it names already,
+// which a profile retired since does not take from it.
+func (s *MailAccountApplicationService) signInThrough(ctx context.Context, account *model.MailAccount, id uint) error {
+	if s.profiles == nil {
+		return apperror.InvalidFields("oauthProfileId")
+	}
+
+	profile, err := s.profiles.Get(ctx, id)
+	if apperror.KindOf(err) == apperror.KindNotFound {
+		return apperror.InvalidFields("oauthProfileId")
+	}
+
+	if err != nil {
+		return err
+	}
+
+	named := account.OAuthProfileID != nil && *account.OAuthProfileID == profile.ID
+	if !profile.Valid && !named {
+		return apperror.InvalidFields("oauthProfileId")
+	}
+
+	account.OAuthProfileID = &profile.ID
 
 	return nil
 }

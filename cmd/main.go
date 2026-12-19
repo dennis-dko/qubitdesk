@@ -834,6 +834,12 @@ func main() {
 	// messages a mailbox a minute: a backlog is worked through over the minutes
 	// that follow rather than in one reading nobody can wait for.
 	mailAccountRepo := sqldb.NewMailAccountRepository(db, cfg.Dialect)
+	// The profiles a mailbox signs in to its provider through, and the access
+	// tokens they get: one service for the routes and the readings alike, so
+	// that one lock holds every renewal of a refresh token and every write of
+	// one.
+	mailOAuth := appservice.NewMailOAuthApplicationService(sqldb.NewMailOAuthProfileRepository(db, cfg.Dialect),
+		secrets).WithClient(mailbox.NewOAuth(15 * time.Second))
 	mailIntake := appservice.NewMailIntakeApplicationService(mailAccountRepo, tickets, secrets,
 		func(ctx context.Context, account model.MailAccount, password string,
 			receive func(context.Context, []byte) error,
@@ -842,7 +848,7 @@ func main() {
 				mailbox.Limits{Messages: 50, Bytes: model.MaxMailBytes}, receive)
 
 			return report.Taken, report.Failed, err
-		}, mailbox.Parse).
+		}, mailbox.Parse).WithSignInProfiles(mailOAuth).
 		WithReread(func(ctx context.Context, account model.MailAccount, password string,
 			receive func(context.Context, []byte) error,
 		) (int, []string, error) {
@@ -1296,12 +1302,10 @@ func main() {
 		Told:      rest.NewNotificationHandler(notifications, authorizer),
 		Templates: rest.NewResponseTemplateHandler(templates, authorizer),
 		MailAccounts: rest.NewMailAccountHandler(appservice.NewMailAccountApplicationService(
-			mailAccountRepo, queueRepo, secrets, mailbox.Check), mailIntake, authorizer),
+			mailAccountRepo, queueRepo, secrets, mailbox.Check).WithSignInProfiles(mailOAuth), mailIntake, authorizer),
 		MailServer:  rest.NewMailServerHandler(outgoingMail, authorizer),
 		MailFilters: rest.NewMailFilterHandler(mailFilters, authorizer),
-		MailOAuth: rest.NewMailOAuthHandler(appservice.NewMailOAuthApplicationService(
-			sqldb.NewMailOAuthProfileRepository(db, cfg.Dialect), secrets).
-			WithClient(mailbox.NewOAuth(15*time.Second)), authorizer),
+		MailOAuth:   rest.NewMailOAuthHandler(mailOAuth, authorizer),
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
 		FAQ:    rest.NewFAQHandler(faq, authorizer),

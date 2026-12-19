@@ -23,22 +23,24 @@ func NewMailAccountRepository(db DB, dialect string) *MailAccountRepository {
 var _ repository.MailAccountRepository = (*MailAccountRepository)(nil)
 
 const mailAccountColumns = "id, name, host, port, username, password, security, folder, queue_id, active, " +
-	"last_fetch_at, last_error"
+	"last_fetch_at, last_error, oauth_profile_id"
 
 func scanMailAccount(row interface{ Scan(dest ...any) error }) (*model.MailAccount, error) {
 	var (
 		account  model.MailAccount
 		security string
 		fetched  sql.NullTime
+		profile  sql.NullInt64
 	)
 
 	if err := row.Scan(&account.ID, &account.Name, &account.Host, &account.Port, &account.Username,
 		&account.Password, &security, &account.Folder, &account.QueueID, &account.Active, &fetched,
-		&account.LastError); err != nil {
+		&account.LastError, &profile); err != nil {
 		return nil, err
 	}
 
 	account.Security = model.MailSecurity(security)
+	account.OAuthProfileID = optionalID(profile)
 
 	if fetched.Valid {
 		at := fetched.Time
@@ -89,10 +91,10 @@ func (r *MailAccountRepository) GetByID(ctx context.Context, id uint) (*model.Ma
 
 func (r *MailAccountRepository) Save(ctx context.Context, account *model.MailAccount) (*model.MailAccount, error) {
 	id, err := r.insert(ctx,
-		"INSERT INTO mail_accounts (name, host, port, username, password, security, folder, queue_id, active) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO mail_accounts (name, host, port, username, password, security, folder, queue_id, active, "+
+			"oauth_profile_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		account.Name, account.Host, account.Port, account.Username, account.Password, string(account.Security),
-		account.Folder, account.QueueID, account.Active)
+		account.Folder, account.QueueID, account.Active, account.OAuthProfileID)
 	if err != nil {
 		return nil, err
 	}
@@ -103,9 +105,9 @@ func (r *MailAccountRepository) Save(ctx context.Context, account *model.MailAcc
 func (r *MailAccountRepository) Update(ctx context.Context, account *model.MailAccount) (*model.MailAccount, error) {
 	changed, err := r.exec(ctx,
 		"UPDATE mail_accounts SET name = ?, host = ?, port = ?, username = ?, password = ?, security = ?, "+
-			"folder = ?, queue_id = ?, active = ? WHERE id = ?",
+			"folder = ?, queue_id = ?, active = ?, oauth_profile_id = ? WHERE id = ?",
 		account.Name, account.Host, account.Port, account.Username, account.Password, string(account.Security),
-		account.Folder, account.QueueID, account.Active, account.ID)
+		account.Folder, account.QueueID, account.Active, account.OAuthProfileID, account.ID)
 	if err != nil {
 		return nil, err
 	}
