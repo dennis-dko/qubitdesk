@@ -2911,7 +2911,7 @@
           "settings"
         ],
         "summary": "Who changed how the installation is run",
-        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, notification.created, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, notification.created, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
         "parameters": [
           {
             "name": "q",
@@ -4350,6 +4350,333 @@
           },
           "404": {
             "description": "No such mailbox"
+          }
+        }
+      }
+    },
+    "/mail-filters": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "List the mail filters",
+        "description": "Takes `communication:write`. Every mail filter, in the order they run in. A filter is `name` (unique, case aside, and the order filters run in), `comment`, `valid` - a retired one takes nothing - `stopAfterMatch`, which ends the run once it takes a message, `conditions`, which must all hold, and `set`, what it gives a message it takes. A condition tests a `header` - `Body` for the text - for its `pattern`: a regular expression found anywhere in the header's value whatever its case, or with `address` an address compared exactly with every address the header names; `negate` holds where it is not found, a header the message lacks included. `ignore` leaves the message untaken; the rest decide the ticket it opens - `queueId`, `stateId` with `pendingMinutes` for a state that waits, `priorityId`, `typeId`, `ownerId`, `responsibleId`, `contactId`, `organisationId` and `serviceLevelId`, each a record still offered when the filter is saved, an account in use whose role may work on tickets. Filters run by name, case aside, before anything of a message is written, and a later filter's choice lies over an earlier one's.",
+        "responses": {
+          "200": {
+            "description": "Mail filters"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Add a mail filter",
+        "description": "Takes `communication:write`. A filter is `name` (unique, case aside, and the order filters run in), `comment`, `valid` - a retired one takes nothing - `stopAfterMatch`, which ends the run once it takes a message, `conditions`, which must all hold, and `set`, what it gives a message it takes. A condition tests a `header` - `Body` for the text - for its `pattern`: a regular expression found anywhere in the header's value whatever its case, or with `address` an address compared exactly with every address the header names; `negate` holds where it is not found, a header the message lacks included. `ignore` leaves the message untaken; the rest decide the ticket it opens - `queueId`, `stateId` with `pendingMinutes` for a state that waits, `priorityId`, `typeId`, `ownerId`, `responsibleId`, `contactId`, `organisationId` and `serviceLevelId`, each a record still offered when the filter is saved, an account in use whose role may work on tickets. Filters run by name, case aside, before anything of a message is written, and a later filter's choice lies over an earlier one's. `name` and `conditions` are needed; a filter gives something or stops the run, and `ignore` stands alone.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "description": "Unique, case aside; filters run by name"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "description": "A retired filter takes nothing"
+                  },
+                  "stopAfterMatch": {
+                    "type": "boolean",
+                    "description": "End the run once this filter takes a message"
+                  },
+                  "conditions": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "header": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "description": "A header's name, or Body for the text"
+                        },
+                        "pattern": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "description": "A regular expression found anywhere, case aside, or with address an address"
+                        },
+                        "address": {
+                          "type": "boolean",
+                          "description": "Compare the addresses the header names exactly"
+                        },
+                        "negate": {
+                          "type": "boolean",
+                          "description": "Hold where the pattern is not found"
+                        }
+                      }
+                    },
+                    "description": "All must hold; written whole where given"
+                  },
+                  "set": {
+                    "type": "object",
+                    "properties": {
+                      "ignore": {
+                        "type": "boolean",
+                        "description": "Leave the message untaken; stands alone"
+                      },
+                      "queueId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      },
+                      "stateId": {
+                        "type": "integer",
+                        "description": "Neither merged nor retired"
+                      },
+                      "pendingMinutes": {
+                        "type": "integer",
+                        "description": "How long a waiting state waits from the moment the message arrives; only for one that waits"
+                      },
+                      "priorityId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      },
+                      "typeId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      },
+                      "ownerId": {
+                        "type": "integer",
+                        "description": "An account in use whose role may work on tickets"
+                      },
+                      "responsibleId": {
+                        "type": "integer",
+                        "description": "An account in use whose role may work on tickets"
+                      },
+                      "contactId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      },
+                      "organisationId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      },
+                      "serviceLevelId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      }
+                    },
+                    "description": "What it gives a message it takes; written whole where given"
+                  }
+                }
+              },
+              "example": {
+                "name": "020 Monitoring alerts",
+                "comment": "Critical alerts from the monitoring go to the operations desk at once",
+                "valid": true,
+                "stopAfterMatch": true,
+                "conditions": [
+                  {
+                    "header": "From",
+                    "pattern": "alerts@monitor.example.com",
+                    "address": true,
+                    "negate": false
+                  },
+                  {
+                    "header": "Subject",
+                    "pattern": "^CRITICAL",
+                    "address": false,
+                    "negate": false
+                  }
+                ],
+                "set": {
+                  "queueId": 2,
+                  "priorityId": 5,
+                  "typeId": 2
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The mail filter"
+          },
+          "400": {
+            "description": "A field missing or out of bounds, a condition that tests nothing, or a choice not offered"
+          },
+          "409": {
+            "description": "A mail filter of that name exists"
+          }
+        }
+      }
+    },
+    "/mail-filters/{id}": {
+      "get": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Read a mail filter",
+        "description": "Takes `communication:write`. One mail filter.",
+        "responses": {
+          "200": {
+            "description": "The mail filter"
+          },
+          "404": {
+            "description": "No such mail filter"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Change a mail filter",
+        "description": "Takes `communication:write`. Changes what the body names and leaves the rest; `conditions` and `set` given are written whole.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "description": "Unique, case aside; filters run by name"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "description": "A retired filter takes nothing"
+                  },
+                  "stopAfterMatch": {
+                    "type": "boolean",
+                    "description": "End the run once this filter takes a message"
+                  },
+                  "conditions": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "header": {
+                          "type": "string",
+                          "maxLength": 100,
+                          "description": "A header's name, or Body for the text"
+                        },
+                        "pattern": {
+                          "type": "string",
+                          "maxLength": 500,
+                          "description": "A regular expression found anywhere, case aside, or with address an address"
+                        },
+                        "address": {
+                          "type": "boolean",
+                          "description": "Compare the addresses the header names exactly"
+                        },
+                        "negate": {
+                          "type": "boolean",
+                          "description": "Hold where the pattern is not found"
+                        }
+                      }
+                    },
+                    "description": "All must hold; written whole where given"
+                  },
+                  "set": {
+                    "type": "object",
+                    "properties": {
+                      "ignore": {
+                        "type": "boolean",
+                        "description": "Leave the message untaken; stands alone"
+                      },
+                      "queueId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      },
+                      "stateId": {
+                        "type": "integer",
+                        "description": "Neither merged nor retired"
+                      },
+                      "pendingMinutes": {
+                        "type": "integer",
+                        "description": "How long a waiting state waits from the moment the message arrives; only for one that waits"
+                      },
+                      "priorityId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      },
+                      "typeId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      },
+                      "ownerId": {
+                        "type": "integer",
+                        "description": "An account in use whose role may work on tickets"
+                      },
+                      "responsibleId": {
+                        "type": "integer",
+                        "description": "An account in use whose role may work on tickets"
+                      },
+                      "contactId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      },
+                      "organisationId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      },
+                      "serviceLevelId": {
+                        "type": "integer",
+                        "description": "Still offered when the filter is saved"
+                      }
+                    },
+                    "description": "What it gives a message it takes; written whole where given"
+                  }
+                }
+              },
+              "example": {
+                "valid": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The mail filter"
+          },
+          "400": {
+            "description": "A field out of bounds, a condition that tests nothing, or a choice not offered"
+          },
+          "404": {
+            "description": "No such mail filter"
+          },
+          "409": {
+            "description": "Another mail filter has that name"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Delete a mail filter",
+        "description": "Takes `communication:write`. What it decided stays as it was decided.",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "No such mail filter"
           }
         }
       }

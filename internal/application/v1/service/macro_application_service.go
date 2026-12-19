@@ -253,7 +253,7 @@ func (s *MacroApplicationService) holds(ctx context.Context, parameter model.Mac
 		return false, nil
 	}
 
-	offered, err := s.offered(ctx, parameter.Kind, uint(id))
+	offered, err := s.refs.offered(ctx, parameter.Kind, uint(id))
 	if apperror.KindOf(err) == apperror.KindNotFound {
 		return false, nil
 	}
@@ -262,53 +262,54 @@ func (s *MacroApplicationService) holds(ctx context.Context, parameter model.Mac
 }
 
 // offered says whether the record a parameter names is still offered: merged is
-// never chosen, and a retired value is not chosen anew.
-func (s *MacroApplicationService) offered(ctx context.Context, kind model.MacroParameterKind, id uint) (bool, error) {
+// never chosen, a retired value is not chosen anew, and an account out of use
+// is given nothing. The mail filters ask it of their choices too.
+func (r MacroReferences) offered(ctx context.Context, kind model.MacroParameterKind, id uint) (bool, error) {
 	switch kind {
 	case model.ParameterState:
-		state, err := s.refs.Catalog.States.GetByID(ctx, id)
+		state, err := r.Catalog.States.GetByID(ctx, id)
 		if err != nil {
 			return false, err
 		}
 
 		return state.Valid && state.Type != model.StateTypeMerged, nil
 	case model.ParameterPriority:
-		priority, err := s.refs.Catalog.Priorities.GetByID(ctx, id)
+		priority, err := r.Catalog.Priorities.GetByID(ctx, id)
 		if err != nil {
 			return false, err
 		}
 
 		return priority.Valid, nil
 	case model.ParameterType:
-		ticketType, err := s.refs.Catalog.Types.GetByID(ctx, id)
+		ticketType, err := r.Catalog.Types.GetByID(ctx, id)
 		if err != nil {
 			return false, err
 		}
 
 		return ticketType.Valid, nil
 	case model.ParameterQueue:
-		queue, err := s.refs.Queues.GetByID(ctx, id)
+		queue, err := r.Queues.GetByID(ctx, id)
 		if err != nil {
 			return false, err
 		}
 
 		return queue.Valid, nil
 	case model.ParameterContact:
-		contact, err := s.refs.Customers.Contacts.GetByID(ctx, id)
+		contact, err := r.Customers.Contacts.GetByID(ctx, id)
 		if err != nil {
 			return false, err
 		}
 
 		return contact.Valid, nil
 	case model.ParameterOrganisation:
-		organisation, err := s.refs.Customers.Organisations.GetByID(ctx, id)
+		organisation, err := r.Customers.Organisations.GetByID(ctx, id)
 		if err != nil {
 			return false, err
 		}
 
 		return organisation.Valid, nil
 	case model.ParameterUser:
-		user, err := s.refs.Users.GetByID(ctx, id)
+		user, err := r.Users.GetByID(ctx, id)
 		if err != nil {
 			return false, err
 		}

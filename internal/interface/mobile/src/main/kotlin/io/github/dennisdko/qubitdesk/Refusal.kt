@@ -45,6 +45,7 @@ val refusalValues: Map<String, Map<Int, String>> = mapOf(
     "portalAccountAdministers" to mapOf(1 to "roleTitle"),
     "roleHeldByPortalAccounts" to mapOf(0 to "roleTitle"),
     "macroStepInvalid" to mapOf(1 to "fieldName"),
+    "mailConditionInvalid" to mapOf(1 to "fieldName"),
     "catalogValueRetired" to mapOf(0 to "catalogValueTitle"),
     "configItemClassRetired" to mapOf(0 to "catalogValueTitle"),
     "configItemNoDefinition" to mapOf(0 to "catalogValueTitle"),

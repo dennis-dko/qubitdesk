@@ -363,6 +363,7 @@ func rejectedFields(t *testing.T) map[string]struct{} {
 		regexp.MustCompile(`InvalidFields\(([^)]*)\)`),
 		regexp.MustCompile(`append\((?:invalid|fields), ([^)]*)\)`),
 		regexp.MustCompile(`refusedStep\(([^)]*)\)`),
+		regexp.MustCompile(`refusedCondition\(([^)]*)\)`),
 		regexp.MustCompile(`(?:parseUint|pathDate|queryUint)\([^,]+,\s*([^)]*)\)`),
 	}
 	literal := regexp.MustCompile(`"([a-zA-Z][a-zA-Z0-9]*)"`)

@@ -273,6 +273,9 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// The mail domains an organisation is recognised by.
 		20261218040000: {UP: func(d migration.Datasource) error { return createOrganisationDomains(d, dialect) }},
+
+		// What becomes of a message that arrives, before anything of it is written.
+		20261219010000: {UP: func(d migration.Datasource) error { return createMailFilters(d, dialect) }},
 	})
 }
 
@@ -1769,6 +1772,20 @@ func createOrganisationDomains(d migration.Datasource, dialect string) error {
 		domain VARCHAR(255) NOT NULL UNIQUE,
 		PRIMARY KEY (organisation_id, domain)
 	)`, foreignKeyID(dialect)))
+}
+
+// createMailFilters keeps the mail filters: each one's name, which orders the
+// run, whether it ends the run, and in data what it tests and what it gives a
+// message - kept together because they are one rule and always read whole.
+func createMailFilters(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE mail_filters (
+		%[1]s,
+		name VARCHAR(120) NOT NULL UNIQUE,
+		comment VARCHAR(2000) NOT NULL DEFAULT '',
+		valid %[2]s NOT NULL DEFAULT %[3]s,
+		stop_after_match %[2]s NOT NULL DEFAULT %[4]s,
+		data %[5]s NOT NULL
+	)`, primaryKey(dialect), boolean(dialect), trueLiteral(dialect), falseLiteral(dialect), longText(dialect)))
 }
 
 // addQueueFollowUpRejection keeps what the sender of an answer to a finished

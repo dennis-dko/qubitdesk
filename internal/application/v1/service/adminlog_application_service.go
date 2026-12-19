@@ -107,7 +107,7 @@ var adminLogAreas = map[string][]string{
 	"directory":     {"directory."},
 	"ticketsetup":   {"queue.", "state.", "priority.", "type.", "calendar.", "serviceLevel.", "unlockStateTypes."},
 	"catalog":       {"catalog.", "classDefinition."},
-	"communication": {"template.", "notification.", "mailbox.", "mailServer."},
+	"communication": {"template.", "notification.", "mailbox.", "mailServer.", "mailFilter."},
 	"automation":    {"macro.", "execPlan.", "job."},
 }
 

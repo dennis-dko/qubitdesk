@@ -22,6 +22,11 @@ type InboundMail struct {
 	Body       string
 	Files      []InboundFile
 
+	// Header is every field of the message's header, decoded, by its canonical
+	// name, for a mail filter to test any of them - the spam mark a scanner
+	// added, the list a message came through.
+	Header map[string][]string
+
 	// Automatic says the message is never to be answered automatically: a
 	// program sent it - an absence reply, a bounce, a mailing list - or its
 	// sender asked for no automatic answer, or two help desks answer each other.

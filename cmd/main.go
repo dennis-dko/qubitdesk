@@ -729,6 +729,10 @@ func main() {
 	automationRefs := appservice.MacroReferences{
 		Catalog: catalogRepos, Customers: customerRepos, Queues: queueRepo, Users: userRepo, Roles: roleRepo,
 	}
+	// What becomes of a message that arrives: set up beside the mailboxes,
+	// asked by the intake before anything of a message is written.
+	mailFilters := appservice.NewMailFilterApplicationService(sqldb.NewMailFilterRepository(db, cfg.Dialect),
+		appservice.MailFilterReferences{MacroReferences: automationRefs, Levels: levelRepo})
 	sysConfig.WithCheck(model.ConfigTimeWorkingHours, calendars.CanBeTheInstallations)
 	jobRepo := sqldb.NewJobRepository(db, cfg.Dialect)
 	ticketRepo := sqldb.NewTicketRepository(db, cfg.Dialect)
@@ -1284,7 +1288,8 @@ func main() {
 		Templates: rest.NewResponseTemplateHandler(templates, authorizer),
 		MailAccounts: rest.NewMailAccountHandler(appservice.NewMailAccountApplicationService(
 			mailAccountRepo, queueRepo, secrets, mailbox.Check), mailIntake, authorizer),
-		MailServer: rest.NewMailServerHandler(outgoingMail, authorizer),
+		MailServer:  rest.NewMailServerHandler(outgoingMail, authorizer),
+		MailFilters: rest.NewMailFilterHandler(mailFilters, authorizer),
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
 		FAQ:    rest.NewFAQHandler(faq, authorizer),

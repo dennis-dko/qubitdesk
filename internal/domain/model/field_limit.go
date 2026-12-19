@@ -39,6 +39,13 @@ const (
 	MaxDomainPatternLength = 255
 	// MaxOrganisationDomains is how many mail domains one organisation names.
 	MaxOrganisationDomains = 25
+	// MaxMailFilterConditions is how many conditions one mail filter tests.
+	MaxMailFilterConditions = 20
+	// MaxMailPatternLength bounds what one condition of a mail filter looks for:
+	// an expression or an address.
+	MaxMailPatternLength = 500
+	// MaxMailHeaderNameLength bounds the name of the header a condition tests.
+	MaxMailHeaderNameLength = 100
 	// MaxPhoneLength covers contacts.phone, VARCHAR(64).
 	MaxPhoneLength = 64
 	// MaxCatalogNameLength covers the names of what tickets are sorted by:
