@@ -14,7 +14,7 @@ import (
 
 // AutomationService runs the jobs - when somebody asks, when a time-based plan's
 // time comes, when an event-based plan's event happens to a ticket. It finds
-// the tickets a job's criteria take and takes the job's macros through each of
+// the tickets a job's filter takes and takes the job's macros through each of
 // them, step by step, by way of the ticket service and as the application - so
 // that a step meets every rule a person's change meets and is written into the
 // history as the system's - and keeps what each run did.
@@ -53,7 +53,7 @@ func NewAutomationService(
 	}
 }
 
-// Run runs a job once, as the trigger given, on the tickets its criteria take
+// Run runs a job once, as the trigger given, on the tickets its filter takes
 // now - the oldest first, at most model.MaxRunTickets of them - and keeps what
 // it did. A retired job runs when somebody asks for it; that it runs on no plan
 // is the plans' concern.
@@ -104,7 +104,7 @@ func (s *AutomationService) RunDue(ctx context.Context, now time.Time) (int, err
 }
 
 // OnEvents runs, on the ticket the events happened to, every job one of whose
-// event-based plans waits for one of them and whose criteria take the ticket.
+// event-based plans waits for one of them and whose filter takes the ticket.
 // A retired job, or a retired plan, runs nothing.
 func (s *AutomationService) OnEvents(ctx context.Context, ticketID uint, events []model.TicketEvent) error {
 	jobs, plans, err := s.jobsAndPlans(ctx)
@@ -125,7 +125,12 @@ func (s *AutomationService) OnEvents(ctx context.Context, ticketID uint, events 
 			}
 		}
 
-		if job.Criteria.Matches(ticket) {
+		filter, err := resolvedFilter(ctx, s.tickets.states, job.Filter)
+		if err != nil {
+			return err
+		}
+
+		if filter.Matches(ticket, s.now().UTC()) {
 			if _, err := s.run(ctx, job, model.RunEvent, []uint{ticketID}); err != nil {
 				return err
 			}
@@ -197,7 +202,7 @@ func (s *AutomationService) Prune(ctx context.Context) (int, error) {
 	return s.runs.PruneBefore(ctx, s.now().UTC().Add(-model.RunsKeptFor))
 }
 
-// run runs a job on the tickets its criteria take now, or on only the ones
+// run runs a job on the tickets its filter takes now, or on only the ones
 // given - the ticket an event happened to.
 func (s *AutomationService) run(
 	ctx context.Context,
@@ -232,7 +237,12 @@ func (s *AutomationService) run(
 
 	ids := only
 	if ids == nil {
-		matching, err := s.found.Matching(ctx, job.Criteria, model.MaxRunTickets)
+		filter, err := resolvedFilter(ctx, s.tickets.states, job.Filter)
+		if err != nil {
+			return nil, err
+		}
+
+		matching, err := s.found.Matching(ctx, filter, started, model.MaxRunTickets)
 		if err != nil {
 			return nil, err
 		}

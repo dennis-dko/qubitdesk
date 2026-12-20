@@ -13,10 +13,10 @@ type NotificationDefinition struct {
 	Valid       bool
 	Events      []TicketEvent
 
-	// Criteria are the tickets it is about; naming nothing is every ticket, which
-	// a notification may be where a job may not, because telling somebody about a
+	// Filter is the tickets it is about; asking nothing is every ticket, which a
+	// notification may be where a job may not, because telling somebody about a
 	// ticket changes nothing in it.
-	Criteria TicketCriteria
+	Filter TicketFilter
 
 	// Articles narrow it to a change that wrote an article they take - who
 	// wrote it, on which channel, whether the customer sees it - so that a

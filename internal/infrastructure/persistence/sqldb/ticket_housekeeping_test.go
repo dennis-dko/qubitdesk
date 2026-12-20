@@ -2,7 +2,9 @@ package sqldb_test
 
 import (
 	"context"
+	"reflect"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -230,39 +232,82 @@ func TestALockIsFreedOnlyOnceItHasRunItsTime(t *testing.T) {
 	}
 }
 
-// A job's criteria find, in SQL, the tickets they take - in the values each
-// list names, locked or not where that is said - the oldest first and no more
-// than the limit.
-func TestAJobsCriteriaFindTheTicketsTheyTake(t *testing.T) {
+// A job's filter finds, in SQL, the tickets Matches takes - any group's, a
+// group's where each of its conditions holds - the oldest first and no more
+// than the limit: one of the ids and none of them, a ticket naming nobody being
+// none; nothing named or something; yes or no; a text found case aside, its
+// wildcard characters found as themselves; and a promise run out.
+func TestAJobsFilterFindsTheTicketsItTakes(t *testing.T) {
 	ctx := context.Background()
 	tables := newTicketTables(t)
 	at := time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)
+	now := at.Add(2 * time.Hour)
 
-	printer := tables.create(t, "Printer", at, 0)
+	printer := tables.create(t, "Printer at 100%", at, 0)
 	scanner := tables.create(t, "Scanner", at, 0)
 	monitor := tables.create(t, "Monitor", at, 0)
 
 	tables.set(t, "UPDATE tickets SET state_id = ? WHERE id = ?", tables.closed, monitor.ID)
 	tables.set(t, "UPDATE tickets SET locked = ?, locked_at = ? WHERE id = ?", true, at, scanner.ID)
+	agent := tables.agent(t)
+	tables.set(t, "UPDATE tickets SET owner_id = ? WHERE id = ?", agent, scanner.ID)
+	tables.set(t, "UPDATE tickets SET first_response_due = ? WHERE id = ?", at.Add(time.Hour), printer.ID)
 
-	locked, free := true, false
+	owner := strconv.FormatUint(uint64(agent), 10)
+	text := func(operator model.ConditionOperator, value string) model.TicketCondition {
+		return model.TicketCondition{Field: model.FieldTitle, Operator: operator, Values: []string{value}}
+	}
 
 	for name, tc := range map[string]struct {
-		criteria model.TicketCriteria
-		limit    int
-		want     []uint
+		filter model.TicketFilter
+		limit  int
+		want   []uint
 	}{
-		"the desk":          {model.TicketCriteria{QueueIDs: []uint{tables.desk}}, 10, []uint{printer.ID, scanner.ID, monitor.ID}},
-		"open in the desk":  {model.TicketCriteria{QueueIDs: []uint{tables.desk}, StateIDs: []uint{tables.open}}, 10, []uint{printer.ID, scanner.ID}},
-		"locked":            {model.TicketCriteria{Locked: &locked}, 10, []uint{scanner.ID}},
-		"free and closed":   {model.TicketCriteria{Locked: &free, StateIDs: []uint{tables.closed}}, 10, []uint{monitor.ID}},
-		"the two oldest":    {model.TicketCriteria{PriorityIDs: []uint{tables.normal}}, 2, []uint{printer.ID, scanner.ID}},
-		"a type nothing is": {model.TicketCriteria{TypeIDs: []uint{9999}}, 10, []uint{}},
+		"the desk":          {asked(idsIn(model.FieldQueue, tables.desk)), 10, []uint{printer.ID, scanner.ID, monitor.ID}},
+		"open in the desk":  {asked(idsIn(model.FieldQueue, tables.desk), idsIn(model.FieldState, tables.open)), 10, []uint{printer.ID, scanner.ID}},
+		"locked":            {asked(yesNo(model.FieldLocked, true)), 10, []uint{scanner.ID}},
+		"free and closed":   {asked(yesNo(model.FieldLocked, false), idsIn(model.FieldState, tables.closed)), 10, []uint{monitor.ID}},
+		"the two oldest":    {asked(idsIn(model.FieldPriority, tables.normal)), 2, []uint{printer.ID, scanner.ID}},
+		"a type nothing is": {asked(idsIn(model.FieldType, 9999)), 10, []uint{}},
+		"locked, or closed": {model.TicketFilter{Groups: []model.TicketConditionGroup{
+			{Conditions: []model.TicketCondition{yesNo(model.FieldLocked, true)}},
+			{Conditions: []model.TicketCondition{idsIn(model.FieldState, tables.closed)}},
+		}}, 10, []uint{scanner.ID, monitor.ID}},
+		"not that owner, nobody's too": {asked(model.TicketCondition{Field: model.FieldOwner, Operator: model.OperatorNotIn,
+			Values: []string{owner}}), 10, []uint{printer.ID, monitor.ID}},
+		"owned by nobody":  {asked(model.TicketCondition{Field: model.FieldOwner, Operator: model.OperatorEmpty}), 10, []uint{printer.ID, monitor.ID}},
+		"owned":            {asked(model.TicketCondition{Field: model.FieldOwner, Operator: model.OperatorNotEmpty}), 10, []uint{scanner.ID}},
+		"the title":        {asked(text(model.OperatorContains, "SCAN")), 10, []uint{scanner.ID}},
+		"a percent sign":   {asked(text(model.OperatorContains, "100%")), 10, []uint{printer.ID}},
+		"not in the title": {asked(text(model.OperatorNotContains, "o")), 10, []uint{printer.ID, scanner.ID}},
+		"an underscore":    {asked(text(model.OperatorContains, "_")), 10, []uint{}},
+		"run out":          {asked(yesNo(model.FieldEscalated, true)), 10, []uint{printer.ID}},
+		"not run out":      {asked(yesNo(model.FieldEscalated, false)), 10, []uint{scanner.ID, monitor.ID}},
+		"asking nothing":   {model.TicketFilter{}, 10, []uint{printer.ID, scanner.ID, monitor.ID}},
 	} {
-		got, err := tables.tickets.Matching(ctx, tc.criteria, tc.limit)
+		got, err := tables.tickets.Matching(ctx, tc.filter, now, tc.limit)
 		if err != nil || !slices.Equal(got, tc.want) {
 			t.Errorf("%s found %v, %v; want %v", name, got, err, tc.want)
 		}
+	}
+}
+
+// A job kept before filters had groups - its criteria a list of ids for each
+// field and the lock - is read as a filter of one group asking the same.
+func TestAJobKeptWithCriteriaIsReadAsAFilter(t *testing.T) {
+	ctx := context.Background()
+	tables := newTicketTables(t)
+
+	tables.set(t, "INSERT INTO jobs (name, description, valid, criteria) VALUES (?, ?, ?, ?)",
+		"Kept", "", true, `{"queueIds":[3],"locked":true}`)
+
+	jobs, err := sqldb.NewJobRepository(tables.db, sqldb.DialectSQLite).GetAll(ctx)
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("read %d jobs, %v", len(jobs), err)
+	}
+
+	if want := asked(idsIn(model.FieldQueue, 3), yesNo(model.FieldLocked, true)); !reflect.DeepEqual(jobs[0].Filter, want) {
+		t.Errorf("the kept job reads %+v; want %+v", jobs[0].Filter, want)
 	}
 }
 

@@ -2,6 +2,7 @@ package sqldb_test
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -10,7 +11,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// A job reads back with its criteria, its macros in order - one twice - and its
+// A job reads back with its filter, its macros in order - one twice - and its
 // plans; the macros and plans count the jobs that use them, a change writes the
 // lists in place of the old ones, and a job deleted takes them with it.
 func TestAJobReadsBackWithWhatItNames(t *testing.T) {
@@ -36,11 +37,13 @@ func TestAJobReadsBackWithWhatItNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	locked := true
+	filter := model.TicketFilter{Groups: []model.TicketConditionGroup{
+		{Conditions: []model.TicketCondition{idsIn(model.FieldState, 1, 2), yesNo(model.FieldLocked, true)}},
+		{Conditions: []model.TicketCondition{{Field: model.FieldTitle, Operator: model.OperatorContains, Values: []string{"printer"}}}},
+	}}
 
 	made, err := jobs.Save(ctx, &model.Job{
-		Name: "Escalate the locked", Valid: true,
-		Criteria: model.TicketCriteria{StateIDs: []uint{1, 2}, Locked: &locked},
+		Name: "Escalate the locked", Valid: true, Filter: filter,
 		MacroIDs: []uint{note.ID, escalate.ID, note.ID}, PlanIDs: []uint{arrivals.ID},
 	})
 	if err != nil {
@@ -48,8 +51,8 @@ func TestAJobReadsBackWithWhatItNames(t *testing.T) {
 	}
 
 	read, err := jobs.GetByID(ctx, made.ID)
-	if err != nil || !slices.Equal(read.Criteria.StateIDs, []uint{1, 2}) || read.Criteria.Locked == nil || !*read.Criteria.Locked ||
-		len(read.Criteria.QueueIDs) != 0 || !slices.Equal(read.MacroIDs, []uint{note.ID, escalate.ID, note.ID}) ||
+	if err != nil || !reflect.DeepEqual(read.Filter, filter) ||
+		!slices.Equal(read.MacroIDs, []uint{note.ID, escalate.ID, note.ID}) ||
 		!slices.Equal(read.PlanIDs, []uint{arrivals.ID}) || read.LastRunAt != nil {
 		t.Fatalf("the job reads %+v, %v", read, err)
 	}

@@ -10,14 +10,11 @@ import (
 )
 
 type jobResponse struct {
-	ID       uint `json:"id"`
-	Criteria struct {
-		QueueIDs []uint `json:"queueIds"`
-		Locked   *bool  `json:"locked"`
-	} `json:"criteria"`
-	MacroIDs  []uint  `json:"macroIds"`
-	PlanIDs   []uint  `json:"planIds"`
-	LastRunAt *string `json:"lastRunAt"`
+	ID        uint           `json:"id"`
+	Filter    filterResponse `json:"filter"`
+	MacroIDs  []uint         `json:"macroIds"`
+	PlanIDs   []uint         `json:"planIds"`
+	LastRunAt *string        `json:"lastRunAt"`
 }
 
 // A job is made with what it names, refused criteria that would take every
@@ -44,18 +41,21 @@ func TestAJobIsSetUpOverHTTP(t *testing.T) {
 	var made jobResponse
 
 	admin.must(admin.api(http.MethodPost, "/jobs", map[string]any{
-		"name": "Escalate the desk", "criteria": map[string]any{"queueIds": []uint{desk}, "locked": true},
+		"name":     "Escalate the desk",
+		"filter":   queueFilter(desk, map[string]any{"field": "locked", "operator": "is", "values": []string{"true"}}),
 		"macroIds": []uint{macro.ID, macro.ID}, "planIds": []uint{plan.ID},
 	}), http.StatusCreated).Data(t, &made)
 
-	if !slices.Equal(made.Criteria.QueueIDs, []uint{desk}) || made.Criteria.Locked == nil || !*made.Criteria.Locked ||
+	if len(made.Filter.Groups) != 1 || len(made.Filter.Groups[0].Conditions) != 2 ||
+		!slices.Equal(made.Filter.Groups[0].Conditions[0].Values, []string{strconv.FormatUint(uint64(desk), 10)}) ||
+		made.Filter.Groups[0].Conditions[1].Field != "locked" ||
 		!slices.Equal(made.MacroIDs, []uint{macro.ID, macro.ID}) || !slices.Equal(made.PlanIDs, []uint{plan.ID}) ||
 		made.LastRunAt != nil {
 		t.Fatalf("the job was made as %+v", made)
 	}
 
 	if got := admin.api(http.MethodPost, "/jobs", map[string]any{
-		"name": "Everything", "criteria": map[string]any{}, "macroIds": []uint{macro.ID},
+		"name": "Everything", "filter": map[string]any{"groups": []any{}}, "macroIds": []uint{macro.ID},
 	}); got.Status != http.StatusBadRequest {
 		t.Errorf("a job taking every ticket there is was answered %d, want 400", got.Status)
 	}
@@ -124,7 +124,7 @@ func TestAJobRunsOverHTTP(t *testing.T) {
 		{"type": "TeamSet", "parameters": map[string]string{"queueId": strconv.FormatUint(uint64(desk), 10)}},
 	}}), http.StatusCreated).Data(t, &macro)
 	admin.must(admin.api(http.MethodPost, "/jobs", map[string]any{
-		"name": "Escalate the desk", "criteria": map[string]any{"queueIds": []uint{desk}}, "macroIds": []uint{macro.ID},
+		"name": "Escalate the desk", "filter": queueFilter(desk), "macroIds": []uint{macro.ID},
 	}), http.StatusCreated).Data(t, &job)
 
 	path := "/jobs/" + strconv.FormatUint(uint64(job.ID), 10)
@@ -215,7 +215,7 @@ func TestOpeningATicketStartsTheJobWaitingForIt(t *testing.T) {
 		"name": "Arrivals", "type": "EventBased", "events": []string{"TicketCreate"},
 	}), http.StatusCreated).Data(t, &plan)
 	admin.must(admin.api(http.MethodPost, "/jobs", map[string]any{
-		"name": "Raise what arrives", "criteria": map[string]any{"queueIds": []uint{desk}},
+		"name": "Raise what arrives", "filter": queueFilter(desk),
 		"macroIds": []uint{macro.ID}, "planIds": []uint{plan.ID},
 	}), http.StatusCreated).Data(t, &job)
 

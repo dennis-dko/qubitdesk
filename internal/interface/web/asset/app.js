@@ -17,7 +17,7 @@ const cache = {
   users: [], roles: [], permissions: [], queues: [],
   ticketQueues: [], states: [], priorities: [], types: [],
   found: {}, sysconfig: [], calendars: [], levels: [],
-  macros: [], macroSteps: [], stepChoices: { queues: [], states: [], priorities: [], types: [], accounts: [] },
+  macros: [], macroSteps: [], stepChoices: filterChoicesOf(null),
   plans: [], planEvents: [], jobs: [],
   notifying: notifyingNothing(),
   templates: [], templateQueues: [], ticketTemplates: [],
@@ -592,7 +592,7 @@ const FIELD_NAMES = {
   events: 'Events',
   types: 'State types',
   nextStateId: 'Moves on to',
-  criteria: 'Which tickets',
+  filter: 'Which tickets',
   articles: 'Which articles',
   macroIds: 'Macros',
   managerId: 'Change manager',
@@ -7416,13 +7416,7 @@ async function loadAutomation() {
   cache.plans = plans?.items ?? [];
   cache.planEvents = plans?.events ?? [];
   cache.jobs = jobs?.items ?? [];
-  cache.stepChoices = {
-    queues: choices?.queues ?? [],
-    states: choices?.states ?? [],
-    priorities: choices?.priorities ?? [],
-    types: choices?.types ?? [],
-    accounts: choices?.accounts ?? [],
-  };
+  cache.stepChoices = filterChoicesOf(choices);
 
   fillTable($('#table-macro tbody'), cache.macros.map(macroRow), 4, t('macro.empty', 'No macros yet.'));
   fillSelect($('#macro-step-kind'),
@@ -8209,14 +8203,12 @@ function runJob(job, button) {
 }
 
 /**
- * Fills the job form from a job, or for a new one: a switch for every queue,
- * state, priority and type a ticket can be taken by - retired ones among them,
- * because a job may well be for the tickets still carrying one - the macros in
- * the order the job runs them, and a switch for every plan still offered and
- * every plan the job already names.
+ * Fills the job form from a job, or for a new one: the filter its tickets are
+ * found by, the macros in the order the job runs them, and a switch for every
+ * plan still offered and every plan the job already names.
  */
 function fillJobForm(form, job) {
-  fillCriteria(form, 'job', cache.stepChoices, job?.criteria);
+  fillFilter($('#job-filter'), cache.stepChoices, job?.filter);
 
   $('#job-macros').replaceChildren(...(job?.macroIds ?? []).map(jobMacroRow));
   $('#job-plans').replaceChildren(...cache.plans
@@ -8227,47 +8219,256 @@ function fillJobForm(form, job) {
 }
 
 /**
- * Fills a form's switches for the tickets something is about - a switch for
- * every queue, state, priority and type in lists, retired ones among them,
- * because a job or a notification may well be for the tickets still carrying
- * one - on as the criteria have them, and its choice of lock. The switches go
- * into the elements named prefix-queues, prefix-states and so on.
+ * The automation's choices as a filter offers them: the records each field can
+ * name - retired ones among them, because something may well be about the
+ * tickets still carrying one - and the fields themselves, each with its kind
+ * and the operators it is compared with. Nothing read yet is every list empty.
  */
-function fillCriteria(form, prefix, lists, criteria) {
-  const byId = new Map(lists.queues.map((queue) => [queue.id, queue]));
-  const on = (list, id) => (criteria?.[list] ?? []).includes(id);
-  const locked = criteria?.locked;
+function filterChoicesOf(choices) {
+  return {
+    queues: choices?.queues ?? [],
+    states: choices?.states ?? [],
+    priorities: choices?.priorities ?? [],
+    types: choices?.types ?? [],
+    accounts: choices?.accounts ?? [],
+    serviceLevels: choices?.serviceLevels ?? [],
+    ticketFields: choices?.ticketFields ?? [],
+  };
+}
 
-  $(`#${prefix}-queues`).replaceChildren(...lists.queues
-    .map((queue) => ({ id: queue.id, words: queuePath(queue, byId) }))
-    .sort((a, b) => a.words.localeCompare(b.words))
-    .map((queue) => choiceSwitch({ 'data-queue': String(queue.id) }, queue.words, on('queueIds', queue.id))));
-  $(`#${prefix}-states`).replaceChildren(...lists.states.map((state) =>
-    choiceSwitch({ 'data-state': String(state.id) }, statusName(state.name), on('stateIds', state.id))));
-  $(`#${prefix}-priorities`).replaceChildren(...lists.priorities.map((priority) =>
-    choiceSwitch({ 'data-priority': String(priority.id) }, priorityName(priority.name),
-      on('priorityIds', priority.id))));
-  $(`#${prefix}-types`).replaceChildren(...lists.types.map((type) =>
-    choiceSwitch({ 'data-type': String(type.id) }, ticketTypeName(type.name), on('typeIds', type.id))));
+/** What a filter's fields ask, in words. The server names them as QubitDesk names its fields. */
+const FILTER_FIELD_TITLES = {
+  queue: 'Queue',
+  state: 'State',
+  stateType: 'State type',
+  priority: 'Priority',
+  type: 'Ticket type',
+  owner: 'Owner',
+  responsible: 'Responsible agent',
+  serviceLevel: 'Service level',
+  channel: 'Way in',
+  locked: 'Locked',
+  title: 'Title',
+  escalated: 'Overdue',
+};
 
-  form.elements.locked.value = locked === true || locked === false ? String(locked) : '';
+/** How a filter's conditions compare, in words. */
+const FILTER_OPERATOR_TITLES = {
+  in: 'is one of',
+  notIn: 'is none of',
+  empty: 'is not set',
+  notEmpty: 'is set',
+  is: 'is',
+  contains: 'contains',
+  notContains: 'does not contain',
+};
+
+/** A field a filter asks, in the reader's words. */
+function filterFieldName(field) {
+  return t(`filterfield.${field}`, FILTER_FIELD_TITLES[field] ?? field);
+}
+
+/** How a condition compares, in the reader's words. */
+function filterOperatorName(operator) {
+  return t(`filterop.${operator}`, FILTER_OPERATOR_TITLES[operator] ?? operator);
+}
+
+/** The values a field naming records or names offers, as value and words, in the screen's order. */
+function filterOptions(field, choices) {
+  const named = (list, words) => list.map((item) => ({ value: String(item.id), label: words(item) }));
+  const definition = choices.ticketFields.find((candidate) => candidate.field === field);
+
+  switch (field) {
+    case 'queue': {
+      const byId = new Map(choices.queues.map((queue) => [queue.id, queue]));
+
+      return named(choices.queues, (queue) => queuePath(queue, byId)).sort((a, b) => a.label.localeCompare(b.label));
+    }
+    case 'state': return named(choices.states, (state) => statusName(state.name));
+    case 'priority': return named(choices.priorities, (priority) => priorityName(priority.name));
+    case 'type': return named(choices.types, (type) => ticketTypeName(type.name));
+    case 'owner':
+    case 'responsible': return named(choices.accounts, (account) => account.name);
+    case 'serviceLevel': return named(choices.serviceLevels, (level) => level.name);
+    case 'stateType': return (definition?.names ?? []).map((name) => ({ value: name, label: stateTypeName(name) }));
+    case 'channel': return (definition?.names ?? []).map((name) => ({ value: name, label: channelName(name) }));
+    default: return [];
+  }
+}
+
+/** FILTER_CHOICES are what each filter box offers, kept beside it rather than on it. */
+const FILTER_CHOICES = new WeakMap();
+
+/**
+ * Draws a filter into its box: each group the tickets may match, a group's
+ * conditions one row each, and the buttons that add a condition and a group.
+ * choices are what filterChoicesOf makes of the automation's choices.
+ */
+function fillFilter(box, choices, filter) {
+  if (!box) return;
+
+  FILTER_CHOICES.set(box, choices);
+  box.replaceChildren();
+
+  for (const group of filter?.groups ?? []) {
+    box.append(filterGroup(box, group));
+  }
+
+  showFilter(box);
 }
 
 /**
- * The tickets a form's switches say something is about. A list with nothing
- * switched on goes as nothing, which takes any.
+ * Puts the words between a filter's groups and under its last one: "or"
+ * between groups, a sentence where nothing is asked, and the button for
+ * another group under them all.
  */
-function criteriaOf(form) {
-  const on = (mark) => $$(`[data-${mark}]`, form).filter((box) => box.checked)
-    .map((box) => Number(box.getAttribute(`data-${mark}`)));
-  const locked = form.elements.locked.value;
+function showFilter(box) {
+  for (const stale of $$(':scope > .filter-or, :scope > .filter-none, :scope > [data-filter-add-group]', box)) stale.remove();
 
+  const groups = $$(':scope > .filter-group', box);
+
+  groups.slice(1).forEach((group) => group.before(el('p', { class: 'filter-or muted', text: t('filter.or', 'or') })));
+
+  if (groups.length === 0) {
+    box.append(el('p', { class: 'filter-none muted', text: t('filter.none', 'Nothing is asked yet.') }));
+  }
+
+  box.append(el('button', {
+    type: 'button', class: 'secondary', 'data-filter-add-group': '',
+    text: groups.length === 0 ? t('filter.addFirst', '+ Ask something') : t('filter.addGroup', '+ Or else'),
+    onclick: () => {
+      const group = filterGroup(box, { conditions: [{}] });
+      $(':scope > [data-filter-add-group]', box).before(group);
+      showFilter(box);
+      rowsChanged(box.closest('form'));
+    },
+  }));
+}
+
+/** One group of a filter: its conditions, and the buttons that add one and take the group away. */
+function filterGroup(box, group) {
+  const rows = el('div', { class: 'filter-conditions' });
+  const section = el('div', { class: 'filter-group' }, rows);
+
+  for (const condition of group.conditions ?? []) rows.append(filterCondition(box, condition));
+
+  section.append(el('div', { class: 'row' },
+    el('button', {
+      type: 'button', class: 'link', 'data-filter-add': '', text: t('filter.addCondition', '+ and also'),
+      onclick: () => { rows.append(filterCondition(box, {})); rowsChanged(box.closest('form')); },
+    }),
+    el('button', {
+      type: 'button', class: 'link', 'data-filter-remove-group': '', text: t('filter.removeGroup', 'remove this group'),
+      onclick: () => { section.remove(); showFilter(box); rowsChanged(box.closest('form')); },
+    })));
+
+  return section;
+}
+
+/**
+ * One condition of a filter: the field it asks, how it compares, and its
+ * values - several records or names, yes or no, or a text, as the field's kind
+ * has it, and none where the operator asks for none.
+ */
+function filterCondition(box, condition) {
+  const choices = FILTER_CHOICES.get(box) ?? filterChoicesOf(null);
+  const fields = choices.ticketFields;
+  const field = el('select', { 'data-filter-field': '', 'aria-label': t('filter.field', 'Field') });
+  const operator = el('select', { 'data-filter-operator': '', 'aria-label': t('filter.operator', 'How it compares') });
+  const values = el('span', { class: 'filter-values' });
+  const row = el('div', { class: 'filter-condition' }, field, operator, values);
+
+  for (const definition of fields) {
+    field.append(el('option', { value: definition.field, text: filterFieldName(definition.field) }));
+  }
+
+  field.value = condition.field ?? fields[0]?.field ?? '';
+
+  const drawOperators = (chosen) => {
+    const definition = fields.find((candidate) => candidate.field === field.value);
+    operator.replaceChildren(...(definition?.operators ?? []).map((name) =>
+      el('option', { value: name, text: filterOperatorName(name) })));
+    operator.value = definition?.operators.includes(chosen) ? chosen : (definition?.operators[0] ?? '');
+  };
+
+  const drawValues = (chosen) => {
+    const definition = fields.find((candidate) => candidate.field === field.value);
+    values.replaceChildren();
+
+    if (['empty', 'notEmpty'].includes(operator.value)) return;
+
+    if (definition?.kind === 'bool') {
+      const yesNo = el('select', { 'data-filter-value': '', 'aria-label': t('filter.values', 'Values') },
+        el('option', { value: 'true', text: t('filter.yes', 'yes') }),
+        el('option', { value: 'false', text: t('filter.no', 'no') }));
+      yesNo.value = chosen?.[0] === 'false' ? 'false' : 'true';
+      values.append(yesNo);
+
+      return;
+    }
+
+    if (definition?.kind === 'text') {
+      values.append(el('input', {
+        type: 'text', maxlength: '255', 'data-filter-value': '', value: chosen?.[0] ?? '',
+        'aria-label': t('filter.values', 'Values'), placeholder: t('filter.text', 'a word or a phrase'),
+      }));
+
+      return;
+    }
+
+    const many = el('select', { multiple: '', size: '4', 'data-filter-value': '', 'aria-label': t('filter.values', 'Values') });
+    for (const option of filterOptions(field.value, choices)) {
+      const item = el('option', { value: option.value, text: option.label });
+      item.selected = (chosen ?? []).includes(option.value);
+      many.append(item);
+    }
+
+    values.append(many);
+  };
+
+  drawOperators(condition.operator);
+  drawValues(condition.values);
+
+  field.addEventListener('change', () => { drawOperators(operator.value); drawValues([]); });
+  operator.addEventListener('change', () => drawValues(conditionValues(row)));
+
+  row.append(el('button', {
+    type: 'button', class: 'link', 'data-filter-remove': '',
+    'aria-label': t('filter.removeCondition', 'remove this condition'), text: '×',
+    onclick: () => {
+      const group = row.closest('.filter-group');
+      row.remove();
+      if (group && !$('.filter-condition', group)) group.remove();
+      showFilter(box);
+      rowsChanged(box.closest('form'));
+    },
+  }));
+
+  return row;
+}
+
+/** The values a condition's row holds, as the API takes them. */
+function conditionValues(row) {
+  const control = $('[data-filter-value]', row);
+  if (!control) return [];
+
+  if (control.multiple) return [...control.selectedOptions].map((option) => option.value);
+
+  const value = control.value.trim();
+
+  return value ? [value] : [];
+}
+
+/** The filter a box's groups say, as the API takes it: every group with at least one condition. */
+function filterOf(box) {
   return {
-    queueIds: on('queue'),
-    stateIds: on('state'),
-    priorityIds: on('priority'),
-    typeIds: on('type'),
-    locked: locked ? locked === 'true' : null,
+    groups: $$(':scope > .filter-group', box).map((group) => ({
+      conditions: $$('.filter-condition', group).map((row) => ({
+        field: $('[data-filter-field]', row).value,
+        operator: $('[data-filter-operator]', row).value,
+        values: conditionValues(row),
+      })),
+    })).filter((group) => group.conditions.length > 0),
   };
 }
 
@@ -8281,8 +8482,7 @@ function jobMacroRow(id) {
 }
 
 /**
- * Sends the job form, making a job or correcting one. A list of criteria with
- * nothing switched on goes as nothing, which takes any.
+ * Sends the job form, making a job or correcting one.
  */
 function saveJob(form) {
   const id = form.elements.id.value;
@@ -8303,7 +8503,7 @@ function jobBodyOf(form) {
   return {
     name: form.elements.name.value.trim(),
     description: form.elements.description.value.trim(),
-    criteria: criteriaOf(form),
+    filter: filterOf($('#job-filter')),
     macroIds: $$('#job-macros > li').map((row) => Number(row.dataset.macro)),
     planIds: $$('[data-plan]', form).filter((box) => box.checked).map((box) => Number(box.dataset.plan)),
     valid: form.elements.valid.checked,
@@ -8480,7 +8680,7 @@ function wireAutomation() {
 function notifyingNothing() {
   return {
     items: [], events: [], recipients: [], senders: [], channels: [], languages: [], subjectLimit: 0, bodyLimit: 0,
-    lists: { queues: [], states: [], priorities: [], types: [] },
+    lists: filterChoicesOf(null),
   };
 }
 
@@ -8575,7 +8775,7 @@ function fillNotificationForm(form, definition) {
     choiceSwitch({ 'data-recipient': recipient }, recipientName(recipient),
       definition?.recipients.includes(recipient) ?? false)));
 
-  fillCriteria(form, 'notification', lists, definition?.criteria);
+  fillFilter($('#notification-filter'), lists, definition?.filter);
 
   const articles = definition?.articles;
   $('#notification-senders').replaceChildren(...senders.map((sender) =>
@@ -8638,7 +8838,7 @@ function notificationBodyOf(form) {
     description: form.elements.description.value.trim(),
     events: on('event'),
     recipients: on('recipient'),
-    criteria: criteriaOf(form),
+    filter: filterOf($('#notification-filter')),
     articles: {
       senders: on('sender'),
       channels: on('channel'),
@@ -14120,10 +14320,7 @@ async function loadCommunication() {
     can('tickets:read') || can('queues:write') ? api('/service-levels') : null,
   ]);
 
-  drawNotifications(notifying, {
-    queues: choices?.queues ?? [], states: choices?.states ?? [], priorities: choices?.priorities ?? [],
-    types: choices?.types ?? [],
-  });
+  drawNotifications(notifying, filterChoicesOf(choices));
   drawTemplates(templates, choices?.queues ?? []);
   drawMailOAuth(mailOAuth);
   drawMailboxes(mailboxes, choices?.queues ?? []);
@@ -18592,7 +18789,7 @@ function forgetTheLastAccount() {
   cache.levels = [];
   cache.macros = [];
   cache.macroSteps = [];
-  cache.stepChoices = { queues: [], states: [], priorities: [], types: [], accounts: [] };
+  cache.stepChoices = filterChoicesOf(null);
   cache.plans = [];
   cache.planEvents = [];
   cache.jobs = [];
@@ -19761,8 +19958,9 @@ const TOUR_STEPS = [
     permission: 'automation:write',
     title: () => t('tour.jobs.title', 'What runs the macros'),
     text: () => t('tour.jobs.text',
-      'A job takes the tickets its criteria name - by queue, state, priority, type and lock - and runs its macros '
-      + 'on each in order, when one of its plans says so or when you run it here.'),
+      'A job takes the tickets its filter asks for - any of its groups of conditions, on the queue, the state, '
+      + 'the owner, the title and more - and runs its macros on each in order, when one of its plans says so or '
+      + 'when you run it here.'),
   },
   {
     target: '#run-card',

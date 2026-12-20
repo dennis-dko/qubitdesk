@@ -1,14 +1,14 @@
 package command
 
 // NotificationDefinitionCommand creates or changes a notification. On a change
-// an absent field stays as it was, and Events, Criteria, Articles, Recipients
+// an absent field stays as it was, and Events, Filter, Articles, Recipients
 // and Messages, where sent, take the place of what the notification had.
 type NotificationDefinitionCommand struct {
 	Name        *string
 	Description *string
 	Valid       *bool
 	Events      *[]string
-	Criteria    *JobCriteriaCommand
+	Filter      *TicketFilterCommand
 	Articles    *ArticleCriteriaCommand
 	Recipients  *[]string
 	OncePerDay  *bool

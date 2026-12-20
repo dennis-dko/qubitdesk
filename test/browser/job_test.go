@@ -40,8 +40,7 @@ func TestAJobIsSetUpAndRunFromTheScreen(t *testing.T) {
 
 	p.run("set the job up",
 		chromedp.SetValue(`#form-job [name="name"]`, "Raise the desk", chromedp.ByQuery),
-		chromedp.Evaluate(`[...document.querySelectorAll('#job-queues label')]
-			.find((label) => label.textContent.includes('Service Desk')).querySelector('input').click()`, nil),
+		p.askForQueue("#job-filter", "Service Desk"),
 		p.chooseOptionByText("#job-macro-kind", "Raise"), p.click("#job-add-macro"),
 		p.click("#job-submit"))
 	p.waitForText("#table-job tbody", "Raise the desk")
@@ -85,7 +84,8 @@ func TestARunSaysWhatItCouldNotDoInTheReadersWords(t *testing.T) {
 		await send('/tickets', { title: 'Printer', queueId: desk.id, body: 'It jams.' });
 		const macro = await send('/macros', { name: 'Make it urgent',
 			actions: [{ type: 'PrioritySet', parameters: { priorityId: String(urgent.id) } }] });
-		await send('/jobs', { name: 'Urgent desk', criteria: { queueIds: [desk.id] }, macroIds: [macro.id] });
+		await send('/jobs', { name: 'Urgent desk', filter: { groups: [{ conditions: [
+			{ field: 'queue', operator: 'in', values: [String(desk.id)] }] }] }, macroIds: [macro.id] });
 		await api('/ticket-priorities/' + urgent.id, { method: 'PUT', body: JSON.stringify({ valid: false }) });
 		await refreshAll();
 		return true;

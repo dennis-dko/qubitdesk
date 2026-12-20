@@ -179,7 +179,12 @@ func (s *NotificationService) OnTicketEvents(
 	notifications := make([]model.Notification, 0)
 
 	for _, definition := range definitions {
-		if !definition.Criteria.Matches(ticket) {
+		filter, err := resolvedFilter(ctx, s.refs.Catalog.States, definition.Filter)
+		if err != nil {
+			return err
+		}
+
+		if !filter.Matches(ticket, now) {
 			continue
 		}
 

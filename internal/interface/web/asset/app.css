@@ -1760,6 +1760,45 @@ body:has(.import-overlay:not([hidden])) { overflow: hidden; }
    the screen. */
 .popup-form { display: none; }
 
+/* A filter's groups, each a box of conditions, "or" standing between them. */
+.ticket-filter { display: grid; gap: 10px; }
+.ticket-filter > [data-filter-add-group] { justify-self: start; }
+.filter-group { border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: grid; gap: 10px; }
+
+/* A condition reads as one sentence - the field, what is asked of it, the
+   values and the way to take it away - in columns its group's conditions
+   share, so that they are read down as well as across. A telephone has room
+   for none of them beside another, and cut the field and the question to
+   their first letters when they shared a line, so there they stand one under
+   the other, the way to take the condition away beside the first. */
+.filter-conditions {
+  display: grid;
+  gap: 10px 8px;
+  grid-template-columns: minmax(0, max-content) minmax(0, max-content) minmax(0, 1fr) auto;
+}
+
+.filter-condition { align-items: start; display: grid; gap: 8px; grid-column: 1 / -1; grid-template-columns: subgrid; }
+
+@media (max-width: 640px) {
+  .filter-conditions { grid-template-columns: minmax(0, 1fr) auto; row-gap: 20px; }
+  .filter-condition > :is(select, .filter-values) { grid-column: 1; }
+  .filter-condition > button { grid-column: 2; grid-row: 1; }
+  .filter-values:empty { display: none; }
+}
+
+.filter-condition > select, .filter-values > select, .filter-values > input { min-width: 0; max-width: 100%; }
+.filter-values { display: flex; min-width: 0; }
+
+/* A list of which several can be chosen is drawn as a text box of several
+   lines is, with the pill's curve at its corners rather than at its ends. */
+.filter-values > select[multiple] {
+  border-radius: calc(var(--control) / 2);
+  min-height: calc(var(--control) * 2);
+  padding: 8px 12px;
+  width: 100%;
+}
+.filter-or, .filter-none { margin: 0; text-align: center; }
+
 /* A form written as its JSON puts every field away but its heading and its
    buttons, and its JSON is read as code. */
 .form.expert > :not(h3, .row:last-child, input[type="hidden"], .expert-json) { display: none; }

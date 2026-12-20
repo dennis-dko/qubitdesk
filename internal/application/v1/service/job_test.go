@@ -61,7 +61,7 @@ func newJobFixture(t *testing.T) jobFixture {
 	}
 }
 
-// A job is kept with its criteria, its macros in the order given - one may come
+// A job is kept with its filter, its macros in the order given - one may come
 // twice - and its plans each once, and a change that sends none of them leaves
 // them as they were.
 func TestAJobIsKeptWithWhatItNames(t *testing.T) {
@@ -70,7 +70,7 @@ func TestAJobIsKeptWithWhatItNames(t *testing.T) {
 
 	made, err := f.jobs.Create(ctx, command.JobCommand{
 		Name:     ptr(" Escalate the desk "),
-		Criteria: &command.JobCriteriaCommand{QueueIDs: []uint{f.desk, f.desk}},
+		Filter:   queueCommand(f.desk, f.desk),
 		MacroIDs: &[]uint{f.escalate, f.escalate},
 		PlanIDs:  &[]uint{f.mornings, f.mornings},
 	})
@@ -78,20 +78,20 @@ func TestAJobIsKeptWithWhatItNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if made.Name != "Escalate the desk" || !made.Valid || !slices.Equal(made.Criteria.QueueIDs, []uint{f.desk}) ||
+	if made.Name != "Escalate the desk" || !made.Valid || !slices.Equal(made.Filter.Groups[0].Conditions[0].Values, []string{idText(f.desk)}) ||
 		!slices.Equal(made.MacroIDs, []uint{f.escalate, f.escalate}) || !slices.Equal(made.PlanIDs, []uint{f.mornings}) ||
 		made.LastRunAt != nil {
 		t.Fatalf("the job was kept as %+v", made)
 	}
 
 	renamed, err := f.jobs.Update(ctx, made.ID, command.JobCommand{Name: ptr("Escalate")})
-	if err != nil || len(renamed.MacroIDs) != 2 || len(renamed.PlanIDs) != 1 || len(renamed.Criteria.QueueIDs) != 1 {
+	if err != nil || len(renamed.MacroIDs) != 2 || len(renamed.PlanIDs) != 1 || len(renamed.Filter.Groups) != 1 {
 		t.Errorf("a change sending only a name left the job as %+v, %v", renamed, err)
 	}
 }
 
 // A job that could not run as it says is refused, with every field at fault:
-// no name, criteria or macro; criteria naming nothing, which would take every
+// no name, filter or macro; a filter asking nothing, which would take every
 // ticket there is, or a record that is not there; a macro or a plan that is not
 // there, or retired and named anew; more macros than a job runs.
 func TestAJobThatCouldNotRunAsItSaysIsRefused(t *testing.T) {
@@ -103,23 +103,23 @@ func TestAJobThatCouldNotRunAsItSaysIsRefused(t *testing.T) {
 		tooMany[i] = f.escalate
 	}
 
-	desk := &command.JobCriteriaCommand{QueueIDs: []uint{f.desk}}
+	desk := queueCommand(f.desk)
 	escalate := &[]uint{f.escalate}
 
 	for name, refused := range map[string]struct {
 		sent   command.JobCommand
 		fields []string
 	}{
-		"nothing":                 {command.JobCommand{}, []string{"name", "criteria", "macroIds"}},
-		"criteria naming nothing": {command.JobCommand{Name: ptr("x"), Criteria: &command.JobCriteriaCommand{}, MacroIDs: escalate}, []string{"criteria"}},
+		"nothing":                 {command.JobCommand{}, []string{"name", "filter", "macroIds"}},
+		"a filter asking nothing": {command.JobCommand{Name: ptr("x"), Filter: &command.TicketFilterCommand{}, MacroIDs: escalate}, []string{"filter"}},
 		"a queue there is not": {command.JobCommand{Name: ptr("x"), MacroIDs: escalate,
-			Criteria: &command.JobCriteriaCommand{QueueIDs: []uint{99}}}, []string{"criteria"}},
-		"no macro":             {command.JobCommand{Name: ptr("x"), Criteria: desk, MacroIDs: &[]uint{}}, []string{"macroIds"}},
-		"a macro there is not": {command.JobCommand{Name: ptr("x"), Criteria: desk, MacroIDs: &[]uint{99}}, []string{"macroIds"}},
-		"a retired macro":      {command.JobCommand{Name: ptr("x"), Criteria: desk, MacroIDs: &[]uint{f.oldMacro}}, []string{"macroIds"}},
-		"too many macros":      {command.JobCommand{Name: ptr("x"), Criteria: desk, MacroIDs: &tooMany}, []string{"macroIds"}},
-		"a plan there is not":  {command.JobCommand{Name: ptr("x"), Criteria: desk, MacroIDs: escalate, PlanIDs: &[]uint{99}}, []string{"planIds"}},
-		"a retired plan":       {command.JobCommand{Name: ptr("x"), Criteria: desk, MacroIDs: escalate, PlanIDs: &[]uint{f.oldPlan}}, []string{"planIds"}},
+			Filter: queueCommand(99)}, []string{"filter"}},
+		"no macro":             {command.JobCommand{Name: ptr("x"), Filter: desk, MacroIDs: &[]uint{}}, []string{"macroIds"}},
+		"a macro there is not": {command.JobCommand{Name: ptr("x"), Filter: desk, MacroIDs: &[]uint{99}}, []string{"macroIds"}},
+		"a retired macro":      {command.JobCommand{Name: ptr("x"), Filter: desk, MacroIDs: &[]uint{f.oldMacro}}, []string{"macroIds"}},
+		"too many macros":      {command.JobCommand{Name: ptr("x"), Filter: desk, MacroIDs: &tooMany}, []string{"macroIds"}},
+		"a plan there is not":  {command.JobCommand{Name: ptr("x"), Filter: desk, MacroIDs: escalate, PlanIDs: &[]uint{99}}, []string{"planIds"}},
+		"a retired plan":       {command.JobCommand{Name: ptr("x"), Filter: desk, MacroIDs: escalate, PlanIDs: &[]uint{f.oldPlan}}, []string{"planIds"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := f.jobs.Create(ctx, refused.sent)
@@ -140,7 +140,7 @@ func TestWhatAJobUsesIsRetiredRatherThanDeleted(t *testing.T) {
 	f := newJobFixture(t)
 
 	job, err := f.jobs.Create(ctx, command.JobCommand{
-		Name: ptr("Escalate"), Criteria: &command.JobCriteriaCommand{QueueIDs: []uint{f.desk}},
+		Name: ptr("Escalate"), Filter: queueCommand(f.desk),
 		MacroIDs: &[]uint{f.escalate}, PlanIDs: &[]uint{f.mornings},
 	})
 	if err != nil {

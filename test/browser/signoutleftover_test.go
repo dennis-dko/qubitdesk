@@ -152,7 +152,8 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		await send('/calendars', { name: 'Office', hours: [{ weekday: 1, from: '08:00', to: '17:00' }] });
 		await send('/service-levels', { name: 'Gold', solutionMinutes: 480 });
 		const escalate = await send('/macros', { name: 'Escalate', actions: [] });
-		await send('/jobs', { name: 'Escalate the desk', criteria: { queueIds: [queue.id] }, macroIds: [escalate.id] });
+		await send('/jobs', { name: 'Escalate the desk', filter: { groups: [{ conditions: [
+			{ field: 'queue', operator: 'in', values: [String(queue.id)] }] }] }, macroIds: [escalate.id] });
 		await send('/response-templates', { name: 'Thanks', body: 'Thank you.' });
 		await send('/mail-accounts', { name: 'Support', host: 'imap.example.com', port: 993,
 			username: 'support@example.com', password: 'mail-password', security: 'tls', queueId: queue.id });

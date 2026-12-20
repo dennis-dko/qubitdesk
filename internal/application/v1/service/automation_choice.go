@@ -7,7 +7,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
-// AutomationChoices are what a macro's step and a job's criteria can name, read
+// AutomationChoices are what a macro's step and a job's filter can name, read
 // for whoever may set the automation up. A rule names records by id, and
 // choosing one takes its name: QubitDesk offers every value of every list to whoever
 // may build a job, and so does every help desk whose administrators write rules.
@@ -23,6 +23,9 @@ type AutomationChoices struct {
 	Priorities []*model.TicketPriority
 	Types      []*model.TicketType
 	Accounts   []*model.User
+
+	// ServiceLevels are every service level a filter may name.
+	ServiceLevels []*model.ServiceLevel
 }
 
 // Choices are every queue, state, priority and type, and the accounts a ticket
@@ -51,6 +54,12 @@ func (s *MacroApplicationService) Choices(ctx context.Context) (*AutomationChoic
 
 	if choices.Accounts, err = s.workers(ctx); err != nil {
 		return nil, err
+	}
+
+	if s.refs.Levels != nil {
+		if choices.ServiceLevels, err = s.refs.Levels.GetAll(ctx); err != nil {
+			return nil, err
+		}
 	}
 
 	return &choices, nil

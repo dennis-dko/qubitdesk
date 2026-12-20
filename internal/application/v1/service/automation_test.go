@@ -49,13 +49,13 @@ func (f automationFixture) macro(t *testing.T, name string, valid bool, steps ..
 	return macro.ID
 }
 
-func (f automationFixture) job(t *testing.T, criteria model.TicketCriteria, macros ...uint) uint {
+func (f automationFixture) job(t *testing.T, filter model.TicketFilter, macros ...uint) uint {
 	t.Helper()
 
 	all, _ := f.jobs.GetAll(context.Background())
 
 	job, err := f.jobs.Save(context.Background(), &model.Job{
-		Name: "Job " + strconv.Itoa(len(all)+1), Valid: true, Criteria: criteria, MacroIDs: macros,
+		Name: "Job " + strconv.Itoa(len(all)+1), Valid: true, Filter: filter, MacroIDs: macros,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -66,10 +66,10 @@ func (f automationFixture) job(t *testing.T, criteria model.TicketCriteria, macr
 
 func idText(id uint) string { return strconv.FormatUint(uint64(id), 10) }
 
-// A job takes its macros through every ticket its criteria find, step by step
+// A job takes its macros through every ticket its filter finds, step by step
 // and as the application: each change written into the history as the
-// system's, the article it writes signed by the system, a ticket its criteria
-// do not take left alone, and the run kept with when the job ran.
+// system's, the article it writes signed by the system, a ticket its filter
+// does not take left alone, and the run kept with when the job ran.
 func TestAJobRunsItsMacrosThroughEveryTicketItFinds(t *testing.T) {
 	ctx := context.Background()
 	f := newAutomationFixture(t)
@@ -83,7 +83,7 @@ func TestAJobRunsItsMacrosThroughEveryTicketItFinds(t *testing.T) {
 		model.MacroAction{Type: model.ActionArticleCreate, Parameters: map[string]string{"channel": "note", "body": "Escalated by the night shift."}},
 	)
 
-	job := f.job(t, model.TicketCriteria{QueueIDs: []uint{f.desk.ID}}, escalate)
+	job := f.job(t, queuesIn(f.desk.ID), escalate)
 
 	run, err := f.automation.Run(ctx, job, model.RunManual)
 	if err != nil {
@@ -152,7 +152,7 @@ func TestARunKeepsWhatItCouldNotDo(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	run, err := f.automation.Run(ctx, f.job(t, model.TicketCriteria{QueueIDs: []uint{f.desk.ID}}, old, resolve), model.RunManual)
+	run, err := f.automation.Run(ctx, f.job(t, queuesIn(f.desk.ID), old, resolve), model.RunManual)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestARunKeepsWhatItCouldNotDo(t *testing.T) {
 		model.MacroAction{Type: model.ActionPrioritySet, Parameters: map[string]string{"priorityId": idText(f.priority["high"].ID)}},
 	)
 
-	gone, err := f.automation.Run(ctx, f.job(t, model.TicketCriteria{QueueIDs: []uint{f.desk.ID}}, remove), model.RunManual)
+	gone, err := f.automation.Run(ctx, f.job(t, queuesIn(f.desk.ID), remove), model.RunManual)
 	if err != nil || gone.Changed != 1 || gone.Failed != 0 || len(gone.Lines) != 0 {
 		t.Fatalf("the deleting run reads %+v, %v", gone, err)
 	}
@@ -190,9 +190,9 @@ func TestARunKeepsWhatItCouldNotDo(t *testing.T) {
 }
 
 // A job whose event-based plan waits for what a person's change did runs on the
-// ticket it was done to, if its criteria take it, as a run started by the
+// ticket it was done to, if its filter takes it, as a run started by the
 // event; the change the job itself makes raises nothing, so the job does not
-// start itself again; and a ticket the criteria do not take is left alone.
+// start itself again; and a ticket the filter does not take is left alone.
 func TestAnEventStartsTheJobsWaitingForIt(t *testing.T) {
 	ctx := context.Background()
 	f := newAutomationFixture(t)
@@ -212,7 +212,7 @@ func TestAnEventStartsTheJobsWaitingForIt(t *testing.T) {
 		model.MacroAction{Type: model.ActionPrioritySet, Parameters: map[string]string{"priorityId": idText(f.priority["high"].ID)}})
 
 	job, err := f.jobs.Save(ctx, &model.Job{Name: "Raise the desk", Valid: true,
-		Criteria: model.TicketCriteria{QueueIDs: []uint{f.desk.ID}}, MacroIDs: []uint{raise}, PlanIDs: []uint{arrivals.ID}})
+		Filter: queuesIn(f.desk.ID), MacroIDs: []uint{raise}, PlanIDs: []uint{arrivals.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +259,7 @@ func TestATimeStartsTheJobsItIsDueFor(t *testing.T) {
 		model.MacroAction{Type: model.ActionArticleCreate, Parameters: map[string]string{"channel": "note", "body": "Good morning."}})
 
 	job, err := f.jobs.Save(ctx, &model.Job{Name: "Mornings", Valid: true,
-		Criteria: model.TicketCriteria{QueueIDs: []uint{f.desk.ID}}, MacroIDs: []uint{note}, PlanIDs: []uint{mornings.ID}})
+		Filter: queuesIn(f.desk.ID), MacroIDs: []uint{note}, PlanIDs: []uint{mornings.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}

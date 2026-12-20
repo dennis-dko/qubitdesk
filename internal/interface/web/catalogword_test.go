@@ -157,6 +157,8 @@ func TestEveryShippedValueAndStateTypeIsNamedInBothLanguages(t *testing.T) {
 		{"runtrigger.", "RUN_TRIGGER_TITLES", set("runtrigger.")},
 		{"recipient.", "RECIPIENT_TITLES", set("recipient.")},
 		{"sender.", "SENDER_TITLES", set("sender.")},
+		{"filterfield.", "FILTER_FIELD_TITLES", set("filterfield.")},
+		{"filterop.", "FILTER_OPERATOR_TITLES", set("filterop.")},
 		{"faqvisibility.", "FAQ_VISIBILITY_TITLES", set("faqvisibility.")},
 	} {
 		english := scriptTitles(t, family.titles)
@@ -263,6 +265,14 @@ func tableWords() map[string][]string {
 
 	for _, sender := range model.Senders() {
 		add("sender.", string(sender))
+	}
+
+	for _, field := range model.TicketFields() {
+		add("filterfield.", string(field.Field))
+
+		for _, operator := range field.Operators {
+			add("filterop.", string(operator))
+		}
 	}
 
 	for _, visibility := range model.FAQVisibilities() {

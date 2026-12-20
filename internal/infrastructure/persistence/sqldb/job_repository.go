@@ -26,7 +26,10 @@ var _ repository.JobRepository = (*JobRepository)(nil)
 
 const jobColumns = "id, name, description, valid, criteria, last_run_at"
 
-// jobCriteria is how a job's criteria are kept in its criteria column.
+// jobCriteria is how the tickets a job took were kept in its criteria column
+// before filters had groups, a list of ids for each field and the lock - read
+// still, as one group, and written no more. The column keeps its name and holds
+// the filter now.
 type jobCriteria struct {
 	QueueIDs    []uint `json:"queueIds,omitempty"`
 	StateIDs    []uint `json:"stateIds,omitempty"`
@@ -46,26 +49,21 @@ func scanJob(row interface{ Scan(dest ...any) error }) (*model.Job, error) {
 		return nil, err
 	}
 
-	var kept jobCriteria
+	var kept keptFilter
 	if err := json.Unmarshal([]byte(criteria), &kept); err != nil {
 		return nil, err
 	}
 
-	job.Criteria = model.TicketCriteria{
-		QueueIDs: kept.QueueIDs, StateIDs: kept.StateIDs, PriorityIDs: kept.PriorityIDs, TypeIDs: kept.TypeIDs,
-		Locked: kept.Locked,
-	}
+	job.Filter = kept.filter()
 
 	job.LastRunAt = ptr(lastRun)
 
 	return &job, nil
 }
 
-func encodeCriteria(criteria model.TicketCriteria) (string, error) {
-	encoded, err := json.Marshal(jobCriteria{
-		QueueIDs: criteria.QueueIDs, StateIDs: criteria.StateIDs, PriorityIDs: criteria.PriorityIDs,
-		TypeIDs: criteria.TypeIDs, Locked: criteria.Locked,
-	})
+// encodeFilter is a job's filter as its criteria column keeps it.
+func encodeFilter(filter model.TicketFilter) (string, error) {
+	encoded, err := json.Marshal(filterDataOf(filter))
 
 	return string(encoded), err
 }
@@ -119,7 +117,7 @@ func (r *JobRepository) GetByID(ctx context.Context, id uint) (*model.Job, error
 }
 
 func (r *JobRepository) Save(ctx context.Context, job *model.Job) (*model.Job, error) {
-	criteria, err := encodeCriteria(job.Criteria)
+	criteria, err := encodeFilter(job.Filter)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
@@ -145,7 +143,7 @@ func (r *JobRepository) Save(ctx context.Context, job *model.Job) (*model.Job, e
 }
 
 func (r *JobRepository) Update(ctx context.Context, job *model.Job) (*model.Job, error) {
-	criteria, err := encodeCriteria(job.Criteria)
+	criteria, err := encodeFilter(job.Filter)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}

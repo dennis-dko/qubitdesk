@@ -114,40 +114,29 @@ func (h *JobHandler) Runs(c *gofr.Context) (any, error) {
 	return listOf(runs, newJobRunResponse), nil
 }
 
-// JobCriteriaBody is what a ticket has to be for a job to take it: in one of
-// the queues, states, priorities and types named - a list naming none takes
-// every one - and locked or not where locked says so.
-type JobCriteriaBody struct {
-	QueueIDs    []uint `json:"queueIds"`
-	StateIDs    []uint `json:"stateIds"`
-	PriorityIDs []uint `json:"priorityIds"`
-	TypeIDs     []uint `json:"typeIds"`
-	Locked      *bool  `json:"locked"`
-}
-
-// JobResponse is a job: its criteria, the macros it runs in order, the plans
+// JobResponse is a job: its filter, the macros it runs in order, the plans
 // that say when, and when it last ran - null for never.
 type JobResponse struct {
-	ID          uint            `json:"id"`
-	Name        string          `json:"name"`
-	Description string          `json:"description"`
-	Valid       bool            `json:"valid"`
-	Criteria    JobCriteriaBody `json:"criteria"`
-	MacroIDs    []uint          `json:"macroIds"`
-	PlanIDs     []uint          `json:"planIds"`
-	LastRunAt   *time.Time      `json:"lastRunAt"`
+	ID          uint             `json:"id"`
+	Name        string           `json:"name"`
+	Description string           `json:"description"`
+	Valid       bool             `json:"valid"`
+	Filter      TicketFilterBody `json:"filter"`
+	MacroIDs    []uint           `json:"macroIds"`
+	PlanIDs     []uint           `json:"planIds"`
+	LastRunAt   *time.Time       `json:"lastRunAt"`
 }
 
 // JobRequest creates or changes a job; on a change an absent field stays as it
-// was, and its criteria, macros and plans, where sent, take the place of what
+// was, and its filter, macros and plans, where sent, take the place of what
 // the job had.
 type JobRequest struct {
-	Name        *string          `json:"name"`
-	Description *string          `json:"description"`
-	Valid       *bool            `json:"valid"`
-	Criteria    *JobCriteriaBody `json:"criteria"`
-	MacroIDs    *[]uint          `json:"macroIds"`
-	PlanIDs     *[]uint          `json:"planIds"`
+	Name        *string           `json:"name"`
+	Description *string           `json:"description"`
+	Valid       *bool             `json:"valid"`
+	Filter      *TicketFilterBody `json:"filter"`
+	MacroIDs    *[]uint           `json:"macroIds"`
+	PlanIDs     *[]uint           `json:"planIds"`
 }
 
 // nonNil is a list as the API hands it out: empty rather than null.
@@ -162,24 +151,8 @@ func nonNil(ids []uint) []uint {
 func newJobResponse(job *model.Job) JobResponse {
 	return JobResponse{
 		ID: job.ID, Name: job.Name, Description: job.Description, Valid: job.Valid,
-		Criteria: newJobCriteriaBody(job.Criteria),
+		Filter:   newTicketFilterBody(job.Filter),
 		MacroIDs: nonNil(job.MacroIDs), PlanIDs: nonNil(job.PlanIDs), LastRunAt: job.LastRunAt,
-	}
-}
-
-// newJobCriteriaBody is criteria as the API hands them out, a list naming
-// nothing written as an empty list.
-func newJobCriteriaBody(criteria model.TicketCriteria) JobCriteriaBody {
-	return JobCriteriaBody{
-		QueueIDs: nonNil(criteria.QueueIDs), StateIDs: nonNil(criteria.StateIDs),
-		PriorityIDs: nonNil(criteria.PriorityIDs), TypeIDs: nonNil(criteria.TypeIDs), Locked: criteria.Locked,
-	}
-}
-
-// command is criteria as they were sent.
-func (b JobCriteriaBody) command() *command.JobCriteriaCommand {
-	return &command.JobCriteriaCommand{
-		QueueIDs: b.QueueIDs, StateIDs: b.StateIDs, PriorityIDs: b.PriorityIDs, TypeIDs: b.TypeIDs, Locked: b.Locked,
 	}
 }
 
@@ -188,8 +161,8 @@ func (r JobRequest) command() command.JobCommand {
 		Name: r.Name, Description: r.Description, Valid: r.Valid, MacroIDs: r.MacroIDs, PlanIDs: r.PlanIDs,
 	}
 
-	if r.Criteria != nil {
-		cmd.Criteria = r.Criteria.command()
+	if r.Filter != nil {
+		cmd.Filter = r.Filter.command()
 	}
 
 	return cmd

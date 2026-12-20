@@ -134,18 +134,24 @@ func copyJob(job model.Job) *model.Job {
 	copied := job
 	copied.MacroIDs = slices.Clone(job.MacroIDs)
 	copied.PlanIDs = slices.Clone(job.PlanIDs)
-	copied.Criteria = copyCriteria(job.Criteria)
+	copied.Filter = copyFilter(job.Filter)
 
 	return &copied
 }
 
-// copyCriteria copies criteria with lists of their own.
-func copyCriteria(criteria model.TicketCriteria) model.TicketCriteria {
-	copied := criteria
-	copied.QueueIDs = slices.Clone(criteria.QueueIDs)
-	copied.StateIDs = slices.Clone(criteria.StateIDs)
-	copied.PriorityIDs = slices.Clone(criteria.PriorityIDs)
-	copied.TypeIDs = slices.Clone(criteria.TypeIDs)
+// copyFilter copies a filter with groups, conditions and values of its own.
+func copyFilter(filter model.TicketFilter) model.TicketFilter {
+	copied := model.TicketFilter{Groups: make([]model.TicketConditionGroup, 0, len(filter.Groups))}
+
+	for _, group := range filter.Groups {
+		conditions := make([]model.TicketCondition, 0, len(group.Conditions))
+		for _, condition := range group.Conditions {
+			condition.Values = slices.Clone(condition.Values)
+			conditions = append(conditions, condition)
+		}
+
+		copied.Groups = append(copied.Groups, model.TicketConditionGroup{Conditions: conditions})
+	}
 
 	return copied
 }

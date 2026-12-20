@@ -10,15 +10,13 @@ import (
 )
 
 type notificationDefinitionResponse struct {
-	ID         uint     `json:"id"`
-	Name       string   `json:"name"`
-	Events     []string `json:"events"`
-	Recipients []string `json:"recipients"`
-	ByMail     bool     `json:"byMail"`
-	Criteria   struct {
-		QueueIDs []uint `json:"queueIds"`
-	} `json:"criteria"`
-	Articles struct {
+	ID         uint           `json:"id"`
+	Name       string         `json:"name"`
+	Events     []string       `json:"events"`
+	Recipients []string       `json:"recipients"`
+	ByMail     bool           `json:"byMail"`
+	Filter     filterResponse `json:"filter"`
+	Articles   struct {
 		Senders         []string `json:"senders"`
 		Channels        []string `json:"channels"`
 		CustomerVisible *bool    `json:"customerVisible"`
@@ -56,7 +54,7 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 	desk := queues.Items[0].ID
 	sent := map[string]any{
 		"name": "Opened", "events": []string{"TicketCreate"}, "recipients": []string{"AgentWritePermissions"},
-		"criteria": map[string]any{"queueIds": []uint{desk}}, "byMail": true,
+		"filter": queueFilter(desk), "byMail": true,
 		"articles": map[string]any{"senders": []string{"customer"}, "channels": []string{"web", "email"}, "customerVisible": true},
 		"messages": []map[string]string{
 			{"language": "en", "subject": "New: <QBD_TICKET_Title>", "body": "A ticket was opened."},
@@ -68,7 +66,8 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/notification-definitions", sent), http.StatusCreated).Data(t, &made)
 
-	if !slices.Equal(made.Events, []string{"TicketCreate"}) || !slices.Equal(made.Criteria.QueueIDs, []uint{desk}) ||
+	if !slices.Equal(made.Events, []string{"TicketCreate"}) || len(made.Filter.Groups) != 1 ||
+		!slices.Equal(made.Filter.Groups[0].Conditions[0].Values, []string{strconv.FormatUint(uint64(desk), 10)}) ||
 		!made.ByMail || !slices.Equal(made.Articles.Senders, []string{"customer"}) ||
 		!slices.Equal(made.Articles.Channels, []string{"email", "web"}) ||
 		made.Articles.CustomerVisible == nil || !*made.Articles.CustomerVisible ||

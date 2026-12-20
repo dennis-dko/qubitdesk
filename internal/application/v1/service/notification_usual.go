@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"slices"
+	"strconv"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -160,7 +161,12 @@ func (s *NotificationDefinitionApplicationService) SetUpUsual(
 		}
 
 		if usual.locked != nil {
-			cmd.Criteria = &command.JobCriteriaCommand{Locked: usual.locked}
+			cmd.Filter = &command.TicketFilterCommand{Groups: []command.TicketConditionGroupCommand{{
+				Conditions: []command.TicketConditionCommand{{
+					Field: string(model.FieldLocked), Operator: string(model.OperatorIs),
+					Values: []string{strconv.FormatBool(*usual.locked)},
+				}},
+			}}}
 		}
 
 		definition, err := s.Create(ctx, cmd)

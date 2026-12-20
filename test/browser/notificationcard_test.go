@@ -31,9 +31,8 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 		chromedp.SetValue(`#form-notification [name="name"]`, "Opened at the desk", chromedp.ByQuery),
 		chromedp.Evaluate(`document.querySelector('#notification-events [data-event="TicketCreate"]').click();
 			document.querySelector('#notification-recipients [data-recipient="AgentWritePermissions"]').click();
-			[...document.querySelectorAll('#notification-queues label')]
-				.find((label) => label.textContent.includes('Service Desk')).querySelector('input').click();
 			document.querySelector('#notification-senders [data-sender="customer"]').click();`, nil),
+		p.askForQueue("#notification-filter", "Service Desk"),
 		chromedp.SetValue(`#form-notification [name="customerVisible"]`, "true", chromedp.ByQuery),
 		chromedp.SetValue(english+`[data-part="subject"]`, "New: <QBD_TICKET_Title>", chromedp.ByQuery),
 		chromedp.SetValue(english+`[data-part="body"]`, "Opened.", chromedp.ByQuery))
@@ -85,7 +84,7 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 	p.awaitJSON(`(async () => {
 		const made = (await api('/notification-definitions')).items.find((n) => n.name === 'Opened at the desk');
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
-		return { languages: made.messages.map((m) => m.language), queues: made.criteria.queueIds, desk: desk.id,
+		return { languages: made.messages.map((m) => m.language), queues: made.filter.groups[0].conditions[0].values.map(Number), desk: desk.id,
 			byMail: made.byMail, senders: made.articles.senders, visible: made.articles.customerVisible };
 	})()`, &saved)
 

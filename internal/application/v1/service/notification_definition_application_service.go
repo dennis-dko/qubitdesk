@@ -14,7 +14,7 @@ import (
 // NotificationDefinitionApplicationService administers the notifications: what
 // the agents around a ticket are told when something happens to it, and in
 // whose words. A notification is checked as it is saved - events there are,
-// criteria naming records that are there, recipients there are, and a message in
+// a filter naming records that are there, recipients there are, and a message in
 // a language the installation speaks for each language it says something in -
 // so that one which saves is one that can be sent.
 type NotificationDefinitionApplicationService struct {
@@ -23,7 +23,7 @@ type NotificationDefinitionApplicationService struct {
 }
 
 // NewNotificationDefinitionApplicationService reads the records a
-// notification's criteria may name through refs.
+// notification's filter may name through refs.
 func NewNotificationDefinitionApplicationService(
 	definitions repository.NotificationDefinitionRepository,
 	refs MacroReferences,
@@ -127,22 +127,18 @@ func (s *NotificationDefinitionApplicationService) apply(
 		}
 	}
 
-	criteria := definition.Criteria
-	if cmd.Criteria != nil {
-		criteria = model.TicketCriteria{
-			QueueIDs: distinct(cmd.Criteria.QueueIDs), StateIDs: distinct(cmd.Criteria.StateIDs),
-			PriorityIDs: distinct(cmd.Criteria.PriorityIDs), TypeIDs: distinct(cmd.Criteria.TypeIDs),
-			Locked: cmd.Criteria.Locked,
-		}
-
-		named, err := criteriaNameWhatIsThere(ctx, s.refs, criteria)
+	filter := definition.Filter
+	if cmd.Filter != nil {
+		checked, ok, err := filterOf(ctx, s.refs, *cmd.Filter)
 		if err != nil {
 			return err
 		}
 
-		if !named {
-			invalid = append(invalid, "criteria")
+		if !ok {
+			invalid = append(invalid, "filter")
 		}
+
+		filter = checked
 	}
 
 	articles := definition.Articles
@@ -197,7 +193,7 @@ func (s *NotificationDefinitionApplicationService) apply(
 		definition.ByMail = *cmd.ByMail
 	}
 
-	definition.Events, definition.Criteria, definition.Recipients, definition.Messages = events, criteria, recipients,
+	definition.Events, definition.Filter, definition.Recipients, definition.Messages = events, filter, recipients,
 		messages
 	definition.Articles = articles
 

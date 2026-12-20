@@ -21,6 +21,10 @@ type MacroReferences struct {
 	Queues    repository.QueueRepository
 	Users     repository.UserRepository
 
+	// Levels are the service levels a filter may name. Without them a filter
+	// naming one is refused, since nothing can say it is there.
+	Levels repository.ServiceLevelRepository
+
 	// Roles decide which accounts the automation's choices offer a ticket to:
 	// those whose role may work on tickets. Without them every account is.
 	Roles repository.RoleRepository

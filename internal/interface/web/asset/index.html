@@ -1957,23 +1957,9 @@
             <div class="perm-grid" id="notification-recipients"></div>
           </fieldset>
           <fieldset class="perms">
-            <legend data-i18n="field.criteria">Which tickets</legend>
-            <p class="muted" data-i18n="notification.criteriaHint">A ticket is one it is about when it is in one of the queues, states, priorities and types switched on; a list with none switched on takes any, so nothing switched on at all is every ticket.</p>
-            <h4 data-i18n="catalog.queues">Queues</h4>
-            <div class="perm-grid" id="notification-queues"></div>
-            <h4 data-i18n="catalog.states">Ticket states</h4>
-            <div class="perm-grid" id="notification-states"></div>
-            <h4 data-i18n="catalog.priorities">Priorities</h4>
-            <div class="perm-grid" id="notification-priorities"></div>
-            <h4 data-i18n="catalog.types">Ticket types</h4>
-            <div class="perm-grid" id="notification-types"></div>
-            <div class="grid">
-              <label data-i18n="field.locked">Locked<select name="locked">
-                <option value="" data-i18n="job.lockedAny">either way</option>
-                <option value="true" data-i18n="job.lockedYes">locked</option>
-                <option value="false" data-i18n="job.lockedNo">not locked</option>
-              </select></label>
-            </div>
+            <legend data-i18n="field.filter">Which tickets</legend>
+            <p class="muted" data-i18n="notification.filterHint">A ticket is one it is about when any group holds for it, and a group holds when each of its conditions does. Asking nothing is every ticket.</p>
+            <div class="ticket-filter" id="notification-filter"></div>
           </fieldset>
           <fieldset class="perms">
             <legend data-i18n="field.articles">Which articles</legend>
@@ -2693,23 +2679,9 @@
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <fieldset class="perms">
-            <legend data-i18n="field.criteria">Which tickets</legend>
-            <p class="muted" data-i18n="job.criteriaHint">A ticket is taken when it is in one of the queues, states, priorities and types switched on; a list with none switched on takes any. Something has to be said, or a job deleting tickets would delete every one.</p>
-            <h4 data-i18n="catalog.queues">Queues</h4>
-            <div class="perm-grid" id="job-queues"></div>
-            <h4 data-i18n="catalog.states">Ticket states</h4>
-            <div class="perm-grid" id="job-states"></div>
-            <h4 data-i18n="catalog.priorities">Priorities</h4>
-            <div class="perm-grid" id="job-priorities"></div>
-            <h4 data-i18n="catalog.types">Ticket types</h4>
-            <div class="perm-grid" id="job-types"></div>
-            <div class="grid">
-              <label data-i18n="field.locked">Locked<select name="locked">
-                <option value="" data-i18n="job.lockedAny">either way</option>
-                <option value="true" data-i18n="job.lockedYes">locked</option>
-                <option value="false" data-i18n="job.lockedNo">not locked</option>
-              </select></label>
-            </div>
+            <legend data-i18n="field.filter">Which tickets</legend>
+            <p class="muted" data-i18n="job.filterHint">A ticket is taken when any group holds for it, and a group holds when each of its conditions does. Something has to be asked, or a job deleting tickets would delete every one.</p>
+            <div class="ticket-filter" id="job-filter"></div>
           </fieldset>
           <fieldset class="perms">
             <legend data-i18n="field.macroIds">Macros</legend>

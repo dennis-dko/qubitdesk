@@ -13,9 +13,9 @@ import (
 
 // JobApplicationService administers the jobs: which tickets the automation
 // takes, what it runs on them and when. A job is checked as it is saved
-// against what it names - criteria naming records that are there, macros and
+// against what it names - a filter naming records that are there, macros and
 // plans that are there and, where it names them anew, still offered - and is
-// refused criteria that would take every ticket there is.
+// refused a filter that would take every ticket there is.
 type JobApplicationService struct {
 	jobs   repository.JobRepository
 	macros repository.MacroRepository
@@ -24,7 +24,7 @@ type JobApplicationService struct {
 }
 
 // NewJobApplicationService reads the macros, the plans and the records a job's
-// criteria may name.
+// filter may name.
 func NewJobApplicationService(
 	jobs repository.JobRepository,
 	macros repository.MacroRepository,
@@ -53,8 +53,8 @@ func (s *JobApplicationService) Create(ctx context.Context, cmd command.JobComma
 		missing = append(missing, "name")
 	}
 
-	if cmd.Criteria == nil {
-		missing = append(missing, "criteria")
+	if cmd.Filter == nil {
+		missing = append(missing, "filter")
 	}
 
 	if cmd.MacroIDs == nil {
@@ -109,22 +109,20 @@ func (s *JobApplicationService) apply(ctx context.Context, job *model.Job, cmd c
 		invalid = append(invalid, "description")
 	}
 
-	criteria := job.Criteria
-	if cmd.Criteria != nil {
-		criteria = model.TicketCriteria{
-			QueueIDs: distinct(cmd.Criteria.QueueIDs), StateIDs: distinct(cmd.Criteria.StateIDs),
-			PriorityIDs: distinct(cmd.Criteria.PriorityIDs), TypeIDs: distinct(cmd.Criteria.TypeIDs),
-			Locked: cmd.Criteria.Locked,
-		}
-
-		named, err := criteriaNameWhatIsThere(ctx, s.refs, criteria)
+	filter := job.Filter
+	if cmd.Filter != nil {
+		checked, ok, err := filterOf(ctx, s.refs, *cmd.Filter)
 		if err != nil {
 			return err
 		}
 
-		if !named || criteria.Empty() {
-			invalid = append(invalid, "criteria")
+		// A filter asking nothing would take every ticket there is, and a step
+		// deleting tickets would then delete every one.
+		if !ok || checked.Empty() {
+			invalid = append(invalid, "filter")
 		}
+
+		filter = checked
 	}
 
 	macros := job.MacroIDs
@@ -171,46 +169,9 @@ func (s *JobApplicationService) apply(ctx context.Context, job *model.Job, cmd c
 		job.Valid = *cmd.Valid
 	}
 
-	job.Criteria, job.MacroIDs, job.PlanIDs = criteria, macros, plans
+	job.Filter, job.MacroIDs, job.PlanIDs = filter, macros, plans
 
 	return nil
-}
-
-// criteriaNameWhatIsThere says whether every record the criteria name is
-// there. A retired one may be named: a job or a notification may well be for the
-// tickets still carrying it.
-func criteriaNameWhatIsThere(ctx context.Context, refs MacroReferences, criteria model.TicketCriteria) (bool, error) {
-	for _, check := range []struct {
-		ids  []uint
-		find func(context.Context, uint) error
-	}{
-		{criteria.QueueIDs, func(ctx context.Context, id uint) error { _, err := refs.Queues.GetByID(ctx, id); return err }},
-		{criteria.StateIDs, func(ctx context.Context, id uint) error {
-			_, err := refs.Catalog.States.GetByID(ctx, id)
-			return err
-		}},
-		{criteria.PriorityIDs, func(ctx context.Context, id uint) error {
-			_, err := refs.Catalog.Priorities.GetByID(ctx, id)
-			return err
-		}},
-		{criteria.TypeIDs, func(ctx context.Context, id uint) error {
-			_, err := refs.Catalog.Types.GetByID(ctx, id)
-			return err
-		}},
-	} {
-		for _, id := range check.ids {
-			err := check.find(ctx, id)
-			if apperror.KindOf(err) == apperror.KindNotFound {
-				return false, nil
-			}
-
-			if err != nil {
-				return false, err
-			}
-		}
-	}
-
-	return true, nil
 }
 
 // macrosOffered says whether every macro named is there, and offered where the

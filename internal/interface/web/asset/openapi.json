@@ -7210,37 +7210,62 @@
                   "valid": {
                     "type": "boolean"
                   },
-                  "criteria": {
+                  "filter": {
                     "type": "object",
-                    "description": "What a ticket has to be for the job to take it; a list naming none takes every one, and criteria naming nothing at all are refused",
+                    "description": "The tickets the job takes: those any group takes, a group taking those each of its conditions holds for; a filter asking nothing is refused, because a step deleting tickets would then delete every one",
                     "properties": {
-                      "queueIds": {
+                      "groups": {
                         "type": "array",
+                        "description": "Any of them takes a ticket, a group taking it where each of its conditions holds",
                         "items": {
-                          "type": "integer"
+                          "type": "object",
+                          "properties": {
+                            "conditions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "enum": [
+                                      "queue",
+                                      "state",
+                                      "stateType",
+                                      "priority",
+                                      "type",
+                                      "owner",
+                                      "responsible",
+                                      "serviceLevel",
+                                      "channel",
+                                      "locked",
+                                      "title",
+                                      "escalated"
+                                    ]
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                      "in",
+                                      "notIn",
+                                      "empty",
+                                      "notEmpty",
+                                      "is",
+                                      "contains",
+                                      "notContains"
+                                    ]
+                                  },
+                                  "values": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked and escalated, one text for title; none for empty and notEmpty"
+                                  }
+                                }
+                              }
+                            }
+                          }
                         }
-                      },
-                      "stateIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "integer"
-                        }
-                      },
-                      "priorityIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "integer"
-                        }
-                      },
-                      "typeIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "integer"
-                        }
-                      },
-                      "locked": {
-                        "type": "boolean",
-                        "description": "Locked or not, where it is said"
                       }
                     }
                   },
@@ -7264,12 +7289,26 @@
                 "name": "Close what waited too long",
                 "description": "Every weekday morning",
                 "valid": true,
-                "criteria": {
-                  "stateIds": [
-                    4
-                  ],
-                  "queueIds": [
-                    1
+                "filter": {
+                  "groups": [
+                    {
+                      "conditions": [
+                        {
+                          "field": "queue",
+                          "operator": "in",
+                          "values": [
+                            "1"
+                          ]
+                        },
+                        {
+                          "field": "locked",
+                          "operator": "is",
+                          "values": [
+                            "false"
+                          ]
+                        }
+                      ]
+                    }
                   ]
                 },
                 "macroIds": [
@@ -7333,37 +7372,62 @@
                   "valid": {
                     "type": "boolean"
                   },
-                  "criteria": {
+                  "filter": {
                     "type": "object",
-                    "description": "What a ticket has to be for the job to take it; a list naming none takes every one, and criteria naming nothing at all are refused",
+                    "description": "The tickets the job takes: those any group takes, a group taking those each of its conditions holds for; a filter asking nothing is refused, because a step deleting tickets would then delete every one",
                     "properties": {
-                      "queueIds": {
+                      "groups": {
                         "type": "array",
+                        "description": "Any of them takes a ticket, a group taking it where each of its conditions holds",
                         "items": {
-                          "type": "integer"
+                          "type": "object",
+                          "properties": {
+                            "conditions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "enum": [
+                                      "queue",
+                                      "state",
+                                      "stateType",
+                                      "priority",
+                                      "type",
+                                      "owner",
+                                      "responsible",
+                                      "serviceLevel",
+                                      "channel",
+                                      "locked",
+                                      "title",
+                                      "escalated"
+                                    ]
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                      "in",
+                                      "notIn",
+                                      "empty",
+                                      "notEmpty",
+                                      "is",
+                                      "contains",
+                                      "notContains"
+                                    ]
+                                  },
+                                  "values": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked and escalated, one text for title; none for empty and notEmpty"
+                                  }
+                                }
+                              }
+                            }
+                          }
                         }
-                      },
-                      "stateIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "integer"
-                        }
-                      },
-                      "priorityIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "integer"
-                        }
-                      },
-                      "typeIds": {
-                        "type": "array",
-                        "items": {
-                          "type": "integer"
-                        }
-                      },
-                      "locked": {
-                        "type": "boolean",
-                        "description": "Locked or not, where it is said"
                       }
                     }
                   },
@@ -7386,9 +7450,26 @@
               "example": {
                 "name": "Close what waited too long",
                 "valid": false,
-                "criteria": {
-                  "stateIds": [
-                    4
+                "filter": {
+                  "groups": [
+                    {
+                      "conditions": [
+                        {
+                          "field": "queue",
+                          "operator": "in",
+                          "values": [
+                            "1"
+                          ]
+                        },
+                        {
+                          "field": "locked",
+                          "operator": "is",
+                          "values": [
+                            "false"
+                          ]
+                        }
+                      ]
+                    }
                   ]
                 },
                 "macroIds": [
@@ -7511,9 +7592,64 @@
                     },
                     "description": "The ticket events it is sent on, as `events` in the list names them"
                   },
-                  "criteria": {
+                  "filter": {
                     "type": "object",
-                    "description": "The tickets it is about, as a job names them: `queueIds`, `stateIds`, `priorityIds`, `typeIds` and `locked`; naming nothing is every ticket"
+                    "description": "The tickets it is about: those any group takes, a group taking those each of its conditions holds for; asking nothing is every ticket",
+                    "properties": {
+                      "groups": {
+                        "type": "array",
+                        "description": "Any of them takes a ticket, a group taking it where each of its conditions holds",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "conditions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "enum": [
+                                      "queue",
+                                      "state",
+                                      "stateType",
+                                      "priority",
+                                      "type",
+                                      "owner",
+                                      "responsible",
+                                      "serviceLevel",
+                                      "channel",
+                                      "locked",
+                                      "title",
+                                      "escalated"
+                                    ]
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                      "in",
+                                      "notIn",
+                                      "empty",
+                                      "notEmpty",
+                                      "is",
+                                      "contains",
+                                      "notContains"
+                                    ]
+                                  },
+                                  "values": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked and escalated, one text for title; none for empty and notEmpty"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
                   },
                   "recipients": {
                     "type": "array",
@@ -7594,9 +7730,19 @@
                 "events": [
                   "TicketCreate"
                 ],
-                "criteria": {
-                  "queueIds": [
-                    1
+                "filter": {
+                  "groups": [
+                    {
+                      "conditions": [
+                        {
+                          "field": "queue",
+                          "operator": "in",
+                          "values": [
+                            "1"
+                          ]
+                        }
+                      ]
+                    }
                   ]
                 },
                 "recipients": [
@@ -7690,9 +7836,64 @@
                     },
                     "description": "The ticket events it is sent on, as `events` in the list names them"
                   },
-                  "criteria": {
+                  "filter": {
                     "type": "object",
-                    "description": "The tickets it is about, as a job names them: `queueIds`, `stateIds`, `priorityIds`, `typeIds` and `locked`; naming nothing is every ticket"
+                    "description": "The tickets it is about: those any group takes, a group taking those each of its conditions holds for; asking nothing is every ticket",
+                    "properties": {
+                      "groups": {
+                        "type": "array",
+                        "description": "Any of them takes a ticket, a group taking it where each of its conditions holds",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "conditions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "field": {
+                                    "type": "string",
+                                    "enum": [
+                                      "queue",
+                                      "state",
+                                      "stateType",
+                                      "priority",
+                                      "type",
+                                      "owner",
+                                      "responsible",
+                                      "serviceLevel",
+                                      "channel",
+                                      "locked",
+                                      "title",
+                                      "escalated"
+                                    ]
+                                  },
+                                  "operator": {
+                                    "type": "string",
+                                    "enum": [
+                                      "in",
+                                      "notIn",
+                                      "empty",
+                                      "notEmpty",
+                                      "is",
+                                      "contains",
+                                      "notContains"
+                                    ]
+                                  },
+                                  "values": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    },
+                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked and escalated, one text for title; none for empty and notEmpty"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
                   },
                   "recipients": {
                     "type": "array",
@@ -7772,7 +7973,21 @@
                 "events": [
                   "TicketCreate"
                 ],
-                "criteria": {},
+                "filter": {
+                  "groups": [
+                    {
+                      "conditions": [
+                        {
+                          "field": "queue",
+                          "operator": "in",
+                          "values": [
+                            "1"
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
                 "recipients": [
                   "AgentMyQueues",
                   "AgentWatcher"

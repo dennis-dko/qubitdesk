@@ -53,7 +53,7 @@ func TestANotificationIsKeptWithWhatItSays(t *testing.T) {
 	made, err := notifications.Create(ctx, command.NotificationDefinitionCommand{
 		Name:       ptr(" Opened at the desk "),
 		Events:     &[]string{"ArticleCreate", "TicketCreate", "TicketCreate"},
-		Criteria:   &command.JobCriteriaCommand{QueueIDs: []uint{desk, desk}},
+		Filter:     queueCommand(desk, desk),
 		Recipients: &[]string{"AgentWritePermissions", "AgentOwner", "AgentOwner"},
 		OncePerDay: ptr(true),
 		Optional:   ptr(true),
@@ -72,14 +72,14 @@ func TestANotificationIsKeptWithWhatItSays(t *testing.T) {
 
 	if made.Name != "Opened at the desk" || !made.Valid || !made.OncePerDay || !made.Optional || !made.ByMail ||
 		!slices.Equal(made.Events, wantEvents) || !slices.Equal(made.Recipients, wantRecipients) ||
-		!slices.Equal(made.Criteria.QueueIDs, []uint{desk}) || len(made.Messages) != 2 ||
+		!slices.Equal(made.Filter.Groups[0].Conditions[0].Values, []string{idText(desk)}) || len(made.Messages) != 2 ||
 		made.Messages[0] != (model.NotificationMessage{Language: "de", Subject: "Neu", Body: "Ein Ticket wurde eröffnet."}) {
 		t.Fatalf("the notification was kept as %+v", made)
 	}
 
 	renamed, err := notifications.Update(ctx, made.ID, command.NotificationDefinitionCommand{Name: ptr("Opened")})
 	if err != nil || len(renamed.Events) != 2 || len(renamed.Recipients) != 2 || len(renamed.Messages) != 2 ||
-		len(renamed.Criteria.QueueIDs) != 1 {
+		len(renamed.Filter.Groups) != 1 {
 		t.Errorf("a change sending only a name left the notification as %+v, %v", renamed, err)
 	}
 
@@ -89,17 +89,17 @@ func TestANotificationIsKeptWithWhatItSays(t *testing.T) {
 	}
 
 	everything, err := notifications.Create(ctx, command.NotificationDefinitionCommand{
-		Name: ptr("Anything"), Events: &[]string{"TicketCreate"}, Criteria: &command.JobCriteriaCommand{},
+		Name: ptr("Anything"), Events: &[]string{"TicketCreate"}, Filter: &command.TicketFilterCommand{},
 		Recipients: &[]string{"AgentWatcher"}, Messages: english(),
 	})
-	if err != nil || !everything.Criteria.Empty() {
+	if err != nil || !everything.Filter.Empty() {
 		t.Errorf("a notification about every ticket was answered %+v, %v", everything, err)
 	}
 }
 
 // A notification that could not be sent as it says is refused, with every field
 // at fault: no name, event, recipient or message; an event, a recipient or a
-// record its criteria name that is not there; a message in a language the
+// record its filter names that is not there; a message in a language the
 // installation does not speak, a language twice, or a subject or text that is
 // empty or too long.
 func TestANotificationThatCouldNotBeSentIsRefused(t *testing.T) {
@@ -128,8 +128,8 @@ func TestANotificationThatCouldNotBeSentIsRefused(t *testing.T) {
 		"no event":              {sent(func(c *command.NotificationDefinitionCommand) { c.Events = &[]string{} }), []string{"events"}},
 		"an event there is not": {sent(func(c *command.NotificationDefinitionCommand) { c.Events = &[]string{"TicketCreate", "Nonsense"} }), []string{"events"}},
 		"a queue there is not": {sent(func(c *command.NotificationDefinitionCommand) {
-			c.Criteria = &command.JobCriteriaCommand{QueueIDs: []uint{99}}
-		}), []string{"criteria"}},
+			c.Filter = queueCommand(99)
+		}), []string{"filter"}},
 		"no recipient":             {sent(func(c *command.NotificationDefinitionCommand) { c.Recipients = &[]string{} }), []string{"recipients"}},
 		"a recipient there is not": {sent(func(c *command.NotificationDefinitionCommand) { c.Recipients = &[]string{"Everybody"} }), []string{"recipients"}},
 		"no message":               {sent(func(c *command.NotificationDefinitionCommand) { c.Messages = &[]command.NotificationMessageCommand{} }), []string{"messages"}},

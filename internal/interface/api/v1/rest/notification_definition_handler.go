@@ -59,7 +59,7 @@ type NotificationDefinitionResponse struct {
 	Description string                    `json:"description"`
 	Valid       bool                      `json:"valid"`
 	Events      []string                  `json:"events"`
-	Criteria    JobCriteriaBody           `json:"criteria"`
+	Filter      TicketFilterBody          `json:"filter"`
 	Articles    ArticleCriteriaBody       `json:"articles"`
 	Recipients  []string                  `json:"recipients"`
 	OncePerDay  bool                      `json:"oncePerDay"`
@@ -91,7 +91,7 @@ type NotificationDefinitionRequest struct {
 	Description *string                    `json:"description"`
 	Valid       *bool                      `json:"valid"`
 	Events      *[]string                  `json:"events"`
-	Criteria    *JobCriteriaBody           `json:"criteria"`
+	Filter      *TicketFilterBody          `json:"filter"`
 	Articles    *ArticleCriteriaBody       `json:"articles"`
 	Recipients  *[]string                  `json:"recipients"`
 	OncePerDay  *bool                      `json:"oncePerDay"`
@@ -106,8 +106,8 @@ func (r NotificationDefinitionRequest) command() command.NotificationDefinitionC
 		OncePerDay: r.OncePerDay, Optional: r.Optional, ByMail: r.ByMail,
 	}
 
-	if r.Criteria != nil {
-		cmd.Criteria = r.Criteria.command()
+	if r.Filter != nil {
+		cmd.Filter = r.Filter.command()
 	}
 
 	if r.Articles != nil {
@@ -133,7 +133,7 @@ func (r NotificationDefinitionRequest) command() command.NotificationDefinitionC
 func newNotificationDefinitionResponse(definition *model.NotificationDefinition) NotificationDefinitionResponse {
 	response := NotificationDefinitionResponse{
 		ID: definition.ID, Name: definition.Name, Description: definition.Description, Valid: definition.Valid,
-		Events: make([]string, 0, len(definition.Events)), Criteria: newJobCriteriaBody(definition.Criteria),
+		Events: make([]string, 0, len(definition.Events)), Filter: newTicketFilterBody(definition.Filter),
 		Articles: ArticleCriteriaBody{
 			Senders: namesOf(definition.Articles.Senders), Channels: namesOf(definition.Articles.Channels),
 			CustomerVisible: definition.Articles.CustomerVisible,

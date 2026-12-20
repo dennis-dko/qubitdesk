@@ -31,7 +31,8 @@ const notificationDefinitionColumns = "id, name, description, valid, data"
 // kept in its data column.
 type notificationData struct {
 	Events     []string             `json:"events"`
-	Criteria   jobCriteria          `json:"criteria"`
+	Filter     *filterData          `json:"filter,omitempty"`
+	Criteria   *jobCriteria         `json:"criteria,omitempty"`
 	Articles   *articleCriteriaData `json:"articles,omitempty"`
 	Recipients []string             `json:"recipients"`
 	OncePerDay bool                 `json:"oncePerDay,omitempty"`
@@ -67,9 +68,12 @@ func scanNotificationDefinition(row interface{ Scan(dest ...any) error }) (*mode
 		definition.Events = append(definition.Events, model.TicketEvent(event))
 	}
 
-	definition.Criteria = model.TicketCriteria{
-		QueueIDs: kept.Criteria.QueueIDs, StateIDs: kept.Criteria.StateIDs, PriorityIDs: kept.Criteria.PriorityIDs,
-		TypeIDs: kept.Criteria.TypeIDs, Locked: kept.Criteria.Locked,
+	// Kept before filters had groups, a notification's criteria are read as one.
+	switch {
+	case kept.Filter != nil:
+		definition.Filter = kept.Filter.filter()
+	case kept.Criteria != nil:
+		definition.Filter = keptFilter{jobCriteria: *kept.Criteria}.filter()
 	}
 
 	if kept.Articles != nil {
@@ -97,12 +101,7 @@ func scanNotificationDefinition(row interface{ Scan(dest ...any) error }) (*mode
 // encodeNotificationData is a notification's data as it is kept.
 func encodeNotificationData(definition *model.NotificationDefinition) (string, error) {
 	kept := notificationData{
-		Events: make([]string, 0, len(definition.Events)),
-		Criteria: jobCriteria{
-			QueueIDs: definition.Criteria.QueueIDs, StateIDs: definition.Criteria.StateIDs,
-			PriorityIDs: definition.Criteria.PriorityIDs, TypeIDs: definition.Criteria.TypeIDs,
-			Locked: definition.Criteria.Locked,
-		},
+		Events:     make([]string, 0, len(definition.Events)),
 		Recipients: make([]string, 0, len(definition.Recipients)),
 		OncePerDay: definition.OncePerDay,
 		Optional:   definition.Optional,
@@ -111,6 +110,11 @@ func encodeNotificationData(definition *model.NotificationDefinition) (string, e
 
 	for _, event := range definition.Events {
 		kept.Events = append(kept.Events, string(event))
+	}
+
+	if !definition.Filter.Empty() {
+		filter := filterDataOf(definition.Filter)
+		kept.Filter = &filter
 	}
 
 	if !definition.Articles.Empty() {

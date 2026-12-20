@@ -122,7 +122,7 @@ func (r *NotificationDefinitionRepository) taken(name string, except uint) bool 
 func copyNotificationDefinition(definition model.NotificationDefinition) *model.NotificationDefinition {
 	copied := definition
 	copied.Events = slices.Clone(definition.Events)
-	copied.Criteria = copyCriteria(definition.Criteria)
+	copied.Filter = copyFilter(definition.Filter)
 	copied.Recipients = slices.Clone(definition.Recipients)
 	copied.Messages = slices.Clone(definition.Messages)
 

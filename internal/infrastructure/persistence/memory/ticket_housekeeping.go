@@ -166,14 +166,19 @@ func (r *TicketRepository) LockedTickets(_ context.Context) ([]*model.Ticket, er
 	return found, nil
 }
 
-func (r *TicketRepository) Matching(_ context.Context, criteria model.TicketCriteria, limit int) ([]uint, error) {
+func (r *TicketRepository) Matching(
+	_ context.Context,
+	filter model.TicketFilter,
+	now time.Time,
+	limit int,
+) ([]uint, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	ids := make([]uint, 0)
 
 	for _, ticket := range r.tickets {
-		if criteria.Matches(&ticket) {
+		if filter.Matches(&ticket, now) {
 			ids = append(ids, ticket.ID)
 		}
 	}

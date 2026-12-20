@@ -111,9 +111,10 @@ type TicketRepository interface {
 	// LockedTickets lists the tickets that are locked.
 	LockedTickets(ctx context.Context) ([]*model.Ticket, error)
 
-	// Matching lists the ids of the tickets the criteria take, the oldest first
-	// and at most limit of them.
-	Matching(ctx context.Context, criteria model.TicketCriteria, limit int) ([]uint, error)
+	// Matching lists the ids of the tickets the filter takes, a promise judged
+	// run out at now, the oldest first and at most limit of them. The filter is
+	// resolved first: it asks a state's type as the states of that type.
+	Matching(ctx context.Context, filter model.TicketFilter, now time.Time, limit int) ([]uint, error)
 
 	// EndWait writes what the housekeeping changed on a ticket whose wait is
 	// over - its state, when it finished, when its next answer is owed, that it

@@ -142,7 +142,7 @@ func TestAnOpenedTicketTellsTheAgentsWhoWorkItsQueue(t *testing.T) {
 }
 
 // A notification about a ticket it is not set up for tells nobody - another
-// event, a ticket its criteria do not take, a notification retired - and one
+// event, a ticket its filter does not take, a notification retired - and one
 // sent once a day tells each recipient about a ticket once that day, and again
 // the next.
 func TestANotificationTellsOnlyWhatItIsSetUpFor(t *testing.T) {
@@ -155,7 +155,7 @@ func TestANotificationTellsOnlyWhatItIsSetUpFor(t *testing.T) {
 	n.define(t, command.NotificationDefinitionCommand{Name: ptr("Daily"), Events: titled, Recipients: writers,
 		OncePerDay: ptr(true)})
 	n.define(t, command.NotificationDefinitionCommand{Name: ptr("Finance"), Events: titled, Recipients: writers,
-		Criteria: &command.JobCriteriaCommand{QueueIDs: []uint{n.readOnly.ID}}})
+		Filter: queueCommand(n.readOnly.ID)})
 	n.define(t, command.NotificationDefinitionCommand{Name: ptr("Retired"), Events: titled, Recipients: writers,
 		Valid: ptr(false)})
 	n.define(t, command.NotificationDefinitionCommand{Name: ptr("Priority"), Events: &[]string{"TicketPriorityUpdate"},
@@ -306,7 +306,7 @@ func TestAChangeTheApplicationMakesIsSentToo(t *testing.T) {
 		{Type: model.ActionPrioritySet, Parameters: map[string]string{"priorityId": idText(n.priority["high"].ID)}},
 	}})
 	job, _ := jobs.Save(ctx, &model.Job{Name: "Raise the desk", Valid: true,
-		Criteria: model.TicketCriteria{QueueIDs: []uint{n.desk.ID}}, MacroIDs: []uint{raise.ID}})
+		Filter: queuesIn(n.desk.ID), MacroIDs: []uint{raise.ID}})
 
 	if _, err := automation.Run(ctx, job.ID, model.RunManual); err != nil {
 		t.Fatal(err)

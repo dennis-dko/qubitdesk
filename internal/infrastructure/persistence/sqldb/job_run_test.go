@@ -26,7 +26,7 @@ func TestARunIsKeptWithWhatItSaid(t *testing.T) {
 	}
 
 	job, err := jobs.Save(ctx, &model.Job{Name: "Escalate the desk", Valid: true,
-		Criteria: model.TicketCriteria{QueueIDs: []uint{1}}, MacroIDs: []uint{macro.ID}})
+		Filter: asked(idsIn(model.FieldQueue, 1)), MacroIDs: []uint{macro.ID}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,7 +6,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
-// AutomationChoice is one value a step or a job's criteria can name: what
+// AutomationChoice is one value a step or a job's filter can name: what
 // choosing it takes, and no more.
 type AutomationChoice struct {
 	ID    uint   `json:"id"`
@@ -39,7 +39,7 @@ type AutomationOrganisationChoice struct {
 	Number string `json:"number"`
 }
 
-// AutomationChoicesResponse is what a step and a job's criteria can name, but
+// AutomationChoicesResponse is what a step and a job's filter can name, but
 // the contacts and the organisations, which are searched.
 type AutomationChoicesResponse struct {
 	Queues     []AutomationQueueChoice `json:"queues"`
@@ -47,6 +47,19 @@ type AutomationChoicesResponse struct {
 	Priorities []AutomationChoice      `json:"priorities"`
 	Types      []AutomationChoice      `json:"types"`
 	Accounts   []AutomationChoice      `json:"accounts"`
+
+	// ServiceLevels and TicketFields are what a filter may name and ask.
+	ServiceLevels []AutomationChoice      `json:"serviceLevels"`
+	TicketFields  []AutomationFieldChoice `json:"ticketFields"`
+}
+
+// AutomationFieldChoice is a field a filter may ask: its kind, the operators it
+// is compared with, and for a field the code names, the names.
+type AutomationFieldChoice struct {
+	Field     string   `json:"field"`
+	Kind      string   `json:"kind"`
+	Operators []string `json:"operators"`
+	Names     []string `json:"names"`
 }
 
 // Choices handles GET /api/v1/automation/choices, for whoever sets up a rule
@@ -64,7 +77,8 @@ func (h *MacroHandler) Choices(c *gofr.Context) (any, error) {
 
 	answer := AutomationChoicesResponse{
 		Queues: []AutomationQueueChoice{}, States: []AutomationStateChoice{}, Priorities: []AutomationChoice{},
-		Types: []AutomationChoice{}, Accounts: []AutomationChoice{},
+		Types: []AutomationChoice{}, Accounts: []AutomationChoice{}, ServiceLevels: []AutomationChoice{},
+		TicketFields: []AutomationFieldChoice{},
 	}
 
 	for _, queue := range choices.Queues {
@@ -87,6 +101,21 @@ func (h *MacroHandler) Choices(c *gofr.Context) (any, error) {
 
 	for _, account := range choices.Accounts {
 		answer.Accounts = append(answer.Accounts, AutomationChoice{account.ID, account.Name, true})
+	}
+
+	for _, level := range choices.ServiceLevels {
+		answer.ServiceLevels = append(answer.ServiceLevels, AutomationChoice{level.ID, level.Name, level.Valid})
+	}
+
+	for _, field := range model.TicketFields() {
+		names := field.Names
+		if names == nil {
+			names = []string{}
+		}
+
+		answer.TicketFields = append(answer.TicketFields, AutomationFieldChoice{
+			Field: string(field.Field), Kind: string(field.Kind), Operators: namesOf(field.Operators), Names: names,
+		})
 	}
 
 	return answer, nil
