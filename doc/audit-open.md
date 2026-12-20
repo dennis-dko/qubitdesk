@@ -28,6 +28,14 @@ What is below was raised and is not recorded as decided anywhere.
   or show fewer columns until a heading asks for more. Raised on 2026-12-19
   while taking the README's pictures, whose picture of the list is taken on a
   screen wide enough to show them all.
+- On a telephone the ticket list stands several screens below the top of the
+  Tickets screen: every fold starts open, as decided on 2026-12-04, and the
+  search's More criteria hold a dozen fields, so whoever opens Tickets in the
+  app sees a form and scrolls past it to reach a ticket. Ways out: keep it; let
+  that one fold start closed on a screen too narrow for the form beside the
+  list; or stand the list above the search on a telephone. Raised on
+  2026-12-20 while photographing the Android app, whose picture of the list is
+  taken after scrolling past the form.
 
 ## Measurements reading cannot make
 

@@ -251,7 +251,7 @@ open. The address and the token can be typed in instead.
       <p><b>Scanned in the app.</b> Its own camera screen fills the form; it connects only once Connect is pressed.</p>
     </td>
     <td width="25%" valign="top">
-      <img src="doc/image/app-stopwatch.png" alt="The web interface in the app, and the dock at the foot of the screen">
+      <img src="doc/image/app-ticketlist.png" alt="The web interface in the app: the tickets still to do, and the dock at the foot of the screen">
       <p><b>The web interface.</b> Every screen the browser has, in the same design.</p>
     </td>
     <td width="25%" valign="top">

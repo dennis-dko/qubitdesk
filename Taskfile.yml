@@ -681,14 +681,24 @@ tasks:
       test/camera/android.sh does the work where adb and the emulator are -
       inside WSL on Windows, in the distribution WSL_DISTRO names, Ubuntu
       unless told otherwise. It serves a fresh instance there, which the
-      emulator reaches as 10.0.2.2, books a few working days into it, and
-      installs the app signed with a throwaway key over whatever was on the
-      emulator - never with the release key.
+      emulator reaches as 10.0.2.2, answers its installer with the demo,
+      connects an agent's token, and installs the app signed with a throwaway
+      key over whatever was on the emulator - never with the release key.
 
       An emulator has to be running already, with a google_apis image: the
       camera switches it to English, as the README is, and that needs root.
+      Its WebView has to run the web interface's script, which Android 30's
+      Chromium 83 cannot - the page stays its unscripted markup, a sign-in
+      card under the dock. Android 35's runs it, on an emulator started with
+      -gpu swiftshader_indirect -feature -Vulkan: with Vulkan the emulator
+      died the moment the WebView drew.
       ANDROID_SDK_ROOT and JAVA_HOME say where the SDK and a JDK are inside
       that shell, ~/android/sdk and ~/android/jdk unless set.
+
+      The emulator is photographed at the size it started with, and
+      test/camera/shrink makes the pictures half a telephone wide afterwards:
+      a size set with wm size is read by uiautomator with the bars of the
+      starting size, which hid the last part of the screen from it.
     deps: [build:mobile]
     vars:
       WSL_DISTRO: '{{.WSL_DISTRO | default "Ubuntu"}}'
@@ -702,6 +712,7 @@ tasks:
       - defer: rm -rf {{.TMP_DIR}}
       - go build -ldflags "-X main.version={{.VERSION}}" -o ./{{.BIN_DIR}}/linux/{{.WEB_NAME}} ./cmd
       - '{{if eq OS "windows"}}wsl -d {{.WSL_DISTRO}} -e {{end}}bash test/camera/android.sh'
+      - GOOS={{OS}} GOARCH={{ARCH}} go run ./test/camera/shrink doc/image/app-*.png
 
   clean:
     desc: 'Upkeep: remove everything testing and building leave behind.'
