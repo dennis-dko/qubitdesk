@@ -21,6 +21,12 @@
          this app, signed with this app's key, that it installs. -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
+    <!-- An update this app installed says it is done in a notification, where the
+         phone lets the app show one: switched on, and from Android 13 on granted
+         under the app's notifications. Nothing in the app asks for it, so a phone
+         that has not granted it is told to open the app again instead. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- Nothing of the app's is backed up or carried to another phone.
          allowBackup="false" is what says so up to Android 11, so the rules file
          lint asks for there would only repeat it; data_extraction_rule says it

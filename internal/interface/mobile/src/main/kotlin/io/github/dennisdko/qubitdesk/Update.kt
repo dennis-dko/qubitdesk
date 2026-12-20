@@ -1,15 +1,18 @@
 package io.github.dennisdko.qubitdesk
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -322,6 +325,16 @@ private fun awaited(context: Context): String? {
 
     return kept.getString(awaitedKey, null).also { kept.edit { remove(awaitedKey) } }
 }
+
+/**
+ * mayNotify says whether the phone lets the app show notifications at all:
+ * switched on, and from Android 13 on granted. The update says it is done in a
+ * notification only where one can be shown, and the offer to install one says
+ * which of the two the phone will see.
+ */
+fun mayNotify(context: Context): Boolean =
+    NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
 // The leave to notify is asked for in mayNotify, which lint cannot follow.
 @SuppressLint("MissingPermission")
