@@ -1,0 +1,112 @@
+//go:build browser
+
+package browser
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/chromedp/chromedp"
+)
+
+// A macro is written as JSON in its form's expert mode: opening it writes what
+// the fields hold; JSON that cannot be read keeps it open and says so; JSON
+// that can is what the fields show once it is closed, and what is saved where
+// it is sent from the JSON; and a step the server does not know is refused as
+// it would be from the fields.
+func TestAMacroIsWrittenAsJSONInItsFormsExpertMode(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	const area = `#form-macro [data-expert-json]`
+
+	write := func(text string) chromedp.Action {
+		literal, err := json.Marshal(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return chromedp.Evaluate(`(() => {
+			const area = document.querySelector('`+area+`');
+			area.value = `+string(literal)+`;
+			area.dispatchEvent(new Event('input', { bubbles: true }));
+		})()`, nil)
+	}
+
+	expert := func() bool {
+		var open bool
+
+		p.evalJSON(`JSON.stringify(document.querySelector('#form-macro').classList.contains('expert'))`, &open)
+
+		return open
+	}
+
+	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
+	p.run("name it in the fields", chromedp.SetValue(`#form-macro [name="name"]`, "Retitle", chromedp.ByQuery))
+	p.run("open the JSON", p.click(`#form-macro [data-expert]`))
+
+	var written struct {
+		Name  string `json:"name"`
+		Valid bool   `json:"valid"`
+	}
+
+	p.evalJSON(`document.querySelector('`+area+`').value`, &written)
+
+	if !expert() || written.Name != "Retitle" || !written.Valid {
+		t.Fatalf("the expert mode opened %v with %+v; want the name the fields hold", expert(), written)
+	}
+
+	p.run("write what cannot be read", write("{"), p.click(`#form-macro [data-expert]`))
+	p.waitForText("#toast", "The JSON cannot be read")
+
+	if !expert() {
+		t.Error("JSON that cannot be read was left for the fields; want the expert mode kept open")
+	}
+
+	p.run("write a step", write(`{"name": "Retitle", "description": "From the JSON", "valid": true,
+		"actions": [{"type": "TitleSet", "parameters": {"title": "Checked"}}]}`),
+		p.click(`#form-macro [data-expert]`))
+
+	var steps int
+
+	p.evalJSON(`JSON.stringify(document.querySelectorAll('#macro-steps > li').length)`, &steps)
+
+	if expert() || p.value(`#form-macro [name="description"]`) != "From the JSON" || steps != 1 {
+		t.Errorf("closing the JSON left the expert mode %v, the description %q and %d steps; want the fields "+
+			"showing what was written", expert(), p.value(`#form-macro [name="description"]`), steps)
+	}
+
+	p.run("send it from the JSON", p.click(`#form-macro [data-expert]`),
+		write(`{"name": "Retitle", "description": "Saved from the JSON", "valid": true,
+			"actions": [{"type": "TitleSet", "parameters": {"title": "Checked"}}]}`),
+		p.click("#macro-submit"))
+	p.waitForText("#table-macro tbody", "Retitle")
+
+	var saved struct {
+		Description string `json:"description"`
+		Steps       []struct {
+			Type string `json:"type"`
+		} `json:"actions"`
+	}
+
+	p.awaitJSON(`api('/macros').then((list) => list.items.find((macro) => macro.name === 'Retitle'))`, &saved)
+
+	if saved.Description != "Saved from the JSON" || len(saved.Steps) != 1 || saved.Steps[0].Type != "TitleSet" {
+		t.Errorf("the server keeps the macro as %+v; want what the JSON said", saved)
+	}
+
+	p.run("send a step there is not", p.startCreating("macro"), p.click(`#form-macro [data-expert]`),
+		write(`{"name": "Nonsense", "valid": true, "actions": [{"type": "Nonsense", "parameters": {}}]}`),
+		p.click("#macro-submit"))
+	p.waitEvaluates("the refusal", `String(document.querySelector('#toast [data-kind="error"]') !== null)`, "true")
+
+	var made bool
+
+	p.awaitJSON(`api('/macros').then((list) => list.items.some((macro) => macro.name === 'Nonsense'))`, &made)
+
+	if made {
+		t.Error("a macro with a step the server does not know was kept")
+	}
+}

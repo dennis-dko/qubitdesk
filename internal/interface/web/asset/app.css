@@ -1759,6 +1759,12 @@ body:has(.import-overlay:not([hidden])) { overflow: hidden; }
    them opens them, where the form stood above the list and pushed it half off
    the screen. */
 .popup-form { display: none; }
+
+/* A form written as its JSON puts every field away but its heading and its
+   buttons, and its JSON is read as code. */
+.form.expert > :not(h3, .row:last-child, input[type="hidden"], .expert-json) { display: none; }
+.form:not(.expert) > .expert-json { display: none; }
+textarea.expert-json { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; width: 100%; }
 .form-popup > .popup-form { display: block; }
 .form-popup > .card { margin: 0; max-height: calc(100dvh - 40px); overflow-y: auto; width: 100%; }
 

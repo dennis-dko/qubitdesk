@@ -28,7 +28,14 @@ func TestEveryFieldIsDrawnAsTheFieldsBesideIt(t *testing.T) {
 
 		for (const box of document.querySelectorAll('textarea')) {
 			const drawn = getComputedStyle(box);
-			for (const property of ['fontFamily', 'backgroundColor', 'borderTopColor', 'borderTopStyle']) {
+
+			// A form's JSON in its expert mode is code, read in a fixed-width face so
+			// that its indentation lines up; it is drawn as a field in every other way.
+			const compared = box.classList.contains('expert-json')
+				? ['backgroundColor', 'borderTopColor', 'borderTopStyle']
+				: ['fontFamily', 'backgroundColor', 'borderTopColor', 'borderTopStyle'];
+
+			for (const property of compared) {
 				if (drawn[property] !== field[property]) {
 					wrong.push('the text box ' + (box.name || box.id) + ' has ' + property + ' ' + drawn[property] +
 						' where a field has ' + field[property]);

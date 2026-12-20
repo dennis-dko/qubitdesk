@@ -7799,15 +7799,125 @@ function macroStepsOf() {
   });
 }
 
-/** Sends the macro form, making a macro or correcting one. */
-function saveMacro(form) {
-  const id = form.elements.id.value;
-  const body = JSON.stringify({
+/**
+ * EXPERT_MODES are the forms that can be written as the JSON they send, beside
+ * their fields: the expert mode for whatever the fields do not say, and for
+ * copying a whole record from one installation to another. Both edit one
+ * document - opening the JSON writes what the fields hold, closing it fills the
+ * fields from what was written - and the server checks what is sent either
+ * way, so the JSON can keep nothing the fields could not.
+ */
+const EXPERT_MODES = new WeakMap();
+
+/**
+ * Lets form be written as its JSON. bodyOf is what the form would send, fill
+ * puts a document into its fields. The JSON stands under the form's heading and
+ * the switch beside its buttons; while it is open every field is put away and
+ * the browser's own checks with them, which the server makes instead.
+ */
+function expertMode(form, { bodyOf, fill }) {
+  const area = el('textarea', {
+    class: 'expert-json', rows: '18', spellcheck: 'false', autocomplete: 'off', 'data-expert-json': '',
+  });
+  const toggle = el('button', { type: 'button', class: 'link', 'data-expert': '' });
+  const open = () => form.classList.contains('expert');
+
+  const draw = () => {
+    toggle.textContent = open() ? t('expert.hide', 'back to the form') : t('expert.show', 'expert mode (JSON)');
+    area.setAttribute('aria-label', t('expert.json', 'What this form sends, as JSON'));
+  };
+
+  redrawable(`expert-${form.getAttribute('id')}`, draw);
+
+  const close = () => {
+    form.classList.remove('expert');
+    form.noValidate = false;
+    draw();
+  };
+
+  form.querySelector(':scope > h3')?.after(area);
+  form.querySelector(':scope > .row:last-child')?.append(toggle);
+
+  toggle.addEventListener('click', () => {
+    if (!open()) {
+      area.value = JSON.stringify(bodyOf(form), null, 2);
+      form.classList.add('expert');
+      form.noValidate = true;
+      draw();
+      area.focus();
+
+      return;
+    }
+
+    const body = writtenJSON(area);
+    if (!body) return;
+
+    fill(form, body);
+    close();
+  });
+
+  EXPERT_MODES.set(form, { body: () => (open() ? writtenJSON(area) : bodyOf(form)), close });
+}
+
+/**
+ * What form sends: its JSON where the expert mode is open, which is null after
+ * saying why where it cannot be read, and otherwise what its fields hold.
+ */
+function sentBody(form, bodyOf) {
+  return EXPERT_MODES.get(form)?.body() ?? bodyOf(form);
+}
+
+/** Puts a form's expert mode away, back to its fields. */
+function closeExpertMode(form) {
+  EXPERT_MODES.get(form)?.close();
+}
+
+/** writtenJSON is the object a JSON field holds, or null after saying why it holds none. */
+function writtenJSON(area) {
+  let value;
+
+  try {
+    value = JSON.parse(area.value);
+  } catch (err) {
+    toastFailure(err, t('expert.unreadable', 'The JSON cannot be read'));
+
+    return null;
+  }
+
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    toast(t('expert.notAnObject', 'The JSON has to be one object, in braces.'), 'error');
+
+    return null;
+  }
+
+  return value;
+}
+
+/** What the macro form's fields would send. */
+function macroBodyOf(form) {
+  return {
     name: form.elements.name.value.trim(),
     description: form.elements.description.value.trim(),
     actions: macroStepsOf(),
     valid: form.elements.valid.checked,
-  });
+  };
+}
+
+/** Puts a macro, or what is written of one, into the macro form's fields. */
+function fillMacroForm(form, macro) {
+  form.elements.name.value = macro.name ?? '';
+  form.elements.description.value = macro.description ?? '';
+  form.elements.valid.checked = macro.valid ?? true;
+  fillMacroSteps(Array.isArray(macro.actions) ? macro.actions : []);
+}
+
+/** Sends the macro form, making a macro or correcting one. */
+function saveMacro(form) {
+  const id = form.elements.id.value;
+  const sent = sentBody(form, macroBodyOf);
+  if (!sent) return;
+
+  const body = JSON.stringify(sent);
 
   mutate(
     () => (id ? api(`/macros/${id}`, { method: 'PUT', body }) : api('/macros', { method: 'POST', body })),
@@ -7820,11 +7930,9 @@ function saveMacro(form) {
 function editMacro(macro) {
   const form = $('#form-macro');
 
+  closeExpertMode(form);
   form.elements.id.value = String(macro.id);
-  form.elements.name.value = macro.name;
-  form.elements.description.value = macro.description;
-  form.elements.valid.checked = macro.valid;
-  fillMacroSteps(macro.actions);
+  fillMacroForm(form, macro);
 
   // Drawn rather than declared with a key, because it carries the macro's name;
   // see editRole for why the key has to come off.
@@ -7846,6 +7954,7 @@ function resetMacroForm() {
   const form = $('#form-macro');
   if (!form) return;
 
+  closeExpertMode(form);
   form.reset();
   form.elements.id.value = '';
   fillMacroSteps([]);
@@ -8331,6 +8440,7 @@ function wireAutomation() {
 
   macroForm.addEventListener('submit', (e) => { e.preventDefault(); saveMacro(macroForm); });
   $('#macro-cancel').addEventListener('click', resetMacroForm);
+  expertMode(macroForm, { bodyOf: macroBodyOf, fill: fillMacroForm });
 
   $('#macro-add-step').addEventListener('click', () => {
     const type = $('#macro-step-kind').value;
