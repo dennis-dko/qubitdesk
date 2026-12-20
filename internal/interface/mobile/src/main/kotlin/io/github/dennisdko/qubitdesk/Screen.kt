@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,10 +32,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -250,7 +253,21 @@ private fun ConnectScreen(state: State, onConnect: (String, String) -> Unit, onC
 
     val filled = address.isNotBlank() && token.isNotBlank()
 
-    Page {
+    // What a code offers is decided with Connect, and the offer's warning pushes
+    // Connect below the edge of a telephone's screen - on a 1080 by 2340 one it
+    // was not on the screen at all. So the card is scrolled to its end, where
+    // Connect stands, once the warning has been laid out a frame later; asking
+    // for the button to be brought into view scrolled 48 of the 158 pixels it
+    // needed there.
+    val scroll = rememberScrollState()
+    LaunchedEffect(state.offered) {
+        if (state.offered != null) {
+            withFrameNanos { }
+            scroll.animateScrollTo(scroll.maxValue)
+        }
+    }
+
+    Page(scroll) {
         Card(words.text("mobile.connect.title", "Connect to your installation")) {
             Text(
                 words.text(
@@ -339,13 +356,13 @@ private fun WaitScreen(state: State, onRetry: () -> Unit, onDisconnect: () -> Un
  * on it.
  */
 @Composable
-private fun Page(content: @Composable ColumnScope.() -> Unit) {
+private fun Page(scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize()) {
         BackdropScreen(Modifier.fillMaxSize())
 
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(16.dp),
+                Modifier.fillMaxSize().verticalScroll(scroll).heightIn(min = maxHeight).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
                 content = content,
