@@ -264,3 +264,54 @@ func TestAJobsCriteriaFindTheTicketsTheyTake(t *testing.T) {
 		}
 	}
 }
+
+// A reminder is recorded for the wait it was found with, once: one for another
+// moment, and a second as if the ticket had never been reminded, change
+// nothing. The moment it was recorded at reads back as the one the next is
+// recorded against, and a change written whole from a ticket read before it
+// does not put the older moment back.
+func TestAReminderIsRecordedOnlyForTheWaitItWasFoundWith(t *testing.T) {
+	ctx := context.Background()
+	tables := newTicketTables(t)
+	at := time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)
+
+	printer := tables.create(t, "Printer", at, 0)
+	tables.set(t, "UPDATE tickets SET state_id = ?, pending_until = ? WHERE id = ?",
+		tables.waitingState(t), at.Add(time.Hour), printer.ID)
+
+	found, err := tables.tickets.GetByID(ctx, printer.ID)
+	if err != nil || found.PendingUntil == nil {
+		t.Fatalf("the waiting ticket reads %+v, %v", found, err)
+	}
+
+	if wrote, err := tables.tickets.Remind(ctx, printer.ID, found.PendingUntil.Add(time.Minute), nil, at.Add(2*time.Hour)); err != nil || wrote {
+		t.Errorf("a reminder for another moment was recorded: %v, %v", wrote, err)
+	}
+
+	if wrote, err := tables.tickets.Remind(ctx, printer.ID, *found.PendingUntil, nil, at.Add(2*time.Hour)); err != nil || !wrote {
+		t.Fatalf("the reminder for the moment the ticket waits for was not recorded: %v, %v", wrote, err)
+	}
+
+	if wrote, err := tables.tickets.Remind(ctx, printer.ID, *found.PendingUntil, nil, at.Add(3*time.Hour)); err != nil || wrote {
+		t.Errorf("a ticket reminded since it was found was reminded again as if never: %v, %v", wrote, err)
+	}
+
+	reminded, err := tables.tickets.GetByID(ctx, printer.ID)
+	if err != nil || reminded.RemindedAt == nil || !reminded.RemindedAt.Equal(at.Add(2*time.Hour)) {
+		t.Fatalf("the ticket reads reminded at %v, %v; want %v", reminded.RemindedAt, err, at.Add(2*time.Hour))
+	}
+
+	if wrote, err := tables.tickets.Remind(ctx, printer.ID, *reminded.PendingUntil, reminded.RemindedAt, at.Add(26*time.Hour)); err != nil || !wrote {
+		t.Fatalf("the next day's reminder, recorded against the last one, was refused: %v, %v", wrote, err)
+	}
+
+	found.Title = "Printer jams"
+	if _, err := tables.tickets.Update(ctx, found, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if after, err := tables.tickets.GetByID(ctx, printer.ID); err != nil || after.RemindedAt == nil ||
+		!after.RemindedAt.Equal(at.Add(26*time.Hour)) || after.Title != "Printer jams" {
+		t.Errorf("after a change from a ticket read before, it reads %+v, %v; want the newest reminder kept", after, err)
+	}
+}

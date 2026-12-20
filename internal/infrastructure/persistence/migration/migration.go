@@ -282,6 +282,9 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// The profile a mailbox signs in through instead of its password.
 		20261219030000: {UP: func(d migration.Datasource) error { return addMailAccountProfile(d, dialect) }},
+
+		// When a ticket waiting for a reminder was last reminded of.
+		20261220010000: {UP: func(d migration.Datasource) error { return addTicketRemindedAt(d, dialect) }},
 	})
 }
 
@@ -1821,6 +1824,13 @@ func createMailOAuthProfiles(d migration.Datasource, dialect string) error {
 func addMailAccountProfile(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE mail_accounts ADD COLUMN oauth_profile_id %s REFERENCES mail_oauth_profiles(id)`,
 		foreignKeyID(dialect)))
+}
+
+// addTicketRemindedAt keeps when a ticket waiting in a pending-reminder state was
+// last reminded of, so that the minute's housekeeping reminds once when its
+// moment comes and once a day after, rather than every minute.
+func addTicketRemindedAt(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE tickets ADD COLUMN reminded_at %s`, timestamp(dialect)))
 }
 
 // addQueueFollowUpRejection keeps what the sender of an answer to a finished

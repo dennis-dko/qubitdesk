@@ -55,6 +55,30 @@ func (r *TicketRepository) EndWait(
 	return true, nil
 }
 
+func (r *TicketRepository) Remind(
+	_ context.Context,
+	id uint,
+	pendingUntil time.Time,
+	reminded *time.Time,
+	now time.Time,
+) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	stored, ok := r.tickets[id]
+	if !ok || stored.PendingUntil == nil || !stored.PendingUntil.Equal(pendingUntil) ||
+		(reminded == nil) != (stored.RemindedAt == nil) ||
+		(reminded != nil && !reminded.Equal(*stored.RemindedAt)) {
+		return false, nil
+	}
+
+	at := now
+	stored.RemindedAt = &at
+	r.tickets[id] = stored
+
+	return true, nil
+}
+
 func (r *TicketRepository) FreeLock(
 	_ context.Context,
 	id uint,

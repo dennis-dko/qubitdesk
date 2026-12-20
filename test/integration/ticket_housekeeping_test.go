@@ -83,3 +83,79 @@ func TestTheApplicationEndsWaitsAndFreesLocksByItself(t *testing.T) {
 		}
 	}
 }
+
+// The application reminds by itself of a wait that has come, as it is shipped
+// and on the suite's database: a notification sent on the reminder tells the
+// ticket's owner once the moment the ticket waits for in a pending-reminder
+// state has come - written by the minute's housekeeping, once - and the ticket
+// still waits. Its scheduler looks once a minute, so this waits up to two.
+func TestTheApplicationRemindsOfAWaitThatHasCome(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	agnes := a.signInAsAgent(admin, "Agnes", "agnes@example.com")
+	desk := theDesk(t, admin)
+
+	admin.must(admin.api(http.MethodPost, "/notification-definitions", map[string]any{
+		"name": "Reminder", "events": []string{"TicketPendingReminderReached"}, "recipients": []string{"AgentOwner"},
+		"messages": []map[string]string{
+			{"language": "en", "subject": "Reminder: <QBD_TICKET_Title>", "body": "<QBD_TICKET_State>"},
+			{"language": "de", "subject": "Erinnerung: <QBD_TICKET_Title>", "body": "<QBD_TICKET_State>"},
+		},
+	}), http.StatusCreated)
+
+	var me struct {
+		User userResponse `json:"user"`
+	}
+
+	agnes.must(agnes.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &me)
+
+	var states catalogList
+
+	admin.must(admin.api(http.MethodGet, "/ticket-states", nil), http.StatusOK).Data(t, &states)
+
+	var reminder uint
+
+	for _, state := range states.Items {
+		if state.Name == "pending-reminder" {
+			reminder = state.ID
+		}
+	}
+
+	waiting := openTicket(t, admin, desk, "Printer", nil)
+	admin.must(admin.api(http.MethodPut, ticketPath(waiting.ID), map[string]any{
+		"stateId": reminder, "pendingUntil": time.Now().Add(5 * time.Second).UTC().Format(time.RFC3339),
+		"ownerId": me.User.ID,
+	}), http.StatusOK)
+
+	deadline := time.Now().Add(150 * time.Second)
+
+	for {
+		var told notificationList
+
+		agnes.must(agnes.api(http.MethodGet, "/me/notifications", nil), http.StatusOK).Data(t, &told)
+
+		if len(told.Items) > 0 {
+			if len(told.Items) != 1 || told.Items[0].TicketID != waiting.ID || told.Items[0].Subject != "Reminder: Printer" {
+				t.Errorf("Agnes was told %+v; want the printer's reminder, once", told.Items)
+			}
+
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("after two and a half minutes Agnes was told nothing; want the printer's reminder")
+		}
+
+		time.Sleep(2 * time.Second)
+	}
+
+	var ticket ticketResponse
+
+	admin.must(admin.api(http.MethodGet, ticketPath(waiting.ID), nil), http.StatusOK).Data(t, &ticket)
+
+	if ticket.StateID != reminder {
+		t.Errorf("the reminded ticket is in state %d; want it still waiting in %d", ticket.StateID, reminder)
+	}
+}

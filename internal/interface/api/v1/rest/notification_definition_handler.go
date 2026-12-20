@@ -144,7 +144,7 @@ func (h *NotificationDefinitionHandler) List(c *gofr.Context) (any, error) {
 	}
 
 	return NotificationDefinitionListResponse{
-		Items: page.Items, TotalCount: page.TotalCount, Events: ticketEvents(), Recipients: recipients,
+		Items: page.Items, TotalCount: page.TotalCount, Events: notificationEvents(), Recipients: recipients,
 		Languages: model.SupportedLanguages(), SubjectLimit: model.MaxTicketTitleLength,
 		BodyLimit: model.MaxNotificationBodyLength,
 	}, nil

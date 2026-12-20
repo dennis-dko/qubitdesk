@@ -200,7 +200,7 @@ func (s *NotificationDefinitionApplicationService) apply(
 func notificationEventsOf(sent []string) ([]model.TicketEvent, bool) {
 	events := make([]model.TicketEvent, 0, len(sent))
 
-	for _, event := range model.TicketEvents() {
+	for _, event := range model.NotificationEvents() {
 		if slices.ContainsFunc(sent, func(named string) bool { return strings.TrimSpace(named) == string(event) }) {
 			events = append(events, event)
 		}

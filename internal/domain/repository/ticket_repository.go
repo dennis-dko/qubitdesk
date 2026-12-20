@@ -126,6 +126,12 @@ type TicketRepository interface {
 	EndWait(ctx context.Context, ticket *model.Ticket, from uint, release bool, now time.Time,
 		history []model.HistoryEntry) (bool, error)
 
+	// Remind records that a ticket was reminded of now, provided it still waits
+	// for the moment pendingUntil and was last reminded at reminded - nil for
+	// never: a wait changed, ended or reminded of since it was found stays as it
+	// is. It answers whether it recorded it.
+	Remind(ctx context.Context, id uint, pendingUntil time.Time, reminded *time.Time, now time.Time) (bool, error)
+
 	// FreeLock frees, as of now, the lock of a ticket locked no later than
 	// lockedBy, provided it is still locked so and in one of the states named: a
 	// lock taken again or answered under since it was found, or a ticket put to

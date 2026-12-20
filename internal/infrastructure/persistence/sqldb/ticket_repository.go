@@ -28,7 +28,8 @@ var _ repository.TicketRepository = (*TicketRepository)(nil)
 
 const ticketColumns = "id, number, title, queue_id, state_id, priority_id, type_id, owner_id, responsible_id, " +
 	"contact_id, organisation_id, locked, locked_at, channel, created_by, created_at, updated_at, closed_at, " +
-	"pending_until, service_level_id, first_response_due, first_response_at, solution_due, update_due, merged_into"
+	"pending_until, service_level_id, first_response_due, first_response_at, solution_due, update_due, merged_into, " +
+	"reminded_at"
 
 func (r *TicketRepository) Create(
 	ctx context.Context,
@@ -504,7 +505,7 @@ func scanTicket(row scanner) (*model.Ticket, error) {
 		mergedInto                    sql.NullInt64
 		channel                       string
 		lockedAt, created, updated    dateTime
-		closed, pending               dateTime
+		closed, pending, reminded     dateTime
 		responseDue, respondedAt      dateTime
 		solutionDue, updateDue        dateTime
 	)
@@ -513,7 +514,7 @@ func scanTicket(row scanner) (*model.Ticket, error) {
 		&ticket.TypeID, &owner, &responsible, &contact, &organisation, &ticket.Locked, &lockedAt, &channel,
 		&createdBy,
 		&created, &updated, &closed, &pending, &level, &responseDue, &respondedAt, &solutionDue, &updateDue,
-		&mergedInto)
+		&mergedInto, &reminded)
 	if err != nil {
 		return nil, err
 	}
@@ -536,6 +537,7 @@ func scanTicket(row scanner) (*model.Ticket, error) {
 	ticket.SolutionDue = ptr(solutionDue)
 	ticket.UpdateDue = ptr(updateDue)
 	ticket.MergedInto = optionalID(mergedInto)
+	ticket.RemindedAt = ptr(reminded)
 
 	return &ticket, nil
 }

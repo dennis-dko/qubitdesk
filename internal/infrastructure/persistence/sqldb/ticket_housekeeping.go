@@ -52,6 +52,24 @@ func (r *TicketRepository) EndWait(
 		ticket.StateID, ticket.ClosedAt, ticket.UpdateDue, false, ticket.UpdatedAt, ticket.ID, from, now, true)
 }
 
+func (r *TicketRepository) Remind(
+	ctx context.Context,
+	id uint,
+	pendingUntil time.Time,
+	reminded *time.Time,
+	now time.Time,
+) (bool, error) {
+	if reminded == nil {
+		return r.guarded(ctx, nil,
+			"UPDATE tickets SET reminded_at = ? WHERE id = ? AND pending_until = ? AND reminded_at IS NULL",
+			now, id, pendingUntil)
+	}
+
+	return r.guarded(ctx, nil,
+		"UPDATE tickets SET reminded_at = ? WHERE id = ? AND pending_until = ? AND reminded_at = ?",
+		now, id, pendingUntil, *reminded)
+}
+
 func (r *TicketRepository) FreeLock(
 	ctx context.Context,
 	id uint,

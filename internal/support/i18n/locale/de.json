@@ -1835,6 +1835,7 @@
   "planevent.TicketCustomerUpdate": "Kontakt oder Organisation geändert",
   "planevent.TicketLockUpdate": "Gesperrt oder entsperrt",
   "planevent.TicketOwnerUpdate": "Besitzer geändert",
+  "planevent.TicketPendingReminderReached": "Erinnerung fällig",
   "planevent.TicketPendingTimeUpdate": "Wartezeitpunkt geändert",
   "planevent.TicketPriorityUpdate": "Priorität geändert",
   "planevent.TicketQueueUpdate": "In eine andere Queue verschoben",

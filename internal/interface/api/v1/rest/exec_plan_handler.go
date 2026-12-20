@@ -103,12 +103,22 @@ func (r ExecPlanRequest) command() (command.ExecPlanCommand, error) {
 }
 
 func ticketEvents() []string {
-	events := make([]string, 0)
-	for _, event := range model.TicketEvents() {
-		events = append(events, string(event))
+	return eventNames(model.TicketEvents())
+}
+
+// notificationEvents are the events a notification can be sent on, the ones
+// only the application raises among them.
+func notificationEvents() []string {
+	return eventNames(model.NotificationEvents())
+}
+
+func eventNames(events []model.TicketEvent) []string {
+	names := make([]string, 0, len(events))
+	for _, event := range events {
+		names = append(names, string(event))
 	}
 
-	return events
+	return names
 }
 
 // List handles GET /api/v1/exec-plans.

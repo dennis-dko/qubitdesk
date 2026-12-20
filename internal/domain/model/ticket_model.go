@@ -60,6 +60,11 @@ type Ticket struct {
 	// every other state.
 	PendingUntil *time.Time
 
+	// RemindedAt is when a ticket waiting in a pending-reminder state was last
+	// reminded of: written by the housekeeping alone, never by a change, so
+	// that a change carrying a ticket read before cannot put an older one back.
+	RemindedAt *time.Time
+
 	// ServiceLevelID is the service level the ticket is owed, where it has one;
 	// the moments below are counted from its opening in the level's calendar,
 	// and are empty for a promise the level does not make.

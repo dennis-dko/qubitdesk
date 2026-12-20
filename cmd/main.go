@@ -1335,7 +1335,8 @@ func main() {
 	app.UseMiddleware(assistant)
 
 	// What a ticket is owed without anybody asking: a wait that is over moves
-	// the ticket on, and a lock that has run its time is freed. Every minute.
+	// the ticket on, a lock that has run its time is freed, and a reminder that
+	// has come is told. Every minute.
 	app.AddCronJob("* * * * *", "ticket-housekeeping", func(ctx *gofr.Context) {
 		moved, freed, err := tickets.Housekeep(ctx, time.Now())
 		if err != nil {
@@ -1347,6 +1348,17 @@ func main() {
 		if moved > 0 || freed > 0 {
 			ctx.Logger.Infof("ticket housekeeping moved %d ticket(s) whose wait was over and freed %d lock(s)",
 				moved, freed)
+		}
+
+		reminded, err := tickets.Remind(ctx, time.Now())
+		if err != nil {
+			ctx.Logger.Errorf("ticket reminders: %v", err)
+
+			return
+		}
+
+		if reminded > 0 {
+			ctx.Logger.Infof("ticket housekeeping reminded of %d ticket(s) whose reminder was due", reminded)
 		}
 	})
 

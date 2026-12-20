@@ -54,6 +54,19 @@ const (
 	EventArticleCreate           TicketEvent = "ArticleCreate"
 )
 
+// EventTicketPendingReminderReached is the moment a ticket waiting in a
+// pending-reminder state waited for having come, and again once a day while it
+// still waits. Only the application raises it, so only the notifications hear
+// it: a job hears what a person did, or a job could start itself for ever.
+const EventTicketPendingReminderReached TicketEvent = "TicketPendingReminderReached"
+
+// NotificationEvents are every event a notification can be sent on, in the
+// order a form offers them: those a plan can run on, and those only the
+// application raises.
+func NotificationEvents() []TicketEvent {
+	return append(TicketEvents(), EventTicketPendingReminderReached)
+}
+
 // TicketEvents are every event a plan can run on, in the order a form offers
 // them.
 func TicketEvents() []TicketEvent {

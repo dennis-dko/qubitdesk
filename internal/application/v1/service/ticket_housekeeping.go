@@ -41,6 +41,54 @@ func (s *TicketApplicationService) Housekeep(ctx context.Context, now time.Time)
 	return moved, freed, err
 }
 
+// Remind tells the notifications of every ticket waiting in a pending-reminder
+// state whose moment has come - when it comes, and once a day after in the
+// installation's zone for as long as the ticket still waits for it, because a
+// reminder somebody missed is still due. A new moment to wait for is reminded
+// of when it comes, however recently the last one was. It answers how many it
+// reminded of.
+//
+// Raised as the application's, so the notifications hear it and the jobs do
+// not, and recorded before it is raised and only while the ticket still waits
+// for the moment it was found with: a wait changed or ended in the meantime
+// stands, and is not reminded of.
+func (s *TicketApplicationService) Remind(ctx context.Context, now time.Time) (int, error) {
+	now = now.UTC()
+
+	states, err := s.states.GetAll(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	due, err := s.tickets.PendingDue(ctx, ofType(states, model.StateTypePendingReminder), now)
+	if err != nil || len(due) == 0 {
+		return 0, err
+	}
+
+	zone := s.readerZone(ctx, nil)
+	today := model.CalendarDay(now.In(zone))
+	reminded := 0
+
+	for _, ticket := range due {
+		if last := ticket.RemindedAt; last != nil && !last.Before(*ticket.PendingUntil) &&
+			model.CalendarDay(last.In(zone)).Equal(today) {
+			continue
+		}
+
+		recorded, err := s.tickets.Remind(ctx, ticket.ID, *ticket.PendingUntil, ticket.RemindedAt, now)
+		if err != nil {
+			return reminded, err
+		}
+
+		if recorded {
+			s.raise(ctx, theApplication(), ticket.ID, []model.TicketEvent{model.EventTicketPendingReminderReached})
+			reminded++
+		}
+	}
+
+	return reminded, nil
+}
+
 // endWaits moves every ticket whose pending-auto wait is over on to the state
 // its waiting state names, and frees the lock of one that state closes.
 func (s *TicketApplicationService) endWaits(ctx context.Context, states []*model.TicketState, now time.Time) (int, error) {

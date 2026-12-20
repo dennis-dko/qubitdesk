@@ -7854,8 +7854,9 @@ function resetMacroForm() {
 }
 
 /**
- * What each event a plan can run on is called. The server names them as QubitDesk
- * names its ticket events.
+ * What each ticket event is called: those a plan can run on, and the ones only
+ * the application raises, which a notification is sent on alone. The server
+ * names them as QubitDesk names its ticket events.
  */
 const PLAN_EVENT_TITLES = {
   TicketCreate: 'Ticket opened',
@@ -7870,6 +7871,7 @@ const PLAN_EVENT_TITLES = {
   TicketLockUpdate: 'Locked or unlocked',
   TicketPendingTimeUpdate: 'Waiting time changed',
   ArticleCreate: 'Article added',
+  TicketPendingReminderReached: 'Reminder due',
 };
 
 /** An event a plan can run on, in the reader's language. */

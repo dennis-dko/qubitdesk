@@ -246,7 +246,9 @@ func tableWords() map[string][]string {
 		add("macrostep.", string(step.Type))
 	}
 
-	for _, event := range model.TicketEvents() {
+	// A notification hears an event no plan can name, so the family is the
+	// notifications' events, which hold every plan's.
+	for _, event := range model.NotificationEvents() {
 		add("planevent.", string(event))
 	}
 
