@@ -102,6 +102,58 @@ func (r *TicketRepository) CountByQueue(ctx context.Context, filter repository.T
 	return counted, nil
 }
 
+// breakdownColumns are the columns tickets are counted by, by the field each
+// is; nothing else reaches the statement.
+var breakdownColumns = map[repository.TicketBreakdown]string{
+	repository.BreakdownQueue:       "queue_id",
+	repository.BreakdownState:       "state_id",
+	repository.BreakdownPriority:    "priority_id",
+	repository.BreakdownType:        "type_id",
+	repository.BreakdownOwner:       "owner_id",
+	repository.BreakdownResponsible: "responsible_id",
+}
+
+func (r *TicketRepository) CountBy(
+	ctx context.Context,
+	filter repository.TicketFilter,
+	by repository.TicketBreakdown,
+) (map[uint]uint, error) {
+	counted := map[uint]uint{}
+
+	column, known := breakdownColumns[by]
+	if !known {
+		return nil, apperror.InvalidFields("by")
+	}
+
+	if len(filter.QueueIDs) == 0 {
+		return counted, nil
+	}
+
+	condition, args := ticketConditions(filter)
+
+	rows, err := r.db.QueryContext(ctx, r.rebind(
+		"SELECT COALESCE("+column+", 0), COUNT(*) FROM tickets WHERE "+condition+" GROUP BY "+column), args...)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var value, count uint
+		if err := rows.Scan(&value, &count); err != nil {
+			return nil, apperror.Internal(err)
+		}
+
+		counted[value] += count
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return counted, nil
+}
+
 func (r *TicketRepository) Moments(
 	ctx context.Context,
 	filter repository.TicketFilter,

@@ -32,6 +32,11 @@ type TicketRepository interface {
 	// queues that hold any.
 	CountByQueue(ctx context.Context, filter TicketFilter) (map[uint]uint, error)
 
+	// CountBy is how many tickets a filter allows for each value of one of
+	// their fields, for the values any of them has; the tickets that have none
+	// - nobody owns them - are counted under 0.
+	CountBy(ctx context.Context, filter TicketFilter, by TicketBreakdown) (map[uint]uint, error)
+
 	// Moments are the moments the tickets a filter allows had - opened, or
 	// finished where they were - for counting them by the day each fell on.
 	Moments(ctx context.Context, filter TicketFilter, moment TicketMoment) ([]time.Time, error)

@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +16,9 @@ import (
 // TicketService works the tickets.
 type TicketService interface {
 	ListTickets(ctx context.Context, caller *Principal, filter TicketListFilter) ([]*model.Ticket, uint, error)
+	Breakdown(
+		ctx context.Context, caller *Principal, filter TicketListFilter, by repository.TicketBreakdown,
+	) (map[uint]uint, error)
 	Overview(ctx context.Context, caller *Principal) (*TicketOverview, error)
 	Report(ctx context.Context, caller *Principal, query ReportQuery) (*TicketReport, error)
 	GetTicket(ctx context.Context, caller *Principal, id uint) (*model.Ticket, error)
@@ -323,124 +325,6 @@ func (s *TicketApplicationService) WithMetrics(recorder Recorder) *TicketApplica
 	s.recorder = recorder
 
 	return s
-}
-
-func (s *TicketApplicationService) ListTickets(
-	ctx context.Context,
-	caller *Principal,
-	filter TicketListFilter,
-) ([]*model.Ticket, uint, error) {
-	if filter.Limit == 0 {
-		filter.Limit = DefaultTicketPage
-	}
-
-	if filter.Limit < 0 || filter.Limit > MaxTicketPage {
-		return nil, 0, apperror.InvalidFields("limit")
-	}
-
-	if filter.Page < 0 {
-		return nil, 0, apperror.InvalidFields("page")
-	}
-
-	narrowed, err := s.searched(ctx, caller, filter)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	queues, err := s.queues.GetAll(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	var reached []uint
-
-	for _, queue := range queues {
-		if _, ok := Reach(caller, queue); ok && (filter.QueueID == 0 || filter.QueueID == queue.ID) {
-			reached = append(reached, queue.ID)
-		}
-	}
-
-	states := filter.StateIDs
-
-	if filter.Unfinished {
-		all, err := s.states.GetAll(ctx)
-		if err != nil {
-			return nil, 0, err
-		}
-
-		states = nil
-
-		for _, state := range all {
-			if !slices.Contains(model.FinishedStateTypes(), state.Type) &&
-				(len(filter.StateIDs) == 0 || slices.Contains(filter.StateIDs, state.ID)) {
-				states = append(states, state.ID)
-			}
-		}
-
-		if len(states) == 0 {
-			return []*model.Ticket{}, 0, nil
-		}
-	}
-
-	narrowed.QueueIDs, narrowed.StateIDs = reached, states
-
-	return s.tickets.List(ctx, narrowed)
-}
-
-// searched checks what a listing asks for beyond the queues and states it
-// reaches, and says it as the repository's filter: the days read in the
-// caller's zone, the words one by one, and the moment overdue is judged at.
-func (s *TicketApplicationService) searched(
-	ctx context.Context,
-	caller *Principal,
-	filter TicketListFilter,
-) (repository.TicketFilter, error) {
-	narrowed := repository.TicketFilter{
-		OwnerID: given(filter.OwnerID), ContactID: given(filter.ContactID),
-		OrganisationID: given(filter.OrganisationID), Search: filter.Search,
-		PriorityIDs: filter.PriorityIDs, TypeIDs: filter.TypeIDs,
-		ResponsibleID: given(filter.ResponsibleID), WatcherID: given(filter.WatcherID),
-		Locked: filter.Locked, ServiceLevelID: given(filter.ServiceLevelID),
-		Sort: filter.Sort, Limit: filter.Limit, Page: filter.Page,
-	}
-
-	switch filter.Sort.By {
-	case repository.SortByChanged, repository.SortByCreated, repository.SortByPriority:
-	default:
-		return narrowed, apperror.InvalidFields("sort")
-	}
-
-	if words := strings.Fields(filter.Text); len(words) > 0 {
-		if len(words) > MaxTicketTextWords || len(filter.Text) > maxTicketText {
-			return narrowed, apperror.InvalidFields("text")
-		}
-
-		narrowed.Text = &repository.TicketText{Words: words}
-	}
-
-	zone := s.readerZone(ctx, caller)
-
-	for _, span := range []struct {
-		days    Days
-		into    **repository.Span
-		refused error
-	}{
-		{filter.Created, &narrowed.Created, apperror.InvalidFields("createdTo")},
-		{filter.Changed, &narrowed.Changed, apperror.InvalidFields("changedTo")},
-	} {
-		if span.days.First != nil && span.days.Last != nil && span.days.Last.Before(*span.days.First) {
-			return narrowed, span.refused
-		}
-
-		*span.into = spanOf(span.days, zone)
-	}
-
-	if filter.Overdue {
-		now := s.now().UTC()
-		narrowed.OverdueAt = &now
-	}
-
-	return narrowed, nil
 }
 
 // maxTicketText bounds the text one search of what tickets say is given, as

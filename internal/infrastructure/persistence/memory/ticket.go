@@ -183,6 +183,43 @@ func (r *TicketRepository) CountByQueue(_ context.Context, filter repository.Tic
 	return counted, nil
 }
 
+func (r *TicketRepository) CountBy(
+	_ context.Context,
+	filter repository.TicketFilter,
+	by repository.TicketBreakdown,
+) (map[uint]uint, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	valueOf := map[repository.TicketBreakdown]func(*model.Ticket) uint{
+		repository.BreakdownQueue:       func(t *model.Ticket) uint { return t.QueueID },
+		repository.BreakdownState:       func(t *model.Ticket) uint { return t.StateID },
+		repository.BreakdownPriority:    func(t *model.Ticket) uint { return t.PriorityID },
+		repository.BreakdownType:        func(t *model.Ticket) uint { return t.TypeID },
+		repository.BreakdownOwner:       func(t *model.Ticket) uint { return idOr0(t.OwnerID) },
+		repository.BreakdownResponsible: func(t *model.Ticket) uint { return idOr0(t.ResponsibleID) },
+	}[by]
+	if valueOf == nil {
+		return nil, apperror.InvalidFields("by")
+	}
+
+	counted := map[uint]uint{}
+	for _, ticket := range r.matching(filter) {
+		counted[valueOf(ticket)]++
+	}
+
+	return counted, nil
+}
+
+// idOr0 is an id that may be missing, 0 where it is.
+func idOr0(id *uint) uint {
+	if id == nil {
+		return 0
+	}
+
+	return *id
+}
+
 func (r *TicketRepository) Moments(
 	_ context.Context,
 	filter repository.TicketFilter,

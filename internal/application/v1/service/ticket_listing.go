@@ -1,0 +1,170 @@
+package service
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
+)
+
+// ListTickets answers one page of the tickets a listing finds for the caller,
+// in the queues the caller reaches, and how many it finds altogether.
+func (s *TicketApplicationService) ListTickets(
+	ctx context.Context,
+	caller *Principal,
+	filter TicketListFilter,
+) ([]*model.Ticket, uint, error) {
+	if filter.Limit == 0 {
+		filter.Limit = DefaultTicketPage
+	}
+
+	if filter.Limit < 0 || filter.Limit > MaxTicketPage {
+		return nil, 0, apperror.InvalidFields("limit")
+	}
+
+	if filter.Page < 0 {
+		return nil, 0, apperror.InvalidFields("page")
+	}
+
+	narrowed, finds, err := s.listed(ctx, caller, filter)
+	if err != nil || !finds {
+		return []*model.Ticket{}, 0, err
+	}
+
+	return s.tickets.List(ctx, narrowed)
+}
+
+// Breakdown counts the tickets a listing finds by one of their fields - how
+// many are in each queue, state, priority or type, or with each owner or
+// responsible agent, those without one counted under 0 - for a chart of a
+// saved search. It finds what the listing finds for the caller, and no more.
+func (s *TicketApplicationService) Breakdown(
+	ctx context.Context,
+	caller *Principal,
+	filter TicketListFilter,
+	by repository.TicketBreakdown,
+) (map[uint]uint, error) {
+	if !slices.Contains(repository.TicketBreakdowns(), by) {
+		return nil, apperror.InvalidFields("by")
+	}
+
+	narrowed, finds, err := s.listed(ctx, caller, filter)
+	if err != nil || !finds {
+		return map[uint]uint{}, err
+	}
+
+	return s.tickets.CountBy(ctx, narrowed, by)
+}
+
+// listed says a listing as the repository's filter, narrowed to the queues
+// the caller reaches and the states it asks for, and whether it can find
+// anything at all - a listing of unfinished tickets in states that are all
+// finished cannot.
+func (s *TicketApplicationService) listed(
+	ctx context.Context,
+	caller *Principal,
+	filter TicketListFilter,
+) (repository.TicketFilter, bool, error) {
+	narrowed, err := s.searched(ctx, caller, filter)
+	if err != nil {
+		return repository.TicketFilter{}, false, err
+	}
+
+	queues, err := s.queues.GetAll(ctx)
+	if err != nil {
+		return repository.TicketFilter{}, false, err
+	}
+
+	var reached []uint
+
+	for _, queue := range queues {
+		if _, ok := Reach(caller, queue); ok && (filter.QueueID == 0 || filter.QueueID == queue.ID) {
+			reached = append(reached, queue.ID)
+		}
+	}
+
+	states := filter.StateIDs
+
+	if filter.Unfinished {
+		all, err := s.states.GetAll(ctx)
+		if err != nil {
+			return repository.TicketFilter{}, false, err
+		}
+
+		states = nil
+
+		for _, state := range all {
+			if !slices.Contains(model.FinishedStateTypes(), state.Type) &&
+				(len(filter.StateIDs) == 0 || slices.Contains(filter.StateIDs, state.ID)) {
+				states = append(states, state.ID)
+			}
+		}
+
+		if len(states) == 0 {
+			return repository.TicketFilter{}, false, nil
+		}
+	}
+
+	narrowed.QueueIDs, narrowed.StateIDs = reached, states
+
+	return narrowed, true, nil
+}
+
+// searched checks what a listing asks for beyond the queues and states it
+// reaches, and says it as the repository's filter: the days read in the
+// caller's zone, the words one by one, and the moment overdue is judged at.
+func (s *TicketApplicationService) searched(
+	ctx context.Context,
+	caller *Principal,
+	filter TicketListFilter,
+) (repository.TicketFilter, error) {
+	narrowed := repository.TicketFilter{
+		OwnerID: given(filter.OwnerID), ContactID: given(filter.ContactID),
+		OrganisationID: given(filter.OrganisationID), Search: filter.Search,
+		PriorityIDs: filter.PriorityIDs, TypeIDs: filter.TypeIDs,
+		ResponsibleID: given(filter.ResponsibleID), WatcherID: given(filter.WatcherID),
+		Locked: filter.Locked, ServiceLevelID: given(filter.ServiceLevelID),
+		Sort: filter.Sort, Limit: filter.Limit, Page: filter.Page,
+	}
+
+	switch filter.Sort.By {
+	case repository.SortByChanged, repository.SortByCreated, repository.SortByPriority:
+	default:
+		return narrowed, apperror.InvalidFields("sort")
+	}
+
+	if words := strings.Fields(filter.Text); len(words) > 0 {
+		if len(words) > MaxTicketTextWords || len(filter.Text) > maxTicketText {
+			return narrowed, apperror.InvalidFields("text")
+		}
+
+		narrowed.Text = &repository.TicketText{Words: words}
+	}
+
+	zone := s.readerZone(ctx, caller)
+
+	for _, span := range []struct {
+		days    Days
+		into    **repository.Span
+		refused error
+	}{
+		{filter.Created, &narrowed.Created, apperror.InvalidFields("createdTo")},
+		{filter.Changed, &narrowed.Changed, apperror.InvalidFields("changedTo")},
+	} {
+		if span.days.First != nil && span.days.Last != nil && span.days.Last.Before(*span.days.First) {
+			return narrowed, span.refused
+		}
+
+		*span.into = spanOf(span.days, zone)
+	}
+
+	if filter.Overdue {
+		now := s.now().UTC()
+		narrowed.OverdueAt = &now
+	}
+
+	return narrowed, nil
+}

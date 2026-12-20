@@ -5289,6 +5289,41 @@
         }
       }
     },
+    "/tickets/breakdown": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Count what a search finds by one field",
+        "description": "Takes `tickets:read`. Reads the ticket list's query and counts the tickets it finds for the caller by the field `by` names - `queue`, `state`, `priority`, `type`, `owner` or `responsible` - the most first, for a chart of a saved search. Each item is the value's `id`, null for the tickets nobody owns or answers for, its `name` where it is an owner or a responsible agent, and `count`. It counts what the listing finds for the caller, and no more.",
+        "parameters": [
+          {
+            "name": "by",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queue",
+                "state",
+                "priority",
+                "type",
+                "owner",
+                "responsible"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The values and their counts"
+          },
+          "400": {
+            "description": "A field tickets are not counted by, or a query the listing could not read"
+          }
+        }
+      }
+    },
     "/tickets/overview": {
       "get": {
         "tags": [

@@ -474,3 +474,81 @@ func TestASharedSearchIsRunByEachAgentAsThemselves(t *testing.T) {
 		t.Errorf("once no longer shared the agent is still offered %+v", offered.Items)
 	}
 }
+
+// The tickets a listing's query finds are counted by one of their fields, on
+// every database: by queue as the caller reaches them - a ticket in a queue
+// the agent does not reach is not counted for them - and by owner with the
+// owner's name, the tickets nobody owns counted under none. A field tickets
+// are not counted by is refused.
+func TestTheTicketsASearchFindsAreCountedByAField(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	agent := a.signInAsAgent(admin, "Wera", "wera@example.com")
+	desk := theDesk(t, admin)
+
+	var hardware, me struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/queues", map[string]any{"name": "Hardware"}), http.StatusCreated).
+		Data(t, &hardware)
+
+	var wera struct {
+		User userResponse `json:"user"`
+	}
+
+	agent.must(agent.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &wera)
+	me.ID = wera.User.ID
+
+	openTicket(t, admin, desk, "Printer", map[string]any{"ownerId": me.ID})
+	openTicket(t, admin, desk, "Scanner", nil)
+	openTicket(t, admin, hardware.ID, "Server", nil)
+
+	type counted struct {
+		Items []struct {
+			ID    *uint  `json:"id"`
+			Name  string `json:"name"`
+			Count uint   `json:"count"`
+		} `json:"items"`
+	}
+
+	var byQueue counted
+
+	agent.must(agent.api(http.MethodGet, "/tickets/breakdown?by=queue&unfinished=true", nil), http.StatusOK).
+		Data(t, &byQueue)
+
+	if len(byQueue.Items) != 1 || byQueue.Items[0].ID == nil || *byQueue.Items[0].ID != desk || byQueue.Items[0].Count != 2 {
+		t.Errorf("the agent's count by queue reads %+v; want the desk's two tickets alone", byQueue.Items)
+	}
+
+	admin.must(admin.api(http.MethodGet, "/tickets/breakdown?by=queue&unfinished=true", nil), http.StatusOK).
+		Data(t, &byQueue)
+
+	if len(byQueue.Items) != 2 {
+		t.Errorf("the administrator's count by queue reads %+v; want both queues", byQueue.Items)
+	}
+
+	var byOwner counted
+
+	agent.must(agent.api(http.MethodGet, "/tickets/breakdown?by=owner", nil), http.StatusOK).Data(t, &byOwner)
+
+	owned := map[string]uint{}
+	for _, item := range byOwner.Items {
+		name := "nobody"
+		if item.ID != nil {
+			name = item.Name
+		}
+
+		owned[name] = item.Count
+	}
+
+	if owned["Wera"] != 1 || owned["nobody"] != 1 || len(owned) != 2 {
+		t.Errorf("the count by owner reads %v; want Wera's ticket and the one nobody owns", owned)
+	}
+
+	if got := agent.api(http.MethodGet, "/tickets/breakdown?by=colour", nil); got.Status != http.StatusBadRequest {
+		t.Errorf("counting by a field tickets are not counted by answered %d, want 400", got.Status)
+	}
+}
