@@ -18,6 +18,11 @@ type notificationDefinitionResponse struct {
 	Criteria   struct {
 		QueueIDs []uint `json:"queueIds"`
 	} `json:"criteria"`
+	Articles struct {
+		Senders         []string `json:"senders"`
+		Channels        []string `json:"channels"`
+		CustomerVisible *bool    `json:"customerVisible"`
+	} `json:"articles"`
 	Messages []struct {
 		Language string `json:"language"`
 		Subject  string `json:"subject"`
@@ -52,6 +57,7 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 	sent := map[string]any{
 		"name": "Opened", "events": []string{"TicketCreate"}, "recipients": []string{"AgentWritePermissions"},
 		"criteria": map[string]any{"queueIds": []uint{desk}}, "byMail": true,
+		"articles": map[string]any{"senders": []string{"customer"}, "channels": []string{"web", "email"}, "customerVisible": true},
 		"messages": []map[string]string{
 			{"language": "en", "subject": "New: <QBD_TICKET_Title>", "body": "A ticket was opened."},
 			{"language": "de", "subject": "Neu: <QBD_TICKET_Title>", "body": "Ein Ticket wurde eröffnet."},
@@ -63,7 +69,9 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 	admin.must(admin.api(http.MethodPost, "/notification-definitions", sent), http.StatusCreated).Data(t, &made)
 
 	if !slices.Equal(made.Events, []string{"TicketCreate"}) || !slices.Equal(made.Criteria.QueueIDs, []uint{desk}) ||
-		!made.ByMail ||
+		!made.ByMail || !slices.Equal(made.Articles.Senders, []string{"customer"}) ||
+		!slices.Equal(made.Articles.Channels, []string{"email", "web"}) ||
+		made.Articles.CustomerVisible == nil || !*made.Articles.CustomerVisible ||
 		len(made.Messages) != 2 || made.Messages[0].Language != "de" || made.Messages[0].Subject != "Neu: <QBD_TICKET_Title>" {
 		t.Fatalf("the notification was made as %+v", made)
 	}
@@ -85,12 +93,15 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 		Events     []string                         `json:"events"`
 		Recipients []string                         `json:"recipients"`
 		Languages  []string                         `json:"languages"`
+		Senders    []string                         `json:"senders"`
+		Channels   []string                         `json:"channels"`
 	}
 
 	admin.must(admin.api(http.MethodGet, "/notification-definitions", nil), http.StatusOK).Data(t, &list)
 
 	if len(list.Items) != 1 || !slices.Contains(list.Events, "ArticleCreate") ||
-		!slices.Contains(list.Recipients, "AgentWatcher") || !slices.Equal(list.Languages, []string{"en", "de"}) {
+		!slices.Contains(list.Recipients, "AgentWatcher") || !slices.Equal(list.Languages, []string{"en", "de"}) ||
+		!slices.Contains(list.Senders, "customer") || !slices.Contains(list.Channels, "web") {
 		t.Errorf("the list reads %+v; want the notification and what one can name and speak", list)
 	}
 
@@ -101,7 +112,8 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 	admin.must(admin.api(http.MethodPut, path, map[string]any{"recipients": []string{"AgentOwner", "AgentWatcher"}}),
 		http.StatusOK).Data(t, &changed)
 
-	if !slices.Equal(changed.Recipients, []string{"AgentOwner", "AgentWatcher"}) || len(changed.Messages) != 2 {
+	if !slices.Equal(changed.Recipients, []string{"AgentOwner", "AgentWatcher"}) || len(changed.Messages) != 2 ||
+		!slices.Equal(changed.Articles.Senders, []string{"customer"}) {
 		t.Errorf("the changed notification reads %+v", changed)
 	}
 

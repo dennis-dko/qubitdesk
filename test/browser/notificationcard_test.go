@@ -32,7 +32,9 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 		chromedp.Evaluate(`document.querySelector('#notification-events [data-event="TicketCreate"]').click();
 			document.querySelector('#notification-recipients [data-recipient="AgentWritePermissions"]').click();
 			[...document.querySelectorAll('#notification-queues label')]
-				.find((label) => label.textContent.includes('Service Desk')).querySelector('input').click();`, nil),
+				.find((label) => label.textContent.includes('Service Desk')).querySelector('input').click();
+			document.querySelector('#notification-senders [data-sender="customer"]').click();`, nil),
+		chromedp.SetValue(`#form-notification [name="customerVisible"]`, "true", chromedp.ByQuery),
 		chromedp.SetValue(english+`[data-part="subject"]`, "New: <QBD_TICKET_Title>", chromedp.ByQuery),
 		chromedp.SetValue(english+`[data-part="body"]`, "Opened.", chromedp.ByQuery))
 
@@ -76,18 +78,25 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 		Queues    []uint   `json:"queues"`
 		Desk      uint     `json:"desk"`
 		ByMail    bool     `json:"byMail"`
+		Senders   []string `json:"senders"`
+		Visible   *bool    `json:"visible"`
 	}
 
 	p.awaitJSON(`(async () => {
 		const made = (await api('/notification-definitions')).items.find((n) => n.name === 'Opened at the desk');
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		return { languages: made.messages.map((m) => m.language), queues: made.criteria.queueIds, desk: desk.id,
-			byMail: made.byMail };
+			byMail: made.byMail, senders: made.articles.senders, visible: made.articles.customerVisible };
 	})()`, &saved)
 
 	if !slices.Equal(saved.Languages, []string{"en"}) || !slices.Equal(saved.Queues, []uint{saved.Desk}) || !saved.ByMail {
 		t.Errorf("the server keeps the notification speaking %v about the queues %v, by mail %v; want English "+
 			"about the desk, by mail", saved.Languages, saved.Queues, saved.ByMail)
+	}
+
+	if !slices.Equal(saved.Senders, []string{"customer"}) || saved.Visible == nil || !*saved.Visible {
+		t.Errorf("the server keeps the notification about articles by %v, seen by the customer %v; want the "+
+			"customer's, seen by them", saved.Senders, saved.Visible)
 	}
 
 	p.run("open it again", chromedp.Evaluate(`[...document.querySelectorAll('#table-notification tbody tr')]
@@ -101,6 +110,16 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 	var byMail bool
 
 	p.evalJSON(`JSON.stringify(document.querySelector('#form-notification [name="byMail"]').checked)`, &byMail)
+
+	var customer bool
+
+	p.evalJSON(`JSON.stringify(document.querySelector('#notification-senders [data-sender="customer"]').checked)`,
+		&customer)
+
+	if !customer || p.value(`#form-notification [name="customerVisible"]`) != "true" {
+		t.Errorf("the opened notification shows the customer's articles %v, seen by them %q", customer,
+			p.value(`#form-notification [name="customerVisible"]`))
+	}
 
 	if !ticked || !byMail || p.value(english+`[data-part="subject"]`) != "New: <QBD_TICKET_Title>" {
 		t.Errorf("the opened notification shows its event %v, by mail %v and its subject %q", ticked, byMail,

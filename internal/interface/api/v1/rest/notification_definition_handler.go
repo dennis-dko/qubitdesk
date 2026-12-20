@@ -31,6 +31,27 @@ type NotificationMessageBody struct {
 	Body     string `json:"body"`
 }
 
+// ArticleCriteriaBody is the articles a notification is about: senders and
+// channels by name - any where none are named - and whether the customer sees
+// them, null for either way. A notification naming any is told only of a change
+// that wrote an article they take.
+type ArticleCriteriaBody struct {
+	Senders         []string `json:"senders"`
+	Channels        []string `json:"channels"`
+	CustomerVisible *bool    `json:"customerVisible"`
+}
+
+// namesOf is a list of named values as the API names them, empty rather than
+// null where there are none.
+func namesOf[T ~string](values []T) []string {
+	names := make([]string, 0, len(values))
+	for _, value := range values {
+		names = append(names, string(value))
+	}
+
+	return names
+}
+
 // NotificationDefinitionResponse is a notification as the API hands it out.
 type NotificationDefinitionResponse struct {
 	ID          uint                      `json:"id"`
@@ -39,6 +60,7 @@ type NotificationDefinitionResponse struct {
 	Valid       bool                      `json:"valid"`
 	Events      []string                  `json:"events"`
 	Criteria    JobCriteriaBody           `json:"criteria"`
+	Articles    ArticleCriteriaBody       `json:"articles"`
 	Recipients  []string                  `json:"recipients"`
 	OncePerDay  bool                      `json:"oncePerDay"`
 	Optional    bool                      `json:"optional"`
@@ -55,6 +77,8 @@ type NotificationDefinitionListResponse struct {
 	Events       []string                         `json:"events"`
 	Recipients   []string                         `json:"recipients"`
 	Languages    []string                         `json:"languages"`
+	Senders      []string                         `json:"senders"`
+	Channels     []string                         `json:"channels"`
 	SubjectLimit int                              `json:"subjectLimit"`
 	BodyLimit    int                              `json:"bodyLimit"`
 }
@@ -68,6 +92,7 @@ type NotificationDefinitionRequest struct {
 	Valid       *bool                      `json:"valid"`
 	Events      *[]string                  `json:"events"`
 	Criteria    *JobCriteriaBody           `json:"criteria"`
+	Articles    *ArticleCriteriaBody       `json:"articles"`
 	Recipients  *[]string                  `json:"recipients"`
 	OncePerDay  *bool                      `json:"oncePerDay"`
 	Optional    *bool                      `json:"optional"`
@@ -83,6 +108,12 @@ func (r NotificationDefinitionRequest) command() command.NotificationDefinitionC
 
 	if r.Criteria != nil {
 		cmd.Criteria = r.Criteria.command()
+	}
+
+	if r.Articles != nil {
+		cmd.Articles = &command.ArticleCriteriaCommand{
+			Senders: r.Articles.Senders, Channels: r.Articles.Channels, CustomerVisible: r.Articles.CustomerVisible,
+		}
 	}
 
 	if r.Messages != nil {
@@ -103,6 +134,10 @@ func newNotificationDefinitionResponse(definition *model.NotificationDefinition)
 	response := NotificationDefinitionResponse{
 		ID: definition.ID, Name: definition.Name, Description: definition.Description, Valid: definition.Valid,
 		Events: make([]string, 0, len(definition.Events)), Criteria: newJobCriteriaBody(definition.Criteria),
+		Articles: ArticleCriteriaBody{
+			Senders: namesOf(definition.Articles.Senders), Channels: namesOf(definition.Articles.Channels),
+			CustomerVisible: definition.Articles.CustomerVisible,
+		},
 		Recipients: make([]string, 0, len(definition.Recipients)), OncePerDay: definition.OncePerDay,
 		Optional: definition.Optional, ByMail: definition.ByMail,
 		Messages: make([]NotificationMessageBody, 0, len(definition.Messages)),
@@ -145,6 +180,7 @@ func (h *NotificationDefinitionHandler) List(c *gofr.Context) (any, error) {
 
 	return NotificationDefinitionListResponse{
 		Items: page.Items, TotalCount: page.TotalCount, Events: notificationEvents(), Recipients: recipients,
+		Senders: namesOf(model.Senders()), Channels: namesOf(model.Channels()),
 		Languages: model.SupportedLanguages(), SubjectLimit: model.MaxTicketTitleLength,
 		BodyLimit: model.MaxNotificationBodyLength,
 	}, nil

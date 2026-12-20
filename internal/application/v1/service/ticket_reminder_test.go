@@ -24,7 +24,7 @@ func TestAReminderIsToldWhenItComesAndOnceADayAfter(t *testing.T) {
 	f.tickets.WithClock(func() time.Time { return clock })
 
 	told := map[uint]int{}
-	f.tickets.WithNotifications(func(_ context.Context, id uint, events []model.TicketEvent, _ uint) {
+	f.tickets.WithNotifications(func(_ context.Context, id uint, events []model.TicketEvent, _ uint, _ *model.Article) {
 		if slices.Contains(events, model.EventTicketPendingReminderReached) {
 			told[id]++
 		}

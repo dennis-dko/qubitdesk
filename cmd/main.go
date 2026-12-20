@@ -801,8 +801,10 @@ func main() {
 
 		return name
 	})
-	tickets.WithNotifications(func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint) {
-		if err := notifications.OnTicketEvents(context.WithoutCancel(ctx), ticketID, events, by); err != nil {
+	tickets.WithNotifications(func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint,
+		article *model.Article,
+	) {
+		if err := notifications.OnTicketEvents(context.WithoutCancel(ctx), ticketID, events, by, article); err != nil {
 			app.Logger().Errorf("notifications on ticket %d: %v", ticketID, err)
 		}
 	})

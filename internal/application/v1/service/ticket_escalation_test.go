@@ -28,7 +28,7 @@ func TestAServiceLevelWarnsBeforeAPromiseRunsOutAndTellsWhenItHas(t *testing.T) 
 	}
 
 	told := map[uint][]model.TicketEvent{}
-	f.tickets.WithNotifications(func(_ context.Context, id uint, events []model.TicketEvent, _ uint) {
+	f.tickets.WithNotifications(func(_ context.Context, id uint, events []model.TicketEvent, _ uint, _ *model.Article) {
 		for _, event := range events {
 			if slices.Contains(escalations, event) {
 				told[id] = append(told[id], event)

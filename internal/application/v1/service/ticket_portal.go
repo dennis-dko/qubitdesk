@@ -506,7 +506,7 @@ func (s *TicketApplicationService) answerAsCustomer(
 		entries = append(entries, reopen.History)
 	}
 
-	s.raise(ctx, caller, ticket.ID, model.EventsOf(entries))
+	s.raiseWritten(ctx, caller, ticket.ID, model.EventsOf(entries), written)
 
 	return written, nil
 }

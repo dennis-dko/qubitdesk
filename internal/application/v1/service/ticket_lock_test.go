@@ -91,7 +91,7 @@ func TestALockThatRunsOutIsToldApartFromOneReleased(t *testing.T) {
 	released := lock("Scanner")
 
 	told := map[uint][]model.TicketEvent{}
-	f.tickets.WithNotifications(func(_ context.Context, id uint, events []model.TicketEvent, _ uint) {
+	f.tickets.WithNotifications(func(_ context.Context, id uint, events []model.TicketEvent, _ uint, _ *model.Article) {
 		told[id] = append(told[id], events...)
 	})
 

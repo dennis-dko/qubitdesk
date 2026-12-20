@@ -30,12 +30,21 @@ const notificationDefinitionColumns = "id, name, description, valid, data"
 // notificationData is how a notification's events, tickets and recipients are
 // kept in its data column.
 type notificationData struct {
-	Events     []string    `json:"events"`
-	Criteria   jobCriteria `json:"criteria"`
-	Recipients []string    `json:"recipients"`
-	OncePerDay bool        `json:"oncePerDay,omitempty"`
-	Optional   bool        `json:"optional,omitempty"`
-	ByMail     bool        `json:"byMail,omitempty"`
+	Events     []string             `json:"events"`
+	Criteria   jobCriteria          `json:"criteria"`
+	Articles   *articleCriteriaData `json:"articles,omitempty"`
+	Recipients []string             `json:"recipients"`
+	OncePerDay bool                 `json:"oncePerDay,omitempty"`
+	Optional   bool                 `json:"optional,omitempty"`
+	ByMail     bool                 `json:"byMail,omitempty"`
+}
+
+// articleCriteriaData is how the articles a notification is about are kept,
+// and kept not at all where it names none.
+type articleCriteriaData struct {
+	Senders         []string `json:"senders,omitempty"`
+	Channels        []string `json:"channels,omitempty"`
+	CustomerVisible *bool    `json:"customerVisible,omitempty"`
 }
 
 func scanNotificationDefinition(row interface{ Scan(dest ...any) error }) (*model.NotificationDefinition, error) {
@@ -61,6 +70,18 @@ func scanNotificationDefinition(row interface{ Scan(dest ...any) error }) (*mode
 	definition.Criteria = model.TicketCriteria{
 		QueueIDs: kept.Criteria.QueueIDs, StateIDs: kept.Criteria.StateIDs, PriorityIDs: kept.Criteria.PriorityIDs,
 		TypeIDs: kept.Criteria.TypeIDs, Locked: kept.Criteria.Locked,
+	}
+
+	if kept.Articles != nil {
+		definition.Articles.CustomerVisible = kept.Articles.CustomerVisible
+
+		for _, sender := range kept.Articles.Senders {
+			definition.Articles.Senders = append(definition.Articles.Senders, model.Sender(sender))
+		}
+
+		for _, channel := range kept.Articles.Channels {
+			definition.Articles.Channels = append(definition.Articles.Channels, model.Channel(channel))
+		}
 	}
 
 	definition.Recipients = make([]model.NotificationRecipient, 0, len(kept.Recipients))
@@ -90,6 +111,18 @@ func encodeNotificationData(definition *model.NotificationDefinition) (string, e
 
 	for _, event := range definition.Events {
 		kept.Events = append(kept.Events, string(event))
+	}
+
+	if !definition.Articles.Empty() {
+		kept.Articles = &articleCriteriaData{CustomerVisible: definition.Articles.CustomerVisible}
+
+		for _, sender := range definition.Articles.Senders {
+			kept.Articles.Senders = append(kept.Articles.Senders, string(sender))
+		}
+
+		for _, channel := range definition.Articles.Channels {
+			kept.Articles.Channels = append(kept.Articles.Channels, string(channel))
+		}
 	}
 
 	for _, recipient := range definition.Recipients {

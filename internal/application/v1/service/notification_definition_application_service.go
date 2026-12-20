@@ -145,6 +145,14 @@ func (s *NotificationDefinitionApplicationService) apply(
 		}
 	}
 
+	articles := definition.Articles
+	if cmd.Articles != nil {
+		var ok bool
+		if articles, ok = articleCriteriaOf(*cmd.Articles); !ok {
+			invalid = append(invalid, "articles")
+		}
+	}
+
 	recipients := definition.Recipients
 	if cmd.Recipients != nil {
 		var ok bool
@@ -191,8 +199,42 @@ func (s *NotificationDefinitionApplicationService) apply(
 
 	definition.Events, definition.Criteria, definition.Recipients, definition.Messages = events, criteria, recipients,
 		messages
+	definition.Articles = articles
 
 	return nil
+}
+
+// articleCriteriaOf is the articles a notification is about as they were
+// sent, each sender and channel once and in the order the model lists them; a
+// sender or a channel there is not cannot be held.
+func articleCriteriaOf(sent command.ArticleCriteriaCommand) (model.ArticleCriteria, bool) {
+	criteria := model.ArticleCriteria{CustomerVisible: sent.CustomerVisible}
+
+	for _, name := range sent.Senders {
+		if !slices.Contains(model.Senders(), model.Sender(name)) {
+			return model.ArticleCriteria{}, false
+		}
+	}
+
+	for _, name := range sent.Channels {
+		if !slices.Contains(model.Channels(), model.Channel(name)) {
+			return model.ArticleCriteria{}, false
+		}
+	}
+
+	for _, sender := range model.Senders() {
+		if slices.Contains(sent.Senders, string(sender)) {
+			criteria.Senders = append(criteria.Senders, sender)
+		}
+	}
+
+	for _, channel := range model.Channels() {
+		if slices.Contains(sent.Channels, string(channel)) {
+			criteria.Channels = append(criteria.Channels, channel)
+		}
+	}
+
+	return criteria, true
 }
 
 // notificationEventsOf is the events sent, each once and in the order a form

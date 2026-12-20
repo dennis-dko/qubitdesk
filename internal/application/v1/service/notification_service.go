@@ -142,15 +142,22 @@ func (s *NotificationService) WithClock(now func() time.Time) *NotificationServi
 
 // OnTicketEvents sends what the events a change raised on a ticket call for. by
 // is the account that made the change, which is not told about its own doing,
-// or nought for the application.
-func (s *NotificationService) OnTicketEvents(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint) error {
+// or nought for the application; article is the one the change wrote, nil for
+// one that wrote none, which a notification naming articles is not told of.
+func (s *NotificationService) OnTicketEvents(
+	ctx context.Context,
+	ticketID uint,
+	events []model.TicketEvent,
+	by uint,
+	article *model.Article,
+) error {
 	definitions, err := s.definitions.GetAll(ctx)
 	if err != nil {
 		return err
 	}
 
 	definitions = slices.DeleteFunc(definitions, func(d *model.NotificationDefinition) bool {
-		return !d.Valid || !slices.ContainsFunc(events, func(event model.TicketEvent) bool {
+		return !d.Valid || !d.Articles.Matches(article) || !slices.ContainsFunc(events, func(event model.TicketEvent) bool {
 			return slices.Contains(d.Events, event)
 		})
 	})

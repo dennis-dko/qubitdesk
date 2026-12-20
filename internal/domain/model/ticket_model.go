@@ -163,6 +163,12 @@ func ArticleChannels() []Channel {
 	return append(AgentChannels(), ChannelEmail)
 }
 
+// Channels lists every channel there is: those an agent writes in, and the
+// portal's.
+func Channels() []Channel {
+	return append(ArticleChannels(), ChannelWeb)
+}
+
 // Sender is who an article came from, or who did something to a ticket.
 type Sender string
 
@@ -174,6 +180,11 @@ const (
 	SenderCustomer Sender = "customer"
 	SenderSystem   Sender = "system"
 )
+
+// Senders lists every sender there is.
+func Senders() []Sender {
+	return []Sender{SenderAgent, SenderCustomer, SenderSystem}
+}
 
 // Reopening is what a customer's answer does to a ticket that waits or is
 // finished: it moves it from the state the answer found it in to the one it is

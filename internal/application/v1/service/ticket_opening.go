@@ -98,7 +98,7 @@ func (s *TicketApplicationService) openForCustomer(
 	}
 
 	s.count(ctx, MetricTicketsOpened, "channel", string(opened.Channel))
-	s.raise(ctx, caller, opened.ID, []model.TicketEvent{model.EventTicketCreate, model.EventArticleCreate})
+	s.raiseWritten(ctx, caller, opened.ID, []model.TicketEvent{model.EventTicketCreate, model.EventArticleCreate}, article)
 
 	return opened, nil
 }

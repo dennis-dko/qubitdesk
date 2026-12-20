@@ -182,9 +182,9 @@ type TicketApplicationService struct {
 	// event-based plans wait for it; nil hears nothing - see WithEvents.
 	raised func(ctx context.Context, ticketID uint, events []model.TicketEvent)
 
-	// told hears what any change did to a ticket and who made it, for the
-	// notifications; nil tells nobody - see WithNotifications.
-	told func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint)
+	// told hears what any change did to a ticket, who made it and the article
+	// it wrote, for the notifications; nil tells nobody - see WithNotifications.
+	told func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint, article *model.Article)
 
 	metrics
 }
@@ -238,11 +238,12 @@ func (s *TicketApplicationService) WithEvents(
 }
 
 // WithNotifications attaches what sends the notifications, told of every
-// change's events and of the account that made it - nought for the application,
+// change's events, of the account that made it - nought for the application,
 // whose changes are news to the agents around a ticket as much as a person's -
-// once the change is written. Optional: without it nobody is told anything.
+// and of the article it wrote, nil where it wrote none, once the change is
+// written. Optional: without it nobody is told anything.
 func (s *TicketApplicationService) WithNotifications(
-	told func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint),
+	told func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint, article *model.Article),
 ) *TicketApplicationService {
 	s.told = told
 
@@ -252,6 +253,18 @@ func (s *TicketApplicationService) WithNotifications(
 // raise tells the events a change raised to whoever listens: the notifications
 // whoever made it, and the jobs where a person made it.
 func (s *TicketApplicationService) raise(ctx context.Context, caller *Principal, ticketID uint, events []model.TicketEvent) {
+	s.raiseWritten(ctx, caller, ticketID, events, nil)
+}
+
+// raiseWritten is raise for a change that wrote article, which the
+// notifications naming articles are told about.
+func (s *TicketApplicationService) raiseWritten(
+	ctx context.Context,
+	caller *Principal,
+	ticketID uint,
+	events []model.TicketEvent,
+	article *model.Article,
+) {
 	if len(events) == 0 {
 		return
 	}
@@ -262,7 +275,7 @@ func (s *TicketApplicationService) raise(ctx context.Context, caller *Principal,
 			by = *id
 		}
 
-		s.told(ctx, ticketID, events, by)
+		s.told(ctx, ticketID, events, by, article)
 	}
 
 	if s.raised == nil || caller == nil || caller.System {
@@ -558,7 +571,7 @@ func (s *TicketApplicationService) CreateTicket(
 	}
 
 	s.count(ctx, MetricTicketsOpened, "channel", string(opened.Channel))
-	s.raise(ctx, caller, opened.ID, []model.TicketEvent{model.EventTicketCreate, model.EventArticleCreate})
+	s.raiseWritten(ctx, caller, opened.ID, []model.TicketEvent{model.EventTicketCreate, model.EventArticleCreate}, article)
 
 	return opened, nil
 }

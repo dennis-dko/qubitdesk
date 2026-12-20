@@ -18,6 +18,13 @@ type NotificationDefinition struct {
 	// ticket changes nothing in it.
 	Criteria TicketCriteria
 
+	// Articles narrow it to a change that wrote an article they take - who
+	// wrote it, on which channel, whether the customer sees it - so that a
+	// customer's answer can be told apart from an agent's internal note, both
+	// an article written. Naming nothing is every change, whether it wrote an
+	// article or not.
+	Articles ArticleCriteria
+
 	Recipients []NotificationRecipient
 
 	// OncePerDay tells each recipient about one ticket once a day at most.
@@ -32,6 +39,37 @@ type NotificationDefinition struct {
 	ByMail bool
 
 	Messages []NotificationMessage
+}
+
+// ArticleCriteria are the articles a notification is about: the senders and
+// channels it names - any where it names none - and whether the customer sees
+// them, either way where nil.
+type ArticleCriteria struct {
+	Senders         []Sender
+	Channels        []Channel
+	CustomerVisible *bool
+}
+
+// Empty says whether the criteria name nothing, and so take every change.
+func (c ArticleCriteria) Empty() bool {
+	return len(c.Senders) == 0 && len(c.Channels) == 0 && c.CustomerVisible == nil
+}
+
+// Matches says whether a change that wrote article - nil for one that wrote
+// none - is one the criteria take: any change where they name nothing, and
+// otherwise only one whose article they take.
+func (c ArticleCriteria) Matches(article *Article) bool {
+	if c.Empty() {
+		return true
+	}
+
+	if article == nil {
+		return false
+	}
+
+	return (len(c.Senders) == 0 || slices.Contains(c.Senders, article.Sender)) &&
+		(len(c.Channels) == 0 || slices.Contains(c.Channels, article.Channel)) &&
+		(c.CustomerVisible == nil || *c.CustomerVisible == article.CustomerVisible)
 }
 
 // NotificationRecipient is who a notification is sent to: the agent who owns

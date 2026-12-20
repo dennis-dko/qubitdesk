@@ -92,7 +92,7 @@ func (s *TicketApplicationService) AddArticle(
 		return nil, err
 	}
 
-	s.raise(ctx, caller, ticket.ID, model.EventsOf(change.entries))
+	s.raiseWritten(ctx, caller, ticket.ID, model.EventsOf(change.entries), written)
 
 	return written, nil
 }

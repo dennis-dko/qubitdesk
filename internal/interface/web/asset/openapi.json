@@ -7551,6 +7551,39 @@
                   "byMail": {
                     "type": "boolean",
                     "description": "Send it to each recipient's address as well, beside the screen and the browsers; it waits for the outgoing server as an answer by mail does"
+                  },
+                  "articles": {
+                    "type": "object",
+                    "description": "The articles it is about: naming any, it is told only of a change that wrote an article by one of these senders, on one of these channels, seen by the customer or not as customerVisible says; naming nothing is every change",
+                    "properties": {
+                      "senders": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "customer",
+                            "system"
+                          ]
+                        }
+                      },
+                      "channels": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "note",
+                            "phone",
+                            "email",
+                            "web"
+                          ]
+                        }
+                      },
+                      "customerVisible": {
+                        "type": "boolean",
+                        "description": "Seen by the customer or not; absent or null for either way"
+                      }
+                    }
                   }
                 }
               },
@@ -7680,6 +7713,39 @@
                   "byMail": {
                     "type": "boolean",
                     "description": "Send it to each recipient's address as well, beside the screen and the browsers; it waits for the outgoing server as an answer by mail does"
+                  },
+                  "articles": {
+                    "type": "object",
+                    "description": "The articles it is about: naming any, it is told only of a change that wrote an article by one of these senders, on one of these channels, seen by the customer or not as customerVisible says; naming nothing is every change",
+                    "properties": {
+                      "senders": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "agent",
+                            "customer",
+                            "system"
+                          ]
+                        }
+                      },
+                      "channels": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "note",
+                            "phone",
+                            "email",
+                            "web"
+                          ]
+                        }
+                      },
+                      "customerVisible": {
+                        "type": "boolean",
+                        "description": "Seen by the customer or not; absent or null for either way"
+                      }
+                    }
                   }
                 }
               },

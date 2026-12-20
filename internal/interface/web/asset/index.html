@@ -1975,6 +1975,21 @@
             </div>
           </fieldset>
           <fieldset class="perms">
+            <legend data-i18n="field.articles">Which articles</legend>
+            <p class="muted" data-i18n="notification.articlesHint">Naming anything here, it is told only of a change that wrote an article: by one of the senders and on one of the channels switched on - any where none is - and seen by the customer or not, as chosen. Nothing named here is every change, whether it wrote an article or not.</p>
+            <h4 data-i18n="notification.senders">Written by</h4>
+            <div class="perm-grid" id="notification-senders"></div>
+            <h4 data-i18n="notification.channels">Channels</h4>
+            <div class="perm-grid" id="notification-channels"></div>
+            <div class="grid">
+              <label data-i18n="field.customerVisible">The customer sees it<select name="customerVisible">
+                <option value="" data-i18n="notification.visibleAny">either way</option>
+                <option value="true" data-i18n="notification.visibleYes">seen by the customer</option>
+                <option value="false" data-i18n="notification.visibleNo">internal only</option>
+              </select></label>
+            </div>
+          </fieldset>
+          <fieldset class="perms">
             <legend data-i18n="field.messages">Texts</legend>
             <p class="muted" data-i18n="notification.messagesHint">A subject and a text for each language it speaks: an agent is sent theirs, or the English, or the first there is. &lt;QBD_TICKET_Title&gt;, &lt;QBD_TICKET_NUMBER&gt;, &lt;QBD_TICKET_State&gt;, &lt;QBD_TICKET_Priority&gt;, &lt;QBD_TICKET_Queue&gt; and &lt;QBD_TICKET_Owner&gt; put in what the ticket says, in each agent's words.</p>
             <div id="notification-messages"></div>

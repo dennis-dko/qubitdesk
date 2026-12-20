@@ -593,6 +593,7 @@ const FIELD_NAMES = {
   types: 'State types',
   nextStateId: 'Moves on to',
   criteria: 'Which tickets',
+  articles: 'Which articles',
   macroIds: 'Macros',
   managerId: 'Change manager',
   intoId: 'Merge into',
@@ -8347,7 +8348,7 @@ function wireAutomation() {
 /** What a notification has to work with before anything has been read: nothing. */
 function notifyingNothing() {
   return {
-    items: [], events: [], recipients: [], languages: [], subjectLimit: 0, bodyLimit: 0,
+    items: [], events: [], recipients: [], senders: [], channels: [], languages: [], subjectLimit: 0, bodyLimit: 0,
     lists: { queues: [], states: [], priorities: [], types: [] },
   };
 }
@@ -8371,6 +8372,21 @@ function recipientName(recipient) {
 }
 
 /**
+ * Who wrote an article, in words, for a notification naming the articles it is
+ * about. The server names them as QubitDesk names its senders.
+ */
+const SENDER_TITLES = {
+  agent: 'An agent',
+  customer: 'The customer',
+  system: 'The application',
+};
+
+/** Who wrote an article, in the reader's language. */
+function senderName(sender) {
+  return t(`sender.${sender}`, SENDER_TITLES[sender] ?? sender);
+}
+
+/**
  * Draws the notifications' card from the list the server sent: the table, and
  * the form where nobody is filling it in. lists are the queues, states,
  * priorities and types a notification's tickets can be named by.
@@ -8380,6 +8396,8 @@ function drawNotifications(page, lists) {
     items: page?.items ?? [],
     events: page?.events ?? [],
     recipients: page?.recipients ?? [],
+    senders: page?.senders ?? [],
+    channels: page?.channels ?? [],
     languages: page?.languages ?? [],
     subjectLimit: page?.subjectLimit ?? 0,
     bodyLimit: page?.bodyLimit ?? 0,
@@ -8418,7 +8436,7 @@ function notificationRow(definition) {
  * and a subject and a text for every language the installation speaks.
  */
 function fillNotificationForm(form, definition) {
-  const { events, recipients, languages, lists } = cache.notifying;
+  const { events, recipients, senders, channels, languages, lists } = cache.notifying;
 
   $('#notification-events').replaceChildren(...events.map((event) =>
     choiceSwitch({ 'data-event': event }, planEventName(event), definition?.events.includes(event) ?? false)));
@@ -8427,6 +8445,14 @@ function fillNotificationForm(form, definition) {
       definition?.recipients.includes(recipient) ?? false)));
 
   fillCriteria(form, 'notification', lists, definition?.criteria);
+
+  const articles = definition?.articles;
+  $('#notification-senders').replaceChildren(...senders.map((sender) =>
+    choiceSwitch({ 'data-sender': sender }, senderName(sender), articles?.senders.includes(sender) ?? false)));
+  $('#notification-channels').replaceChildren(...channels.map((channel) =>
+    choiceSwitch({ 'data-channel': channel }, channelName(channel), articles?.channels.includes(channel) ?? false)));
+  form.elements.customerVisible.value = articles?.customerVisible === true ? 'true'
+    : articles?.customerVisible === false ? 'false' : '';
 
   $('#notification-messages').replaceChildren(...languages.map((language) =>
     notificationMessage(language, definition?.messages.find((message) => message.language === language))));
@@ -8482,6 +8508,11 @@ function saveNotification(form) {
     events: on('event'),
     recipients: on('recipient'),
     criteria: criteriaOf(form),
+    articles: {
+      senders: on('sender'),
+      channels: on('channel'),
+      customerVisible: { true: true, false: false }[form.elements.customerVisible.value] ?? null,
+    },
     oncePerDay: form.elements.oncePerDay.checked,
     optional: form.elements.optional.checked,
     byMail: form.elements.byMail.checked,

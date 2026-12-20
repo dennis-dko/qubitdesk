@@ -61,8 +61,10 @@ func newNotifying(t *testing.T) notifying {
 		Definitions: definitions, Sent: sent, Tickets: f.repo, Roles: f.roles, Refs: refs,
 	}, func(context.Context) string { return "Europe/Berlin" }).WithClock(func() time.Time { return clock })
 
-	f.tickets.WithNotifications(func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint) {
-		if err := notifications.OnTicketEvents(ctx, ticketID, events, by); err != nil {
+	f.tickets.WithNotifications(func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint,
+		article *model.Article,
+	) {
+		if err := notifications.OnTicketEvents(ctx, ticketID, events, by, article); err != nil {
 			t.Errorf("notifying about ticket %d: %v", ticketID, err)
 		}
 	})
@@ -571,5 +573,91 @@ func TestANotificationByMailIsWrittenWithTheRecipientsAddress(t *testing.T) {
 
 	if !slices.Equal(mailed, want) {
 		t.Errorf("going out by mail: %v; want the one set up for it, to each recipient's address", mailed)
+	}
+}
+
+// A notification naming articles is told only of a change that wrote one it
+// takes: an internal note apart from an answer the customer sees, though both
+// are an article written, and nothing of a change that wrote none, though its
+// event is one the notification is sent on.
+func TestANotificationNamingArticlesIsToldOnlyOfTheOnesItTakes(t *testing.T) {
+	ctx := context.Background()
+	n := newNotifying(t)
+	internal, visible := false, true
+
+	n.define(t, command.NotificationDefinitionCommand{
+		Name: ptr("Note"), Events: &[]string{"ArticleCreate", "TicketPriorityUpdate"},
+		Recipients: &[]string{"AgentWritePermissions"},
+		Articles:   &command.ArticleCriteriaCommand{Channels: []string{"note"}, CustomerVisible: &internal},
+	})
+	n.define(t, command.NotificationDefinitionCommand{
+		Name: ptr("Answered"), Events: &[]string{"ArticleCreate"}, Recipients: &[]string{"AgentWritePermissions"},
+		Articles: &command.ArticleCriteriaCommand{Senders: []string{"agent"}, CustomerVisible: &visible},
+	})
+
+	counted := func(subject string) int {
+		count := 0
+
+		for _, line := range n.told(t) {
+			if strings.HasSuffix(line, ": "+subject) {
+				count++
+			}
+		}
+
+		return count
+	}
+
+	ticket := n.open(t, n.agent, n.desk, "Printer")
+	notes, answers := counted("Note"), counted("Answered")
+
+	step := func(what string, change func() error, moreNotes, moreAnswers int) {
+		t.Helper()
+
+		if err := change(); err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+
+		if got := counted("Note") - notes; got != moreNotes {
+			t.Errorf("%s told the note's notification %d times; want %d", what, got, moreNotes)
+		}
+
+		if got := counted("Answered") - answers; got != moreAnswers {
+			t.Errorf("%s told the answer's notification %d times; want %d", what, got, moreAnswers)
+		}
+
+		notes, answers = counted("Note"), counted("Answered")
+	}
+
+	step("an internal note", func() error {
+		_, err := n.tickets.AddArticle(ctx, n.agent, ticket.ID, command.AddArticleCommand{
+			Channel: ptr("note"), Body: ptr("Toner ordered."),
+		})
+
+		return err
+	}, 2, 0)
+
+	step("an answer the customer sees", func() error {
+		_, err := n.tickets.AddArticle(ctx, n.agent, ticket.ID, command.AddArticleCommand{
+			Channel: ptr("phone"), Body: ptr("It is on its way."), CustomerVisible: true,
+		})
+
+		return err
+	}, 0, 2)
+
+	step("a new priority, writing no article", func() error {
+		_, err := n.tickets.UpdateTicket(ctx, n.agent, ticket.ID,
+			command.UpdateTicketCommand{PriorityID: &n.priority["high"].ID})
+
+		return err
+	}, 0, 0)
+
+	if _, err := n.definitions.Create(ctx, command.NotificationDefinitionCommand{
+		Name: ptr("Nonsense"), Events: &[]string{"ArticleCreate"}, Recipients: &[]string{"AgentOwner"},
+		Articles: &command.ArticleCriteriaCommand{Senders: []string{"robot"}},
+		Messages: &[]command.NotificationMessageCommand{{Language: "en", Subject: "x", Body: "x"}},
+	}); err == nil {
+		t.Error("a sender there is not was taken; want articles refused")
+	} else if detail, ok := apperror.Detail(err); !ok || !slices.Contains(detail.Fields, "articles") {
+		t.Errorf("a sender there is not was answered %v; want articles refused", err)
 	}
 }
