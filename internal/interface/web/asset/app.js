@@ -13312,17 +13312,49 @@ function applySavedSearch(filter, query) {
   loadTicketPage().catch((err) => toastFailure(err));
 }
 
-/** The searches this agent saved, offered to run. */
-async function loadSavedSearches() {
+/**
+ * The searches this agent saved, offered to run, and after them those the
+ * other agents share, each under its owner's name. chosen is the one to stand
+ * chosen once they are drawn again.
+ */
+async function loadSavedSearches(chosen = '') {
   const form = $('#form-ticket-saved');
   if (!form || !can('tickets:read')) return;
 
   const saved = (await api('/me/ticket-searches'))?.items ?? [];
   cache.savedSearches = saved;
 
-  fillSelect(form.elements.saved, saved.map((search) => ({ value: String(search.id), label: search.name })),
+  fillSelect(form.elements.saved,
+    saved.filter((search) => search.mine).map((search) => ({ value: String(search.id), label: search.name })),
     { placeholder: t('ticket.savedSearchPick', 'a saved search…'), labelKey: 'label', valueKey: 'value' });
-  $('#ticket-saved-delete').hidden = !form.elements.saved.value;
+
+  const shared = saved.filter((search) => !search.mine);
+  if (shared.length) {
+    form.elements.saved.append(el('optgroup', { label: t('ticket.sharedSearches', 'Shared by other agents') },
+      ...shared.map((search) => el('option', { value: String(search.id), text: `${search.name} – ${search.ownerName}` }))));
+  }
+
+  if (chosen && saved.some((search) => String(search.id) === chosen)) form.elements.saved.value = chosen;
+  showSavedSearchActions(form);
+}
+
+/**
+ * Offers what can be done to the search chosen: sharing it or not, and letting
+ * it go - only for one of the agent's own, since another's shared search is
+ * theirs to change.
+ */
+function showSavedSearchActions(form) {
+  const chosen = (cache.savedSearches ?? []).find((search) => String(search.id) === form.elements.saved.value);
+  const share = $('#ticket-saved-share');
+
+  $('#ticket-saved-delete').hidden = !chosen?.mine;
+  share.hidden = !chosen?.mine;
+
+  if (chosen?.mine) {
+    share.textContent = chosen.shared
+      ? t('ticket.unshareSearch', 'stop sharing it')
+      : t('ticket.shareSavedSearch', 'share it with every agent');
+  }
 }
 
 /** Wires the saved searches: one chosen is run, the search as it stands kept, the chosen one let go. */
@@ -13332,9 +13364,21 @@ function wireSavedSearches(filter) {
 
   form.elements.saved.addEventListener('change', () => {
     const chosen = (cache.savedSearches ?? []).find((search) => String(search.id) === form.elements.saved.value);
-    $('#ticket-saved-delete').hidden = !chosen;
+    showSavedSearchActions(form);
 
     if (chosen) applySavedSearch(filter, chosen.query);
+  });
+
+  $('#ticket-saved-share').addEventListener('click', () => {
+    const id = form.elements.saved.value;
+    const chosen = (cache.savedSearches ?? []).find((search) => String(search.id) === id);
+    if (!chosen?.mine) return;
+
+    mutate(() => api(`/me/ticket-searches/${id}`, { method: 'PUT', body: JSON.stringify({ shared: !chosen.shared }) }),
+      chosen.shared
+        ? t('ticket.searchUnshared', 'The search is yours alone again.')
+        : t('ticket.searchShared', 'The search is shared with every agent.'),
+      () => loadSavedSearches(id));
   });
 
   form.addEventListener('submit', (e) => {
@@ -13342,12 +13386,14 @@ function wireSavedSearches(filter) {
 
     saveForm(form, () => api('/me/ticket-searches', {
       method: 'POST',
-      body: JSON.stringify({ name: form.elements.name.value.trim(), query: listingQuery(filter).toString() }),
+      body: JSON.stringify({
+        name: form.elements.name.value.trim(), query: listingQuery(filter).toString(),
+        shared: form.elements.shared.checked,
+      }),
     }), t('ticket.searchSaved', 'Search saved.'), async (saved) => {
       form.elements.name.value = '';
-      await loadSavedSearches();
-      if (saved?.id) form.elements.saved.value = String(saved.id);
-      $('#ticket-saved-delete').hidden = !form.elements.saved.value;
+      form.elements.shared.checked = false;
+      await loadSavedSearches(saved?.id ? String(saved.id) : '');
     });
   });
 

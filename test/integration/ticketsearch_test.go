@@ -394,3 +394,83 @@ func TestASearchIsSavedAndReadAsTheListingReadsIt(t *testing.T) {
 		t.Errorf("after deleting it the administrator keeps %+v", mine.Items)
 	}
 }
+
+// A search an agent shares is offered to the other agents with its owner's
+// name, on every database, and each of them runs it as themselves: a ticket
+// in a queue the runner does not reach is not among what it finds for them,
+// though the owner finds it. Only the owner changes or deletes it, and once
+// they stop sharing it nobody else is offered it.
+func TestASharedSearchIsRunByEachAgentAsThemselves(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	agent := a.signInAsAgent(admin, "Wera", "wera@example.com")
+	desk := theDesk(t, admin)
+
+	var hardware struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/queues", map[string]any{"name": "Hardware"}), http.StatusCreated).
+		Data(t, &hardware)
+
+	openTicket(t, admin, desk, "Printer", nil)
+	openTicket(t, admin, hardware.ID, "Server", nil)
+
+	var saved struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/me/ticket-searches", map[string]any{
+		"name": "Everything open", "query": "unfinished=true", "shared": true,
+	}), http.StatusCreated).Data(t, &saved)
+
+	var offered struct {
+		Items []struct {
+			ID        uint   `json:"id"`
+			Query     string `json:"query"`
+			Shared    bool   `json:"shared"`
+			Mine      bool   `json:"mine"`
+			OwnerName string `json:"ownerName"`
+		} `json:"items"`
+	}
+
+	agent.must(agent.api(http.MethodGet, "/me/ticket-searches", nil), http.StatusOK).Data(t, &offered)
+
+	if len(offered.Items) != 1 || offered.Items[0].ID != saved.ID || offered.Items[0].Mine ||
+		!offered.Items[0].Shared || offered.Items[0].OwnerName == "" {
+		t.Fatalf("the agent is offered %+v; want the administrator's shared search, named as theirs", offered.Items)
+	}
+
+	var found ticketList
+
+	agent.must(agent.api(http.MethodGet, "/tickets?"+offered.Items[0].Query, nil), http.StatusOK).Data(t, &found)
+
+	if found.TotalCount != 1 || found.Items[0].Title != "Printer" {
+		t.Errorf("the shared search finds %+v for the agent; want the printer alone", found.Items)
+	}
+
+	admin.must(admin.api(http.MethodGet, "/tickets?"+offered.Items[0].Query, nil), http.StatusOK).Data(t, &found)
+
+	if found.TotalCount != 2 {
+		t.Errorf("the shared search finds %d tickets for its owner; want both", found.TotalCount)
+	}
+
+	path := "/me/ticket-searches/" + strconv.FormatUint(uint64(saved.ID), 10)
+
+	if got := agent.api(http.MethodPut, path, map[string]any{"name": "Mine now"}); got.Status != http.StatusNotFound {
+		t.Errorf("the agent renaming the shared search answered %d, want 404", got.Status)
+	}
+
+	if got := agent.api(http.MethodDelete, path, nil); got.Status != http.StatusNotFound {
+		t.Errorf("the agent deleting the shared search answered %d, want 404", got.Status)
+	}
+
+	admin.must(admin.api(http.MethodPut, path, map[string]any{"shared": false}), http.StatusOK)
+	agent.must(agent.api(http.MethodGet, "/me/ticket-searches", nil), http.StatusOK).Data(t, &offered)
+
+	if len(offered.Items) != 0 {
+		t.Errorf("once no longer shared the agent is still offered %+v", offered.Items)
+	}
+}

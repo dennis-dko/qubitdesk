@@ -5146,8 +5146,8 @@
         "tags": [
           "tickets"
         ],
-        "summary": "The searches the caller saved",
-        "description": "Takes `tickets:read`. The caller's own saved searches of the ticket list, by name, each with the query the listing takes (`query`) - without `limit` and `page`, which say where somebody was rather than what they searched for.",
+        "summary": "The searches the caller saved, and those shared with them",
+        "description": "Takes `tickets:read`. The caller's own saved searches of the ticket list, by name, and after them those the other agents share, by name, with `mine` false and the owner's name in `ownerName` - each with the query the listing takes (`query`), without `limit` and `page`, which say where somebody was rather than what they searched for. A shared search is run by whoever runs it, as themselves.",
         "responses": {
           "200": {
             "description": "Saved searches"
@@ -5159,7 +5159,7 @@
           "tickets"
         ],
         "summary": "Save a search of the ticket list",
-        "description": "Takes `tickets:read`. Keeps `query` under `name` (at most 120 characters, the caller's own: unique among their searches, not across accounts). The query is read the way the listing reads its own and refused for whatever the listing would refuse, and for a parameter the listing does not take. An account keeps at most 50 searches.",
+        "description": "Takes `tickets:read`. Keeps `query` under `name` (at most 120 characters, the caller's own: unique among their searches, not across accounts), shared with every agent where `shared` says so. The query is read the way the listing reads its own and refused for whatever the listing would refuse, and for a parameter the listing does not take. An account keeps at most 50 searches.",
         "responses": {
           "201": {
             "description": "The search, kept"
@@ -5190,6 +5190,10 @@
                     "type": "string",
                     "maxLength": 2000,
                     "description": "The ticket list's query, as its address carries it"
+                  },
+                  "shared": {
+                    "type": "boolean",
+                    "description": "Offer it to every agent who reads tickets, each to run as themselves: it finds for them what they may see, and \"owner=me\" in it is whoever runs it"
                   }
                 }
               },
@@ -5203,6 +5207,55 @@
       }
     },
     "/me/ticket-searches/{id}": {
+      "put": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Change a saved search",
+        "description": "Takes `tickets:read`. Renames one of the caller's own searches, gives it another query or shares it or stops sharing it; a field left out stays as it was. Another account's search is not found, shared or not.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "query": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "The ticket list's query, as its address carries it"
+                  },
+                  "shared": {
+                    "type": "boolean",
+                    "description": "Offer it to every agent who reads tickets"
+                  }
+                }
+              },
+              "example": {
+                "shared": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The search, changed"
+          },
+          "400": {
+            "description": "A name missing or too long, or a query the listing could not read"
+          },
+          "404": {
+            "description": "The caller keeps no such search"
+          },
+          "409": {
+            "description": "The caller keeps another search of that name"
+          }
+        }
+      },
       "delete": {
         "tags": [
           "tickets"

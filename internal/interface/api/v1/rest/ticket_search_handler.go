@@ -6,13 +6,14 @@ import (
 
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // TicketSearchHandler serves the searches an agent saved, under /me because
-// each is the caller's own.
+// each is the caller's own or one offered to them, and is run as them.
 type TicketSearchHandler struct {
 	searches *service.TicketSearchApplicationService
 	authz    *Authorizer
@@ -23,18 +24,33 @@ func NewTicketSearchHandler(searches *service.TicketSearchApplicationService, au
 	return &TicketSearchHandler{searches: searches, authz: authz}
 }
 
-// TicketSearchResponse is a saved search as the API hands it out.
+// TicketSearchResponse is a saved search as the API hands it out: the
+// caller's own, or one another agent shares - which Mine says, and OwnerName
+// names whose it is.
 type TicketSearchResponse struct {
 	ID        uint      `json:"id"`
 	Name      string    `json:"name"`
 	Query     string    `json:"query"`
+	Shared    bool      `json:"shared"`
+	Mine      bool      `json:"mine"`
+	OwnerName string    `json:"ownerName,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
-// SaveTicketSearchRequest is a search to keep: a name, and the listing's query.
+// SaveTicketSearchRequest is a search to keep: a name, the listing's query,
+// and whether every agent is offered it.
 type SaveTicketSearchRequest struct {
-	Name  string `json:"name"`
-	Query string `json:"query"`
+	Name   string `json:"name"`
+	Query  string `json:"query"`
+	Shared bool   `json:"shared"`
+}
+
+// ChangeTicketSearchRequest changes one of the caller's searches; an absent
+// field stays as it was.
+type ChangeTicketSearchRequest struct {
+	Name   *string `json:"name"`
+	Query  *string `json:"query"`
+	Shared *bool   `json:"shared"`
 }
 
 // Mine handles GET /api/v1/me/ticket-searches.
@@ -44,14 +60,14 @@ func (h *TicketSearchHandler) Mine(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	searches, err := h.searches.Mine(c, caller)
+	searches, err := h.searches.Offered(c, caller)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
 	items := make([]TicketSearchResponse, 0, len(searches))
 	for _, search := range searches {
-		items = append(items, newTicketSearchResponse(search))
+		items = append(items, newTicketSearchResponse(search, caller))
 	}
 
 	return listResponse[TicketSearchResponse]{Items: items, TotalCount: uint(len(items))}, nil
@@ -73,12 +89,46 @@ func (h *TicketSearchHandler) Save(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	search, err := h.searches.Save(c, caller, request.Name, request.Query)
+	search, err := h.searches.Save(c, caller, request.Name, request.Query, request.Shared)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	return newTicketSearchResponse(search), nil
+	return newTicketSearchResponse(search, caller), nil
+}
+
+// Change handles PUT /api/v1/me/ticket-searches/{id}: renaming one of the
+// caller's searches, giving it another query, or sharing it or not.
+func (h *TicketSearchHandler) Change(c *gofr.Context) (any, error) {
+	caller, err := h.authz.Require(c, model.PermTicketRead)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := pathID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	var request ChangeTicketSearchRequest
+	if err := c.Bind(&request); err != nil {
+		return nil, toHTTPError(apperror.Invalidf("invalid request body"))
+	}
+
+	if request.Query != nil {
+		if err := checkedSearchQuery(*request.Query, caller); err != nil {
+			return nil, toHTTPError(err)
+		}
+	}
+
+	search, err := h.searches.Change(c, caller, id, command.TicketSearchCommand{
+		Name: request.Name, Query: request.Query, Shared: request.Shared,
+	})
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return newTicketSearchResponse(search, caller), nil
 }
 
 // Delete handles DELETE /api/v1/me/ticket-searches/{id}.
@@ -130,6 +180,10 @@ func checkedSearchQuery(query string, caller *service.Principal) error {
 	return nil
 }
 
-func newTicketSearchResponse(search *model.TicketSearch) TicketSearchResponse {
-	return TicketSearchResponse{ID: search.ID, Name: search.Name, Query: search.Query, CreatedAt: search.CreatedAt}
+func newTicketSearchResponse(search *model.TicketSearch, caller *service.Principal) TicketSearchResponse {
+	return TicketSearchResponse{
+		ID: search.ID, Name: search.Name, Query: search.Query, Shared: search.Shared,
+		Mine: caller.User != nil && search.UserID == caller.User.ID, OwnerName: search.OwnerName,
+		CreatedAt: search.CreatedAt,
+	}
 }

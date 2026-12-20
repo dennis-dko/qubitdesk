@@ -1110,16 +1110,20 @@
             </div>
           </details>
         </form>
-        <!-- The searches this agent saved: one to run, the search as it stands
-             to keep under a name, and the chosen one to let go. A form of its
-             own beside the filter, because a form cannot hold another. -->
+        <!-- The searches this agent saved, and those the other agents share:
+             one to run, the search as it stands to keep under a name - shared
+             or not - and the chosen one of their own to share, or let go. A
+             form of its own beside the filter, because a form cannot hold
+             another. -->
         <form method="post" id="form-ticket-saved" class="form">
           <div class="grid">
             <label data-i18n="ticket.savedSearches">Saved searches<select name="saved"></select></label>
             <label data-i18n="ticket.saveAs">Save as<input name="name" maxlength="120" data-i18n-placeholder="ticket.saveAsHint" placeholder="a name for this search"></label>
+            <label class="switch"><input type="checkbox" name="shared"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.shareSearch">Share it with every agent</span></label>
           </div>
           <div class="row">
             <button type="submit" class="secondary" data-i18n="ticket.saveSearch">Save this search</button>
+            <button type="button" class="link" id="ticket-saved-share" hidden></button>
             <button type="button" class="link" id="ticket-saved-delete" data-i18n="ticket.deleteSavedSearch" hidden>delete the saved search</button>
           </div>
         </form>

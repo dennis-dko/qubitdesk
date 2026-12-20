@@ -7,9 +7,19 @@ import "time"
 // it in, and it is read the listing's way both when it is saved and whenever it
 // is run - so a saved search asks for nothing the list could not answer.
 type TicketSearch struct {
-	ID        uint
-	UserID    uint
-	Name      string
+	ID     uint
+	UserID uint
+	Name   string
+
+	// Shared offers the search to every agent who reads tickets. Each of them
+	// runs it as themselves, so what it finds is what that agent may see and
+	// never more; "owner=me" in it is whoever runs it.
+	Shared bool
+
+	// OwnerName is the name of the account that keeps the search, read with a
+	// search another account shares; empty for the reader's own.
+	OwnerName string
+
 	Query     string
 	CreatedAt time.Time
 }

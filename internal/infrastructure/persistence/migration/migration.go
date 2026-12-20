@@ -299,6 +299,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261220050000: {UP: func(d migration.Datasource) error { return createSystemAddresses(d, dialect) }},
 		20261220060000: {UP: func(d migration.Datasource) error { return addQueueSystemAddress(d, dialect) }},
 		20261220070000: {UP: func(d migration.Datasource) error { return moveQueueAddresses(d) }},
+
+		// A saved search offered to every agent, to run as themselves.
+		20261220080000: {UP: func(d migration.Datasource) error { return addTicketSearchShared(d, dialect) }},
 	})
 }
 
@@ -1859,6 +1862,13 @@ func addServiceLevelWarnPercent(d migration.Datasource) error {
 // made before was.
 func addNotificationOptOutMailOnly(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE notification_opt_outs ADD COLUMN mail_only %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addTicketSearchShared says whether a saved search is offered to every agent;
+// a search kept before is the agent's alone, as it was.
+func addTicketSearchShared(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE ticket_searches ADD COLUMN shared %s NOT NULL DEFAULT %s`,
 		boolean(dialect), falseLiteral(dialect)))
 }
 

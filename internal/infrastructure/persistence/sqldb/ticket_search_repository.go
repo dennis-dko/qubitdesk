@@ -19,9 +19,39 @@ func NewTicketSearchRepository(db DB, dialect string) *TicketSearchRepository {
 
 var _ repository.TicketSearchRepository = (*TicketSearchRepository)(nil)
 
+// searchColumns are a saved search's columns, and the name of the account
+// that keeps it.
+const searchColumns = "s.id, s.user_id, s.name, s.query, s.shared, s.created_at, u.name"
+
 func (r *TicketSearchRepository) List(ctx context.Context, userID uint) ([]*model.TicketSearch, error) {
+	return r.searches(ctx, userID, "s.user_id = ?", userID)
+}
+
+func (r *TicketSearchRepository) Shared(ctx context.Context, userID uint) ([]*model.TicketSearch, error) {
+	return r.searches(ctx, userID, "s.shared = ? AND s.user_id <> ?", true, userID)
+}
+
+func (r *TicketSearchRepository) Get(ctx context.Context, id, userID uint) (*model.TicketSearch, error) {
+	found, err := r.searches(ctx, userID, "s.id = ? AND (s.user_id = ? OR s.shared = ?)", id, userID, true)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(found) == 0 {
+		return nil, apperror.NotFound("search", strconv.FormatUint(uint64(id), 10))
+	}
+
+	return found[0], nil
+}
+
+// searches reads the saved searches a condition takes, by name, each with the
+// name of the account that keeps it where that is not the reader's.
+func (r *TicketSearchRepository) searches(
+	ctx context.Context, reader uint, condition string, args ...any,
+) ([]*model.TicketSearch, error) {
 	rows, err := r.db.QueryContext(ctx, r.rebind(
-		"SELECT id, user_id, name, query, created_at FROM ticket_searches WHERE user_id = ? ORDER BY name, id"), userID)
+		"SELECT "+searchColumns+" FROM ticket_searches s JOIN users u ON u.id = s.user_id WHERE "+condition+
+			" ORDER BY s.name, s.id"), args...)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
@@ -31,8 +61,13 @@ func (r *TicketSearchRepository) List(ctx context.Context, userID uint) ([]*mode
 
 	for rows.Next() {
 		var search model.TicketSearch
-		if err := rows.Scan(&search.ID, &search.UserID, &search.Name, &search.Query, &search.CreatedAt); err != nil {
+		if err := rows.Scan(&search.ID, &search.UserID, &search.Name, &search.Query, &search.Shared,
+			&search.CreatedAt, &search.OwnerName); err != nil {
 			return nil, apperror.Internal(err)
+		}
+
+		if search.UserID == reader {
+			search.OwnerName = ""
 		}
 
 		searches = append(searches, &search)
@@ -47,8 +82,8 @@ func (r *TicketSearchRepository) List(ctx context.Context, userID uint) ([]*mode
 
 func (r *TicketSearchRepository) Save(ctx context.Context, search *model.TicketSearch) (*model.TicketSearch, error) {
 	id, err := r.insert(ctx,
-		"INSERT INTO ticket_searches (user_id, name, query, created_at) VALUES (?, ?, ?, ?)",
-		search.UserID, search.Name, search.Query, search.CreatedAt.UTC())
+		"INSERT INTO ticket_searches (user_id, name, query, shared, created_at) VALUES (?, ?, ?, ?, ?)",
+		search.UserID, search.Name, search.Query, search.Shared, search.CreatedAt.UTC())
 	if err != nil {
 		return nil, err
 	}
@@ -57,6 +92,20 @@ func (r *TicketSearchRepository) Save(ctx context.Context, search *model.TicketS
 	saved.ID = id
 
 	return &saved, nil
+}
+
+func (r *TicketSearchRepository) Update(ctx context.Context, search *model.TicketSearch) (*model.TicketSearch, error) {
+	changed, err := r.exec(ctx, "UPDATE ticket_searches SET name = ?, query = ?, shared = ? WHERE id = ? AND user_id = ?",
+		search.Name, search.Query, search.Shared, search.ID, search.UserID)
+	if err != nil {
+		return nil, err
+	}
+
+	if changed == 0 {
+		return nil, apperror.NotFound("search", strconv.FormatUint(uint64(search.ID), 10))
+	}
+
+	return r.Get(ctx, search.ID, search.UserID)
 }
 
 func (r *TicketSearchRepository) Delete(ctx context.Context, id, userID uint) error {

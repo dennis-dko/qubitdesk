@@ -233,6 +233,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.POST(base+"/mail-server/check", h.MailServer.Check)
 	app.GET(base+"/me/ticket-searches", h.TicketSearches.Mine)
 	app.POST(base+"/me/ticket-searches", h.TicketSearches.Save)
+	app.PUT(base+"/me/ticket-searches/{id}", h.TicketSearches.Change)
 	app.DELETE(base+"/me/ticket-searches/{id}", h.TicketSearches.Delete)
 	app.GET(base+"/me/notifications/{id}", h.Told.Get)
 	app.PUT(base+"/me/notifications/read", h.Told.MarkAllRead)
