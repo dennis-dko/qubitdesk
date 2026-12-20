@@ -160,6 +160,8 @@ func TestEveryShippedValueAndStateTypeIsNamedInBothLanguages(t *testing.T) {
 		{"filterfield.", "FILTER_FIELD_TITLES", set("filterfield.")},
 		{"filterop.", "FILTER_OPERATOR_TITLES", set("filterop.")},
 		{"faqvisibility.", "FAQ_VISIBILITY_TITLES", set("faqvisibility.")},
+		{"fieldobject.", "FIELD_OBJECT_TITLES", set("fieldobject.")},
+		{"fieldtype.", "FIELD_TYPE_TITLES", set("fieldtype.")},
 	} {
 		english := scriptTitles(t, family.titles)
 
@@ -277,6 +279,14 @@ func tableWords() map[string][]string {
 
 	for _, visibility := range model.FAQVisibilities() {
 		add("faqvisibility.", string(visibility))
+	}
+
+	for _, object := range model.FieldObjects() {
+		add("fieldobject.", string(object))
+	}
+
+	for _, kind := range model.DynamicFieldTypes() {
+		add("fieldtype.", string(kind))
 	}
 
 	for _, class := range []string{model.CatalogDeploymentState, model.CatalogIncidentState} {

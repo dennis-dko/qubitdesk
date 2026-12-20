@@ -71,6 +71,13 @@ type Ticket struct {
 	// that each is told once for every moment a promise falls due.
 	Escalations map[TicketEvent]time.Time
 
+	// Fields are the values of the ticket's dynamic fields, by field, as read
+	// with the ticket. FieldChanges are the fields a write changes and the
+	// values each then holds - none for a field cleared - written with the
+	// ticket in its transaction; nil changes none.
+	Fields       map[uint][]string
+	FieldChanges map[uint][]string
+
 	// ServiceLevelID is the service level the ticket is owed, where it has one;
 	// the moments below are counted from its opening in the level's calendar,
 	// and are empty for a promise the level does not make.
@@ -294,6 +301,10 @@ const (
 	HistoryAttachment   HistoryEvent = "attachment"
 	HistoryServiceLevel HistoryEvent = "sla"
 	HistoryMerged       HistoryEvent = "merged"
+
+	// HistoryField is a dynamic field changed, each value written with its
+	// field's label as the field was called then.
+	HistoryField HistoryEvent = "field"
 )
 
 // HistoryEvents lists every kind of thing that happens to a ticket, which is
@@ -302,7 +313,7 @@ func HistoryEvents() []HistoryEvent {
 	return []HistoryEvent{
 		HistoryCreated, HistoryTitle, HistoryQueue, HistoryState, HistoryPriority, HistoryType,
 		HistoryOwner, HistoryResponsible, HistoryContact, HistoryOrganisation, HistoryLock, HistoryPending,
-		HistoryArticle, HistoryTime, HistoryAttachment, HistoryServiceLevel, HistoryMerged,
+		HistoryArticle, HistoryTime, HistoryAttachment, HistoryServiceLevel, HistoryMerged, HistoryField,
 	}
 }
 

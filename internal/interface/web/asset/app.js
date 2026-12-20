@@ -23,6 +23,7 @@ const cache = {
   templates: [], templateQueues: [], ticketTemplates: [], systemAddresses: [], systemAddressQueues: [],
   widgets: [], widgetSearches: [],
   queueSenders: [],
+  dynamicFields: [],
   mailboxes: [], mailboxQueues: [],
   mailFilters: [],
   mailOAuthProfiles: [],
@@ -545,7 +546,7 @@ const FIELD_NAMES = {
   keep: 'Backups kept',
   keywords: 'Keywords',
   kind: 'Shown as',
-  label: 'Name on the sign-in form',
+  label: 'Name shown',
   language: 'Language',
   ldapSyncMaxDeleteRatio: 'Deletion limit',
   legalNotice: 'Legal notice',
@@ -557,6 +558,7 @@ const FIELD_NAMES = {
   macroIds: 'Macros',
   mailOff: 'Not by mail',
   managerId: 'Change manager',
+  maxLength: 'Longest text',
   messages: 'Texts',
   minutes: 'Minutes',
   name: 'Name',
@@ -565,6 +567,7 @@ const FIELD_NAMES = {
   number: 'Number',
   oauthProfileId: 'Sign-in profile',
   object: 'Kind of record',
+  options: 'Options',
   order: 'Direction',
   organisation: 'Organisation',
   organisationId: 'Organisation',
@@ -582,6 +585,7 @@ const FIELD_NAMES = {
   plannedMinutes: 'Planned effort (minutes)',
   plannedStartAt: 'Planned start',
   port: 'Port',
+  position: 'Position in the form',
   priorityId: 'Priority',
   q: 'Search',
   query: 'The search',
@@ -648,8 +652,16 @@ const FIELD_NAMES = {
   zone: 'Timezone',
 };
 
-/** fieldName names a refused field the way the screen names it, in the reader's language. */
+/**
+ * fieldName names a refused field the way the screen names it, in the reader's
+ * language. A dynamic field is refused as fields.<name>, the path the request
+ * named it by, and is named by its label - which is the installation's own, in
+ * whatever language it was written in.
+ */
 function fieldName(field) {
+  const dynamic = field.startsWith('fields.') ? field.slice('fields.'.length) : null;
+  if (dynamic !== null) return cache.dynamicFields.find((one) => one.name === dynamic)?.label ?? dynamic;
+
   return t(`field.${field}`, FIELD_NAMES[field] ?? field);
 }
 
@@ -3198,6 +3210,7 @@ const THINGS = {
   notifications: () => t('things.notifications', 'Notifications'),
   templates: () => t('things.templates', 'Answer templates'),
   systemAddresses: () => t('things.systemAddresses', 'System addresses'),
+  dynamicFields: () => t('things.dynamicFields', 'Fields of your own'),
   widgets: () => t('things.widgets', 'Widgets'),
   faqArticles: () => t('things.faqArticles', 'Articles'),
   faqCategories: () => t('things.faqCategories', 'Categories'),
@@ -4241,6 +4254,8 @@ const PATTERN_MESSAGES = {
   // mailto: and ftp:, which the server refuses.
   'https?://.+': () => t('valid.httpUrl', 'Please enter an address beginning with http:// or https://.'),
   '.*%s.*': () => t('valid.userFilter', 'Please put %s where the login name goes.'),
+  // A dynamic field's name, as model.ValidFieldName takes it.
+  '[A-Za-z][A-Za-z0-9]*': () => t('valid.fieldName', 'Please use letters and digits only, beginning with a letter.'),
 };
 
 /** What a field's rule says about its value, or nothing where it has no objection. */
@@ -9793,6 +9808,377 @@ function wireSysConfig() {
   $('#sysconfig-cancel').addEventListener('click', resetSysConfigForm);
 }
 
+// ----------------------------------------------------------- dynamic fields
+
+/** What a dynamic field can be kept on, in words, as the server names it. */
+const FIELD_OBJECT_TITLES = {
+  ticket: 'Ticket',
+  contact: 'Contact',
+  organisation: 'Organisation',
+  faq: 'Knowledge base article',
+};
+
+/** What a dynamic field can hold, in words, as the server names it. */
+const FIELD_TYPE_TITLES = {
+  text: 'One line of text',
+  textarea: 'Text of several lines',
+  selection: 'One of a list',
+  multiselect: 'Any of a list',
+  date: 'Date',
+  datetime: 'Date and time',
+  checkbox: 'Checkbox',
+};
+
+/** The longest value a field keeps where it names no bound: model.MaxFieldValueLength. */
+const MAX_FIELD_VALUE_LENGTH = 4000;
+
+/** The kind of record a field is kept on, in the reader's language. */
+function fieldObjectName(object) {
+  return t(`fieldobject.${object}`, FIELD_OBJECT_TITLES[object] ?? object);
+}
+
+/** What a field holds, in the reader's language. */
+function fieldTypeName(type) {
+  return t(`fieldtype.${type}`, FIELD_TYPE_TITLES[type] ?? type);
+}
+
+/** Whether a field's values are chosen from its options. */
+function choosesFromOptions(type) {
+  return type === 'selection' || type === 'multiselect';
+}
+
+/**
+ * Reads the dynamic fields, for whoever is shown a record that holds them or
+ * enters them, and draws their card for whoever administers.
+ */
+async function loadDynamicFields() {
+  if (!['tickets:read', 'customers:read', 'faq:read', 'settings:manage'].some((right) => can(right))) return;
+
+  cache.dynamicFields = (await api('/dynamic-fields'))?.items ?? [];
+
+  const tbody = $('#table-dynfield tbody');
+  if (!tbody || !can('settings:manage')) return;
+
+  fillTable(tbody, cache.dynamicFields.map((field) => el('tr', {},
+    el('td', { class: 'text', text: field.label }),
+    el('td', { class: 'text' }, el('code', { text: field.name })),
+    el('td', { class: 'text', text: fieldObjectName(field.object) }),
+    el('td', { class: 'text', text: fieldTypeName(field.type) }),
+    el('td', { text: field.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { class: 'actions' },
+      el('button', {
+        class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editDynamicField(field),
+      }),
+      deleteButton({
+        label: `${t('entity.field', 'Field')} "${field.label}"`,
+        path: `/dynamic-fields/${field.id}`,
+        message: t('msg.fieldDeleted', 'Field deleted'),
+        after: refreshAll,
+        things: THINGS.dynamicFields,
+      })),
+  )), 6, t('dynfield.empty', 'No fields of your own yet.'));
+
+  const form = $('#form-dynfield');
+  if (form && !beingEdited(form) && !form.elements.id.value) fillDynamicFieldChoices(form);
+}
+
+/** Fills the field form's choices of what a field is kept on and holds, choosing field's or the first. */
+function fillDynamicFieldChoices(form, field = null) {
+  fillSelect(form.elements.object,
+    Object.keys(FIELD_OBJECT_TITLES).map((object) => ({ value: object, label: fieldObjectName(object) })),
+    { labelKey: 'label', valueKey: 'value' });
+  fillSelect(form.elements.type,
+    Object.keys(FIELD_TYPE_TITLES).map((type) => ({ value: type, label: fieldTypeName(type) })),
+    { labelKey: 'label', valueKey: 'value' });
+
+  form.elements.object.value = field?.object ?? 'ticket';
+  form.elements.type.value = field?.type ?? 'text';
+  showDynamicFieldType(form);
+}
+
+/**
+ * Shows the parts of the field form its type takes - options for a list, a bound
+ * for a text - and the options stop being required with their box, because a
+ * hidden control that is still required cannot be submitted past.
+ */
+function showDynamicFieldType(form) {
+  const type = form.elements.type.value;
+  const listed = choosesFromOptions(type);
+
+  $('#dynfield-options').hidden = !listed;
+  form.elements.options.required = listed;
+  $('#dynfield-length').hidden = type !== 'text' && type !== 'textarea';
+}
+
+/** The options the field form's lines name: key = words shown, or a key that is its own words. */
+function optionsOf(text) {
+  return text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+    const at = line.indexOf('=');
+    if (at < 0) return { key: line, label: line };
+
+    return { key: line.slice(0, at).trim(), label: line.slice(at + 1).trim() };
+  });
+}
+
+/** A field's options as the form's lines write them. */
+function optionLines(options) {
+  return (options ?? []).map((option) => (option.key === option.label ? option.key : `${option.key} = ${option.label}`))
+    .join('\n');
+}
+
+/** Sends the field form, adding a field or correcting one - never its name, kind or type. */
+function saveDynamicField(form) {
+  const id = form.elements.id.value;
+  const type = form.elements.type.value;
+  const body = JSON.stringify({
+    ...(id ? {} : { name: form.elements.name.value.trim(), object: form.elements.object.value, type }),
+    label: form.elements.label.value.trim(),
+    options: choosesFromOptions(type) ? optionsOf(form.elements.options.value) : [],
+    maxLength: type === 'text' || type === 'textarea' ? Number(form.elements.maxLength.value) || 0 : 0,
+    customer: form.elements.customer.checked,
+    valid: form.elements.valid.checked,
+    position: Number(form.elements.position.value) || 0,
+  });
+
+  mutate(
+    () => (id ? api(`/dynamic-fields/${id}`, { method: 'PUT', body }) : api('/dynamic-fields', { method: 'POST', body })),
+    id ? t('msg.fieldSaved', 'Field saved') : t('msg.fieldCreated', 'Field created'),
+    async () => { resetDynamicFieldForm(); await refreshAll(); },
+  );
+}
+
+/** Opens a field in the form, to correct it: its name, kind and type stand as they are. */
+function editDynamicField(field) {
+  const form = $('#form-dynfield');
+
+  form.elements.id.value = String(field.id);
+  form.elements.name.value = field.name;
+  form.elements.name.readOnly = true;
+  form.elements.label.value = field.label;
+  fillDynamicFieldChoices(form, field);
+  form.elements.object.disabled = true;
+  form.elements.type.disabled = true;
+  form.elements.options.value = optionLines(field.options);
+  form.elements.maxLength.value = field.maxLength ? String(field.maxLength) : '';
+  form.elements.position.value = String(field.position ?? 0);
+  form.elements.customer.checked = field.customer;
+  form.elements.valid.checked = field.valid;
+
+  // Drawn rather than declared with a key, because it carries the field's
+  // label; see editRole for why the key has to come off.
+  const heading = $('#dynfield-form-title');
+  delete heading.dataset.i18n;
+  delete heading.dataset.i18nSource;
+
+  redrawable('dynamicFieldFormTitle', () => {
+    heading.textContent = t('dynfield.edit', 'Edit the field {0}').replace('{0}', field.label);
+  });
+
+  swapTheLabel($('#dynfield-submit'), 'action.save', 'Save');
+  correctInAWindow(form, resetDynamicFieldForm, $('#dynfield-cancel'));
+  form.elements.label.focus();
+}
+
+/** Puts the field form back to adding one. */
+function resetDynamicFieldForm() {
+  const form = $('#form-dynfield');
+  if (!form) return;
+
+  form.reset();
+  form.elements.id.value = '';
+  form.elements.name.readOnly = false;
+  form.elements.object.disabled = false;
+  form.elements.type.disabled = false;
+  fillDynamicFieldChoices(form);
+
+  stopRedrawing('dynamicFieldFormTitle');
+  swapTheLabel($('#dynfield-form-title'), 'dynfield.create', 'Add a field');
+  swapTheLabel($('#dynfield-submit'), 'action.create', 'Create');
+  $('#dynfield-cancel').hidden = true;
+  closeFormPopup(form);
+}
+
+/** Wires the field form. */
+function wireDynamicFields() {
+  const form = $('#form-dynfield');
+
+  form.addEventListener('submit', (e) => { e.preventDefault(); saveDynamicField(form); });
+  form.elements.type.addEventListener('change', () => showDynamicFieldType(form));
+  $('#dynfield-cancel').addEventListener('click', resetDynamicFieldForm);
+}
+
+/** A list's values a record holds that its field no longer offers, as options of their own. */
+function optionsNoLongerOffered(field, values = []) {
+  if (!choosesFromOptions(field.type)) return [];
+
+  return values.filter((value) => !field.options.some((option) => option.key === value))
+    .map((value) => ({ key: value, label: value }));
+}
+
+/**
+ * The controls a dynamic field is entered with, named dynamic.<name> - never the
+ * bare name, which may be one the form's own controls have, id among them. A
+ * moment is a day and a time of day in the reader's zone, as a ticket's wait is.
+ */
+function fieldControls(field) {
+  const name = `dynamic.${field.name}`;
+  const longest = String(field.maxLength || MAX_FIELD_VALUE_LENGTH);
+  const options = () => field.options.map((option) => el('option', { value: option.key, text: option.label }));
+
+  switch (field.type) {
+    case 'textarea':
+      return [el('label', { class: 'wide' }, field.label, el('textarea', { name, rows: '3', maxlength: longest }))];
+    case 'selection':
+      return [el('label', {}, field.label, el('select', { name }, el('option', { value: '', text: '–' }), ...options()))];
+    case 'multiselect':
+      return [el('label', {}, field.label,
+        el('select', { name, multiple: true, size: String(Math.min(Math.max(field.options.length, 2), 5)) }, ...options()))];
+    case 'date':
+      return [el('label', {}, field.label, el('input', { type: 'date', name }))];
+    case 'datetime':
+      return [
+        el('label', {}, field.label, el('input', { type: 'date', name })),
+        el('label', {}, t('ticket.pendingTime', 'at'), el('input', { type: 'time', name: `${name}.time` })),
+      ];
+    case 'checkbox':
+      return [el('label', { class: 'switch' }, el('input', { type: 'checkbox', name }),
+        el('span', { class: 'switch-track' }), el('span', { class: 'switch-label', text: field.label }))];
+    default:
+      return [el('label', {}, field.label, el('input', { type: 'text', name, maxlength: longest }))];
+  }
+}
+
+/** Fills a dynamic field's controls with the values a record holds. */
+function fillFieldControls(form, field, values) {
+  const control = form.elements[`dynamic.${field.name}`];
+  if (!control) return;
+
+  switch (field.type) {
+    case 'selection':
+    case 'multiselect':
+      for (const option of control.options) option.selected = values.includes(option.value);
+      if (field.type === 'selection' && !values.length) control.value = '';
+      break;
+    case 'checkbox':
+      control.checked = values[0] === '1';
+      break;
+    case 'date':
+      setDateField(control, values[0] ?? '');
+      break;
+    case 'datetime': {
+      const moment = values[0] ? dayAndTimeIn(values[0], readerZone()) : { day: '', time: '' };
+      setDateField(control, moment.day);
+      form.elements[`dynamic.${field.name}.time`].value = moment.time;
+      break;
+    }
+    default:
+      control.value = values[0] ?? '';
+  }
+}
+
+/** What a dynamic field's controls hold, as the field keeps it. */
+function fieldValuesOf(form, field) {
+  const control = form.elements[`dynamic.${field.name}`];
+  if (!control) return [];
+
+  switch (field.type) {
+    case 'multiselect':
+      return [...control.selectedOptions].map((option) => option.value);
+    case 'checkbox':
+      return control.checked ? ['1'] : [];
+    case 'datetime':
+      return control.value
+        ? [momentIn(control.value, form.elements[`dynamic.${field.name}.time`].value, readerZone()).replace('.000Z', 'Z')]
+        : [];
+    default: {
+      const value = control.value.trim();
+
+      return value ? [value] : [];
+    }
+  }
+}
+
+/**
+ * Draws the controls of a ticket's dynamic fields into its form: every field kept
+ * on tickets that is still offered and, on a correction, every one the ticket
+ * holds a value of, retired or not, because a value may stay - an option taken
+ * off its field among them. Drawn anew only when that changes, because every
+ * date field is drawn in the reader's convention for good; what the ticket holds
+ * is filled in every time, and kept beside the controls so that a correction
+ * sends only what changed.
+ */
+function drawTicketFields(form, ticket) {
+  const box = $('#ticket-fields', form);
+  if (!box) return;
+
+  const held = ticket?.fields ?? {};
+  const fields = cache.dynamicFields
+    .filter((field) => field.object === 'ticket' && (field.valid || held[field.name]?.length))
+    .map((field) => ({ ...field, options: [...field.options, ...optionsNoLongerOffered(field, held[field.name])] }));
+
+  const drawn = JSON.stringify(fields);
+  if (box.dataset.drawn !== drawn) {
+    box.replaceChildren(...fields.flatMap(fieldControls));
+    enhanceDateFields(box);
+    box.dataset.drawn = drawn;
+  }
+
+  for (const field of fields) fillFieldControls(form, field, held[field.name] ?? []);
+
+  box.dataset.held = JSON.stringify(held);
+  box.hidden = fields.length === 0;
+}
+
+/**
+ * What a ticket's form sends of its dynamic fields: on opening, every field given
+ * a value; on a correction only what changed from what the ticket held - as a set,
+ * because the order a list shows its options in is not the order they were
+ * chosen in - so that a value somebody else changed meanwhile is not put back.
+ */
+function ticketFieldsSent(form, correcting) {
+  const held = JSON.parse($('#ticket-fields', form)?.dataset.held || '{}');
+  const fields = {};
+
+  for (const field of cache.dynamicFields) {
+    if (field.object !== 'ticket' || !form.elements[`dynamic.${field.name}`]) continue;
+
+    const values = fieldValuesOf(form, field);
+    const before = held[field.name] ?? [];
+    const same = values.length === before.length && values.every((value) => before.includes(value));
+
+    if (correcting ? !same : values.length > 0) fields[field.name] = values;
+  }
+
+  return Object.keys(fields).length ? { fields } : {};
+}
+
+/** A dynamic field's values as a reader is shown them: an option by its words, a day and a moment as dates are. */
+function shownFieldValues(field, values) {
+  return values.map((value) => {
+    if (field.type === 'checkbox') return t('catalog.validYes', 'yes');
+    if (field.type === 'date') return fmtDate(value);
+    if (field.type === 'datetime') return fmtMoment(value);
+
+    return field.options.find((option) => option.key === value)?.label ?? value;
+  }).join(', ');
+}
+
+/**
+ * The facts a ticket's dynamic fields add to its detail: every one it holds a
+ * value of, by its label, in the fields' order - and by its name where the
+ * reader's list does not have it.
+ */
+function ticketFieldFacts(ticket, fact) {
+  const held = ticket.fields ?? {};
+  const known = cache.dynamicFields.filter((field) => field.object === 'ticket' && held[field.name]?.length);
+  const unknown = Object.keys(held).filter((name) => !known.some((field) => field.name === name)).sort();
+
+  return [
+    ...known.flatMap((field) => fact(field.label, shownFieldValues(field, held[field.name]))),
+    ...unknown.flatMap((name) => fact(name, held[name].join(', '))),
+  ];
+}
+
 // -------------------------------------------------------- searched choices
 
 /**
@@ -12692,6 +13078,7 @@ const HISTORY_SENTENCES = {
   attachment: () => t('history.attachment', 'Attached {1}'),
   sla: () => t('history.sla', 'Changed the service level from {0} to {1}'),
   merged: () => t('history.merged', 'Merged ticket {0} into ticket {1}'),
+  field: () => t('history.field', 'Changed {0} to {1}'),
 };
 
 /** The ticket that is open, as the server last answered it, or nobody. */
@@ -14221,6 +14608,7 @@ function drawTicketDetail(ticket, articles, history) {
       text: t('ticket.openMergedInto', 'the ticket it went into'),
       onclick: () => openTicket(ticket.mergedInto).catch((err) => toastFailure(err)),
     })) : []),
+    ...ticketFieldFacts(ticket, fact),
     ...fact(t('ticket.opened', 'Opened'),
       `${fmtMoment(ticket.createdAt)}${ticket.createdByName ? ` – ${ticket.createdByName}` : ''}`),
     ...fact(t('ticket.accounted', 'Time noted'),
@@ -14414,6 +14802,8 @@ function fillTicketForm(form, ticket, assignees) {
     form.elements.typeId.value = String(shipped(cache.types, 'unclassified') ?? form.elements.typeId.value);
     form.elements.priorityId.value = String(shipped(cache.priorities, 'normal') ?? form.elements.priorityId.value);
   }
+
+  drawTicketFields(form, ticket);
 }
 
 /**
@@ -14512,6 +14902,7 @@ function saveTicket(form) {
       minutes: Number(form.elements.minutes.value) || 0,
       ...(can('customers:read') && value('contactId') ? { contactId: value('contactId') } : {}),
       ...(value('serviceLevelId') ? { serviceLevelId: value('serviceLevelId') } : {}),
+      ...ticketFieldsSent(form, false),
     });
 
     mutate(() => api('/tickets', { method: 'POST', body }), t('msg.ticketOpened', 'Ticket opened'),
@@ -14539,6 +14930,7 @@ function saveTicket(form) {
     ...(waits && day ? { pendingUntil: momentIn(day, form.elements.pendingTime.value, readerZone()) } : {}),
     ...(can('customers:read') ? customerChange(form, openTicketShown) : {}),
     ...(value('serviceLevelId') ? { serviceLevelId: value('serviceLevelId') } : { clearServiceLevel: true }),
+    ...ticketFieldsSent(form, true),
   };
 
   // saveForm rather than mutate: a corrected ticket stays in the form, unlike a
@@ -17706,6 +18098,9 @@ const CHANGE_SENTENCES = {
   'template.created': () => t('change.templateCreated', 'Created the answer template {0}'),
   'template.updated': () => t('change.templateUpdated', 'Changed the answer template {0}'),
   'template.deleted': () => t('change.templateDeleted', 'Deleted the answer template {0}'),
+  'field.created': () => t('change.fieldCreated', 'Added the field {0}'),
+  'field.updated': () => t('change.fieldUpdated', 'Changed the field {0}'),
+  'field.deleted': () => t('change.fieldDeleted', 'Deleted the field {0}'),
   'systemAddress.created': () => t('change.systemAddressCreated', 'Created the system address {0}'),
   'systemAddress.updated': () => t('change.systemAddressUpdated', 'Changed the system address {0}'),
   'systemAddress.deleted': () => t('change.systemAddressDeleted', 'Deleted the system address {0}'),
@@ -19390,6 +19785,7 @@ function forgetTheLastAccount() {
   cache.states = [];
   cache.priorities = [];
   cache.types = [];
+  cache.dynamicFields = [];
   cache.found = {};
   cache.sysconfig = [];
   cache.calendars = [];
@@ -20347,6 +20743,16 @@ const TOUR_STEPS = [
     text: () => t('tour.sysconfig.text',
       'The options of the system configuration with their defaults, under the names QubitDesk gives them. '
       + 'Only what was changed is kept, and putting an option back to its default forgets it again.'),
+  },
+  {
+    target: '#dynfield-card',
+    view: 'admin',
+    permission: 'settings:manage',
+    title: () => t('tour.dynfield.title', 'Fields of your own'),
+    text: () => t('tour.dynfield.text',
+      'What tickets, contacts, organisations and articles hold beyond what QubitDesk gives them - '
+      + 'a text, a date, a choice from a list. A field of tickets is filled in where a ticket is opened '
+      + 'and corrected, and shown in its detail.'),
   },
   {
     target: '#form-branding',
@@ -27182,6 +27588,7 @@ async function refreshAll() {
   // Roles first: the user table renders a role picker from them.
   await loadRoles();
   await loadSysConfig();
+  await loadDynamicFields();
   await loadTicketSetup();
   await loadCommunication();
   await loadCustomers();
@@ -27271,6 +27678,7 @@ function wireForms() {
   wireConfigItems();
   wireItsmChanges();
   wireSysConfig();
+  wireDynamicFields();
   wireCalendars();
   wireSla();
   wireUnlockTypes();
@@ -27297,7 +27705,7 @@ function wireForms() {
     ['priority', () => resetCatalogForm('priority')], ['type', () => resetCatalogForm('type')],
     ['calendar', resetCalendarForm], ['sla', resetSlaForm],
     ['notification', resetNotificationForm], ['template', resetTemplateForm], ['mailbox', resetMailboxForm],
-    ['sysaddress', resetSystemAddressForm],
+    ['sysaddress', resetSystemAddressForm], ['dynfield', resetDynamicFieldForm],
     ['mailfilter', resetMailFilterForm], ['mailoauth', resetMailOAuthForm],
     ['catalog', resetGeneralCatalogForm],
     ['macro', resetMacroForm], ['plan', resetPlanForm], ['job', resetJobForm],

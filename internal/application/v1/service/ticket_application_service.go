@@ -16,6 +16,7 @@ import (
 // TicketService works the tickets.
 type TicketService interface {
 	ListTickets(ctx context.Context, caller *Principal, filter TicketListFilter) ([]*model.Ticket, uint, error)
+	NamedFields(ctx context.Context, ticket *model.Ticket) (map[string][]string, error)
 	Breakdown(
 		ctx context.Context, caller *Principal, filter TicketListFilter, by repository.TicketBreakdown,
 	) (map[uint]uint, error)
@@ -177,6 +178,10 @@ type TicketApplicationService struct {
 	unlockTypes repository.UnlockStateTypeRepository
 
 	outgoing OutgoingServer
+
+	// fields are the dynamic fields a ticket's values are checked against; nil
+	// keeps a ticket without any - see WithDynamicFields.
+	fields repository.DynamicFieldRepository
 
 	// addresses are the system addresses: what a queue sends from, which of
 	// them a message is written to, and which are the installation's own; nil
@@ -448,6 +453,10 @@ func (s *TicketApplicationService) CreateTicket(
 		return nil, err
 	}
 
+	if err := s.changeFields(ctx, ticket, cmd.Fields, nil); err != nil {
+		return nil, err
+	}
+
 	article.AuthorID = callerID(caller)
 	article.CreatedAt = now
 
@@ -548,6 +557,10 @@ func (s *TicketApplicationService) UpdateTicket(
 	}
 
 	if err := s.changeOwed(ctx, ticket, cmd.ServiceLevelID, cmd.ClearServiceLevel, change); err != nil {
+		return nil, err
+	}
+
+	if err := s.changeFields(ctx, ticket, cmd.Fields, change); err != nil {
 		return nil, err
 	}
 

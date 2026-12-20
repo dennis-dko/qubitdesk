@@ -162,6 +162,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		await send('/mail-oauth-profiles', { name: 'Google', authUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
 			tokenUrl: 'https://oauth2.googleapis.com/token', clientId: 'client-1' });
 		await send('/system-addresses', { email: 'desk@example.com', queueId: queue.id });
+		await send('/dynamic-fields', { name: 'Device', label: 'Device', object: 'ticket', type: 'text' });
 		const todo = await send('/me/ticket-searches', { name: 'Still to do', query: 'unfinished=true' });
 		await send('/me/dashboard-widgets', { searchId: todo.id, kind: 'count' });
 		const printers = await send('/faq/categories', { name: 'Printers' });
@@ -212,6 +213,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		"form-mailfilter":   `#table-mailfilter tbody button[data-action="edit"]`,
 		"form-mailoauth":    `#table-mailoauth tbody button[data-action="edit"]`,
 		"form-sysaddress":   `#table-sysaddress tbody button[data-action="edit"]`,
+		"form-dynfield":     `#table-dynfield tbody button[data-action="edit"]`,
 		"form-widget":       `#overview-widgets button[data-action="edit"]`,
 		"form-faq-category": `#table-faq-category tbody td.actions button.link:not(.danger)`,
 		"form-faq-article":  `#table-faq tbody td.actions button.link:not(.danger)`,

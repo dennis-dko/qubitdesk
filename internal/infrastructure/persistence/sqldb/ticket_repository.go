@@ -63,6 +63,10 @@ func (r *TicketRepository) Create(
 
 		first.TicketID = newID
 
+		if err := writeFieldChanges(ctx, tx, newID, ticket.FieldChanges); err != nil {
+			return err
+		}
+
 		if _, err := insertArticle(ctx, tx, first, minutes); err != nil {
 			return err
 		}
@@ -104,6 +108,10 @@ func (r *TicketRepository) GetByID(ctx context.Context, id uint) (*model.Ticket,
 		return nil, apperror.Internal(err)
 	}
 
+	if ticket.Fields, err = fieldValues(ctx, r.base, model.FieldOnTicket, id); err != nil {
+		return nil, err
+	}
+
 	return ticket, nil
 }
 
@@ -114,6 +122,10 @@ func (r *TicketRepository) Update(
 ) (*model.Ticket, error) {
 	err := r.withTx(ctx, func(tx base) error {
 		if err := writeTicket(ctx, tx, ticket); err != nil {
+			return err
+		}
+
+		if err := writeFieldChanges(ctx, tx, ticket.ID, ticket.FieldChanges); err != nil {
 			return err
 		}
 
@@ -385,6 +397,10 @@ func (r *TicketRepository) Delete(ctx context.Context, id uint) error {
 		}
 
 		if err := deleteLinksOf(ctx, tx, model.LinkTicket, id); err != nil {
+			return err
+		}
+
+		if err := deleteFieldValues(ctx, tx, model.FieldOnTicket, id); err != nil {
 			return err
 		}
 

@@ -85,6 +85,10 @@ type TicketDetailResponse struct {
 	// offered to where the customer has not written by mail. Read with one
 	// ticket rather than with a list, which has no answer to write.
 	ContactAddress string `json:"contactAddress,omitempty"`
+
+	// Fields are the values of the ticket's dynamic fields, by field name, as
+	// they are kept; read with one ticket rather than with a list.
+	Fields map[string][]string `json:"fields"`
 }
 
 // CreateTicketRequest opens a ticket with the article it starts from.
@@ -105,6 +109,9 @@ type CreateTicketRequest struct {
 	Subject         *string    `json:"subject"`
 	Body            *string    `json:"body"`
 	Minutes         int        `json:"minutes"`
+
+	// Fields are the values of the ticket's dynamic fields, by field name.
+	Fields map[string][]string `json:"fields"`
 }
 
 // UpdateTicketRequest changes a ticket; an absent field is left as it was, and
@@ -128,6 +135,10 @@ type UpdateTicketRequest struct {
 	ServiceLevelID    *uint      `json:"serviceLevelId"`
 	ClearServiceLevel bool       `json:"clearServiceLevel"`
 	Locked            *bool      `json:"locked"`
+
+	// Fields changes the dynamic fields it names, by field name; an empty list
+	// clears one, and a field it does not name stays as it was.
+	Fields map[string][]string `json:"fields"`
 }
 
 // ArticleRequest writes an article in a ticket, with the time worked for it and
@@ -272,7 +283,7 @@ func (h *TicketHandler) Create(c *gofr.Context) (any, error) {
 		TypeID: req.TypeID, PendingUntil: req.PendingUntil, OwnerID: req.OwnerID, ResponsibleID: req.ResponsibleID,
 		ContactID: req.ContactID, OrganisationID: req.OrganisationID, ServiceLevelID: req.ServiceLevelID,
 		Channel: req.Channel, CustomerVisible: req.CustomerVisible, Subject: req.Subject, Body: req.Body,
-		Minutes: req.Minutes,
+		Minutes: req.Minutes, Fields: req.Fields,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -305,6 +316,7 @@ func (h *TicketHandler) Update(c *gofr.Context) (any, error) {
 		ContactID: req.ContactID, ClearContact: req.ClearContact,
 		OrganisationID: req.OrganisationID, ClearOrganisation: req.ClearOrganisation,
 		ServiceLevelID: req.ServiceLevelID, ClearServiceLevel: req.ClearServiceLevel, Locked: req.Locked,
+		Fields: req.Fields,
 	}); err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -574,9 +586,14 @@ func (h *TicketHandler) detail(c *gofr.Context, caller *service.Principal, id ui
 		return nil, toHTTPError(err)
 	}
 
+	fields, err := h.tickets.NamedFields(c, ticket)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	return TicketDetailResponse{
 		TicketResponse: newTicketResponse(ticket, names), AccountedMinutes: minutes, Watching: watching,
-		ContactAddress: address,
+		ContactAddress: address, Fields: fields,
 	}, nil
 }
 

@@ -102,7 +102,7 @@ type AdminLogPage struct {
 var adminLogAreas = map[string][]string{
 	"accounts":      {"user.", "users.", "contact.portal"},
 	"roles":         {"role.", "roles."},
-	"settings":      {"settings.", "sysconfig."},
+	"settings":      {"settings.", "sysconfig.", "field."},
 	"installation":  {"installation."},
 	"directory":     {"directory."},
 	"ticketsetup":   {"queue.", "state.", "priority.", "type.", "calendar.", "serviceLevel.", "unlockStateTypes."},

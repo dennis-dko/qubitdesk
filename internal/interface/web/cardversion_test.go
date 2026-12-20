@@ -15,6 +15,7 @@ var notVersioned = map[string]string{
 	"form-sysconfig":       "one option's value at a time, and the choice made last is the one meant",
 	"form-sync-schedule":   "saves the whole directory, with the version its connection card was filled with",
 	"form-changes-filters": "filters the administration log and saves nothing",
+	"form-dynfield":        "one field among others, corrected as a queue or a state is on the other screens of Settings, none of which carries a version",
 }
 
 // Every form on the Settings screen says which version it was filled with, or

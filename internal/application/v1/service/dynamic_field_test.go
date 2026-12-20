@@ -1,0 +1,162 @@
+package service_test
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
+)
+
+// A dynamic field is checked whole as it is saved: a name that identifies it,
+// a kind of record and a type there are, options for a selection and none for
+// anything else, and a bound only a text takes. Its name, its record and its
+// type stay as it was made, and a field records hold values of is retired
+// rather than deleted.
+func TestADynamicFieldIsCheckedAsItIsSaved(t *testing.T) {
+	ctx := context.Background()
+	repo := memory.NewDynamicFieldRepository()
+	fields := service.NewDynamicFieldApplicationService(repo)
+
+	device, err := fields.Create(ctx, command.DynamicFieldCommand{
+		Name: ptr("Device"), Label: ptr(" Device "), Object: ptr("ticket"), Type: ptr("selection"),
+		Options: &[]command.FieldOptionCommand{{Key: "laptop", Label: "Laptop"}, {Key: "desktop", Label: "Desktop"}},
+	})
+	if err != nil || device.Label != "Device" || !device.Valid || len(device.Options) != 2 {
+		t.Fatalf("the field was kept as %+v, %v", device, err)
+	}
+
+	for _, tc := range []struct {
+		name  string
+		cmd   command.DynamicFieldCommand
+		field string
+	}{
+		{"no name", command.DynamicFieldCommand{Label: ptr("x"), Object: ptr("ticket"), Type: ptr("text")}, "name"},
+		{"a name that is no identifier", command.DynamicFieldCommand{
+			Name: ptr("Asset tag"), Label: ptr("x"), Object: ptr("ticket"), Type: ptr("text"),
+		}, "name"},
+		{"a record there is not", command.DynamicFieldCommand{
+			Name: ptr("Tag"), Label: ptr("x"), Object: ptr("invoice"), Type: ptr("text"),
+		}, "object"},
+		{"a type there is not", command.DynamicFieldCommand{
+			Name: ptr("Tag"), Label: ptr("x"), Object: ptr("ticket"), Type: ptr("colour"),
+		}, "type"},
+		{"a selection of nothing", command.DynamicFieldCommand{
+			Name: ptr("Tag"), Label: ptr("x"), Object: ptr("ticket"), Type: ptr("selection"),
+		}, "options"},
+		{"options on a text", command.DynamicFieldCommand{
+			Name: ptr("Tag"), Label: ptr("x"), Object: ptr("ticket"), Type: ptr("text"),
+			Options: &[]command.FieldOptionCommand{{Key: "a", Label: "A"}},
+		}, "options"},
+		{"a key twice", command.DynamicFieldCommand{
+			Name: ptr("Tag"), Label: ptr("x"), Object: ptr("ticket"), Type: ptr("selection"),
+			Options: &[]command.FieldOptionCommand{{Key: "a", Label: "A"}, {Key: "a", Label: "B"}},
+		}, "options"},
+		{"a bound on a date", command.DynamicFieldCommand{
+			Name: ptr("Due"), Label: ptr("x"), Object: ptr("ticket"), Type: ptr("date"), MaxLength: ptr(10),
+		}, "maxLength"},
+		{"no label", command.DynamicFieldCommand{
+			Name: ptr("Tag"), Label: ptr(" "), Object: ptr("ticket"), Type: ptr("text"),
+		}, "label"},
+		{"a place past any form", command.DynamicFieldCommand{
+			Name: ptr("Tag"), Label: ptr("x"), Object: ptr("ticket"), Type: ptr("text"), Position: ptr(1 << 40),
+		}, "position"},
+		{"a place before the first", command.DynamicFieldCommand{
+			Name: ptr("Tag"), Label: ptr("x"), Object: ptr("ticket"), Type: ptr("text"), Position: ptr(-1),
+		}, "position"},
+	} {
+		_, err := fields.Create(ctx, tc.cmd)
+		invalidFields(t, err, tc.field)
+	}
+
+	_, err = fields.Create(ctx, command.DynamicFieldCommand{
+		Name: ptr("Device"), Label: ptr("Again"), Object: ptr("contact"), Type: ptr("text"),
+	})
+	refusedWith(t, err, "fieldNameTaken")
+
+	_, err = fields.Update(ctx, device.ID, command.DynamicFieldCommand{Type: ptr("text")})
+	invalidFields(t, err, "type")
+
+	repo.UseInRecords(device.ID, 3)
+	refusedWith(t, fields.Delete(ctx, device.ID), "fieldInUse")
+}
+
+// A ticket is opened and changed with its dynamic fields' values: each checked
+// against its field, written into the history as the field's label and what
+// it held and holds, cleared by nothing, and refused by the field's name where
+// the field is not kept on tickets, or is no longer offered and the ticket
+// does not hold it already.
+func TestATicketKeepsItsDynamicFields(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	repo := memory.NewDynamicFieldRepository()
+	tickets := f.tickets.WithDynamicFields(repo)
+
+	_, _ = repo.Save(ctx, &model.DynamicField{Name: "Device", Label: "Device", Object: model.FieldOnTicket,
+		Type: model.DynamicSelection, Valid: true,
+		Options: []model.FieldOption{{Key: "laptop", Label: "Laptop"}, {Key: "desktop", Label: "Desktop"}}})
+	retired, _ := repo.Save(ctx, &model.DynamicField{Name: "Old", Label: "Old", Object: model.FieldOnTicket,
+		Type: model.DynamicText})
+	_, _ = repo.Save(ctx, &model.DynamicField{Name: "Customer", Label: "Customer number",
+		Object: model.FieldOnContact, Type: model.DynamicText, Valid: true})
+
+	opened, err := tickets.CreateTicket(ctx, f.agent, command.CreateTicketCommand{
+		Title: ptr("Printer"), QueueID: &f.desk.ID, Body: ptr("It jams."),
+		Fields: map[string][]string{"Device": {"laptop"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if named, _ := tickets.NamedFields(ctx, opened); !slices.Equal(named["Device"], []string{"laptop"}) {
+		t.Fatalf("the ticket opened with the fields %v; want its device", named)
+	}
+
+	for name, values := range map[string][]string{
+		"Device": {"tablet"}, "Customer": {"C-1"}, "Old": {"x"}, "Missing": {"x"},
+	} {
+		_, err := tickets.UpdateTicket(ctx, f.agent, opened.ID, command.UpdateTicketCommand{
+			Fields: map[string][]string{name: values},
+		})
+		invalidFields(t, err, "fields."+name)
+	}
+
+	changed, err := tickets.UpdateTicket(ctx, f.agent, opened.ID, command.UpdateTicketCommand{
+		Fields: map[string][]string{"Device": {"desktop"}, "Old": {}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if named, _ := tickets.NamedFields(ctx, changed); !slices.Equal(named["Device"], []string{"desktop"}) || len(named) != 1 {
+		t.Errorf("the ticket's fields read %v; want the desktop alone", named)
+	}
+
+	history, err := f.repo.History(ctx, opened.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	last := history[len(history)-1]
+	if last.Event != model.HistoryField || last.OldValue != "Device: Laptop" || last.NewValue != "Device: Desktop" {
+		t.Errorf("the history ends with %+v; want the device changed, in its words", last)
+	}
+
+	cleared, err := tickets.UpdateTicket(ctx, f.agent, opened.ID, command.UpdateTicketCommand{
+		Fields: map[string][]string{"Device": {}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if named, _ := tickets.NamedFields(ctx, cleared); len(named) != 0 {
+		t.Errorf("after clearing the device the ticket's fields read %v", named)
+	}
+
+	if retired.Valid {
+		t.Fatal("the retired field was kept offered")
+	}
+}

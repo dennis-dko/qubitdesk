@@ -804,7 +804,10 @@ main {
  * same line whatever the caption above it did. */
 .grid > label > input,
 .grid > label > select,
-.grid > label > textarea { margin-top: auto; }
+.grid > label > textarea,
+.grid > .grid-passthrough > label > input,
+.grid > .grid-passthrough > label > select,
+.grid > .grid-passthrough > label > textarea { margin-top: auto; }
 
 /* Every fold looks alike - in the muted colour, bold, at the size of the text,
    with a pointer - and stands the fold space from what is around it: above,

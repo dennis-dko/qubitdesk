@@ -54,6 +54,7 @@ func (r *TicketRepository) Create(
 	stored := *ticket
 	stored.ID = r.nextTicket
 	stored.Number = numberOf(stored.ID)
+	stored.Fields, stored.FieldChanges = withFieldChanges(nil, ticket.FieldChanges), nil
 	r.nextTicket++
 	r.tickets[stored.ID] = stored
 
@@ -313,6 +314,7 @@ func (r *TicketRepository) Update(
 	// otherwise put the older value back.
 	updated := *ticket
 	updated.RemindedAt, updated.Escalations = stored.RemindedAt, stored.Escalations
+	updated.Fields, updated.FieldChanges = withFieldChanges(stored.Fields, ticket.FieldChanges), nil
 
 	r.tickets[ticket.ID] = updated
 	r.addHistory(history)
@@ -584,4 +586,25 @@ func (r *TicketRepository) addHistory(history []model.HistoryEntry) {
 		r.nextHistory++
 		r.history = append(r.history, entry)
 	}
+}
+
+// withFieldChanges is a record's field values with the changes put in place:
+// a field changed to nothing is held no more. The map is a copy, so that the
+// ticket a caller holds does not change under it.
+func withFieldChanges(fields, changes map[uint][]string) map[uint][]string {
+	kept := map[uint][]string{}
+
+	for field, values := range fields {
+		kept[field] = slices.Clone(values)
+	}
+
+	for field, values := range changes {
+		if len(values) == 0 {
+			delete(kept, field)
+		} else {
+			kept[field] = slices.Clone(values)
+		}
+	}
+
+	return kept
 }

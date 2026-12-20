@@ -203,6 +203,8 @@ var numberRules = map[string]numberRule{
 	"form-article/minutes":                    {"0", figure(model.MaxArticleMinutes), "1"},
 	"form-datasource/port":                    {"1", figure(model.MaxPort), "1"},
 	"form-widget/rows":                        {figure(model.MinWidgetRows), figure(model.MaxWidgetRows), "1"},
+	"form-dynfield/maxLength":                 {"0", figure(model.MaxFieldValueLength), "1"},
+	"form-dynfield/position":                  {"0", figure(model.MaxFieldPosition), "1"},
 
 	// Zero switches the timeout off; between it and the floor the server refuses
 	// by the field's name, a rule of two parts the markup cannot state.

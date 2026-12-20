@@ -97,6 +97,7 @@ var entityNouns = map[string]string{
 	"configitemversion": "version of a configuration item",
 	"contact":           "contact",
 	"faqarticle":        "knowledge base article",
+	"field":             "field",
 	"faqcategory":       "knowledge base category",
 	"identity":          "sign-in provider link",
 	"job":               "job",

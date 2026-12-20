@@ -714,6 +714,7 @@ func main() {
 	levelRepo := sqldb.NewServiceLevelRepository(db, cfg.Dialect)
 	templateRepo := sqldb.NewResponseTemplateRepository(db, cfg.Dialect)
 	addressRepo := sqldb.NewSystemAddressRepository(db, cfg.Dialect)
+	fieldRepo := sqldb.NewDynamicFieldRepository(db, cfg.Dialect)
 	queues := appservice.NewQueueApplicationService(queueRepo, roleRepo, levelRepo).WithTemplates(templateRepo).
 		WithSystemAddresses(addressRepo)
 	customerRepos := appservice.TicketCustomerRepositories{
@@ -759,7 +760,7 @@ func main() {
 
 			return name
 		}).WithMetrics(app.Metrics()).WithConfig(sysConfig).WithOutgoing(outgoingMail.OutgoingMail).
-		WithMailFilters(mailFilters).WithSystemAddresses(addressRepo).
+		WithMailFilters(mailFilters).WithSystemAddresses(addressRepo).WithDynamicFields(fieldRepo).
 		WithServiceLevels(levelRepo, calendarRepo, func(ctx context.Context) string {
 			place, err := settingsService.HolidayPlace(ctx)
 			if err != nil {
@@ -1320,6 +1321,7 @@ func main() {
 		MailOAuth:   rest.NewMailOAuthHandler(mailOAuth, authorizer),
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
+		Fields: rest.NewDynamicFieldHandler(appservice.NewDynamicFieldApplicationService(fieldRepo), authorizer),
 		Widgets: rest.NewDashboardWidgetHandler(appservice.NewDashboardWidgetApplicationService(
 			sqldb.NewDashboardWidgetRepository(db, cfg.Dialect), sqldb.NewTicketSearchRepository(db, cfg.Dialect)).
 			WithRoleDashboards(sqldb.NewRoleDashboardRepository(db, cfg.Dialect), roleRepo),

@@ -2911,7 +2911,7 @@
           "settings"
         ],
         "summary": "Who changed how the installation is run",
-        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, role.dashboardOffered, role.dashboardCleared, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, systemAddress.created, systemAddress.updated, systemAddress.deleted, notification.created, notification.usualSetUp, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, role.dashboardOffered, role.dashboardCleared, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset, field.created, field.updated, field.deleted), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, systemAddress.created, systemAddress.updated, systemAddress.deleted, notification.created, notification.usualSetUp, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
         "parameters": [
           {
             "name": "q",
@@ -4031,6 +4031,16 @@
                     "type": "integer",
                     "minimum": 0,
                     "description": "The time worked for it"
+                  },
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "description": "The values of the ticket's dynamic fields, by field name: a list of one for every type but a multiselect; an empty list clears a field, and on a change a field left out stays as it was"
                   }
                 }
               },
@@ -5775,6 +5785,16 @@
                   "locked": {
                     "type": "boolean",
                     "description": "Locks the ticket to its owner, or frees it"
+                  },
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "description": "The values of the ticket's dynamic fields, by field name: a list of one for every type but a multiselect; an empty list clears a field, and on a change a field left out stays as it was"
                   }
                 }
               },
@@ -8577,6 +8597,255 @@
           },
           "400": {
             "description": "A choice that cannot be made"
+          }
+        }
+      }
+    },
+    "/dynamic-fields": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "List the dynamic fields",
+        "description": "Takes `tickets:read`, `customers:read`, `faq:read` or `settings:manage`. The fields an installation adds to its records, by the kind of record, then in their order.",
+        "responses": {
+          "200": {
+            "description": "The fields"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Add a dynamic field",
+        "description": "Takes `settings:manage`. Needs a `name`, a `label`, an `object` and a `type`; a selection needs its `options`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "The field's identifier, ASCII letters and digits beginning with a letter, unique; placeholders, filters and macros name it by it, and it is never changed once the field exists"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "What a reader is shown"
+                  },
+                  "object": {
+                    "type": "string",
+                    "enum": [
+                      "ticket",
+                      "contact",
+                      "organisation",
+                      "faq"
+                    ],
+                    "description": "The kind of record it is kept on; never changed"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "textarea",
+                      "selection",
+                      "multiselect",
+                      "date",
+                      "datetime",
+                      "checkbox"
+                    ],
+                    "description": "What it holds; never changed"
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "description": "What a selection or a multiselect offers, in its order; nothing for any other type"
+                  },
+                  "maxLength": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4000,
+                    "description": "The most characters a text or a textarea holds; 0 holds as many as a value may"
+                  },
+                  "customer": {
+                    "type": "boolean",
+                    "description": "Shown to the customer in the portal"
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "description": "Offered for records anew; a field no longer offered stays where a record holds it"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9999,
+                    "description": "Where the field stands among those of its kind of record in a form, lowest first"
+                  }
+                }
+              },
+              "example": {
+                "name": "Device",
+                "label": "Device",
+                "object": "ticket",
+                "type": "selection",
+                "options": [
+                  {
+                    "key": "laptop",
+                    "label": "Laptop"
+                  },
+                  {
+                    "key": "desktop",
+                    "label": "Desktop"
+                  }
+                ],
+                "customer": false,
+                "valid": true,
+                "position": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The field"
+          },
+          "400": {
+            "description": "A field of the request the field cannot be kept with"
+          },
+          "409": {
+            "description": "Another field has that name"
+          }
+        }
+      }
+    },
+    "/dynamic-fields/{id}": {
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Change a dynamic field",
+        "description": "Takes `settings:manage`. A field of the request left out stays as it was; `name`, `object` and `type`, where they are sent, have to be what the field has.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "The field's identifier, ASCII letters and digits beginning with a letter, unique; placeholders, filters and macros name it by it, and it is never changed once the field exists"
+                  },
+                  "label": {
+                    "type": "string",
+                    "description": "What a reader is shown"
+                  },
+                  "object": {
+                    "type": "string",
+                    "enum": [
+                      "ticket",
+                      "contact",
+                      "organisation",
+                      "faq"
+                    ],
+                    "description": "The kind of record it is kept on; never changed"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "textarea",
+                      "selection",
+                      "multiselect",
+                      "date",
+                      "datetime",
+                      "checkbox"
+                    ],
+                    "description": "What it holds; never changed"
+                  },
+                  "options": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "description": "What a selection or a multiselect offers, in its order; nothing for any other type"
+                  },
+                  "maxLength": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4000,
+                    "description": "The most characters a text or a textarea holds; 0 holds as many as a value may"
+                  },
+                  "customer": {
+                    "type": "boolean",
+                    "description": "Shown to the customer in the portal"
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "description": "Offered for records anew; a field no longer offered stays where a record holds it"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9999,
+                    "description": "Where the field stands among those of its kind of record in a form, lowest first"
+                  }
+                }
+              },
+              "example": {
+                "label": "Device in use",
+                "valid": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The field"
+          },
+          "400": {
+            "description": "A field of the request the field cannot be kept with"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "settings"
+        ],
+        "summary": "Delete a dynamic field",
+        "description": "Takes `settings:manage`. Refused while records hold its values, with how many; make it invalid instead.",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Records hold its values"
           }
         }
       }

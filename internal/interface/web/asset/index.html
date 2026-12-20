@@ -1325,6 +1325,10 @@
           <label class="ticket-customer ticket-edit-only" data-i18n="field.organisationId" hidden>Organisation<select name="organisationId"></select></label>
           <label class="ticket-new-only" data-i18n="field.channel">Channel<select name="channel"></select></label>
           <label class="ticket-new-only" data-i18n="field.minutes">Minutes<input type="number" name="minutes" min="0" max="1440" value="0"></label>
+          <!-- The installation's own fields, drawn from their definitions each
+               time the form is filled, as cells of this grid; see
+               drawTicketFields. -->
+          <div class="grid-passthrough" id="ticket-fields" hidden></div>
           <label class="wide ticket-new-only" data-i18n="field.body">Text<textarea name="body" rows="5" required></textarea></label>
         </div>
         <div class="grid">
@@ -3224,6 +3228,9 @@
         <button type="button" role="tab" id="admin-tab-general" class="screen-tab" data-card-tab="general"
                 aria-controls="admin-panel-general" aria-selected="true"
                 data-i18n="admin.tab.general">General</button>
+        <button type="button" role="tab" id="admin-tab-fields" class="screen-tab" data-card-tab="fields"
+                aria-controls="admin-panel-fields" aria-selected="false" tabindex="-1"
+                data-i18n="admin.tab.fields">Fields</button>
         <button type="button" role="tab" id="admin-tab-appearance" class="screen-tab" data-card-tab="appearance"
                 aria-controls="admin-panel-appearance" aria-selected="false" tabindex="-1"
                 data-i18n="admin.tab.appearance">Appearance</button>
@@ -3245,6 +3252,8 @@
       </div>
       <div id="admin-panel-general" class="screen-panel" role="tabpanel"
            aria-labelledby="admin-tab-general" data-card-panel="general"></div>
+      <div id="admin-panel-fields" class="screen-panel" role="tabpanel"
+           aria-labelledby="admin-tab-fields" data-card-panel="fields" hidden></div>
       <div id="admin-panel-appearance" class="screen-panel" role="tabpanel"
            aria-labelledby="admin-tab-appearance" data-card-panel="appearance" hidden></div>
       <div id="admin-panel-signin" class="screen-panel" role="tabpanel"
@@ -3689,6 +3698,56 @@
             <button type="submit" id="sysconfig-submit" data-i18n="action.save">Save</button>
             <button type="button" class="secondary" id="sysconfig-default" data-i18n="sysconfig.putBack" hidden>Put back to the default</button>
             <button type="button" class="link" id="sysconfig-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- The fields an installation adds to its records. A field's name is what
+           filters, macros and the API know it by, and what a record holds was
+           kept under its kind and type, so none of the three changes once the
+           field exists. -->
+      <div class="card" id="dynfield-card" data-perm="settings:manage" data-tab="fields">
+        <div class="card-head">
+          <h2 data-i18n="dynfield.title">Fields of your own</h2>
+          <div class="row">
+            <button type="button" id="dynfield-new" data-i18n="dynfield.new">+ New field</button>
+          </div>
+        </div>
+        <p class="muted" data-i18n="dynfield.hint">Fields the installation adds to its records - an asset tag on a ticket, a customer number on a contact. The name is what filters, macros and the API know a field by, and it never changes, nor does the kind of record or what the field holds. A field records hold a value of is made invalid rather than deleted.</p>
+        <div class="table-wrap">
+          <table id="table-dynfield">
+            <thead>
+              <tr>
+                <th data-i18n="field.label">Name shown</th>
+                <th data-i18n="field.name">Name</th>
+                <th data-i18n="field.object">Kind of record</th>
+                <th data-i18n="field.type">Type</th>
+                <th data-i18n="catalog.valid">Valid</th>
+                <th class="actions" data-i18n="field.action">Action</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <form method="post" id="form-dynfield" class="form popup-form">
+          <h3 id="dynfield-form-title" data-i18n="dynfield.create">Add a field</h3>
+          <input type="hidden" name="id">
+          <div class="grid">
+            <label data-i18n="field.label">Name shown<input type="text" name="label" maxlength="255" required></label>
+            <label data-i18n="field.name">Name<input type="text" name="name" maxlength="64" required autocomplete="off" pattern="[A-Za-z][A-Za-z0-9]*" data-i18n-placeholder="dynfield.nameHint" placeholder="such as AssetTag"></label>
+            <label data-i18n="field.object">Kind of record<select name="object" required></select></label>
+            <label data-i18n="field.type">Type<select name="type" required></select></label>
+            <label class="wide" id="dynfield-options" data-i18n="field.options" hidden>Options<textarea name="options" rows="5" data-i18n-placeholder="dynfield.optionsHint" placeholder="one per line: key = words shown"></textarea></label>
+            <label id="dynfield-length" data-i18n="field.maxLength">Longest text<input type="number" name="maxLength" min="0" max="4000" step="1" placeholder="4000"></label>
+            <label data-i18n="field.position">Position in the form<input type="number" name="position" min="0" max="9999" step="1" value="0"></label>
+          </div>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="customer"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">The customer sees it</span></label>
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="template.offered">Offered</span></label>
+          </div>
+          <div class="row">
+            <button type="submit" id="dynfield-submit" data-i18n="action.create">Create</button>
+            <button type="button" class="link" id="dynfield-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
           </div>
         </form>
       </div>

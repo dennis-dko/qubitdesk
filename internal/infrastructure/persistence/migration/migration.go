@@ -308,6 +308,11 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// The dashboard each role starts its agents with.
 		20261220100000: {UP: func(d migration.Datasource) error { return createRoleDashboardWidgets(d, dialect) }},
+
+		// The fields an installation adds to its records, and their values.
+		20261221010000: {UP: func(d migration.Datasource) error { return createDynamicFields(d, dialect) }},
+		20261221020000: {UP: func(d migration.Datasource) error { return createDynamicFieldValues(d, dialect) }},
+		20261221030000: {UP: func(d migration.Datasource) error { return indexDynamicFieldValues(d) }},
 	})
 }
 
@@ -1889,6 +1894,47 @@ func createDashboardWidgets(d migration.Datasource, dialect string) error {
 		refresh_seconds INT NOT NULL DEFAULT 0,
 		position INT NOT NULL DEFAULT 0
 	)`, primaryKey(dialect), foreignKeyID(dialect)))
+}
+
+// createDynamicFields keeps the fields an installation adds to a kind of
+// record. name is the field's identifier, unique and never changed; options
+// is the JSON list a selection offers, written with every row because MySQL
+// keeps no default on a text column.
+func createDynamicFields(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE dynamic_fields (
+		%[1]s,
+		name VARCHAR(64) NOT NULL UNIQUE,
+		label VARCHAR(255) NOT NULL,
+		object VARCHAR(16) NOT NULL,
+		field_type VARCHAR(16) NOT NULL,
+		options %[2]s NOT NULL,
+		max_length INT NOT NULL DEFAULT 0,
+		customer %[3]s NOT NULL DEFAULT %[4]s,
+		valid %[3]s NOT NULL DEFAULT %[5]s,
+		position INT NOT NULL DEFAULT 0
+	)`, primaryKey(dialect), longText(dialect), boolean(dialect), falseLiteral(dialect), trueLiteral(dialect)))
+}
+
+// createDynamicFieldValues keeps the values of the dynamic fields, one row
+// for each value - a selection of several has several - in the order they
+// were given. object_id names the record by the id it has among its kind,
+// which the field's object says; it has no key for that reason, and a
+// record's own repository deletes its values in the transaction that deletes
+// the record, as it deletes its links.
+func createDynamicFieldValues(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE dynamic_field_values (
+		%[1]s,
+		field_id %[2]s NOT NULL REFERENCES dynamic_fields(id),
+		object_id %[2]s NOT NULL,
+		position INT NOT NULL DEFAULT 0,
+		value VARCHAR(4000) NOT NULL
+	)`, primaryKey(dialect), foreignKeyID(dialect)))
+}
+
+// indexDynamicFieldValues finds a record's values without reading every
+// value there is.
+func indexDynamicFieldValues(d migration.Datasource) error {
+	return exec(d, `CREATE INDEX dynamic_field_values_object ON dynamic_field_values (object_id, field_id)`)
 }
 
 // createRoleDashboardWidgets keeps the dashboard each role starts its agents

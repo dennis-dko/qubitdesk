@@ -60,6 +60,7 @@ type Handlers struct {
 	Templates      *rest.ResponseTemplateHandler
 	Addresses      *rest.SystemAddressHandler
 	Widgets        *rest.DashboardWidgetHandler
+	Fields         *rest.DynamicFieldHandler
 	FAQ            *rest.FAQHandler
 	Portal         *rest.PortalHandler
 	GeneralCatalog *rest.GeneralCatalogHandler
@@ -466,6 +467,13 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.GET(base+"/work-orders/{id}", h.Changes.WorkOrder)
 	app.PUT(base+"/work-orders/{id}", h.Changes.UpdateWorkOrder)
 	app.DELETE(base+"/work-orders/{id}", h.Changes.DeleteWorkOrder)
+
+	// The fields an installation adds to its records: read by whoever works on
+	// those records, set up with settings:manage.
+	app.GET(base+"/dynamic-fields", h.Fields.List)
+	app.POST(base+"/dynamic-fields", h.Fields.Create)
+	app.PUT(base+"/dynamic-fields/{id}", h.Fields.Update)
+	app.DELETE(base+"/dynamic-fields/{id}", h.Fields.Delete)
 
 	// The installation's own addresses: set up with communication:write, read
 	// with queues:write as well, because a queue is set up to send from one.

@@ -29,6 +29,9 @@ type CreateTicketCommand struct {
 	// the one its queue starts tickets with.
 	ServiceLevelID *uint
 
+	// Fields are the values of the ticket's dynamic fields, by field name.
+	Fields map[string][]string
+
 	// The article the ticket starts from.
 	Channel         *string
 	CustomerVisible bool
@@ -78,6 +81,11 @@ type UpdateTicketCommand struct {
 	// Locked locks the ticket to its owner, or frees it. Locking a ticket
 	// nobody owns makes the caller its owner.
 	Locked *bool
+
+	// Fields changes the dynamic fields it names, by field name, each to the
+	// values given - none clears it; a field it does not name is left as it
+	// was.
+	Fields map[string][]string
 }
 
 // AttachedFile is a file as it arrived, with the name and the type it was sent
