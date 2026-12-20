@@ -48,6 +48,10 @@ func TestATicketKeepsItsDynamicFieldsOverHTTP(t *testing.T) {
 		t.Fatalf("the ticket reads the fields %v; want its device and its rooms in their order", read.Fields)
 	}
 
+	// Emptied first: a map decoded into keeps the keys an answer does not
+	// name, which would hide the rooms going missing.
+	read.Fields = nil
+
 	admin.must(admin.api(http.MethodPut, ticketPath(opened.ID), map[string]any{
 		"fields": map[string][]string{"Device": {"desktop"}},
 	}), http.StatusOK).Data(t, &read)
