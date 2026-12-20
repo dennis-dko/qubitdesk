@@ -12,14 +12,25 @@ import (
 // The application keeps house by itself, as it is shipped and on the suite's
 // database: a locked ticket whose wait is over is closed and freed, and a lock
 // that has run as long as its queue allows is freed, each written in the
-// history by the application. Its scheduler looks once a minute and a queue
-// frees a lock after a minute at the least, so this waits up to two.
+// history by the application - and a notification sent on a lock running out
+// tells its owner of that lock alone, not of the one the closing freed. Its
+// scheduler looks once a minute and a queue frees a lock after a minute at the
+// least, so this waits up to two.
 func TestTheApplicationEndsWaitsAndFreesLocksByItself(t *testing.T) {
 	t.Parallel()
 
 	a := start(t)
 	admin := a.signInAsAdmin("a-much-better-password")
+	agnes := a.signInAsAgent(admin, "Agnes", "agnes@example.com")
 	desk := theDesk(t, admin)
+
+	admin.must(admin.api(http.MethodPost, "/notification-definitions", map[string]any{
+		"name": "Lock ran out", "events": []string{"TicketLockTimeout"}, "recipients": []string{"AgentOwner"},
+		"messages": []map[string]string{
+			{"language": "en", "subject": "Lock ran out: <QBD_TICKET_Title>", "body": "<QBD_TICKET_State>"},
+			{"language": "de", "subject": "Sperre abgelaufen: <QBD_TICKET_Title>", "body": "<QBD_TICKET_State>"},
+		},
+	}), http.StatusCreated)
 
 	admin.must(admin.api(http.MethodPut, "/queues/"+strconv.FormatUint(uint64(desk), 10),
 		map[string]any{"unlockMinutes": 1}), http.StatusOK)
@@ -34,13 +45,13 @@ func TestTheApplicationEndsWaitsAndFreesLocksByItself(t *testing.T) {
 	}
 
 	waiting := openTicket(t, admin, desk, "Printer", nil)
-	admin.must(admin.api(http.MethodPut, ticketPath(waiting.ID), map[string]any{
+	agnes.must(agnes.api(http.MethodPut, ticketPath(waiting.ID), map[string]any{
 		"stateId": named["pending-auto-close"], "pendingUntil": time.Now().Add(5 * time.Second).UTC().Format(time.RFC3339),
 		"locked": true,
 	}), http.StatusOK)
 
 	held := openTicket(t, admin, desk, "Scanner", nil)
-	admin.must(admin.api(http.MethodPut, ticketPath(held.ID), map[string]any{"locked": true}), http.StatusOK)
+	agnes.must(agnes.api(http.MethodPut, ticketPath(held.ID), map[string]any{"locked": true}), http.StatusOK)
 
 	read := func(id uint) ticketResponse {
 		var ticket ticketResponse
@@ -81,6 +92,28 @@ func TestTheApplicationEndsWaitsAndFreesLocksByItself(t *testing.T) {
 		if last.Actor != "system" || last.Event != "lock" || last.NewValue != "false" {
 			t.Errorf("ticket %d's history ends with %+v; want the application freeing it", id, last)
 		}
+	}
+
+	// The notification is written right after the lock is freed, so it may
+	// come a moment after the ticket reads free.
+	for {
+		var told notificationList
+
+		agnes.must(agnes.api(http.MethodGet, "/me/notifications", nil), http.StatusOK).Data(t, &told)
+
+		if len(told.Items) > 0 {
+			if len(told.Items) != 1 || told.Items[0].TicketID != held.ID || told.Items[0].Subject != "Lock ran out: Scanner" {
+				t.Errorf("Agnes was told %+v; want the scanner's lock running out, once", told.Items)
+			}
+
+			break
+		}
+
+		if time.Now().After(deadline.Add(10 * time.Second)) {
+			t.Fatal("Agnes was told nothing; want the scanner's lock running out")
+		}
+
+		time.Sleep(time.Second)
 	}
 }
 

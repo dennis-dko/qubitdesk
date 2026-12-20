@@ -168,7 +168,8 @@ func nextAfter(states []*model.TicketState, from uint, closed *model.TicketState
 // counted from when it was taken or last answered under, in the installation's
 // calendar - around the clock while the installation names none; a queue
 // allowing nothing frees nothing. Only a ticket in a state of a type the
-// installation names loses its lock - new and open as it ships.
+// installation names loses its lock - new and open as it ships - and the
+// lock's running out is raised beside the lock's change.
 func (s *TicketApplicationService) freeLocks(ctx context.Context, states []*model.TicketState, now time.Time) (int, error) {
 	locked, err := s.tickets.LockedTickets(ctx)
 	if err != nil || len(locked) == 0 {
@@ -239,7 +240,7 @@ func (s *TicketApplicationService) freeLocks(ctx context.Context, states []*mode
 
 		if wrote {
 			freed++
-			s.raise(ctx, theApplication(), ticket.ID, model.EventsOf(change.entries))
+			s.raise(ctx, theApplication(), ticket.ID, append(model.EventsOf(change.entries), model.EventTicketLockTimeout))
 		}
 	}
 

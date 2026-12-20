@@ -7872,6 +7872,7 @@ const PLAN_EVENT_TITLES = {
   TicketPendingTimeUpdate: 'Waiting time changed',
   ArticleCreate: 'Article added',
   TicketPendingReminderReached: 'Reminder due',
+  TicketLockTimeout: 'Lock ran out',
 };
 
 /** An event a plan can run on, in the reader's language. */

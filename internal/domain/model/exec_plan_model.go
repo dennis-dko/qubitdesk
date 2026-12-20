@@ -60,11 +60,17 @@ const (
 // it: a job hears what a person did, or a job could start itself for ever.
 const EventTicketPendingReminderReached TicketEvent = "TicketPendingReminderReached"
 
+// EventTicketLockTimeout is a lock having run as long as its queue allows and
+// freed itself, raised beside the lock's change so that a notification can
+// tell the owner without telling them whenever a colleague unlocks the
+// ticket. Only the application raises it, as it does the reminder.
+const EventTicketLockTimeout TicketEvent = "TicketLockTimeout"
+
 // NotificationEvents are every event a notification can be sent on, in the
 // order a form offers them: those a plan can run on, and those only the
 // application raises.
 func NotificationEvents() []TicketEvent {
-	return append(TicketEvents(), EventTicketPendingReminderReached)
+	return append(TicketEvents(), EventTicketPendingReminderReached, EventTicketLockTimeout)
 }
 
 // TicketEvents are every event a plan can run on, in the order a form offers

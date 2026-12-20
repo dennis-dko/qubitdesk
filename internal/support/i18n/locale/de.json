@@ -1833,6 +1833,7 @@
   "planevent.ArticleCreate": "Artikel hinzugefügt",
   "planevent.TicketCreate": "Ticket eröffnet",
   "planevent.TicketCustomerUpdate": "Kontakt oder Organisation geändert",
+  "planevent.TicketLockTimeout": "Sperre abgelaufen",
   "planevent.TicketLockUpdate": "Gesperrt oder entsperrt",
   "planevent.TicketOwnerUpdate": "Besitzer geändert",
   "planevent.TicketPendingReminderReached": "Erinnerung fällig",
