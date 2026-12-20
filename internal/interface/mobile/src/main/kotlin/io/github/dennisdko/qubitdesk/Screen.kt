@@ -267,7 +267,7 @@ private fun ConnectScreen(state: State, onConnect: (String, String) -> Unit, onC
                 Warning(
                     words.text(
                         "mobile.connect.offered",
-                        "A code asks to connect this app to {0}. Connect only to an installation you know: it is told everything you book here.",
+                        "A code asks to connect this app to {0}. Connect only to an installation you know: it is told everything you do here.",
                         it.address,
                     ),
                 )

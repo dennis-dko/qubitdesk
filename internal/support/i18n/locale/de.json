@@ -1472,7 +1472,7 @@
   "mobile.answered": "die Installation antwortete {0} {1}",
   "mobile.connect.address": "Adresse",
   "mobile.connect.badAddress": "schreib die Adresse mit http:// oder https://, so wie der Browser sie zeigt",
-  "mobile.connect.offered": "Ein Code möchte diese App mit {0} verbinden. Verbinde sie nur mit einer Installation, die du kennst – sie erfährt alles, was du hier buchst.",
+  "mobile.connect.offered": "Ein Code möchte diese App mit {0} verbinden. Verbinde sie nur mit einer Installation, die du kennst – sie erfährt alles, was du hier tust.",
   "mobile.connect.or": "oder selbst eingeben",
   "mobile.connect.retry": "Erneut versuchen",
   "mobile.connect.submit": "Verbinden",
