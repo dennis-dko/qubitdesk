@@ -61,6 +61,20 @@ type PortalTicket struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	ClosedAt  *time.Time
+
+	// Fields are the dynamic fields the customer is shown, read for a ticket
+	// opened rather than for a page of them.
+	Fields []PortalField
+}
+
+// PortalField is a dynamic field of a ticket as a customer is shown it: its
+// label, what it holds, and its values - a list's in the words the
+// installation gave them, the rest as they are kept, for the screen to write
+// in its reader's convention.
+type PortalField struct {
+	Label  string
+	Type   model.DynamicFieldType
+	Values []string
 }
 
 // PortalArticle is an article a customer is shown, with the files that came
@@ -165,7 +179,47 @@ func (s *TicketApplicationService) PortalTicketOf(ctx context.Context, caller *P
 		return nil, err
 	}
 
+	if shown[0].Fields, err = s.portalFields(ctx, ticket); err != nil {
+		return nil, err
+	}
+
 	return &shown[0], nil
+}
+
+// portalFields are the dynamic fields of a ticket a customer is shown: those
+// said to be the customer's to see that the ticket holds a value of, in the
+// fields' order, and no other - a field kept from the customer is the
+// service desk's.
+func (s *TicketApplicationService) portalFields(ctx context.Context, ticket *model.Ticket) ([]PortalField, error) {
+	shown := []PortalField{}
+	if s.fields == nil || len(ticket.Fields) == 0 {
+		return shown, nil
+	}
+
+	all, err := s.fields.GetAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, field := range all {
+		values := ticket.Fields[field.ID]
+		if field.Object != model.FieldOnTicket || !field.Customer || len(values) == 0 {
+			continue
+		}
+
+		words := make([]string, 0, len(values))
+		for _, value := range values {
+			if field.Type == model.DynamicSelection || field.Type == model.DynamicMultiselect {
+				value = field.Shown(value)
+			}
+
+			words = append(words, value)
+		}
+
+		shown = append(shown, PortalField{Label: field.Label, Type: field.Type, Values: words})
+	}
+
+	return shown, nil
 }
 
 // PortalArticles are the articles of a ticket the caller follows that the

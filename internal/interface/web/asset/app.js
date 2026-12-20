@@ -12792,6 +12792,13 @@ async function openPortalTicket(id) {
     fillIn(t('portal.opened', 'opened {0}'), [fmtMoment(ticket.createdAt)]),
   ].join(' · ');
 
+  const fields = ticket.fields ?? [];
+  $('#portal-ticket-fields').replaceChildren(...fields.flatMap((field) => [
+    el('dt', { text: field.label }),
+    el('dd', { text: shownFieldValues({ type: field.type, options: [] }, field.values) }),
+  ]));
+  $('#portal-ticket-fields').hidden = fields.length === 0;
+
   $('#portal-thread').replaceChildren(...(articles?.items ?? []).map((article) => el('li', {},
     el('p', { class: 'muted', text: [
       article.sender === 'customer'
@@ -12822,6 +12829,8 @@ function closePortalTicket() {
   $('#portal-thread').replaceChildren();
   $('#portal-ticket-title').textContent = '';
   $('#portal-ticket-facts').textContent = '';
+  $('#portal-ticket-fields').replaceChildren();
+  $('#portal-ticket-fields').hidden = true;
   $('#form-portal-answer').reset();
 }
 

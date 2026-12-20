@@ -37,6 +37,17 @@ type PortalTicketResponse struct {
 	CreatedAt   time.Time  `json:"createdAt"`
 	UpdatedAt   time.Time  `json:"updatedAt"`
 	ClosedAt    *time.Time `json:"closedAt"`
+
+	// Fields are the dynamic fields the customer is shown, on a ticket opened.
+	Fields []PortalFieldResponse `json:"fields,omitempty"`
+}
+
+// PortalFieldResponse is a dynamic field as the portal shows it: its label,
+// what it holds, and its values, a list's in their words.
+type PortalFieldResponse struct {
+	Label  string   `json:"label"`
+	Type   string   `json:"type"`
+	Values []string `json:"values"`
 }
 
 // PortalArticleResponse is an article a customer is shown, with its files.
@@ -71,11 +82,19 @@ type PortalAnswerRequest struct {
 }
 
 func newPortalTicketResponse(ticket service.PortalTicket) PortalTicketResponse {
-	return PortalTicketResponse{
+	answer := PortalTicketResponse{
 		ID: ticket.ID, Number: ticket.Number, Title: ticket.Title, State: ticket.State,
 		StateType: string(ticket.StateType), ContactName: ticket.ContactName,
 		CreatedAt: ticket.CreatedAt, UpdatedAt: ticket.UpdatedAt, ClosedAt: ticket.ClosedAt,
 	}
+
+	for _, field := range ticket.Fields {
+		answer.Fields = append(answer.Fields, PortalFieldResponse{
+			Label: field.Label, Type: string(field.Type), Values: field.Values,
+		})
+	}
+
+	return answer
 }
 
 // Tickets handles GET /api/v1/portal/tickets: a page of the tickets the caller

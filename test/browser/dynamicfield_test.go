@@ -3,7 +3,9 @@
 package browser
 
 import (
+	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
@@ -171,4 +173,62 @@ func TestAMacroStepSetsAFieldChosenByItsWords(t *testing.T) {
 	if set["field"] != "Device" || set["value"] != "laptop" {
 		t.Errorf("the step sets %v; want the device set to the laptop", set)
 	}
+}
+
+// A customer opening their ticket in the portal reads the fields meant for
+// them by their labels and in their words - and not a field kept from them.
+func TestTheCustomerReadsTheFieldsMeantForThemInThePortal(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+		await send('/dynamic-fields', { name: 'Device', label: 'Your device', object: 'ticket', type: 'selection',
+			customer: true, options: [{ key: 'laptop', label: 'Laptop' }] });
+		await send('/dynamic-fields', { name: 'Cost', label: 'Cost centre', object: 'ticket', type: 'text' });
+		return true;
+	})()`, &made)
+
+	if !made {
+		t.Fatal("could not set the fields up")
+	}
+
+	p.becomeCustomerWithATicket(map[string][]string{"Device": {"laptop"}, "Cost": {"CC-7"}})
+
+	p.run("open his tickets", p.click(`.tab[data-view="portal"]`))
+	p.waitForText("#table-portal tbody", "Laptop fan")
+	p.run("open the ticket", p.click(`#table-portal tbody button.link`))
+	p.waitForText("#portal-ticket-fields", "Laptop")
+
+	if shown := p.text("#portal-ticket-fields"); !strings.Contains(shown, "Your device") || strings.Contains(shown, "Cost") {
+		t.Errorf("the portal shows the fields %q; want the device alone, by its label", shown)
+	}
+}
+
+// becomeCustomerWithATicket makes a contact with the portal and a ticket for
+// them holding the fields given, as the administrator signed in, and then
+// signs in as the contact.
+func (p *page) becomeCustomerWithATicket(fields map[string][]string) {
+	p.t.Helper()
+
+	given, err := json.Marshal(fields)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+
+	p.awaitJSON(`(async () => {
+		const send = (path, body, method = 'POST') => api(path, { method, body: JSON.stringify(body) });
+		const carl = await send('/contacts', { name: 'Carl Carter', email: 'carl@example.com' });
+		await send('/contacts/' + carl.id + '/portal-access', { password: 'initial-password-1' }, 'PUT');
+		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'Laptop fan', queueId: desk.id, body: 'It whines.', contactId: carl.id,
+			customerVisible: true, fields: `+string(given)+` });
+		return true;
+	})()`, nil)
+
+	p.enterThePortalAs("carl@example.com")
 }

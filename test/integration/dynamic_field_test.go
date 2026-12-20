@@ -294,3 +294,52 @@ func TestAPlaceholderWritesATicketsFieldOverHTTP(t *testing.T) {
 		t.Errorf("the template reads %+v; want %q", offered.Items, want)
 	}
 }
+
+// The portal shows a customer the fields of their ticket that are said to be
+// the customer's to see, by their labels and a list's values in their words,
+// and no other field - neither one kept from them nor one the ticket holds
+// nothing of.
+func TestTheCustomerSeesTheFieldsMeantForThemOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a, admin, agent := startWithWorker(t)
+	desk := theDesk(t, admin)
+
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Device", "label": "Your device", "object": "ticket", "type": "selection", "customer": true,
+		"options": []map[string]string{{"key": "laptop", "label": "Laptop"}},
+	}), http.StatusCreated)
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Cost", "label": "Cost centre", "object": "ticket", "type": "text",
+	}), http.StatusCreated)
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Due", "label": "Due", "object": "ticket", "type": "date", "customer": true,
+	}), http.StatusCreated)
+
+	var carl struct {
+		ID uint `json:"id"`
+	}
+
+	agent.must(agent.api(http.MethodPost, "/contacts", map[string]any{"name": "Carl", "email": "carl@example.com"}),
+		http.StatusCreated, http.StatusOK).Data(t, &carl)
+
+	customer := portalCustomer(t, a, agent, carl.ID, "carl@example.com")
+	ticket := openTicket(t, agent, desk, "Laptop fan", map[string]any{
+		"contactId": carl.ID, "fields": map[string][]string{"Device": {"laptop"}, "Cost": {"CC-7"}},
+	})
+
+	var shown struct {
+		Fields []struct {
+			Label  string   `json:"label"`
+			Type   string   `json:"type"`
+			Values []string `json:"values"`
+		} `json:"fields"`
+	}
+
+	customer.must(customer.api(http.MethodGet, path("/portal/tickets/", ticket.ID, ""), nil), http.StatusOK).Data(t, &shown)
+
+	if len(shown.Fields) != 1 || shown.Fields[0].Label != "Your device" || shown.Fields[0].Type != "selection" ||
+		!slices.Equal(shown.Fields[0].Values, []string{"Laptop"}) {
+		t.Errorf("the customer is shown the fields %+v; want their device alone, in its words", shown.Fields)
+	}
+}
