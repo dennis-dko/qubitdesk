@@ -110,3 +110,51 @@ func TestAMacroIsWrittenAsJSONInItsFormsExpertMode(t *testing.T) {
 		t.Error("a macro with a step the server does not know was kept")
 	}
 }
+
+// Every other form with an expert mode writes its fields as its JSON and fills
+// them back from what is written there: the jobs', the notifications' and the
+// mail filters' as the macros'.
+func TestEveryExpertModeWritesItsFieldsAndFillsThemBack(t *testing.T) {
+	t.Parallel()
+
+	for _, form := range []struct{ view, kind, id string }{
+		{"automation", "job", "form-job"},
+		{"communication", "notification", "form-notification"},
+		{"communication", "mailfilter", "form-mailfilter"},
+	} {
+		t.Run(form.kind, func(t *testing.T) {
+			t.Parallel()
+
+			p := open(t)
+			p.readyAdmin()
+
+			area := `#` + form.id + ` [data-expert-json]`
+
+			p.run("open the form", p.click(`.tab[data-view="`+form.view+`"]`), p.startCreating(form.kind))
+			p.run("name it in the fields",
+				chromedp.SetValue(`#`+form.id+` [name="name"]`, "Written", chromedp.ByQuery),
+				p.click(`#`+form.id+` [data-expert]`))
+
+			var written struct {
+				Name string `json:"name"`
+			}
+
+			p.evalJSON(`document.querySelector('`+area+`').value`, &written)
+
+			if written.Name != "Written" {
+				t.Errorf("the JSON names it %q; want what the fields hold", written.Name)
+			}
+
+			p.run("rename it in the JSON", chromedp.Evaluate(`(() => {
+				const area = document.querySelector('`+area+`');
+				const written = JSON.parse(area.value);
+				written.name = 'Renamed';
+				area.value = JSON.stringify(written);
+			})()`, nil), p.click(`#`+form.id+` [data-expert]`))
+
+			if got := p.value(`#` + form.id + ` [name="name"]`); got != "Renamed" {
+				t.Errorf("closing the JSON left the name %q; want what was written", got)
+			}
+		})
+	}
+}

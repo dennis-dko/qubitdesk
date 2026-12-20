@@ -8280,15 +8280,10 @@ function jobMacroRow(id) {
  */
 function saveJob(form) {
   const id = form.elements.id.value;
-  const plans = $$('[data-plan]', form).filter((box) => box.checked).map((box) => Number(box.dataset.plan));
-  const body = JSON.stringify({
-    name: form.elements.name.value.trim(),
-    description: form.elements.description.value.trim(),
-    criteria: criteriaOf(form),
-    macroIds: $$('#job-macros > li').map((row) => Number(row.dataset.macro)),
-    planIds: plans,
-    valid: form.elements.valid.checked,
-  });
+  const sent = sentBody(form, jobBodyOf);
+  if (!sent) return;
+
+  const body = JSON.stringify(sent);
 
   mutate(
     () => (id ? api(`/jobs/${id}`, { method: 'PUT', body }) : api('/jobs', { method: 'POST', body })),
@@ -8297,15 +8292,33 @@ function saveJob(form) {
   );
 }
 
+/** What the job form's fields would send. */
+function jobBodyOf(form) {
+  return {
+    name: form.elements.name.value.trim(),
+    description: form.elements.description.value.trim(),
+    criteria: criteriaOf(form),
+    macroIds: $$('#job-macros > li').map((row) => Number(row.dataset.macro)),
+    planIds: $$('[data-plan]', form).filter((box) => box.checked).map((box) => Number(box.dataset.plan)),
+    valid: form.elements.valid.checked,
+  };
+}
+
+/** Puts a job, or what is written of one, into the job form's fields. */
+function fillJobFields(form, job) {
+  form.elements.name.value = job.name ?? '';
+  form.elements.description.value = job.description ?? '';
+  form.elements.valid.checked = job.valid ?? true;
+  fillJobForm(form, { ...job, macroIds: job.macroIds ?? [], planIds: job.planIds ?? [] });
+}
+
 /** Opens a job in the form, to correct it. */
 function editJob(job) {
   const form = $('#form-job');
 
+  closeExpertMode(form);
   form.elements.id.value = String(job.id);
-  form.elements.name.value = job.name;
-  form.elements.description.value = job.description;
-  form.elements.valid.checked = job.valid;
-  fillJobForm(form, job);
+  fillJobFields(form, job);
 
   // Drawn rather than declared with a key, because it carries the job's name;
   // see editRole for why the key has to come off.
@@ -8327,6 +8340,7 @@ function resetJobForm() {
   const form = $('#form-job');
   if (!form) return;
 
+  closeExpertMode(form);
   form.reset();
   form.elements.id.value = '';
   fillJobForm(form, null);
@@ -8420,6 +8434,7 @@ function wireAutomation() {
 
   jobForm.addEventListener('submit', (e) => { e.preventDefault(); saveJob(jobForm); });
   $('#job-cancel').addEventListener('click', resetJobForm);
+  expertMode(jobForm, { bodyOf: jobBodyOf, fill: fillJobFields });
   $('#job-add-macro').addEventListener('click', () => {
     const id = Number($('#job-macro-kind').value);
     if (!id) return;
@@ -8607,12 +8622,12 @@ function notificationMessagesOf(form) {
   })).filter((message) => message.subject || message.body);
 }
 
-/** Sends the notification form, making a notification or correcting one. */
-function saveNotification(form) {
-  const id = form.elements.id.value;
+/** What the notification form's fields would send. */
+function notificationBodyOf(form) {
   const on = (mark) => $$(`[data-${mark}]`, form).filter((box) => box.checked)
     .map((box) => box.getAttribute(`data-${mark}`));
-  const body = JSON.stringify({
+
+  return {
     name: form.elements.name.value.trim(),
     description: form.elements.description.value.trim(),
     events: on('event'),
@@ -8628,7 +8643,39 @@ function saveNotification(form) {
     byMail: form.elements.byMail.checked,
     messages: notificationMessagesOf(form),
     valid: form.elements.valid.checked,
-  });
+  };
+}
+
+/** Puts a notification, or what is written of one, into the notification form's fields. */
+function fillNotificationFields(form, definition) {
+  const given = {
+    ...definition,
+    events: definition.events ?? [],
+    recipients: definition.recipients ?? [],
+    messages: definition.messages ?? [],
+    articles: {
+      senders: definition.articles?.senders ?? [],
+      channels: definition.articles?.channels ?? [],
+      customerVisible: definition.articles?.customerVisible ?? null,
+    },
+  };
+
+  form.elements.name.value = given.name ?? '';
+  form.elements.description.value = given.description ?? '';
+  form.elements.oncePerDay.checked = given.oncePerDay ?? false;
+  form.elements.optional.checked = given.optional ?? false;
+  form.elements.byMail.checked = given.byMail ?? false;
+  form.elements.valid.checked = given.valid ?? true;
+  fillNotificationForm(form, given);
+}
+
+/** Sends the notification form, making a notification or correcting one. */
+function saveNotification(form) {
+  const id = form.elements.id.value;
+  const sent = sentBody(form, notificationBodyOf);
+  if (!sent) return;
+
+  const body = JSON.stringify(sent);
 
   mutate(
     () => (id
@@ -8643,14 +8690,9 @@ function saveNotification(form) {
 function editNotification(definition) {
   const form = $('#form-notification');
 
+  closeExpertMode(form);
   form.elements.id.value = String(definition.id);
-  form.elements.name.value = definition.name;
-  form.elements.description.value = definition.description;
-  form.elements.oncePerDay.checked = definition.oncePerDay;
-  form.elements.optional.checked = definition.optional;
-  form.elements.byMail.checked = definition.byMail;
-  form.elements.valid.checked = definition.valid;
-  fillNotificationForm(form, definition);
+  fillNotificationFields(form, definition);
 
   // Drawn rather than declared with a key, because it carries the notification's
   // name; see editRole for why the key has to come off.
@@ -8672,6 +8714,7 @@ function resetNotificationForm() {
   const form = $('#form-notification');
   if (!form) return;
 
+  closeExpertMode(form);
   form.reset();
   form.elements.id.value = '';
   fillNotificationForm(form, null);
@@ -8689,6 +8732,7 @@ function wireNotifications() {
 
   form.addEventListener('submit', (e) => { e.preventDefault(); saveNotification(form); });
   $('#notification-cancel').addEventListener('click', resetNotificationForm);
+  expertMode(form, { bodyOf: notificationBodyOf, fill: fillNotificationFields });
 
   // Asked for rather than done by the installation, and harmless to ask twice:
   // a notification whose name is taken is left as it is.
@@ -14618,7 +14662,10 @@ function mailFilterBody(form) {
 /** Saves the mail filter form: a new filter, or the one it corrects. */
 function saveMailFilter(form) {
   const id = form.elements.id.value;
-  const body = JSON.stringify(mailFilterBody(form));
+  const sent = sentBody(form, mailFilterBody);
+  if (!sent) return;
+
+  const body = JSON.stringify(sent);
 
   mutate(
     () => (id ? api(`/mail-filters/${id}`, { method: 'PUT', body }) : api('/mail-filters', { method: 'POST', body })),
@@ -14627,21 +14674,29 @@ function saveMailFilter(form) {
   );
 }
 
+/** Puts a mail filter, or what is written of one, into the mail filter form's fields. */
+function fillMailFilterFields(form, filter) {
+  const set = filter.set ?? {};
+
+  form.elements.name.value = filter.name ?? '';
+  form.elements.comment.value = filter.comment ?? '';
+  form.elements.valid.checked = filter.valid ?? true;
+  form.elements.stopAfterMatch.checked = filter.stopAfterMatch ?? false;
+  form.elements.ignore.checked = set.ignore ?? false;
+  $('#mailfilter-conditions').replaceChildren(...(filter.conditions ?? []).map((condition) => mailConditionRow(condition)));
+  showConditionBound();
+  fillMailFilterChoices(form, set, { contact: filter.contactName, organisation: filter.organisationName });
+  form.elements.pendingMinutes.value = set.pendingMinutes ? String(set.pendingMinutes) : '';
+  showMailFilterChoices(form);
+}
+
 /** Opens a mail filter in the form, to correct it. */
 function editMailFilter(filter) {
   const form = $('#form-mailfilter');
 
+  closeExpertMode(form);
   form.elements.id.value = String(filter.id);
-  form.elements.name.value = filter.name;
-  form.elements.comment.value = filter.comment;
-  form.elements.valid.checked = filter.valid;
-  form.elements.stopAfterMatch.checked = filter.stopAfterMatch;
-  form.elements.ignore.checked = filter.set.ignore;
-  $('#mailfilter-conditions').replaceChildren(...filter.conditions.map((condition) => mailConditionRow(condition)));
-  showConditionBound();
-  fillMailFilterChoices(form, filter.set, { contact: filter.contactName, organisation: filter.organisationName });
-  form.elements.pendingMinutes.value = filter.set.pendingMinutes ? String(filter.set.pendingMinutes) : '';
-  showMailFilterChoices(form);
+  fillMailFilterFields(form, filter);
 
   const heading = $('#mailfilter-form-title');
   delete heading.dataset.i18n;
@@ -14661,6 +14716,7 @@ function resetMailFilterForm() {
   const form = $('#form-mailfilter');
   if (!form) return;
 
+  closeExpertMode(form);
   form.reset();
   form.elements.id.value = '';
   $('#mailfilter-conditions').replaceChildren(mailConditionRow());
@@ -14682,6 +14738,7 @@ function wireMailFilters() {
 
   form.addEventListener('submit', (e) => { e.preventDefault(); saveMailFilter(form); });
   $('#mailfilter-cancel').addEventListener('click', resetMailFilterForm);
+  expertMode(form, { bodyOf: mailFilterBody, fill: fillMailFilterFields });
   $('#mailfilter-add-condition').addEventListener('click', () => {
     if ($$('#mailfilter-conditions > li').length >= MAX_MAIL_CONDITIONS) return;
 
