@@ -932,6 +932,54 @@
       <div id="overview-panel-statistics" class="screen-panel" role="tabpanel"
            aria-labelledby="overview-tab-statistics" data-card-panel="statistics" hidden></div>
 
+      <!-- The agent's own widgets: what a saved search finds - theirs, or one
+           shared with them - as a count, a list or a chart, asked again
+           whenever tickets change and, where a widget says so, every so often
+           as well. -->
+      <div class="card" id="overview-widgets-card" data-tab="glance" data-perm="tickets:read">
+        <div class="card-head">
+          <h2 data-i18n="widget.title">Your widgets</h2>
+          <div class="row">
+            <button type="button" id="widget-new" data-i18n="widget.new">+ Add a widget</button>
+          </div>
+        </div>
+        <p class="muted" data-i18n="widget.hint">What a saved search finds - yours, or one another agent shares - as a count, a list or a chart, asked again whenever tickets change. Save a search from the ticket list to put it here.</p>
+        <div class="widget-board" id="overview-widgets"></div>
+        <form method="post" id="form-widget" class="form popup-form">
+          <h3 id="widget-form-title" data-i18n="widget.create">Add a widget</h3>
+          <input type="hidden" name="id">
+          <div class="grid">
+            <label data-i18n="field.searchId">Saved search<select name="searchId" required></select></label>
+            <label data-i18n="field.kind">Shown as<select name="kind" required>
+              <option value="count" data-i18n="widget.kindCount">a count</option>
+              <option value="list" data-i18n="widget.kindList">a list</option>
+              <option value="chart" data-i18n="widget.kindChart">a chart</option>
+            </select></label>
+            <label data-i18n="field.title">Title<input type="text" name="title" maxlength="120" data-i18n-placeholder="widget.titleHint" placeholder="the search's name"></label>
+            <label data-widget-for="list" data-i18n="field.rows">Tickets shown<input type="number" name="rows" min="1" max="50" value="10"></label>
+            <label data-widget-for="chart" data-i18n="field.breakdown">Counted by<select name="breakdown">
+              <option value="state" data-i18n="field.state">State</option>
+              <option value="queue" data-i18n="field.queue">Queue</option>
+              <option value="priority" data-i18n="field.priority">Priority</option>
+              <option value="type" data-i18n="field.type">Type</option>
+              <option value="owner" data-i18n="field.ownerId">Owner</option>
+              <option value="responsible" data-i18n="field.responsibleId">Responsible</option>
+            </select></label>
+            <label data-i18n="field.refreshSeconds">Asked again<select name="refreshSeconds">
+              <option value="0" data-i18n="widget.refreshLive">whenever tickets change</option>
+              <option value="30" data-i18n="widget.refresh30">and every 30 seconds</option>
+              <option value="60" data-i18n="widget.refresh60">and every minute</option>
+              <option value="300" data-i18n="widget.refresh300">and every five minutes</option>
+              <option value="900" data-i18n="widget.refresh900">and every fifteen minutes</option>
+            </select></label>
+          </div>
+          <div class="row">
+            <button type="submit" id="widget-submit" data-i18n="action.create">Create</button>
+            <button type="button" class="link" id="widget-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+          </div>
+        </form>
+      </div>
+
       <div class="card" id="overview-mine-card" data-tab="glance" data-perm="tickets:read">
         <h2 data-i18n="overview.mine">Your work</h2>
         <div class="overview-tiles" id="overview-tiles"></div>

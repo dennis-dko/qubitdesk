@@ -5141,6 +5141,245 @@
         }
       }
     },
+    "/me/dashboard-widgets": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "The widgets on the caller's overview",
+        "description": "Takes `tickets:read`. The caller's widgets in the order they stand, each with the search it shows - null where the caller may no longer run it, because its owner stopped sharing it. What a widget shows is asked through the ticket list and `/tickets/breakdown`, as the caller.",
+        "responses": {
+          "200": {
+            "description": "The widgets"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Put a widget on the caller's overview",
+        "description": "Takes `tickets:read`. Needs a `searchId` the caller may run and a `kind`; it stands after the others. An account keeps at most 20 widgets.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "searchId": {
+                    "type": "integer",
+                    "description": "The saved search it shows: the caller's own, or one another agent shares"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "list",
+                      "count",
+                      "chart"
+                    ],
+                    "description": "The first tickets it finds, how many it finds, or how many by one field"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "description": "What it is headed with; empty heads it with its search's name"
+                  },
+                  "rows": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "How many tickets a list shows; 10 where nobody says"
+                  },
+                  "breakdown": {
+                    "type": "string",
+                    "enum": [
+                      "queue",
+                      "state",
+                      "priority",
+                      "type",
+                      "owner",
+                      "responsible"
+                    ],
+                    "description": "The field a chart counts by; only a chart keeps one"
+                  },
+                  "refreshSeconds": {
+                    "type": "integer",
+                    "enum": [
+                      0,
+                      30,
+                      60,
+                      300,
+                      900
+                    ],
+                    "description": "How often it is asked again besides whenever tickets change; 0 asks only then"
+                  }
+                }
+              },
+              "example": {
+                "searchId": 1,
+                "kind": "chart",
+                "title": "Overdue by state",
+                "breakdown": "state",
+                "refreshSeconds": 60
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The widget"
+          },
+          "400": {
+            "description": "A search the caller may not run, or a field out of bounds"
+          },
+          "409": {
+            "description": "The caller keeps 20 widgets already"
+          }
+        }
+      }
+    },
+    "/me/dashboard-widgets/order": {
+      "put": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Arrange the caller's widgets",
+        "description": "Takes `tickets:read`. Puts the caller's widgets in the order `ids` gives, which names each of them once and nothing else.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "example": {
+                "ids": [
+                  3,
+                  1,
+                  2
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Arranged"
+          },
+          "400": {
+            "description": "An order that does not name each widget once"
+          }
+        }
+      }
+    },
+    "/me/dashboard-widgets/{id}": {
+      "put": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Change a widget",
+        "description": "Takes `tickets:read`. A field left out stays as it was; a search is checked only where it is named anew. Another account's widget is not found.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "searchId": {
+                    "type": "integer",
+                    "description": "The saved search it shows: the caller's own, or one another agent shares"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "list",
+                      "count",
+                      "chart"
+                    ],
+                    "description": "The first tickets it finds, how many it finds, or how many by one field"
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "description": "What it is headed with; empty heads it with its search's name"
+                  },
+                  "rows": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "How many tickets a list shows; 10 where nobody says"
+                  },
+                  "breakdown": {
+                    "type": "string",
+                    "enum": [
+                      "queue",
+                      "state",
+                      "priority",
+                      "type",
+                      "owner",
+                      "responsible"
+                    ],
+                    "description": "The field a chart counts by; only a chart keeps one"
+                  },
+                  "refreshSeconds": {
+                    "type": "integer",
+                    "enum": [
+                      0,
+                      30,
+                      60,
+                      300,
+                      900
+                    ],
+                    "description": "How often it is asked again besides whenever tickets change; 0 asks only then"
+                  }
+                }
+              },
+              "example": {
+                "kind": "list",
+                "rows": 5,
+                "refreshSeconds": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The widget"
+          },
+          "400": {
+            "description": "A search the caller may not run, or a field out of bounds"
+          },
+          "404": {
+            "description": "The caller has no such widget"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Take a widget off the caller's overview",
+        "description": "Takes `tickets:read`. Another account's widget is not found.",
+        "responses": {
+          "204": {
+            "description": "Taken off"
+          },
+          "404": {
+            "description": "The caller has no such widget"
+          }
+        }
+      }
+    },
     "/me/ticket-searches": {
       "get": {
         "tags": [

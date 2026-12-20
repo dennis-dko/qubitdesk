@@ -21,6 +21,7 @@ const cache = {
   plans: [], planEvents: [], jobs: [],
   notifying: notifyingNothing(),
   templates: [], templateQueues: [], ticketTemplates: [], systemAddresses: [], systemAddressQueues: [],
+  widgets: [], widgetSearches: [],
   queueSenders: [],
   mailboxes: [], mailboxQueues: [],
   mailFilters: [],
@@ -487,6 +488,7 @@ const FIELD_NAMES = {
   bcc: 'Bcc',
   before: 'Older than',
   body: 'Text',
+  breakdown: 'Counted by',
   builderId: 'Change builder',
   by: 'Counted by',
   calendarId: 'Calendar',
@@ -542,6 +544,7 @@ const FIELD_NAMES = {
   justification: 'Justification',
   keep: 'Backups kept',
   keywords: 'Keywords',
+  kind: 'Shown as',
   label: 'Name on the sign-in form',
   language: 'Language',
   ldapSyncMaxDeleteRatio: 'Deletion limit',
@@ -589,13 +592,16 @@ const FIELD_NAMES = {
   recipient: 'To',
   recipients: 'Recipients',
   record: 'Record',
+  refreshSeconds: 'Asked again',
   region: 'State or region',
   report: 'Report',
   requestedAt: 'Requested for',
   responsibleId: 'Responsible',
   role: 'Role',
+  rows: 'Tickets shown',
   schedule: 'Schedule',
   scope: 'Scope',
+  searchId: 'Saved search',
   security: 'Encryption',
   serviceLevelId: 'Service level',
   sessionIdleMinutes: 'Sign out after inactivity (minutes)',
@@ -1378,6 +1384,14 @@ function applyAnnouncement(announcement) {
     return;
   }
 
+  // Neither is a ticket's change a banner, nor is it remembered: it is a nudge
+  // to ask again what is on screen.
+  if (announcement.kind === 'tickets.changed') {
+    ticketsChanged();
+
+    return;
+  }
+
   announced = announcement.kind;
 
   // Through the redraw registry, so a language change reaches it like everything
@@ -1386,6 +1400,23 @@ function applyAnnouncement(announcement) {
   // message on the screen that somebody may be reading precisely because they do
   // not understand what is happening.
   redrawable('announcement', () => drawAnnouncement(announcement));
+}
+
+/** The timer gathering the nudges a run of ticket changes gives into one. */
+let ticketsChangedTimer = null;
+
+/**
+ * Asks again what the overview shows, its widgets with it, once tickets
+ * stopped changing for a moment - a job that changes a hundred tickets nudges a
+ * hundred times, and is answered once - and only while the overview is on
+ * screen, which is where it is read; another screen asks when it is opened.
+ */
+function ticketsChanged() {
+  clearTimeout(ticketsChangedTimer);
+
+  ticketsChangedTimer = setTimeout(() => {
+    if ($('#view-overview')?.hidden === false) loadOverview().catch((err) => toastFailure(err));
+  }, 1500);
 }
 
 /** Writes one announcement into the banner, in the language now in force. */
@@ -3167,6 +3198,7 @@ const THINGS = {
   notifications: () => t('things.notifications', 'Notifications'),
   templates: () => t('things.templates', 'Answer templates'),
   systemAddresses: () => t('things.systemAddresses', 'System addresses'),
+  widgets: () => t('things.widgets', 'Widgets'),
   faqArticles: () => t('things.faqArticles', 'Articles'),
   faqCategories: () => t('things.faqCategories', 'Categories'),
   organisations: () => t('things.organisations', 'Organisations'),
@@ -12787,6 +12819,8 @@ const OVERVIEW_TILES = [
 async function loadOverview() {
   if (!can('tickets:read')) return;
 
+  await loadWidgets();
+
   const overview = await api('/tickets/overview');
   if (!overview) return;
 
@@ -12795,6 +12829,327 @@ async function loadOverview() {
   drawOverviewTiles(overview);
   drawQueueLoads(overview.queues ?? []);
   drawDayLoads(cache.overviewDays);
+}
+
+// ------------------------------------------------------------------ widgets
+
+/**
+ * Reads the agent's widgets and the searches they may put up, and draws them:
+ * the board, and the form where nobody is filling it in.
+ */
+async function loadWidgets() {
+  const [widgets, searches] = await Promise.all([api('/me/dashboard-widgets'), api('/me/ticket-searches')]);
+
+  cache.widgets = widgets?.items ?? [];
+  cache.widgetSearches = searches?.items ?? [];
+
+  const form = $('#form-widget');
+  if (form && !beingEdited(form) && !form.elements.id.value) fillWidgetSearches(form, null);
+
+  drawWidgets();
+}
+
+/** What the board was drawn from, to tell a widget changed from one asked again. */
+let widgetsDrawn = '';
+
+/**
+ * Draws the board, each widget filled as it answers. Where the widgets are the
+ * ones on the board already, as on every nudge, only what they show is asked
+ * again: a board drawn anew closed the menu of a widget somebody had open.
+ */
+function drawWidgets() {
+  const board = $('#overview-widgets');
+  if (!board) return;
+
+  const drawn = JSON.stringify(cache.widgets.map((widget) => [widget.id, widget.kind, widget.title, widget.rows,
+    widget.breakdown, widget.refreshSeconds, widget.search?.name ?? null, widget.search?.query ?? null]));
+
+  if (drawn === widgetsDrawn && board.querySelector('.widget')) {
+    for (const widget of cache.widgets) fillWidget(widget).catch((err) => toastFailure(err));
+
+    return;
+  }
+
+  widgetsDrawn = drawn;
+  if (rowMenuOpen && board.contains(rowMenuOpen.menu)) closeRowMenu();
+  board.replaceChildren(...cache.widgets.map((widget, at) => widgetCard(widget, at)));
+
+  if (!cache.widgets.length) {
+    board.append(el('p', { class: 'muted', text: t('widget.none', 'No widgets yet.') }));
+  }
+
+  for (const widget of cache.widgets) fillWidget(widget).catch((err) => toastFailure(err));
+}
+
+/** A widget's frame: its title, the way to change, move and take it away, and its body. */
+function widgetCard(widget, at) {
+  const title = widget.title || widget.search?.name || t('widget.untitled', 'A widget');
+  const move = (by) => {
+    const ids = cache.widgets.map((each) => each.id);
+    const [moved] = ids.splice(at, 1);
+    ids.splice(at + by, 0, moved);
+
+    mutate(() => api('/me/dashboard-widgets/order', { method: 'PUT', body: JSON.stringify({ ids }) }),
+      null, loadWidgets);
+  };
+
+  const remove = deleteButton({
+    label: `${t('entity.widget', 'Widget')} "${title}"`,
+    path: `/me/dashboard-widgets/${widget.id}`,
+    message: t('widget.removed', 'The widget was taken away.'),
+    after: loadWidgets,
+    text: t('widget.remove', 'take away'),
+    things: THINGS.widgets,
+  });
+
+  const actions = [
+    el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editWidget(widget) }),
+    at > 0 ? el('button', { class: 'link', 'data-action': 'earlier', text: t('widget.earlier', 'earlier'),
+      onclick: () => move(-1) }) : null,
+    at < cache.widgets.length - 1 ? el('button', { class: 'link', 'data-action': 'later',
+      text: t('widget.later', 'later'), onclick: () => move(1) }) : null,
+    remove,
+  ].filter(Boolean);
+
+  const card = el('section', { class: 'widget', 'data-widget': String(widget.id) });
+
+  card.append(
+    el('div', { class: 'widget-head' }, el('h3', { text: title }), ...rowMenu(card, actions)),
+    el('div', { class: 'widget-body', 'aria-live': 'polite' }));
+
+  return card;
+}
+
+/**
+ * Asks what a widget's search finds, as the agent, and draws it in its body:
+ * the count, the first tickets, or how many by one field. A widget whose
+ * search is no longer shared with the agent says so instead.
+ */
+async function fillWidget(widget) {
+  const body = $(`#overview-widgets [data-widget="${widget.id}"] .widget-body`);
+  if (!body) return;
+
+  widget.filledAt = Date.now();
+
+  if (!widget.search) {
+    body.replaceChildren(el('p', { class: 'muted',
+      text: t('widget.unavailable', 'Its saved search is no longer shared with you.') }));
+
+    return;
+  }
+
+  const query = new URLSearchParams(widget.search.query);
+
+  if (widget.kind === 'chart') {
+    query.set('by', widget.breakdown);
+    const counted = (await api(`/tickets/breakdown?${query}`))?.items ?? [];
+    body.replaceChildren(widgetChart(widget, counted));
+
+    return;
+  }
+
+  query.set('limit', widget.kind === 'list' ? String(widget.rows) : '1');
+  const page = await api(`/tickets?${query}`);
+
+  if (widget.kind === 'count') {
+    body.replaceChildren(el('button', {
+      type: 'button', class: 'overview-tile',
+      onclick: () => showSavedSearch(widget.search.query),
+    }, el('span', { class: 'overview-value', text: fmtCount(page?.totalCount ?? 0) }),
+    el('span', { class: 'overview-label', text: t('widget.found', 'tickets found') })));
+
+    return;
+  }
+
+  const tickets = page?.items ?? [];
+
+  body.replaceChildren(tickets.length
+    ? el('ul', { class: 'widget-list' }, ...tickets.map((ticket) => el('li', {},
+      el('button', { type: 'button', class: 'link', text: ticket.number, onclick: () => openTicket(ticket.id) }),
+      el('span', { class: 'widget-ticket-title', text: ticket.title }))))
+    : el('p', { class: 'muted', text: t('ticket.empty', 'No tickets.') }));
+}
+
+/**
+ * How many of what a search finds stand with each value of one field, as
+ * bars, the most first: each bar opens the ticket list searched for it where
+ * the list can search for that value.
+ */
+function widgetChart(widget, counted) {
+  if (!counted.length) return el('p', { class: 'muted', text: t('ticket.empty', 'No tickets.') });
+
+  const most = Math.max(...counted.map((item) => item.count));
+
+  return el('div', { class: 'widget-bars' }, ...counted.map((item) => {
+    const label = breakdownLabel(widget.breakdown, item);
+    const fill = el('span', { class: 'widget-bar-fill' });
+    fill.style.width = `${Math.max(2, Math.round((item.count / most) * 100))}%`;
+
+    return el('button', {
+      type: 'button', class: 'widget-bar', 'aria-label': `${label}: ${fmtCount(item.count)}`,
+      onclick: () => showSavedSearch(widget.search.query, breakdownSearch(widget.breakdown, item.id)),
+    },
+    el('span', { class: 'widget-bar-label', text: label }),
+    el('span', { class: 'widget-bar-track' }, fill),
+    el('span', { class: 'widget-bar-count', text: fmtCount(item.count) }));
+  }));
+}
+
+/** The words a value a chart counts by is shown with, in the reader's language. */
+function breakdownLabel(by, item) {
+  if (item.id == null) return t('widget.nobody', 'nobody');
+
+  const found = (list) => list.find((entry) => entry.id === item.id);
+
+  switch (by) {
+    case 'queue': {
+      const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
+
+      return byId.has(item.id) ? queuePath(byId.get(item.id), byId) : `#${item.id}`;
+    }
+    case 'state': return found(cache.states) ? statusName(found(cache.states).name) : `#${item.id}`;
+    case 'priority': return found(cache.priorities) ? priorityName(found(cache.priorities).name) : `#${item.id}`;
+    case 'type': return found(cache.types) ? ticketTypeName(found(cache.types).name) : `#${item.id}`;
+    default: return item.name || `#${item.id}`;
+  }
+}
+
+/**
+ * What the ticket list is asked besides a chart's search when one of its bars
+ * is pressed - the value the bar stands for, where the list's filter can ask
+ * for it - or nothing.
+ */
+function breakdownSearch(by, id) {
+  if (id == null || !['queue', 'state', 'priority', 'type', 'responsible'].includes(by)) return null;
+
+  return (filter) => { filter.elements[by].value = String(id); };
+}
+
+/**
+ * Opens the ticket list searched as a saved search searches, and narrowed
+ * further where also says how.
+ */
+function showSavedSearch(query, also = null) {
+  const filter = $('#form-ticket-filter');
+  switchView('tickets');
+  applySavedSearch(filter, query);
+
+  if (also) {
+    also(filter);
+    $('#ticket-search').open = true;
+    firstPage($('#table-tickets'));
+    loadTicketPage().catch((err) => toastFailure(err));
+  }
+}
+
+/**
+ * Fills the widget form's choice of search: the agent's own, then those the
+ * other agents share, and the one the widget shows already.
+ */
+function fillWidgetSearches(form, current) {
+  const options = cache.widgetSearches.map((search) => ({
+    value: String(search.id),
+    label: search.mine ? search.name : `${search.name} – ${search.ownerName}`,
+  }));
+
+  if (current && !options.some((option) => option.value === String(current))) {
+    options.push({ value: String(current), label: t('widget.unavailableSearch', 'a search no longer shared with you') });
+  }
+
+  fillSelect(form.elements.searchId, options,
+    { placeholder: t('widget.pickSearch', 'a saved search…'), labelKey: 'label', valueKey: 'value' });
+  form.elements.searchId.value = current ? String(current) : '';
+}
+
+/** Shows the fields of the kind of widget chosen, and only those. */
+function showWidgetKind(form) {
+  for (const label of $$('[data-widget-for]', form)) {
+    label.hidden = label.dataset.widgetFor !== form.elements.kind.value;
+  }
+}
+
+/** Sends the widget form, putting a widget up or changing one. */
+function saveWidget(form) {
+  const id = form.elements.id.value;
+  const kind = form.elements.kind.value;
+  const body = JSON.stringify({
+    searchId: Number(form.elements.searchId.value),
+    kind,
+    title: form.elements.title.value.trim(),
+    rows: Number(form.elements.rows.value),
+    breakdown: kind === 'chart' ? form.elements.breakdown.value : '',
+    refreshSeconds: Number(form.elements.refreshSeconds.value),
+  });
+
+  mutate(
+    () => (id ? api(`/me/dashboard-widgets/${id}`, { method: 'PUT', body })
+      : api('/me/dashboard-widgets', { method: 'POST', body })),
+    id ? t('widget.saved', 'Widget saved') : t('widget.created', 'Widget added'),
+    async () => { resetWidgetForm(); await loadWidgets(); },
+  );
+}
+
+/** Opens a widget in the form, to change it. */
+function editWidget(widget) {
+  const form = $('#form-widget');
+
+  form.elements.id.value = String(widget.id);
+  fillWidgetSearches(form, widget.searchId);
+  form.elements.kind.value = widget.kind;
+  form.elements.title.value = widget.title ?? '';
+  form.elements.rows.value = String(widget.rows);
+  form.elements.breakdown.value = widget.breakdown || 'state';
+  form.elements.refreshSeconds.value = String(widget.refreshSeconds);
+  showWidgetKind(form);
+
+  swapTheLabel($('#widget-form-title'), 'widget.edit', 'Change the widget');
+  swapTheLabel($('#widget-submit'), 'action.save', 'Save');
+  correctInAWindow(form, resetWidgetForm, $('#widget-cancel'));
+  form.elements.searchId.focus();
+}
+
+/** Puts the widget form back to adding a new one. */
+function resetWidgetForm() {
+  const form = $('#form-widget');
+  if (!form) return;
+
+  form.reset();
+  form.elements.id.value = '';
+  fillWidgetSearches(form, null);
+  showWidgetKind(form);
+
+  swapTheLabel($('#widget-form-title'), 'widget.create', 'Add a widget');
+  swapTheLabel($('#widget-submit'), 'action.create', 'Create');
+  $('#widget-cancel').hidden = true;
+  closeFormPopup(form);
+}
+
+/**
+ * Asks again every widget whose interval has run out, while the overview is
+ * on screen; one asked only when tickets change waits for that.
+ */
+function refreshDueWidgets() {
+  if ($('#view-overview')?.hidden !== false) return;
+
+  const now = Date.now();
+
+  for (const widget of cache.widgets) {
+    if (widget.refreshSeconds > 0 && now - (widget.filledAt ?? 0) >= widget.refreshSeconds * 1000) {
+      fillWidget(widget).catch((err) => toastFailure(err));
+    }
+  }
+}
+
+/** Wires the widget form, and the clock that asks widgets again. */
+function wireWidgets() {
+  const form = $('#form-widget');
+  if (!form) return;
+
+  form.addEventListener('submit', (e) => { e.preventDefault(); saveWidget(form); });
+  form.elements.kind.addEventListener('change', () => showWidgetKind(form));
+  $('#widget-cancel').addEventListener('click', resetWidgetForm);
+  showWidgetKind(form);
+  setInterval(refreshDueWidgets, 10_000);
 }
 
 /** A count, written the way the reader writes a whole number. */
@@ -18997,6 +19352,8 @@ function forgetTheLastAccount() {
   cache.ticketTemplates = [];
   cache.systemAddresses = [];
   cache.systemAddressQueues = [];
+  cache.widgets = [];
+  cache.widgetSearches = [];
   cache.queueSenders = [];
   cache.mailboxes = [];
   cache.mailboxQueues = [];
@@ -19139,6 +19496,7 @@ function forgetTheLastAccount() {
   resetNotificationForm();
   resetTemplateForm();
   resetSystemAddressForm();
+  resetWidgetForm();
   resetMailboxForm();
   resetFAQArticleForm();
   resetFAQCategoryForm();
@@ -19565,6 +19923,15 @@ const TOUR_STEPS = [
     text: () => t('tour.overviewTabs.text',
       'At a glance shows your work and what waits in your queues today; the statistics count any span of days. '
       + 'The walk opens each as it gets there.'),
+  },
+  {
+    target: '#overview-widgets-card',
+    view: 'overview',
+    permission: 'tickets:read',
+    title: () => t('tour.widgets.title', 'Your own widgets'),
+    text: () => t('tour.widgets.text',
+      'Put what a saved search finds here - yours, or one another agent shares - as a count, a list or a chart. '
+      + 'It is asked again whenever tickets change, and every so often as well where you say so.'),
   },
   {
     target: '#overview-mine-card',
@@ -26855,6 +27222,7 @@ function wireForms() {
   wireNotifications();
   wireTold();
   wireTemplates();
+  wireWidgets();
   wireFAQ();
 
   // Each list's card opens the form that adds to it.
@@ -26877,6 +27245,7 @@ function wireForms() {
     ['mailfilter', resetMailFilterForm], ['mailoauth', resetMailOAuthForm],
     ['catalog', resetGeneralCatalogForm],
     ['macro', resetMacroForm], ['plan', resetPlanForm], ['job', resetJobForm],
+    ['widget', resetWidgetForm],
   ]) {
     $(`#${kind}-new`)?.addEventListener('click', () => startCreating($(`#form-${kind}`), reset, $(`#${kind}-cancel`)));
   }

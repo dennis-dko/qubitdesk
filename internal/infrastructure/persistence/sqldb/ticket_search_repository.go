@@ -108,15 +108,31 @@ func (r *TicketSearchRepository) Update(ctx context.Context, search *model.Ticke
 	return r.Get(ctx, search.ID, search.UserID)
 }
 
+// Delete removes one of an account's searches with the widgets showing it,
+// whoever's they are - a search shared and put on other agents' overviews
+// goes from there with it - in one transaction, so that no widget is left
+// naming a search that is gone.
 func (r *TicketSearchRepository) Delete(ctx context.Context, id, userID uint) error {
-	removed, err := r.exec(ctx, "DELETE FROM ticket_searches WHERE id = ? AND user_id = ?", id, userID)
-	if err != nil {
-		return err
-	}
+	return r.withTx(ctx, func(tx base) error {
+		var owned int
 
-	if removed == 0 {
-		return apperror.NotFound("search", strconv.FormatUint(uint64(id), 10))
-	}
+		if err := tx.db.QueryRowContext(ctx, tx.rebind(
+			"SELECT COUNT(*) FROM ticket_searches WHERE id = ? AND user_id = ?"), id, userID).Scan(&owned); err != nil {
+			return apperror.Internal(err)
+		}
 
-	return nil
+		if owned == 0 {
+			return apperror.NotFound("search", strconv.FormatUint(uint64(id), 10))
+		}
+
+		if _, err := tx.exec(ctx, "DELETE FROM dashboard_widgets WHERE search_id = ?", id); err != nil {
+			return apperror.Internal(err)
+		}
+
+		if _, err := tx.exec(ctx, "DELETE FROM ticket_searches WHERE id = ? AND user_id = ?", id, userID); err != nil {
+			return apperror.Internal(err)
+		}
+
+		return nil
+	})
 }

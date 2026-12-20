@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/announce"
 )
 
@@ -174,6 +175,14 @@ func EventStream(hub *announce.Hub, auth *service.AuthService, authz *Authorizer
 				case announcement, open := <-stream:
 					if !open {
 						return
+					}
+
+					// Only an account that reads tickets is nudged to ask for them
+					// again; anybody else would learn when the desk is busy and
+					// could do nothing with it.
+					if announcement.Kind == announce.TicketsChanged && authz != nil && authz.Enabled() &&
+						!principal.Can(model.PermTicketRead) {
+						continue
 					}
 
 					body, err := json.Marshal(announcement)

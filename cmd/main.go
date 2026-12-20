@@ -804,12 +804,20 @@ func main() {
 
 		return name
 	})
+	// Where an announcement to everybody starts. One per process, held here
+	// because three things need it: the ticket service, whose every change is
+	// a nudge to whoever has tickets on screen; the update handler, which says
+	// what is about to happen; and the stream middleware, which carries both.
+	hub := announce.New()
+
 	tickets.WithNotifications(func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint,
 		article *model.Article,
 	) {
 		if err := notifications.OnTicketEvents(context.WithoutCancel(ctx), ticketID, events, by, article); err != nil {
 			app.Logger().Errorf("notifications on ticket %d: %v", ticketID, err)
 		}
+
+		hub.Tell(announce.TicketsChanged)
 	})
 
 	// What this installation is called in a language, wherever the server names
@@ -1060,11 +1068,6 @@ func main() {
 	// security headers first so they are set even on a rejected request, then
 	// the rate limit, then the cookie queue wrapping the two authentication
 	// paths, and only then the UI.
-	// Where an announcement to everybody starts. One per process, held here
-	// because two things need it: the update handler, which says what is about to
-	// happen, and the stream middleware, which carries it.
-	hub := announce.New()
-
 	// And its end. Every other request finishes by itself, which is what lets the
 	// HTTP server drain before exiting; an announcement stream does not, by
 	// design, so a shutdown would sit out its whole timeout on connections that
@@ -1317,6 +1320,9 @@ func main() {
 		MailOAuth:   rest.NewMailOAuthHandler(mailOAuth, authorizer),
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
+		Widgets: rest.NewDashboardWidgetHandler(appservice.NewDashboardWidgetApplicationService(
+			sqldb.NewDashboardWidgetRepository(db, cfg.Dialect), sqldb.NewTicketSearchRepository(db, cfg.Dialect)),
+			authorizer),
 		FAQ:    rest.NewFAQHandler(faq, authorizer),
 		Portal: rest.NewPortalHandler(tickets, authorizer),
 		GeneralCatalog: rest.NewGeneralCatalogHandler(

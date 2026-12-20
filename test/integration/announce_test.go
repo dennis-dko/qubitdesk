@@ -345,3 +345,70 @@ func TestWithAuthenticationOffTheStreamIsOpenToo(t *testing.T) {
 		t.Errorf("opening the stream on an installation without authentication answered %d", status)
 	}
 }
+
+// A ticket written is a nudge on every stream of an account that reads
+// tickets, carrying nothing of the ticket - not its number, not its title -
+// and on no stream of an account that does not: a customer signed in to the
+// portal learns nothing of when the desk is busy.
+func TestATicketsChangeNudgesTheStreamsThatReadTickets(t *testing.T) {
+	t.Parallel()
+
+	a, admin, agent := startWithWorker(t)
+	desk := theDesk(t, admin)
+
+	var carl struct {
+		ID uint `json:"id"`
+	}
+
+	agent.must(agent.api(http.MethodPost, "/contacts", map[string]any{"name": "Carl", "email": "carl@example.com"}),
+		http.StatusCreated, http.StatusOK).Data(t, &carl)
+
+	customer := portalCustomer(t, a, agent, carl.ID, "carl@example.com")
+
+	staff, status, closeStaff := openStream(t, agent)
+	defer closeStaff()
+
+	if status != http.StatusOK {
+		t.Fatalf("the agent's stream answered %d", status)
+	}
+
+	portal, status, closePortal := openStream(t, customer)
+	defer closePortal()
+
+	if status != http.StatusOK {
+		t.Fatalf("the customer's stream answered %d", status)
+	}
+
+	openTicket(t, admin, desk, "Printer at the reception", nil)
+
+	nudged := false
+
+	for deadline := time.After(10 * time.Second); !nudged; {
+		select {
+		case announcement, ok := <-staff:
+			if !ok {
+				t.Fatal("the agent's stream closed")
+			}
+
+			if announcement["kind"] == "tickets.changed" {
+				nudged = true
+
+				for key := range announcement {
+					if key != "kind" && key != "at" {
+						t.Errorf("the nudge carries %q: %v", key, announcement)
+					}
+				}
+			}
+		case <-deadline:
+			t.Fatal("the agent's stream was not nudged when a ticket was opened")
+		}
+	}
+
+	select {
+	case announcement := <-portal:
+		if announcement["kind"] == "tickets.changed" {
+			t.Errorf("the customer's stream was nudged: %v", announcement)
+		}
+	case <-time.After(2 * time.Second):
+	}
+}

@@ -262,3 +262,51 @@ func TestShuttingDownEndsEveryStream(t *testing.T) {
 	// Twice is not a panic: the signal handler and a test can both arrive here.
 	hub.Close()
 }
+
+// A ticket's change reaches every connection open now and is kept for nobody,
+// and it leaves the update's announcement where it was: a screen connecting
+// afterwards is told that the update is installing, not that a ticket once
+// changed.
+func TestATicketsChangeIsToldAndKeptForNobody(t *testing.T) {
+	hub := New()
+
+	hub.Publish(Installing, "v1.2.3")
+
+	open, closeOpen := hub.Subscribe()
+	defer closeOpen()
+
+	<-open
+
+	hub.Tell(TicketsChanged)
+
+	select {
+	case got := <-open:
+		if got.Kind != TicketsChanged || got.Version != "" {
+			t.Errorf("an open connection heard %+v; want the nudge, carrying nothing", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("an open connection heard nothing of the ticket's change")
+	}
+
+	if last, ok := hub.Last(); !ok || last.Kind != Installing {
+		t.Errorf("after the nudge the hub keeps %+v, %v; want the update's announcement", last, ok)
+	}
+
+	later, closeLater := hub.Subscribe()
+	defer closeLater()
+
+	select {
+	case got := <-later:
+		if got.Kind != Installing {
+			t.Errorf("a connection made afterwards heard %+v; want the update alone", got)
+		}
+	case <-time.After(time.Second):
+		t.Error("a connection made afterwards heard nothing")
+	}
+
+	select {
+	case got := <-later:
+		t.Errorf("a connection made afterwards also heard %+v", got)
+	case <-time.After(100 * time.Millisecond):
+	}
+}

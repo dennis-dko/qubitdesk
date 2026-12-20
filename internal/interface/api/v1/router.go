@@ -59,6 +59,7 @@ type Handlers struct {
 	Told           *rest.NotificationHandler
 	Templates      *rest.ResponseTemplateHandler
 	Addresses      *rest.SystemAddressHandler
+	Widgets        *rest.DashboardWidgetHandler
 	FAQ            *rest.FAQHandler
 	Portal         *rest.PortalHandler
 	GeneralCatalog *rest.GeneralCatalogHandler
@@ -234,6 +235,14 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.GET(base+"/me/ticket-searches", h.TicketSearches.Mine)
 	app.POST(base+"/me/ticket-searches", h.TicketSearches.Save)
 	app.PUT(base+"/me/ticket-searches/{id}", h.TicketSearches.Change)
+
+	// The widgets an agent put on their overview. order is read before {id},
+	// for the reason assignees is among the tickets.
+	app.GET(base+"/me/dashboard-widgets", h.Widgets.Mine)
+	app.POST(base+"/me/dashboard-widgets", h.Widgets.Create)
+	app.PUT(base+"/me/dashboard-widgets/order", h.Widgets.Arrange)
+	app.PUT(base+"/me/dashboard-widgets/{id}", h.Widgets.Update)
+	app.DELETE(base+"/me/dashboard-widgets/{id}", h.Widgets.Delete)
 	app.DELETE(base+"/me/ticket-searches/{id}", h.TicketSearches.Delete)
 	app.GET(base+"/me/notifications/{id}", h.Told.Get)
 	app.PUT(base+"/me/notifications/read", h.Told.MarkAllRead)

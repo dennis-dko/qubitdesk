@@ -52,6 +52,8 @@ var accountExport = []struct {
 		"FROM notification_mails m LEFT JOIN notifications n ON n.id = m.notification_id WHERE n.user_id = ? ORDER BY m.id"},
 	{"queues-told-about", "SELECT queue_id FROM user_queues WHERE user_id = ? ORDER BY queue_id"},
 	{"saved-searches", "SELECT name, query, shared, created_at FROM ticket_searches WHERE user_id = ? ORDER BY name"},
+	{"widgets", "SELECT search_id, kind, title, rows_shown, breakdown, refresh_seconds, position " +
+		"FROM dashboard_widgets WHERE user_id = ? ORDER BY position, id"},
 	{"notifications-switched-off", "SELECT definition_id, mail_only FROM notification_opt_outs WHERE user_id = ? " +
 		"ORDER BY definition_id"},
 	{"faq-articles-written", "SELECT id, title, updated_at FROM faq_articles WHERE updated_by = ? ORDER BY id"},

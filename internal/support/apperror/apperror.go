@@ -120,6 +120,7 @@ var entityNouns = map[string]string{
 	"state":             "state",
 	"systemaddress":     "system address",
 	"template":          "answer template",
+	"widget":            "widget",
 	"ticket":            "ticket",
 	"token":             "token",
 	"type":              "ticket type",

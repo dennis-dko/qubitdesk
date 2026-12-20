@@ -43,6 +43,14 @@ const (
 	// lets a turned-away browser ask at all. An announcement that carried the
 	// message would be a second copy of it, arriving by a different route.
 	Maintenance Kind = "instance.maintenance"
+
+	// TicketsChanged: a ticket was written - opened, changed, answered, merged
+	// or deleted, by a person or by the application. It carries nothing, not
+	// even which ticket: a page showing tickets asks again what it shows, as
+	// its reader, so that it tells nobody of a ticket they may not see. Only a
+	// connection whose account reads tickets is told, and nothing of it is kept
+	// for a connection made later - see Tell.
+	TicketsChanged Kind = "tickets.changed"
 )
 
 // Announcement is one thing worth interrupting somebody for.
@@ -165,6 +173,25 @@ func (h *Hub) Publish(kind Kind, version string) {
 	if kind != Cancelled {
 		h.standing = append(h.standing, announcement)
 	}
+
+	for _, stream := range h.subscribers {
+		select {
+		case stream <- announcement:
+		default:
+		}
+	}
+}
+
+// Tell sends an announcement to every connection open now and keeps nothing
+// of it: what it says is true of the moment it is said and of no later one,
+// so a connection made afterwards has nothing to be told - and keeping it
+// would put it where the update's announcement is kept, in its place. Never
+// blocks, for the reason Publish gives.
+func (h *Hub) Tell(kind Kind) {
+	announcement := Announcement{Kind: kind, At: time.Now().UTC()}
+
+	h.mu.Lock()
+	defer h.mu.Unlock()
 
 	for _, stream := range h.subscribers {
 		select {

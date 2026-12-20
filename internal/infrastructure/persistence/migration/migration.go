@@ -302,6 +302,9 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// A saved search offered to every agent, to run as themselves.
 		20261220080000: {UP: func(d migration.Datasource) error { return addTicketSearchShared(d, dialect) }},
+
+		// What an agent put on their overview from a saved search.
+		20261220090000: {UP: func(d migration.Datasource) error { return createDashboardWidgets(d, dialect) }},
 	})
 }
 
@@ -1863,6 +1866,26 @@ func addServiceLevelWarnPercent(d migration.Datasource) error {
 func addNotificationOptOutMailOnly(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE notification_opt_outs ADD COLUMN mail_only %s NOT NULL DEFAULT %s`,
 		boolean(dialect), falseLiteral(dialect)))
+}
+
+// createDashboardWidgets keeps the widgets agents put on their overview, each
+// showing what a saved search finds as a list, a count or a chart. A widget
+// belongs to its account and goes with it; its search may be another
+// account's, shared, and goes with that search - which is why the erasure and
+// a search's deletion take the widgets naming it first. rows_shown and
+// breakdown are named so because rows and by are words SQL keeps for itself.
+func createDashboardWidgets(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE dashboard_widgets (
+		%[1]s,
+		user_id %[2]s NOT NULL REFERENCES users(id),
+		search_id %[2]s NOT NULL REFERENCES ticket_searches(id),
+		kind VARCHAR(16) NOT NULL,
+		title VARCHAR(120) NOT NULL DEFAULT '',
+		rows_shown INT NOT NULL DEFAULT 10,
+		breakdown VARCHAR(16) NOT NULL DEFAULT '',
+		refresh_seconds INT NOT NULL DEFAULT 0,
+		position INT NOT NULL DEFAULT 0
+	)`, primaryKey(dialect), foreignKeyID(dialect)))
 }
 
 // addTicketSearchShared says whether a saved search is offered to every agent;
