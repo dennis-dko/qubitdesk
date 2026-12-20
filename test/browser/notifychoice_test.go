@@ -87,3 +87,50 @@ func TestAnAgentChoosesWhatTheyAreToldUnderMyAccount(t *testing.T) {
 			shown.Taken, shown.Followed)
 	}
 }
+
+// A notification that goes by mail has a second switch for its mail, and an
+// agent who switches that one off takes the notification on the screen alone.
+func TestAnAgentTakesANotificationOnTheScreenAndNotByMail(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		await api('/notification-definitions', { method: 'POST', body: JSON.stringify({ name: 'Opened, by mail',
+			events: ['TicketCreate'], recipients: ['AgentWritePermissions'], optional: true, byMail: true,
+			messages: [{ language: 'en', subject: 'New', body: 'Opened.' }] }) });
+		return true;
+	})()`, &made)
+
+	if !made {
+		t.Fatal("could not set the notification up")
+	}
+
+	p.becomeWorker()
+
+	p.run("open my account", p.openFromTheAccount("settings"),
+		p.click(`#settings-tabs [data-card-tab="notices"]`),
+		chromedp.WaitVisible("#form-notify-choices", chromedp.ByID))
+	p.waitForText("#notify-optional", "Opened, by mail, by mail as well")
+
+	p.run("leave its mail", chromedp.Evaluate(`document.querySelector('#notify-optional [data-mail]').click()`, nil),
+		p.click(`#form-notify-choices button[type="submit"]`))
+	p.waitForText("#toast", "Saved what you are told")
+
+	var chosen struct {
+		SwitchedOff []uint `json:"switchedOff"`
+		MailOff     []uint `json:"mailOff"`
+		Optional    uint   `json:"optional"`
+	}
+
+	p.awaitJSON(`api('/me/notification-choices').then((choices) => ({ switchedOff: choices.switchedOff,
+		mailOff: choices.mailOff, optional: choices.optional[0].id }))`, &chosen)
+
+	if len(chosen.SwitchedOff) != 0 || !slices.Equal(chosen.MailOff, []uint{chosen.Optional}) {
+		t.Errorf("the server keeps %v switched off and %v off by mail; want the notification taken, without its mail",
+			chosen.SwitchedOff, chosen.MailOff)
+	}
+}

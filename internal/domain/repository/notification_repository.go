@@ -46,4 +46,15 @@ type NotificationRepository interface {
 
 	// SwitchedOffBy are the agents who switched the notification off.
 	SwitchedOffBy(ctx context.Context, definitionID uint) ([]uint, error)
+
+	// MailOff are the notifications the agent takes on the screen and switched
+	// off by mail.
+	MailOff(ctx context.Context, userID uint) ([]uint, error)
+
+	// SetMailOff puts the notifications the agent switched off by mail in place
+	// of those they had; one they switched off whole stays so.
+	SetMailOff(ctx context.Context, userID uint, definitionIDs []uint) error
+
+	// MailOffBy are the agents who switched the notification off by mail.
+	MailOffBy(ctx context.Context, definitionID uint) ([]uint, error)
 }

@@ -157,9 +157,9 @@ func (b base) exec(ctx context.Context, query string, args ...any) (int64, error
 	return res.RowsAffected()
 }
 
-// ids are the ids a query of one id answers, in the order it answers them.
-func (b base) ids(ctx context.Context, query string, id uint) ([]uint, error) {
-	rows, err := b.db.QueryContext(ctx, b.rebind(query), id)
+// ids are the ids a query answers, in the order it answers them.
+func (b base) ids(ctx context.Context, query string, args ...any) ([]uint, error) {
+	rows, err := b.db.QueryContext(ctx, b.rebind(query), args...)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}

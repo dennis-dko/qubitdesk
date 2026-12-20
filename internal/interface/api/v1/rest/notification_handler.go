@@ -109,6 +109,7 @@ func (h *NotificationHandler) MarkRead(c *gofr.Context) (any, error) {
 type NotificationChoiceResponse struct {
 	Optional    []NotificationChoiceItem `json:"optional"`
 	SwitchedOff []uint                   `json:"switchedOff"`
+	MailOff     []uint                   `json:"mailOff"`
 	Queues      []NotificationChoiceItem `json:"queues"`
 	Followed    []uint                   `json:"followed"`
 }
@@ -119,12 +120,14 @@ type NotificationChoiceItem struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
 	ParentID    *uint  `json:"parentId,omitempty"`
+	ByMail      bool   `json:"byMail,omitempty"`
 }
 
 // NotificationChoiceRequest is what an agent chose: the notifications switched
 // off and the queues followed, each in place of what they had.
 type NotificationChoiceRequest struct {
 	SwitchedOff []uint `json:"switchedOff"`
+	MailOff     []uint `json:"mailOff"`
 	Followed    []uint `json:"followed"`
 }
 
@@ -142,11 +145,14 @@ func (h *NotificationHandler) Choices(c *gofr.Context) (any, error) {
 
 	response := NotificationChoiceResponse{
 		Optional: make([]NotificationChoiceItem, 0, len(choices.Optional)), SwitchedOff: choices.SwitchedOff,
-		Queues: make([]NotificationChoiceItem, 0, len(choices.Queues)), Followed: choices.Followed,
+		MailOff: choices.MailOff,
+		Queues:  make([]NotificationChoiceItem, 0, len(choices.Queues)), Followed: choices.Followed,
 	}
 
 	for _, d := range choices.Optional {
-		response.Optional = append(response.Optional, NotificationChoiceItem{ID: d.ID, Name: d.Name, Description: d.Description})
+		response.Optional = append(response.Optional, NotificationChoiceItem{
+			ID: d.ID, Name: d.Name, Description: d.Description, ByMail: d.ByMail,
+		})
 	}
 
 	for _, q := range choices.Queues {
@@ -168,7 +174,9 @@ func (h *NotificationHandler) Choose(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	if err := h.notifications.Choose(c, caller, req.SwitchedOff, req.Followed); err != nil {
+	if err := h.notifications.Choose(c, caller, service.NotificationChosen{
+		SwitchedOff: req.SwitchedOff, MailOff: req.MailOff, Followed: req.Followed,
+	}); err != nil {
 		return nil, toHTTPError(err)
 	}
 

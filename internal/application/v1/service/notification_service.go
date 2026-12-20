@@ -188,6 +188,13 @@ func (s *NotificationService) OnTicketEvents(
 			return err
 		}
 
+		var mailOff []uint
+		if definition.ByMail && definition.Optional {
+			if mailOff, err = s.sent.MailOffBy(ctx, definition.ID); err != nil {
+				return err
+			}
+		}
+
 		for _, user := range told {
 			message := definition.MessageFor(user.Language)
 			words := around.words(user.Language)
@@ -198,7 +205,7 @@ func (s *NotificationService) OnTicketEvents(
 				Body:    fillTags(message.Body, words), CreatedAt: now,
 			}
 
-			if definition.ByMail {
+			if definition.ByMail && !slices.Contains(mailOff, user.ID) {
 				notified.MailTo = user.Email
 			}
 
@@ -254,6 +261,7 @@ func (s *NotificationService) MarkAllRead(ctx context.Context, caller *Principal
 type NotificationChoices struct {
 	Optional    []*model.NotificationDefinition
 	SwitchedOff []uint
+	MailOff     []uint
 	Queues      []*model.Queue
 	Followed    []uint
 }
@@ -262,7 +270,8 @@ type NotificationChoices struct {
 // chose.
 func (s *NotificationService) Choices(ctx context.Context, caller *Principal) (NotificationChoices, error) {
 	choices := NotificationChoices{
-		Optional: []*model.NotificationDefinition{}, SwitchedOff: []uint{}, Queues: []*model.Queue{}, Followed: []uint{},
+		Optional: []*model.NotificationDefinition{}, SwitchedOff: []uint{}, MailOff: []uint{}, Queues: []*model.Queue{},
+		Followed: []uint{},
 	}
 
 	if caller == nil || caller.User == nil {
@@ -280,6 +289,10 @@ func (s *NotificationService) Choices(ctx context.Context, caller *Principal) (N
 		return choices, err
 	}
 
+	if choices.MailOff, err = s.sent.MailOff(ctx, caller.User.ID); err != nil {
+		return choices, err
+	}
+
 	if choices.Followed, err = s.refs.Queues.FollowedBy(ctx, caller.User.ID); err != nil {
 		return choices, err
 	}
@@ -287,10 +300,23 @@ func (s *NotificationService) Choices(ctx context.Context, caller *Principal) (N
 	return choices, nil
 }
 
-// Choose keeps what the caller chose: the notifications they switched off -
-// only one that lets them, and is sent at all - and the queues they chose as
-// theirs, only among the ones they reach. Each takes the place of what they had.
-func (s *NotificationService) Choose(ctx context.Context, caller *Principal, switchedOff, followed []uint) error {
+// NotificationChosen is what an agent chose about what they are told: the
+// notifications they switched off whole, those they take on the screen and
+// switched off by mail, and the queues they follow.
+type NotificationChosen struct {
+	SwitchedOff []uint
+	MailOff     []uint
+	Followed    []uint
+}
+
+// Choose keeps what the caller chose: the notifications they switched off
+// whole or by mail alone - only one that lets them and is sent at all, and by
+// mail only one that goes by mail - and the queues they chose as theirs, only
+// among the ones they reach. Each takes the place of what they had, and a
+// notification switched off whole is off by mail with it.
+func (s *NotificationService) Choose(ctx context.Context, caller *Principal, chosen NotificationChosen) error {
+	switchedOff, followed := chosen.SwitchedOff, chosen.Followed
+
 	if caller == nil || caller.User == nil {
 		return nil
 	}
@@ -308,6 +334,12 @@ func (s *NotificationService) Choose(ctx context.Context, caller *Principal, swi
 		invalid = append(invalid, "switchedOff")
 	}
 
+	if slices.ContainsFunc(chosen.MailOff, func(id uint) bool {
+		return !slices.ContainsFunc(optional, func(d *model.NotificationDefinition) bool { return d.ID == id && d.ByMail })
+	}) {
+		invalid = append(invalid, "mailOff")
+	}
+
 	if slices.ContainsFunc(followed, func(id uint) bool {
 		return !slices.ContainsFunc(queues, func(q *model.Queue) bool { return q.ID == id })
 	}) {
@@ -319,6 +351,10 @@ func (s *NotificationService) Choose(ctx context.Context, caller *Principal, swi
 	}
 
 	if err := s.sent.SetSwitchedOff(ctx, caller.User.ID, distinct(switchedOff)); err != nil {
+		return err
+	}
+
+	if err := s.sent.SetMailOff(ctx, caller.User.ID, distinct(chosen.MailOff)); err != nil {
 		return err
 	}
 

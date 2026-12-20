@@ -7910,7 +7910,7 @@
           "me"
         ],
         "summary": "Choose what I am told",
-        "description": "Each list takes the place of what the caller had. A notification that does not let them switch it off, or a queue they do not reach, is refused. Takes `tickets:read`.",
+        "description": "Each list takes the place of what the caller had. A notification that does not let them switch it off, one switched off by mail that does not go by mail, or a queue they do not reach, is refused. Takes `tickets:read`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -7920,6 +7920,13 @@
                 "properties": {
                   "switchedOff": {
                     "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "mailOff": {
+                    "type": "array",
+                    "description": "Notifications taken on the screen and not by mail; only one that goes by mail, and one switched off whole is off by mail with it",
                     "items": {
                       "type": "integer"
                     }

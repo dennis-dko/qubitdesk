@@ -229,3 +229,58 @@ func TestAnAgentChoosesWhatTheyAreToldOverHTTP(t *testing.T) {
 		}
 	}
 }
+
+// An agent takes a notification that goes by mail on the screen alone, and the
+// choice is kept through the database apart from switching one off whole; one
+// that does not go by mail cannot be switched off by mail.
+func TestAnAgentTakesANotificationOnTheScreenAndNotByMailOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	agnes := a.signInAsAgent(admin, "Agnes", "agnes@example.com")
+
+	var byMail, onScreen struct {
+		ID uint `json:"id"`
+	}
+
+	for name, made := range map[string]any{"By mail": &byMail, "On screen": &onScreen} {
+		admin.must(admin.api(http.MethodPost, "/notification-definitions", map[string]any{
+			"name": name, "events": []string{"TicketCreate"}, "recipients": []string{"AgentWritePermissions"},
+			"optional": true, "byMail": name == "By mail",
+			"messages": []map[string]string{{"language": "en", "subject": name, "body": name}},
+		}), http.StatusCreated).Data(t, made)
+	}
+
+	agnes.must(agnes.api(http.MethodPut, "/me/notification-choices", map[string]any{
+		"mailOff": []uint{onScreen.ID},
+	}), http.StatusBadRequest)
+	agnes.must(agnes.api(http.MethodPut, "/me/notification-choices", map[string]any{
+		"switchedOff": []uint{onScreen.ID}, "mailOff": []uint{byMail.ID},
+	}), http.StatusOK)
+
+	var choices struct {
+		Optional []struct {
+			ID     uint `json:"id"`
+			ByMail bool `json:"byMail"`
+		} `json:"optional"`
+		SwitchedOff []uint `json:"switchedOff"`
+		MailOff     []uint `json:"mailOff"`
+	}
+
+	agnes.must(agnes.api(http.MethodGet, "/me/notification-choices", nil), http.StatusOK).Data(t, &choices)
+
+	mailed := 0
+
+	for _, item := range choices.Optional {
+		if item.ByMail {
+			mailed++
+		}
+	}
+
+	if !slices.Equal(choices.SwitchedOff, []uint{onScreen.ID}) || !slices.Equal(choices.MailOff, []uint{byMail.ID}) ||
+		mailed != 1 {
+		t.Errorf("Agnes's choices read back as %+v; want the screen's notification off whole, the mail's off "+
+			"by mail, and one of them going by mail", choices)
+	}
+}

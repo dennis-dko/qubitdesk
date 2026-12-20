@@ -613,6 +613,7 @@ const FIELD_NAMES = {
   recipients: 'Recipients',
   messages: 'Texts',
   switchedOff: 'Notifications you take',
+  mailOff: 'Not by mail',
   followed: 'Queues you follow',
   categoryId: 'Category',
   keywords: 'Keywords',
@@ -13105,9 +13106,15 @@ async function loadNotifyChoices() {
     .map((queue) => choiceSwitch({ 'data-followed': String(queue.id) }, queue.words,
       (choices?.followed ?? []).includes(queue.id))));
 
-  $('#notify-optional').replaceChildren(...(choices?.optional ?? []).map((definition) =>
+  // A notification that goes by mail has a second switch for its mail, so an
+  // agent can take it on the screen and not in the inbox.
+  $('#notify-optional').replaceChildren(...(choices?.optional ?? []).flatMap((definition) => [
     choiceSwitch({ 'data-taken': String(definition.id) }, definition.name,
-      !(choices?.switchedOff ?? []).includes(definition.id))));
+      !(choices?.switchedOff ?? []).includes(definition.id)),
+    ...(definition.byMail ? [choiceSwitch({ 'data-mail': String(definition.id) },
+      t('notify.byMail', '{0}, by mail as well').replace('{0}', definition.name),
+      !(choices?.mailOff ?? []).includes(definition.id))] : []),
+  ]));
 }
 
 /** Sends what the reader chose about what they are told. */
@@ -13118,7 +13125,9 @@ function saveNotifyChoices(form) {
   mutate(
     () => api('/me/notification-choices', {
       method: 'PUT',
-      body: JSON.stringify({ followed: ids('followed', true), switchedOff: ids('taken', false) }),
+      body: JSON.stringify({
+        followed: ids('followed', true), switchedOff: ids('taken', false), mailOff: ids('mail', false),
+      }),
     }),
     t('msg.notifyChosen', 'Saved what you are told'),
     async () => { form.reset(); await loadNotifyChoices(); },

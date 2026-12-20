@@ -290,6 +290,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		// the agents around a ticket were told of.
 		20261220020000: {UP: func(d migration.Datasource) error { return addServiceLevelWarnPercent(d) }},
 		20261220030000: {UP: func(d migration.Datasource) error { return addTicketEscalations(d) }},
+
+		// A notification an agent switched off by mail alone.
+		20261220040000: {UP: func(d migration.Datasource) error { return addNotificationOptOutMailOnly(d, dialect) }},
 	})
 }
 
@@ -1843,6 +1846,14 @@ func addTicketRemindedAt(d migration.Datasource, dialect string) error {
 // level already there starts with, warns of nothing.
 func addServiceLevelWarnPercent(d migration.Datasource) error {
 	return exec(d, `ALTER TABLE service_levels ADD COLUMN warn_percent INT NOT NULL DEFAULT 0`)
+}
+
+// addNotificationOptOutMailOnly tells an agent's choice to take a notification
+// on the screen and not by mail from switching it off whole, which every choice
+// made before was.
+func addNotificationOptOutMailOnly(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE notification_opt_outs ADD COLUMN mail_only %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
 }
 
 // addTicketEscalations keeps which of its service level's warnings and

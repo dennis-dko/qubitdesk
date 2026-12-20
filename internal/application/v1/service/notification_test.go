@@ -445,14 +445,15 @@ func TestAnAgentSwitchesOffWhatLetsThem(t *testing.T) {
 		t.Fatalf("Bob may switch off %+v, %v; want the optional notification alone", choices.Optional, err)
 	}
 
-	if err := n.notifications.Choose(ctx, bob, []uint{choices.Optional[0].ID}, nil); err != nil {
+	if err := n.notifications.Choose(ctx, bob,
+		service.NotificationChosen{SwitchedOff: []uint{choices.Optional[0].ID}}); err != nil {
 		t.Fatal(err)
 	}
 
 	all, _ := n.definitions.List(ctx)
 	mandatory := all[0].ID
 
-	err = n.notifications.Choose(ctx, bob, []uint{mandatory}, nil)
+	err = n.notifications.Choose(ctx, bob, service.NotificationChosen{SwitchedOff: []uint{mandatory}})
 	if detail, ok := apperror.Detail(err); !ok || strings.Join(detail.Fields, ",") != "switchedOff" {
 		t.Errorf("switching off a notification that does not let him was answered %v", err)
 	}
@@ -475,12 +476,12 @@ func TestAnAgentFollowsTheQueuesTheyReach(t *testing.T) {
 	n := newNotifying(t)
 	bob := &service.Principal{User: n.bob, Role: n.agent.Role, Permissions: n.agent.Permissions}
 
-	err := n.notifications.Choose(ctx, bob, nil, []uint{n.hidden.ID})
+	err := n.notifications.Choose(ctx, bob, service.NotificationChosen{Followed: []uint{n.hidden.ID}})
 	if detail, ok := apperror.Detail(err); !ok || strings.Join(detail.Fields, ",") != "followed" {
 		t.Errorf("following a queue he does not reach was answered %v", err)
 	}
 
-	if err := n.notifications.Choose(ctx, bob, nil, []uint{n.desk.ID}); err != nil {
+	if err := n.notifications.Choose(ctx, bob, service.NotificationChosen{Followed: []uint{n.desk.ID}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -659,5 +660,74 @@ func TestANotificationNamingArticlesIsToldOnlyOfTheOnesItTakes(t *testing.T) {
 		t.Error("a sender there is not was taken; want articles refused")
 	} else if detail, ok := apperror.Detail(err); !ok || !slices.Contains(detail.Fields, "articles") {
 		t.Errorf("a sender there is not was answered %v; want articles refused", err)
+	}
+}
+
+// An agent may take a notification that goes by mail on the screen alone: the
+// notification is written for them without an address, and for a colleague
+// with one. A notification switched off whole is off by mail with it, and one
+// that does not go by mail cannot be switched off by mail.
+func TestAnAgentMayTakeANotificationOnTheScreenAndNotByMail(t *testing.T) {
+	ctx := context.Background()
+	n := newNotifying(t)
+	writers := &[]string{"AgentWritePermissions"}
+	opened := &[]string{"TicketCreate"}
+
+	n.define(t, command.NotificationDefinitionCommand{Name: ptr("By mail"), Events: opened, Recipients: writers,
+		Optional: ptr(true), ByMail: ptr(true)})
+	n.define(t, command.NotificationDefinitionCommand{Name: ptr("On screen"), Events: opened, Recipients: writers,
+		Optional: ptr(true)})
+
+	bob := &service.Principal{User: n.bob, Role: n.agent.Role, Permissions: n.agent.Permissions}
+
+	all, _ := n.definitions.List(ctx)
+	byMail, onScreen := all[0].ID, all[1].ID
+
+	if all[0].Name != "By mail" {
+		byMail, onScreen = onScreen, byMail
+	}
+
+	err := n.notifications.Choose(ctx, bob, service.NotificationChosen{MailOff: []uint{onScreen}})
+	if detail, ok := apperror.Detail(err); !ok || strings.Join(detail.Fields, ",") != "mailOff" {
+		t.Errorf("switching off by mail a notification that does not go by mail was answered %v", err)
+	}
+
+	if err := n.notifications.Choose(ctx, bob, service.NotificationChosen{MailOff: []uint{byMail}}); err != nil {
+		t.Fatal(err)
+	}
+
+	n.open(t, n.agent, n.desk, "Printer")
+
+	addressed := func(user *model.User) map[string]string {
+		mine, _, err := n.notifications.Mine(ctx, &service.Principal{User: user})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		to := map[string]string{}
+		for _, notification := range mine {
+			to[notification.Subject] = notification.MailTo
+		}
+
+		return to
+	}
+
+	if got := addressed(n.bob); got["By mail"] != "" || len(got) != 2 {
+		t.Errorf("Bob was told %v; want both notifications, the one by mail without his address", got)
+	}
+
+	if got := addressed(n.admin.User); got["By mail"] == "" {
+		t.Errorf("Ada was told %v; want the one by mail sent to her address", got)
+	}
+
+	if err := n.notifications.Choose(ctx, bob,
+		service.NotificationChosen{SwitchedOff: []uint{byMail}, MailOff: []uint{byMail}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if choices, err := n.notifications.Choices(ctx, bob); err != nil || len(choices.MailOff) != 0 ||
+		!slices.Equal(choices.SwitchedOff, []uint{byMail}) {
+		t.Errorf("switched off whole, Bob's choices read %+v, %v; want it off whole and nothing off by mail",
+			choices, err)
 	}
 }

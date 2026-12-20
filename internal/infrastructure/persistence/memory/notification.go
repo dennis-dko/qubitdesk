@@ -22,6 +22,9 @@ type NotificationRepository struct {
 	off    map[uint][]uint
 	next   uint
 
+	// mailOff are the notifications each agent switched off by mail alone.
+	mailOff map[uint][]uint
+
 	// mails are the notifications going out by mail, by notification.
 	mails map[uint]*model.NotificationMail
 }
@@ -29,7 +32,8 @@ type NotificationRepository struct {
 // NewNotificationRepository creates an empty notification repository.
 func NewNotificationRepository() *NotificationRepository {
 	return &NotificationRepository{
-		pushed: map[uint]bool{}, off: map[uint][]uint{}, next: 1, mails: map[uint]*model.NotificationMail{},
+		pushed: map[uint]bool{}, off: map[uint][]uint{}, mailOff: map[uint][]uint{}, next: 1,
+		mails: map[uint]*model.NotificationMail{},
 	}
 }
 
@@ -45,8 +49,46 @@ func (r *NotificationRepository) SetSwitchedOff(_ context.Context, userID uint, 
 	defer r.mu.Unlock()
 
 	r.off[userID] = slices.Clone(definitionIDs)
+	r.mailOff[userID] = slices.DeleteFunc(r.mailOff[userID], func(id uint) bool {
+		return slices.Contains(definitionIDs, id)
+	})
 
 	return nil
+}
+
+func (r *NotificationRepository) MailOff(_ context.Context, userID uint) ([]uint, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return slices.Clone(r.mailOff[userID]), nil
+}
+
+func (r *NotificationRepository) SetMailOff(_ context.Context, userID uint, definitionIDs []uint) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.mailOff[userID] = slices.DeleteFunc(slices.Clone(definitionIDs), func(id uint) bool {
+		return slices.Contains(r.off[userID], id)
+	})
+
+	return nil
+}
+
+func (r *NotificationRepository) MailOffBy(_ context.Context, definitionID uint) ([]uint, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	users := make([]uint, 0)
+
+	for user, ids := range r.mailOff {
+		if slices.Contains(ids, definitionID) {
+			users = append(users, user)
+		}
+	}
+
+	slices.Sort(users)
+
+	return users, nil
 }
 
 func (r *NotificationRepository) SwitchedOffBy(_ context.Context, definitionID uint) ([]uint, error) {
