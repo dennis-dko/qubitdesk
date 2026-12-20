@@ -1732,7 +1732,7 @@
   "notification.empty": "Noch keine Benachrichtigungen.",
   "notification.filterHint": "Um ein Ticket geht es ihr, wenn eine Gruppe auf es zutrifft, und eine Gruppe trifft zu, wenn jede ihrer Bedingungen zutrifft. Nichts zu fragen ist jedes Ticket.",
   "notification.hint": "Was die Agenten rund um ein Ticket erfahren, wenn ihm etwas geschieht, jeder in seiner Sprache. Niemand erfährt von seiner eigenen Änderung.",
-  "notification.messagesHint": "Ein Betreff und ein Text für jede Sprache, die sie spricht: ein Agent bekommt seine, sonst die englische, sonst die erste, die es gibt. <QBD_TICKET_Title>, <QBD_TICKET_NUMBER>, <QBD_TICKET_State>, <QBD_TICKET_Priority>, <QBD_TICKET_Queue> und <QBD_TICKET_Owner> setzen ein, was das Ticket sagt, in den Worten jedes Agenten.",
+  "notification.messagesHint": "Ein Betreff und ein Text für jede Sprache, die sie spricht: ein Agent bekommt seine, sonst die englische, sonst die erste, die es gibt. <QBD_TICKET_Title>, <QBD_TICKET_NUMBER>, <QBD_TICKET_State>, <QBD_TICKET_Priority>, <QBD_TICKET_Queue>, <QBD_TICKET_Owner> und ein eigenes Feld als <QBD_TICKET_DynamicField_Name> setzen ein, was das Ticket sagt, in den Worten jedes Agenten.",
   "notification.new": "+ Neue Benachrichtigung",
   "notification.offered": "Wird verschickt",
   "notification.oncePerDay": "Höchstens einmal am Tag an jeden Agenten über ein Ticket",

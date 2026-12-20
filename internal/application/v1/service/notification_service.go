@@ -475,6 +475,9 @@ type ticketSurroundings struct {
 	kind       string
 	contact    string
 	org        string
+
+	// fields are the dynamic fields of tickets, which a placeholder may name.
+	fields []*model.DynamicField
 }
 
 // surroundingsOf reads what a ticket's placeholders write: its queue, every
@@ -494,6 +497,19 @@ func surroundingsOf(ctx context.Context, refs MacroReferences, ticket *model.Tic
 
 	if around.users, err = refs.Users.GetAll(ctx); err != nil {
 		return around, nil, err
+	}
+
+	if refs.Fields != nil {
+		fields, err := refs.Fields.GetAll(ctx)
+		if err != nil {
+			return around, nil, err
+		}
+
+		for _, field := range fields {
+			if field.Object == model.FieldOnTicket {
+				around.fields = append(around.fields, field)
+			}
+		}
 	}
 
 	return around, queue, namesOf(ctx, refs, &around)
@@ -611,13 +627,49 @@ func (a ticketSurroundings) words(language string) map[string]string {
 		return ""
 	}
 
-	return map[string]string{
+	words := map[string]string{
 		"id": strconv.FormatUint(uint64(a.ticket.ID), 10), "number": a.ticket.Number,
 		"ticketnumber": a.ticket.Number, "title": a.ticket.Title, "queue": a.queue,
 		"state": catalogWord(language, "status.", a.state), "priority": catalogWord(language, "priority.", a.priority),
 		"type": catalogWord(language, "tickettype.", a.kind), "owner": person(a.ticket.OwnerID),
 		"responsible": person(a.ticket.ResponsibleID), "contact": a.contact, "organisation": a.org,
 	}
+
+	for _, field := range a.fields {
+		words["dynamicfield_"+strings.ToLower(field.Name)] = fieldWords(*field, a.ticket.Fields[field.ID], language)
+	}
+
+	return words
+}
+
+// fieldWords are what a ticket holds of a dynamic field as a placeholder writes
+// it in a reader's language: a list's values in the words the installation gave
+// them, a day as the language writes one, a moment in UTC and saying so,
+// because a text sent to several people has no one zone, a tick as yes.
+func fieldWords(field model.DynamicField, values []string, language string) string {
+	say := i18n.For(language)
+	words := make([]string, 0, len(values))
+
+	for _, value := range values {
+		switch field.Type {
+		case model.DynamicDate:
+			if day, err := time.Parse(time.DateOnly, value); err == nil {
+				value = say.Day(day)
+			}
+		case model.DynamicDateTime:
+			if at, err := time.Parse(time.RFC3339, value); err == nil {
+				value = say.Moment(at.UTC()) + " UTC"
+			}
+		case model.DynamicCheckbox:
+			value = say.Text("catalog.validYes", "yes")
+		default:
+			value = field.Shown(value)
+		}
+
+		words = append(words, value)
+	}
+
+	return strings.Join(words, ", ")
 }
 
 // catalogWord is a state's, a priority's or a type's name in a reader's
@@ -648,9 +700,10 @@ func shortened(text string, limit int) string {
 	return string(runes[:limit])
 }
 
-// ticketTag is one of QubitDesk's ticket placeholders, <QBD_TICKET_Title> and the like,
-// written in any case, and as an escaped one where a text came from a page.
-var ticketTag = regexp.MustCompile(`(?i)(?:<|&lt;)QBD_TICKET_([A-Z]+)(?:>|&gt;)`)
+// ticketTag is one of QubitDesk's ticket placeholders, <QBD_TICKET_Title> and the like
+// - a dynamic field's <QBD_TICKET_DynamicField_Name> among them - written in any
+// case, and as an escaped one where a text came from a page.
+var ticketTag = regexp.MustCompile(`(?i)(?:<|&lt;)QBD_TICKET_([A-Z]+(?:_[A-Z][A-Z0-9]*)?)(?:>|&gt;)`)
 
 // fillTags puts the ticket's words in for its placeholders. One that names
 // nothing this ticket has is written as a dash rather than left out, so that

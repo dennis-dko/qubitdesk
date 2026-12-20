@@ -250,3 +250,47 @@ func TestAMacroStepSetsATicketsFieldOverHTTP(t *testing.T) {
 		t.Errorf("after the step setting nothing the ticket holds the rooms %v; want none", held)
 	}
 }
+
+// An answer template's placeholder for a dynamic field is filled with what the
+// ticket holds of it - a list's values in their words, a day as the reader's
+// language writes one - and one the ticket holds nothing of, or that names no
+// field, with a dash.
+func TestAPlaceholderWritesATicketsFieldOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Rooms", "label": "Rooms", "object": "ticket", "type": "multiselect",
+		"options": []map[string]string{{"key": "a1", "label": "Hall A1"}, {"key": "b2", "label": "Hall B2"}},
+	}), http.StatusCreated)
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Due", "label": "Due", "object": "ticket", "type": "date",
+	}), http.StatusCreated)
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Serial", "label": "Serial", "object": "ticket", "type": "text",
+	}), http.StatusCreated)
+	admin.must(admin.api(http.MethodPost, "/response-templates", map[string]any{
+		"name": "Rooms", "body": "Rooms <QBD_TICKET_DynamicField_Rooms>, due <qbd_ticket_dynamicfield_due>, " +
+			"serial <QBD_TICKET_DynamicField_Serial>, colour <QBD_TICKET_DynamicField_Colour>.",
+	}), http.StatusCreated)
+
+	ticket := openTicket(t, admin, desk, "Lights out", map[string]any{
+		"fields": map[string][]string{"Rooms": {"b2", "a1"}, "Due": {"2026-12-24"}},
+	})
+
+	var offered struct {
+		Items []struct {
+			Body string `json:"body"`
+		} `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, ticketPath(ticket.ID)+"/templates", nil), http.StatusOK).Data(t, &offered)
+
+	if want := "Rooms Hall B2, Hall A1, due 2026-12-24, serial -, colour -."; len(offered.Items) != 1 ||
+		offered.Items[0].Body != want {
+		t.Errorf("the template reads %+v; want %q", offered.Items, want)
+	}
+}

@@ -288,7 +288,7 @@ func (s *TicketApplicationService) answerAutomatically(
 	refs := MacroReferences{
 		Catalog:   TicketCatalogRepositories{States: s.states, Priorities: s.priorities, Types: s.types},
 		Customers: TicketCustomerRepositories{Contacts: s.contacts, Organisations: s.organisations},
-		Queues:    s.queues, Users: s.users,
+		Queues:    s.queues, Users: s.users, Fields: s.fields,
 	}
 
 	around, _, err := surroundingsOf(ctx, refs, ticket)
