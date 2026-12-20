@@ -8579,6 +8579,14 @@ function wireNotifications() {
 
   form.addEventListener('submit', (e) => { e.preventDefault(); saveNotification(form); });
   $('#notification-cancel').addEventListener('click', resetNotificationForm);
+
+  // Asked for rather than done by the installation, and harmless to ask twice:
+  // a notification whose name is taken is left as it is.
+  $('#notification-usual').addEventListener('click', () => mutate(
+    () => api('/notification-definitions/usual', { method: 'POST' }),
+    t('msg.notificationsUsual', 'The usual notifications are set up'),
+    refreshAll,
+  ));
 }
 
 // --------------------------------------------------------- answer templates
@@ -16728,6 +16736,7 @@ const CHANGE_SENTENCES = {
   'mailOAuth.authorized': () => t('change.mailOAuthAuthorized', 'Signed in at the provider through {0}'),
   'mailServer.saved': () => t('change.mailServerSaved', 'Set up the outgoing mail'),
   'notification.created': () => t('change.notificationCreated', 'Created the notification {0}'),
+  'notification.usualSetUp': () => t('change.notificationsUsual', 'Set up the usual notifications'),
   'notification.updated': () => t('change.notificationUpdated', 'Changed the notification {0}'),
   'notification.deleted': () => t('change.notificationDeleted', 'Deleted the notification {0}'),
   'sysconfig.set': () => t('change.sysconfigSet', 'Changed the option {1}'),

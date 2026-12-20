@@ -108,6 +108,7 @@ var administrativeChanges = []struct {
 	{http.MethodPut, "/api/v1/response-templates/{id}", "template.updated", "name"},
 	{http.MethodDelete, "/api/v1/response-templates/{id}", "template.deleted", ""},
 	{http.MethodPost, "/api/v1/notification-definitions", "notification.created", "name"},
+	{http.MethodPost, "/api/v1/notification-definitions/usual", "notification.usualSetUp", ""},
 	{http.MethodPut, "/api/v1/notification-definitions/{id}", "notification.updated", "name"},
 	{http.MethodDelete, "/api/v1/notification-definitions/{id}", "notification.deleted", ""},
 	{http.MethodPut, "/api/v1/settings/sysconfig/{name}", "sysconfig.set", ""},

@@ -126,3 +126,25 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 			p.value(english+`[data-part="subject"]`))
 	}
 }
+
+// The usual notifications are set up from their card with one press, and the
+// card lists them at once.
+func TestTheUsualNotificationsAreSetUpFromTheirCard(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
+		chromedp.WaitVisible("#notification-usual", chromedp.ByID))
+	p.run("set up the usual ones", p.click("#notification-usual"))
+	p.waitForText("#table-notification tbody", "New ticket in my queues")
+
+	var count int
+
+	p.awaitJSON(`api('/notification-definitions').then((list) => list.items.length)`, &count)
+
+	if count != 12 {
+		t.Errorf("one press set up %d notifications; want the twelve usual ones", count)
+	}
+}

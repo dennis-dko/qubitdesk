@@ -457,6 +457,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.GET(base+"/notification-definitions", h.Notifications.List)
 	app.GET(base+"/notification-definitions/{id}", h.Notifications.Get)
 	app.POST(base+"/notification-definitions", h.Notifications.Create)
+	app.POST(base+"/notification-definitions/usual", h.Notifications.SetUpUsual)
 	app.PUT(base+"/notification-definitions/{id}", h.Notifications.Update)
 	app.DELETE(base+"/notification-definitions/{id}", h.Notifications.Delete)
 

@@ -224,6 +224,28 @@ func (h *NotificationDefinitionHandler) Create(c *gofr.Context) (any, error) {
 	return newNotificationDefinitionResponse(definition), nil
 }
 
+// SetUpUsual handles POST /api/v1/notification-definitions/usual: the
+// notifications a help desk's agents are told from their first day, set up
+// where their names are not taken yet and named in the caller's language.
+func (h *NotificationDefinitionHandler) SetUpUsual(c *gofr.Context) (any, error) {
+	caller, err := h.authz.Require(c, model.PermCommunicationWrite)
+	if err != nil {
+		return nil, err
+	}
+
+	language := model.LanguageEnglish
+	if caller.User != nil && caller.User.Language != "" {
+		language = caller.User.Language
+	}
+
+	made, err := h.definitions.SetUpUsual(c, language)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return listOf(made, newNotificationDefinitionResponse), nil
+}
+
 // Update handles PUT /api/v1/notification-definitions/{id}.
 func (h *NotificationDefinitionHandler) Update(c *gofr.Context) (any, error) {
 	if _, err := h.authz.Require(c, model.PermCommunicationWrite); err != nil {

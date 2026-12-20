@@ -138,3 +138,44 @@ func TestANotificationIsSetUpOverHTTP(t *testing.T) {
 		}
 	}
 }
+
+// The usual notifications are set up by asking, named in the language of the
+// administrator who asked and kept as any notification is, each speaking both
+// languages; asking again sets up nothing, and an agent who does not set up
+// the communication is refused.
+func TestTheUsualNotificationsAreSetUpOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	var made struct {
+		Items []notificationDefinitionResponse `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/notification-definitions/usual", nil), http.StatusCreated).Data(t, &made)
+
+	if len(made.Items) != 12 || made.Items[0].Name != "New ticket in my queues" || len(made.Items[0].Messages) != 2 {
+		t.Fatalf("setting up the usual notifications answered %+v; want twelve, the first a new ticket's in two "+
+			"languages", made.Items)
+	}
+
+	admin.must(admin.api(http.MethodPost, "/notification-definitions/usual", nil), http.StatusCreated).Data(t, &made)
+
+	if len(made.Items) != 0 {
+		t.Errorf("asking again set up %d; want none", len(made.Items))
+	}
+
+	var list struct {
+		Items []notificationDefinitionResponse `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/notification-definitions", nil), http.StatusOK).Data(t, &list)
+
+	if len(list.Items) != 12 {
+		t.Errorf("the installation keeps %d notifications; want the twelve", len(list.Items))
+	}
+
+	agent := a.signInAsAgent(admin, "Agnes", "agnes@example.com")
+	agent.must(agent.api(http.MethodPost, "/notification-definitions/usual", nil), http.StatusForbidden)
+}
