@@ -62,9 +62,13 @@ type AutomationFieldChoice struct {
 	Names     []string `json:"names"`
 
 	// Label and Options name a dynamic field and the values of its list in the
-	// installation's own words, which no dictionary holds.
+	// installation's own words, which no dictionary holds; Type is what it
+	// holds, which a step setting it is entered by, and Valid whether a step
+	// may name it anew.
 	Label   string               `json:"label,omitempty"`
 	Options []FieldOptionPayload `json:"options,omitempty"`
+	Type    string               `json:"type,omitempty"`
+	Valid   *bool                `json:"valid,omitempty"`
 }
 
 // Choices handles GET /api/v1/automation/choices, for whoever sets up a rule
@@ -131,7 +135,8 @@ func (h *MacroHandler) Choices(c *gofr.Context) (any, error) {
 
 		choice := AutomationFieldChoice{
 			Field: string(definition.Field), Kind: string(definition.Kind), Operators: namesOf(definition.Operators),
-			Names: append([]string{}, definition.Names...), Label: field.Label,
+			Names: append([]string{}, definition.Names...), Label: field.Label, Type: string(field.Type),
+			Valid: &field.Valid,
 		}
 
 		for _, option := range field.Options {

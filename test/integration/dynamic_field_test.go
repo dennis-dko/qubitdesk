@@ -172,3 +172,81 @@ func TestAJobTakesTheTicketsADynamicFieldSaysOverHTTP(t *testing.T) {
 		}
 	}
 }
+
+// A macro's step sets a ticket's dynamic field, run by a job on every
+// database: the value written as the field keeps it, into the history as the
+// application's change, and a step setting nothing clears it.
+func TestAMacroStepSetsATicketsFieldOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Rooms", "label": "Rooms", "object": "ticket", "type": "multiselect",
+		"options": []map[string]string{{"key": "a1", "label": "A1"}, {"key": "b2", "label": "B2"}},
+	}), http.StatusCreated)
+
+	ticket := openTicket(t, admin, desk, "Lights out", nil)
+
+	var setting, clearing, job struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/macros", map[string]any{"name": "Both rooms", "actions": []map[string]any{
+		{"type": "DynamicFieldSet", "parameters": map[string]string{"field": "Rooms", "value": "b2\na1"}},
+	}}), http.StatusCreated).Data(t, &setting)
+	admin.must(admin.api(http.MethodPost, "/macros", map[string]any{"name": "No room", "actions": []map[string]any{
+		{"type": "DynamicFieldSet", "parameters": map[string]string{"field": "Rooms"}},
+	}}), http.StatusCreated).Data(t, &clearing)
+
+	run := func(macro uint, name string) {
+		admin.must(admin.api(http.MethodPost, "/jobs", map[string]any{
+			"name": name, "macroIds": []uint{macro},
+			"filter": map[string]any{"groups": []map[string]any{{"conditions": []map[string]any{
+				{"field": "queue", "operator": "in", "values": []string{strconv.FormatUint(uint64(desk), 10)}},
+			}}}},
+		}), http.StatusCreated).Data(t, &job)
+		admin.must(admin.api(http.MethodPost, "/jobs/"+strconv.FormatUint(uint64(job.ID), 10)+"/run", nil),
+			http.StatusOK, http.StatusCreated)
+	}
+
+	// Read afresh each time: a map decoded into keeps the keys an answer does
+	// not name, so a field cleared would still read as it was.
+	rooms := func() []string {
+		var read struct {
+			Fields map[string][]string `json:"fields"`
+		}
+
+		admin.must(admin.api(http.MethodGet, ticketPath(ticket.ID), nil), http.StatusOK).Data(t, &read)
+
+		return read.Fields["Rooms"]
+	}
+
+	run(setting.ID, "Set both rooms")
+
+	if held := rooms(); !slices.Equal(held, []string{"b2", "a1"}) {
+		t.Errorf("after the step the ticket holds the rooms %v; want both, as the step names them", held)
+	}
+
+	var history struct {
+		Items []struct {
+			Event    string `json:"event"`
+			NewValue string `json:"newValue"`
+			ByName   string `json:"byName"`
+		} `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, ticketPath(ticket.ID)+"/history", nil), http.StatusOK).Data(t, &history)
+
+	if last := history.Items[len(history.Items)-1]; last.Event != "field" || last.NewValue != "Rooms: B2, A1" {
+		t.Errorf("the step's change reads %+v in the history; want the rooms in their words", last)
+	}
+
+	run(clearing.ID, "Clear the rooms")
+
+	if held := rooms(); len(held) != 0 {
+		t.Errorf("after the step setting nothing the ticket holds the rooms %v; want none", held)
+	}
+}

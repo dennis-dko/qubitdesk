@@ -133,3 +133,42 @@ func TestAFilterAsksAFieldOfTicketsByItsWords(t *testing.T) {
 		t.Errorf("the job asks %v; want the device to be one of the laptop", asked)
 	}
 }
+
+// A macro's step sets a field of tickets chosen by its words, to a value
+// entered as the field takes it - here one of a list, chosen by its option's
+// words - and the server keeps the field's name and the option's key.
+func TestAMacroStepSetsAFieldChosenByItsWords(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		await api('/dynamic-fields', { method: 'POST', body: JSON.stringify({ name: 'Device', label: 'Kind of device',
+			object: 'ticket', type: 'selection', options: [{ key: 'laptop', label: 'Laptop' }, { key: 'desktop', label: 'Desktop' }] }) });
+		await refreshAll();
+		return true;
+	})()`, &made)
+
+	if !made {
+		t.Fatal("could not set the field up")
+	}
+
+	p.run("open the automation", p.openScreen("automation"), p.startCreating("macro"))
+	p.run("set the device", chromedp.SetValue(`#form-macro [name="name"]`, "Laptops", chromedp.ByQuery),
+		p.chooseOptionByText("#macro-step-kind", "Set a field"), p.click("#macro-add-step"),
+		p.chooseOptionByText(`#macro-steps > li:nth-child(1) [data-parameter="field"]`, "Kind of device"),
+		p.chooseOptionByText(`#macro-steps > li:nth-child(1) .step-field-value select`, "Laptop"),
+		p.click("#macro-submit"))
+	p.waitForText("#table-macro tbody", "Laptops")
+
+	var set map[string]string
+
+	p.awaitJSON(`(async () => (await api('/macros')).items.find((one) => one.name === 'Laptops').actions[0].parameters)()`, &set)
+
+	if set["field"] != "Device" || set["value"] != "laptop" {
+		t.Errorf("the step sets %v; want the device set to the laptop", set)
+	}
+}

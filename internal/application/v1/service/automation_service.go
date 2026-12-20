@@ -329,8 +329,9 @@ func (s *AutomationService) take(ctx context.Context, ticketID uint, step model.
 }
 
 // changeOf is the change a step makes to a ticket's fields. A person, a
-// contact or an organisation left out clears the ticket's; a waiting state
-// waits for the minutes given from the moment the step is taken.
+// contact or an organisation left out clears the ticket's, as a dynamic field
+// set to nothing is cleared; a waiting state waits for the minutes given from
+// the moment the step is taken.
 func (s *AutomationService) changeOf(step model.MacroAction) (command.UpdateTicketCommand, error) {
 	given := step.Parameters
 
@@ -379,6 +380,8 @@ func (s *AutomationService) changeOf(step model.MacroAction) (command.UpdateTick
 	case model.ActionOrganisationSet:
 		change.OrganisationID = id("organisationId")
 		change.ClearOrganisation = change.OrganisationID == nil
+	case model.ActionDynamicFieldSet:
+		change.Fields = map[string][]string{given["field"]: model.FieldValues(given["value"])}
 	default:
 		return change, apperror.InvalidFields("type")
 	}

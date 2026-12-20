@@ -216,6 +216,12 @@ func (s *MacroApplicationService) step(
 		}
 	}
 
+	if definition.Type == model.ActionDynamicFieldSet {
+		if err := s.setsAsTheFieldTakes(ctx, position, parameters); err != nil {
+			return model.MacroAction{}, err
+		}
+	}
+
 	return model.MacroAction{Type: definition.Type, Parameters: parameters}, nil
 }
 
@@ -243,13 +249,66 @@ func (s *MacroApplicationService) waitsAsItShould(ctx context.Context, position 
 	return nil
 }
 
+// setsAsTheFieldTakes holds a step setting a dynamic field to a value the field
+// takes - among its options, no more of them than it holds, a day or a moment
+// in the one form it keeps them in - and keeps the value as the field keeps it,
+// none where it clears the field.
+func (s *MacroApplicationService) setsAsTheFieldTakes(ctx context.Context, position int, parameters map[string]string) error {
+	field, there, err := s.refs.ticketField(ctx, parameters["field"])
+	if err != nil {
+		return err
+	}
+
+	if !there {
+		return refusedStep(position, "field")
+	}
+
+	values, ok := field.Normalized(model.FieldValues(parameters["value"]), nil)
+	if !ok {
+		return refusedStep(position, "value")
+	}
+
+	delete(parameters, "value")
+
+	if len(values) > 0 {
+		parameters["value"] = strings.Join(values, "\n")
+	}
+
+	return nil
+}
+
+// ticketField is the dynamic field of tickets named, and whether there is one;
+// none where the fields are not known.
+func (r MacroReferences) ticketField(ctx context.Context, name string) (*model.DynamicField, bool, error) {
+	if r.Fields == nil {
+		return nil, false, nil
+	}
+
+	all, err := r.Fields.GetAll(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+
+	for _, field := range all {
+		if field.Name == name && field.Object == model.FieldOnTicket {
+			return field, true, nil
+		}
+	}
+
+	return nil, false, nil
+}
+
 // holds says whether a value is one its parameter can hold: a record that is
-// there and still offered, a text within its bound, a switch, a number of
-// minutes, a channel an agent writes through.
+// there and still offered, a dynamic field of tickets offered, a text within
+// its bound, a switch, a number of minutes, a channel an agent writes through.
 func (s *MacroApplicationService) holds(ctx context.Context, parameter model.MacroParameter, value string) (bool, error) {
 	switch parameter.Kind {
-	case model.ParameterText, model.ParameterLongText:
+	case model.ParameterText, model.ParameterLongText, model.ParameterFieldValue:
 		return !model.TooLong(value, parameter.Max), nil
+	case model.ParameterField:
+		field, there, err := s.refs.ticketField(ctx, value)
+
+		return there && field.Valid, err
 	case model.ParameterSwitch:
 		return value == "true" || value == "false", nil
 	case model.ParameterMinutes:

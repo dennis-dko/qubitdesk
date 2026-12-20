@@ -40,6 +40,7 @@ const (
 	ActionOrganisationSet MacroActionType = "OrganisationSet"
 	ActionArticleCreate   MacroActionType = "ArticleCreate"
 	ActionTicketDelete    MacroActionType = "TicketDelete"
+	ActionDynamicFieldSet MacroActionType = "DynamicFieldSet"
 )
 
 // MacroParameterKind is what a parameter of a step holds, which decides how it
@@ -61,6 +62,12 @@ const (
 	ParameterLongText     MacroParameterKind = "longText"
 	ParameterSwitch       MacroParameterKind = "switch"
 	ParameterMinutes      MacroParameterKind = "minutes"
+
+	// ParameterField names a dynamic field of tickets by its name, which never
+	// changes, and ParameterFieldValue is what it is set to, as the field takes
+	// it: several of a list one per line, and nothing to clear it.
+	ParameterField      MacroParameterKind = "field"
+	ParameterFieldValue MacroParameterKind = "fieldValue"
 )
 
 // MacroParameter is one value a step reads. A record is named by its id rather
@@ -111,6 +118,10 @@ func MacroActionDefinitions() []MacroActionDefinition {
 			{Name: "minutes", Kind: ParameterMinutes, Max: MaxArticleMinutes},
 		}},
 		{ActionTicketDelete, nil},
+		{ActionDynamicFieldSet, []MacroParameter{
+			{Name: "field", Kind: ParameterField, Required: true},
+			{Name: "value", Kind: ParameterFieldValue, Max: MaxFieldValueLength * MaxFieldValues},
+		}},
 	}
 }
 

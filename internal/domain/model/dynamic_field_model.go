@@ -121,6 +121,20 @@ func ValidFieldName(name string) bool {
 	return true
 }
 
+// FieldValues are the values a text names one per line, as a macro's step
+// writes several of a list: each trimmed, and an empty line none.
+func FieldValues(text string) []string {
+	values := make([]string, 0)
+
+	for line := range strings.SplitSeq(text, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			values = append(values, line)
+		}
+	}
+
+	return values
+}
+
 // Offers says whether key is one of the field's options.
 func (f DynamicField) Offers(key string) bool {
 	return slices.ContainsFunc(f.Options, func(option FieldOption) bool { return option.Key == key })

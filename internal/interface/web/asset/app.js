@@ -519,6 +519,7 @@ const FIELD_NAMES = {
   domains: 'Mail domains',
   email: 'Email',
   events: 'Events',
+  field: 'Field',
   expiresInDays: 'Valid for (days)',
   filter: 'Which tickets',
   firstResponseMinutes: 'First response (minutes)',
@@ -7426,6 +7427,7 @@ const MACRO_STEP_TITLES = {
   OrganisationSet: 'Set the organisation',
   ArticleCreate: 'Add an article',
   TicketDelete: 'Delete the ticket',
+  DynamicFieldSet: 'Set a field',
 };
 
 /** A step a macro can take, in the reader's language. */
@@ -7571,6 +7573,7 @@ function macroStepRow(type, parameters = {}) {
   );
 
   if (type === 'StateSet') showWaiting(row);
+  if (type === 'DynamicFieldSet') showFieldValue(row);
 
   return row;
 }
@@ -7636,6 +7639,7 @@ function moveRow(row, button, by) {
  */
 function stepField(parameter, value) {
   if (parameter.kind === 'switch') return stepSwitch(parameter, value);
+  if (parameter.kind === 'fieldValue') return stepFieldValue(parameter, value);
   if (parameter.kind === 'contact' || parameter.kind === 'organisation') return searchedStep(parameter, value);
 
   let control;
@@ -7693,6 +7697,9 @@ function stepChoices(kind, current) {
       .sort((a, b) => a.label.localeCompare(b.label)),
     user: () => cache.stepChoices.accounts.map((user) => ({ value: String(user.id), label: user.name })),
     channel: () => AGENT_CHANNELS.map((channel) => ({ value: channel, label: channelName(channel) })),
+    field: () => cache.stepChoices.ticketFields
+      .filter((field) => field.field.startsWith('dynamic.') && (field.valid || field.field === `dynamic.${current}`))
+      .map((field) => ({ value: field.field.slice('dynamic.'.length), label: field.label })),
   }[kind]?.() ?? [];
 
   if (current && !choices.some((choice) => choice.value === current)) {
@@ -7700,6 +7707,94 @@ function stepChoices(kind, current) {
   }
 
   return choices;
+}
+
+/**
+ * Where a step setting a dynamic field keeps what it writes: a field nobody
+ * sees, carrying the value as the server reads it - several of a list one per
+ * line - beside the control showFieldValue draws for the field chosen.
+ */
+function stepFieldValue(parameter, value) {
+  const kept = el('input', { type: 'hidden', value });
+  const label = el('label', { class: 'step-field-value' });
+
+  kept.dataset.parameter = parameter.name;
+  swapTheLabel(label, `field.${parameter.name}`, FIELD_NAMES[parameter.name] ?? parameter.name);
+  label.append(kept);
+
+  return label;
+}
+
+/**
+ * Draws the value a step setting a dynamic field writes as the field chosen
+ * takes it - one of its list or nothing, several of it, ticked or not, a day,
+ * a moment, or a text - and draws it again whenever another field is chosen;
+ * what the control holds goes into the field beside it.
+ */
+function showFieldValue(row) {
+  const field = $('[data-parameter="field"]', row);
+  const kept = $('[data-parameter="value"]', row);
+  const label = kept?.closest('label');
+  if (!field || !kept || !label) return;
+
+  const keep = (values) => { kept.value = values.join('\n'); };
+
+  const draw = () => {
+    const chosen = cache.stepChoices.ticketFields.find((one) => one.field === `dynamic.${field.value}`);
+    const held = kept.value ? kept.value.split('\n') : [];
+    const options = () => (chosen?.options ?? []).map((option) => el('option', { value: option.key, text: option.label }));
+    let control;
+
+    for (const old of $$(':scope > :not([data-parameter])', label)) old.remove();
+
+    switch (chosen?.type) {
+      case 'selection':
+        control = el('select', {}, el('option', { value: '', text: t('ticket.nobody', 'nobody') }), ...options());
+        control.value = held[0] ?? '';
+        control.addEventListener('change', () => keep(control.value ? [control.value] : []));
+        break;
+      case 'multiselect':
+        control = el('select', { multiple: true, size: '4' }, ...options());
+        for (const option of control.options) option.selected = held.includes(option.value);
+        control.addEventListener('change', () => keep([...control.selectedOptions].map((option) => option.value)));
+        break;
+      case 'checkbox':
+        control = el('select', {},
+          el('option', { value: '', text: t('filter.no', 'no') }), el('option', { value: '1', text: t('filter.yes', 'yes') }));
+        control.value = held[0] === '1' ? '1' : '';
+        control.addEventListener('change', () => keep(control.value ? ['1'] : []));
+        break;
+      case 'date':
+        control = el('input', { type: 'date', value: held[0] ?? '' });
+        control.addEventListener('change', () => keep(control.value ? [control.value] : []));
+        break;
+      case 'datetime': {
+        const moment = held[0] ? dayAndTimeIn(held[0], readerZone()) : { day: '', time: '' };
+        const day = el('input', { type: 'date', value: moment.day });
+        const time = el('input', { type: 'time', value: moment.time });
+        const write = () => keep(day.value ? [momentIn(day.value, time.value, readerZone()).replace('.000Z', 'Z')] : []);
+
+        day.addEventListener('change', write);
+        time.addEventListener('change', write);
+        control = el('span', { class: 'row' }, day, time);
+        break;
+      }
+      case 'textarea':
+        control = el('textarea', { rows: '3', maxlength: String(chosen.maxLength || MAX_FIELD_VALUE_LENGTH) });
+        control.value = held[0] ?? '';
+        control.addEventListener('input', () => keep(control.value.trim() ? [control.value] : []));
+        break;
+      default:
+        control = el('input', { type: 'text', maxlength: String(MAX_FIELD_VALUE_LENGTH), value: held[0] ?? '' });
+        control.addEventListener('input', () => keep(control.value.trim() ? [control.value.trim()] : []));
+    }
+
+    label.append(control);
+    enhanceDateFields(label);
+  };
+
+  field.addEventListener('change', () => { keep([]); draw(); });
+  draw();
 }
 
 /** A step's switch, which the server reads as "true" or "false". */

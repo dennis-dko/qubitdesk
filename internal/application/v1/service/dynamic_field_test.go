@@ -9,6 +9,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // A dynamic field is checked whole as it is saved: a name that identifies it,
@@ -228,4 +229,68 @@ func TestAJobAsksADynamicFieldAsTheFieldTakesIt(t *testing.T) {
 
 	_, err := blind.Create(ctx, asking("dynamic.Device", "in", "laptop"))
 	invalidFields(t, err, "filter")
+}
+
+// A macro's step sets a dynamic field of tickets, named by its name and
+// offered, to a value the field takes - several of a list one per line, or
+// nothing, which clears it. A field there is not, one retired, one of
+// contacts, an option the field does not offer and two values of a list that
+// holds one are refused as the step's, by the parameter at fault.
+func TestAMacroStepSetsAFieldToAValueItTakes(t *testing.T) {
+	ctx := context.Background()
+	fields := memory.NewDynamicFieldRepository()
+
+	_, _ = fields.Save(ctx, &model.DynamicField{Name: "Device", Label: "Device", Object: model.FieldOnTicket,
+		Type: model.DynamicSelection, Valid: true,
+		Options: []model.FieldOption{{Key: "laptop", Label: "Laptop"}, {Key: "desktop", Label: "Desktop"}}})
+	_, _ = fields.Save(ctx, &model.DynamicField{Name: "Rooms", Label: "Rooms", Object: model.FieldOnTicket,
+		Type: model.DynamicMultiselect, Valid: true,
+		Options: []model.FieldOption{{Key: "a1", Label: "A1"}, {Key: "b2", Label: "B2"}}})
+	_, _ = fields.Save(ctx, &model.DynamicField{Name: "Old", Label: "Old", Object: model.FieldOnTicket,
+		Type: model.DynamicText})
+	_, _ = fields.Save(ctx, &model.DynamicField{Name: "Account", Label: "Account", Object: model.FieldOnContact,
+		Type: model.DynamicText, Valid: true})
+
+	macros := service.NewMacroApplicationService(memory.NewMacroRepository(), service.MacroReferences{
+		Catalog: service.TicketCatalogRepositories{
+			States: memory.NewTicketStateRepository(), Priorities: memory.NewTicketPriorityRepository(),
+			Types: memory.NewTicketTypeRepository(),
+		},
+		Queues: memory.NewQueueRepository(), Users: memory.NewUserRepository(), Fields: fields,
+	})
+
+	setting := func(name string, parameters map[string]string) command.MacroCommand {
+		return command.MacroCommand{Name: ptr(name), Actions: &[]command.MacroActionCommand{
+			{Type: "DynamicFieldSet", Parameters: parameters},
+		}}
+	}
+
+	for name, parameters := range map[string]map[string]string{
+		"an option":         {"field": "Device", "value": "laptop"},
+		"several of a list": {"field": "Rooms", "value": "a1\nb2"},
+		"nothing":           {"field": "Device"},
+	} {
+		if _, err := macros.Create(ctx, setting(name, parameters)); err != nil {
+			t.Errorf("a step setting %s was refused: %v", name, err)
+		}
+	}
+
+	for name, refused := range map[string]struct {
+		parameters map[string]string
+		field      string
+	}{
+		"no field":             {map[string]string{"value": "laptop"}, "field"},
+		"a field there is not": {map[string]string{"field": "Missing", "value": "x"}, "field"},
+		"a field retired":      {map[string]string{"field": "Old", "value": "x"}, "field"},
+		"a field of contacts":  {map[string]string{"field": "Account", "value": "x"}, "field"},
+		"an option not there":  {map[string]string{"field": "Device", "value": "tablet"}, "value"},
+		"two of a single list": {map[string]string{"field": "Device", "value": "laptop\ndesktop"}, "value"},
+	} {
+		_, err := macros.Create(ctx, setting(name, refused.parameters))
+
+		detail, ok := apperror.Detail(err)
+		if !ok || detail.Code != "macroStepInvalid" || len(detail.Values) != 2 || detail.Values[1] != refused.field {
+			t.Errorf("%s: answered %v, want step 1 refused for its %s", name, err, refused.field)
+		}
+	}
 }
