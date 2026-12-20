@@ -266,14 +266,21 @@ func (r *TicketRepository) Update(
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if _, ok := r.tickets[ticket.ID]; !ok {
+	stored, ok := r.tickets[ticket.ID]
+	if !ok {
 		return nil, apperror.NotFound("ticket", strconv.FormatUint(uint64(ticket.ID), 10))
 	}
 
-	r.tickets[ticket.ID] = *ticket
+	// What the housekeeping alone writes stays as it wrote it, as the database's
+	// update writes no such column: a change carrying a ticket read before would
+	// otherwise put the older value back.
+	updated := *ticket
+	updated.RemindedAt = stored.RemindedAt
+
+	r.tickets[ticket.ID] = updated
 	r.addHistory(history)
 
-	out := *ticket
+	out := updated
 
 	return &out, nil
 }
