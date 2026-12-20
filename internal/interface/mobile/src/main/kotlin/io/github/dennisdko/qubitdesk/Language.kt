@@ -3,7 +3,6 @@ package io.github.dennisdko.qubitdesk
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
-import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 
 /**
@@ -30,7 +29,7 @@ class Language(val code: String, private val dictionary: Map<String, String>) {
     /**
      * number writes a figure to two places the way the web interface does: 1,234.50
      * in English and 1.234,50 in German. Rounded as Go rounds it - half to even on
-     * an exact tie, which 0.125 hours is - so the app and the page never disagree
+     * an exact tie, which 0.125 is - so the app and the page never disagree
      * about the last digit.
      */
     fun number(v: Double): String {
@@ -52,14 +51,8 @@ class Language(val code: String, private val dictionary: Map<String, String>) {
         return sign + grouped + point + fraction
     }
 
-    /** hours writes a number of hours: 2.50 h, or 2,50 Std. */
-    fun hours(h: Double): String = number(h) + " " + text("unit.hours", "h")
-
     /** day writes a calendar day the way the reader writes one, in the Go layout a dictionary names as layout.day. */
     fun day(day: LocalDate): String = DateTimeFormatter.ofPattern(pattern(text("layout.day", "2006-01-02"))).format(day)
-
-    /** time writes the time of day, in the Go layout a dictionary names as layout.time. */
-    fun time(at: ZonedDateTime): String = DateTimeFormatter.ofPattern(pattern(text("layout.time", "15:04"))).format(at)
 
     companion object {
 
@@ -102,10 +95,10 @@ class Language(val code: String, private val dictionary: Map<String, String>) {
 
         /**
          * pattern is a Go layout as a DateTimeFormatter pattern: 02.01.2006 is
-         * dd'.'MM'.'yyyy. Only the parts a dictionary writes a day and a time with
-         * are known - 2006, 01, 02, 15, 04, 05 - and a test in
-         * internal/interface/mobile fails on a dictionary using any other, so
-         * everything else is quoted as it stands.
+         * dd'.'MM'.'yyyy. Only the parts of a date and a time of day are known -
+         * 2006, 01, 02, 15, 04, 05 - and a test in internal/interface/mobile
+         * fails on a dictionary writing a day with any other, so everything else
+         * is quoted as it stands.
          */
         fun pattern(layout: String): String {
             val parts = listOf("2006" to "yyyy", "01" to "MM", "02" to "dd", "15" to "HH", "04" to "mm", "05" to "ss")

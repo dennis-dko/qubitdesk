@@ -614,11 +614,12 @@ func TestTheAppsColoursAreThePagesColours(t *testing.T) {
 	}
 }
 
-// Every dictionary writes a day and a time in parts of a Go layout the app knows
-// - the very parts Language.pattern reads, taken from it - because anything else is
-// written out by the app as it stands, and 2.1.2006 would read as a date to
-// nobody.
-func TestEveryDictionaryWritesADayAndATimeInPartsTheAppReads(t *testing.T) {
+// TestEveryDictionaryWritesADayInPartsTheAppReads holds layout.day to parts of
+// a Go layout the app knows - the very parts Language.pattern reads, taken from
+// it - because anything else is written out by the app as it stands, and
+// 2.1.2006 would read as a date to nobody. A refusal's date is the one thing
+// the app writes in a reader's layout; it writes no time of day.
+func TestEveryDictionaryWritesADayInPartsTheAppReads(t *testing.T) {
 	var parts []string
 
 	for _, m := range regexp.MustCompile(`"(\d+)" to "[a-zA-Z]+"`).FindAllStringSubmatch(source(t, "Language.kt"), -1) {
@@ -630,25 +631,23 @@ func TestEveryDictionaryWritesADayAndATimeInPartsTheAppReads(t *testing.T) {
 	}
 
 	for _, language := range i18n.Languages()[1:] {
-		for _, key := range []string{"layout.day", "layout.time"} {
-			layout := i18n.Dictionary(language)[key]
+		layout := i18n.Dictionary(language)["layout.day"]
 
-			for rest := layout; rest != ""; {
-				if at := slices.IndexFunc(parts, func(part string) bool { return strings.HasPrefix(rest, part) }); at >= 0 {
-					rest = rest[len(parts[at]):]
+		for rest := layout; rest != ""; {
+			if at := slices.IndexFunc(parts, func(part string) bool { return strings.HasPrefix(rest, part) }); at >= 0 {
+				rest = rest[len(parts[at]):]
 
-					continue
-				}
-
-				r, size := utf8.DecodeRuneInString(rest)
-				if unicode.IsLetter(r) || unicode.IsDigit(r) {
-					t.Errorf("%s writes %s as %q, and the app knows no part of a layout at %q", language, key, layout, rest)
-
-					break
-				}
-
-				rest = rest[size:]
+				continue
 			}
+
+			r, size := utf8.DecodeRuneInString(rest)
+			if unicode.IsLetter(r) || unicode.IsDigit(r) {
+				t.Errorf("%s writes layout.day as %q, and the app knows no part of a layout at %q", language, layout, rest)
+
+				break
+			}
+
+			rest = rest[size:]
 		}
 	}
 }

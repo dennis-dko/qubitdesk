@@ -13,9 +13,7 @@ class LanguageTest {
         mapOf(
             "number.point" to ",",
             "number.group" to ".",
-            "unit.hours" to "Std.",
             "layout.day" to "02.01.2006",
-            "layout.time" to "15:04",
         ),
     )
 
@@ -41,14 +39,11 @@ class LanguageTest {
             assertEquals("English $value", both.first, english.number(value))
             assertEquals("German $value", both.second, german.number(value))
         }
-
-        assertEquals("1.50 h", english.hours(1.5))
-        assertEquals("1,50 Std.", german.hours(1.5))
     }
 
     @Test
     fun valuesGoWhereTheSentenceSaysAndNowhereElse() {
-        assertEquals("Booked 1 on A.", Language.fill("Booked {0} on {1}.", "1", "A"))
+        assertEquals("Answered 1 in A.", Language.fill("Answered {0} in {1}.", "1", "A"))
         assertEquals("b a", Language.fill("{1} {0}", "a", "b"))
         assertEquals("{x} and {", Language.fill("{x} and {", "v"))
         assertEquals("{2} stays", Language.fill("{2} stays", "x"))
@@ -71,6 +66,6 @@ class LanguageTest {
     @Test
     fun aSentenceADictionaryLacksIsSaidInEnglish() {
         assertEquals("Reading tickets.example.com …", german.text("mobile.reading", "Reading {0} …", "tickets.example.com"))
-        assertEquals("Std.", german.text("unit.hours", "h"))
+        assertEquals("02.01.2006", german.text("layout.day", "2006-01-02"))
     }
 }
