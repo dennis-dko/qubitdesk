@@ -20,11 +20,7 @@ func TestAnAnswerIsSignedWithItsQueuesSignature(t *testing.T) {
 
 	f.desk.Signature = "Kind regards\n<QBD_CURRENT_UserFirstname> <QBD_CURRENT_UserLastname>, &lt;QBD_CURRENT_Email&gt;\n" +
 		"<QBD_QUEUE_Name> <QBD_QUEUE_SystemAddress> - <QBD_TICKET_Number> <QBD_CURRENT_Shoesize>"
-	f.desk.Email = "desk@example.com"
-
-	if _, err := f.queues.Update(ctx, f.desk); err != nil {
-		t.Fatal(err)
-	}
+	f.sendFrom(t, f.desk, "desk@example.com", "Service Desk")
 
 	printer := f.open(t, f.agent, f.desk, "Printer")
 

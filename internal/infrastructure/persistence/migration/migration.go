@@ -293,6 +293,12 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// A notification an agent switched off by mail alone.
 		20261220040000: {UP: func(d migration.Datasource) error { return addNotificationOptOutMailOnly(d, dialect) }},
+
+		// The installation's own addresses, which a queue sends from in place of
+		// an address of its own, and the queues' addresses moved into them.
+		20261220050000: {UP: func(d migration.Datasource) error { return createSystemAddresses(d, dialect) }},
+		20261220060000: {UP: func(d migration.Datasource) error { return addQueueSystemAddress(d, dialect) }},
+		20261220070000: {UP: func(d migration.Datasource) error { return moveQueueAddresses(d) }},
 	})
 }
 
@@ -1854,6 +1860,57 @@ func addServiceLevelWarnPercent(d migration.Datasource) error {
 func addNotificationOptOutMailOnly(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE notification_opt_outs ADD COLUMN mail_only %s NOT NULL DEFAULT %s`,
 		boolean(dialect), falseLiteral(dialect)))
+}
+
+// createSystemAddresses keeps the installation's own mail addresses: what a
+// queue's answers go out from, under the name beside it, and the queue a
+// message written to one opens a ticket in. address is unique and kept in
+// lower case.
+//
+// queue_id has no key: queues points at this table to say which address a
+// queue sends from, and a key both ways would leave a restore no order to
+// write the two tables in. A queue an address takes mail into is refused its
+// deletion instead (queueHasSystemAddresses).
+func createSystemAddresses(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE system_addresses (
+		%[1]s,
+		address VARCHAR(255) NOT NULL UNIQUE,
+		display_name VARCHAR(255) NOT NULL DEFAULT '',
+		queue_id %[2]s,
+		comment VARCHAR(2000) NOT NULL DEFAULT '',
+		valid %[3]s NOT NULL DEFAULT %[4]s
+	)`, primaryKey(dialect), foreignKeyID(dialect), boolean(dialect), trueLiteral(dialect)))
+}
+
+// addQueueSystemAddress names the system address a queue's answers go out
+// from; none sends from the outgoing server's own address.
+func addQueueSystemAddress(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE queues ADD COLUMN system_address_id %s REFERENCES system_addresses(id)`,
+		foreignKeyID(dialect)))
+}
+
+// moveQueueAddresses makes every address a queue had of its own a system
+// address under the queue's name, taking mail into that queue and sent from by
+// it - which is what the address did - and empties the column the queue kept
+// it in, which nothing reads any more. The addresses were unique among the
+// queues, so no two become one; each is offered, as the column's default says.
+func moveQueueAddresses(d migration.Datasource) error {
+	statements := []string{
+		`INSERT INTO system_addresses (address, display_name, queue_id, comment)
+			SELECT LOWER(email), name, id, '' FROM queues WHERE email IS NOT NULL AND email <> ''`,
+		`UPDATE queues SET system_address_id = (
+			SELECT system_addresses.id FROM system_addresses WHERE system_addresses.address = LOWER(queues.email)
+		) WHERE email IS NOT NULL AND email <> ''`,
+		`UPDATE queues SET email = NULL`,
+	}
+
+	for _, statement := range statements {
+		if err := exec(d, statement); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // addTicketEscalations keeps which of its service level's warnings and

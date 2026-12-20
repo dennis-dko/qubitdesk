@@ -3,7 +3,6 @@ package service_test
 import (
 	"context"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -17,12 +16,13 @@ import (
 // queueFixture is the queue service over an empty queue table and the shipped
 // roles, with a caller for each side of queues:write.
 type queueFixture struct {
-	queues  *service.QueueApplicationService
-	repo    *memory.QueueRepository
-	levels  *memory.ServiceLevelRepository
-	agent   *model.Role
-	admin   *service.Principal
-	working *service.Principal
+	queues    *service.QueueApplicationService
+	repo      *memory.QueueRepository
+	levels    *memory.ServiceLevelRepository
+	addresses *memory.SystemAddressRepository
+	agent     *model.Role
+	admin     *service.Principal
+	working   *service.Principal
 }
 
 func newQueueFixture(t *testing.T) queueFixture {
@@ -37,12 +37,14 @@ func newQueueFixture(t *testing.T) queueFixture {
 
 	repo := memory.NewQueueRepository()
 	levels := memory.NewServiceLevelRepository()
+	addresses := memory.NewSystemAddressRepository()
 
 	return queueFixture{
-		queues: service.NewQueueApplicationService(repo, roles, levels),
-		repo:   repo,
-		levels: levels,
-		agent:  agent,
+		queues:    service.NewQueueApplicationService(repo, roles, levels).WithSystemAddresses(addresses),
+		repo:      repo,
+		levels:    levels,
+		addresses: addresses,
+		agent:     agent,
 		admin: &service.Principal{
 			User: &model.User{ID: 1}, Permissions: model.AdminPermissions(),
 		},
@@ -204,38 +206,65 @@ func TestAQueueIsCheckedWhole(t *testing.T) {
 	}
 }
 
-// A queue's address is one a message can carry and no other queue's, because a
-// message written to it is sorted by it; queues without one do not clash, and
-// an address written in capitals is the same address in small ones.
-func TestAQueuesAddressIsItsOwn(t *testing.T) {
+// A queue sends from a system address that is there and still offered, or
+// from the one it sends from already once that is retired; several queues may
+// send from one address, and taking it away says so rather than sending
+// nothing. A queue a system address takes mail into is not deleted from under
+// it.
+func TestAQueueSendsFromASystemAddressStillOffered(t *testing.T) {
 	ctx := context.Background()
 	f := newQueueFixture(t)
 
-	desk := f.create(t, command.QueueCommand{Name: ptr("Desk"), Email: ptr(" Desk@Example.com ")})
-	if desk.Email != "desk@example.com" {
-		t.Errorf("the queue keeps the address %q; want it in small letters", desk.Email)
+	support, err := f.addresses.Save(ctx, &model.SystemAddress{Address: "support@example.com", Valid: true})
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	_, err := f.queues.CreateQueue(ctx, command.QueueCommand{
-		Name: ptr("Broken"), Email: ptr("not an address"),
-	})
-	invalidFields(t, err, "email")
-
-	_, err = f.queues.CreateQueue(ctx, command.QueueCommand{
-		Name: ptr("Long"), Email: ptr(strings.Repeat("a", model.MaxEmailLength) + "@example.com"),
-	})
-	invalidFields(t, err, "email")
-
-	_, err = f.queues.CreateQueue(ctx, command.QueueCommand{Name: ptr("Copy"), Email: ptr("DESK@example.com")})
-	refusedWith(t, err, "queueAddressTaken")
-
-	f.create(t, command.QueueCommand{Name: ptr("First")})
-	f.create(t, command.QueueCommand{Name: ptr("Second")})
-
-	cleared, err := f.queues.UpdateQueue(ctx, desk.ID, command.QueueCommand{Email: ptr("")})
-	if err != nil || cleared.Email != "" {
-		t.Errorf("taking the address away answered %+v, %v; want no address", cleared, err)
+	old, err := f.addresses.Save(ctx, &model.SystemAddress{Address: "old@example.com"})
+	if err != nil {
+		t.Fatal(err)
 	}
+
+	desk := f.create(t, command.QueueCommand{Name: ptr("Desk"), SystemAddressID: &support.ID})
+	if desk.SystemAddressID == nil || *desk.SystemAddressID != support.ID {
+		t.Fatalf("the desk sends from %v; want the support address", desk.SystemAddressID)
+	}
+
+	if second := f.create(t, command.QueueCommand{Name: ptr("Second level"), SystemAddressID: &support.ID}); second.SystemAddressID == nil {
+		t.Error("a second queue may not send from the address the desk sends from")
+	}
+
+	missing := uint(999)
+
+	_, err = f.queues.CreateQueue(ctx, command.QueueCommand{Name: ptr("Nowhere"), SystemAddressID: &missing})
+	invalidFields(t, err, "systemAddressId")
+
+	_, err = f.queues.CreateQueue(ctx, command.QueueCommand{Name: ptr("Late"), SystemAddressID: &old.ID})
+	invalidFields(t, err, "systemAddressId")
+
+	_, err = f.queues.UpdateQueue(ctx, desk.ID, command.QueueCommand{SystemAddressID: &support.ID, ClearSystemAddress: true})
+	invalidFields(t, err, "systemAddressId")
+
+	support.Valid = false
+	if _, err := f.addresses.Update(ctx, support); err != nil {
+		t.Fatal(err)
+	}
+
+	kept, err := f.queues.UpdateQueue(ctx, desk.ID, command.QueueCommand{SystemAddressID: &support.ID})
+	if err != nil || kept.SystemAddressID == nil {
+		t.Errorf("sending again from the retired address it sends from answered %+v, %v; want it kept", kept, err)
+	}
+
+	cleared, err := f.queues.UpdateQueue(ctx, desk.ID, command.QueueCommand{ClearSystemAddress: true})
+	if err != nil || cleared.SystemAddressID != nil {
+		t.Errorf("taking the address away answered %+v, %v; want none", cleared, err)
+	}
+
+	if _, err := f.addresses.Save(ctx, &model.SystemAddress{Address: "desk@example.com", QueueID: &desk.ID, Valid: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	refusedWith(t, f.queues.DeleteQueue(ctx, desk.ID), "queueHasSystemAddresses")
 }
 
 // A change says what it changes: retiring a queue keeps its access, and access

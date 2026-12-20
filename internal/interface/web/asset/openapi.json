@@ -2911,7 +2911,7 @@
           "settings"
         ],
         "summary": "Who changed how the installation is run",
-        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, notification.created, notification.usualSetUp, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, systemAddress.created, systemAddress.updated, systemAddress.deleted, notification.created, notification.usualSetUp, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
         "parameters": [
           {
             "name": "q",
@@ -3827,6 +3827,7 @@
                   }
                 ],
                 "serviceLevelId": 1,
+                "systemAddressId": 1,
                 "valid": true
               }
             }
@@ -3891,6 +3892,7 @@
                   }
                 ],
                 "clearServiceLevel": true,
+                "clearSystemAddress": true,
                 "valid": true
               }
             }
@@ -8176,6 +8178,181 @@
         }
       }
     },
+    "/system-addresses": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "List the system addresses",
+        "description": "The installation's own mail addresses: what queues send from, and where a message written to one lands. Takes `communication:write` or `queues:write`, because a queue is set up to send from one.",
+        "responses": {
+          "200": {
+            "description": "The addresses"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Create a system address",
+        "description": "Needs an `email`. Takes `communication:write`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "The address itself, kept in small letters and no other system address's"
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "description": "The name a customer sees beside the address; one line"
+                  },
+                  "queueId": {
+                    "type": "integer",
+                    "description": "The queue a message written to the address opens its ticket in; without one, the mailbox's queue"
+                  },
+                  "clearQueue": {
+                    "type": "boolean",
+                    "description": "Leave a message written to the address to its mailbox's queue again"
+                  },
+                  "comment": {
+                    "type": "string"
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "description": "Whether a queue may newly choose to send from it and mail to it is still sorted by it"
+                  }
+                }
+              },
+              "example": {
+                "email": "support@example.com",
+                "displayName": "Example Support",
+                "queueId": 1,
+                "comment": "The address on the website",
+                "valid": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created"
+          },
+          "400": {
+            "description": "A field the address cannot be stored with"
+          },
+          "409": {
+            "description": "Another system address is that address"
+          }
+        }
+      }
+    },
+    "/system-addresses/{id}": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Read a system address",
+        "description": "Takes `communication:write` or `queues:write`, because a queue is set up to send from one.",
+        "responses": {
+          "200": {
+            "description": "The address"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Change a system address",
+        "description": "A field left out stays as it was. Takes `communication:write`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "description": "The address itself, kept in small letters and no other system address's"
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "description": "The name a customer sees beside the address; one line"
+                  },
+                  "queueId": {
+                    "type": "integer",
+                    "description": "The queue a message written to the address opens its ticket in; without one, the mailbox's queue"
+                  },
+                  "clearQueue": {
+                    "type": "boolean",
+                    "description": "Leave a message written to the address to its mailbox's queue again"
+                  },
+                  "comment": {
+                    "type": "string"
+                  },
+                  "valid": {
+                    "type": "boolean",
+                    "description": "Whether a queue may newly choose to send from it and mail to it is still sorted by it"
+                  }
+                }
+              },
+              "example": {
+                "email": "support@example.com",
+                "displayName": "Example Support",
+                "clearQueue": true,
+                "comment": "",
+                "valid": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated"
+          },
+          "400": {
+            "description": "A field the address cannot be stored with"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "Another system address is that address"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Delete a system address",
+        "description": "Refused while a queue sends from it, with how many; make it invalid instead. Takes `communication:write`.",
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "409": {
+            "description": "A queue sends from it"
+          }
+        }
+      }
+    },
     "/response-templates": {
       "get": {
         "tags": [
@@ -10611,9 +10788,13 @@
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
           },
-          "email": {
-            "type": "string",
-            "description": "The queue's own address: a message written to it lands in the queue, whichever mailbox it arrives through; on a change, sent empty, the address is taken away"
+          "systemAddressId": {
+            "type": "integer",
+            "description": "The system address answers from the queue go out from; without one, the outgoing server's own address"
+          },
+          "clearSystemAddress": {
+            "type": "boolean",
+            "description": "true sends from the outgoing server's own address again; an absent systemAddressId leaves it"
           },
           "signature": {
             "type": "string",

@@ -18,12 +18,15 @@ var (
 )
 
 // fillPlaceholders fills the placeholders for a ticket, the agent writing and
-// the ticket's queue, wherever the application writes a text for an agent to
-// send. One naming nothing they have is written as a dash; one they have and
-// leave empty - an agent with no last name - as nothing.
-func fillPlaceholders(text string, ticket map[string]string, writer *Principal, queue *model.Queue) string {
+// the ticket's queue, which sends from sender, wherever the application writes
+// a text for an agent to send. One naming nothing they have is written as a
+// dash; one they have and leave empty - an agent with no last name - as
+// nothing.
+func fillPlaceholders(
+	text string, ticket map[string]string, writer *Principal, queue *model.Queue, sender model.MailAddress,
+) string {
 	text = fillFamily(text, writerTag, writerWords(writer))
-	text = fillFamily(text, queueTag, queueWords(queue))
+	text = fillFamily(text, queueTag, queueWords(queue, sender))
 
 	return fillTags(text, ticket)
 }
@@ -59,15 +62,15 @@ func writerWords(writer *Principal) map[string]string {
 }
 
 // queueWords are what <QBD_QUEUE_...> is filled with: the queue's name - on its
-// own as well - its id, and the address answers from it go out from.
-func queueWords(queue *model.Queue) map[string]string {
+// own as well - its id, and the system address answers from it go out from.
+func queueWords(queue *model.Queue, sender model.MailAddress) map[string]string {
 	if queue == nil {
 		return map[string]string{}
 	}
 
 	address := ""
-	if queue.Email != "" {
-		address = model.MailAddress{Name: queue.Name, Address: queue.Email}.String()
+	if sender.Address != "" {
+		address = sender.String()
 	}
 
 	return map[string]string{

@@ -141,42 +141,83 @@ func TestTheQueuesAreAdministeredAndLogged(t *testing.T) {
 	admin.must(admin.api(http.MethodDelete, queuePath(child.ID), nil), http.StatusNoContent)
 }
 
-// A queue keeps an address of its own, on every database. Its address is no
-// other queue's and its name no other queue's, and the two refusals are told
-// apart even for a name saying "email"; queues without an address do not clash.
-func TestAQueueKeepsItsAddressAndNoOtherQueueSharesIt(t *testing.T) {
+// systemAddress sets up a system address taking mail into the queue and has
+// the queue send from it.
+func systemAddress(t *testing.T, admin *client, queue uint, address string) uint {
+	t.Helper()
+
+	var made struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/system-addresses", map[string]any{
+		"email": address, "displayName": "Example Support", "queueId": queue,
+	}), http.StatusCreated).Data(t, &made)
+	admin.must(admin.api(http.MethodPut, queuePath(queue), map[string]any{"systemAddressId": made.ID}), http.StatusOK)
+
+	return made.ID
+}
+
+// A system address is kept in small letters and is no other address's, on
+// every database; several queues send from one, a queue an address takes mail
+// into is not deleted from under it, and an address a queue sends from is not
+// deleted either. A queue's name is no other queue's.
+func TestASystemAddressIsNoOtherAndStaysWhileItIsUsed(t *testing.T) {
 	t.Parallel()
 
 	a := start(t)
 	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
 
-	var made, read struct {
-		ID    uint   `json:"id"`
-		Email string `json:"email"`
+	var made struct {
+		ID uint `json:"id"`
 	}
 
-	admin.must(admin.api(http.MethodPost, "/queues", map[string]any{
-		"name": "Email support", "email": "Support@Example.com",
-	}), http.StatusCreated).Data(t, &made)
+	admin.must(admin.api(http.MethodPost, "/queues", map[string]any{"name": "Email support"}), http.StatusCreated).
+		Data(t, &made)
 
-	admin.must(admin.api(http.MethodGet, queuePath(made.ID), nil), http.StatusOK).Data(t, &read)
+	support := systemAddress(t, admin, made.ID, "Support@Example.com")
+	admin.must(admin.api(http.MethodPut, queuePath(desk), map[string]any{"systemAddressId": support}), http.StatusOK)
+
+	var read struct {
+		Email           string `json:"email"`
+		SystemAddressID *uint  `json:"systemAddressId"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/system-addresses/"+strconv.FormatUint(uint64(support), 10), nil),
+		http.StatusOK).Data(t, &read)
 
 	if read.Email != "support@example.com" {
-		t.Errorf("the queue reads back as %+v; want its address in small letters", read)
+		t.Errorf("the address reads back as %q; want it in small letters", read.Email)
+	}
+
+	admin.must(admin.api(http.MethodGet, queuePath(desk), nil), http.StatusOK).Data(t, &read)
+
+	if read.SystemAddressID == nil || *read.SystemAddressID != support {
+		t.Errorf("the desk sends from %v; want the support address it shares", read.SystemAddressID)
 	}
 
 	for name, tc := range map[string]struct {
-		body map[string]any
-		code string
+		method, path string
+		body         map[string]any
+		code         string
 	}{
-		"the same address":          {map[string]any{"name": "Copy", "email": "support@example.com"}, "queueAddressTaken"},
-		"a name saying email again": {map[string]any{"name": "Email support"}, "queueNameTaken"},
+		"the same address": {
+			http.MethodPost, "/system-addresses", map[string]any{"email": "support@example.com"}, "systemAddressTaken",
+		},
+		"a queue's name again": {
+			http.MethodPost, "/queues", map[string]any{"name": "Email support"}, "queueNameTaken",
+		},
+		"deleting an address queues send from": {
+			http.MethodDelete, "/system-addresses/" + strconv.FormatUint(uint64(support), 10), nil, "systemAddressInUse",
+		},
+		"deleting a queue an address takes mail into": {
+			http.MethodDelete, queuePath(made.ID), nil, "queueHasSystemAddresses",
+		},
 	} {
-		got := admin.api(http.MethodPost, "/queues", tc.body)
+		got := admin.api(tc.method, tc.path, tc.body)
 		if got.Status != http.StatusConflict || errorCode(t, got) != tc.code {
-			t.Errorf("a queue with %s was answered %d %s, want 409 %s", name, got.Status, got.Body, tc.code)
+			t.Errorf("%s was answered %d %s, want 409 %s", name, got.Status, got.Body, tc.code)
 		}
 	}
-
-	admin.must(admin.api(http.MethodPost, "/queues", map[string]any{"name": "Without an address"}), http.StatusCreated)
 }

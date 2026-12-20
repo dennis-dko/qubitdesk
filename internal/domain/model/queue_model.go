@@ -27,11 +27,11 @@ type Queue struct {
 	// a team's inbox is not every team's door to the customers.
 	Portal bool
 
-	// Email is the queue's own address: a message written to it lands in the
-	// queue whichever mailbox it arrives through. Empty where the queue has
-	// none, and no other queue's where given, or a message to it would have two
-	// homes.
-	Email string
+	// SystemAddressID is the system address answers from the queue go out
+	// from, under its name; nil sends from the outgoing server's own address.
+	// Where a message written to an address lands is the address's to say, not
+	// the queue's, so that several queues can answer from one address.
+	SystemAddressID *uint
 
 	// Signature is what an answer by mail from the queue is signed with, its
 	// placeholders filled for the ticket, the agent writing and the queue;

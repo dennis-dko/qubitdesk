@@ -25,6 +25,10 @@ type QueueRepository interface {
 	// CountChildren reports how many queues sit directly under this one.
 	CountChildren(ctx context.Context, id uint) (int, error)
 
+	// CountForSystemAddress reports how many queues send from the address, so
+	// that an address they name is not deleted from under them.
+	CountForSystemAddress(ctx context.Context, addressID uint) (int, error)
+
 	// Followers are the agents who chose the queue as one of theirs, to be told
 	// about what happens in it.
 	Followers(ctx context.Context, id uint) ([]uint, error)

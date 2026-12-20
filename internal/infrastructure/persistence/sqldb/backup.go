@@ -48,6 +48,7 @@ var BackupTables = []string{
 	"ticket_priorities",
 	"ticket_types",
 	"unlock_state_types",
+	"system_addresses",
 	"queues",
 	"queue_roles",
 	"user_queues",

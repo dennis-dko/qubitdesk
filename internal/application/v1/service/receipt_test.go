@@ -17,11 +17,7 @@ func receipting(t *testing.T) (ticketFixture, *service.TicketApplicationService)
 
 	f := newTicketFixture(t)
 	f.desk.AutoReply = "Thank you - your message is ticket <QBD_TICKET_Number> in <QBD_QUEUE_Name>."
-	f.desk.Email = "desk@example.com"
-
-	if _, err := f.queues.Update(context.Background(), f.desk); err != nil {
-		t.Fatal(err)
-	}
+	f.sendFrom(t, f.desk, "desk@example.com", "Service Desk")
 
 	return f, f.tickets.WithOutgoing(aServer)
 }

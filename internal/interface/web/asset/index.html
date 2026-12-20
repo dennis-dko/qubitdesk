@@ -1677,13 +1677,14 @@
             <legend data-i18n="field.access">Access</legend>
             <div id="queue-access-list" class="grid"></div>
           </fieldset>
-          <!-- What the queue has to do with mail: its own address, which a
-               message written to lands in it by. -->
+          <!-- What the queue has to do with mail: the system address its
+               answers go out from. Where a message lands is the address's to
+               say, on the communication screen. -->
           <fieldset class="queue-mail">
             <legend data-i18n="queue.mail">Mail</legend>
-            <p class="muted" data-i18n="queue.mailHint">A message written to the queue's address lands in the queue, whichever mailbox it arrives through.</p>
+            <p class="muted" data-i18n="queue.senderHint">Answers from the queue go out from the system address it sends from, and from the outgoing server's own address where it names none. Which queue a message written to an address lands in is set with the address, under Communication.</p>
             <div class="grid">
-              <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label class="wide" data-i18n="field.systemAddressId">Sends from<select name="systemAddressId"></select></label>
               <label class="wide" data-i18n="field.signature">Signature<textarea name="signature" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
               <label class="wide" data-i18n="field.autoReply">Receipt<textarea name="autoReply" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
               <label class="wide" data-i18n="field.followUpRejection">Rejection<textarea name="followUpRejection" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
@@ -2044,6 +2045,49 @@
           <div class="row">
             <button type="submit" id="template-submit" data-i18n="action.create">Create</button>
             <button type="button" class="link" id="template-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- The installation's own addresses: what a queue sends from, under
+           the name beside it, and the queue a message written to one lands in. -->
+      <div class="card" id="sysaddress-card" data-perm="communication:write">
+        <div class="card-head">
+          <h2 data-i18n="sysaddress.title">System addresses</h2>
+          <div class="row">
+            <button type="button" id="sysaddress-new" data-i18n="sysaddress.new">+ New system address</button>
+          </div>
+        </div>
+        <p class="muted" data-i18n="sysaddress.hint">The installation's own addresses. A queue sends its answers from one, under the name beside it, and several queues may share one. A message written to an address opens its ticket in the queue the address names, whichever mailbox fetched it, and otherwise in the mailbox's queue.</p>
+        <div class="table-wrap">
+          <table id="table-sysaddress">
+            <thead>
+              <tr>
+                <th data-i18n="field.email">Email</th>
+                <th data-i18n="field.displayName">Display name</th>
+                <th data-i18n="sysaddress.mailInto">Takes mail into</th>
+                <th data-i18n="catalog.valid">Valid</th>
+                <th class="actions" data-i18n="field.action">Action</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <form method="post" id="form-sysaddress" class="form popup-form">
+          <h3 id="sysaddress-form-title" data-i18n="sysaddress.create">Add a system address</h3>
+          <input type="hidden" name="id">
+          <div class="grid">
+            <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" required autocomplete="off"></label>
+            <label data-i18n="field.displayName">Display name<input type="text" name="displayName" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label data-i18n="sysaddress.mailInto">Takes mail into<select name="queueId"></select></label>
+            <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+          </div>
+          <div class="grid">
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="template.offered">Offered</span></label>
+          </div>
+          <div class="row">
+            <button type="submit" id="sysaddress-submit" data-i18n="action.create">Create</button>
+            <button type="button" class="link" id="sysaddress-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
           </div>
         </form>
       </div>

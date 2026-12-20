@@ -176,6 +176,12 @@ type TicketApplicationService struct {
 
 	outgoing OutgoingServer
 
+	// addresses are the system addresses: what a queue sends from, which of
+	// them a message is written to, and which are the installation's own; nil
+	// sends from the outgoing server's own address and leaves every message to
+	// its mailbox's queue - see WithSystemAddresses.
+	addresses repository.SystemAddressRepository
+
 	filters MailFilters
 
 	// raised hears what a person's change did to a ticket, for the jobs whose

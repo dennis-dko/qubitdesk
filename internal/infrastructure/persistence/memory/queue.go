@@ -136,20 +136,28 @@ func (r *QueueRepository) CountChildren(_ context.Context, id uint) (int, error)
 	return children, nil
 }
 
-// taken refuses a queue whose name, or whose address where it has one, another
-// queue has, as the table's two unique columns do.
+// taken refuses a queue whose name another queue has, as the table's unique
+// column does.
 func (r *QueueRepository) taken(queue *model.Queue) error {
 	for _, other := range r.items.all() {
-		switch {
-		case other.ID == queue.ID:
-		case other.Name == queue.Name:
+		if other.ID != queue.ID && other.Name == queue.Name {
 			return apperror.Conflictf("a queue named %q already exists", queue.Name).
 				WithCode("queueNameTaken", queue.Name)
-		case queue.Email != "" && other.Email == queue.Email:
-			return apperror.Conflictf("the queue %q sends from %q already", other.Name, queue.Email).
-				WithCode("queueAddressTaken", queue.Email)
 		}
 	}
 
 	return nil
+}
+
+// CountForSystemAddress reports how many queues send from the address.
+func (r *QueueRepository) CountForSystemAddress(_ context.Context, addressID uint) (int, error) {
+	count := 0
+
+	for _, queue := range r.items.all() {
+		if queue.SystemAddressID != nil && *queue.SystemAddressID == addressID {
+			count++
+		}
+	}
+
+	return count, nil
 }

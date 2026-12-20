@@ -11,6 +11,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
@@ -93,7 +94,12 @@ func (s *TicketApplicationService) readyToSend(
 		return err
 	}
 
-	from := sendingFrom(queue, server)
+	sender, err := queueSender(ctx, s.addresses, queue)
+	if err != nil {
+		return err
+	}
+
+	from := sendingFrom(sender, server)
 
 	var answered *model.Article
 
@@ -140,14 +146,59 @@ func (s *TicketApplicationService) lastHeard(ctx context.Context, ticketID uint)
 	return nil, nil
 }
 
-// sendingFrom is the address mail about a ticket in the queue goes out from:
-// the queue's own, under its name, or the outgoing server's where it has none.
-func sendingFrom(queue *model.Queue, server model.OutgoingMail) model.MailAddress {
-	if queue.Email == "" {
+// WithSystemAddresses attaches the system addresses: what a queue sends from,
+// which of them a message is written to, and which are the installation's own.
+// Optional: without them answers go out from the outgoing server's own address
+// and every message lands in its mailbox's queue.
+func (s *TicketApplicationService) WithSystemAddresses(
+	addresses repository.SystemAddressRepository,
+) *TicketApplicationService {
+	s.addresses = addresses
+
+	return s
+}
+
+// systemAddresses are every system address there is, none where nothing reads
+// them.
+func (s *TicketApplicationService) systemAddresses(ctx context.Context) ([]*model.SystemAddress, error) {
+	if s.addresses == nil {
+		return nil, nil
+	}
+
+	return s.addresses.GetAll(ctx)
+}
+
+// queueSender is the system address a queue sends from, as a From is written
+// with it, or nothing where it names none, the one it names is gone, or nothing
+// reads the addresses.
+func queueSender(
+	ctx context.Context, addresses repository.SystemAddressRepository, queue *model.Queue,
+) (model.MailAddress, error) {
+	if addresses == nil || queue == nil || queue.SystemAddressID == nil {
+		return model.MailAddress{}, nil
+	}
+
+	address, err := addresses.GetByID(ctx, *queue.SystemAddressID)
+	if apperror.KindOf(err) == apperror.KindNotFound {
+		return model.MailAddress{}, nil
+	}
+
+	if err != nil {
+		return model.MailAddress{}, err
+	}
+
+	return address.Sender(), nil
+}
+
+// sendingFrom is the address mail about a ticket goes out from: the system
+// address its queue sends from, under the name beside it, or the outgoing
+// server's own where the queue names none.
+func sendingFrom(sender model.MailAddress, server model.OutgoingMail) model.MailAddress {
+	if sender.Address == "" {
 		return model.MailAddress{Address: server.From}
 	}
 
-	return model.MailAddress{Name: queue.Name, Address: queue.Email}
+	return sender
 }
 
 // forwardSubject is what an article forwarding another goes out under where

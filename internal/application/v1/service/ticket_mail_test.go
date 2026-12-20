@@ -126,18 +126,29 @@ func TestAnAnswerByMailLandsInTheTicketItAnswers(t *testing.T) {
 	}
 }
 
-// A message written to a queue's address opens its ticket in that queue, found
-// by its To and else by its Cc, whichever mailbox it came through. The address
-// of a queue taking no tickets any more leaves it to the mailbox's queue, and a
-// message from a queue's address is the installation's own and is not written.
+// A message written to a system address opens its ticket in the queue the
+// address takes mail into, found by its To and else by its Cc, whichever
+// mailbox it came through. An address taking mail into a queue that takes no
+// tickets any more, a retired address and one naming no queue leave it to the
+// mailbox's queue; and a message from any system address, a retired one too, is
+// the installation's own and is not written.
 func TestAMessageLandsInTheQueueItWasWrittenTo(t *testing.T) {
 	ctx := context.Background()
 	f := newTicketFixture(t)
 
-	billing, _ := f.queues.Save(ctx, &model.Queue{Name: "Billing", Email: "billing@example.com",
-		FollowUp: model.FollowUpReopen, Valid: true})
-	_, _ = f.queues.Save(ctx, &model.Queue{Name: "Old billing", Email: "old@example.com",
-		FollowUp: model.FollowUpReopen})
+	billing, _ := f.queues.Save(ctx, &model.Queue{Name: "Billing", FollowUp: model.FollowUpReopen, Valid: true})
+	oldBilling, _ := f.queues.Save(ctx, &model.Queue{Name: "Old billing", FollowUp: model.FollowUpReopen})
+
+	for _, address := range []*model.SystemAddress{
+		{Address: "billing@example.com", QueueID: &billing.ID, Valid: true},
+		{Address: "old@example.com", QueueID: &oldBilling.ID, Valid: true},
+		{Address: "retired@example.com", QueueID: &billing.ID},
+		{Address: "general@example.com", Valid: true},
+	} {
+		if _, err := f.addresses.Save(ctx, address); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	for _, tc := range []struct {
 		name   string
@@ -147,6 +158,8 @@ func TestAMessageLandsInTheQueueItWasWrittenTo(t *testing.T) {
 		{"written to the billing address", "BILLING@example.com", "", billing},
 		{"copied to the billing address", "carl.friend@example.com", "billing@example.com", billing},
 		{"written to a retired queue's address", "old@example.com", "", f.desk},
+		{"written to a retired address", "retired@example.com", "", f.desk},
+		{"written to an address naming no queue", "general@example.com", "", f.desk},
 	} {
 		mail := mailFrom("carl@example.com", tc.name+"@example.com", tc.name)
 		mail.To = []model.MailAddress{{Address: tc.to}}
@@ -168,9 +181,11 @@ func TestAMessageLandsInTheQueueItWasWrittenTo(t *testing.T) {
 		}
 	}
 
-	own := mailFrom("Billing@example.com", "loop@example.com", "Automatic reply")
-	if outcome, err := f.tickets.Receive(ctx, own, f.desk.ID, nil); err != nil || outcome != service.MailOwn {
-		t.Errorf("a message from the billing queue's own address answered %q, %v; want it left", outcome, err)
+	for _, from := range []string{"Billing@example.com", "retired@example.com"} {
+		own := mailFrom(from, "loop-"+from, "Automatic reply")
+		if outcome, err := f.tickets.Receive(ctx, own, f.desk.ID, nil); err != nil || outcome != service.MailOwn {
+			t.Errorf("a message from the system address %s answered %q, %v; want it left", from, outcome, err)
+		}
 	}
 }
 

@@ -713,7 +713,9 @@ func main() {
 	}
 	levelRepo := sqldb.NewServiceLevelRepository(db, cfg.Dialect)
 	templateRepo := sqldb.NewResponseTemplateRepository(db, cfg.Dialect)
-	queues := appservice.NewQueueApplicationService(queueRepo, roleRepo, levelRepo).WithTemplates(templateRepo)
+	addressRepo := sqldb.NewSystemAddressRepository(db, cfg.Dialect)
+	queues := appservice.NewQueueApplicationService(queueRepo, roleRepo, levelRepo).WithTemplates(templateRepo).
+		WithSystemAddresses(addressRepo)
 	customerRepos := appservice.TicketCustomerRepositories{
 		Contacts:      contactRepo,
 		Organisations: sqldb.NewOrganisationRepository(db, cfg.Dialect),
@@ -728,7 +730,7 @@ func main() {
 	planRepo := sqldb.NewExecPlanRepository(db, cfg.Dialect)
 	automationRefs := appservice.MacroReferences{
 		Catalog: catalogRepos, Customers: customerRepos, Queues: queueRepo, Users: userRepo, Roles: roleRepo,
-		Levels: levelRepo,
+		Levels: levelRepo, Addresses: addressRepo,
 	}
 	// What becomes of a message that arrives: set up beside the mailboxes,
 	// asked by the intake before anything of a message is written.
@@ -757,7 +759,7 @@ func main() {
 
 			return name
 		}).WithMetrics(app.Metrics()).WithConfig(sysConfig).WithOutgoing(outgoingMail.OutgoingMail).
-		WithMailFilters(mailFilters).
+		WithMailFilters(mailFilters).WithSystemAddresses(addressRepo).
 		WithServiceLevels(levelRepo, calendarRepo, func(ctx context.Context) string {
 			place, err := settingsService.HolidayPlace(ctx)
 			if err != nil {
@@ -1306,6 +1308,8 @@ func main() {
 			sqldb.NewNotificationDefinitionRepository(db, cfg.Dialect), automationRefs), authorizer),
 		Told:      rest.NewNotificationHandler(notifications, authorizer),
 		Templates: rest.NewResponseTemplateHandler(templates, authorizer),
+		Addresses: rest.NewSystemAddressHandler(appservice.NewSystemAddressApplicationService(addressRepo, queueRepo),
+			authorizer),
 		MailAccounts: rest.NewMailAccountHandler(appservice.NewMailAccountApplicationService(
 			mailAccountRepo, queueRepo, secrets, mailbox.Check).WithSignInProfiles(mailOAuth), mailIntake, authorizer),
 		MailServer:  rest.NewMailServerHandler(outgoingMail, authorizer),

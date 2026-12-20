@@ -118,6 +118,7 @@ var entityNouns = map[string]string{
 	"session":           "session",
 	"sla":               "service level",
 	"state":             "state",
+	"systemaddress":     "system address",
 	"template":          "answer template",
 	"ticket":            "ticket",
 	"token":             "token",

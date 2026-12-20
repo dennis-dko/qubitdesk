@@ -32,6 +32,7 @@ type ticketFixture struct {
 	priorities    *memory.TicketPriorityRepository
 	contacts      *memory.ContactRepository
 	organisations *memory.OrganisationRepository
+	addresses     *memory.SystemAddressRepository
 	states        map[string]*model.TicketState
 	priority      map[string]*model.TicketPriority
 	desk          *model.Queue
@@ -130,15 +131,38 @@ func newTicketFixture(t *testing.T) ticketFixture {
 	levels, calendars := f.levels, f.calendars
 
 	f.users, f.roles, f.catalog, f.customers = users, roles, catalog, customers
+	f.addresses = memory.NewSystemAddressRepository()
+	addresses := f.addresses
 
 	f.serviceOver = func(tickets repository.TicketRepository) *service.TicketApplicationService {
 		return service.NewTicketApplicationService(tickets, queues, catalog, customers,
 			users, roles, func(context.Context) string { return "Europe/Berlin" }).
-			WithServiceLevels(levels, calendars, func(context.Context) string { return "" })
+			WithServiceLevels(levels, calendars, func(context.Context) string { return "" }).
+			WithSystemAddresses(addresses)
 	}
 	f.tickets = f.serviceOver(f.repo)
 
 	return f
+}
+
+// sendFrom makes address a system address under name, taking mail into the
+// queue, and has the queue send from it.
+func (f ticketFixture) sendFrom(t *testing.T, queue *model.Queue, address, name string) {
+	t.Helper()
+
+	ctx := context.Background()
+
+	saved, err := f.addresses.Save(ctx, &model.SystemAddress{
+		Address: address, DisplayName: name, QueueID: &queue.ID, Valid: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	queue.SystemAddressID = &saved.ID
+	if _, err := f.queues.Update(ctx, queue); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // open opens a ticket as the caller in the queue, and fails the case if it cannot.

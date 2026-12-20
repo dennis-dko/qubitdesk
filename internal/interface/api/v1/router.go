@@ -58,6 +58,7 @@ type Handlers struct {
 	Notifications  *rest.NotificationDefinitionHandler
 	Told           *rest.NotificationHandler
 	Templates      *rest.ResponseTemplateHandler
+	Addresses      *rest.SystemAddressHandler
 	FAQ            *rest.FAQHandler
 	Portal         *rest.PortalHandler
 	GeneralCatalog *rest.GeneralCatalogHandler
@@ -445,6 +446,14 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.GET(base+"/work-orders/{id}", h.Changes.WorkOrder)
 	app.PUT(base+"/work-orders/{id}", h.Changes.UpdateWorkOrder)
 	app.DELETE(base+"/work-orders/{id}", h.Changes.DeleteWorkOrder)
+
+	// The installation's own addresses: set up with communication:write, read
+	// with queues:write as well, because a queue is set up to send from one.
+	app.GET(base+"/system-addresses", h.Addresses.List)
+	app.GET(base+"/system-addresses/{id}", h.Addresses.Get)
+	app.POST(base+"/system-addresses", h.Addresses.Create)
+	app.PUT(base+"/system-addresses/{id}", h.Addresses.Update)
+	app.DELETE(base+"/system-addresses/{id}", h.Addresses.Delete)
 
 	app.GET(base+"/response-templates", h.Templates.List)
 	app.GET(base+"/response-templates/{id}", h.Templates.Get)

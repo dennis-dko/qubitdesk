@@ -28,6 +28,10 @@ type MacroReferences struct {
 	// Roles decide which accounts the automation's choices offer a ticket to:
 	// those whose role may work on tickets. Without them every account is.
 	Roles repository.RoleRepository
+
+	// Addresses are the system addresses a queue sends from, which its
+	// placeholders name. Without them a queue names none.
+	Addresses repository.SystemAddressRepository
 }
 
 // MacroApplicationService administers the macros: what the automation does to a

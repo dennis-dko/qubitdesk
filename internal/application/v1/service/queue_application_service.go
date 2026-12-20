@@ -34,6 +34,7 @@ type QueueApplicationService struct {
 	roles     repository.RoleRepository
 	levels    repository.ServiceLevelRepository
 	templates repository.ResponseTemplateRepository
+	addresses repository.SystemAddressRepository
 }
 
 // NewQueueApplicationService needs the roles, to refuse access for one that
@@ -52,6 +53,18 @@ func NewQueueApplicationService(
 // deleted whatever templates name it.
 func (s *QueueApplicationService) WithTemplates(templates repository.ResponseTemplateRepository) *QueueApplicationService {
 	s.templates = templates
+
+	return s
+}
+
+// WithSystemAddresses attaches the system addresses, so that a queue sends
+// from one that is there and still offered, and a queue an address takes mail
+// into is not deleted from under it. Optional: without it a queue sends from
+// no address of its own and names none.
+func (s *QueueApplicationService) WithSystemAddresses(
+	addresses repository.SystemAddressRepository,
+) *QueueApplicationService {
+	s.addresses = addresses
 
 	return s
 }
@@ -176,6 +189,18 @@ func (s *QueueApplicationService) DeleteQueue(ctx context.Context, id uint) erro
 			WithCode("queueHasChildren", queue.Name, children)
 	}
 
+	if s.addresses != nil {
+		addresses, err := s.addresses.CountForQueue(ctx, id)
+		if err != nil {
+			return err
+		}
+
+		if addresses > 0 {
+			return apperror.Conflictf("%d system address(es) take mail into the queue %q; give them another "+
+				"queue or none first", addresses, queue.Name).WithCode("queueHasSystemAddresses", queue.Name, addresses)
+		}
+	}
+
 	if s.templates != nil {
 		templates, err := s.templates.CountForQueue(ctx, id)
 		if err != nil {
@@ -205,6 +230,25 @@ func (s *QueueApplicationService) levelOffered(ctx context.Context, id uint, cur
 	}
 
 	return level.Valid || (current != nil && *current == id), nil
+}
+
+// addressOffered answers whether a queue may send from a system address: one
+// that is there and still offered, or the one it sends from already.
+func (s *QueueApplicationService) addressOffered(ctx context.Context, id uint, current *uint) (bool, error) {
+	if s.addresses == nil {
+		return false, nil
+	}
+
+	address, err := s.addresses.GetByID(ctx, id)
+	if apperror.KindOf(err) == apperror.KindNotFound {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	return address.Valid || (current != nil && *current == id), nil
 }
 
 // apply writes what cmd says onto queue and refuses the result if any of it is
@@ -239,10 +283,6 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 		queue.Portal = *cmd.Portal
 	}
 
-	if cmd.Email != nil {
-		queue.Email = normalizeEmail(*cmd.Email)
-	}
-
 	if cmd.Signature != nil {
 		queue.Signature = strings.TrimSpace(*cmd.Signature)
 	}
@@ -275,6 +315,25 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 	}
 
 	switch {
+	case cmd.ClearSystemAddress && cmd.SystemAddressID != nil:
+		invalid = append(invalid, "systemAddressId")
+	case cmd.ClearSystemAddress:
+		queue.SystemAddressID = nil
+	case cmd.SystemAddressID != nil:
+		ok, err := s.addressOffered(ctx, *cmd.SystemAddressID, queue.SystemAddressID)
+		if err != nil {
+			return err
+		}
+
+		if ok {
+			address := *cmd.SystemAddressID
+			queue.SystemAddressID = &address
+		} else {
+			invalid = append(invalid, "systemAddressId")
+		}
+	}
+
+	switch {
 	case cmd.ClearParent && cmd.ParentID != nil:
 		invalid = append(invalid, "parentId")
 	case cmd.ClearParent:
@@ -290,10 +349,6 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 
 	if model.TooLong(queue.Description, model.MaxDescriptionLength) {
 		invalid = append(invalid, "description")
-	}
-
-	if queue.Email != "" && (!validEmail(queue.Email) || model.TooLong(queue.Email, model.MaxEmailLength)) {
-		invalid = append(invalid, "email")
 	}
 
 	if model.TooLong(queue.Signature, model.MaxSignatureLength) {

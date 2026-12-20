@@ -95,13 +95,17 @@ func (s *TicketApplicationService) Receive(
 		return "", err
 	}
 
+	addresses, err := s.systemAddresses(ctx)
+	if err != nil {
+		return "", err
+	}
+
 	// A copy, because the caller hands the same addresses to every message of a
-	// reading.
+	// reading. Every system address is the installation's own, a retired one
+	// as well: what comes from it was sent from here.
 	own = slices.Clone(own)
-	for _, queue := range queues {
-		if queue.Email != "" {
-			own = append(own, queue.Email)
-		}
+	for _, address := range addresses {
+		own = append(own, address.Address)
 	}
 
 	if slices.ContainsFunc(own, func(address string) bool { return strings.EqualFold(address, mail.From.Address) }) {
@@ -162,7 +166,7 @@ func (s *TicketApplicationService) Receive(
 	} else {
 		queue := filteredQueue(queues, verdict.Set.QueueID)
 		if queue == nil {
-			if queue, err = mailQueue(queues, mail, queueID); err != nil {
+			if queue, err = mailQueue(queues, addresses, mail, queueID); err != nil {
 				return "", err
 			}
 		}
@@ -292,11 +296,16 @@ func (s *TicketApplicationService) answerAutomatically(
 		return false, err
 	}
 
-	from := sendingFrom(queue, server)
+	sender, err := queueSender(ctx, s.addresses, queue)
+	if err != nil {
+		return false, err
+	}
+
+	from := sendingFrom(sender, server)
 	receipt := &model.Article{
 		TicketID: ticket.ID, Sender: model.SenderSystem, Channel: model.ChannelEmail, CustomerVisible: true,
 		Subject: hooked("", &model.Article{Subject: mail.Subject}, ticket),
-		Body:    fillPlaceholders(text, around.words(""), nil, queue),
+		Body:    fillPlaceholders(text, around.words(""), nil, queue, sender),
 		From:    from.String(), To: to, MessageID: newMessageID(ticket.Number, from.Address),
 		InReplyTo: mail.MessageID, CreatedAt: now, Sending: &model.ArticleSending{NextAttemptAt: &now},
 	}
@@ -475,17 +484,25 @@ func (s *TicketApplicationService) answeredTicket(ctx context.Context, mail *mod
 }
 
 // mailQueue is the queue a new ticket from a message lands in, sorted by the
-// address the message was written to: the first queue still taking tickets
-// whose address its To names, then its Cc - so a
-// message reaches the team it was written to whichever mailbox fetched it -
-// and otherwise queueID, the mailbox's. That one is refused where it is
-// retired, rather than a ticket being put where nobody works any more; a
-// retired queue's address only leaves the message to the mailbox.
-func mailQueue(queues []*model.Queue, mail *model.InboundMail, queueID uint) (*model.Queue, error) {
+// address the message was written to: the queue the first system address its
+// To names takes mail into, then its Cc - so a message reaches the team it was
+// written to whichever mailbox fetched it - where the address is still
+// offered and its queue still takes tickets; otherwise queueID, the mailbox's.
+// That one is refused where it is retired, rather than a ticket being put
+// where nobody works any more; a retired address, or one whose queue is,
+// only leaves the message to the mailbox.
+func mailQueue(
+	queues []*model.Queue, addresses []*model.SystemAddress, mail *model.InboundMail, queueID uint,
+) (*model.Queue, error) {
 	for _, recipient := range slices.Concat(mail.To, mail.Cc) {
-		for _, queue := range queues {
-			if queue.Valid && queue.Email != "" && strings.EqualFold(queue.Email, recipient.Address) {
-				return queue, nil
+		for _, address := range addresses {
+			if !address.Valid || address.QueueID == nil || !strings.EqualFold(address.Address, recipient.Address) {
+				continue
+			}
+
+			at := slices.IndexFunc(queues, func(queue *model.Queue) bool { return queue.ID == *address.QueueID })
+			if at >= 0 && queues[at].Valid {
+				return queues[at], nil
 			}
 		}
 	}

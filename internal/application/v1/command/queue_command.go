@@ -16,8 +16,11 @@ type QueueCommand struct {
 	Valid         *bool
 	Portal        *bool
 
-	// Email is left as it is where nil; an empty one takes the address away.
-	Email *string
+	// SystemAddressID names the system address answers from the queue go out
+	// from; ClearSystemAddress takes it off, sending from the outgoing server's
+	// own address, for the reason ClearParent is said.
+	SystemAddressID    *uint
+	ClearSystemAddress bool
 
 	// Signature is left as it is where nil; an empty one signs nothing.
 	Signature *string

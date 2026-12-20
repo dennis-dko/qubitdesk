@@ -363,8 +363,9 @@ func TestAMessageOpeningATicketIsAnsweredWithAReceiptOverMail(t *testing.T) {
 		"password": "desk-password", "from": "desk@example.com",
 	}), http.StatusOK)
 
+	systemAddress(t, admin, desk, "desk@example.com")
 	admin.must(admin.api(http.MethodPut, "/queues/"+strconv.FormatUint(uint64(desk), 10), map[string]any{
-		"email": "desk@example.com", "autoReply": "Thank you - your message is ticket <QBD_TICKET_Number>.",
+		"autoReply": "Thank you - your message is ticket <QBD_TICKET_Number>.",
 	}), http.StatusOK)
 
 	var mailbox struct {

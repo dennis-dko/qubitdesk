@@ -24,7 +24,9 @@ func newTemplating(t *testing.T) templating {
 
 	f := newTicketFixture(t)
 	stored := memory.NewResponseTemplateRepository()
-	refs := service.MacroReferences{Catalog: f.catalog, Customers: f.customers, Queues: f.queues, Users: f.users}
+	refs := service.MacroReferences{
+		Catalog: f.catalog, Customers: f.customers, Queues: f.queues, Users: f.users, Addresses: f.addresses,
+	}
 
 	return templating{
 		ticketFixture: f, stored: stored,

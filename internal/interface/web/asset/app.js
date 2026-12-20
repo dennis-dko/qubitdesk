@@ -20,7 +20,8 @@ const cache = {
   macros: [], macroSteps: [], stepChoices: filterChoicesOf(null),
   plans: [], planEvents: [], jobs: [],
   notifying: notifyingNothing(),
-  templates: [], templateQueues: [], ticketTemplates: [],
+  templates: [], templateQueues: [], ticketTemplates: [], systemAddresses: [], systemAddressQueues: [],
+  queueSenders: [],
   mailboxes: [], mailboxQueues: [],
   mailFilters: [],
   mailOAuthProfiles: [],
@@ -470,173 +471,175 @@ function errorMessage(body) {
  */
 const FIELD_NAMES = {
   access: 'Access',
+  actions: 'Steps',
+  actualEndAt: 'Actual end',
+  actualStartAt: 'Actual start',
   address: 'Address',
+  agentId: 'Agent',
   area: 'Made to',
   article: 'Article',
+  articles: 'Which articles',
   attachment: 'Attachment',
+  authUrl: 'Sign-in address',
+  autoReply: 'Receipt',
   banner: 'Banner text',
+  baseDn: 'Base DN',
+  bcc: 'Bcc',
+  before: 'Older than',
   body: 'Text',
   builderId: 'Change builder',
-  baseDn: 'Base DN',
-  before: 'Older than',
+  by: 'Counted by',
+  calendarId: 'Calendar',
   category: 'Category',
+  categoryId: 'Category',
+  cc: 'Cc',
+  changedTo: 'Changed until',
   channel: 'Channel',
   class: 'Class',
   classId: 'Class',
-  contactId: 'Contact',
-  code: 'Code',
-  comment: 'Comment',
-  conditions: 'Conditions',
-  companyName: 'Company',
-  companyUrl: 'Company website',
-  confirmed: 'Confirmed accounts',
-  country: 'Country',
   clientId: 'Client ID',
   clientSecret: 'Client secret',
-  authUrl: 'Sign-in address',
-  tokenUrl: 'Token address',
-  scope: 'Scope',
-  oauthProfileId: 'Sign-in profile',
-  issuer: 'Issuer address',
-  justification: 'Justification',
-  label: 'Name on the sign-in form',
+  code: 'Code',
+  comment: 'Comment',
+  companyName: 'Company',
+  companyUrl: 'Company website',
+  conditions: 'Conditions',
+  confirmed: 'Confirmed accounts',
+  contactId: 'Contact',
+  country: 'Country',
+  createdTo: 'Opened until',
+  customerVisible: 'The customer sees it',
   defaultRole: 'Default role',
   deploymentStateId: 'Deployment state',
   description: 'Description',
+  displayName: 'Display name',
   domains: 'Mail domains',
-  header: 'Header',
-  pattern: 'Looks for',
-  set: 'What it does',
   email: 'Email',
+  events: 'Events',
   expiresInDays: 'Valid for (days)',
+  filter: 'Which tickets',
+  firstResponseMinutes: 'First response (minutes)',
+  folder: 'Folder',
+  followed: 'Queues you follow',
   followUp: 'Answer to a closed ticket',
-  functionality: 'Functionality',
+  followUpRejection: 'Rejection',
   footerText: 'Footer',
+  forwards: 'Forwarded article',
+  freeDays: 'Free days',
+  from: 'From',
+  functionality: 'Functionality',
+  header: 'Header',
+  holidayPlace: 'Public holidays',
   host: 'Host',
+  hours: 'Working hours',
   id: 'ID',
+  ids: 'Records on the page',
   impactId: 'Impact',
   incidentStateId: 'Incident state',
+  instruction: 'Instruction',
+  intoId: 'Merge into',
+  issuer: 'Issuer address',
+  justification: 'Justification',
   keep: 'Backups kept',
+  keywords: 'Keywords',
+  label: 'Name on the sign-in form',
   language: 'Language',
   ldapSyncMaxDeleteRatio: 'Deletion limit',
   legalNotice: 'Legal notice',
   level: 'Level',
   limit: 'Per page',
   linkType: 'Kind of link',
+  locked: 'Locked',
   logLevel: 'Log level',
+  macroIds: 'Macros',
+  mailOff: 'Not by mail',
+  managerId: 'Change manager',
+  messages: 'Texts',
   minutes: 'Minutes',
   name: 'Name',
+  nextStateId: 'Moves on to',
   note: 'Note',
   number: 'Number',
+  oauthProfileId: 'Sign-in profile',
   object: 'Kind of record',
+  order: 'Direction',
   organisation: 'Organisation',
   organisationId: 'Organisation',
-  order: 'Direction',
+  overdue: 'Only overdue tickets',
   ownerId: 'Owner',
   page: 'Page',
   parentId: 'Under',
   password: 'Password',
+  pattern: 'Looks for',
+  pendingMinutes: 'Waits for (minutes)',
   pendingUntil: 'Pending until',
   phone: 'Phone',
+  planIds: 'Execution plans',
+  plannedEndAt: 'Planned end',
+  plannedMinutes: 'Planned effort (minutes)',
+  plannedStartAt: 'Planned start',
   port: 'Port',
   priorityId: 'Priority',
   q: 'Search',
+  query: 'The search',
   queue: 'Queue',
   queueId: 'Queue',
-  record: 'Record',
-  region: 'State or region',
-  requestedAt: 'Requested for',
-  responsibleId: 'Responsible',
   rateLimit: 'Rate limit',
   rateLimitWindowSeconds: 'Rate limit window (seconds)',
+  recipient: 'To',
+  recipients: 'Recipients',
+  record: 'Record',
+  region: 'State or region',
+  report: 'Report',
+  requestedAt: 'Requested for',
+  responsibleId: 'Responsible',
   role: 'Role',
   schedule: 'Schedule',
-  skip: 'Rows left out',
-  ids: 'Records on the page',
-  sort: 'Sorted by',
+  scope: 'Scope',
+  security: 'Encryption',
+  serviceLevelId: 'Service level',
   sessionIdleMinutes: 'Sign out after inactivity (minutes)',
   sessionLifetimeHours: 'Session lifetime (hours)',
+  set: 'What it does',
+  signature: 'Signature',
+  skip: 'Rows left out',
+  solutionMinutes: 'Solution (minutes)',
+  sort: 'Sorted by',
+  sourceObject: 'From',
   state: 'State',
   stateId: 'State',
   subject: 'Subject',
+  switchedOff: 'Notifications you take',
   syncSchedule: 'Schedule',
+  systemAddressId: 'Sends from',
   tabTitle: 'Browser tab',
   targetObject: 'To',
+  text: 'Words in the ticket',
   theme: 'Appearance',
   tiles: 'Tiles',
+  times: 'Times',
   timezone: 'Timezone',
   title: 'Title',
+  to: 'To',
+  tokenUrl: 'Token address',
   traceExporter: 'Trace exporter',
   tracerRatio: 'Share of traces recorded',
   tracerUrl: 'Collector',
   type: 'Type',
   typeId: 'Type',
+  types: 'State types',
   unlockMinutes: 'Unlock after (minutes)',
+  updateMinutes: 'Between answers (minutes)',
   url: 'Website',
   userFilter: 'User filter',
-  value: 'Value',
-  zone: 'Timezone',
-  holidayPlace: 'Public holidays',
-  hours: 'Working hours',
-  freeDays: 'Free days',
-  calendarId: 'Calendar',
-  firstResponseMinutes: 'First response (minutes)',
-  updateMinutes: 'Between answers (minutes)',
-  solutionMinutes: 'Solution (minutes)',
-  warnPercent: 'Warn after (% of the time)',
-  sourceObject: 'From',
-  serviceLevelId: 'Service level',
-  actions: 'Steps',
-  weekdays: 'Weekdays',
-  times: 'Times',
-  events: 'Events',
-  types: 'State types',
-  nextStateId: 'Moves on to',
-  filter: 'Which tickets',
-  articles: 'Which articles',
-  macroIds: 'Macros',
-  managerId: 'Change manager',
-  intoId: 'Merge into',
-  agentId: 'Agent',
-  instruction: 'Instruction',
-  report: 'Report',
-  workOrderTypeId: 'Work order type',
-  plannedStartAt: 'Planned start',
-  plannedEndAt: 'Planned end',
-  actualStartAt: 'Actual start',
-  actualEndAt: 'Actual end',
-  plannedMinutes: 'Planned effort (minutes)',
-  planIds: 'Execution plans',
-  pendingMinutes: 'Waits for (minutes)',
-  locked: 'Locked',
-  customerVisible: 'The customer sees it',
-  recipients: 'Recipients',
-  messages: 'Texts',
-  switchedOff: 'Notifications you take',
-  mailOff: 'Not by mail',
-  followed: 'Queues you follow',
-  categoryId: 'Category',
-  keywords: 'Keywords',
-  visibility: 'Who may read it',
-  watched: 'Only tickets I watch',
-  overdue: 'Only overdue tickets',
-  createdTo: 'Opened until',
-  changedTo: 'Changed until',
-  text: 'Words in the ticket',
-  from: 'From',
-  to: 'To',
-  recipient: 'To',
-  cc: 'Cc',
-  bcc: 'Bcc',
-  forwards: 'Forwarded article',
-  signature: 'Signature',
-  autoReply: 'Receipt',
-  followUpRejection: 'Rejection',
-  by: 'Counted by',
-  query: 'The search',
   username: 'User name',
-  security: 'Encryption',
-  folder: 'Folder',
+  value: 'Value',
+  visibility: 'Who may read it',
+  warnPercent: 'Warn after (% of the time)',
+  watched: 'Only tickets I watch',
+  weekdays: 'Weekdays',
+  workOrderTypeId: 'Work order type',
+  zone: 'Timezone',
 };
 
 /** fieldName names a refused field the way the screen names it, in the reader's language. */
@@ -3163,6 +3166,7 @@ const THINGS = {
   jobs: () => t('things.jobs', 'Jobs'),
   notifications: () => t('things.notifications', 'Notifications'),
   templates: () => t('things.templates', 'Answer templates'),
+  systemAddresses: () => t('things.systemAddresses', 'System addresses'),
   faqArticles: () => t('things.faqArticles', 'Articles'),
   faqCategories: () => t('things.faqCategories', 'Categories'),
   organisations: () => t('things.organisations', 'Organisations'),
@@ -9112,10 +9116,150 @@ function wireTemplates() {
   form.addEventListener('submit', (e) => { e.preventDefault(); saveTemplate(form); });
   $('#template-cancel').addEventListener('click', resetTemplateForm);
   article.elements.template.addEventListener('change', () => useTemplate(article));
+  wireSystemAddresses();
   wireMailboxes();
   wireMailFilters();
   wireMailOAuth();
   wireMailServer();
+}
+
+// --------------------------------------------------------- system addresses
+
+/**
+ * Draws the system addresses' card, and the form where nobody is filling it in.
+ * queues are the ones an address can take mail into.
+ */
+function drawSystemAddresses(page, queues) {
+  cache.systemAddresses = page?.items ?? [];
+  cache.systemAddressQueues = queues;
+
+  const byId = new Map(queues.map((queue) => [queue.id, queue]));
+  const queueName = (id) => {
+    if (!id) return t('sysaddress.mailboxQueue', "the mailbox's queue");
+
+    return byId.has(id) ? queuePath(byId.get(id), byId) : `#${id}`;
+  };
+
+  fillTable($('#table-sysaddress tbody'), cache.systemAddresses.map((address) => el('tr', {},
+    el('td', { class: 'text', text: address.email }),
+    el('td', { class: 'text', text: address.displayName || '–' }),
+    el('td', { class: 'text', text: queueName(address.queueId) }),
+    el('td', { text: address.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { class: 'actions' },
+      el('button', {
+        class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editSystemAddress(address),
+      }),
+      deleteButton({
+        label: `${t('entity.systemaddress', 'System address')} "${address.email}"`,
+        path: `/system-addresses/${address.id}`,
+        message: t('msg.systemAddressDeleted', 'System address deleted'),
+        after: refreshAll,
+        things: THINGS.systemAddresses,
+      })),
+  )), 5, t('sysaddress.empty', 'No system addresses yet.'));
+
+  const form = $('#form-sysaddress');
+  if (form && !beingEdited(form) && !form.elements.id.value) fillSystemAddressQueues(form, null);
+}
+
+/**
+ * Fills the address form's choice of queue: the mailbox's, or one of those still
+ * taking tickets, and the one the address names already, retired or not.
+ */
+function fillSystemAddressQueues(form, current) {
+  const queues = cache.systemAddressQueues.filter((queue) => queue.valid || queue.id === current);
+  const byId = new Map(cache.systemAddressQueues.map((queue) => [queue.id, queue]));
+
+  fillSelect(form.elements.queueId,
+    queues.map((queue) => ({ value: String(queue.id), label: queuePath(queue, byId) }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+    { placeholder: t('sysaddress.mailboxQueue', "the mailbox's queue"), labelKey: 'label', valueKey: 'value' });
+  form.elements.queueId.value = current ? String(current) : '';
+}
+
+/** Sends the address form, making an address or correcting one. */
+function saveSystemAddress(form) {
+  const id = form.elements.id.value;
+  const queue = form.elements.queueId.value;
+  const body = JSON.stringify({
+    email: form.elements.email.value.trim(),
+    displayName: form.elements.displayName.value.trim(),
+    comment: form.elements.comment.value.trim(),
+    valid: form.elements.valid.checked,
+    ...(queue ? { queueId: Number(queue) } : { clearQueue: true }),
+  });
+
+  mutate(
+    () => (id ? api(`/system-addresses/${id}`, { method: 'PUT', body }) : api('/system-addresses', { method: 'POST', body })),
+    id ? t('msg.systemAddressSaved', 'System address saved') : t('msg.systemAddressCreated', 'System address created'),
+    async () => { resetSystemAddressForm(); await refreshAll(); },
+  );
+}
+
+/** Opens an address in the form, to correct it. */
+function editSystemAddress(address) {
+  const form = $('#form-sysaddress');
+
+  form.elements.id.value = String(address.id);
+  form.elements.email.value = address.email;
+  form.elements.displayName.value = address.displayName ?? '';
+  form.elements.comment.value = address.comment ?? '';
+  form.elements.valid.checked = address.valid;
+  fillSystemAddressQueues(form, address.queueId);
+
+  // Drawn rather than declared with a key, because it carries the address; see
+  // editRole for why the key has to come off.
+  const heading = $('#sysaddress-form-title');
+  delete heading.dataset.i18n;
+  delete heading.dataset.i18nSource;
+
+  redrawable('systemAddressFormTitle', () => {
+    heading.textContent = t('sysaddress.edit', 'Edit the system address {0}').replace('{0}', address.email);
+  });
+
+  swapTheLabel($('#sysaddress-submit'), 'action.save', 'Save');
+  correctInAWindow(form, resetSystemAddressForm, $('#sysaddress-cancel'));
+  form.elements.email.focus();
+}
+
+/** Puts the address form back to making a new one. */
+function resetSystemAddressForm() {
+  const form = $('#form-sysaddress');
+  if (!form) return;
+
+  form.reset();
+  form.elements.id.value = '';
+  fillSystemAddressQueues(form, null);
+
+  stopRedrawing('systemAddressFormTitle');
+  swapTheLabel($('#sysaddress-form-title'), 'sysaddress.create', 'Add a system address');
+  swapTheLabel($('#sysaddress-submit'), 'action.create', 'Create');
+  $('#sysaddress-cancel').hidden = true;
+  closeFormPopup(form);
+}
+
+/** Wires the address form. */
+function wireSystemAddresses() {
+  const form = $('#form-sysaddress');
+
+  form.addEventListener('submit', (e) => { e.preventDefault(); saveSystemAddress(form); });
+  $('#sysaddress-cancel').addEventListener('click', resetSystemAddressForm);
+}
+
+/**
+ * Fills the queue form's choice of the address it sends from: the outgoing
+ * server's own, or one of those still offered, and the one the queue sends from
+ * already, retired or not.
+ */
+function fillQueueSenders(form, current) {
+  fillSelect(form.elements.systemAddressId,
+    cache.queueSenders.filter((address) => address.valid || address.id === current)
+      .map((address) => ({
+        value: String(address.id),
+        label: address.displayName ? `${address.displayName} <${address.email}>` : address.email,
+      })),
+    { placeholder: t('queue.serverSender', "the outgoing server's address"), labelKey: 'label', valueKey: 'value' });
+  form.elements.systemAddressId.value = current ? String(current) : '';
 }
 
 // ----------------------------------------------------------- knowledge base
@@ -14264,13 +14408,14 @@ const CATALOGS = {
 async function loadTicketSetup() {
   if (!can('queues:write')) return;
 
-  const [queues, states, priorities, types, levels, unlocking] = await Promise.all(
+  const [queues, states, priorities, types, levels, unlocking, senders] = await Promise.all(
     ['/queues', CATALOGS.state.path, CATALOGS.priority.path, CATALOGS.type.path, '/service-levels',
-      '/unlock-state-types']
+      '/unlock-state-types', '/system-addresses']
       .map((path) => api(path)),
   );
 
   cache.levels = levels?.items ?? [];
+  cache.queueSenders = senders?.items ?? [];
   loadQueueCard(queues?.items ?? []);
 
   const lists = { state: states?.items ?? [], priority: priorities?.items ?? [], type: types?.items ?? [] };
@@ -14305,16 +14450,17 @@ async function loadTicketSetup() {
 /**
  * Fills the communication screen, for whoever may set communication up: the
  * notifications and the answer templates, QubitDesk's communication area. What a
- * notification's criteria and a template's queue name is read through the
+ * notification's filter and a template's queue name is read through the
  * rules' own choices, which this right reads as the automation's does, so that
  * setting communication up takes no right to set the queues up.
  */
 async function loadCommunication() {
   if (!can('communication:write')) return;
 
-  const [notifying, templates, choices, mailboxes, mailServer, mailFilters, mailOAuth, levels] = await Promise.all([
-    ...['/notification-definitions', '/response-templates', '/automation/choices', '/mail-accounts', '/mail-server',
-      '/mail-filters', '/mail-oauth-profiles'].map((path) => api(path)),
+  const [notifying, templates, choices, mailboxes, mailServer, mailFilters, mailOAuth, addresses, levels] =
+    await Promise.all([
+      ...['/notification-definitions', '/response-templates', '/automation/choices', '/mail-accounts', '/mail-server',
+        '/mail-filters', '/mail-oauth-profiles', '/system-addresses'].map((path) => api(path)),
     // The service levels a filter can choose are read with the tickets or the
     // queues; without either the choice is offered empty.
     can('tickets:read') || can('queues:write') ? api('/service-levels') : null,
@@ -14322,6 +14468,7 @@ async function loadCommunication() {
 
   drawNotifications(notifying, filterChoicesOf(choices));
   drawTemplates(templates, choices?.queues ?? []);
+  drawSystemAddresses(addresses, choices?.queues ?? []);
   drawMailOAuth(mailOAuth);
   drawMailboxes(mailboxes, choices?.queues ?? []);
   drawMailServer(mailServer);
@@ -15600,7 +15747,7 @@ function editQueue(queue) {
   form.elements.unlockMinutes.value = String(queue.unlockMinutes);
   form.elements.valid.checked = queue.valid;
   form.elements.portal.checked = queue.portal;
-  form.elements.email.value = queue.email ?? '';
+  fillQueueSenders(form, queue.systemAddressId);
   form.elements.signature.value = queue.signature ?? '';
   form.elements.autoReply.value = queue.autoReply ?? '';
   form.elements.followUpRejection.value = queue.followUpRejection ?? '';
@@ -15640,6 +15787,7 @@ function resetQueueForm() {
   fillFollowUps(form);
   fillParents(form, null);
   fillLevelChoices(form.elements.serviceLevelId, null, t('sla.none', 'none'));
+  fillQueueSenders(form, null);
   drawQueueAccess([]);
 
   stopRedrawing('queueFormTitle');
@@ -15654,6 +15802,7 @@ function saveQueue(form) {
   const id = form.elements.id.value;
   const parent = form.elements.parentId.value;
   const level = form.elements.serviceLevelId.value;
+  const sender = form.elements.systemAddressId.value;
 
   const sent = {
     name: form.elements.name.value.trim(),
@@ -15662,7 +15811,6 @@ function saveQueue(form) {
     unlockMinutes: Number(form.elements.unlockMinutes.value),
     valid: form.elements.valid.checked,
     portal: form.elements.portal.checked,
-    email: form.elements.email.value.trim(),
     signature: form.elements.signature.value.trim(),
     autoReply: form.elements.autoReply.value.trim(),
     followUpRejection: form.elements.followUpRejection.value.trim(),
@@ -15671,6 +15819,7 @@ function saveQueue(form) {
     // apart from one that was not sent, and a correction would keep the old one.
     ...(parent ? { parentId: Number(parent) } : { clearParent: true }),
     ...(level ? { serviceLevelId: Number(level) } : { clearServiceLevel: true }),
+    ...(sender ? { systemAddressId: Number(sender) } : { clearSystemAddress: true }),
   };
 
   if (!$('#queue-access').hidden) {
@@ -17102,6 +17251,9 @@ const CHANGE_SENTENCES = {
   'template.created': () => t('change.templateCreated', 'Created the answer template {0}'),
   'template.updated': () => t('change.templateUpdated', 'Changed the answer template {0}'),
   'template.deleted': () => t('change.templateDeleted', 'Deleted the answer template {0}'),
+  'systemAddress.created': () => t('change.systemAddressCreated', 'Created the system address {0}'),
+  'systemAddress.updated': () => t('change.systemAddressUpdated', 'Changed the system address {0}'),
+  'systemAddress.deleted': () => t('change.systemAddressDeleted', 'Deleted the system address {0}'),
   'mailbox.created': () => t('change.mailboxCreated', 'Set up the mailbox {0}'),
   'mailbox.updated': () => t('change.mailboxUpdated', 'Changed the mailbox {0}'),
   'mailbox.deleted': () => t('change.mailboxDeleted', 'Deleted the mailbox {0}'),
@@ -18797,6 +18949,9 @@ function forgetTheLastAccount() {
   cache.templates = [];
   cache.templateQueues = [];
   cache.ticketTemplates = [];
+  cache.systemAddresses = [];
+  cache.systemAddressQueues = [];
+  cache.queueSenders = [];
   cache.mailboxes = [];
   cache.mailboxQueues = [];
   cache.mailFilters = [];
@@ -18937,6 +19092,7 @@ function forgetTheLastAccount() {
   resetJobForm();
   resetNotificationForm();
   resetTemplateForm();
+  resetSystemAddressForm();
   resetMailboxForm();
   resetFAQArticleForm();
   resetFAQCategoryForm();
@@ -19869,6 +20025,15 @@ const TOUR_STEPS = [
     text: () => t('tour.templates.text',
       'An answer template is offered to whoever writes in a ticket of its queue, or of every queue, with the '
       + 'ticket\'s placeholders filled in their words. It starts an article; it does not send one.'),
+  },
+  {
+    target: '#sysaddress-card',
+    view: 'communication',
+    permission: 'communication:write',
+    title: () => t('tour.sysaddress.title', 'The addresses mail goes out from'),
+    text: () => t('tour.sysaddress.text',
+      'A queue answers from one of these addresses, under the name beside it, and several queues can share one. '
+      + 'A message written to an address opens its ticket in the queue the address names.'),
   },
   {
     target: '#mailbox-card',
@@ -26662,6 +26827,7 @@ function wireForms() {
     ['priority', () => resetCatalogForm('priority')], ['type', () => resetCatalogForm('type')],
     ['calendar', resetCalendarForm], ['sla', resetSlaForm],
     ['notification', resetNotificationForm], ['template', resetTemplateForm], ['mailbox', resetMailboxForm],
+    ['sysaddress', resetSystemAddressForm],
     ['mailfilter', resetMailFilterForm], ['mailoauth', resetMailOAuthForm],
     ['catalog', resetGeneralCatalogForm],
     ['macro', resetMacroForm], ['plan', resetPlanForm], ['job', resetJobForm],

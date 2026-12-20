@@ -43,10 +43,7 @@ func TestAnAnswerByMailWaitsToGoOutFromTheQueuesAddress(t *testing.T) {
 	ctx := context.Background()
 	f := newTicketFixture(t)
 
-	f.desk.Email = "desk@example.com"
-	if _, err := f.queues.Update(ctx, f.desk); err != nil {
-		t.Fatal(err)
-	}
+	f.sendFrom(t, f.desk, "desk@example.com", "Service Desk")
 
 	tickets := f.tickets.WithOutgoing(aServer)
 	ticket := f.open(t, f.agent, f.desk, "Printer jams")

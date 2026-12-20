@@ -38,9 +38,9 @@ type QueueResponse struct {
 	// ServiceLevelID is the service level a new ticket in the queue starts with.
 	ServiceLevelID *uint `json:"serviceLevelId"`
 
-	// Email is the queue's own address, a message written to which lands in
-	// it; empty where it has none.
-	Email string `json:"email"`
+	// SystemAddressID is the system address answers from the queue go out
+	// from; null sends from the outgoing server's own address.
+	SystemAddressID *uint `json:"systemAddressId"`
 
 	// Signature is what an answer by mail from the queue is signed with, its
 	// placeholders as they were written.
@@ -85,8 +85,10 @@ type QueueRequest struct {
 	ServiceLevelID    *uint `json:"serviceLevelId"`
 	ClearServiceLevel bool  `json:"clearServiceLevel"`
 
-	// Email sent empty takes the address away.
-	Email *string `json:"email"`
+	// SystemAddressID names the system address the queue sends from;
+	// ClearSystemAddress takes it off, for the reason ClearParent is sent.
+	SystemAddressID    *uint `json:"systemAddressId"`
+	ClearSystemAddress bool  `json:"clearSystemAddress"`
 
 	// Signature sent empty signs nothing.
 	Signature *string `json:"signature"`
@@ -115,7 +117,7 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 	return QueueResponse{
 		ID: queue.ID, Name: queue.Name, ParentID: queue.ParentID, Description: queue.Description,
 		FollowUp: string(queue.FollowUp), UnlockMinutes: queue.UnlockMinutes, Valid: queue.Valid, Portal: queue.Portal,
-		ServiceLevelID: queue.ServiceLevelID, Email: queue.Email, Signature: queue.Signature,
+		ServiceLevelID: queue.ServiceLevelID, SystemAddressID: queue.SystemAddressID, Signature: queue.Signature,
 		AutoReply: queue.AutoReply, FollowUpRejection: queue.FollowUpRejection, Reach: string(reach),
 		Access: access,
 	}
@@ -126,7 +128,8 @@ func (r QueueRequest) command() command.QueueCommand {
 		Name: r.Name, ParentID: r.ParentID, ClearParent: r.ClearParent, Description: r.Description,
 		FollowUp: r.FollowUp, UnlockMinutes: r.UnlockMinutes, Valid: r.Valid, Portal: r.Portal,
 		ServiceLevelID: r.ServiceLevelID, ClearServiceLevel: r.ClearServiceLevel,
-		Email: r.Email, Signature: r.Signature, AutoReply: r.AutoReply, FollowUpRejection: r.FollowUpRejection,
+		SystemAddressID: r.SystemAddressID, ClearSystemAddress: r.ClearSystemAddress,
+		Signature: r.Signature, AutoReply: r.AutoReply, FollowUpRejection: r.FollowUpRejection,
 	}
 
 	if r.Access != nil {

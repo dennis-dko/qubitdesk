@@ -150,6 +150,16 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		await api('/system-addresses', { method: 'POST', body: JSON.stringify({
+			email: 'second@example.com', displayName: 'Second level',
+		}) });
+		await refreshAll();
+		return true;
+	})()`, &made)
+
 	p.run("open the ticket setup", p.openScreen("ticketsetup"),
 		chromedp.WaitVisible("#table-queue", chromedp.ByID))
 	p.waitForText("#table-queue tbody", "Service Desk")
@@ -170,7 +180,7 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 		p.chooseOption(`#form-queue [name="parentId"]`, p.queueID("Service Desk")),
 		p.chooseOption(`#queue-access-list select[data-role="`+agentRole+`"]`, "read"),
 		chromedp.Click(`#form-queue [name="portal"]`, chromedp.ByQuery),
-		chromedp.SetValue(`#form-queue [name="email"]`, "second@example.com", chromedp.ByQuery),
+		p.chooseOptionByText(`#form-queue [name="systemAddressId"]`, "Second level <second@example.com>"),
 		chromedp.SetValue(`#form-queue [name="signature"]`, "Kind regards\n<QBD_QUEUE_Name>", chromedp.ByQuery),
 		chromedp.SetValue(`#form-queue [name="autoReply"]`, "Thank you - ticket <QBD_TICKET_Number>.", chromedp.ByQuery),
 		chromedp.SetValue(`#form-queue [name="followUpRejection"]`, "It is closed.", chromedp.ByQuery),
@@ -229,17 +239,20 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 	t.Error("confirming the delete left the queue in the table")
 }
 
-// queueMailIs fails the case unless the queue form holds the address the queue
-// card's case gave its queue.
+// queueMailIs fails the case unless the queue form holds the system address
+// the queue card's case had its queue send from.
 func (p *page) queueMailIs(which string) {
 	p.t.Helper()
 
 	var address string
 
-	p.run("read its address", chromedp.Evaluate(`document.querySelector('#form-queue [name="email"]').value`, &address))
+	p.run("read what it sends from", chromedp.Evaluate(`(() => {
+		const choice = document.querySelector('#form-queue [name="systemAddressId"]');
+		return choice.options[choice.selectedIndex].textContent;
+	})()`, &address))
 
-	if address != "second@example.com" {
-		p.t.Errorf("%s holds %q as its address", which, address)
+	if address != "Second level <second@example.com>" {
+		p.t.Errorf("%s sends from %q", which, address)
 	}
 
 	if signature := p.value(`#form-queue [name="signature"]`); signature != "Kind regards\n<QBD_QUEUE_Name>" {
