@@ -240,9 +240,17 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	// for the reason assignees is among the tickets.
 	app.GET(base+"/me/dashboard-widgets", h.Widgets.Mine)
 	app.POST(base+"/me/dashboard-widgets", h.Widgets.Create)
+	app.DELETE(base+"/me/dashboard-widgets", h.Widgets.Reset)
+	app.POST(base+"/me/dashboard-widgets/adopt", h.Widgets.Adopt)
 	app.PUT(base+"/me/dashboard-widgets/order", h.Widgets.Arrange)
 	app.PUT(base+"/me/dashboard-widgets/{id}", h.Widgets.Update)
 	app.DELETE(base+"/me/dashboard-widgets/{id}", h.Widgets.Delete)
+
+	// The dashboard a role starts its agents with: an administrator offers the
+	// one they arranged as their own.
+	app.GET(base+"/roles/{id}/dashboard", h.Widgets.RoleDashboard)
+	app.PUT(base+"/roles/{id}/dashboard", h.Widgets.OfferToRole)
+	app.DELETE(base+"/roles/{id}/dashboard", h.Widgets.ClearRole)
 	app.DELETE(base+"/me/ticket-searches/{id}", h.TicketSearches.Delete)
 	app.GET(base+"/me/notifications/{id}", h.Told.Get)
 	app.PUT(base+"/me/notifications/read", h.Told.MarkAllRead)

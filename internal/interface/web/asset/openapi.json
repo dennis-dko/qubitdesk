@@ -2911,7 +2911,7 @@
           "settings"
         ],
         "summary": "Who changed how the installation is run",
-        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, systemAddress.created, systemAddress.updated, systemAddress.deleted, notification.created, notification.usualSetUp, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, role.dashboardOffered, role.dashboardCleared, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, systemAddress.created, systemAddress.updated, systemAddress.deleted, notification.created, notification.usualSetUp, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
         "parameters": [
           {
             "name": "q",
@@ -5142,6 +5142,18 @@
       }
     },
     "/me/dashboard-widgets": {
+      "delete": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Go back to the role's dashboard",
+        "description": "Takes `tickets:read`. Takes every widget of the caller's own away, so that the dashboard their role offers is shown again, as it is shown to an agent who never changed it.",
+        "responses": {
+          "204": {
+            "description": "Taken away"
+          }
+        }
+      },
       "get": {
         "tags": [
           "tickets"
@@ -5376,6 +5388,70 @@
           },
           "404": {
             "description": "The caller has no such widget"
+          }
+        }
+      }
+    },
+    "/me/dashboard-widgets/adopt": {
+      "post": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Make the role's dashboard the caller's own",
+        "description": "Takes `tickets:read`. Copies the widgets the caller's role offers onto their overview, in their order, while they have none of their own - after which they are the caller's to change. Adding a first widget of one's own does the same before it adds. Answers the caller's widgets.",
+        "responses": {
+          "201": {
+            "description": "The caller's widgets"
+          }
+        }
+      }
+    },
+    "/roles/{id}/dashboard": {
+      "get": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "The dashboard a role starts its agents with",
+        "description": "Takes `roles:read`. The widgets an agent of the role is shown while they have none of their own.",
+        "responses": {
+          "200": {
+            "description": "The role's widgets"
+          },
+          "404": {
+            "description": "No such role"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "Offer the caller's dashboard to a role",
+        "description": "Takes `roles:write`. Makes the caller's own widgets, in their order, the dashboard the role starts its agents with, in place of what it offered before. Every widget's search has to be shared with every agent, since every agent of the role runs it as themselves; one that is not is refused by its title. An agent who made the role's dashboard theirs already keeps their copy.",
+        "responses": {
+          "200": {
+            "description": "Offered"
+          },
+          "404": {
+            "description": "No such role"
+          },
+          "409": {
+            "description": "A widget shows a search not shared with every agent"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "Leave a role offering no dashboard",
+        "description": "Takes `roles:write`.",
+        "responses": {
+          "204": {
+            "description": "Taken away"
+          },
+          "404": {
+            "description": "No such role"
           }
         }
       }

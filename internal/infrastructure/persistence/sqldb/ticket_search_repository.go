@@ -109,9 +109,9 @@ func (r *TicketSearchRepository) Update(ctx context.Context, search *model.Ticke
 }
 
 // Delete removes one of an account's searches with the widgets showing it,
-// whoever's they are - a search shared and put on other agents' overviews
-// goes from there with it - in one transaction, so that no widget is left
-// naming a search that is gone.
+// whoever's they are - a search shared and put on other agents' overviews, or
+// on a role's dashboard, goes from there with it - in one transaction, so that
+// no widget is left naming a search that is gone.
 func (r *TicketSearchRepository) Delete(ctx context.Context, id, userID uint) error {
 	return r.withTx(ctx, func(tx base) error {
 		var owned int
@@ -126,6 +126,10 @@ func (r *TicketSearchRepository) Delete(ctx context.Context, id, userID uint) er
 		}
 
 		if _, err := tx.exec(ctx, "DELETE FROM dashboard_widgets WHERE search_id = ?", id); err != nil {
+			return apperror.Internal(err)
+		}
+
+		if _, err := tx.exec(ctx, "DELETE FROM role_dashboard_widgets WHERE search_id = ?", id); err != nil {
 			return apperror.Internal(err)
 		}
 

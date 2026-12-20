@@ -54,6 +54,9 @@ var accountExport = []struct {
 	{"saved-searches", "SELECT name, query, shared, created_at FROM ticket_searches WHERE user_id = ? ORDER BY name"},
 	{"widgets", "SELECT search_id, kind, title, rows_shown, breakdown, refresh_seconds, position " +
 		"FROM dashboard_widgets WHERE user_id = ? ORDER BY position, id"},
+	{"searches-on-roles-dashboards", "SELECT role_id, search_id, kind, title " +
+		"FROM role_dashboard_widgets WHERE search_id IN (SELECT id FROM ticket_searches WHERE user_id = ?) " +
+		"ORDER BY role_id, position"},
 	{"notifications-switched-off", "SELECT definition_id, mail_only FROM notification_opt_outs WHERE user_id = ? " +
 		"ORDER BY definition_id"},
 	{"faq-articles-written", "SELECT id, title, updated_at FROM faq_articles WHERE updated_by = ? ORDER BY id"},

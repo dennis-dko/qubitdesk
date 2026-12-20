@@ -182,6 +182,10 @@ func (r *RoleRepository) DeleteUnassigned(ctx context.Context, id uint) (assigne
 			return apperror.Internal(err)
 		}
 
+		if _, err := tx.exec(ctx, "DELETE FROM role_dashboard_widgets WHERE role_id = ?", id); err != nil {
+			return apperror.Internal(err)
+		}
+
 		affected, err := tx.exec(ctx, "DELETE FROM roles WHERE id = ?", id)
 		if err != nil {
 			return apperror.Internal(err)

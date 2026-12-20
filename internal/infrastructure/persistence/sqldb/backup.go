@@ -54,6 +54,7 @@ var BackupTables = []string{
 	"user_queues",
 	"ticket_searches",
 	"dashboard_widgets",
+	"role_dashboard_widgets",
 	"response_templates",
 	"mail_oauth_profiles",
 	"mail_accounts",

@@ -305,6 +305,9 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// What an agent put on their overview from a saved search.
 		20261220090000: {UP: func(d migration.Datasource) error { return createDashboardWidgets(d, dialect) }},
+
+		// The dashboard each role starts its agents with.
+		20261220100000: {UP: func(d migration.Datasource) error { return createRoleDashboardWidgets(d, dialect) }},
 	})
 }
 
@@ -1878,6 +1881,24 @@ func createDashboardWidgets(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE dashboard_widgets (
 		%[1]s,
 		user_id %[2]s NOT NULL REFERENCES users(id),
+		search_id %[2]s NOT NULL REFERENCES ticket_searches(id),
+		kind VARCHAR(16) NOT NULL,
+		title VARCHAR(120) NOT NULL DEFAULT '',
+		rows_shown INT NOT NULL DEFAULT 10,
+		breakdown VARCHAR(16) NOT NULL DEFAULT '',
+		refresh_seconds INT NOT NULL DEFAULT 0,
+		position INT NOT NULL DEFAULT 0
+	)`, primaryKey(dialect), foreignKeyID(dialect)))
+}
+
+// createRoleDashboardWidgets keeps the dashboard each role starts its agents
+// with: widgets as an agent's are, held by a role. A role's widget shows a
+// search shared with every agent, and goes with that search, with its role,
+// and with the account that keeps the search when that account is erased.
+func createRoleDashboardWidgets(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE role_dashboard_widgets (
+		%[1]s,
+		role_id %[2]s NOT NULL REFERENCES roles(id),
 		search_id %[2]s NOT NULL REFERENCES ticket_searches(id),
 		kind VARCHAR(16) NOT NULL,
 		title VARCHAR(120) NOT NULL DEFAULT '',

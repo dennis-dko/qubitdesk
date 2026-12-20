@@ -944,7 +944,25 @@
           </div>
         </div>
         <p class="muted" data-i18n="widget.hint">What a saved search finds - yours, or one another agent shares - as a count, a list or a chart, asked again whenever tickets change. Save a search from the ticket list to put it here.</p>
+        <!-- Shown while the agent has no widgets of their own and their role
+             offers a dashboard; and, once they have, the way back to it. -->
+        <p class="muted" id="widget-inherited" hidden data-i18n="widget.inherited">This is the dashboard your role starts with. Make it yours to change it; adding a widget does that as well.</p>
+        <div class="row">
+          <button type="button" class="link" id="widget-adopt" hidden data-i18n="widget.adopt">make it mine</button>
+          <button type="button" class="link" id="widget-reset" hidden data-i18n="widget.reset">go back to my role's dashboard</button>
+        </div>
         <div class="widget-board" id="overview-widgets"></div>
+        <!-- For whoever sets the roles up: the dashboard arranged here made the
+             one a role starts its agents with. -->
+        <form method="post" id="form-widget-role" class="form" data-perm="roles:write">
+          <div class="grid">
+            <label data-i18n="widget.offerRole">Offer this dashboard to a role<select name="roleId" required></select></label>
+          </div>
+          <div class="row">
+            <button type="submit" class="secondary" data-i18n="widget.offer">Offer my dashboard</button>
+            <button type="button" class="link" id="widget-role-clear" data-i18n="widget.clearRole">take the role's dashboard back</button>
+          </div>
+        </form>
         <form method="post" id="form-widget" class="form popup-form">
           <h3 id="widget-form-title" data-i18n="widget.create">Add a widget</h3>
           <input type="hidden" name="id">

@@ -28,8 +28,13 @@ func WidgetKinds() []WidgetKind {
 // alone, such as what is overdue. It runs as the agent it belongs to, so it
 // shows what that agent may see.
 type DashboardWidget struct {
-	ID       uint
-	UserID   uint
+	ID uint
+
+	// UserID is the account the widget is on the overview of; RoleID, for a
+	// widget of a role's dashboard, the role whose agents start with it.
+	UserID uint
+	RoleID uint
+
 	SearchID uint
 	Kind     WidgetKind
 
@@ -48,7 +53,12 @@ type DashboardWidget struct {
 	Position       int
 }
 
-// MaxDashboardWidgets bounds the widgets one account keeps. Chosen rather than
+// A role's dashboard is the one its agents start with: they see it while they
+// have no widgets of their own, and make it theirs - a copy each changes as they
+// like - the moment they change it. A role's widget shows a search shared with
+// every agent, since every agent of the role runs it as themselves.
+
+// MaxDashboardWidgets bounds the widgets one account, or one role, keeps. Chosen rather than
 // derived: past twenty an overview is scrolled through rather than read.
 const MaxDashboardWidgets = 20
 

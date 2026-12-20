@@ -46,6 +46,8 @@ var administrativeChanges = []struct {
 	{http.MethodPost, "/api/v1/roles", "role.created", "name"},
 	{http.MethodPut, "/api/v1/roles/{id}", "role.updated", "name"},
 	{http.MethodDelete, "/api/v1/roles/{id}", "role.deleted", ""},
+	{http.MethodPut, "/api/v1/roles/{id}/dashboard", "role.dashboardOffered", ""},
+	{http.MethodDelete, "/api/v1/roles/{id}/dashboard", "role.dashboardCleared", ""},
 	{http.MethodPost, "/api/v1/roles/import", "roles.imported", ""},
 	{http.MethodPost, "/api/v1/general-catalog", "catalog.created", "name"},
 	{http.MethodPut, "/api/v1/general-catalog/{id}", "catalog.updated", "name"},

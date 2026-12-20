@@ -12838,13 +12838,26 @@ async function loadOverview() {
  * the board, and the form where nobody is filling it in.
  */
 async function loadWidgets() {
-  const [widgets, searches] = await Promise.all([api('/me/dashboard-widgets'), api('/me/ticket-searches')]);
+  const [widgets, searches, roles] = await Promise.all([api('/me/dashboard-widgets'), api('/me/ticket-searches'),
+    can('roles:write') ? api('/roles') : null]);
 
   cache.widgets = widgets?.items ?? [];
   cache.widgetSearches = searches?.items ?? [];
 
   const form = $('#form-widget');
   if (form && !beingEdited(form) && !form.elements.id.value) fillWidgetSearches(form, null);
+
+  const offer = $('#form-widget-role');
+  if (offer && roles && !beingEdited(offer)) {
+    fillSelect(offer.elements.roleId,
+      (roles.items ?? []).map((role) => ({ value: String(role.id), label: roleTitle(role.name) })),
+      { placeholder: t('widget.pickRole', 'a role…'), labelKey: 'label', valueKey: 'value' });
+  }
+
+  const inherited = cache.widgets.some((widget) => widget.inherited);
+  $('#widget-inherited').hidden = !inherited;
+  $('#widget-adopt').hidden = !inherited;
+  $('#widget-reset').hidden = inherited || !cache.widgets.length;
 
   drawWidgets();
 }
@@ -12861,8 +12874,11 @@ function drawWidgets() {
   const board = $('#overview-widgets');
   if (!board) return;
 
-  const drawn = JSON.stringify(cache.widgets.map((widget) => [widget.id, widget.kind, widget.title, widget.rows,
-    widget.breakdown, widget.refreshSeconds, widget.search?.name ?? null, widget.search?.query ?? null]));
+  // Whose they are as well: a role's widget can carry the id of one of the
+  // agent's own, and a board kept across a sign-out the last account's menus.
+  const drawn = JSON.stringify([me.user?.id ?? null, ...cache.widgets.map((widget) => [widget.id, widget.inherited,
+    widget.kind, widget.title, widget.rows, widget.breakdown, widget.refreshSeconds, widget.search?.name ?? null,
+    widget.search?.query ?? null])]);
 
   if (drawn === widgetsDrawn && board.querySelector('.widget')) {
     for (const widget of cache.widgets) fillWidget(widget).catch((err) => toastFailure(err));
@@ -12913,8 +12929,10 @@ function widgetCard(widget, at) {
 
   const card = el('section', { class: 'widget', 'data-widget': String(widget.id) });
 
+  // A role's widget is changed by making the role's dashboard one's own first,
+  // so it offers nothing to change in its place.
   card.append(
-    el('div', { class: 'widget-head' }, el('h3', { text: title }), ...rowMenu(card, actions)),
+    el('div', { class: 'widget-head' }, el('h3', { text: title }), ...(widget.inherited ? [] : rowMenu(card, actions))),
     el('div', { class: 'widget-body', 'aria-live': 'polite' }));
 
   return card;
@@ -13140,7 +13158,7 @@ function refreshDueWidgets() {
   }
 }
 
-/** Wires the widget form, and the clock that asks widgets again. */
+/** Wires the widget form, the role's dashboard's ways in and out, and the clock that asks widgets again. */
 function wireWidgets() {
   const form = $('#form-widget');
   if (!form) return;
@@ -13149,6 +13167,40 @@ function wireWidgets() {
   form.elements.kind.addEventListener('change', () => showWidgetKind(form));
   $('#widget-cancel').addEventListener('click', resetWidgetForm);
   showWidgetKind(form);
+
+  $('#widget-adopt').addEventListener('click', () => mutate(
+    () => api('/me/dashboard-widgets/adopt', { method: 'POST' }),
+    t('widget.adopted', 'The dashboard is yours now.'), loadWidgets));
+
+  $('#widget-reset').addEventListener('click', async () => {
+    const back = await confirmDialog({
+      title: t('widget.resetTitle', "Go back to your role's dashboard?"),
+      text: t('widget.resetText', 'Your own widgets are taken away, and your role\'s dashboard is shown again.'),
+      confirmLabel: t('widget.reset', "go back to my role's dashboard"),
+    });
+
+    if (back) {
+      await mutate(() => api('/me/dashboard-widgets', { method: 'DELETE' }),
+        t('widget.wentBack', "Your role's dashboard is shown again."), loadWidgets);
+    }
+  });
+
+  const offer = $('#form-widget-role');
+  offer.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    saveForm(offer, () => api(`/roles/${offer.elements.roleId.value}/dashboard`, { method: 'PUT' }),
+      t('widget.offered', 'The role starts its agents with this dashboard now.'), () => { offer.reset(); });
+  });
+
+  $('#widget-role-clear').addEventListener('click', () => {
+    const role = offer.elements.roleId.value;
+    if (!role) return;
+
+    mutate(() => api(`/roles/${role}/dashboard`, { method: 'DELETE' }),
+      t('widget.roleCleared', 'The role offers no dashboard now.'), () => { offer.reset(); });
+  });
+
   setInterval(refreshDueWidgets, 10_000);
 }
 
@@ -17598,6 +17650,8 @@ const CHANGE_SENTENCES = {
   'role.created': () => t('change.roleCreated', 'Created the role {0}'),
   'role.updated': () => t('change.roleUpdated', 'Changed the role {0}'),
   'role.deleted': () => t('change.roleDeleted', 'Deleted the role {0}'),
+  'role.dashboardOffered': () => t('change.roleDashboardOffered', 'Offered a dashboard to the role {0}'),
+  'role.dashboardCleared': () => t('change.roleDashboardCleared', 'Took the dashboard of the role {0} away'),
   'roles.imported': () => t('change.rolesImported', 'Imported roles from a spreadsheet'),
   'catalog.created': () => t('change.catalogCreated', 'Added {0} to the general catalog'),
   'catalog.updated': () => t('change.catalogUpdated', 'Changed {0} in the general catalog'),
@@ -19354,6 +19408,8 @@ function forgetTheLastAccount() {
   cache.systemAddressQueues = [];
   cache.widgets = [];
   cache.widgetSearches = [];
+  widgetsDrawn = '';
+  $('#overview-widgets')?.replaceChildren();
   cache.queueSenders = [];
   cache.mailboxes = [];
   cache.mailboxQueues = [];

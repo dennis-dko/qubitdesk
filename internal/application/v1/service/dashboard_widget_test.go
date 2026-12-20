@@ -116,3 +116,94 @@ func TestAWidgetShowsASearchItsAgentMayRun(t *testing.T) {
 		t.Errorf("a widget past the most an account keeps answered %v; want it refused", err)
 	}
 }
+
+// An agent with no widgets of their own is shown the dashboard their role
+// offers, and makes it theirs - a copy - the moment they add to it; going back
+// shows the role's again. An administrator offers the dashboard they arranged
+// to a role only where every widget shows a search shared with every agent,
+// and a role taken back offers nothing.
+func TestAnAgentStartsWithTheirRolesDashboard(t *testing.T) {
+	ctx := context.Background()
+	roles := memory.NewRoleRepository(nil)
+	searchRepo := memory.NewTicketSearchRepository()
+	own := memory.NewDashboardWidgetRepository()
+	searches := service.NewTicketSearchApplicationService(searchRepo)
+	widgets := service.NewDashboardWidgetApplicationService(own, searchRepo).
+		WithRoleDashboards(memory.NewRoleDashboardRepository(own), roles)
+
+	agentRole, err := roles.GetByName(ctx, model.RoleAgent)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	admin := &service.Principal{User: &model.User{ID: 1, Name: "Ada"}}
+	agnes := &service.Principal{User: &model.User{ID: 2, Name: "Agnes"}, Role: agentRole}
+
+	shared, err := searches.Save(ctx, admin, "Overdue", "overdue=true", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	private, err := searches.Save(ctx, admin, "Mine", "owner=me", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := widgets.Create(ctx, admin, command.DashboardWidgetCommand{SearchID: &shared.ID, Kind: ptr("count")}); err != nil {
+		t.Fatal(err)
+	}
+
+	unshared, err := widgets.Create(ctx, admin, command.DashboardWidgetCommand{SearchID: &private.ID, Kind: ptr("list")})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := widgets.OfferToRole(ctx, admin, agentRole.ID); errorCode(err) != "widgetSearchNotShared" {
+		t.Errorf("offering a dashboard with a search not shared answered %v; want it refused", err)
+	}
+
+	if err := widgets.Delete(ctx, admin, unshared.Widget.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := widgets.OfferToRole(ctx, admin, agentRole.ID); err != nil {
+		t.Fatalf("offering the dashboard to the agents answered %v", err)
+	}
+
+	inherited, err := widgets.List(ctx, agnes)
+	if err != nil || len(inherited) != 1 || !inherited[0].Inherited || inherited[0].Search == nil {
+		t.Fatalf("Agnes is shown %+v, %v; want her role's count, inherited", inherited, err)
+	}
+
+	if _, err := widgets.Create(ctx, agnes, command.DashboardWidgetCommand{
+		SearchID: &shared.ID, Kind: ptr("chart"), Breakdown: ptr("queue"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	mine, err := widgets.List(ctx, agnes)
+	if err != nil || len(mine) != 2 || mine[0].Inherited || mine[0].Widget.Kind != model.WidgetCount ||
+		mine[1].Widget.Kind != model.WidgetChart {
+		t.Fatalf("after adding a chart Agnes keeps %+v, %v; want her copy of the count, then the chart", mine, err)
+	}
+
+	if err := widgets.Reset(ctx, agnes); err != nil {
+		t.Fatal(err)
+	}
+
+	if back, _ := widgets.List(ctx, agnes); len(back) != 1 || !back[0].Inherited {
+		t.Errorf("after going back Agnes is shown %+v; want her role's dashboard again", back)
+	}
+
+	if err := widgets.ClearRole(ctx, agentRole.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if nothing, _ := widgets.List(ctx, agnes); len(nothing) != 0 {
+		t.Errorf("once the role offers nothing Agnes is shown %+v", nothing)
+	}
+
+	if _, err := widgets.RoleDashboard(ctx, 999); apperror.KindOf(err) != apperror.KindNotFound {
+		t.Errorf("the dashboard of a role not there answered %v; want it not found", err)
+	}
+}

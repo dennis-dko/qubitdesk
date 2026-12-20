@@ -36,6 +36,11 @@ type DashboardWidgetResponse struct {
 	Breakdown      string                `json:"breakdown"`
 	RefreshSeconds int                   `json:"refreshSeconds"`
 	Position       int                   `json:"position"`
+
+	// Inherited says it is one of the caller's role's widgets, shown while
+	// they have none of their own; it is changed by making the role's
+	// dashboard theirs first.
+	Inherited bool `json:"inherited"`
 }
 
 // DashboardWidgetRequest puts a widget up or changes one; an absent field
@@ -67,6 +72,7 @@ func newDashboardWidgetResponse(view service.WidgetView, caller *service.Princip
 	response := DashboardWidgetResponse{
 		ID: widget.ID, Kind: string(widget.Kind), Title: widget.Title, SearchID: widget.SearchID, Rows: widget.Rows,
 		Breakdown: widget.Breakdown, RefreshSeconds: widget.RefreshSeconds, Position: widget.Position,
+		Inherited: view.Inherited,
 	}
 
 	if view.Search != nil {
@@ -155,6 +161,103 @@ func (h *DashboardWidgetHandler) Delete(c *gofr.Context) (any, error) {
 	}
 
 	if err := h.widgets.Delete(c, caller, id); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return nil, nil
+}
+
+// Adopt handles POST /api/v1/me/dashboard-widgets/adopt: the caller's role's
+// dashboard made theirs, while they have no widgets of their own.
+func (h *DashboardWidgetHandler) Adopt(c *gofr.Context) (any, error) {
+	caller, err := h.authz.Require(c, model.PermTicketRead)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := h.widgets.Adopt(c, caller); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return h.Mine(c)
+}
+
+// Reset handles DELETE /api/v1/me/dashboard-widgets: every widget of the
+// caller's own taken away, so that their role's dashboard is shown again.
+func (h *DashboardWidgetHandler) Reset(c *gofr.Context) (any, error) {
+	caller, err := h.authz.Require(c, model.PermTicketRead)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := h.widgets.Reset(c, caller); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return nil, nil
+}
+
+// RoleDashboard handles GET /api/v1/roles/{id}/dashboard: the widgets a role
+// starts its agents with, for whoever reads the roles.
+func (h *DashboardWidgetHandler) RoleDashboard(c *gofr.Context) (any, error) {
+	if _, err := h.authz.Require(c, model.PermRoleRead); err != nil {
+		return nil, err
+	}
+
+	id, err := pathID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	widgets, err := h.widgets.RoleDashboard(c, id)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	items := make([]DashboardWidgetResponse, 0, len(widgets))
+	for _, widget := range widgets {
+		items = append(items, DashboardWidgetResponse{
+			ID: widget.ID, Kind: string(widget.Kind), Title: widget.Title, SearchID: widget.SearchID, Rows: widget.Rows,
+			Breakdown: widget.Breakdown, RefreshSeconds: widget.RefreshSeconds, Position: widget.Position,
+		})
+	}
+
+	return listResponse[DashboardWidgetResponse]{Items: items, TotalCount: uint(len(items))}, nil
+}
+
+// OfferToRole handles PUT /api/v1/roles/{id}/dashboard: the caller's own
+// dashboard made the one the role starts its agents with.
+func (h *DashboardWidgetHandler) OfferToRole(c *gofr.Context) (any, error) {
+	caller, err := h.authz.Require(c, model.PermRoleWrite)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := pathID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := h.widgets.OfferToRole(c, caller, id); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return map[string]string{"status": "offered"}, nil
+}
+
+// ClearRole handles DELETE /api/v1/roles/{id}/dashboard: the role left
+// offering no dashboard.
+func (h *DashboardWidgetHandler) ClearRole(c *gofr.Context) (any, error) {
+	if _, err := h.authz.Require(c, model.PermRoleWrite); err != nil {
+		return nil, err
+	}
+
+	id, err := pathID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := h.widgets.ClearRole(c, id); err != nil {
 		return nil, toHTTPError(err)
 	}
 

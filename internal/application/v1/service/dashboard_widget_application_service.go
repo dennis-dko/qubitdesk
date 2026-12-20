@@ -22,6 +22,25 @@ import (
 type DashboardWidgetApplicationService struct {
 	widgets  repository.DashboardWidgetRepository
 	searches repository.TicketSearchRepository
+
+	// roleDashboards are the dashboards the roles start their agents with,
+	// and roles the roles they belong to; nil offers no role's dashboard -
+	// see WithRoleDashboards.
+	roleDashboards repository.RoleDashboardRepository
+	roles          repository.RoleRepository
+}
+
+// WithRoleDashboards attaches the roles' dashboards: an agent with no widgets
+// of their own is shown their role's, and makes it theirs - a copy - the
+// moment they change anything on it. Optional: without them an agent's
+// overview holds their own widgets alone.
+func (s *DashboardWidgetApplicationService) WithRoleDashboards(
+	dashboards repository.RoleDashboardRepository,
+	roles repository.RoleRepository,
+) *DashboardWidgetApplicationService {
+	s.roleDashboards, s.roles = dashboards, roles
+
+	return s
 }
 
 // NewDashboardWidgetApplicationService reads the searches a widget shows.
@@ -33,10 +52,12 @@ func NewDashboardWidgetApplicationService(
 }
 
 // WidgetView is a widget with the search it shows; Search is nil where its
-// agent may no longer run it.
+// agent may no longer run it. Inherited says it is one of the role's, shown
+// while the agent has none of their own.
 type WidgetView struct {
-	Widget *model.DashboardWidget
-	Search *model.TicketSearch
+	Widget    *model.DashboardWidget
+	Search    *model.TicketSearch
+	Inherited bool
 }
 
 // List reads the caller's widgets in the order they stand, each with its
@@ -51,6 +72,16 @@ func (s *DashboardWidgetApplicationService) List(ctx context.Context, caller *Pr
 		return nil, err
 	}
 
+	inherited := false
+
+	if len(widgets) == 0 && s.roleDashboards != nil && caller.Role != nil {
+		if widgets, err = s.roleDashboards.List(ctx, caller.Role.ID); err != nil {
+			return nil, err
+		}
+
+		inherited = true
+	}
+
 	views := make([]WidgetView, 0, len(widgets))
 
 	for _, widget := range widgets {
@@ -59,10 +90,113 @@ func (s *DashboardWidgetApplicationService) List(ctx context.Context, caller *Pr
 			return nil, err
 		}
 
+		view.Inherited = inherited
 		views = append(views, view)
 	}
 
 	return views, nil
+}
+
+// Adopt makes the caller's role's dashboard theirs, while they have no widgets
+// of their own: the first change an agent makes to it is made to their copy.
+func (s *DashboardWidgetApplicationService) Adopt(ctx context.Context, caller *Principal) error {
+	if caller == nil || caller.User == nil || caller.Role == nil || s.roleDashboards == nil {
+		return nil
+	}
+
+	return s.roleDashboards.Adopt(ctx, caller.Role.ID, caller.User.ID)
+}
+
+// Reset takes every widget of the caller's own away, so that their role's
+// dashboard is shown again.
+func (s *DashboardWidgetApplicationService) Reset(ctx context.Context, caller *Principal) error {
+	if caller == nil || caller.User == nil {
+		return nil
+	}
+
+	mine, err := s.widgets.List(ctx, caller.User.ID)
+	if err != nil {
+		return err
+	}
+
+	for _, widget := range mine {
+		if err := s.widgets.Delete(ctx, widget.ID, caller.User.ID); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// OfferToRole makes the caller's own dashboard the one the role starts its
+// agents with, in place of what it offered before. Every widget's search has
+// to be shared with every agent, since every agent of the role runs it as
+// themselves; one that is not is refused, by its title. An agent who made
+// the role's dashboard theirs already keeps their copy.
+func (s *DashboardWidgetApplicationService) OfferToRole(ctx context.Context, caller *Principal, roleID uint) error {
+	if err := s.roleThere(ctx, roleID); err != nil {
+		return err
+	}
+
+	views, err := s.List(ctx, caller)
+	if err != nil {
+		return err
+	}
+
+	widgets := make([]*model.DashboardWidget, 0, len(views))
+
+	for _, view := range views {
+		if view.Inherited {
+			break
+		}
+
+		if view.Search == nil || !view.Search.Shared {
+			title := view.Widget.Title
+			if title == "" && view.Search != nil {
+				title = view.Search.Name
+			}
+
+			return apperror.Conflictf("the widget %q shows a search not shared with every agent", title).
+				WithCode("widgetSearchNotShared", title)
+		}
+
+		widgets = append(widgets, view.Widget)
+	}
+
+	return s.roleDashboards.Replace(ctx, roleID, widgets)
+}
+
+// ClearRole leaves the role offering no dashboard.
+func (s *DashboardWidgetApplicationService) ClearRole(ctx context.Context, roleID uint) error {
+	if err := s.roleThere(ctx, roleID); err != nil {
+		return err
+	}
+
+	return s.roleDashboards.Replace(ctx, roleID, nil)
+}
+
+// RoleDashboard reads the widgets a role starts its agents with.
+func (s *DashboardWidgetApplicationService) RoleDashboard(
+	ctx context.Context,
+	roleID uint,
+) ([]*model.DashboardWidget, error) {
+	if err := s.roleThere(ctx, roleID); err != nil {
+		return nil, err
+	}
+
+	return s.roleDashboards.List(ctx, roleID)
+}
+
+// roleThere refuses a role that is not there, and an installation that keeps
+// no roles' dashboards.
+func (s *DashboardWidgetApplicationService) roleThere(ctx context.Context, roleID uint) error {
+	if s.roleDashboards == nil || s.roles == nil {
+		return apperror.NotFound("role", strconv.FormatUint(uint64(roleID), 10))
+	}
+
+	_, err := s.roles.GetByID(ctx, roleID)
+
+	return err
 }
 
 // Create puts a widget on the caller's overview, after the others.
@@ -87,6 +221,12 @@ func (s *DashboardWidgetApplicationService) Create(
 
 	if len(missing) > 0 {
 		return WidgetView{}, apperror.InvalidFields(missing...)
+	}
+
+	// The first widget of one's own starts from the role's dashboard, so that
+	// adding to what one was shown does not take the rest of it away.
+	if err := s.Adopt(ctx, caller); err != nil {
+		return WidgetView{}, err
 	}
 
 	mine, err := s.widgets.List(ctx, caller.User.ID)

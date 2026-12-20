@@ -78,3 +78,54 @@ func TestAWidgetShowsWhatASavedSearchFindsAndFollowsIt(t *testing.T) {
 		t.Errorf("the chart left is headed %q; want its search's name", heading)
 	}
 }
+
+// An administrator offers the dashboard they arranged to the agents' role from
+// the overview; an agent who has none of their own is then shown it, told it
+// is their role's and offered nothing to change on it until they make it
+// theirs - after which every widget carries its menu, and the way back to the
+// role's dashboard is offered instead.
+func TestTheAgentsStartWithTheDashboardTheirRoleIsOffered(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.createOrdinaryAccount(t, workerEmail, workerPassword)
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+		const search = await send('/me/ticket-searches', { name: 'Still to do', query: 'unfinished=true', shared: true });
+		await send('/me/dashboard-widgets', { searchId: search.id, kind: 'count' });
+		await refreshAll();
+		return true;
+	})()`, &made)
+
+	p.run("open the overview", p.click(`#tabs .tab[data-view="overview"]`),
+		chromedp.WaitVisible("#form-widget-role", chromedp.ByID),
+		p.chooseOptionByText(`#form-widget-role [name="roleId"]`, "Agent"),
+		p.click(`#form-widget-role button[type="submit"]`))
+	p.waitForText("#toast", "The role starts its agents with this dashboard now.")
+
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signIn(workerEmail, workerPassword)
+	p.waitGone("#login-screen")
+	p.settleWelcome()
+
+	p.run("open the overview", p.click(`#tabs .tab[data-view="overview"]`),
+		chromedp.WaitVisible("#widget-inherited", chromedp.ByID))
+	p.waitEvaluates("the role's count shown without a menu", `(() => {
+		const widget = document.querySelector('#overview-widgets .widget');
+		return widget ? String(Boolean(widget.querySelector('.row-more'))) : 'none';
+	})()`, "false")
+
+	p.run("make it mine", p.click("#widget-adopt"))
+	p.waitEvaluates("the count carrying its menu", `(() => {
+		const widget = document.querySelector('#overview-widgets .widget');
+		return widget ? String(Boolean(widget.querySelector('.row-more'))) : 'none';
+	})()`, "true")
+
+	if p.visible("#widget-inherited") || p.visible("#widget-adopt") || !p.visible("#widget-reset") {
+		t.Error("once the dashboard is hers, the overview still says it is the role's, or offers no way back")
+	}
+}

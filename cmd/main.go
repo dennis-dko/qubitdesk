@@ -1321,7 +1321,8 @@ func main() {
 		TicketSearches: rest.NewTicketSearchHandler(
 			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
 		Widgets: rest.NewDashboardWidgetHandler(appservice.NewDashboardWidgetApplicationService(
-			sqldb.NewDashboardWidgetRepository(db, cfg.Dialect), sqldb.NewTicketSearchRepository(db, cfg.Dialect)),
+			sqldb.NewDashboardWidgetRepository(db, cfg.Dialect), sqldb.NewTicketSearchRepository(db, cfg.Dialect)).
+			WithRoleDashboards(sqldb.NewRoleDashboardRepository(db, cfg.Dialect), roleRepo),
 			authorizer),
 		FAQ:    rest.NewFAQHandler(faq, authorizer),
 		Portal: rest.NewPortalHandler(tickets, authorizer),

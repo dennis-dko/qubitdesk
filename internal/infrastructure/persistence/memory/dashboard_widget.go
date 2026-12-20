@@ -112,3 +112,86 @@ func (r *DashboardWidgetRepository) Arrange(_ context.Context, userID uint, ids 
 
 	return nil
 }
+
+// RoleDashboardRepository keeps the roles' dashboards in memory, over the
+// accounts' widgets a role's are adopted into.
+type RoleDashboardRepository struct {
+	mu      sync.Mutex
+	widgets map[uint]model.DashboardWidget
+	next    uint
+	own     *DashboardWidgetRepository
+}
+
+// NewRoleDashboardRepository creates an empty repository adopting into own.
+func NewRoleDashboardRepository(own *DashboardWidgetRepository) *RoleDashboardRepository {
+	return &RoleDashboardRepository{widgets: map[uint]model.DashboardWidget{}, next: 1, own: own}
+}
+
+var _ repository.RoleDashboardRepository = (*RoleDashboardRepository)(nil)
+
+func (r *RoleDashboardRepository) List(_ context.Context, roleID uint) ([]*model.DashboardWidget, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	widgets := make([]*model.DashboardWidget, 0)
+
+	for _, widget := range r.widgets {
+		if widget.RoleID == roleID {
+			found := widget
+			widgets = append(widgets, &found)
+		}
+	}
+
+	slices.SortFunc(widgets, func(a, b *model.DashboardWidget) int {
+		if c := cmp.Compare(a.Position, b.Position); c != 0 {
+			return c
+		}
+
+		return cmp.Compare(a.ID, b.ID)
+	})
+
+	return widgets, nil
+}
+
+func (r *RoleDashboardRepository) Replace(_ context.Context, roleID uint, widgets []*model.DashboardWidget) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for id, widget := range r.widgets {
+		if widget.RoleID == roleID {
+			delete(r.widgets, id)
+		}
+	}
+
+	for at, widget := range widgets {
+		kept := *widget
+		kept.ID, kept.UserID, kept.RoleID, kept.Position = r.next, 0, roleID, at+1
+		r.next++
+		r.widgets[kept.ID] = kept
+	}
+
+	return nil
+}
+
+func (r *RoleDashboardRepository) Adopt(ctx context.Context, roleID, userID uint) error {
+	mine, err := r.own.List(ctx, userID)
+	if err != nil || len(mine) > 0 {
+		return err
+	}
+
+	role, err := r.List(ctx, roleID)
+	if err != nil {
+		return err
+	}
+
+	for _, widget := range role {
+		copied := *widget
+		copied.ID, copied.RoleID, copied.UserID = 0, 0, userID
+
+		if _, err := r.own.Save(ctx, &copied); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
