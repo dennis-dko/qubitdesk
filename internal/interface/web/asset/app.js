@@ -8452,7 +8452,7 @@ function filterCondition(box, condition) {
       return;
     }
 
-    const many = el('select', { multiple: '', size: '4', 'data-filter-value': '', 'aria-label': t('filter.values', 'Values') });
+    const many = el('select', { multiple: true, size: '4', 'data-filter-value': '', 'aria-label': t('filter.values', 'Values') });
     for (const option of filterOptions(field.value, choices)) {
       const item = el('option', { value: option.value, text: option.label });
       item.selected = (chosen ?? []).includes(option.value);
