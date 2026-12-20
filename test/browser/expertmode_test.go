@@ -145,6 +145,20 @@ func TestEveryExpertModeWritesItsFieldsAndFillsThemBack(t *testing.T) {
 				t.Errorf("the JSON names it %q; want what the fields hold", written.Name)
 			}
 
+			// Opened at its top, as a document is: setting a field's value puts its
+			// caret at the end, and focusing it there scrolled a long one to its foot.
+			var top struct {
+				Caret  int `json:"caret"`
+				Scroll int `json:"scroll"`
+			}
+
+			p.evalJSON(`(() => { const area = document.querySelector('`+area+`');
+				return JSON.stringify({ caret: area.selectionStart, scroll: Math.round(area.scrollTop) }); })()`, &top)
+
+			if top.Caret != 0 || top.Scroll != 0 {
+				t.Errorf("the JSON opened with its caret at %d and scrolled %d down; want it at its top", top.Caret, top.Scroll)
+			}
+
 			p.run("rename it in the JSON", chromedp.Evaluate(`(() => {
 				const area = document.querySelector('`+area+`');
 				const written = JSON.parse(area.value);

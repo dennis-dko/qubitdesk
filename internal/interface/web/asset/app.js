@@ -7845,7 +7845,12 @@ function expertMode(form, { bodyOf, fill }) {
       form.classList.add('expert');
       form.noValidate = true;
       draw();
+
+      // A value set from script leaves the caret at its end, and focusing it
+      // there scrolls a long document to its foot.
+      area.setSelectionRange(0, 0);
       area.focus();
+      area.scrollTop = 0;
 
       return;
     }
