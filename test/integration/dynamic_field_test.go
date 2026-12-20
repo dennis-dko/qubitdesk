@@ -85,3 +85,86 @@ func TestATicketKeepsItsDynamicFieldsOverHTTP(t *testing.T) {
 	admin.must(admin.api(http.MethodDelete, ticketPath(opened.ID), nil), http.StatusOK, http.StatusNoContent)
 	admin.must(admin.api(http.MethodDelete, field, nil), http.StatusOK, http.StatusNoContent)
 }
+
+// A job takes the tickets its filter's conditions on dynamic fields take, on
+// every database: one of a list's options, and in another group a text found
+// nowhere in a field together with none of the options - which a ticket
+// holding no value of either field is as well.
+func TestAJobTakesTheTicketsADynamicFieldSaysOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Device", "label": "Device", "object": "ticket", "type": "selection",
+		"options": []map[string]string{{"key": "laptop", "label": "Laptop"}, {"key": "desktop", "label": "Desktop"}},
+	}), http.StatusCreated)
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Serial", "label": "Serial", "object": "ticket", "type": "text",
+	}), http.StatusCreated)
+
+	var priorities catalogList
+
+	admin.must(admin.api(http.MethodGet, "/ticket-priorities", nil), http.StatusOK).Data(t, &priorities)
+
+	var high uint
+
+	for _, priority := range priorities.Items {
+		if priority.Name == "high" {
+			high = priority.ID
+		}
+	}
+
+	laptop := openTicket(t, admin, desk, "Laptop", map[string]any{"fields": map[string][]string{"Device": {"laptop"}}})
+	known := openTicket(t, admin, desk, "Known desktop", map[string]any{
+		"fields": map[string][]string{"Device": {"desktop"}, "Serial": {"SN-4711"}},
+	})
+	unknown := openTicket(t, admin, desk, "Unknown desktop", map[string]any{
+		"fields": map[string][]string{"Device": {"desktop"}, "Serial": {"none yet"}},
+	})
+	bare := openTicket(t, admin, desk, "Nothing said", nil)
+
+	var macro, job struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/macros", map[string]any{"name": "Escalate", "actions": []map[string]any{
+		{"type": "PrioritySet", "parameters": map[string]string{"priorityId": strconv.FormatUint(uint64(high), 10)}},
+	}}), http.StatusCreated).Data(t, &macro)
+	admin.must(admin.api(http.MethodPost, "/jobs", map[string]any{
+		"name": "Escalate by device", "macroIds": []uint{macro.ID},
+		"filter": map[string]any{"groups": []map[string]any{
+			{"conditions": []map[string]any{{"field": "dynamic.Device", "operator": "in", "values": []string{"laptop"}}}},
+			{"conditions": []map[string]any{
+				{"field": "dynamic.Serial", "operator": "notContains", "values": []string{"sn-"}},
+				{"field": "dynamic.Device", "operator": "notIn", "values": []string{"laptop"}},
+			}},
+		}},
+	}), http.StatusCreated).Data(t, &job)
+
+	var run struct {
+		Tickets int `json:"tickets"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/jobs/"+strconv.FormatUint(uint64(job.ID), 10)+"/run", nil),
+		http.StatusOK, http.StatusCreated).Data(t, &run)
+
+	if run.Tickets != 3 {
+		t.Errorf("the run took %d tickets; want the laptop, the unknown desktop and the ticket saying nothing", run.Tickets)
+	}
+
+	for _, want := range []struct {
+		ticket ticketResponse
+		taken  bool
+	}{{laptop, true}, {known, false}, {unknown, true}, {bare, true}} {
+		var read ticketResponse
+
+		admin.must(admin.api(http.MethodGet, ticketPath(want.ticket.ID), nil), http.StatusOK).Data(t, &read)
+
+		if taken := read.PriorityID == high; taken != want.taken {
+			t.Errorf("%q is at priority %d; taken %v, want %v", read.Title, read.PriorityID, taken, want.taken)
+		}
+	}
+}

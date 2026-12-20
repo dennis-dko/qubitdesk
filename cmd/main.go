@@ -731,7 +731,7 @@ func main() {
 	planRepo := sqldb.NewExecPlanRepository(db, cfg.Dialect)
 	automationRefs := appservice.MacroReferences{
 		Catalog: catalogRepos, Customers: customerRepos, Queues: queueRepo, Users: userRepo, Roles: roleRepo,
-		Levels: levelRepo, Addresses: addressRepo,
+		Levels: levelRepo, Addresses: addressRepo, Fields: fieldRepo,
 	}
 	// What becomes of a message that arrives: set up beside the mailboxes,
 	// asked by the intake before anything of a message is written.

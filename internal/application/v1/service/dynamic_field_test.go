@@ -160,3 +160,72 @@ func TestATicketKeepsItsDynamicFields(t *testing.T) {
 		t.Fatal("the retired field was kept offered")
 	}
 }
+
+// A job's filter asks a dynamic field of tickets by its name, as the field
+// takes it: one of its options, a text, a tick or whether it holds anything.
+// A field there is not, one of contacts, an operator the field is not compared
+// by and an option it does not offer are refused - and without the fields at
+// all, any condition on one is.
+func TestAJobAsksADynamicFieldAsTheFieldTakesIt(t *testing.T) {
+	ctx := context.Background()
+	fields := memory.NewDynamicFieldRepository()
+	queues := memory.NewQueueRepository()
+	macros := memory.NewMacroRepository()
+
+	_, _ = fields.Save(ctx, &model.DynamicField{Name: "Device", Label: "Device", Object: model.FieldOnTicket,
+		Type: model.DynamicSelection, Options: []model.FieldOption{{Key: "laptop", Label: "Laptop"}}, Valid: true})
+	_, _ = fields.Save(ctx, &model.DynamicField{Name: "Serial", Label: "Serial", Object: model.FieldOnTicket,
+		Type: model.DynamicText, Valid: true})
+	_, _ = fields.Save(ctx, &model.DynamicField{Name: "Account", Label: "Account", Object: model.FieldOnContact,
+		Type: model.DynamicText, Valid: true})
+	escalate, _ := macros.Save(ctx, &model.Macro{Name: "Escalate", Valid: true})
+
+	refs := service.MacroReferences{
+		Catalog: service.TicketCatalogRepositories{
+			States: memory.NewTicketStateRepository(), Priorities: memory.NewTicketPriorityRepository(),
+			Types: memory.NewTicketTypeRepository(),
+		},
+		Queues: queues, Fields: fields,
+	}
+	jobs := service.NewJobApplicationService(memory.NewJobRepository(), macros, memory.NewExecPlanRepository(), refs)
+
+	asking := func(field, operator string, values ...string) command.JobCommand {
+		return command.JobCommand{Name: ptr(field + " " + operator), MacroIDs: &[]uint{escalate.ID},
+			Filter: &command.TicketFilterCommand{Groups: []command.TicketConditionGroupCommand{{
+				Conditions: []command.TicketConditionCommand{{Field: field, Operator: operator, Values: values}},
+			}}}}
+	}
+
+	for _, sent := range []command.JobCommand{
+		asking("dynamic.Device", "in", "laptop"),
+		asking("dynamic.Device", "empty"),
+		asking("dynamic.Serial", "contains", "SN-"),
+	} {
+		if _, err := jobs.Create(ctx, sent); err != nil {
+			t.Errorf("a job asking %+v was refused: %v", sent.Filter.Groups[0].Conditions[0], err)
+		}
+	}
+
+	for name, sent := range map[string]command.JobCommand{
+		"a field there is not":    asking("dynamic.Missing", "empty"),
+		"a field of contacts":     asking("dynamic.Account", "contains", "x"),
+		"a text asked as a list":  asking("dynamic.Serial", "in", "x"),
+		"an option not offered":   asking("dynamic.Device", "in", "tablet"),
+		"a list asked as a text":  asking("dynamic.Device", "contains", "lap"),
+		"a tick asked of a list":  asking("dynamic.Device", "is", "true"),
+		"a name that is no field": asking("dynamic.", "empty"),
+	} {
+		_, err := jobs.Create(ctx, sent)
+		invalidFields(t, err, "filter")
+
+		if err == nil {
+			t.Errorf("%s: the job was kept", name)
+		}
+	}
+
+	refs.Fields = nil
+	blind := service.NewJobApplicationService(memory.NewJobRepository(), macros, memory.NewExecPlanRepository(), refs)
+
+	_, err := blind.Create(ctx, asking("dynamic.Device", "in", "laptop"))
+	invalidFields(t, err, "filter")
+}

@@ -88,3 +88,56 @@ func TestAStateTypeIsAskedAsItsStates(t *testing.T) {
 		t.Error("none of a type no state has left a ticket out")
 	}
 }
+
+// A condition asks a dynamic field by its name, and holds for a ticket by the
+// values the ticket holds of it once the filter knows the field - and for no
+// ticket while it does not, as a field that is not there.
+func TestAConditionAsksADynamicFieldOfTheTicket(t *testing.T) {
+	now := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	device := &DynamicField{ID: 7, Name: "Device", Object: FieldOnTicket, Type: DynamicMultiselect,
+		Options: []FieldOption{{Key: "laptop", Label: "Laptop"}, {Key: "desktop", Label: "Desktop"}}}
+	serial := &DynamicField{ID: 8, Name: "Serial", Object: FieldOnTicket, Type: DynamicText}
+	held := &Ticket{Fields: map[uint][]string{7: {"laptop", "desktop"}, 8: {"SN-4711"}}}
+	bare := &Ticket{}
+
+	of := func(field string, operator ConditionOperator, values ...string) TicketFilter {
+		return TicketFilter{Groups: []TicketConditionGroup{{Conditions: []TicketCondition{
+			{Field: DynamicFieldCondition(field), Operator: operator, Values: values},
+		}}}}.WithFields([]*DynamicField{device, serial})
+	}
+
+	for _, tc := range []struct {
+		name         string
+		filter       TicketFilter
+		held, bareOK bool
+	}{
+		{"one of its options", of("Device", OperatorIn, "laptop"), true, false},
+		{"none of its options", of("Device", OperatorNotIn, "laptop"), false, true},
+		{"an option it does not hold", of("Device", OperatorIn, "tablet"), false, false},
+		{"held at all", of("Device", OperatorNotEmpty), true, false},
+		{"held not at all", of("Device", OperatorEmpty), false, true},
+		{"a text found case aside", of("Serial", OperatorContains, "sn-47"), true, false},
+		{"a text found nowhere", of("Serial", OperatorNotContains, "sn-47"), false, true},
+		{"a field there is not", of("Missing", OperatorEmpty), false, false},
+	} {
+		if got := tc.filter.Matches(held, now); got != tc.held {
+			t.Errorf("%s: the ticket holding values matched %v, want %v", tc.name, got, tc.held)
+		}
+
+		if got := tc.filter.Matches(bare, now); got != tc.bareOK {
+			t.Errorf("%s: the ticket holding none matched %v, want %v", tc.name, got, tc.bareOK)
+		}
+	}
+
+	ticked := TicketFilter{Groups: []TicketConditionGroup{{Conditions: []TicketCondition{
+		{Field: DynamicFieldCondition("Warranty"), Operator: OperatorIs, Values: []string{"false"}},
+	}}}}.WithFields([]*DynamicField{{ID: 9, Name: "Warranty", Object: FieldOnTicket, Type: DynamicCheckbox}})
+
+	if !ticked.Matches(bare, now) || ticked.Matches(&Ticket{Fields: map[uint][]string{9: {"1"}}}, now) {
+		t.Error("a box asked to be unticked did not hold for exactly the ticket that does not tick it")
+	}
+
+	if definition, ok := (DynamicField{Name: "Account", Object: FieldOnContact, Type: DynamicText}).Condition(); ok {
+		t.Errorf("a field of contacts can be asked of tickets as %+v", definition)
+	}
+}

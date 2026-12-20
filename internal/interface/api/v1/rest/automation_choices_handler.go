@@ -60,6 +60,11 @@ type AutomationFieldChoice struct {
 	Kind      string   `json:"kind"`
 	Operators []string `json:"operators"`
 	Names     []string `json:"names"`
+
+	// Label and Options name a dynamic field and the values of its list in the
+	// installation's own words, which no dictionary holds.
+	Label   string               `json:"label,omitempty"`
+	Options []FieldOptionPayload `json:"options,omitempty"`
 }
 
 // Choices handles GET /api/v1/automation/choices, for whoever sets up a rule
@@ -116,6 +121,24 @@ func (h *MacroHandler) Choices(c *gofr.Context) (any, error) {
 		answer.TicketFields = append(answer.TicketFields, AutomationFieldChoice{
 			Field: string(field.Field), Kind: string(field.Kind), Operators: namesOf(field.Operators), Names: names,
 		})
+	}
+
+	for _, field := range choices.Fields {
+		definition, ok := field.Condition()
+		if !ok {
+			continue
+		}
+
+		choice := AutomationFieldChoice{
+			Field: string(definition.Field), Kind: string(definition.Kind), Operators: namesOf(definition.Operators),
+			Names: append([]string{}, definition.Names...), Label: field.Label,
+		}
+
+		for _, option := range field.Options {
+			choice.Options = append(choice.Options, FieldOptionPayload{Key: option.Key, Label: option.Label})
+		}
+
+		answer.TicketFields = append(answer.TicketFields, choice)
 	}
 
 	return answer, nil

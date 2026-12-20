@@ -77,3 +77,59 @@ func TestAFieldOfTicketsIsSetUpFilledInAndShown(t *testing.T) {
 		t.Errorf("the ticket holds the device %v; want the desktop chosen in the form", device)
 	}
 }
+
+// A job's filter asks a field of tickets in the form, by the field's words and
+// in the words its options were given, and keeps the condition by the field's
+// name and the option's key.
+func TestAFilterAsksAFieldOfTicketsByItsWords(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
+		const priorities = (await api('/ticket-priorities')).items;
+		await send('/dynamic-fields', { name: 'Device', label: 'Kind of device', object: 'ticket', type: 'selection',
+			options: [{ key: 'laptop', label: 'Laptop' }, { key: 'desktop', label: 'Desktop' }] });
+		await send('/macros', { name: 'Raise', actions: [{ type: 'PrioritySet',
+			parameters: { priorityId: String(priorities.find((p) => p.name === 'very-high').id) } }] });
+		await refreshAll();
+		return true;
+	})()`, &made)
+
+	if !made {
+		t.Fatal("could not set up the field and the macro")
+	}
+
+	p.run("open the automation", p.openScreen("automation"), p.startCreating("job"))
+	p.run("ask for laptops", chromedp.SetValue(`#form-job [name="name"]`, "Raise the laptops", chromedp.ByQuery),
+		chromedp.Evaluate(`(() => {
+			const box = document.querySelector('#job-filter');
+			box.querySelector('[data-filter-add-group]').click();
+			const row = box.querySelector('.filter-condition:last-child');
+			const field = row.querySelector('[data-filter-field]');
+			field.value = [...field.options].find((option) => option.textContent === 'Kind of device').value;
+			field.dispatchEvent(new Event('change', { bubbles: true }));
+			const values = row.querySelector('[data-filter-value]');
+			[...values.options].find((option) => option.textContent === 'Laptop').selected = true;
+			values.dispatchEvent(new Event('change', { bubbles: true }));
+		})()`, nil),
+		p.chooseOptionByText("#job-macro-kind", "Raise"), p.click("#job-add-macro"),
+		p.click("#job-submit"))
+	p.waitForText("#table-job tbody", "Raise the laptops")
+
+	var asked []string
+
+	p.awaitJSON(`(async () => {
+		const job = (await api('/jobs')).items.find((one) => one.name === 'Raise the laptops');
+		const condition = job.filter.groups[0].conditions[0];
+		return [condition.field, condition.operator, ...condition.values];
+	})()`, &asked)
+
+	if !slices.Equal(asked, []string{"dynamic.Device", "in", "laptop"}) {
+		t.Errorf("the job asks %v; want the device to be one of the laptop", asked)
+	}
+}

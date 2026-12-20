@@ -26,6 +26,10 @@ type AutomationChoices struct {
 
 	// ServiceLevels are every service level a filter may name.
 	ServiceLevels []*model.ServiceLevel
+
+	// Fields are the dynamic fields of tickets a filter may ask, retired ones
+	// among them.
+	Fields []*model.DynamicField
 }
 
 // Choices are every queue, state, priority and type, and the accounts a ticket
@@ -59,6 +63,19 @@ func (s *MacroApplicationService) Choices(ctx context.Context) (*AutomationChoic
 	if s.refs.Levels != nil {
 		if choices.ServiceLevels, err = s.refs.Levels.GetAll(ctx); err != nil {
 			return nil, err
+		}
+	}
+
+	if s.refs.Fields != nil {
+		fields, err := s.refs.Fields.GetAll(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, field := range fields {
+			if field.Object == model.FieldOnTicket {
+				choices.Fields = append(choices.Fields, field)
+			}
 		}
 	}
 

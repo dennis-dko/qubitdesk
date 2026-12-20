@@ -27,6 +27,11 @@ type TicketCondition struct {
 	Field    TicketField
 	Operator ConditionOperator
 	Values   []string
+
+	// Dynamic is the dynamic field a condition on one asks, given it by
+	// WithFields as the filter is resolved; a condition on a field that is not
+	// there has none.
+	Dynamic *DynamicField
 }
 
 // TicketField is what a condition asks of a ticket.
@@ -205,6 +210,10 @@ func (f TicketFilter) Matches(ticket *Ticket, now time.Time) bool {
 
 // Matches says whether the condition holds for a ticket.
 func (c TicketCondition) Matches(ticket *Ticket, now time.Time) bool {
+	if _, dynamic := DynamicFieldName(c.Field); dynamic {
+		return c.Dynamic != nil && c.compareValues(ticket.Fields[c.Dynamic.ID])
+	}
+
 	switch c.Field {
 	case FieldQueue:
 		return c.compareID(&ticket.QueueID)

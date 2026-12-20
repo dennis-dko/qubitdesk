@@ -32,6 +32,10 @@ type MacroReferences struct {
 	// Addresses are the system addresses a queue sends from, which its
 	// placeholders name. Without them a queue names none.
 	Addresses repository.SystemAddressRepository
+
+	// Fields are the dynamic fields a filter may ask of a ticket. Without them
+	// a filter asking one is refused, and one kept from before takes nothing.
+	Fields repository.DynamicFieldRepository
 }
 
 // MacroApplicationService administers the macros: what the automation does to a

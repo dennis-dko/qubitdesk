@@ -162,6 +162,10 @@ func filterWhere(filter model.TicketFilter, now time.Time) (string, []any) {
 // conditionWhere is one condition as filterWhere puts it; a field it does not
 // know takes no ticket, as Matches has it.
 func conditionWhere(condition model.TicketCondition, now time.Time) (string, []any) {
+	if _, dynamic := model.DynamicFieldName(condition.Field); dynamic {
+		return dynamicConditionWhere(condition)
+	}
+
 	if condition.Field == model.FieldEscalated {
 		if len(condition.Values) == 1 && condition.Values[0] == "false" {
 			return "NOT " + escalatedWhere, []any{now, now, now}
@@ -213,6 +217,64 @@ func conditionWhere(condition model.TicketCondition, now time.Time) (string, []a
 		}
 
 		return "LOWER(" + column + ") NOT LIKE ? ESCAPE '!'", []any{pattern}
+	default:
+		return "1 = 0", nil
+	}
+}
+
+// heldWhere is a ticket holding a value of the dynamic field given as its
+// argument: dynamic_field_values keeps a ticket's values by its id, beside the
+// field's. A clause follows it inside the parentheses, or they are closed.
+const heldWhere = "EXISTS (SELECT 1 FROM dynamic_field_values dfv WHERE dfv.object_id = tickets.id AND dfv.field_id = ?"
+
+// dynamicConditionWhere is a condition on a dynamic field as conditionWhere puts
+// it, holding what compareValues holds: whether the ticket holds a value of the
+// field - one of the values, any at all, a tick, a text found in one - or does
+// not, which a ticket holding none of the field's values is too. One on a field
+// that is not there takes no ticket.
+func dynamicConditionWhere(condition model.TicketCondition) (string, []any) {
+	if condition.Dynamic == nil {
+		return "1 = 0", nil
+	}
+
+	args := []any{condition.Dynamic.ID}
+	negated := func(where string, negate bool) string {
+		if negate {
+			return "NOT " + where
+		}
+
+		return where
+	}
+
+	switch condition.Operator {
+	case model.OperatorIn, model.OperatorNotIn:
+		if len(condition.Values) == 0 {
+			if condition.Operator == model.OperatorIn {
+				return "1 = 0", nil
+			}
+
+			return "1 = 1", nil
+		}
+
+		for _, value := range condition.Values {
+			args = append(args, value)
+		}
+
+		return negated(heldWhere+" AND dfv.value IN "+marks(len(condition.Values))+")",
+			condition.Operator == model.OperatorNotIn), args
+	case model.OperatorEmpty, model.OperatorNotEmpty:
+		return negated(heldWhere+")", condition.Operator == model.OperatorEmpty), args
+	case model.OperatorIs:
+		return negated(heldWhere+")", len(condition.Values) != 1 || condition.Values[0] != "true"), args
+	case model.OperatorContains, model.OperatorNotContains:
+		if len(condition.Values) != 1 {
+			return "1 = 0", nil
+		}
+
+		args = append(args, "%"+likeEscaped(strings.ToLower(condition.Values[0]))+"%")
+
+		return negated(heldWhere+" AND LOWER(dfv.value) LIKE ? ESCAPE '!')",
+			condition.Operator == model.OperatorNotContains), args
 	default:
 		return "1 = 0", nil
 	}

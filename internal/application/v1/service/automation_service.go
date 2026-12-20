@@ -125,7 +125,7 @@ func (s *AutomationService) OnEvents(ctx context.Context, ticketID uint, events 
 			}
 		}
 
-		filter, err := resolvedFilter(ctx, s.tickets.states, job.Filter)
+		filter, err := resolvedFilter(ctx, s.tickets.states, s.tickets.fields, job.Filter)
 		if err != nil {
 			return err
 		}
@@ -237,7 +237,7 @@ func (s *AutomationService) run(
 
 	ids := only
 	if ids == nil {
-		filter, err := resolvedFilter(ctx, s.tickets.states, job.Filter)
+		filter, err := resolvedFilter(ctx, s.tickets.states, s.tickets.fields, job.Filter)
 		if err != nil {
 			return nil, err
 		}

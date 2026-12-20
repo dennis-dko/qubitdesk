@@ -8,6 +8,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
@@ -56,6 +57,13 @@ func conditionOf(
 	operator := model.ConditionOperator(sent.Operator)
 
 	definition, known := model.TicketFieldOf(field)
+	if name, dynamic := model.DynamicFieldName(field); dynamic {
+		var err error
+		if definition, known, err = dynamicCondition(ctx, refs.Fields, name); err != nil {
+			return model.TicketCondition{}, false, err
+		}
+	}
+
 	if !known || !slices.Contains(definition.Operators, operator) {
 		return model.TicketCondition{}, false, nil
 	}
@@ -105,6 +113,34 @@ func conditionOf(
 	return condition, true, nil
 }
 
+// dynamicCondition is how a condition asks the dynamic field of tickets named,
+// and whether there is one - retired or not, because something may well be
+// about the tickets still holding a value of it.
+func dynamicCondition(
+	ctx context.Context,
+	fields repository.DynamicFieldRepository,
+	name string,
+) (model.TicketFieldDefinition, bool, error) {
+	if fields == nil {
+		return model.TicketFieldDefinition{}, false, nil
+	}
+
+	all, err := fields.GetAll(ctx)
+	if err != nil {
+		return model.TicketFieldDefinition{}, false, err
+	}
+
+	for _, field := range all {
+		if field.Name == name {
+			definition, ok := field.Condition()
+
+			return definition, ok, nil
+		}
+	}
+
+	return model.TicketFieldDefinition{}, false, nil
+}
+
 // recordThere says whether the record a reference field names by id is there.
 func recordThere(ctx context.Context, refs MacroReferences, field model.TicketField, id uint) (bool, error) {
 	var err error
@@ -143,12 +179,26 @@ type stateLister interface {
 }
 
 // resolvedFilter is a filter as it is matched: every condition on a state's
-// type asked as the states of that type there are now.
-func resolvedFilter(ctx context.Context, states stateLister, filter model.TicketFilter) (model.TicketFilter, error) {
+// type asked as the states of that type there are now, and every condition on
+// a dynamic field given the field - none where fields is nil, so that such a
+// condition takes no ticket.
+func resolvedFilter(
+	ctx context.Context,
+	states stateLister,
+	fields repository.DynamicFieldRepository,
+	filter model.TicketFilter,
+) (model.TicketFilter, error) {
 	all, err := states.GetAll(ctx)
 	if err != nil {
 		return model.TicketFilter{}, err
 	}
 
-	return filter.Resolved(all), nil
+	var known []*model.DynamicField
+	if fields != nil {
+		if known, err = fields.GetAll(ctx); err != nil {
+			return model.TicketFilter{}, err
+		}
+	}
+
+	return filter.Resolved(all).WithFields(known), nil
 }

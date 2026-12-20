@@ -8343,7 +8343,8 @@ function filterOptions(field, choices) {
     case 'serviceLevel': return named(choices.serviceLevels, (level) => level.name);
     case 'stateType': return (definition?.names ?? []).map((name) => ({ value: name, label: stateTypeName(name) }));
     case 'channel': return (definition?.names ?? []).map((name) => ({ value: name, label: channelName(name) }));
-    default: return [];
+    // A dynamic field's list, in the words the installation gave its values.
+    default: return (definition?.options ?? []).map((option) => ({ value: option.key, label: option.label }));
   }
 }
 
@@ -8430,7 +8431,7 @@ function filterCondition(box, condition) {
   const row = el('div', { class: 'filter-condition' }, field, operator, values);
 
   for (const definition of fields) {
-    field.append(el('option', { value: definition.field, text: filterFieldName(definition.field) }));
+    field.append(el('option', { value: definition.field, text: definition.label || filterFieldName(definition.field) }));
   }
 
   field.value = condition.field ?? fields[0]?.field ?? '';
