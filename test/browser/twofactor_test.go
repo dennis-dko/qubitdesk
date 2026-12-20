@@ -227,7 +227,7 @@ func TestTheTwoFactorQRCodeIsShown(t *testing.T) {
 	p.run("press beside the window", chromedp.MouseClickXY(4, 450))
 	p.waitGone(".form-overlay")
 	p.run("leave and come back",
-		p.click(`.tab[data-view="users"]`),
+		p.openScreen("users"),
 		chromedp.Sleep(200*time.Millisecond),
 		p.openFromTheAccount("settings"),
 		p.click(`#settings-tabs [data-card-tab="signin"]`),

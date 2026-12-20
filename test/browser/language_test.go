@@ -126,7 +126,7 @@ func TestSwitchingLanguageRedrawsWhatIsAlreadyOnScreen(t *testing.T) {
 	// holds the accounts' own table as well, in a box of the same kind.
 	const verdict = card + " .import-overlay"
 
-	p.run("check a file of people", p.click(`.tab[data-view="users"]`),
+	p.run("check a file of people", p.openScreen("users"),
 		chromedp.WaitVisible(card, chromedp.ByQuery),
 		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{file}, chromedp.ByQuery),
 		p.click(card+` button[data-i18n="wb.preview"]`))

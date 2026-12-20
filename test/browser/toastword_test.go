@@ -18,7 +18,7 @@ func TestWhatIsDoneToAnAccountNamesIt(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("add somebody", p.click(`.tab[data-view="users"]`),
+	p.run("add somebody", p.openScreen("users"),
 		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma Flint", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com", chromedp.ByQuery),

@@ -21,7 +21,7 @@ func TestTheAccountsNameOpensItsControls(t *testing.T) {
 	p.readyAdmin()
 	p.run("a laptop", chromedp.EmulateViewport(1280, 900))
 
-	controls := []string{`#account-places .tab[data-view="settings"]`, `#account-places .tab[data-view="admin"]`, "#logout"}
+	controls := []string{`#account-places .tab[data-view="settings"]`, `#account-places .tab[data-view="administration"]`, "#logout"}
 
 	for _, control := range controls {
 		if p.visible(control) {

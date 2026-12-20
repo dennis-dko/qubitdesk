@@ -31,7 +31,7 @@ func TestAServerRefusalIsShownInTheReadersLanguage(t *testing.T) {
 	// The same account twice: the second is refused with the address it names,
 	// which is the value the sentence would lose if the values were dropped.
 	addWilma := func(what string) {
-		p.run(what, p.click(`.tab[data-view="users"]`),
+		p.run(what, p.openScreen("users"),
 			p.startCreating("user"),
 			chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 			chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com", chromedp.ByQuery),

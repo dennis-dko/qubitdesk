@@ -21,7 +21,7 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the communication", p.click(`.tab[data-view="communication"]`), p.startCreating("notification"))
+	p.run("open the communication", p.openScreen("communication"), p.startCreating("notification"))
 
 	const english = `#notification-messages [data-language="en"]`
 
@@ -134,7 +134,7 @@ func TestTheUsualNotificationsAreSetUpFromTheirCard(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
+	p.run("open the communication", p.openScreen("communication"),
 		chromedp.WaitVisible("#notification-usual", chromedp.ByID))
 	p.run("set up the usual ones", p.click("#notification-usual"))
 	p.waitForText("#table-notification tbody", "New ticket in my queues")

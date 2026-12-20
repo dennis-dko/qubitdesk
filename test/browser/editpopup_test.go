@@ -61,7 +61,7 @@ func TestACorrectionOpensOverTheListItWasOpenedFrom(t *testing.T) {
 		}
 	}
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`), chromedp.Evaluate(`refreshAll()`, nil))
+	p.run("open the accounts", p.openScreen("users"), chromedp.Evaluate(`refreshAll()`, nil))
 	p.waitForText("#table-users tbody", "Carl Cellar")
 	p.waitForText("#table-users tbody", "Anna Attic")
 

@@ -381,13 +381,19 @@ func TestTheTourWalksAScreensTabsInTheOrderTheyStand(t *testing.T) {
 }
 
 // A step that switches to a view has to name one that exists, or the tour
-// lands on a blank page.
+// lands on a blank page - or Settings in the account's menu, which is no
+// screen of its own and opens the first of its areas the reader may open (see
+// firstSettingsArea in app.js).
 func TestEveryTourViewExists(t *testing.T) {
 	html := asset(t, "/")
 	section := tourSection(t)
 
 	for _, match := range tourViewPattern.FindAllStringSubmatch(section, -1) {
 		view := match[1]
+
+		if view == "administration" && strings.Contains(html, `data-view="administration" id="tab-admin"`) {
+			continue
+		}
 
 		if !strings.Contains(html, `id="view-`+view+`"`) {
 			t.Errorf("tour step switches to view %q, which is not in the page", view)

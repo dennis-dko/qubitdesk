@@ -34,11 +34,11 @@ func TestACommunicatorSetsCommunicationUpOnItsOwnScreen(t *testing.T) {
 	p.settled()
 	p.settleWelcome()
 
-	if p.visible(`.tab[data-view="ticketsetup"]`) {
+	if p.offered("ticketsetup") {
 		t.Error("a communicator is offered the ticket setup, which it may not set up")
 	}
 
-	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
+	p.run("open the communication", p.openScreen("communication"),
 		chromedp.WaitVisible("#notification-card", chromedp.ByID),
 		chromedp.WaitVisible("#template-card", chromedp.ByID))
 	p.run("offer a template in the desk", p.startCreating("template"),

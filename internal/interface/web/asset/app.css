@@ -617,6 +617,25 @@ nav { display: flex; gap: 4px; flex-wrap: wrap; }
   color: #fff;
 }
 
+/* The areas of Settings, over whichever of them is shown: the places of the
+   bar drawn on a strip of the bar's glass, because each is a place as those
+   are - a screen of its own, with its own tabs where it has them. Wrapped
+   rather than scrolled on a narrow window, so that no area is out of sight. */
+.settings-areas {
+  backdrop-filter: blur(14px) saturate(1.4);
+  background: var(--glass);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--radius);
+  box-shadow: var(--float), inset 0 1px 0 var(--sheen);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 6px;
+}
+
+.settings-areas[hidden], .settings-areas > .tab[hidden] { display: none; }
+
 /* Takes the room left over, which is what pushes the footer down on a screen
    with little on it and leaves it after the content on a long one.
 

@@ -50,7 +50,7 @@ func TestTheTourTakesThePageOutOfReachWhileItRuns(t *testing.T) {
 	// tab is and lets whatever is on top of it receive it.
 	p.run("try to press a tab", chromedp.Evaluate(`
 		(() => {
-			const tab = document.querySelector('.tab[data-view="roles"]');
+			const tab = document.querySelector('#tabs .tab[data-view="customers"]');
 			if (!tab) return 'no tab';
 
 			const box = tab.getBoundingClientRect();
@@ -101,7 +101,7 @@ func TestTheTourTakesThePageOutOfReachWhileItRuns(t *testing.T) {
 
 	p.run("is the page still in the tab order", chromedp.Evaluate(`
 		(() => {
-			const tab = document.querySelector('.tab[data-view="roles"]');
+			const tab = document.querySelector('#tabs .tab[data-view="customers"]');
 			if (!tab) return false;
 
 			tab.focus();
@@ -128,7 +128,7 @@ func TestTheTourTakesThePageOutOfReachWhileItRuns(t *testing.T) {
 	p.waitGone("#tour-bubble")
 
 	// And afterwards the page is a page again.
-	p.run("press a tab", p.click(`.tab[data-view="roles"]`))
+	p.run("press a tab", p.openScreen("roles"))
 
 	deadline := time.Now().Add(waitPatience)
 	for time.Now().Before(deadline) {

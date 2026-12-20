@@ -22,7 +22,7 @@ func TestTheOutgoingServerIsSetUpAndTriedOnItsCard(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
+	p.run("open the communication", p.openScreen("communication"),
 		chromedp.WaitVisible("#mailserver-card", chromedp.ByID))
 	p.run("fill in the server",
 		chromedp.SetValue(`#form-mailserver [name="host"]`, "127.0.0.1", chromedp.ByQuery),

@@ -47,7 +47,7 @@ func (p *page) makeRoles(described map[string]string) {
 func (p *page) checkRoles(file, last string) {
 	p.t.Helper()
 
-	p.run("check the file", p.click(`.tab[data-view="roles"]`),
+	p.run("check the file", p.openScreen("roles"),
 		chromedp.WaitVisible(rolesCard, chromedp.ByQuery),
 		chromedp.SetUploadFiles(rolesCard+` input[type="file"]`, []string{file}, chromedp.ByQuery),
 		p.click(rolesCard+` button[data-i18n="wb.preview"]`))

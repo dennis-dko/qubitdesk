@@ -30,7 +30,7 @@ func TestAFileChooserIsAButtonTheKeyboardReachesAndOpens(t *testing.T) {
 	// The accounts' import, under their table: every import is built the one way.
 	const picker = `#view-users .file-actions button[data-i18n="wb.importFrom"]`
 
-	p.run("open the people screen", p.click(`.tab[data-view="users"]`))
+	p.run("open the people screen", p.openScreen("users"))
 	p.waitShown(picker)
 
 	opened := make(chan struct{}, 1)

@@ -30,7 +30,7 @@ func TestAnExecutionPlanRunsAtTimesOrOnEvents(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("plan"))
+	p.run("open the automation", p.openScreen("automation"), p.startCreating("plan"))
 
 	if p.visible("#plan-event") {
 		t.Error("a new plan, which runs at times, offers the events")

@@ -64,7 +64,7 @@ func TestChoosingAnotherFileDoesNotBringTheOldVerdictBack(t *testing.T) {
 	// that one never goes.
 	const verdict = card + " .import-overlay .table-wrap"
 
-	p.run("check the first file", p.click(`.tab[data-view="users"]`),
+	p.run("check the first file", p.openScreen("users"),
 		chromedp.WaitVisible(card, chromedp.ByQuery),
 		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{first}, chromedp.ByQuery),
 		p.click(card+` button[data-i18n="wb.preview"]`))

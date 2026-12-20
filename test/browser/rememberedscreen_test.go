@@ -27,7 +27,7 @@ func TestSigningInAgainReturnsToTheScreenThatWasOpen(t *testing.T) {
 	// Not the screen an administrator starts on, so coming back to it is a return
 	// rather than an arrival.
 	p.run("go to the roles",
-		chromedp.Click(`.tab[data-view="roles"]`, chromedp.ByQuery),
+		p.openScreen("roles"),
 		chromedp.WaitVisible("#table-roles", chromedp.ByID))
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
@@ -74,7 +74,7 @@ func TestAnotherAccountDoesNotInheritTheLastOnesScreen(t *testing.T) {
 
 	// Somewhere only an administrator can be, so arriving there as somebody else
 	// would be unmistakable.
-	p.run("go to the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("go to the accounts", p.openScreen("users"),
 		chromedp.WaitVisible("#table-users", chromedp.ByID))
 
 	p.waitForText("#table-users tbody", "admin@local")
@@ -124,7 +124,7 @@ func TestAReloadStaysOnTheScreenThatWasOpen(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles", p.openScreen("roles"),
 		chromedp.WaitVisible("#view-roles", chromedp.ByID))
 
 	// The address bar names it, which is what survives the reload.

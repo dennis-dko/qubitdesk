@@ -59,7 +59,7 @@ func TestAColumnOfTextKeepsTheRoomItsWordsNeed(t *testing.T) {
 
 	const card = `#view-roles .card:has(input[type="file"])`
 
-	p.run("check the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("check the roles", p.openScreen("roles"),
 		chromedp.WaitVisible(card, chromedp.ByQuery),
 		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{file}, chromedp.ByQuery),
 		p.click(card+` button[data-i18n="wb.preview"]`))

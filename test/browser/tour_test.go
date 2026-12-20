@@ -27,7 +27,7 @@ func TestAFirstSignInIsWalkedThroughTheApplication(t *testing.T) {
 	// An agent, whose first sign-in is still ahead of it: readyAdmin has already
 	// put the administrator's walk aside.
 	p.run("create a user",
-		chromedp.Click(`.tab[data-view="users"]`, chromedp.ByQuery),
+		p.openScreen("users"),
 		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Rieke", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "rieke@example.com", chromedp.ByQuery),

@@ -36,7 +36,7 @@ func TestAJobIsSetUpAndRunFromTheScreen(t *testing.T) {
 		t.Fatal("could not open the ticket and make the macro")
 	}
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("job"))
+	p.run("open the automation", p.openScreen("automation"), p.startCreating("job"))
 
 	p.run("set the job up",
 		chromedp.SetValue(`#form-job [name="name"]`, "Raise the desk", chromedp.ByQuery),
@@ -97,7 +97,7 @@ func TestARunSaysWhatItCouldNotDoInTheReadersWords(t *testing.T) {
 
 	p.chooseLanguage("de")
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`),
+	p.run("open the automation", p.openScreen("automation"),
 		chromedp.WaitVisible("#table-job", chromedp.ByID))
 	p.waitForText("#table-job tbody", "Urgent desk")
 	p.run("run it", runTheJob("Urgent desk"))

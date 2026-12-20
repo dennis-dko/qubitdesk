@@ -24,7 +24,7 @@ func TestASignInAtAMailProviderGoesThereAndBackInTheBrowser(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
+	p.run("open the communication", p.openScreen("communication"),
 		chromedp.WaitVisible("#mailoauth-card", chromedp.ByID), p.startCreating("mailoauth"))
 	p.run("start from Microsoft 365", p.chooseOptionByText(`#form-mailoauth [name="preset"]`, "Microsoft 365"))
 

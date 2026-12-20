@@ -26,7 +26,7 @@ func TestAShippedRoleIsShownRatherThanEdited(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles", p.openScreen("roles"),
 		chromedp.WaitVisible("#table-roles", chromedp.ByID))
 
 	// The way in says so.
@@ -103,7 +103,7 @@ func TestTheRightsAreShownInWordsWithALegend(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`), p.startCreating("role"),
+	p.run("open the roles", p.openScreen("roles"), p.startCreating("role"),
 		chromedp.WaitVisible("#permission-list", chromedp.ByID))
 
 	// The list is a container in the markup and its rows arrive with the answer
@@ -191,7 +191,7 @@ func TestOpeningARoleShowsItsRights(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles", p.openScreen("roles"),
 		chromedp.WaitVisible("#table-roles", chromedp.ByID))
 
 	// Before anything is opened: the empty form is the one that makes a role, and
@@ -379,7 +379,7 @@ func TestTheRightsTickedForAnUnsavedRoleSurvive(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open Roles", p.openScreen("roles"),
 		p.startCreating("role"))
 	p.settled()
 
@@ -443,7 +443,7 @@ func TestTheRightsTickedForAnUnsavedRoleSurvive(t *testing.T) {
 	p.settleWizard()
 	p.settled()
 
-	p.run("open Roles again", p.click(`.tab[data-view="roles"]`),
+	p.run("open Roles again", p.openScreen("roles"),
 		p.startCreating("role"))
 
 	if got := p.value(`#form-role input[name="name"]`); got != name {
@@ -528,7 +528,7 @@ func TestEveryRightKeepsItsIdentifierBesideItsName(t *testing.T) {
 	p.readyAdmin()
 	p.chooseLanguage("de")
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`), p.startCreating("role"),
+	p.run("open the roles", p.openScreen("roles"), p.startCreating("role"),
 		chromedp.WaitVisible("#permission-list .perm-switch", chromedp.ByQuery))
 
 	for _, width := range []int64{1600, 1280, 1024} {
@@ -615,7 +615,7 @@ func TestARefreshLeavesARoleBeingCorrectedAsItWas(t *testing.T) {
 		return made.id;
 	})()`, &role)
 
-	p.run("open Roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open Roles", p.openScreen("roles"),
 		chromedp.WaitVisible("#table-roles", chromedp.ByID))
 	p.run("correct the role", p.click(fmt.Sprintf(`#table-roles tbody tr[data-record="%d"] button[data-action="edit"]`, role)),
 		chromedp.WaitVisible("#form-role", chromedp.ByID))

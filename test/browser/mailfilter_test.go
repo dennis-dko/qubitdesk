@@ -21,7 +21,7 @@ func TestAMailFilterIsSetUpOnTheCommunicationScreen(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
+	p.run("open the communication", p.openScreen("communication"),
 		chromedp.WaitVisible("#mailfilter-card", chromedp.ByID), p.startCreating("mailfilter"))
 
 	if p.visible(`#form-mailfilter [name="pendingMinutes"]`) {

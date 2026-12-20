@@ -35,7 +35,7 @@ func TestDeletingAnAccountAsksFirst(t *testing.T) {
 		return true;
 	})()`, &made)
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("open the accounts", p.openScreen("users"),
 		chromedp.WaitVisible("#table-users", chromedp.ByID))
 	p.waitForText("#table-users tbody", "otto@example.com")
 

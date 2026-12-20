@@ -52,7 +52,7 @@ func TestTheAccountListOffersToRemoveASecondFactorOnlyWhereThereIsOne(t *testing
 	p.run("reload", chromedp.Reload(), chromedp.WaitVisible("#tabs", chromedp.ByID))
 	p.settleWelcome()
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("open the accounts", p.openScreen("users"),
 		chromedp.WaitVisible("#table-users", chromedp.ByID))
 
 	const offer = `#table-users tbody button[data-action="remove-second-factor"]`

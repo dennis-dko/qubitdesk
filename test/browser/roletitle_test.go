@@ -35,7 +35,7 @@ func TestTheRoleFormNamesTheRoleItHasOpen(t *testing.T) {
 	// one whose English lost the name, and only a role somebody made reaches it.
 	const named = "Cellar keeper"
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles", p.openScreen("roles"),
 		p.startCreating("role"))
 	p.settled()
 

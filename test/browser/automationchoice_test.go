@@ -36,7 +36,7 @@ func TestAnAutomatorIsOfferedWhatAStepCanName(t *testing.T) {
 	p.settled()
 	p.settleWelcome()
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
+	p.run("open the automation", p.openScreen("automation"), p.startCreating("macro"))
 	p.run("raise the priority", p.chooseOptionByText("#macro-step-kind", "Set the priority"),
 		p.click("#macro-add-step"),
 		p.chooseOptionByText(`#macro-steps > li:nth-child(1) [data-parameter="priorityId"]`, "very high"))

@@ -87,7 +87,7 @@ func TestAnExportAsksForEverythingOrThePageOnScreen(t *testing.T) {
 	const card = `#view-users .card:has(input[type="file"])`
 	const xlsx = card + ` [data-i18n="wb.export"]`
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("open the accounts", p.openScreen("users"),
 		chromedp.Evaluate(`refreshAll()`, nil))
 	p.waitForRows("#table-users tbody tr", 12)
 	p.run("show ten a page", p.chooseOption(card+` .pager select.pager-size`, "10"))
@@ -166,7 +166,7 @@ func TestChoosingAnExportFromTheKeyboardGivesTheFocusBack(t *testing.T) {
 
 	const xlsx = `#view-users .card:has(input[type="file"]) [data-i18n="wb.export"]`
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("open the accounts", p.openScreen("users"),
 		chromedp.WaitVisible(xlsx, chromedp.ByQuery))
 
 	if focused := p.focusAfterChoosing(xlsx, "all"); focused != xlsx {

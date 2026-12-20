@@ -43,7 +43,7 @@ func TestAMacroIsWrittenAsJSONInItsFormsExpertMode(t *testing.T) {
 		return open
 	}
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
+	p.run("open the automation", p.openScreen("automation"), p.startCreating("macro"))
 	p.run("name it in the fields", chromedp.SetValue(`#form-macro [name="name"]`, "Retitle", chromedp.ByQuery))
 	p.run("open the JSON", p.click(`#form-macro [data-expert]`))
 

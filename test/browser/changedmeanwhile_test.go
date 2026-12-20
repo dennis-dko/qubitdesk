@@ -26,7 +26,7 @@ func TestACorrectionOfAnAccountChangedMeanwhileAsksFirst(t *testing.T) {
 		t.Fatalf("creating the account answered %s", status)
 	}
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("open the accounts", p.openScreen("users"),
 		chromedp.Evaluate(`loadUsers()`, nil))
 	p.waitForText("#table-users tbody", "Erika Muster")
 	p.run("correct the account", p.click(`#table-users tbody button[data-action="edit"]`))

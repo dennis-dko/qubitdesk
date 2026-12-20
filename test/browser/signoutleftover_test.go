@@ -63,7 +63,7 @@ func TestASignOutTakesAnImportsFileAndVerdictWithIt(t *testing.T) {
 		rolesCard  = `#view-roles .card:has(input[type="file"])`
 	)
 
-	p.run("check a file of people", p.click(`.tab[data-view="users"]`),
+	p.run("check a file of people", p.openScreen("users"),
 		chromedp.WaitVisible(peopleCard, chromedp.ByQuery),
 		chromedp.SetUploadFiles(peopleCard+` input[type="file"]`, []string{peoplePath}, chromedp.ByQuery),
 		p.click(peopleCard+` button[data-i18n="wb.preview"]`))
@@ -73,7 +73,7 @@ func TestASignOutTakesAnImportsFileAndVerdictWithIt(t *testing.T) {
 	// for the sign-out to take away.
 	p.run("close the check", chromedp.KeyEvent("\u001b"))
 
-	p.run("check a file of roles", p.click(`.tab[data-view="roles"]`),
+	p.run("check a file of roles", p.openScreen("roles"),
 		chromedp.WaitVisible(rolesCard, chromedp.ByQuery),
 		chromedp.SetUploadFiles(rolesCard+` input[type="file"]`, []string{rolesPath}, chromedp.ByQuery),
 		p.click(rolesCard+` button[data-i18n="wb.preview"]`))

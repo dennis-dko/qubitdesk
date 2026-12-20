@@ -221,7 +221,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		t.Error("a wide screen offers a way to open a navigation that is already open")
 	}
 
-	if !p.visible(`.tab[data-view="users"]`) {
+	if !p.visible(`#tabs .tab[data-view="customers"]`) {
 		t.Error("the points are not on screen at 1440px")
 	}
 
@@ -232,7 +232,7 @@ func TestTheNavigationFoldsAwayOnASmallScreen(t *testing.T) {
 		t.Fatal("a telephone has no way to reach the navigation")
 	}
 
-	if p.visible(`.tab[data-view="users"]`) {
+	if p.visible(`#tabs .tab[data-view="customers"]`) {
 		t.Error("the points are still on screen on a telephone, where they do not fit")
 	}
 
@@ -498,16 +498,16 @@ func TestTabsSwitchTheVisiblePanel(t *testing.T) {
 	p.readyAdmin()
 	p.settled()
 
-	// Settings and My account behind the account's round mark, the other two on
-	// the bar.
+	// Settings and two of its areas, and My account, all behind the account's
+	// round mark.
 	for _, view := range []struct {
 		panel string
 		reach chromedp.Action
 	}{
-		{"#view-roles", chromedp.Click(`.tab[data-view="roles"]`, chromedp.ByQuery)},
+		{"#view-roles", p.openScreen("roles")},
 		{"#view-admin", p.openFromTheAccount("admin")},
 		{"#view-settings", p.openFromTheAccount("settings")},
-		{"#view-users", chromedp.Click(`.tab[data-view="users"]`, chromedp.ByQuery)},
+		{"#view-users", p.openScreen("users")},
 	} {
 		p.run("switch to "+view.panel, view.reach)
 

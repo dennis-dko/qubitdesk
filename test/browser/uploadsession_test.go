@@ -70,7 +70,7 @@ func TestAnEndedSessionDuringAnUploadHandsBackTheScreen(t *testing.T) {
 
 	const card = `#view-users .card:has(input[type="file"])`
 
-	p.run("choose the file", p.click(`.tab[data-view="users"]`),
+	p.run("choose the file", p.openScreen("users"),
 		chromedp.WaitVisible(card, chromedp.ByQuery),
 		chromedp.SetUploadFiles(card+` input[type="file"]`, []string{path}, chromedp.ByQuery))
 

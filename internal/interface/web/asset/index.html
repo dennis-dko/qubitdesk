@@ -304,13 +304,8 @@
         <button class="tab" data-view="tickets" data-perm="tickets:read" data-i18n="nav.tickets">Tickets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
         <button class="tab" data-view="customers" data-perm="customers:read" data-i18n="nav.customers">Customers<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-customers"/></svg></button>
         <button class="tab" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">Knowledge base<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
-        <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
-        <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
-        <button class="tab" data-view="ticketsetup" data-perm="queues:write" data-i18n="nav.ticketSetup">Ticket setup<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-ticketsetup"/></svg></button>
         <button class="tab" data-view="assets" data-perm="assets:read,catalog:write" data-i18n="nav.assets">Assets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-assets"/></svg></button>
-        <button class="tab" data-view="communication" data-perm="communication:write" data-i18n="nav.communication">Communication<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-communication"/></svg></button>
         <button class="tab" data-view="changes" data-perm="changes:read" data-i18n="nav.changes">Changes<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-changes"/></svg></button>
-        <button class="tab" data-view="automation" data-perm="automation:write" data-i18n="nav.automation">Automation<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-automation"/></svg></button>
         <!-- The account's controls at the foot of More's sheet on a telephone,
              moved here from under its round mark by placeTheAccount and back on
              a wide screen; empty there, and then not drawn. -->
@@ -339,10 +334,13 @@
                  Settings where the role may open them - the maintainer's choice
                  on 2026-12-03, to keep the bar to the places work is done in.
                  Still tabs, so the screen on show is marked and a right still
-                 hides what it gates, wherever they stand. -->
+                 hides what it gates, wherever they stand. Settings is every
+                 area that sets the installation up, and is offered to a role
+                 that may open any of them; it opens the first - see
+                 firstSettingsArea. -->
             <nav id="account-places" class="account-places" data-i18n-aria="nav.accountPlaces" aria-label="Your account">
               <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
-              <button class="tab" data-view="admin" id="tab-admin" hidden data-perm="settings:manage" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+              <button class="tab" data-view="administration" id="tab-admin" hidden data-perm="settings:manage,users:read,roles:read,queues:write,communication:write,automation:write" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
             </nav>
             <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
           </div>
@@ -700,6 +698,21 @@
   </div>
 
   <main>
+    <!-- The areas of Settings, over whichever of them is shown. What sets the
+         installation up stood on the bar beside the places work is done in
+         until 2026-12-20, when the maintainer moved it under Settings in the
+         account's menu. Each area is still a screen of its own, so a link to
+         one leads there, and still a tab, so a right hides an area here as it
+         hid its place on the bar. -->
+    <nav id="settings-areas" class="settings-areas" hidden aria-label="Areas of Settings"
+         data-i18n-aria="nav.settingsAreas">
+      <button class="tab" data-view="admin" data-perm="settings:manage" data-i18n="nav.system">System<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+      <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
+      <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
+      <button class="tab" data-view="ticketsetup" data-perm="queues:write" data-i18n="nav.ticketSetup">Ticket setup<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-ticketsetup"/></svg></button>
+      <button class="tab" data-view="communication" data-perm="communication:write" data-i18n="nav.communication">Communication<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-communication"/></svg></button>
+      <button class="tab" data-view="automation" data-perm="automation:write" data-i18n="nav.automation">Automation<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-automation"/></svg></button>
+    </nav>
     <!-- The greeting, as a screen rather than something that interrupts one.
          It used to be a modal on a first sign-in and a card wedged above the
          first screen afterwards, which meant the only two ways to read it were

@@ -104,7 +104,7 @@ func TestATableWithOrdinaryDataFitsItsCard(t *testing.T) {
 	// and "Passwort zurücksetzen" kept whole - and scrolls inside its box.
 	for _, width := range []int64{1600, 1280} {
 		p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 900))
-		p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+		p.run("open the accounts", p.openScreen("users"),
 			chromedp.Evaluate(`refreshAll()`, nil, awaitPromise))
 		p.waitShown("#table-users tbody td.actions")
 

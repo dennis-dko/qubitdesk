@@ -19313,8 +19313,18 @@ const TOUR_STEPS = [
     media: '(min-width: 901px)',
     title: () => t('tour.nav.title', 'Everything lives up here'),
     text: () => t('tour.nav.text',
-      'These tabs are the whole application. You only see the ones your role allows, '
+      'These are the places the work is done in. You only see the ones your role allows, '
       + 'so this bar is shorter for some people than for others.'),
+  },
+  {
+    target: '#settings-areas',
+    view: 'administration',
+    permission: 'settings:manage,users:read,roles:read,queues:write,communication:write,automation:write',
+    title: () => t('tour.settingsAreas.title', 'Setting the installation up'),
+    text: () => t('tour.settingsAreas.text',
+      "Settings, in your account's menu, holds everything that sets the installation up - the "
+      + 'system, the people and their roles, how tickets are sorted, the mail and the automation - '
+      + 'each an area of its own. You only see the areas your role allows.'),
   },
   {
     target: '#user-new',
@@ -20021,14 +20031,16 @@ function applicableTourSteps() {
  * complete, and every other screen was simply never mentioned. A step switches to its own screen before it runs, so where
  * somebody is standing right now says nothing about whether the control exists.
  *
- * What does say so is a hidden that is not a screen, nor a tab of one - a card
+ * What does say so is a hidden that is not a screen, nor a tab of one, nor the
+ * strip of Settings' areas, which is shown with them - a card
  * kept back because there is nothing in it yet, or one a permission removed. A
  * card on a tab that is not chosen is reachable for the same reason one on
  * another screen is: the step opens its tab before it points at it.
  */
 function tourTargetIsReachable(node) {
   for (let current = node; current && current !== document.body; current = current.parentElement) {
-    const aPlaceToGo = current.classList.contains('view') || current.getAttribute('role') === 'tabpanel';
+    const aPlaceToGo = current.classList.contains('view') || current.getAttribute('role') === 'tabpanel'
+      || current.id === 'settings-areas';
 
     if (current.hidden && !aPlaceToGo) return false;
   }
@@ -26246,6 +26258,8 @@ function viewTheReaderMayHave(name) {
   // every other is filled from what the server refuses until it is replaced.
   if (initialPasswordPending()) return 'settings';
 
+  if (name === 'administration') return firstSettingsArea();
+
   const tab = $(`.tab[data-view="${name}"]`);
   const needs = tab?.dataset.perm;
 
@@ -26254,15 +26268,39 @@ function viewTheReaderMayHave(name) {
   return 'welcome';
 }
 
+/**
+ * The area of Settings the account's menu opens: the first, in the order the
+ * areas stand, that the reader's role may open, and the greeting where it may
+ * open none - which the menu does not offer then, its line asking for any of
+ * the areas' rights.
+ */
+function firstSettingsArea() {
+  const area = $$('#settings-areas .tab[data-view]').find((tab) => can(...tab.dataset.perm.split(',')));
+
+  return area?.dataset.view ?? 'welcome';
+}
+
+/** Whether a screen is one of the areas of Settings. */
+function isSettingsArea(name) {
+  return $$('#settings-areas .tab[data-view]').some((tab) => tab.dataset.view === name);
+}
+
 function switchView(name) {
   name = viewTheReaderMayHave(name);
+
+  // Settings in the account's menu stands for every area of it, so it is the
+  // place marked while any of them is shown, and their strip is over them.
+  const inSettings = isSettingsArea(name);
+  const strip = $('#settings-areas');
+  if (strip) strip.hidden = !inSettings;
 
   // In the top layer, where the screen it belonged to going away would leave it.
   closeRowMenu();
 
   const arriving = Boolean($(`#view-${name}`)?.hidden);
 
-  $$('.tab').forEach((tab) => tab.setAttribute('aria-current', String(tab.dataset.view === name)));
+  $$('.tab').forEach((tab) => tab.setAttribute('aria-current',
+    String(tab.dataset.view === name || (inSettings && tab.dataset.view === 'administration'))));
   $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
 
   // A screen opens at its top. The screens are one page shown in turn, so the
@@ -26279,7 +26317,7 @@ function switchView(name) {
   const docked = $$('#dock [data-view]');
   docked.forEach((item) => item.setAttribute('aria-current', String(item.dataset.view === name)));
 
-  const ownPlace = $$('#account-places .tab').some((tab) => tab.dataset.view === name);
+  const ownPlace = inSettings || $$('#account-places .tab').some((tab) => tab.dataset.view === name);
 
   $('#nav-toggle')?.classList.toggle('current',
     !docked.some((item) => item.dataset.view === name && !item.hidden));
@@ -26683,6 +26721,11 @@ function wireForms() {
   });
 
   $('#tabs').addEventListener('click', (e) => {
+    const tab = e.target.closest('.tab');
+    if (tab) switchView(tab.dataset.view);
+  });
+
+  $('#settings-areas')?.addEventListener('click', (e) => {
     const tab = e.target.closest('.tab');
     if (tab) switchView(tab.dataset.view);
   });

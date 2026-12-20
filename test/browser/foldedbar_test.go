@@ -146,7 +146,7 @@ func TestOnAPhoneMoreOpensThePlacesAndTheAccountWhole(t *testing.T) {
 	p.settleWelcome()
 	p.chooseLanguage("de")
 
-	controls := []string{`#account-places .tab[data-view="settings"]`, `#account-places .tab[data-view="admin"]`, "#logout"}
+	controls := []string{`#account-places .tab[data-view="settings"]`, `#account-places .tab[data-view="administration"]`, "#logout"}
 
 	for _, size := range []struct{ w, h int64 }{{360, 640}, {390, 844}, {412, 780}} {
 		at := fmt.Sprintf("%dx%d", size.w, size.h)

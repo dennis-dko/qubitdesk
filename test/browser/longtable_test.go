@@ -33,7 +33,7 @@ func TestALongTablePagesAndSearches(t *testing.T) {
 		nav   = card + ` .pager`
 	)
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("open the accounts", p.openScreen("users"),
 		chromedp.WaitVisible("#table-users", chromedp.ByID))
 
 	// Nothing to page yet, so nothing offers to.
@@ -244,7 +244,7 @@ func TestATablesFilterSearchAndSortReadTheRoleAPickerShows(t *testing.T) {
 		tools = card + ` .list-tools`
 	)
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("open the accounts", p.openScreen("users"),
 		chromedp.WaitVisible("#table-users", chromedp.ByID))
 
 	// Seven agents and four customers beside the administrator: enough for the

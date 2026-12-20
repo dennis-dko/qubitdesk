@@ -189,7 +189,7 @@ func TestARestartThatIsWaitingIsSaidOnEveryScreenAndOnlyToAdministrators(t *test
 	// Away from the screen that caused it, which is the whole reason it is a
 	// banner: the tab below is somewhere else entirely.
 	//
-	p.run("go somewhere else", p.click(`.tab[data-view="users"]`))
+	p.run("go somewhere else", p.openScreen("users"))
 	p.waitShown("#view-users")
 
 	if !p.visible("#restart-banner") {

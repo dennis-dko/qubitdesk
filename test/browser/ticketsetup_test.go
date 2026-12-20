@@ -21,7 +21,7 @@ func TestTheTicketSetupScreenMakesCorrectsAndDeletesAState(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
+	p.run("open the ticket setup", p.openScreen("ticketsetup"),
 		chromedp.WaitVisible("#table-state", chromedp.ByID))
 	p.waitForText("#table-state tbody", "pending reminder")
 
@@ -120,7 +120,7 @@ func TestTheTicketSetupNamesWhatShipsInTheReadersLanguage(t *testing.T) {
 	p.readyAdmin()
 	p.chooseLanguage("de")
 
-	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
+	p.run("open the ticket setup", p.openScreen("ticketsetup"),
 		chromedp.WaitVisible("#table-state", chromedp.ByID))
 	p.waitForText("#table-state tbody", "warten auf Erinnerung")
 
@@ -150,7 +150,7 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
+	p.run("open the ticket setup", p.openScreen("ticketsetup"),
 		chromedp.WaitVisible("#table-queue", chromedp.ByID))
 	p.waitForText("#table-queue tbody", "Service Desk")
 	p.run("start a queue", p.startCreating("queue"))
@@ -316,7 +316,7 @@ func TestTheTicketSetupNamesWhereALockRunsOut(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
+	p.run("open the ticket setup", p.openScreen("ticketsetup"),
 		chromedp.WaitVisible("#unlock-card", chromedp.ByID))
 
 	switches := func() string {
@@ -376,7 +376,7 @@ func TestAWaitingStateIsMadeWithWhereItMovesOn(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
+	p.run("open the ticket setup", p.openScreen("ticketsetup"),
 		chromedp.WaitVisible("#table-state", chromedp.ByID))
 	p.waitForText("#table-state tbody", "pending reminder")
 	p.run("start a state", p.startCreating("state"))
@@ -445,7 +445,7 @@ func TestARefreshLeavesAQueueBeingCorrectedAsItWas(t *testing.T) {
 		return true;
 	})()`, &made)
 
-	p.run("open the ticket setup", p.click(`.tab[data-view="ticketsetup"]`),
+	p.run("open the ticket setup", p.openScreen("ticketsetup"),
 		chromedp.WaitVisible("#table-queue", chromedp.ByID))
 	p.waitForText("#table-queue tbody", "Escalations")
 	p.pressInQueueRow("Escalations", "button.link:not(.danger)")

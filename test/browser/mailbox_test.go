@@ -38,7 +38,7 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
+	p.run("open the communication", p.openScreen("communication"),
 		chromedp.WaitVisible("#mailbox-card", chromedp.ByID), p.startCreating("mailbox"))
 	p.run("fill in the mailbox",
 		chromedp.SendKeys(`#form-mailbox [name="name"]`, "Support", chromedp.ByQuery),
@@ -68,7 +68,7 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 	p.waitForText("#ticket-articles", "Carl <carl@example.com>")
 	p.waitForText("#ticket-articles", "email")
 
-	p.run("go back to the mailboxes", p.click(`.tab[data-view="communication"]`),
+	p.run("go back to the mailboxes", p.openScreen("communication"),
 		chromedp.WaitVisible("#mailbox-card", chromedp.ByID))
 	p.run("rename it", p.click(`#table-mailbox tbody button[data-action="edit"]`),
 		chromedp.SetValue(`#form-mailbox [name="name"]`, "Support desk", chromedp.ByQuery),

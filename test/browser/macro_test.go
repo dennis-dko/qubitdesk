@@ -27,7 +27,7 @@ func TestAMacroIsPutTogetherStepByStep(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
+	p.run("open the automation", p.openScreen("automation"), p.startCreating("macro"))
 
 	p.run("name it", chromedp.SetValue(`#form-macro [name="name"]`, "Escalate", chromedp.ByQuery))
 	p.run("raise the priority",
@@ -112,7 +112,7 @@ func TestAStepSettingAWaitingStateAsksHowLongItWaits(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
+	p.run("open the automation", p.openScreen("automation"), p.startCreating("macro"))
 
 	const state = `#macro-steps > li [data-parameter="stateId"]`
 
@@ -196,7 +196,7 @@ func TestAMacroNamingARetiredStateIsRefusedInTheReadersWords(t *testing.T) {
 
 	p.chooseLanguage("de")
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`),
+	p.run("open the automation", p.openScreen("automation"),
 		chromedp.WaitVisible("#table-macro", chromedp.ByID))
 	p.waitForText("#table-macro tbody", "Park for parts")
 	p.run("open the macro", chromedp.Evaluate(`[...document.querySelectorAll('#table-macro tbody tr')]
@@ -247,7 +247,7 @@ func TestAStepIsOfferedOnlyTheMovesItCanMake(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the automation", p.click(`.tab[data-view="automation"]`), p.startCreating("macro"))
+	p.run("open the automation", p.openScreen("automation"), p.startCreating("macro"))
 	p.run("add three steps",
 		p.chooseOptionByText("#macro-step-kind", "Set the priority"), p.click("#macro-add-step"),
 		p.chooseOptionByText("#macro-step-kind", "Add an article"), p.click("#macro-add-step"),

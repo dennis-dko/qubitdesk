@@ -503,7 +503,7 @@ func TestAnAdminCorrectsALocalAccountFromTheTable(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("add somebody", p.click(`.tab[data-view="users"]`),
+	p.run("add somebody", p.openScreen("users"),
 		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
@@ -589,7 +589,7 @@ func TestADirectoryAccountIsNotOfferedForCorrection(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open Users", p.click(`.tab[data-view="users"]`),
+	p.run("open Users", p.openScreen("users"),
 		chromedp.WaitVisible("#table-users", chromedp.ByID))
 
 	p.run("answer with one account, kept in a directory", chromedp.Evaluate(`
@@ -632,7 +632,7 @@ func TestAnAdministratorResetsAPasswordFromTheTable(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("add somebody", p.click(`.tab[data-view="users"]`),
+	p.run("add somebody", p.openScreen("users"),
 		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
@@ -728,7 +728,7 @@ func TestYourOwnRowIsMarkedAsYours(t *testing.T) {
 	p.run("reload", chromedp.Reload(), chromedp.WaitVisible("#tabs", chromedp.ByID))
 	p.settleWelcome()
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("open the accounts", p.openScreen("users"),
 		chromedp.WaitVisible("#table-users", chromedp.ByID))
 
 	p.waitForText("#table-users tbody", "sven@example.com")

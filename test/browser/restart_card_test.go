@@ -65,7 +65,7 @@ func TestTheRestartNoticeLeadsToTheCardThatDoesIt(t *testing.T) {
 	// which records no time and therefore has no such tab. Asking for one that
 	// is not there fails as a click that never landed, which reads like the
 	// notice covering the bar and is nothing of the kind.
-	p.run("go and do something else", p.click(`.tab[data-view="users"]`),
+	p.run("go and do something else", p.openScreen("users"),
 		chromedp.WaitVisible("#table-users", chromedp.ByID))
 
 	p.run("follow the notice", p.click("#restart-open"))

@@ -9,17 +9,30 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
+// settingsAreas are the screens Settings holds, reached from the account's
+// menu and then from the strip of its areas.
+var settingsAreas = map[string]bool{
+	"admin": true, "users": true, "roles": true, "ticketsetup": true, "communication": true, "automation": true,
+}
+
 // openFromTheAccount opens a screen the account's menu leads to - My account,
-// and Settings for a role that may open them - the way somebody does: the round
-// mark on the bar, then the screen's line in the menu it opens.
+// and the areas of Settings for a role that may open them - the way somebody
+// does: the round mark on the bar, then the screen's line in the menu it opens,
+// and for an area of Settings its place on the strip of areas, unless Settings
+// opened on it.
 func (p *page) openFromTheAccount(view string) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
+		line := view
+		if settingsAreas[view] {
+			line = "administration"
+		}
+
 		var where string
 
 		// Behind the round on the bar on a wide screen, and in More's sheet on a
 		// telephone, where the round stands in More's place - see placeTheAccount.
 		if err := chromedp.Evaluate(`(() => {
-			const tab = document.querySelector('#account-places .tab[data-view="`+view+`"]');
+			const tab = document.querySelector('#account-places .tab[data-view="`+line+`"]');
 			if (tab && tab.checkVisibility()) return '';
 			return document.querySelector('#who').checkVisibility() ? '#who' : '#nav-toggle';
 		})()`, &where).Do(ctx); err != nil {
@@ -32,7 +45,29 @@ func (p *page) openFromTheAccount(view string) chromedp.Action {
 			}
 		}
 
-		return p.click(`#account-places .tab[data-view="` + view + `"]`).Do(ctx)
+		if err := p.click(`#account-places .tab[data-view="` + line + `"]`).Do(ctx); err != nil {
+			return err
+		}
+
+		if line == view {
+			return nil
+		}
+
+		if err := chromedp.WaitVisible("#settings-areas", chromedp.ByID).Do(ctx); err != nil {
+			return err
+		}
+
+		var there bool
+
+		if err := chromedp.Evaluate(`document.querySelector('#view-`+view+`').checkVisibility()`, &there).Do(ctx); err != nil {
+			return err
+		}
+
+		if there {
+			return nil
+		}
+
+		return p.click(`#settings-areas .tab[data-view="` + view + `"]`).Do(ctx)
 	})
 }
 
@@ -44,9 +79,13 @@ func (p *page) offered(view string) bool {
 
 	var shown bool
 
-	p.run("ask the account's menu for "+view, chromedp.Evaluate(
-		`(() => { const tab = document.querySelector('#account-places .tab[data-view="`+view+`"]'); return Boolean(tab && !tab.hidden); })()`,
-		&shown))
+	p.run("ask the account's menu for "+view, chromedp.Evaluate(`(() => {
+		const line = (name) => document.querySelector('#account-places .tab[data-view="' + name + '"]');
+		const area = document.querySelector('#settings-areas .tab[data-view="`+view+`"]');
+		if (area) return Boolean(line('administration') && !line('administration').hidden && !area.hidden);
+		const tab = line('`+view+`');
+		return Boolean(tab && !tab.hidden);
+	})()`, &shown))
 
 	return shown
 }
@@ -139,12 +178,13 @@ func TestMyAccountAndSettingsAreBehindThePicture(t *testing.T) {
 }
 
 // openScreen opens a screen as somebody does: from the account's menu where it
-// is one of the account's own places, and from the bar otherwise.
+// is one of the account's own places or an area of Settings, and from the bar
+// otherwise.
 func (p *page) openScreen(view string) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
 		var own bool
 
-		if err := chromedp.Evaluate(`Boolean(document.querySelector('#account-places .tab[data-view="`+view+`"]'))`, &own).Do(ctx); err != nil {
+		if err := chromedp.Evaluate(`Boolean(document.querySelector('#account-places .tab[data-view="`+view+`"], #settings-areas .tab[data-view="`+view+`"]'))`, &own).Do(ctx); err != nil {
 			return err
 		}
 

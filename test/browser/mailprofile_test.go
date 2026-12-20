@@ -25,7 +25,7 @@ func (p *page) signedInProfile(provider *oidctest.Provider) {
 		scope: 'mail offline_access',
 	});`)
 
-	p.run("open the communication", p.click(`.tab[data-view="communication"]`),
+	p.run("open the communication", p.openScreen("communication"),
 		chromedp.WaitVisible("#mailoauth-card", chromedp.ByID))
 	p.run("sign in at the provider", p.click(`#table-mailoauth tbody button[data-action="authorize"]`))
 	p.waitForText("#toast", "Signed in at the provider through Provider.")
@@ -111,7 +111,7 @@ func TestTheOutgoingServerIsSetUpToSignInThroughAProfileOnItsCard(t *testing.T) 
 	p.waitForText("#toast", "Outgoing mail saved")
 
 	p.reload()
-	p.run("open the communication again", p.click(`.tab[data-view="communication"]`),
+	p.run("open the communication again", p.openScreen("communication"),
 		chromedp.WaitVisible("#form-mailserver", chromedp.ByID))
 	p.waitForValue(`#form-mailserver [name="host"]`)
 

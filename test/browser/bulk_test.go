@@ -174,7 +174,7 @@ func TestARowThatCannotBeDeletedHasNoCheckboxButKeepsItsPlace(t *testing.T) {
 	// A second account, so the table holds one row that may be deleted and one that
 	// may not - the built-in administrator. With only the administrator there would
 	// be nothing deletable at all and no column, which is a different case.
-	p.run("add somebody", p.click(`.tab[data-view="users"]`),
+	p.run("add somebody", p.openScreen("users"),
 		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
@@ -222,7 +222,7 @@ func TestTheRoleDropdownExplainsEachRole(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the people screen", p.click(`.tab[data-view="users"]`), p.startCreating("user"),
+	p.run("open the people screen", p.openScreen("users"), p.startCreating("user"),
 		chromedp.WaitVisible(`#form-user select[name="role"]`, chromedp.ByQuery))
 
 	// Value and label together, because they are deliberately different things: the
@@ -298,7 +298,7 @@ func TestASystemRolesRightsCannotBeTicked(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the roles screen", p.click(`.tab[data-view="roles"]`),
+	p.run("open the roles screen", p.openScreen("roles"),
 		chromedp.WaitVisible("#table-roles", chromedp.ByID))
 
 	// The built-in administrator's own role, which is the system one.
@@ -363,7 +363,7 @@ func TestTheAccountTableOffersTheSameSelection(t *testing.T) {
 	p.run("reload", chromedp.Reload(), chromedp.WaitVisible("#tabs", chromedp.ByID))
 	p.settleWelcome()
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("open the accounts", p.openScreen("users"),
 		chromedp.WaitVisible("#table-users", chromedp.ByID))
 
 	p.waitForText("#table-users tbody", "zwei@example.com")

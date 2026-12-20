@@ -32,7 +32,7 @@ func TestTheRoleInAUsersRowCanBeRead(t *testing.T) {
 	p.run("a desktop", chromedp.EmulateViewport(1600, 900))
 	p.chooseLanguage("de")
 
-	p.run("open the accounts", p.click(`.tab[data-view="users"]`),
+	p.run("open the accounts", p.openScreen("users"),
 		chromedp.WaitVisible("#table-users", chromedp.ByID),
 		chromedp.Evaluate(`refreshAll()`, nil, awaitPromise))
 

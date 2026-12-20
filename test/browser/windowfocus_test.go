@@ -38,7 +38,7 @@ func TestTabStaysInTheWindowOnTop(t *testing.T) {
 		}
 	}
 
-	p.run("open the roles", p.click(`.tab[data-view="roles"]`), chromedp.Evaluate(`refreshAll()`, nil))
+	p.run("open the roles", p.openScreen("roles"), chromedp.Evaluate(`refreshAll()`, nil))
 	p.waitForText("#table-roles tbody", "Attic")
 	p.waitForText("#table-roles tbody", "Cellar")
 
