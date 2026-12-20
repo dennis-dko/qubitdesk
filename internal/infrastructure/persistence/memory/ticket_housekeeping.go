@@ -1,7 +1,9 @@
 package memory
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -75,6 +77,49 @@ func (r *TicketRepository) Remind(
 	at := now
 	stored.RemindedAt = &at
 	r.tickets[id] = stored
+
+	return true, nil
+}
+
+func (r *TicketRepository) OwedTickets(_ context.Context) ([]*model.Ticket, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	var owed []*model.Ticket
+
+	for _, ticket := range r.tickets {
+		if ticket.ServiceLevelID == nil || ticket.ClosedAt != nil {
+			continue
+		}
+
+		if (ticket.FirstResponseDue != nil && ticket.FirstResponseAt == nil) || ticket.UpdateDue != nil ||
+			ticket.SolutionDue != nil {
+			found := ticket
+			found.Escalations = maps.Clone(ticket.Escalations)
+			owed = append(owed, &found)
+		}
+	}
+
+	slices.SortFunc(owed, func(a, b *model.Ticket) int { return cmp.Compare(a.ID, b.ID) })
+
+	return owed, nil
+}
+
+func (r *TicketRepository) Escalate(
+	_ context.Context,
+	ticket *model.Ticket,
+	told map[model.TicketEvent]time.Time,
+) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	stored, ok := r.tickets[ticket.ID]
+	if !ok || !maps.EqualFunc(stored.Escalations, ticket.Escalations, time.Time.Equal) {
+		return false, nil
+	}
+
+	stored.Escalations = maps.Clone(told)
+	r.tickets[ticket.ID] = stored
 
 	return true, nil
 }

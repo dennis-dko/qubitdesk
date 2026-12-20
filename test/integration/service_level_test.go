@@ -22,6 +22,7 @@ func TestAServiceLevelIsAdministeredOverHTTP(t *testing.T) {
 		CalendarID           *uint  `json:"calendarId"`
 		FirstResponseMinutes int    `json:"firstResponseMinutes"`
 		SolutionMinutes      int    `json:"solutionMinutes"`
+		WarnPercent          int    `json:"warnPercent"`
 	}
 
 	admin.must(admin.api(http.MethodPost, "/calendars", map[string]any{
@@ -30,9 +31,10 @@ func TestAServiceLevelIsAdministeredOverHTTP(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/service-levels", map[string]any{
 		"name": "Gold", "calendarId": calendar.ID, "firstResponseMinutes": 60, "solutionMinutes": 480,
+		"warnPercent": 80,
 	}), http.StatusCreated).Data(t, &level)
 
-	if level.CalendarID == nil || *level.CalendarID != calendar.ID || level.SolutionMinutes != 480 {
+	if level.CalendarID == nil || *level.CalendarID != calendar.ID || level.SolutionMinutes != 480 || level.WarnPercent != 80 {
 		t.Errorf("Gold reads back as %+v", level)
 	}
 
@@ -48,7 +50,7 @@ func TestAServiceLevelIsAdministeredOverHTTP(t *testing.T) {
 	admin.must(admin.api(http.MethodPut, levelPath, map[string]any{"firstResponseMinutes": 30}), http.StatusOK).
 		Data(t, &level)
 
-	if level.FirstResponseMinutes != 30 || level.SolutionMinutes != 480 {
+	if level.FirstResponseMinutes != 30 || level.SolutionMinutes != 480 || level.WarnPercent != 80 {
 		t.Errorf("after the correction Gold reads %+v", level)
 	}
 

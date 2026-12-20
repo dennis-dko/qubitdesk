@@ -192,3 +192,63 @@ func TestTheApplicationRemindsOfAWaitThatHasCome(t *testing.T) {
 		t.Errorf("the reminded ticket is in state %d; want it still waiting in %d", ticket.StateID, reminder)
 	}
 }
+
+// The application tells by itself when a service level's promise runs out, as
+// it is shipped and on the suite's database: a notification sent on the first
+// answer running out tells the ticket's owner, once, after the minute it was
+// owed in has passed unanswered. Its scheduler looks once a minute, so this
+// waits up to two and a half.
+func TestTheApplicationTellsWhenAServiceLevelRunsOut(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	agnes := a.signInAsAgent(admin, "Agnes", "agnes@example.com")
+	desk := theDesk(t, admin)
+
+	var level struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/service-levels", map[string]any{
+		"name": "A minute", "firstResponseMinutes": 1, "warnPercent": 50, "valid": true,
+	}), http.StatusCreated).Data(t, &level)
+
+	admin.must(admin.api(http.MethodPost, "/notification-definitions", map[string]any{
+		"name": "Overdue", "events": []string{"TicketFirstResponseOverdue"}, "recipients": []string{"AgentOwner"},
+		"messages": []map[string]string{
+			{"language": "en", "subject": "Overdue: <QBD_TICKET_Title>", "body": "<QBD_TICKET_State>"},
+			{"language": "de", "subject": "Überfällig: <QBD_TICKET_Title>", "body": "<QBD_TICKET_State>"},
+		},
+	}), http.StatusCreated)
+
+	var me struct {
+		User userResponse `json:"user"`
+	}
+
+	agnes.must(agnes.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &me)
+
+	late := openTicket(t, admin, desk, "Printer", map[string]any{"serviceLevelId": level.ID, "ownerId": me.User.ID})
+
+	deadline := time.Now().Add(150 * time.Second)
+
+	for {
+		var told notificationList
+
+		agnes.must(agnes.api(http.MethodGet, "/me/notifications", nil), http.StatusOK).Data(t, &told)
+
+		if len(told.Items) > 0 {
+			if len(told.Items) != 1 || told.Items[0].TicketID != late.ID || told.Items[0].Subject != "Overdue: Printer" {
+				t.Errorf("Agnes was told %+v; want the printer's first answer overdue, once", told.Items)
+			}
+
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("after two and a half minutes Agnes was told nothing; want the printer's first answer overdue")
+		}
+
+		time.Sleep(2 * time.Second)
+	}
+}

@@ -31,6 +31,7 @@ func TestAServiceLevelIsCheckedAndKeptWhileInUse(t *testing.T) {
 	_, err = slas.Create(ctx, command.ServiceLevelCommand{
 		Name: ptr(""), CalendarID: ptr(uint(99)), FirstResponseMinutes: ptr(-1),
 		UpdateMinutes: ptr(model.MaxServiceMinutes + 1), SolutionMinutes: ptr(-5),
+		WarnPercent: ptr(model.MaxWarnPercent + 1),
 	})
 
 	detail, ok := apperror.Detail(err)
@@ -38,7 +39,9 @@ func TestAServiceLevelIsCheckedAndKeptWhileInUse(t *testing.T) {
 		t.Fatalf("a service level holding nothing it can was answered %v", err)
 	}
 
-	for _, field := range []string{"name", "calendarId", "firstResponseMinutes", "updateMinutes", "solutionMinutes"} {
+	for _, field := range []string{
+		"name", "calendarId", "firstResponseMinutes", "updateMinutes", "solutionMinutes", "warnPercent",
+	} {
 		if !slices.Contains(detail.Fields, field) {
 			t.Errorf("the refusal names %v, and not %s", detail.Fields, field)
 		}
@@ -46,8 +49,9 @@ func TestAServiceLevelIsCheckedAndKeptWhileInUse(t *testing.T) {
 
 	gold, err := slas.Create(ctx, command.ServiceLevelCommand{
 		Name: ptr("Gold"), CalendarID: &office.ID, FirstResponseMinutes: ptr(60), SolutionMinutes: ptr(480),
+		WarnPercent: ptr(80),
 	})
-	if err != nil || gold.CalendarID == nil || *gold.CalendarID != office.ID || !gold.Valid {
+	if err != nil || gold.CalendarID == nil || *gold.CalendarID != office.ID || !gold.Valid || gold.WarnPercent != 80 {
 		t.Fatalf("making Gold answered %+v, %v", gold, err)
 	}
 

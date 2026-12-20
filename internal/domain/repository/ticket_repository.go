@@ -132,6 +132,16 @@ type TicketRepository interface {
 	// is. It answers whether it recorded it.
 	Remind(ctx context.Context, id uint, pendingUntil time.Time, reminded *time.Time, now time.Time) (bool, error)
 
+	// OwedTickets are the tickets under a service level, not finished, with a
+	// promise still to keep: a first answer not yet given, a next answer owed,
+	// or a solution.
+	OwedTickets(ctx context.Context) ([]*model.Ticket, error)
+
+	// Escalate records told as what the agents around ticket were told of its
+	// service level, provided the record is still the one ticket was read with:
+	// one written meanwhile stays as it is. It answers whether it recorded it.
+	Escalate(ctx context.Context, ticket *model.Ticket, told map[model.TicketEvent]time.Time) (bool, error)
+
 	// FreeLock frees, as of now, the lock of a ticket locked no later than
 	// lockedBy, provided it is still locked so and in one of the states named: a
 	// lock taken again or answered under since it was found, or a ticket put to

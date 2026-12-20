@@ -196,6 +196,7 @@ var numberRules = map[string]numberRule{
 	"form-sla/firstResponseMinutes":           {"0", figure(model.MaxServiceMinutes), "1"},
 	"form-sla/updateMinutes":                  {"0", figure(model.MaxServiceMinutes), "1"},
 	"form-sla/solutionMinutes":                {"0", figure(model.MaxServiceMinutes), "1"},
+	"form-sla/warnPercent":                    {"0", figure(model.MaxWarnPercent), "1"},
 	"form-ticket/minutes":                     {"0", figure(model.MaxArticleMinutes), "1"},
 	"form-workorder/plannedMinutes":           {"0", figure(model.MaxWorkOrderPlannedMinutes), "1"},
 	"form-workorder/minutes":                  {"0", figure(model.MaxArticleMinutes), "1"},

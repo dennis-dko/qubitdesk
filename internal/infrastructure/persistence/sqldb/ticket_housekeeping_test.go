@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
 )
 
 // numbered lists the ids of the tickets found, so a failure says which.
@@ -313,5 +314,77 @@ func TestAReminderIsRecordedOnlyForTheWaitItWasFoundWith(t *testing.T) {
 	if after, err := tables.tickets.GetByID(ctx, printer.ID); err != nil || after.RemindedAt == nil ||
 		!after.RemindedAt.Equal(at.Add(26*time.Hour)) || after.Title != "Printer jams" {
 		t.Errorf("after a change from a ticket read before, it reads %+v, %v; want the newest reminder kept", after, err)
+	}
+}
+
+// An escalation is recorded over the record the ticket was read with, once: a
+// second over the same record, as if nothing had been told, changes nothing;
+// what was recorded reads back with its moments and is the record the next is
+// written over; and a change written whole from a ticket read before leaves
+// it as it is. Only a ticket under a level, unfinished, with a promise still
+// to keep is owed anything - and the level reads back what it warns at.
+func TestAnEscalationIsRecordedOnlyOverTheRecordItWasFoundWith(t *testing.T) {
+	ctx := context.Background()
+	tables := newTicketTables(t)
+	at := time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)
+
+	gold, err := sqldb.NewServiceLevelRepository(tables.db, sqldb.DialectSQLite).Save(ctx,
+		&model.ServiceLevel{Name: "Gold", FirstResponseMinutes: 60, WarnPercent: 80, Valid: true})
+	if err != nil || gold.WarnPercent != 80 {
+		t.Fatalf("the level reads back %+v, %v; want it warning at 80", gold, err)
+	}
+
+	printer := tables.create(t, "Printer", at, 0)
+	answered := tables.create(t, "Scanner", at, 0)
+	finished := tables.create(t, "Monitor", at, 0)
+	unowed := tables.create(t, "Keyboard", at, 0)
+
+	for _, id := range []uint{printer.ID, answered.ID, finished.ID} {
+		tables.set(t, "UPDATE tickets SET service_level_id = ?, first_response_due = ? WHERE id = ?",
+			gold.ID, at.Add(time.Hour), id)
+	}
+
+	tables.set(t, "UPDATE tickets SET first_response_at = ? WHERE id = ?", at, answered.ID)
+	tables.set(t, "UPDATE tickets SET closed_at = ? WHERE id = ?", at, finished.ID)
+
+	owed, err := tables.tickets.OwedTickets(ctx)
+	if err != nil || !slices.Equal(numbered(owed), []uint{printer.ID}) {
+		t.Fatalf("owed %v, %v; want the printer alone, not %d, %d or %d", numbered(owed), err,
+			answered.ID, finished.ID, unowed.ID)
+	}
+
+	found := owed[0]
+	warned := map[model.TicketEvent]time.Time{model.EventTicketFirstResponseWarning: at.Add(time.Hour)}
+
+	if wrote, err := tables.tickets.Escalate(ctx, found, warned); err != nil || !wrote {
+		t.Fatalf("the warning was not recorded: %v, %v", wrote, err)
+	}
+
+	if wrote, err := tables.tickets.Escalate(ctx, found, warned); err != nil || wrote {
+		t.Errorf("a ticket told since it was found was told again as if nothing had been: %v, %v", wrote, err)
+	}
+
+	told, err := tables.tickets.GetByID(ctx, printer.ID)
+	if err != nil || !told.Escalations[model.EventTicketFirstResponseWarning].Equal(at.Add(time.Hour)) {
+		t.Fatalf("the ticket reads told %v, %v; want the warning for %v", told.Escalations, err, at.Add(time.Hour))
+	}
+
+	overdue := map[model.TicketEvent]time.Time{
+		model.EventTicketFirstResponseWarning: at.Add(time.Hour), model.EventTicketFirstResponseOverdue: at.Add(time.Hour),
+	}
+
+	if wrote, err := tables.tickets.Escalate(ctx, told, overdue); err != nil || !wrote {
+		t.Fatalf("the overrun, recorded over the warning, was refused: %v, %v", wrote, err)
+	}
+
+	found.Title = "Printer jams"
+	if _, err := tables.tickets.Update(ctx, found, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if after, err := tables.tickets.GetByID(ctx, printer.ID); err != nil || len(after.Escalations) != 2 ||
+		after.Title != "Printer jams" {
+		t.Errorf("after a change from a ticket read before, it reads told %v and titled %q, %v; want both kept",
+			after.Escalations, after.Title, err)
 	}
 }

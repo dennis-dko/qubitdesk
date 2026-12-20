@@ -275,7 +275,7 @@ func (r *TicketRepository) Update(
 	// update writes no such column: a change carrying a ticket read before would
 	// otherwise put the older value back.
 	updated := *ticket
-	updated.RemindedAt = stored.RemindedAt
+	updated.RemindedAt, updated.Escalations = stored.RemindedAt, stored.Escalations
 
 	r.tickets[ticket.ID] = updated
 	r.addHistory(history)

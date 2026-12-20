@@ -26,8 +26,29 @@ func TestAServiceLevelIsMadeNamedByAQueueAndShownOnATicket(t *testing.T) {
 		chromedp.SetValue(`#form-sla [name="firstResponseMinutes"]`, "60", chromedp.ByQuery),
 		chromedp.SetValue(`#form-sla [name="updateMinutes"]`, "240", chromedp.ByQuery),
 		chromedp.SetValue(`#form-sla [name="solutionMinutes"]`, "480", chromedp.ByQuery),
+		chromedp.SetValue(`#form-sla [name="warnPercent"]`, "80", chromedp.ByQuery),
 		p.click("#sla-submit"))
 	p.waitForText("#table-sla tbody", "Gold")
+
+	var warns int
+
+	p.awaitJSON(`api('/service-levels').then((levels) => levels.items.find((level) => level.name === 'Gold').warnPercent)`,
+		&warns)
+
+	if warns != 80 {
+		t.Errorf("Gold was kept warning at %d; want 80, as the form said", warns)
+	}
+
+	p.run("correct Gold", chromedp.Evaluate(`[...document.querySelectorAll('#table-sla tbody tr')]
+		.find((row) => row.textContent.includes('Gold')).querySelector('button.link:not(.danger)').click()`, nil))
+	p.waitForText("#sla-form-title", "Gold")
+
+	if value := p.value(`#form-sla [name="warnPercent"]`); value != "80" {
+		t.Errorf("correcting Gold shows it warning at %q; want 80", value)
+	}
+
+	p.run("put the correction away", p.click("#sla-cancel"))
+	p.waitForText("#sla-form-title", "Add a service level")
 
 	if row := p.text("#table-sla tbody"); !strings.Contains(row, "around the clock") {
 		t.Errorf("a level with no calendar reads %q; want it counting around the clock", row)

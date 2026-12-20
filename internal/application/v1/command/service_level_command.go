@@ -12,5 +12,6 @@ type ServiceLevelCommand struct {
 	FirstResponseMinutes *int
 	UpdateMinutes        *int
 	SolutionMinutes      *int
+	WarnPercent          *int
 	Valid                *bool
 }

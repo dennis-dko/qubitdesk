@@ -228,17 +228,7 @@ func (s *TicketApplicationService) counter(
 	ctx context.Context,
 	level *model.ServiceLevel,
 ) (func(from time.Time, minutes int) *time.Time, error) {
-	var (
-		calendar *model.Calendar
-		err      error
-	)
-
-	if level.CalendarID != nil {
-		calendar, err = s.calendars.GetByID(ctx, *level.CalendarID)
-	} else {
-		calendar, err = s.installationCalendar(ctx)
-	}
-
+	calendar, err := s.levelCalendar(ctx, level)
 	if err != nil {
 		return nil, err
 	}
@@ -271,6 +261,59 @@ func (s *TicketApplicationService) counter(
 
 		return &due
 	}, nil
+}
+
+// warner is when a service level warns that a promise is about to run out: the
+// moment its warning share of the promise's minutes has passed, counted back
+// from the moment the promise is due through the calendar it was counted in,
+// so that the rest of the promise's time lies between the warning and the due
+// moment. A level warning of nothing, a promise of no minutes, or a calendar in
+// which the time never passes warns never.
+func (s *TicketApplicationService) warner(
+	ctx context.Context,
+	level *model.ServiceLevel,
+) (func(due time.Time, minutes int) (time.Time, bool), error) {
+	if level.WarnPercent <= 0 {
+		return func(time.Time, int) (time.Time, bool) { return time.Time{}, false }, nil
+	}
+
+	calendar, err := s.levelCalendar(ctx, level)
+	if err != nil {
+		return nil, err
+	}
+
+	rest := func(minutes int) int { return minutes - minutes*level.WarnPercent/100 }
+
+	if calendar == nil {
+		return func(due time.Time, minutes int) (time.Time, bool) {
+			if minutes <= 0 {
+				return time.Time{}, false
+			}
+
+			return due.Add(-time.Duration(rest(minutes)) * time.Minute), true
+		}, nil
+	}
+
+	zone, place := s.wallOf(ctx, calendar)
+
+	return func(due time.Time, minutes int) (time.Time, bool) {
+		if minutes <= 0 {
+			return time.Time{}, false
+		}
+
+		return calendar.Before(due, rest(minutes), zone, place)
+	}, nil
+}
+
+// levelCalendar is the calendar a service level counts its minutes in: its
+// own, or the installation's where it names none - nil, around the clock,
+// where there is neither.
+func (s *TicketApplicationService) levelCalendar(ctx context.Context, level *model.ServiceLevel) (*model.Calendar, error) {
+	if level.CalendarID != nil {
+		return s.calendars.GetByID(ctx, *level.CalendarID)
+	}
+
+	return s.installationCalendar(ctx)
 }
 
 // wallOf is the zone a calendar's hours are read off the wall in and the place

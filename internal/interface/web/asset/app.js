@@ -583,6 +583,7 @@ const FIELD_NAMES = {
   firstResponseMinutes: 'First response (minutes)',
   updateMinutes: 'Between answers (minutes)',
   solutionMinutes: 'Solution (minutes)',
+  warnPercent: 'Warn after (% of the time)',
   sourceObject: 'From',
   serviceLevelId: 'Service level',
   actions: 'Steps',
@@ -7284,6 +7285,7 @@ function editSla(level) {
   form.elements.firstResponseMinutes.value = String(level.firstResponseMinutes);
   form.elements.updateMinutes.value = String(level.updateMinutes);
   form.elements.solutionMinutes.value = String(level.solutionMinutes);
+  form.elements.warnPercent.value = String(level.warnPercent ?? 0);
   form.elements.valid.checked = level.valid;
   fillSlaCalendars(form, level.calendarId);
 
@@ -7328,6 +7330,7 @@ function saveSla(form) {
     firstResponseMinutes: Number(form.elements.firstResponseMinutes.value),
     updateMinutes: Number(form.elements.updateMinutes.value),
     solutionMinutes: Number(form.elements.solutionMinutes.value),
+    warnPercent: Number(form.elements.warnPercent.value),
     valid: form.elements.valid.checked,
 
     // Said out loud when there is none: a calendar sent as nothing cannot be
@@ -7873,6 +7876,12 @@ const PLAN_EVENT_TITLES = {
   ArticleCreate: 'Article added',
   TicketPendingReminderReached: 'Reminder due',
   TicketLockTimeout: 'Lock ran out',
+  TicketFirstResponseWarning: 'First answer due soon',
+  TicketFirstResponseOverdue: 'First answer overdue',
+  TicketUpdateWarning: 'Next answer due soon',
+  TicketUpdateOverdue: 'Next answer overdue',
+  TicketSolutionWarning: 'Solution due soon',
+  TicketSolutionOverdue: 'Solution overdue',
 };
 
 /** An event a plan can run on, in the reader's language. */

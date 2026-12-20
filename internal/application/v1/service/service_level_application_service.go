@@ -147,6 +147,14 @@ func (s *SLAApplicationService) apply(
 		invalid = append(invalid, "solutionMinutes")
 	}
 
+	if cmd.WarnPercent != nil {
+		if *cmd.WarnPercent < 0 || *cmd.WarnPercent > model.MaxWarnPercent {
+			invalid = append(invalid, "warnPercent")
+		} else {
+			level.WarnPercent = *cmd.WarnPercent
+		}
+	}
+
 	if cmd.Valid != nil {
 		level.Valid = *cmd.Valid
 	}

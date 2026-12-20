@@ -66,11 +66,26 @@ const EventTicketPendingReminderReached TicketEvent = "TicketPendingReminderReac
 // ticket. Only the application raises it, as it does the reminder.
 const EventTicketLockTimeout TicketEvent = "TicketLockTimeout"
 
+// The service level's warnings and overruns: a promise made to a ticket - its
+// first answer, its next answer, its solution - about to run out once its
+// level's warning share of the time has passed, and run out unkept. Only the
+// application raises them, each once for every moment a promise falls due.
+const (
+	EventTicketFirstResponseWarning TicketEvent = "TicketFirstResponseWarning"
+	EventTicketFirstResponseOverdue TicketEvent = "TicketFirstResponseOverdue"
+	EventTicketUpdateWarning        TicketEvent = "TicketUpdateWarning"
+	EventTicketUpdateOverdue        TicketEvent = "TicketUpdateOverdue"
+	EventTicketSolutionWarning      TicketEvent = "TicketSolutionWarning"
+	EventTicketSolutionOverdue      TicketEvent = "TicketSolutionOverdue"
+)
+
 // NotificationEvents are every event a notification can be sent on, in the
 // order a form offers them: those a plan can run on, and those only the
 // application raises.
 func NotificationEvents() []TicketEvent {
-	return append(TicketEvents(), EventTicketPendingReminderReached, EventTicketLockTimeout)
+	return append(TicketEvents(), EventTicketPendingReminderReached, EventTicketLockTimeout,
+		EventTicketFirstResponseWarning, EventTicketFirstResponseOverdue, EventTicketUpdateWarning,
+		EventTicketUpdateOverdue, EventTicketSolutionWarning, EventTicketSolutionOverdue)
 }
 
 // TicketEvents are every event a plan can run on, in the order a form offers

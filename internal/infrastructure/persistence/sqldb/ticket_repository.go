@@ -29,7 +29,7 @@ var _ repository.TicketRepository = (*TicketRepository)(nil)
 const ticketColumns = "id, number, title, queue_id, state_id, priority_id, type_id, owner_id, responsible_id, " +
 	"contact_id, organisation_id, locked, locked_at, channel, created_by, created_at, updated_at, closed_at, " +
 	"pending_until, service_level_id, first_response_due, first_response_at, solution_due, update_due, merged_into, " +
-	"reminded_at"
+	"reminded_at, escalations"
 
 func (r *TicketRepository) Create(
 	ctx context.Context,
@@ -503,6 +503,7 @@ func scanTicket(row scanner) (*model.Ticket, error) {
 		owner, responsible, createdBy sql.NullInt64
 		contact, organisation, level  sql.NullInt64
 		mergedInto                    sql.NullInt64
+		escalations                   sql.NullString
 		channel                       string
 		lockedAt, created, updated    dateTime
 		closed, pending, reminded     dateTime
@@ -514,7 +515,7 @@ func scanTicket(row scanner) (*model.Ticket, error) {
 		&ticket.TypeID, &owner, &responsible, &contact, &organisation, &ticket.Locked, &lockedAt, &channel,
 		&createdBy,
 		&created, &updated, &closed, &pending, &level, &responseDue, &respondedAt, &solutionDue, &updateDue,
-		&mergedInto, &reminded)
+		&mergedInto, &reminded, &escalations)
 	if err != nil {
 		return nil, err
 	}
@@ -538,6 +539,10 @@ func scanTicket(row scanner) (*model.Ticket, error) {
 	ticket.UpdateDue = ptr(updateDue)
 	ticket.MergedInto = optionalID(mergedInto)
 	ticket.RemindedAt = ptr(reminded)
+
+	if ticket.Escalations, err = escalationsOf(escalations); err != nil {
+		return nil, err
+	}
 
 	return &ticket, nil
 }

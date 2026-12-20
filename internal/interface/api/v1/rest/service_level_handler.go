@@ -21,7 +21,8 @@ func NewServiceLevelHandler(levels *service.SLAApplicationService, authz *Author
 }
 
 // ServiceLevelResponse is a service level. A calendarId of null counts around
-// the clock; a minute count of zero makes no promise.
+// the clock; a minute count of zero makes no promise, and a warnPercent of
+// zero warns of nothing.
 type ServiceLevelResponse struct {
 	ID                   uint   `json:"id"`
 	Name                 string `json:"name"`
@@ -30,6 +31,7 @@ type ServiceLevelResponse struct {
 	FirstResponseMinutes int    `json:"firstResponseMinutes"`
 	UpdateMinutes        int    `json:"updateMinutes"`
 	SolutionMinutes      int    `json:"solutionMinutes"`
+	WarnPercent          int    `json:"warnPercent"`
 	Valid                bool   `json:"valid"`
 }
 
@@ -43,6 +45,7 @@ type ServiceLevelRequest struct {
 	FirstResponseMinutes *int    `json:"firstResponseMinutes"`
 	UpdateMinutes        *int    `json:"updateMinutes"`
 	SolutionMinutes      *int    `json:"solutionMinutes"`
+	WarnPercent          *int    `json:"warnPercent"`
 	Valid                *bool   `json:"valid"`
 }
 
@@ -50,7 +53,7 @@ func newServiceLevelResponse(level *model.ServiceLevel) ServiceLevelResponse {
 	return ServiceLevelResponse{
 		ID: level.ID, Name: level.Name, Description: level.Description, CalendarID: level.CalendarID,
 		FirstResponseMinutes: level.FirstResponseMinutes, UpdateMinutes: level.UpdateMinutes,
-		SolutionMinutes: level.SolutionMinutes, Valid: level.Valid,
+		SolutionMinutes: level.SolutionMinutes, WarnPercent: level.WarnPercent, Valid: level.Valid,
 	}
 }
 
@@ -58,7 +61,7 @@ func (r ServiceLevelRequest) command() command.ServiceLevelCommand {
 	return command.ServiceLevelCommand{
 		Name: r.Name, Description: r.Description, CalendarID: r.CalendarID, ClearCalendar: r.ClearCalendar,
 		FirstResponseMinutes: r.FirstResponseMinutes, UpdateMinutes: r.UpdateMinutes,
-		SolutionMinutes: r.SolutionMinutes, Valid: r.Valid,
+		SolutionMinutes: r.SolutionMinutes, WarnPercent: r.WarnPercent, Valid: r.Valid,
 	}
 }
 

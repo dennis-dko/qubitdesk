@@ -2,6 +2,8 @@ package sqldb
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -68,6 +70,71 @@ func (r *TicketRepository) Remind(
 	return r.guarded(ctx, nil,
 		"UPDATE tickets SET reminded_at = ? WHERE id = ? AND pending_until = ? AND reminded_at = ?",
 		now, id, pendingUntil, *reminded)
+}
+
+func (r *TicketRepository) OwedTickets(ctx context.Context) ([]*model.Ticket, error) {
+	return r.tickets(ctx, "SELECT "+ticketColumns+" FROM tickets WHERE service_level_id IS NOT NULL AND "+
+		"closed_at IS NULL AND ((first_response_due IS NOT NULL AND first_response_at IS NULL) OR "+
+		"update_due IS NOT NULL OR solution_due IS NOT NULL) ORDER BY id")
+}
+
+func (r *TicketRepository) Escalate(
+	ctx context.Context,
+	ticket *model.Ticket,
+	told map[model.TicketEvent]time.Time,
+) (bool, error) {
+	now, err := escalationText(told)
+	if err != nil {
+		return false, err
+	}
+
+	was, err := escalationText(ticket.Escalations)
+	if err != nil {
+		return false, err
+	}
+
+	if was == nil {
+		return r.guarded(ctx, nil, "UPDATE tickets SET escalations = ? WHERE id = ? AND escalations IS NULL",
+			now, ticket.ID)
+	}
+
+	return r.guarded(ctx, nil, "UPDATE tickets SET escalations = ? WHERE id = ? AND escalations = ?",
+		now, ticket.ID, was)
+}
+
+// escalationText is what a ticket's agents were told of its service level,
+// as it is stored: its moments in UTC, so that the same record always reads
+// the same - a guard compares it as text - and nothing where nothing was told.
+func escalationText(told map[model.TicketEvent]time.Time) (any, error) {
+	if len(told) == 0 {
+		return nil, nil
+	}
+
+	inUTC := make(map[model.TicketEvent]time.Time, len(told))
+	for event, due := range told {
+		inUTC[event] = due.UTC()
+	}
+
+	text, err := json.Marshal(inUTC)
+	if err != nil {
+		return nil, err
+	}
+
+	return string(text), nil
+}
+
+// escalationsOf reads what escalationText stored.
+func escalationsOf(text sql.NullString) (map[model.TicketEvent]time.Time, error) {
+	if !text.Valid || text.String == "" {
+		return nil, nil
+	}
+
+	var told map[model.TicketEvent]time.Time
+	if err := json.Unmarshal([]byte(text.String), &told); err != nil {
+		return nil, err
+	}
+
+	return told, nil
 }
 
 func (r *TicketRepository) FreeLock(

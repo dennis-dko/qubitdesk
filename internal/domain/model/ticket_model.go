@@ -65,6 +65,12 @@ type Ticket struct {
 	// that a change carrying a ticket read before cannot put an older one back.
 	RemindedAt *time.Time
 
+	// Escalations are the service level's warnings and overruns the agents
+	// around the ticket were told of, each with the moment its promise was due
+	// when they were: written by the housekeeping alone, like RemindedAt, so
+	// that each is told once for every moment a promise falls due.
+	Escalations map[TicketEvent]time.Time
+
 	// ServiceLevelID is the service level the ticket is owed, where it has one;
 	// the moments below are counted from its opening in the level's calendar,
 	// and are empty for a promise the level does not make.

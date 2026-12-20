@@ -285,6 +285,11 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// When a ticket waiting for a reminder was last reminded of.
 		20261220010000: {UP: func(d migration.Datasource) error { return addTicketRemindedAt(d, dialect) }},
+
+		// What a service level warns at, and which of its warnings and overruns
+		// the agents around a ticket were told of.
+		20261220020000: {UP: func(d migration.Datasource) error { return addServiceLevelWarnPercent(d) }},
+		20261220030000: {UP: func(d migration.Datasource) error { return addTicketEscalations(d) }},
 	})
 }
 
@@ -1831,6 +1836,21 @@ func addMailAccountProfile(d migration.Datasource, dialect string) error {
 // moment comes and once a day after, rather than every minute.
 func addTicketRemindedAt(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE tickets ADD COLUMN reminded_at %s`, timestamp(dialect)))
+}
+
+// addServiceLevelWarnPercent keeps how much of a promise's time has passed
+// when a service level warns that it is about to run out; nought, which every
+// level already there starts with, warns of nothing.
+func addServiceLevelWarnPercent(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE service_levels ADD COLUMN warn_percent INT NOT NULL DEFAULT 0`)
+}
+
+// addTicketEscalations keeps which of its service level's warnings and
+// overruns the agents around a ticket were told of, and for which moment, so
+// that the minute's housekeeping tells each once for every moment a promise
+// falls due. A short text, read and written whole by the housekeeping alone.
+func addTicketEscalations(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE tickets ADD COLUMN escalations TEXT`)
 }
 
 // addQueueFollowUpRejection keeps what the sender of an answer to a finished

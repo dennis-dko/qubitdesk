@@ -1360,6 +1360,17 @@ func main() {
 		if reminded > 0 {
 			ctx.Logger.Infof("ticket housekeeping reminded of %d ticket(s) whose reminder was due", reminded)
 		}
+
+		escalated, err := tickets.Escalate(ctx, time.Now())
+		if err != nil {
+			ctx.Logger.Errorf("ticket escalations: %v", err)
+
+			return
+		}
+
+		if escalated > 0 {
+			ctx.Logger.Infof("ticket housekeeping told %d ticket(s)' agents what their service level warns of", escalated)
+		}
 	})
 
 	// The jobs whose time-based plans owe them a run. Every minute.
