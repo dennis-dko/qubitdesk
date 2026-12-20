@@ -103,6 +103,8 @@ var entityNouns = map[string]string{
 	"link":              "link",
 	"macro":             "macro",
 	"mailbox":           "mailbox",
+	"mailfilter":        "mail filter",
+	"mailoauth":         "sign-in profile",
 	"notification":      "notification",
 	"option":            "option",
 	"organisation":      "organisation",
