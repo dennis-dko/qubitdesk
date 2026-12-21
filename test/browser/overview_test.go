@@ -35,7 +35,14 @@ func TestTheOverviewCountsAnAgentsWorkAndOpensIt(t *testing.T) {
 		`document.querySelector('.overview-tile[data-tile="owned"] .overview-value').textContent`, "1")
 	p.waitForText("#table-overview-queues tbody", "Service Desk")
 
-	if desk := p.text("#table-overview-queues tbody tr:first-child"); !strings.Contains(desk, "2") {
+	// The Service Desk's own row, found by its name: Junk, which ships beside it,
+	// sorts before it, and Monitoring's row under it carries its name too.
+	var desk string
+
+	p.awaitJSON(`[...document.querySelectorAll('#table-overview-queues tbody tr')]
+		.find((row) => row.cells[0].textContent.trim() === 'Service Desk')?.textContent ?? ''`, &desk)
+
+	if !strings.Contains(desk, "2") {
 		t.Errorf("the desk's row reads %q; want its two new tickets", desk)
 	}
 
