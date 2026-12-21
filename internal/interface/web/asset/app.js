@@ -10194,22 +10194,25 @@ function fieldValuesOf(form, field) {
   }
 }
 
-/**
- * Draws the controls of a ticket's dynamic fields into its form: every field kept
- * on tickets that is still offered and, on a correction, every one the ticket
- * holds a value of, retired or not, because a value may stay - an option taken
- * off its field among them. Drawn anew only when that changes, because every
- * date field is drawn in the reader's convention for good; what the ticket holds
- * is filled in every time, and kept beside the controls so that a correction
- * sends only what changed.
- */
+/** Draws the controls of a ticket's dynamic fields into its form; see drawFieldControls. */
 function drawTicketFields(form, ticket) {
-  const box = $('#ticket-fields', form);
+  drawFieldControls(form, $('#ticket-fields', form), 'ticket', ticket?.fields ?? {});
+}
+
+/**
+ * Draws the controls of a record's dynamic fields into the box of its form:
+ * every field kept on its kind that is still offered and, on a correction,
+ * every one the record holds a value of, retired or not, because a value may
+ * stay - an option taken off its field among them. Drawn anew only when that
+ * changes, because every date field is drawn in the reader's convention for
+ * good; what the record holds is filled in every time, and kept beside the
+ * controls so that a correction sends only what changed.
+ */
+function drawFieldControls(form, box, object, held = {}) {
   if (!box) return;
 
-  const held = ticket?.fields ?? {};
   const fields = cache.dynamicFields
-    .filter((field) => field.object === 'ticket' && (field.valid || held[field.name]?.length))
+    .filter((field) => field.object === object && (field.valid || held[field.name]?.length))
     .map((field) => ({ ...field, options: [...field.options, ...optionsNoLongerOffered(field, held[field.name])] }));
 
   const drawn = JSON.stringify(fields);
@@ -10225,18 +10228,24 @@ function drawTicketFields(form, ticket) {
   box.hidden = fields.length === 0;
 }
 
-/**
- * What a ticket's form sends of its dynamic fields: on opening, every field given
- * a value; on a correction only what changed from what the ticket held - as a set,
- * because the order a list shows its options in is not the order they were
- * chosen in - so that a value somebody else changed meanwhile is not put back.
- */
+/** What a ticket's form sends of its dynamic fields; see fieldsSent. */
 function ticketFieldsSent(form, correcting) {
-  const held = JSON.parse($('#ticket-fields', form)?.dataset.held || '{}');
+  return fieldsSent(form, $('#ticket-fields', form), 'ticket', correcting);
+}
+
+/**
+ * What a record's form sends of its dynamic fields: on making it, every field
+ * given a value; on a correction only what changed from what the record held -
+ * as a set, because the order a list shows its options in is not the order
+ * they were chosen in - so that a value somebody else changed meanwhile is not
+ * put back.
+ */
+function fieldsSent(form, box, object, correcting) {
+  const held = JSON.parse(box?.dataset.held || '{}');
   const fields = {};
 
   for (const field of cache.dynamicFields) {
-    if (field.object !== 'ticket' || !form.elements[`dynamic.${field.name}`]) continue;
+    if (field.object !== object || !form.elements[`dynamic.${field.name}`]) continue;
 
     const values = fieldValuesOf(form, field);
     const before = held[field.name] ?? [];
@@ -10443,6 +10452,11 @@ const CUSTOMER_PAGE = 50;
 async function loadCustomers() {
   if (!can('customers:read')) return;
 
+  for (const kind of Object.keys(CUSTOMER_FORMS)) {
+    const form = $(`#form-${kind}`);
+    if (form && !beingEdited(form) && !form.elements.id.value) drawFieldControls(form, $(`#${kind}-fields`, form), kind);
+  }
+
   await Promise.all([
     loadOrganisationPage(),
     loadContactPage(),
@@ -10489,7 +10503,10 @@ function organisationRow(organisation) {
       : '–'),
     el('td', { text: organisation.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editCustomer('organisation', organisation) }),
+      el('button', {
+        class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'),
+        onclick: () => editCustomer('organisation', organisation).catch((err) => toastFailure(err)),
+      }),
       deleteButton({
         label: `${t('field.organisationId', 'Organisation')} "${organisation.name}"`,
         path: `/organisations/${organisation.id}`,
@@ -10530,7 +10547,10 @@ function contactRow(contact) {
     el('td', { text: contact.hasPortalAccount ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { text: contact.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
-      el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editCustomer('contact', contact) }),
+      el('button', {
+        class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'),
+        onclick: () => editCustomer('contact', contact).catch((err) => toastFailure(err)),
+      }),
       ...(can('customers:write') ? portalActions(contact) : []),
       deleteButton({
         label: `${t('field.contactId', 'Contact')} "${contact.name}"`,
@@ -12896,10 +12916,15 @@ function wirePortal() {
   $('#portal-ticket-close').addEventListener('click', closePortalTicket);
 }
 
-/** Opens an organisation or a contact in its card's form, to correct it. */
-function editCustomer(kind, entry) {
+/**
+ * Opens an organisation or a contact in its card's form, to correct it. The
+ * record is read first: a page of them carries no fields' values, so the
+ * row alone would show the fields empty and the correction would clear them.
+ */
+async function editCustomer(kind, entry) {
   const form = $(`#form-${kind}`);
   const card = CUSTOMER_FORMS[kind];
+  const read = await api(`${card.path}/${entry.id}`);
 
   form.elements.id.value = String(entry.id);
   for (const field of card.fields) form.elements[field].value = entry[field] ?? '';
@@ -12911,6 +12936,8 @@ function editCustomer(kind, entry) {
   } else {
     form.elements.domains.value = (entry.domains ?? []).join('\n');
   }
+
+  drawFieldControls(form, $(`#${kind}-fields`, form), kind, read?.fields ?? {});
 
   // Drawn rather than declared with a key, because it carries the entry's name;
   // see editRole for why the key has to come off.
@@ -12932,6 +12959,7 @@ function resetCustomerForm(kind) {
 
   form.reset();
   form.elements.id.value = '';
+  drawFieldControls(form, $(`#${kind}-fields`, form), kind);
 
   if (kind === 'contact') offerFound('contactOrganisation', null);
 
@@ -12965,6 +12993,8 @@ function saveCustomer(kind, form) {
     // commas: a domain holds neither.
     sent.domains = form.elements.domains.value.split(/[\s,;]+/).filter(Boolean);
   }
+
+  Object.assign(sent, fieldsSent(form, $(`#${kind}-fields`, form), kind, Boolean(id)));
 
   const body = JSON.stringify(sent);
 

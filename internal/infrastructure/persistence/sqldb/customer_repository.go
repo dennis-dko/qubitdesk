@@ -86,6 +86,10 @@ func (r *OrganisationRepository) GetByID(ctx context.Context, id uint) (*model.O
 		return nil, err
 	}
 
+	if organisation.Fields, err = fieldValues(ctx, r.base, model.FieldOnOrganisation, id); err != nil {
+		return nil, err
+	}
+
 	return organisation, nil
 }
 
@@ -105,7 +109,11 @@ func (r *OrganisationRepository) Save(ctx context.Context, organisation *model.O
 			return translateOrganisationErr(insertErr, organisation.Number)
 		}
 
-		return writeDomains(ctx, tx, id, organisation.Domains)
+		if err := writeDomains(ctx, tx, id, organisation.Domains); err != nil {
+			return err
+		}
+
+		return writeFieldChanges(ctx, tx, id, organisation.FieldChanges)
 	})
 	if err != nil {
 		return nil, r.namedOwner(ctx, err)
@@ -131,7 +139,11 @@ func (r *OrganisationRepository) Update(ctx context.Context, organisation *model
 			return apperror.NotFound("organisation", strconv.FormatUint(uint64(organisation.ID), 10))
 		}
 
-		return writeDomains(ctx, tx, organisation.ID, organisation.Domains)
+		if err := writeDomains(ctx, tx, organisation.ID, organisation.Domains); err != nil {
+			return err
+		}
+
+		return writeFieldChanges(ctx, tx, organisation.ID, organisation.FieldChanges)
 	})
 	if err != nil {
 		return nil, r.namedOwner(ctx, err)
@@ -140,11 +152,16 @@ func (r *OrganisationRepository) Update(ctx context.Context, organisation *model
 	return r.GetByID(ctx, organisation.ID)
 }
 
-// Delete removes an organisation and its domains, which nothing else names.
+// Delete removes an organisation with its domains and the values of its
+// dynamic fields, which nothing else names.
 func (r *OrganisationRepository) Delete(ctx context.Context, id uint) error {
 	return r.withTx(ctx, func(tx base) error {
 		if _, err := tx.exec(ctx, "DELETE FROM organisation_domains WHERE organisation_id = ?", id); err != nil {
 			return apperror.Internal(err)
+		}
+
+		if err := deleteFieldValues(ctx, tx, model.FieldOnOrganisation, id); err != nil {
+			return err
 		}
 
 		affected, err := tx.exec(ctx, "DELETE FROM organisations WHERE id = ?", id)
@@ -364,6 +381,10 @@ func (r *ContactRepository) GetByID(ctx context.Context, id uint) (*model.Contac
 		return nil, apperror.Internal(err)
 	}
 
+	if contact.Fields, err = fieldValues(ctx, r.base, model.FieldOnContact, id); err != nil {
+		return nil, err
+	}
+
 	return contact, nil
 }
 
@@ -395,32 +416,54 @@ func (r *ContactRepository) GetByEmail(ctx context.Context, email string) (*mode
 	return contact, nil
 }
 
+// Save stores a new contact with the values of its dynamic fields, in one
+// transaction.
 func (r *ContactRepository) Save(ctx context.Context, contact *model.Contact) (*model.Contact, error) {
-	id, err := r.insert(ctx,
-		"INSERT INTO contacts (organisation_id, name, email, phone, note, valid, sees_organisation, created_at) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		contact.OrganisationID, contact.Name, nullableText(contact.Email), contact.Phone, contact.Note,
-		contact.Valid, contact.SeesOrganisation, contact.CreatedAt)
+	var id uint
+
+	err := r.withTx(ctx, func(tx base) error {
+		var insertErr error
+
+		id, insertErr = tx.insert(ctx,
+			"INSERT INTO contacts (organisation_id, name, email, phone, note, valid, sees_organisation, created_at) "+
+				"VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			contact.OrganisationID, contact.Name, nullableText(contact.Email), contact.Phone, contact.Note,
+			contact.Valid, contact.SeesOrganisation, contact.CreatedAt)
+		if insertErr != nil {
+			return translateContactErr(insertErr, contact.Email)
+		}
+
+		return writeFieldChanges(ctx, tx, id, contact.FieldChanges)
+	})
 	if err != nil {
-		return nil, translateContactErr(err, contact.Email)
+		return nil, err
 	}
 
 	return r.GetByID(ctx, id)
 }
 
+// Update stores a contact and the values of its dynamic fields as they are
+// now, in one transaction.
 func (r *ContactRepository) Update(ctx context.Context, contact *model.Contact) (*model.Contact, error) {
-	found, err := r.update(ctx, "contacts",
-		"UPDATE contacts SET organisation_id = ?, name = ?, email = ?, phone = ?, note = ?, valid = ?, "+
-			"sees_organisation = ? WHERE id = ?",
-		contact.ID,
-		contact.OrganisationID, contact.Name, nullableText(contact.Email), contact.Phone, contact.Note,
-		contact.Valid, contact.SeesOrganisation, contact.ID)
-	if err != nil {
-		return nil, translateContactErr(err, contact.Email)
-	}
+	err := r.withTx(ctx, func(tx base) error {
+		found, updateErr := tx.update(ctx, "contacts",
+			"UPDATE contacts SET organisation_id = ?, name = ?, email = ?, phone = ?, note = ?, valid = ?, "+
+				"sees_organisation = ? WHERE id = ?",
+			contact.ID,
+			contact.OrganisationID, contact.Name, nullableText(contact.Email), contact.Phone, contact.Note,
+			contact.Valid, contact.SeesOrganisation, contact.ID)
+		if updateErr != nil {
+			return translateContactErr(updateErr, contact.Email)
+		}
 
-	if !found {
-		return nil, apperror.NotFound("contact", strconv.FormatUint(uint64(contact.ID), 10))
+		if !found {
+			return apperror.NotFound("contact", strconv.FormatUint(uint64(contact.ID), 10))
+		}
+
+		return writeFieldChanges(ctx, tx, contact.ID, contact.FieldChanges)
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	return r.GetByID(ctx, contact.ID)
@@ -451,6 +494,10 @@ func (r *ContactRepository) Delete(ctx context.Context, id uint) error {
 	return r.withTx(ctx, func(tx base) error {
 		if _, err := tx.exec(ctx, "UPDATE tickets SET contact_id = NULL WHERE contact_id = ?", id); err != nil {
 			return apperror.Internal(err)
+		}
+
+		if err := deleteFieldValues(ctx, tx, model.FieldOnContact, id); err != nil {
+			return err
 		}
 
 		affected, err := tx.exec(ctx, "DELETE FROM contacts WHERE id = ?", id)

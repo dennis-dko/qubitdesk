@@ -46,6 +46,10 @@ type OrganisationResponse struct {
 	Domains   []string  `json:"domains"`
 	Valid     bool      `json:"valid"`
 	CreatedAt time.Time `json:"createdAt"`
+
+	// Fields are the values of its dynamic fields by field name, on an answer
+	// about one organisation rather than a page of them.
+	Fields map[string][]string `json:"fields,omitempty"`
 }
 
 // OrganisationRequest creates or changes an organisation; on a change an absent
@@ -58,6 +62,9 @@ type OrganisationRequest struct {
 	Note    *string   `json:"note"`
 	Domains *[]string `json:"domains"`
 	Valid   *bool     `json:"valid"`
+
+	// Fields sets the dynamic fields it names; one it does not name is left.
+	Fields map[string][]string `json:"fields"`
 }
 
 // ContactResponse is a contact as the API hands it out, naming its organisation
@@ -76,6 +83,10 @@ type ContactResponse struct {
 	HasPortalAccount bool      `json:"hasPortalAccount"`
 	SeesOrganisation bool      `json:"seesOrganisation"`
 	CreatedAt        time.Time `json:"createdAt"`
+
+	// Fields are the values of its dynamic fields by field name, on an answer
+	// about one contact rather than a page of them.
+	Fields map[string][]string `json:"fields,omitempty"`
 }
 
 // ContactRequest creates or changes a contact; on a change an absent field is
@@ -90,6 +101,9 @@ type ContactRequest struct {
 	ClearOrganisation bool    `json:"clearOrganisation"`
 	Valid             *bool   `json:"valid"`
 	SeesOrganisation  *bool   `json:"seesOrganisation"`
+
+	// Fields sets the dynamic fields it names; one it does not name is left.
+	Fields map[string][]string `json:"fields"`
 }
 
 // PortalAccessRequest gives a contact the portal: the initial password the
@@ -113,14 +127,36 @@ func newContactResponse(c *model.Contact, organisations map[uint]string) Contact
 	}
 }
 
-// contactResponse answers with one contact, naming its organisation.
+// contactResponse answers with one contact, naming its organisation, with its
+// fields' values.
 func (h *CustomerHandler) contactResponse(c *gofr.Context, contact *model.Contact) (any, error) {
 	names, err := h.customers.OrganisationNames(c, []*model.Contact{contact})
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	return newContactResponse(contact, names), nil
+	fields, err := h.customers.ContactFields(c, contact)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	answer := newContactResponse(contact, names)
+	answer.Fields = fields
+
+	return answer, nil
+}
+
+// organisationResponse answers with one organisation, with its fields' values.
+func (h *CustomerHandler) organisationResponse(c *gofr.Context, organisation *model.Organisation) (any, error) {
+	fields, err := h.customers.OrganisationFields(c, organisation)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	answer := newOrganisationResponse(organisation)
+	answer.Fields = fields
+
+	return answer, nil
 }
 
 // ListOrganisations handles GET /api/v1/organisations.
@@ -161,7 +197,7 @@ func (h *CustomerHandler) GetOrganisation(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return newOrganisationResponse(organisation), nil
+	return h.organisationResponse(c, organisation)
 }
 
 // CreateOrganisation handles POST /api/v1/organisations.
@@ -180,7 +216,7 @@ func (h *CustomerHandler) CreateOrganisation(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return newOrganisationResponse(organisation), nil
+	return h.organisationResponse(c, organisation)
 }
 
 // UpdateOrganisation handles PUT /api/v1/organisations/{id}.
@@ -204,7 +240,7 @@ func (h *CustomerHandler) UpdateOrganisation(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return newOrganisationResponse(organisation), nil
+	return h.organisationResponse(c, organisation)
 }
 
 // DeleteOrganisation handles DELETE /api/v1/organisations/{id}.
@@ -415,7 +451,7 @@ func customerListFilter(c *gofr.Context) (service.CustomerListFilter, error) {
 func (r OrganisationRequest) command() command.OrganisationCommand {
 	return command.OrganisationCommand{
 		Name: r.Name, Number: r.Number, Address: r.Address, URL: r.URL, Note: r.Note, Domains: r.Domains,
-		Valid: r.Valid,
+		Valid: r.Valid, Fields: r.Fields,
 	}
 }
 
@@ -423,5 +459,6 @@ func (r ContactRequest) command() command.ContactCommand {
 	return command.ContactCommand{
 		Name: r.Name, Email: r.Email, Phone: r.Phone, Note: r.Note, OrganisationID: r.OrganisationID,
 		ClearOrganisation: r.ClearOrganisation, Valid: r.Valid, SeesOrganisation: r.SeesOrganisation,
+		Fields: r.Fields,
 	}
 }

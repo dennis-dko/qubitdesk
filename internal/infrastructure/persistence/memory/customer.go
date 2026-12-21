@@ -71,6 +71,7 @@ func (r *OrganisationRepository) Save(_ context.Context, organisation *model.Org
 
 	kept := *organisation
 	kept.Domains = slices.Clone(organisation.Domains)
+	kept.Fields, kept.FieldChanges = withFieldChanges(nil, organisation.FieldChanges), nil
 
 	return r.items.add(&kept, func(o *model.Organisation, id uint) { o.ID = id }), nil
 }
@@ -84,8 +85,14 @@ func (r *OrganisationRepository) Update(_ context.Context, organisation *model.O
 		return nil, err
 	}
 
+	stored, err := r.items.get(organisation.ID)
+	if err != nil {
+		return nil, err
+	}
+
 	kept := *organisation
 	kept.Domains = slices.Clone(organisation.Domains)
+	kept.Fields, kept.FieldChanges = withFieldChanges(stored.Fields, organisation.FieldChanges), nil
 
 	return r.items.update(organisation.ID, &kept)
 }
@@ -249,6 +256,7 @@ func (r *ContactRepository) Save(_ context.Context, contact *model.Contact) (*mo
 
 	saved := *contact
 	saved.UserID = nil
+	saved.Fields, saved.FieldChanges = withFieldChanges(nil, contact.FieldChanges), nil
 
 	return r.items.add(&saved, func(c *model.Contact, id uint) { c.ID = id }), nil
 }
@@ -269,6 +277,7 @@ func (r *ContactRepository) Update(_ context.Context, contact *model.Contact) (*
 
 	updated := *contact
 	updated.UserID = stored.UserID
+	updated.Fields, updated.FieldChanges = withFieldChanges(stored.Fields, contact.FieldChanges), nil
 
 	return r.items.update(contact.ID, &updated)
 }

@@ -122,8 +122,12 @@ func TestSavingKeepsAnOrganisationNoListHolds(t *testing.T) {
 	}
 
 	p.run("correct Zoe", chromedp.Evaluate(`[...document.querySelectorAll('#table-contact tbody tr')]
-		.find((row) => row.textContent.includes('Zoe Zimmer')).querySelector('button.link:not(.danger)').click()`, nil),
-		chromedp.SetValue(`#form-contact [name="phone"]`, "+49 30 9", chromedp.ByQuery),
+		.find((row) => row.textContent.includes('Zoe Zimmer')).querySelector('button.link:not(.danger)').click()`, nil))
+
+	// The correction reads the contact before it fills the form, so typing
+	// waits until it is hers.
+	p.waitForValue(`#form-contact [name="id"]`)
+	p.run("give her a phone", chromedp.SetValue(`#form-contact [name="phone"]`, "+49 30 9", chromedp.ByQuery),
 		p.click("#contact-submit"))
 	p.waitForText("#table-contact tbody", "+49 30 9")
 

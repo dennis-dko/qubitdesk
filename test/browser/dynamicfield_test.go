@@ -232,3 +232,56 @@ func (p *page) becomeCustomerWithATicket(fields map[string][]string) {
 
 	p.enterThePortalAs("carl@example.com")
 }
+
+// A contact's own field is filled in where the contact is made, shown again
+// where it is corrected, and kept by a correction that leaves it alone.
+func TestAContactsFieldIsFilledInAndKept(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var made bool
+
+	p.awaitJSON(`(async () => {
+		await api('/dynamic-fields', { method: 'POST', body: JSON.stringify({ name: 'CustomerNo',
+			label: 'Customer number', object: 'contact', type: 'text' }) });
+		await refreshAll();
+		return true;
+	})()`, &made)
+
+	if !made {
+		t.Fatal("could not set the field up")
+	}
+
+	p.run("open the customers", p.click(`.tab[data-view="customers"]`),
+		chromedp.WaitVisible("#table-contact", chromedp.ByID))
+	p.run("make a contact", p.startCreating("contact"),
+		chromedp.SetValue(`#form-contact [name="name"]`, "Ann Anders", chromedp.ByQuery),
+		chromedp.SetValue(`#form-contact [name="dynamic.CustomerNo"]`, "C-1001", chromedp.ByQuery),
+		p.click("#contact-submit"))
+	p.waitForText("#table-contact tbody", "Ann Anders")
+	p.settled()
+
+	p.run("correct her", p.click(`#table-contact tbody button[data-action="edit"]`))
+	p.waitForValue(`#form-contact [name="dynamic.CustomerNo"]`)
+
+	if shown := p.value(`#form-contact [name="dynamic.CustomerNo"]`); shown != "C-1001" {
+		t.Errorf("correcting the contact shows the customer number %q; want C-1001", shown)
+	}
+
+	p.run("rename her alone", chromedp.SetValue(`#form-contact [name="name"]`, "Ann Anders-Berg", chromedp.ByQuery),
+		p.click("#contact-submit"))
+	p.waitForText("#table-contact tbody", "Ann Anders-Berg")
+
+	var kept []string
+
+	p.awaitJSON(`(async () => {
+		const ann = (await api('/contacts?q=Ann')).items[0];
+		return (await api('/contacts/' + ann.id)).fields.CustomerNo;
+	})()`, &kept)
+
+	if !slices.Equal(kept, []string{"C-1001"}) {
+		t.Errorf("after the correction the contact holds %v; want the customer number kept", kept)
+	}
+}

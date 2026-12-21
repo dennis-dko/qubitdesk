@@ -343,3 +343,107 @@ func TestTheCustomerSeesTheFieldsMeantForThemOverHTTP(t *testing.T) {
 		t.Errorf("the customer is shown the fields %+v; want their device alone, in its words", shown.Fields)
 	}
 }
+
+// A contact and an organisation keep the values of their dynamic fields, on
+// every database: read back by the field's name, changed, a field of tickets
+// refused by its path - and taken with the record when it is deleted, after
+// which nothing holds the field and it may go.
+func TestAContactAndAnOrganisationKeepTheirFieldsOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	var customerNo, level struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "CustomerNo", "label": "Customer number", "object": "contact", "type": "text",
+	}), http.StatusCreated).Data(t, &customerNo)
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Level", "label": "Support level", "object": "organisation", "type": "selection",
+		"options": []map[string]string{{"key": "gold", "label": "Gold"}, {"key": "silver", "label": "Silver"}},
+	}), http.StatusCreated).Data(t, &level)
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "Device", "label": "Device", "object": "ticket", "type": "text",
+	}), http.StatusCreated)
+
+	type held struct {
+		ID     uint                `json:"id"`
+		Fields map[string][]string `json:"fields"`
+	}
+
+	var acme, carl held
+
+	admin.must(admin.api(http.MethodPost, "/organisations", map[string]any{
+		"name": "Acme", "fields": map[string][]string{"Level": {"gold"}},
+	}), http.StatusCreated, http.StatusOK).Data(t, &acme)
+	admin.must(admin.api(http.MethodPost, "/contacts", map[string]any{
+		"name": "Carl", "organisationId": acme.ID, "fields": map[string][]string{"CustomerNo": {"C-1001"}},
+	}), http.StatusCreated, http.StatusOK).Data(t, &carl)
+
+	read := func(kind string, id uint) map[string][]string {
+		var answer held
+
+		admin.must(admin.api(http.MethodGet, path("/"+kind+"/", id, ""), nil), http.StatusOK).Data(t, &answer)
+
+		return answer.Fields
+	}
+
+	if got := read("organisations", acme.ID); !slices.Equal(got["Level"], []string{"gold"}) {
+		t.Errorf("the organisation reads the fields %v; want its support level", got)
+	}
+
+	if got := read("contacts", carl.ID); !slices.Equal(got["CustomerNo"], []string{"C-1001"}) {
+		t.Errorf("the contact reads the fields %v; want its customer number", got)
+	}
+
+	admin.must(admin.api(http.MethodPut, path("/organisations/", acme.ID, ""), map[string]any{
+		"fields": map[string][]string{"Level": {"silver"}},
+	}), http.StatusOK)
+
+	if got := read("organisations", acme.ID); !slices.Equal(got["Level"], []string{"silver"}) {
+		t.Errorf("after the change the organisation reads %v; want silver", got)
+	}
+
+	if got := admin.api(http.MethodPut, path("/contacts/", carl.ID, ""), map[string]any{
+		"fields": map[string][]string{"Device": {"laptop"}},
+	}); got.Status != http.StatusBadRequest {
+		t.Errorf("a ticket's field given to a contact answered %d, want 400", got.Status)
+	}
+
+	admin.must(admin.api(http.MethodDelete, path("/contacts/", carl.ID, ""), nil), http.StatusOK, http.StatusNoContent)
+	admin.must(admin.api(http.MethodDelete, path("/dynamic-fields/", customerNo.ID, ""), nil),
+		http.StatusOK, http.StatusNoContent)
+	admin.must(admin.api(http.MethodDelete, path("/organisations/", acme.ID, ""), nil), http.StatusOK, http.StatusNoContent)
+	admin.must(admin.api(http.MethodDelete, path("/dynamic-fields/", level.ID, ""), nil),
+		http.StatusOK, http.StatusNoContent)
+}
+
+// A customer's export holds the values of the dynamic fields of the contact
+// they sign in as, by the field's name.
+func TestACustomersExportHoldsTheirContactsFieldsOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a, admin, agent := startWithWorker(t)
+
+	admin.must(admin.api(http.MethodPost, "/dynamic-fields", map[string]any{
+		"name": "CustomerNo", "label": "Customer number", "object": "contact", "type": "text",
+	}), http.StatusCreated)
+
+	var carl struct {
+		ID uint `json:"id"`
+	}
+
+	agent.must(agent.api(http.MethodPost, "/contacts", map[string]any{
+		"name": "Carl", "email": "carl@example.com", "fields": map[string][]string{"CustomerNo": {"C-1001"}},
+	}), http.StatusCreated, http.StatusOK).Data(t, &carl)
+
+	customer := portalCustomer(t, a, agent, carl.ID, "carl@example.com")
+	parts, _ := exportOf(t, customer)
+
+	if rows := parts["contact-fields"]; len(rows) != 1 || rows[0]["field"] != "CustomerNo" || rows[0]["value"] != "C-1001" {
+		t.Errorf("the export's contact fields read %v; want the customer number", rows)
+	}
+}

@@ -12,6 +12,10 @@ type OrganisationCommand struct {
 	Note    *string
 	Domains *[]string
 	Valid   *bool
+
+	// Fields sets the dynamic fields it names, by name: the values each is to
+	// hold, none to clear it. A field it does not name is left as it is.
+	Fields map[string][]string
 }
 
 // ContactCommand creates a contact or changes one. Creating needs Name; changing
@@ -26,4 +30,7 @@ type ContactCommand struct {
 	ClearOrganisation bool
 	Valid             *bool
 	SeesOrganisation  *bool
+
+	// Fields sets the dynamic fields it names, as an organisation's does.
+	Fields map[string][]string
 }

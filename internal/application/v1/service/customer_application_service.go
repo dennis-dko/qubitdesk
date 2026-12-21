@@ -31,6 +31,11 @@ type CustomerService interface {
 	UpdateContact(ctx context.Context, id uint, cmd command.ContactCommand) (*model.Contact, error)
 	DeleteContact(ctx context.Context, id uint, confirmed bool) error
 
+	// ContactFields and OrganisationFields are the values of a contact's and of
+	// an organisation's dynamic fields by field name, as the API hands them out.
+	ContactFields(ctx context.Context, contact *model.Contact) (map[string][]string, error)
+	OrganisationFields(ctx context.Context, organisation *model.Organisation) (map[string][]string, error)
+
 	// GivePortalAccess makes the contact an account to sign in to the portal
 	// with, under the password given, or gives the account they have a new one;
 	// either way it is an initial password, to be replaced at the first sign-in.
@@ -68,6 +73,36 @@ type CustomerApplicationService struct {
 	// accounts are what a contact's portal account is made with and erased
 	// with; nil keeps the contacts alone - see WithPortalAccounts.
 	accounts *PortalAccounts
+
+	// fields are the dynamic fields a contact and an organisation hold values
+	// of; nil gives them none - see WithDynamicFields.
+	fields repository.DynamicFieldRepository
+}
+
+// WithDynamicFields attaches the dynamic fields, so that a contact and an
+// organisation are kept with their fields' values. Optional: without them
+// they carry none, and a change naming one is refused.
+func (s *CustomerApplicationService) WithDynamicFields(fields repository.DynamicFieldRepository) *CustomerApplicationService {
+	s.fields = fields
+
+	return s
+}
+
+// ContactFields are the values of a contact's dynamic fields by field name.
+func (s *CustomerApplicationService) ContactFields(
+	ctx context.Context,
+	contact *model.Contact,
+) (map[string][]string, error) {
+	return namedFields(ctx, s.fields, model.FieldOnContact, contact.Fields)
+}
+
+// OrganisationFields are the values of an organisation's dynamic fields by
+// field name.
+func (s *CustomerApplicationService) OrganisationFields(
+	ctx context.Context,
+	organisation *model.Organisation,
+) (map[string][]string, error) {
+	return namedFields(ctx, s.fields, model.FieldOnOrganisation, organisation.Fields)
 }
 
 // NewCustomerApplicationService works on the two tables alone.
@@ -113,6 +148,13 @@ func (s *CustomerApplicationService) CreateOrganisation(
 		return nil, err
 	}
 
+	changed, err := changedFields(ctx, s.fields, model.FieldOnOrganisation, nil, cmd.Fields)
+	if err != nil {
+		return nil, err
+	}
+
+	organisation.FieldChanges = changesOf(changed)
+
 	return s.organisations.Save(ctx, organisation)
 }
 
@@ -129,6 +171,13 @@ func (s *CustomerApplicationService) UpdateOrganisation(
 	if err := applyOrganisation(organisation, cmd); err != nil {
 		return nil, err
 	}
+
+	changed, err := changedFields(ctx, s.fields, model.FieldOnOrganisation, organisation.Fields, cmd.Fields)
+	if err != nil {
+		return nil, err
+	}
+
+	organisation.FieldChanges = changesOf(changed)
 
 	return s.organisations.Update(ctx, organisation)
 }
@@ -215,6 +264,13 @@ func (s *CustomerApplicationService) CreateContact(ctx context.Context, cmd comm
 		return nil, err
 	}
 
+	changed, err := changedFields(ctx, s.fields, model.FieldOnContact, nil, cmd.Fields)
+	if err != nil {
+		return nil, err
+	}
+
+	contact.FieldChanges = changesOf(changed)
+
 	// A contact somebody added without saying which organisation, and without
 	// saying none, belongs to the one its address is at.
 	if contact.OrganisationID == nil && cmd.OrganisationID == nil && !cmd.ClearOrganisation {
@@ -244,6 +300,13 @@ func (s *CustomerApplicationService) UpdateContact(
 	if err := s.applyContact(ctx, contact, cmd); err != nil {
 		return nil, err
 	}
+
+	changed, err := changedFields(ctx, s.fields, model.FieldOnContact, contact.Fields, cmd.Fields)
+	if err != nil {
+		return nil, err
+	}
+
+	contact.FieldChanges = changesOf(changed)
 
 	// An address that changes on a contact belonging nowhere finds its
 	// organisation as a new contact's does; one whose organisation was just

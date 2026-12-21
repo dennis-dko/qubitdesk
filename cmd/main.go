@@ -722,7 +722,8 @@ func main() {
 		Organisations: sqldb.NewOrganisationRepository(db, cfg.Dialect),
 	}
 	customers := appservice.NewCustomerApplicationService(customerRepos.Organisations, customerRepos.Contacts).
-		WithPortalAccounts(appservice.PortalAccounts{Users: userRepo, Roles: roleRepo, Purger: userRepo})
+		WithPortalAccounts(appservice.PortalAccounts{Users: userRepo, Roles: roleRepo, Purger: userRepo}).
+		WithDynamicFields(fieldRepo)
 	ticketCatalog := appservice.NewTicketCatalogApplicationService(catalogRepos)
 	sysConfig := appservice.NewSysConfigService(settingsRepo)
 	calendarRepo := sqldb.NewCalendarRepository(db, cfg.Dialect)

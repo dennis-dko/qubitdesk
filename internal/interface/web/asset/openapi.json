@@ -11346,6 +11346,16 @@
           "valid": {
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "The values of the organisation's dynamic fields, by field name: a list of one for every type but a multiselect; an empty list clears a field, and on a change a field left out stays as it was"
           }
         }
       },
@@ -11385,6 +11395,16 @@
           "valid": {
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "The values of the contact's dynamic fields, by field name: a list of one for every type but a multiselect; an empty list clears a field, and on a change a field left out stays as it was"
           }
         }
       },

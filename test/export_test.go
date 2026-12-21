@@ -67,6 +67,8 @@ func TestEveryTableErasedWithAnAccountIsInItsExport(t *testing.T) {
 // writtenAndKept are the tables the export reads and the erasure leaves as they
 // are, each with the reason.
 var writtenAndKept = map[string]string{
+	"dynamic_field_values": "the values of a contact's dynamic fields are the contact's, which outlives the " +
+		"account it signs in with; the export hands over those of the contact the account signs in as",
 	"articles": "what an agent wrote in a ticket is the ticket's record and stays, signed by an id " +
 		"that names nobody once the account is gone; the export says where and when it was written",
 	"time_accounting": "the time an agent noted on a ticket is the organisation's record of the work, " +

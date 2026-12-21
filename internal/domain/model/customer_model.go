@@ -34,6 +34,11 @@ type Organisation struct {
 	Valid bool
 
 	CreatedAt time.Time
+
+	// Fields and FieldChanges are the organisation's dynamic fields as a
+	// ticket's are: read with it, and written with it in its transaction.
+	Fields       map[uint][]string
+	FieldChanges map[uint][]string
 }
 
 // DomainOf is the domain of an address, lower-cased, or "" for an address
@@ -102,6 +107,11 @@ type Contact struct {
 	SeesOrganisation bool
 
 	CreatedAt time.Time
+
+	// Fields and FieldChanges are the contact's dynamic fields as a ticket's
+	// are: read with it, and written with it in its transaction.
+	Fields       map[uint][]string
+	FieldChanges map[uint][]string
 }
 
 // Follows reports whether the portal shows the contact the ticket: one for
