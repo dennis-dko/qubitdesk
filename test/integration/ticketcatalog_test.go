@@ -68,7 +68,7 @@ func TestAFreshInstallationShipsItsTicketCatalog(t *testing.T) {
 			map[bool]string{true: " (system)"}[priority.IsSystem])
 	}
 
-	if want := []string{"1 very-high", "2 high", "3 normal (system)", "4 low", "5 very-low"}; !slices.Equal(priorities, want) {
+	if want := []string{"1 1-very-high", "2 2-high", "3 3-normal (system)", "4 4-low", "5 5-very-low"}; !slices.Equal(priorities, want) {
 		t.Errorf("the shipped priorities are %v, want %v", priorities, want)
 	}
 
