@@ -17,7 +17,8 @@ import "strings"
 // large enough to slow every page that lists it.
 const (
 	// MaxNameLength covers the names kept in a VARCHAR(255): an account's, a
-	// queue's, an organisation's, a contact's.
+	// queue's, an organisation's, a contact's - and a contact's first and last
+	// name, which joined have to fit the contact's.
 	MaxNameLength = 255
 
 	// MaxEmailLength covers users.email, VARCHAR(255).
@@ -46,8 +47,16 @@ const (
 	MaxMailPatternLength = 500
 	// MaxMailHeaderNameLength bounds the name of the header a condition tests.
 	MaxMailHeaderNameLength = 100
-	// MaxPhoneLength covers contacts.phone, VARCHAR(64).
+	// MaxPhoneLength covers contacts.phone, contacts.mobile and contacts.fax,
+	// VARCHAR(64) each.
 	MaxPhoneLength = 64
+	// MaxPersonTitleLength covers contacts.title, VARCHAR(64).
+	MaxPersonTitleLength = 64
+	// MaxPlaceLength covers contacts.street, contacts.city and contacts.country,
+	// VARCHAR(255) each.
+	MaxPlaceLength = 255
+	// MaxPostalCodeLength covers contacts.postal_code, VARCHAR(32).
+	MaxPostalCodeLength = 32
 	// MaxCatalogNameLength covers the names of what tickets are sorted by:
 	// ticket_states.name, ticket_priorities.name and ticket_types.name, each
 	// VARCHAR(120).

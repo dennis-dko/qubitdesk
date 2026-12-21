@@ -35,7 +35,8 @@ func TestACustomerIsMadeGivenATicketAndDeletedWithItsTicketKept(t *testing.T) {
 	}
 
 	p.run("make a contact at it", p.startCreating("contact"),
-		chromedp.SetValue(`#form-contact [name="name"]`, "Ann Anders", chromedp.ByQuery),
+		chromedp.SetValue(`#form-contact [name="firstName"]`, "Ann", chromedp.ByQuery),
+		chromedp.SetValue(`#form-contact [name="lastName"]`, "Anders", chromedp.ByQuery),
 		chromedp.SetValue(`#form-contact [name="email"]`, "ann@acme.example", chromedp.ByQuery),
 		p.chooseOptionByText(`#form-contact [name="organisationId"]`, "Acme Industries"),
 		p.click("#contact-submit"))
@@ -127,6 +128,13 @@ func TestSavingKeepsAnOrganisationNoListHolds(t *testing.T) {
 	// The correction reads the contact before it fills the form, so typing
 	// waits until it is hers.
 	p.waitForValue(`#form-contact [name="id"]`)
+
+	// Made with her name whole, she is corrected in its two parts.
+	if first, last := p.value(`#form-contact [name="firstName"]`), p.value(`#form-contact [name="lastName"]`); first != "Zoe" ||
+		last != "Zimmer" {
+		t.Errorf("the correction shows Zoe Zimmer as %q and %q; want her first and her last name", first, last)
+	}
+
 	p.run("give her a phone", chromedp.SetValue(`#form-contact [name="phone"]`, "+49 30 9", chromedp.ByQuery),
 		p.click("#contact-submit"))
 	p.waitForText("#table-contact tbody", "+49 30 9")

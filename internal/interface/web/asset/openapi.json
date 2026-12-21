@@ -6172,9 +6172,16 @@
                 "$ref": "#/components/schemas/ContactInput"
               },
               "example": {
-                "name": "Jana Krüger",
+                "title": "Dr.",
+                "firstName": "Jana",
+                "lastName": "Krüger",
                 "email": "jana.krueger@example.com",
                 "phone": "+49 40 1234567",
+                "mobile": "+49 170 1234567",
+                "street": "Hafenstraße 12",
+                "postalCode": "20459",
+                "city": "Hamburg",
+                "country": "Germany",
                 "note": "Prefers to be called back",
                 "organisationId": 1,
                 "seesOrganisation": false,
@@ -6229,7 +6236,8 @@
                 "$ref": "#/components/schemas/ContactInput"
               },
               "example": {
-                "name": "Jana Krüger",
+                "firstName": "Jana",
+                "lastName": "Krüger-Lindholm",
                 "email": "jana.krueger@example.com",
                 "phone": "+49 40 1234568",
                 "note": "Prefers to be called back",
@@ -11440,9 +11448,24 @@
       "ContactInput": {
         "type": "object",
         "properties": {
-          "name": {
+          "title": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The title in front of the name, a Dr. or a Prof."
+          },
+          "firstName": {
             "type": "string",
             "maxLength": 255
+          },
+          "lastName": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "The one part of the name a contact cannot be without; the first and the last name joined are at most 255 characters"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "A name given whole, divided at its last space into a first and a last name where neither firstName nor lastName is sent; a name without a space is a last name alone. Answers carry the two joined"
           },
           "email": {
             "type": "string",
@@ -11453,6 +11476,30 @@
           "phone": {
             "type": "string",
             "maxLength": 64
+          },
+          "mobile": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "fax": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "street": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 255
           },
           "note": {
             "type": "string",

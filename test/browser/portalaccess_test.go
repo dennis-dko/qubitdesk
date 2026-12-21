@@ -23,9 +23,10 @@ func TestAContactIsGivenThePortalFromTheirRow(t *testing.T) {
 	p.run("open the customers", p.click(`.tab[data-view="customers"]`), p.startCreating("contact"))
 
 	p.run("make a contact who sees the organisation's tickets",
-		chromedp.SetValue(`#form-contact [name="name"]`, "Ann Anders", chromedp.ByQuery),
+		chromedp.SetValue(`#form-contact [name="firstName"]`, "Ann", chromedp.ByQuery),
+		chromedp.SetValue(`#form-contact [name="lastName"]`, "Anders", chromedp.ByQuery),
 		chromedp.SetValue(`#form-contact [name="email"]`, "ann@acme.example", chromedp.ByQuery),
-		chromedp.Click(`#form-contact [name="seesOrganisation"]`, chromedp.ByQuery),
+		p.click(`#form-contact [name="seesOrganisation"]`),
 		p.click("#contact-submit"))
 	p.waitForText("#table-contact tbody", "Ann Anders")
 

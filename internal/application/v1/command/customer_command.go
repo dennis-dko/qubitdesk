@@ -18,13 +18,29 @@ type OrganisationCommand struct {
 	Fields map[string][]string
 }
 
-// ContactCommand creates a contact or changes one. Creating needs Name; changing
-// leaves a nil field as it was. The organisation is the one field that has to be
-// emptiable and cannot say so by being empty, so ClearOrganisation says it.
+// ContactCommand creates a contact or changes one. Creating needs a last name;
+// changing leaves a nil field as it was. The organisation is the one field that
+// has to be emptiable and cannot say so by being empty, so ClearOrganisation
+// says it.
 type ContactCommand struct {
-	Name              *string
+	Title     *string
+	FirstName *string
+	LastName  *string
+
+	// Name is a name given whole, divided at its last space into a first and a
+	// last name - what an older caller sends, and what a form asking for one name
+	// has. FirstName and LastName say it more exactly and win where either is
+	// sent.
+	Name *string
+
 	Email             *string
 	Phone             *string
+	Mobile            *string
+	Fax               *string
+	Street            *string
+	PostalCode        *string
+	City              *string
+	Country           *string
 	Note              *string
 	OrganisationID    *uint
 	ClearOrganisation bool

@@ -30,3 +30,28 @@ func TestAnAddressIsGivenTheOrganisationItsDomainNames(t *testing.T) {
 		}
 	}
 }
+
+// A name given whole is divided at its last space; one without a space is a
+// last name alone, and a run of spaces goes.
+func TestANameGivenWholeIsDividedAtItsLastSpace(t *testing.T) {
+	for whole, want := range map[string][2]string{
+		"Ada King Lovelace":    {"Ada King", "Lovelace"},
+		"Grace Hopper":         {"Grace", "Hopper"},
+		"  Grace \t  Hopper  ": {"Grace", "Hopper"},
+		"Madonna":              {"", "Madonna"},
+		"jana@example.com":     {"", "jana@example.com"},
+		"":                     {"", ""},
+	} {
+		if first, last := SplitName(whole); first != want[0] || last != want[1] {
+			t.Errorf("%q divides into %q and %q, want %q and %q", whole, first, last, want[0], want[1])
+		}
+	}
+
+	var contact Contact
+
+	contact.Rename("  Ada   King Lovelace ")
+
+	if contact.FirstName != "Ada King" || contact.LastName != "Lovelace" || contact.Name != "Ada King Lovelace" {
+		t.Errorf("renamed, the contact is %q, %q and %q", contact.FirstName, contact.LastName, contact.Name)
+	}
+}

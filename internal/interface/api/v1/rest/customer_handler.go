@@ -75,9 +75,18 @@ type ContactResponse struct {
 	ID               uint      `json:"id"`
 	OrganisationID   *uint     `json:"organisationId"`
 	OrganisationName string    `json:"organisationName"`
+	Title            string    `json:"title"`
+	FirstName        string    `json:"firstName"`
+	LastName         string    `json:"lastName"`
 	Name             string    `json:"name"`
 	Email            string    `json:"email"`
 	Phone            string    `json:"phone"`
+	Mobile           string    `json:"mobile"`
+	Fax              string    `json:"fax"`
+	Street           string    `json:"street"`
+	PostalCode       string    `json:"postalCode"`
+	City             string    `json:"city"`
+	Country          string    `json:"country"`
 	Note             string    `json:"note"`
 	Valid            bool      `json:"valid"`
 	HasPortalAccount bool      `json:"hasPortalAccount"`
@@ -91,11 +100,21 @@ type ContactResponse struct {
 
 // ContactRequest creates or changes a contact; on a change an absent field is
 // left as it was, and ClearOrganisation takes the organisation off, because an
-// id sent as null cannot be told apart from one that was not sent.
+// id sent as null cannot be told apart from one that was not sent. Name is a
+// name sent whole, divided at its last space where neither part is sent.
 type ContactRequest struct {
+	Title             *string `json:"title"`
+	FirstName         *string `json:"firstName"`
+	LastName          *string `json:"lastName"`
 	Name              *string `json:"name"`
 	Email             *string `json:"email"`
 	Phone             *string `json:"phone"`
+	Mobile            *string `json:"mobile"`
+	Fax               *string `json:"fax"`
+	Street            *string `json:"street"`
+	PostalCode        *string `json:"postalCode"`
+	City              *string `json:"city"`
+	Country           *string `json:"country"`
 	Note              *string `json:"note"`
 	OrganisationID    *uint   `json:"organisationId"`
 	ClearOrganisation bool    `json:"clearOrganisation"`
@@ -122,7 +141,9 @@ func newOrganisationResponse(o *model.Organisation) OrganisationResponse {
 func newContactResponse(c *model.Contact, organisations map[uint]string) ContactResponse {
 	return ContactResponse{
 		ID: c.ID, OrganisationID: c.OrganisationID, OrganisationName: nameIn(organisations, c.OrganisationID),
-		Name: c.Name, Email: c.Email, Phone: c.Phone, Note: c.Note,
+		Title: c.Title, FirstName: c.FirstName, LastName: c.LastName, Name: c.Name, Email: c.Email,
+		Phone: c.Phone, Mobile: c.Mobile, Fax: c.Fax,
+		Street: c.Street, PostalCode: c.PostalCode, City: c.City, Country: c.Country, Note: c.Note,
 		Valid: c.Valid, HasPortalAccount: c.UserID != nil, SeesOrganisation: c.SeesOrganisation, CreatedAt: c.CreatedAt,
 	}
 }
@@ -457,8 +478,10 @@ func (r OrganisationRequest) command() command.OrganisationCommand {
 
 func (r ContactRequest) command() command.ContactCommand {
 	return command.ContactCommand{
-		Name: r.Name, Email: r.Email, Phone: r.Phone, Note: r.Note, OrganisationID: r.OrganisationID,
-		ClearOrganisation: r.ClearOrganisation, Valid: r.Valid, SeesOrganisation: r.SeesOrganisation,
-		Fields: r.Fields,
+		Title: r.Title, FirstName: r.FirstName, LastName: r.LastName, Name: r.Name, Email: r.Email,
+		Phone: r.Phone, Mobile: r.Mobile, Fax: r.Fax,
+		Street: r.Street, PostalCode: r.PostalCode, City: r.City, Country: r.Country, Note: r.Note,
+		OrganisationID: r.OrganisationID, ClearOrganisation: r.ClearOrganisation, Valid: r.Valid,
+		SeesOrganisation: r.SeesOrganisation, Fields: r.Fields,
 	}
 }

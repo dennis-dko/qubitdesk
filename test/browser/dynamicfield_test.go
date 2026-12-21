@@ -257,7 +257,8 @@ func TestAContactsFieldIsFilledInAndKept(t *testing.T) {
 	p.run("open the customers", p.click(`.tab[data-view="customers"]`),
 		chromedp.WaitVisible("#table-contact", chromedp.ByID))
 	p.run("make a contact", p.startCreating("contact"),
-		chromedp.SetValue(`#form-contact [name="name"]`, "Ann Anders", chromedp.ByQuery),
+		chromedp.SetValue(`#form-contact [name="firstName"]`, "Ann", chromedp.ByQuery),
+		chromedp.SetValue(`#form-contact [name="lastName"]`, "Anders", chromedp.ByQuery),
 		chromedp.SetValue(`#form-contact [name="dynamic.CustomerNo"]`, "C-1001", chromedp.ByQuery),
 		p.click("#contact-submit"))
 	p.waitForText("#table-contact tbody", "Ann Anders")
@@ -270,7 +271,7 @@ func TestAContactsFieldIsFilledInAndKept(t *testing.T) {
 		t.Errorf("correcting the contact shows the customer number %q; want C-1001", shown)
 	}
 
-	p.run("rename her alone", chromedp.SetValue(`#form-contact [name="name"]`, "Ann Anders-Berg", chromedp.ByQuery),
+	p.run("rename her alone", chromedp.SetValue(`#form-contact [name="lastName"]`, "Anders-Berg", chromedp.ByQuery),
 		p.click("#contact-submit"))
 	p.waitForText("#table-contact tbody", "Ann Anders-Berg")
 

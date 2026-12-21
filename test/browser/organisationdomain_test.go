@@ -30,7 +30,8 @@ func TestAnOrganisationsDomainsAreNamedOnItsForm(t *testing.T) {
 	p.waitForText("#table-organisation tbody", "Acme Industries")
 
 	p.run("add a contact naming no organisation", p.startCreating("contact"),
-		chromedp.SetValue(`#form-contact [name="name"]`, "Ann Anders", chromedp.ByQuery),
+		chromedp.SetValue(`#form-contact [name="firstName"]`, "Ann", chromedp.ByQuery),
+		chromedp.SetValue(`#form-contact [name="lastName"]`, "Anders", chromedp.ByQuery),
 		chromedp.SetValue(`#form-contact [name="email"]`, "ann@mail.acme.example", chromedp.ByQuery),
 		p.click("#contact-submit"))
 	p.waitForText("#table-contact tbody", "Ann Anders")

@@ -84,14 +84,31 @@ type Contact struct {
 	// the contact is for unless it says otherwise.
 	OrganisationID *uint
 
-	Name string
+	// Title, FirstName and LastName are the person's name as a form asks for
+	// it; the last name is the one a contact cannot be without. Name is the
+	// first and the last joined, kept beside them because a listing sorts and
+	// searches by it and every screen shows it - so whatever writes one of the
+	// two parts writes Name with them, as Rename and the customer service do.
+	Title     string
+	FirstName string
+	LastName  string
+	Name      string
 
 	// Email is unique where it is given: an arriving message finds its sender by
 	// it, and an address that were two contacts would have no answer to whose.
 	Email string
 
-	Phone string
-	Note  string
+	Phone  string
+	Mobile string
+	Fax    string
+
+	// Street, PostalCode, City and Country are where the person is written to.
+	Street     string
+	PostalCode string
+	City       string
+	Country    string
+
+	Note string
 
 	// Valid means what it means for an organisation.
 	Valid bool
@@ -112,6 +129,34 @@ type Contact struct {
 	// are: read with it, and written with it in its transaction.
 	Fields       map[uint][]string
 	FieldChanges map[uint][]string
+}
+
+// FullName is a person's name as every screen shows it: the first name, then
+// the last, either of which may be absent.
+func FullName(first, last string) string {
+	return strings.TrimSpace(strings.TrimSpace(first) + " " + strings.TrimSpace(last))
+}
+
+// SplitName divides a name given whole at its last space, so that Ada King
+// Lovelace is Ada King and Lovelace. A name without a space is a last name
+// alone: the last name is the one a contact cannot be without, and an address
+// standing in for somebody's name has no first name in it.
+func SplitName(whole string) (first, last string) {
+	whole = strings.Join(strings.Fields(whole), " ")
+
+	at := strings.LastIndexByte(whole, ' ')
+	if at < 0 {
+		return "", whole
+	}
+
+	return whole[:at], whole[at+1:]
+}
+
+// Rename gives the contact a name given whole, divided as SplitName divides
+// it.
+func (c *Contact) Rename(whole string) {
+	c.FirstName, c.LastName = SplitName(whole)
+	c.Name = FullName(c.FirstName, c.LastName)
 }
 
 // Follows reports whether the portal shows the contact the ticket: one for

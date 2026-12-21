@@ -10,7 +10,7 @@ import (
 )
 
 // A person nobody knew who writes in is made a contact: under the name their
-// message gives, at the organisation whose domains take their address, and the
+// message gives, divided into a first and a last name, at the organisation whose domains take their address, and the
 // ticket is theirs and their organisation's. Their next message finds them
 // again; without a name they are named by their address; and a program - a
 // bounce, a notice - is made no contact at all.
@@ -35,9 +35,10 @@ func TestASenderNobodyKnewIsMadeAContact(t *testing.T) {
 		t.Fatalf("Jane was made no contact: %v", err)
 	}
 
-	if contact.Name != "Jane Doe" || contact.Email != "jane.doe@acme.example" || !contact.Valid ||
+	if contact.Name != "Jane Doe" || contact.FirstName != "Jane" || contact.LastName != "Doe" ||
+		contact.Email != "jane.doe@acme.example" || !contact.Valid ||
 		contact.OrganisationID == nil || *contact.OrganisationID != acme.ID {
-		t.Errorf("Jane was made the contact %+v; want her name, her address and Acme", contact)
+		t.Errorf("Jane was made the contact %+v; want her name in its parts, her address and Acme", contact)
 	}
 
 	ticket := onlyTicket(t, f)

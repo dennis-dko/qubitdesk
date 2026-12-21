@@ -500,6 +500,7 @@ const FIELD_NAMES = {
   cc: 'Cc',
   changedTo: 'Changed until',
   channel: 'Channel',
+  city: 'City',
   class: 'Class',
   classId: 'Class',
   classes: 'Asset classes',
@@ -522,9 +523,11 @@ const FIELD_NAMES = {
   domains: 'Mail domains',
   email: 'Email',
   events: 'Events',
+  fax: 'Fax',
   field: 'Field',
   expiresInDays: 'Valid for (days)',
   filter: 'Which tickets',
+  firstName: 'First name',
   firstResponseMinutes: 'First response (minutes)',
   folder: 'Folder',
   followed: 'Teams you follow',
@@ -552,6 +555,7 @@ const FIELD_NAMES = {
   kind: 'Shown as',
   label: 'Name shown',
   language: 'Language',
+  lastName: 'Last name',
   ldapSyncMaxDeleteRatio: 'Deletion limit',
   legalNotice: 'Legal notice',
   level: 'Level',
@@ -565,6 +569,7 @@ const FIELD_NAMES = {
   maxLength: 'Longest text',
   messages: 'Texts',
   minutes: 'Minutes',
+  mobile: 'Mobile',
   name: 'Name',
   nextStateId: 'Moves on to',
   note: 'Note',
@@ -590,6 +595,7 @@ const FIELD_NAMES = {
   plannedStartAt: 'Planned start',
   port: 'Port',
   position: 'Position in the form',
+  postalCode: 'Postal code',
   priorityId: 'Priority',
   q: 'Search',
   query: 'The search',
@@ -623,6 +629,7 @@ const FIELD_NAMES = {
   sourceObject: 'From',
   state: 'State',
   stateId: 'State',
+  street: 'Street',
   subject: 'Subject',
   switchedOff: 'Notifications you take',
   syncSchedule: 'Schedule',
@@ -10598,6 +10605,7 @@ const CUSTOMER_FORMS = {
   organisation: {
     path: '/organisations',
     fields: ['name', 'number', 'url', 'address', 'note'],
+    focus: 'name',
     create: ['customer.organisationCreate', 'Add an organisation'],
     editing: (entry) => t('customer.organisationEdit', 'Edit the organisation {0}').replace('{0}', entry.name),
     created: () => t('msg.organisationCreated', 'Organisation created'),
@@ -10605,7 +10613,9 @@ const CUSTOMER_FORMS = {
   },
   contact: {
     path: '/contacts',
-    fields: ['name', 'email', 'phone', 'note'],
+    fields: ['title', 'firstName', 'lastName', 'email', 'phone', 'mobile', 'fax', 'street', 'postalCode', 'city',
+      'country', 'note'],
+    focus: 'firstName',
     create: ['customer.contactCreate', 'Add a contact'],
     editing: (entry) => t('customer.contactEdit', 'Edit the contact {0}').replace('{0}', entry.name),
     created: () => t('msg.contactCreated', 'Contact created'),
@@ -13120,7 +13130,7 @@ async function editCustomer(kind, entry) {
 
   swapTheLabel($(`#${kind}-submit`), 'action.save', 'Save');
   correctInAWindow(form, () => resetCustomerForm(kind), $(`#${kind}-cancel`));
-  form.elements.name.focus();
+  form.elements[card.focus].focus();
 }
 
 /** Puts a customer card's form back to making a new entry. */

@@ -255,8 +255,8 @@ func (s *CustomerApplicationService) OrganisationNames(
 }
 
 func (s *CustomerApplicationService) CreateContact(ctx context.Context, cmd command.ContactCommand) (*model.Contact, error) {
-	if cmd.Name == nil {
-		return nil, apperror.InvalidFields("name")
+	if cmd.Name == nil && cmd.FirstName == nil && cmd.LastName == nil {
+		return nil, apperror.InvalidFields("lastName")
 	}
 
 	contact := &model.Contact{Valid: true, CreatedAt: s.now().UTC()}
@@ -509,11 +509,31 @@ func asciiDomain(domain string) (string, bool) {
 // offered; one the contact already belongs to stays, retired or not.
 func (s *CustomerApplicationService) applyContact(ctx context.Context, contact *model.Contact, cmd command.ContactCommand) error {
 	for field, value := range map[*string]*string{
-		&contact.Name: cmd.Name, &contact.Phone: cmd.Phone, &contact.Note: cmd.Note,
+		&contact.Title: cmd.Title, &contact.Phone: cmd.Phone, &contact.Mobile: cmd.Mobile, &contact.Fax: cmd.Fax,
+		&contact.Street: cmd.Street, &contact.PostalCode: cmd.PostalCode, &contact.City: cmd.City,
+		&contact.Country: cmd.Country, &contact.Note: cmd.Note,
 	} {
 		if value != nil {
 			*field = strings.TrimSpace(*value)
 		}
+	}
+
+	// A refusal names the field the caller sent the name in.
+	nameField := "lastName"
+
+	switch {
+	case cmd.FirstName != nil || cmd.LastName != nil:
+		for field, value := range map[*string]*string{&contact.FirstName: cmd.FirstName, &contact.LastName: cmd.LastName} {
+			if value != nil {
+				*field = strings.Join(strings.Fields(*value), " ")
+			}
+		}
+
+		contact.Name = model.FullName(contact.FirstName, contact.LastName)
+	case cmd.Name != nil:
+		contact.Rename(*cmd.Name)
+
+		nameField = "name"
 	}
 
 	if cmd.Email != nil {
@@ -530,8 +550,18 @@ func (s *CustomerApplicationService) applyContact(ctx context.Context, contact *
 
 	var invalid []string
 
-	if contact.Name == "" || model.TooLong(contact.Name, model.MaxNameLength) {
+	// Each part is part of the name, so a name that fits fits both columns.
+	switch {
+	case contact.LastName == "":
+		invalid = append(invalid, nameField)
+	case model.TooLong(contact.Name, model.MaxNameLength) && nameField == "name":
 		invalid = append(invalid, "name")
+	case model.TooLong(contact.Name, model.MaxNameLength):
+		invalid = append(invalid, "firstName", "lastName")
+	}
+
+	if model.TooLong(contact.Title, model.MaxPersonTitleLength) {
+		invalid = append(invalid, "title")
 	}
 
 	if contact.Email != "" && (!validEmail(contact.Email) || model.TooLong(contact.Email, model.MaxEmailLength)) {
@@ -540,6 +570,30 @@ func (s *CustomerApplicationService) applyContact(ctx context.Context, contact *
 
 	if model.TooLong(contact.Phone, model.MaxPhoneLength) {
 		invalid = append(invalid, "phone")
+	}
+
+	if model.TooLong(contact.Mobile, model.MaxPhoneLength) {
+		invalid = append(invalid, "mobile")
+	}
+
+	if model.TooLong(contact.Fax, model.MaxPhoneLength) {
+		invalid = append(invalid, "fax")
+	}
+
+	if model.TooLong(contact.Street, model.MaxPlaceLength) {
+		invalid = append(invalid, "street")
+	}
+
+	if model.TooLong(contact.PostalCode, model.MaxPostalCodeLength) {
+		invalid = append(invalid, "postalCode")
+	}
+
+	if model.TooLong(contact.City, model.MaxPlaceLength) {
+		invalid = append(invalid, "city")
+	}
+
+	if model.TooLong(contact.Country, model.MaxPlaceLength) {
+		invalid = append(invalid, "country")
 	}
 
 	if model.TooLong(contact.Note, model.MaxDescriptionLength) {

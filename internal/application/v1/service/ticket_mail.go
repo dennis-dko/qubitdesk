@@ -428,10 +428,10 @@ func (s *TicketApplicationService) senderContact(ctx context.Context, mail *mode
 		name = address
 	}
 
-	made, err := s.contacts.Save(ctx, &model.Contact{
-		Name: cut(name, model.MaxNameLength), Email: address, OrganisationID: organisation, Valid: true,
-		CreatedAt: s.now().UTC(),
-	})
+	stranger := &model.Contact{Email: address, OrganisationID: organisation, Valid: true, CreatedAt: s.now().UTC()}
+	stranger.Rename(cut(name, model.MaxNameLength))
+
+	made, err := s.contacts.Save(ctx, stranger)
 	if detail, coded := apperror.Detail(err); coded && detail.Code == "contactEmailTaken" {
 		// Somebody added the address a moment ago; theirs is the contact.
 		return s.contacts.GetByEmail(ctx, address)

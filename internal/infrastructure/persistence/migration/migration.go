@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"gofr.dev/pkg/gofr/migration"
@@ -346,6 +347,20 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// The roles QubitDesk ships, as the help desk it follows ships them.
 		20261221170000: {UP: func(d migration.Datasource) error { return shipTheHelpDeskRoles(d, dialect) }},
+
+		// A contact's name in parts, its other telephones and its address, as the
+		// help desk QubitDesk follows keeps a person; then the names kept whole
+		// until now, divided.
+		20261222010000: {UP: func(d migration.Datasource) error { return addContactTitle(d) }},
+		20261222020000: {UP: func(d migration.Datasource) error { return addContactFirstName(d) }},
+		20261222030000: {UP: func(d migration.Datasource) error { return addContactLastName(d) }},
+		20261222040000: {UP: func(d migration.Datasource) error { return addContactMobile(d) }},
+		20261222050000: {UP: func(d migration.Datasource) error { return addContactFax(d) }},
+		20261222060000: {UP: func(d migration.Datasource) error { return addContactStreet(d) }},
+		20261222070000: {UP: func(d migration.Datasource) error { return addContactPostalCode(d) }},
+		20261222080000: {UP: func(d migration.Datasource) error { return addContactCity(d) }},
+		20261222090000: {UP: func(d migration.Datasource) error { return addContactCountry(d) }},
+		20261222100000: {UP: func(d migration.Datasource) error { return splitTheContactsNames(d, dialect) }},
 	})
 }
 
@@ -2964,6 +2979,107 @@ func giveTheAgentsTheirRoles(
 					return fmt.Errorf("giving account %d the role %q: %w", user, name, err)
 				}
 			}
+		}
+	}
+
+	return nil
+}
+
+// addContactTitle keeps the title in front of a contact's name - a Dr., a
+// Prof.
+func addContactTitle(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE contacts ADD COLUMN title VARCHAR(64) NOT NULL DEFAULT ''`)
+}
+
+// addContactFirstName keeps a contact's first name. Its width is the name's,
+// so that the name kept whole until now always fits, divided.
+func addContactFirstName(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE contacts ADD COLUMN first_name VARCHAR(255) NOT NULL DEFAULT ''`)
+}
+
+// addContactLastName keeps a contact's last name.
+func addContactLastName(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE contacts ADD COLUMN last_name VARCHAR(255) NOT NULL DEFAULT ''`)
+}
+
+// addContactMobile keeps a contact's mobile number.
+func addContactMobile(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE contacts ADD COLUMN mobile VARCHAR(64) NOT NULL DEFAULT ''`)
+}
+
+// addContactFax keeps a contact's fax number.
+func addContactFax(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE contacts ADD COLUMN fax VARCHAR(64) NOT NULL DEFAULT ''`)
+}
+
+// addContactStreet keeps the street a contact is written to at.
+func addContactStreet(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE contacts ADD COLUMN street VARCHAR(255) NOT NULL DEFAULT ''`)
+}
+
+// addContactPostalCode keeps a contact's postal code.
+func addContactPostalCode(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE contacts ADD COLUMN postal_code VARCHAR(32) NOT NULL DEFAULT ''`)
+}
+
+// addContactCity keeps a contact's city.
+func addContactCity(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE contacts ADD COLUMN city VARCHAR(255) NOT NULL DEFAULT ''`)
+}
+
+// addContactCountry keeps a contact's country.
+func addContactCountry(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE contacts ADD COLUMN country VARCHAR(255) NOT NULL DEFAULT ''`)
+}
+
+// splitTheContactsNames divides every contact's name, kept whole until now, at
+// its last space into a first and a last name, and a name without a space into
+// a last name alone; the name is written again as the two joined, which only
+// ever takes out a run of spaces.
+//
+// The rule is written out here rather than taken from model.SplitName, because a
+// migration has to go on doing what it did on the day it was written, whatever
+// the model's rule becomes.
+func splitTheContactsNames(d migration.Datasource, dialect string) error {
+	rows, err := d.SQL.Query(`SELECT id, name FROM contacts`)
+	if err != nil {
+		return err
+	}
+
+	type named struct {
+		id   int64
+		name string
+	}
+
+	var contacts []named
+
+	for rows.Next() {
+		var contact named
+		if err := rows.Scan(&contact.id, &contact.name); err != nil {
+			_ = rows.Close()
+
+			return err
+		}
+
+		contacts = append(contacts, contact)
+	}
+
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+
+	for _, contact := range contacts {
+		whole := strings.Join(strings.Fields(contact.name), " ")
+		first, last := "", whole
+
+		if at := strings.LastIndexByte(whole, ' '); at >= 0 {
+			first, last = whole[:at], whole[at+1:]
+		}
+
+		if _, err := d.SQL.Exec(sqldb.Rebind(dialect,
+			"UPDATE contacts SET first_name = ?, last_name = ?, name = ? WHERE id = ?"),
+			first, last, whole, contact.id); err != nil {
+			return fmt.Errorf("dividing the name of contact %d: %w", contact.id, err)
 		}
 	}
 

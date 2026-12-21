@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
@@ -183,4 +184,71 @@ func TestAListingOfCustomersIsOnePage(t *testing.T) {
 
 	_, _, err = f.customers.ListContacts(ctx, service.CustomerListFilter{Limit: service.MaxTicketPage + 1})
 	invalidFields(t, err, "limit")
+}
+
+// A contact's name is kept in parts: a name sent whole is divided at its last
+// space, the parts sent say it exactly and win, either part changes alone, and
+// the name a listing sorts by is always the two joined. The last name is the one
+// a contact cannot be without, and a refusal names the field it was sent in.
+func TestAContactsNameIsKeptInPartsAndJoined(t *testing.T) {
+	ctx := context.Background()
+	f := newCustomerFixture()
+
+	ada, err := f.customers.CreateContact(ctx, command.ContactCommand{Name: ptr("Ada King Lovelace")})
+	if err != nil || ada.FirstName != "Ada King" || ada.LastName != "Lovelace" || ada.Name != "Ada King Lovelace" {
+		t.Fatalf("a name sent whole answered %+v, %v", ada, err)
+	}
+
+	grace, err := f.customers.CreateContact(ctx, command.ContactCommand{
+		Title: ptr("Dr."), FirstName: ptr(" Grace "), LastName: ptr("Hopper"), Name: ptr("Somebody Else"),
+	})
+	if err != nil || grace.Title != "Dr." || grace.FirstName != "Grace" || grace.LastName != "Hopper" ||
+		grace.Name != "Grace Hopper" {
+		t.Fatalf("a name sent in parts answered %+v, %v", grace, err)
+	}
+
+	married, err := f.customers.UpdateContact(ctx, grace.ID, command.ContactCommand{LastName: ptr("Murray  Hopper")})
+	if err != nil || married.FirstName != "Grace" || married.LastName != "Murray Hopper" ||
+		married.Name != "Grace Murray Hopper" {
+		t.Fatalf("changing the last name alone answered %+v, %v", married, err)
+	}
+
+	_, err = f.customers.CreateContact(ctx, command.ContactCommand{FirstName: ptr("Cher")})
+	invalidFields(t, err, "lastName")
+
+	_, err = f.customers.CreateContact(ctx, command.ContactCommand{Name: ptr("   ")})
+	invalidFields(t, err, "name")
+
+	_, err = f.customers.CreateContact(ctx, command.ContactCommand{})
+	invalidFields(t, err, "lastName")
+
+	long := strings.Repeat("x", 200)
+
+	_, err = f.customers.CreateContact(ctx, command.ContactCommand{FirstName: ptr(long), LastName: ptr(long)})
+	invalidFields(t, err, "firstName", "lastName")
+}
+
+// A contact keeps the telephones and the address a person is reached at, each
+// bounded by the column it is kept in.
+func TestAContactKeepsItsTelephonesAndItsAddress(t *testing.T) {
+	ctx := context.Background()
+	f := newCustomerFixture()
+
+	jana, err := f.customers.CreateContact(ctx, command.ContactCommand{
+		LastName: ptr("Krüger"), Mobile: ptr("+49 170 1"), Fax: ptr("+49 40 2"),
+		Street: ptr("Hafenstraße 12"), PostalCode: ptr("20459"), City: ptr("Hamburg"), Country: ptr("Germany"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	kept := []string{jana.Mobile, jana.Fax, jana.Street, jana.PostalCode, jana.City, jana.Country}
+	if !slices.Equal(kept, []string{"+49 170 1", "+49 40 2", "Hafenstraße 12", "20459", "Hamburg", "Germany"}) {
+		t.Errorf("the contact keeps %q", kept)
+	}
+
+	_, err = f.customers.UpdateContact(ctx, jana.ID, command.ContactCommand{
+		Title: ptr(strings.Repeat("x", 65)), PostalCode: ptr(strings.Repeat("1", 33)), Mobile: ptr(strings.Repeat("1", 65)),
+	})
+	invalidFields(t, err, "title", "mobile", "postalCode")
 }

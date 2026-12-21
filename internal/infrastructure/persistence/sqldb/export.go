@@ -44,7 +44,8 @@ var accountExport = []struct {
 	{"tickets-responsible-for", "SELECT t.id, t.number, t.title, s.name AS state, t.created_at " +
 		"FROM tickets t LEFT JOIN ticket_states s ON s.id = t.state_id WHERE t.responsible_id = ? ORDER BY t.id"},
 	{"tickets-opened", "SELECT id, number, title, created_at FROM tickets WHERE created_by = ? ORDER BY id"},
-	{"contact", "SELECT id, organisation_id, name, email, phone, created_at FROM contacts WHERE user_id = ?"},
+	{"contact", "SELECT id, organisation_id, title, first_name, last_name, name, email, phone, mobile, fax, " +
+		"street, postal_code, city, country, created_at FROM contacts WHERE user_id = ?"},
 	{"contact-fields", "SELECT f.name AS field, v.value " +
 		"FROM dynamic_field_values v LEFT JOIN dynamic_fields f ON f.id = v.field_id WHERE f.object = 'contact' " +
 		"AND v.object_id IN (SELECT id FROM contacts WHERE user_id = ?) ORDER BY f.name, v.position"},

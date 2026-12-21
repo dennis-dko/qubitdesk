@@ -2,15 +2,10 @@ package sqldb_test
 
 import (
 	"context"
-	"database/sql"
-	"path/filepath"
 	"slices"
 	"testing"
 
-	gofrmigration "gofr.dev/pkg/gofr/migration"
-
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
-	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/migration"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
 )
 
@@ -25,35 +20,9 @@ const rolesShipped = 20261221170000
 func TestAnInstallationOfTheThreeRolesHasTheRolesThatShipNow(t *testing.T) {
 	ctx := context.Background()
 
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "roles-test.db")+"?_pragma=foreign_keys(1)")
-	if err != nil {
-		t.Fatal(err)
-	}
+	db, before, after := splitChain(t, rolesShipped)
 
-	t.Cleanup(func() { _ = db.Close() })
-
-	all := migration.All(sqldb.DialectSQLite)
-
-	versions := make([]int64, 0, len(all))
-	for version := range all {
-		versions = append(versions, version)
-	}
-
-	slices.Sort(versions)
-
-	run := func(before bool) {
-		for _, version := range versions {
-			if (version < rolesShipped) != before {
-				continue
-			}
-
-			if err := all[version].UP(gofrmigration.Datasource{SQL: db}); err != nil {
-				t.Fatalf("migration %d: %v", version, err)
-			}
-		}
-	}
-
-	run(true)
+	before()
 
 	exec := func(statement string, args ...any) {
 		if _, err := db.ExecContext(ctx, statement, args...); err != nil {
@@ -73,7 +42,7 @@ func TestAnInstallationOfTheThreeRolesHasTheRolesThatShipNow(t *testing.T) {
 	exec("INSERT INTO users (name, email, role_id, password_hash) SELECT 'Agnes', 'agnes@example.com', id, 'x' FROM roles WHERE name = 'agent'")
 	exec("INSERT INTO user_roles (user_id, role_id) SELECT u.id, u.role_id FROM users u WHERE u.email = 'agnes@example.com'")
 
-	run(false)
+	after()
 
 	roles := sqldb.NewRoleRepository(db, sqldb.DialectSQLite)
 	users := sqldb.NewUserRepository(db, sqldb.DialectSQLite)
