@@ -350,3 +350,24 @@ func TestTheShippedFieldsAreListedInTheReadersLanguage(t *testing.T) {
 		t.Errorf("the shipped field %s is not listed", name)
 	}
 }
+
+// The ticket form names the shipped fields in the reader's language too, once
+// the language is chosen after the form was drawn: the form draws its fields
+// again only when they change, and a language chosen is a change of what they
+// are called.
+func TestTheTicketFormNamesTheShippedFieldsInTheReadersLanguage(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.run("open the tickets", chromedp.Evaluate(`switchView('tickets')`, nil))
+	p.waitForText("#ticket-fields", "Work Order")
+	p.chooseLanguage("de")
+	p.run("open the tickets again", chromedp.Evaluate(`switchView('tickets')`, nil))
+
+	p.waitForText("#ticket-fields", "Arbeitsanweisung")
+
+	if said := p.text("#ticket-fields"); !strings.Contains(said, "Plan Beginn") || strings.Contains(said, "Work Order") {
+		t.Errorf("in German the ticket form names its fields %q; want Arbeitsanweisung and Plan Beginn", said)
+	}
+}

@@ -10268,7 +10268,10 @@ function drawFieldControls(form, box, object, held = {}) {
     .filter((field) => field.object === object && (field.valid || held[field.name]?.length))
     .map((field) => ({ ...field, options: [...field.options, ...optionsNoLongerOffered(field, held[field.name])] }));
 
-  const drawn = JSON.stringify(fields);
+  // The language with the fields, because a shipped field is named in the
+  // reader's: a language chosen after the form was drawn is a change of what
+  // its fields are called.
+  const drawn = JSON.stringify([activeLanguage(), fields]);
   if (box.dataset.drawn !== drawn) {
     box.replaceChildren(...fields.flatMap(fieldControls));
     enhanceDateFields(box);
