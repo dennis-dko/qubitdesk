@@ -2,6 +2,7 @@ package sqldb_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -31,11 +32,11 @@ func TestTheQueueRepositoryKeepsAQueueAndItsAccessTogether(t *testing.T) {
 	}
 
 	shipped, err := queues.GetAll(ctx)
-	if err != nil || len(shipped) != 1 {
-		t.Fatalf("the shipped queues read as %d, %v; want the one", len(shipped), err)
+	if err != nil || len(shipped) != 3 {
+		t.Fatalf("the shipped queues read as %d, %v; want the Service Desk, Monitoring and Junk", len(shipped), err)
 	}
 
-	desk := shipped[0]
+	desk := shipped[slices.IndexFunc(shipped, func(queue *model.Queue) bool { return queue.Name == "Service Desk" })]
 	if desk.Name != "Service Desk" || len(desk.Access) != 1 ||
 		desk.Access[0] != (model.QueueAccess{RoleID: agent.ID, Level: model.AccessWrite}) {
 		t.Errorf("the shipped queue reads as %+v; want the Service Desk the agents work in", desk)
@@ -65,8 +66,9 @@ func TestTheQueueRepositoryKeepsAQueueAndItsAccessTogether(t *testing.T) {
 		t.Errorf("saving the queue unchanged answered %v; MySQL counts no changed row there", err)
 	}
 
-	if children, err := queues.CountChildren(ctx, desk.ID); err != nil || children != 1 {
-		t.Errorf("one queue sits under the desk and the count says %d, %v", children, err)
+	if children, err := queues.CountChildren(ctx, desk.ID); err != nil || children != 2 {
+		t.Errorf("two queues sit under the desk - Monitoring as shipped and the one made here - "+
+			"and the count says %d, %v", children, err)
 	}
 
 	ticket(t, db, "2026111400000010", model.StateNew, nil, nil)

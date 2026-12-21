@@ -14944,6 +14944,12 @@ function fillTicketForm(form, ticket, assignees) {
 
   fillSelect(form.elements.queueId, queueChoices(working), { labelKey: 'label', valueKey: 'value' });
 
+  // A new ticket starts in the team the installation names as its default,
+  // where the reader works in it - not in whichever team sorts first.
+  const preferred = ticket ? null : working.find((queue) =>
+    queue.name.localeCompare(configValue('Ticket::Queue::Default') ?? '', undefined, { sensitivity: 'accent' }) === 0);
+  if (preferred) form.elements.queueId.value = String(preferred.id);
+
   fillSelect(form.elements.typeId,
     offered(cache.types, ticket?.typeId).map((type) => ({ value: String(type.id), label: ticketTypeName(type.name) })),
     { labelKey: 'label', valueKey: 'value' });

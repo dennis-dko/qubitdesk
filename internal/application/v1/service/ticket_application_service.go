@@ -388,6 +388,10 @@ func (s *TicketApplicationService) CreateTicket(
 	}
 
 	if cmd.QueueID == nil {
+		cmd.QueueID = s.defaultQueue(ctx)
+	}
+
+	if cmd.QueueID == nil {
 		invalid = append(invalid, "queueId")
 	}
 
@@ -628,6 +632,38 @@ func (s *TicketApplicationService) releaseOnMove(ctx context.Context, ticket *mo
 	change.add(model.HistoryLock, strconv.FormatBool(true), strconv.FormatBool(false))
 	ticket.Locked = false
 	ticket.LockedAt = nil
+
+	return nil
+}
+
+// defaultQueue is the team a ticket opened without one goes to: the one the
+// system configuration names (model.ConfigTicketQueueDefault), found by its
+// name, or none where no team has that name or it cannot be read - the caller
+// then asks for a team, as it did before there was a default.
+func (s *TicketApplicationService) defaultQueue(ctx context.Context) *uint {
+	name := ""
+
+	if s.config == nil {
+		option, _ := model.ConfigOptionNamed(model.ConfigTicketQueueDefault)
+		name = option.Default
+	} else if configured, err := s.config.String(ctx, model.ConfigTicketQueueDefault); err == nil {
+		name = configured
+	}
+
+	if strings.TrimSpace(name) == "" {
+		return nil
+	}
+
+	queues, err := s.queues.GetAll(ctx)
+	if err != nil {
+		return nil
+	}
+
+	for _, queue := range queues {
+		if strings.EqualFold(queue.Name, strings.TrimSpace(name)) {
+			return &queue.ID
+		}
+	}
 
 	return nil
 }

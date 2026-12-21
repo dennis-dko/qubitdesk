@@ -320,6 +320,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		// The fields the installation ships because the code relies on them.
 		20261221050000: {UP: func(d migration.Datasource) error { return addDynamicFieldInternal(d, dialect) }},
 		20261221060000: {UP: func(d migration.Datasource) error { return seedShippedDynamicFields(d, dialect) }},
+
+		// The teams a help desk ships beside the Service Desk.
+		20261221070000: {UP: func(d migration.Datasource) error { return seedHelpDeskQueues(d, dialect) }},
 	})
 }
 
@@ -2586,6 +2589,59 @@ func seedShippedDynamicFields(d migration.Datasource, dialect string) error {
 		if _, err := d.SQL.Exec(insert, field.name, field.label, field.object, field.kind, field.options,
 			field.internal, position+1); err != nil {
 			return fmt.Errorf("seeding the field %q: %w", field.name, err)
+		}
+	}
+
+	return nil
+}
+
+// seedHelpDeskQueues gives an installation the two teams a help desk ships
+// beside the Service Desk: Monitoring under it, where the messages of a
+// monitoring system arrive, and Junk, where unwanted mail is put. Agents work
+// in both, as in the Service Desk; neither is offered in the portal. A name an
+// installation has taken already is left to it.
+func seedHelpDeskQueues(d migration.Datasource, dialect string) error {
+	// The parent's id is read on its own: MySQL refuses an insert that reads the
+	// table it writes, and COUNT with MAX answers a row even where there is none.
+	named := sqldb.Rebind(dialect, "SELECT COUNT(*), COALESCE(MAX(id), 0) FROM queues WHERE name = ?")
+	insert := sqldb.Rebind(dialect, "INSERT INTO queues (name, parent_id, description, signature, auto_reply, "+
+		"follow_up, portal) VALUES (?, ?, ?, '', '', 'reopen', ?)")
+	grant := sqldb.Rebind(dialect,
+		"INSERT INTO queue_roles (queue_id, role_id, access) "+
+			"SELECT q.id, r.id, ? FROM queues q, roles r WHERE q.name = ? AND r.name = ?")
+
+	for _, queue := range []struct{ name, parent, description string }{
+		{"Monitoring", "Service Desk", "Where the messages of a monitoring system arrive"},
+		{"Junk", "", "Where unwanted mail is put"},
+	} {
+		var count, id int64
+
+		if err := d.SQL.QueryRow(named, queue.name).Scan(&count, &id); err != nil {
+			return fmt.Errorf("asking whether the team %q is there: %w", queue.name, err)
+		}
+
+		if count > 0 {
+			continue
+		}
+
+		var parent any
+
+		if queue.parent != "" {
+			if err := d.SQL.QueryRow(named, queue.parent).Scan(&count, &id); err != nil {
+				return fmt.Errorf("finding the team %q is under: %w", queue.name, err)
+			}
+
+			if count > 0 {
+				parent = id
+			}
+		}
+
+		if _, err := d.SQL.Exec(insert, queue.name, parent, queue.description, false); err != nil {
+			return fmt.Errorf("seeding the team %q: %w", queue.name, err)
+		}
+
+		if _, err := d.SQL.Exec(grant, "write", queue.name, "agent"); err != nil {
+			return fmt.Errorf("letting agents work in the team %q: %w", queue.name, err)
 		}
 	}
 
