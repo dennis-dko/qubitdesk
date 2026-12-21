@@ -11234,6 +11234,16 @@
             "nullable": true,
             "description": "Where the role is used: by the agents, by customers in the portal, or by both. A role the agents use is what makes an account one of the staff. Left out, a new role is the agents' and a role corrected keeps its own; a shipped role keeps the one it ships with."
           },
+          "allTeams": {
+            "type": "string",
+            "enum": [
+              "",
+              "read",
+              "write"
+            ],
+            "nullable": true,
+            "description": "How far the role reaches into every team, beyond what each team's own access gives it: reading its tickets, working in it, or empty for not at all. An account reaches a team as far as the furthest of its roles does. Left out, a new role reaches none and a role corrected keeps its own; a shipped role keeps the one it ships with."
+          },
           "version": {
             "type": "string",
             "description": "The version the role was read with, for PUT /roles/{id}; creating a role passes it over."

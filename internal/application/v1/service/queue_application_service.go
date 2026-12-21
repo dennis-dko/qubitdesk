@@ -73,17 +73,27 @@ var _ QueueService = (*QueueApplicationService)(nil)
 
 // Reach is how far a caller reaches into a queue: the furthest any of its roles
 // reaches, so a role that reads it and one that works in it work in it
-// together.
+// together - each through the queue's own access, or through reaching every
+// queue.
 func Reach(caller *Principal, queue *model.Queue) (model.AccessLevel, bool) {
 	if caller.Can(model.PermQueueWrite) {
 		return model.AccessWrite, true
 	}
 
 	level, reached := model.AccessLevel(""), false
+	reach := func(at model.AccessLevel) {
+		if at != "" && (!reached || at == model.AccessWrite) {
+			level, reached = at, true
+		}
+	}
+
+	for _, role := range caller.heldRoles() {
+		reach(role.AllTeams)
+	}
 
 	for _, entry := range queue.Access {
-		if caller.holdsRole(entry.RoleID) && (!reached || entry.Level == model.AccessWrite) {
-			level, reached = entry.Level, true
+		if caller.holdsRole(entry.RoleID) {
+			reach(entry.Level)
 		}
 	}
 

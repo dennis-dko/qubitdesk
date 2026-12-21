@@ -478,6 +478,7 @@ const FIELD_NAMES = {
   actualStartAt: 'Actual start',
   address: 'Address',
   agentId: 'Agent',
+  allTeams: 'All teams',
   area: 'Made to',
   article: 'Article',
   articles: 'Which articles',
@@ -6875,12 +6876,13 @@ async function loadRoles() {
           : [el('span', { class: 'muted', text: ` ${role.name}` })])),
       el('td', { class: 'text', text: roleDescription(role) || '–' }),
       el('td', { text: usageName(role.usageContext) }),
+      el('td', { text: role.allTeams ? accessName(role.allTeams) : '–' }),
       el('td', { class: 'num', text: String(role.permissions.length) }),
       actions,
     );
   });
 
-  fillTable($('#table-roles tbody'), rows, 5, t('role.empty', 'No roles available.'));
+  fillTable($('#table-roles tbody'), rows, 6, t('role.empty', 'No roles available.'));
 }
 
 /** Where a role can be used, in English; see usageName. */
@@ -6899,14 +6901,24 @@ function usageName(usage) {
   return t(`roleusage.${usage}`, USAGE_TITLES[usage] ?? usage);
 }
 
-/** Offers the contexts a role can be used in, keeping the one chosen. */
+/**
+ * Offers the contexts a role can be used in and how far it can reach into every
+ * team, keeping what is chosen.
+ */
 function fillUsageChoices(form) {
   const chosen = form.elements.usageContext.value || 'agent';
+  const reach = form.elements.allTeams.value;
 
   fillSelect(form.elements.usageContext,
     Object.keys(USAGE_TITLES).map((usage) => ({ value: usage, label: usageName(usage) })),
     { labelKey: 'label', valueKey: 'value' });
   form.elements.usageContext.value = chosen;
+
+  fillSelect(form.elements.allTeams, [
+    { value: '', label: t('role.allTeamsNone', 'only the teams that name it') },
+    ...Object.keys(ACCESS_TITLES).map((level) => ({ value: level, label: accessName(level) })),
+  ], { labelKey: 'label', valueKey: 'value' });
+  form.elements.allTeams.value = reach;
 }
 
 /**
@@ -7017,6 +7029,8 @@ function editRole(role) {
   fillUsageChoices(form);
   form.elements.usageContext.value = role.usageContext || 'agent';
   form.elements.usageContext.disabled = shipped;
+  form.elements.allTeams.value = role.allTeams ?? '';
+  form.elements.allTeams.disabled = shipped;
 
   renderPermissionCheckboxes(role.permissions, { fixed: shipped });
 
@@ -7068,6 +7082,8 @@ function resetRoleForm() {
   form.elements.description.readOnly = false;
   form.elements.usageContext.disabled = false;
   form.elements.usageContext.value = '';
+  form.elements.allTeams.disabled = false;
+  form.elements.allTeams.value = '';
   fillUsageChoices(form);
 
   // Made with Create, as every other new record is; Save is for one that exists.
@@ -27893,6 +27909,7 @@ function wireForms() {
       name: form.elements.name.value.trim(),
       description: form.elements.description.value.trim(),
       usageContext: form.elements.usageContext.value,
+      allTeams: form.elements.allTeams.value,
       permissions,
     };
 

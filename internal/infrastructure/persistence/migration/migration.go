@@ -331,6 +331,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		// Where each role is used, the agents' or the customers'.
 		20261221100000: {UP: func(d migration.Datasource) error { return addRoleUsageContext(d) }},
 		20261221110000: {UP: func(d migration.Datasource) error { return markTheCustomersRole(d) }},
+
+		// How far a role reaches into every team, beyond each team's own access.
+		20261221120000: {UP: func(d migration.Datasource) error { return addRoleAllTeams(d) }},
 	})
 }
 
@@ -2683,4 +2686,11 @@ func addRoleUsageContext(d migration.Datasource) error {
 // markTheCustomersRole has the shipped customer role used by the customers.
 func markTheCustomersRole(d migration.Datasource) error {
 	return exec(d, `UPDATE roles SET usage_context = 'customer' WHERE name = 'customer'`)
+}
+
+// addRoleAllTeams keeps how far each role reaches into every team: not at all,
+// reading or working in them. No role does until somebody says so, which leaves
+// every installation reaching exactly what its teams gave it.
+func addRoleAllTeams(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE roles ADD COLUMN all_teams VARCHAR(8) NOT NULL DEFAULT ''`)
 }

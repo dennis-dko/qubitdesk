@@ -15,6 +15,12 @@ type Role struct {
 	// UsageContext is where the role is used; see UsageContext.
 	UsageContext UsageContext
 
+	// AllTeams is how far the role reaches into every team - reading it or
+	// working in it - beyond what each team's own access gives it; empty is not
+	// at all. A role that reaches every team needs no team to name it, as the
+	// help desk QubitDesk follows gives its ticket roles every queue.
+	AllTeams AccessLevel
+
 	Permissions []string
 }
 

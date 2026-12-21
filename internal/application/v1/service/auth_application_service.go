@@ -171,6 +171,20 @@ func (s *AuthService) principalFor(ctx context.Context, user *model.User) (*Prin
 	return principalOf(user, held), nil
 }
 
+// heldRoles are every role the caller holds: Roles, or its main role alone where
+// a principal was made from one.
+func (p *Principal) heldRoles() []*model.Role {
+	if len(p.Roles) > 0 {
+		return p.Roles
+	}
+
+	if p.Role != nil {
+		return []*model.Role{p.Role}
+	}
+
+	return nil
+}
+
 // holdsRole reports whether the caller holds the role, whichever of its roles
 // it is.
 func (p *Principal) holdsRole(id uint) bool {

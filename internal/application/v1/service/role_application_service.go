@@ -81,10 +81,15 @@ func (s *RoleApplicationService) CreateRole(ctx context.Context, cmd command.Cre
 		return nil, apperror.InvalidFields("usageContext")
 	}
 
+	if !reachesSoFar(cmd.AllTeams) {
+		return nil, apperror.InvalidFields("allTeams")
+	}
+
 	return s.roles.Save(ctx, &model.Role{
 		Name:         strings.TrimSpace(name),
 		Description:  strings.TrimSpace(description),
 		UsageContext: usage,
+		AllTeams:     cmd.AllTeams,
 		Permissions:  clean,
 	})
 }
@@ -167,6 +172,22 @@ func (s *RoleApplicationService) UpdateRole(ctx context.Context, cmd command.Upd
 				"where the shipped role %q is used cannot be changed", role.Name).
 				WithCode("systemRoleUsageFixed", role.Name)
 		}
+
+		// Nor how far it reaches into the teams, which is what it grants as much
+		// as its rights are.
+		if cmd.AllTeams != nil && *cmd.AllTeams != role.AllTeams {
+			return nil, apperror.Conflictf(
+				"the permissions of the shipped role %q cannot be changed", role.Name).
+				WithCode("systemRoleRightsFixed", role.Name)
+		}
+	}
+
+	if cmd.AllTeams != nil {
+		if !reachesSoFar(*cmd.AllTeams) {
+			return nil, apperror.InvalidFields("allTeams")
+		}
+
+		role.AllTeams = *cmd.AllTeams
 	}
 
 	if usage != nil {
@@ -334,4 +355,10 @@ func grantsAtLeast(granted, required []string) bool {
 	}
 
 	return true
+}
+
+// reachesSoFar reports whether a role may reach every team that far: not at
+// all, reading, or working in them.
+func reachesSoFar(level model.AccessLevel) bool {
+	return level == "" || slices.Contains(model.AccessLevels(), level)
 }
