@@ -20,6 +20,7 @@ type TicketPriority struct {
 const MaxPriorityLevel = 99
 
 // PriorityNormal is the priority a ticket starts with when nobody says
-// otherwise, by the name the migration seeds it under. It is marked is_system,
-// so it can be neither renamed nor deleted, and the name goes on finding it.
-const PriorityNormal = "normal"
+// otherwise, by the name the migration seeds it under - its rank in front, as a
+// help desk names its priorities. It is marked is_system, so it can be neither
+// renamed nor deleted, and the name goes on finding it.
+const PriorityNormal = "3-normal"

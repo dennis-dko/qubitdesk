@@ -27,7 +27,7 @@ func TestAJobIsSetUpAndRunFromTheScreen(t *testing.T) {
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		await send('/tickets', { title: 'Printer', queueId: desk.id, body: 'It jams.' });
 		await send('/macros', { name: 'Raise', actions: [{ type: 'PrioritySet',
-			parameters: { priorityId: String(priorities.find((p) => p.name === 'very-high').id) } }] });
+			parameters: { priorityId: String(priorities.find((p) => p.name === '1-very-high').id) } }] });
 		await refreshAll();
 		return true;
 	})()`, &made)
@@ -57,7 +57,7 @@ func TestAJobIsSetUpAndRunFromTheScreen(t *testing.T) {
 
 	p.awaitJSON(`(async () => {
 		const ticket = (await api('/tickets')).items.find((one) => one.title === 'Printer');
-		const veryHigh = (await api('/ticket-priorities')).items.find((one) => one.name === 'very-high');
+		const veryHigh = (await api('/ticket-priorities')).items.find((one) => one.name === '1-very-high');
 		return ticket.priorityId === veryHigh.id;
 	})()`, &raised)
 
@@ -138,7 +138,7 @@ func TestAConditionKeepsEveryValueItNamesWhenItsJobIsSaved(t *testing.T) {
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		const second = await send('/queues', { name: 'Second line' });
 		const macro = await send('/macros', { name: 'Raise', actions: [{ type: 'PrioritySet',
-			parameters: { priorityId: String(priorities.find((p) => p.name === 'very-high').id) } }] });
+			parameters: { priorityId: String(priorities.find((p) => p.name === '1-very-high').id) } }] });
 		await send('/jobs', { name: 'Both desks', filter: { groups: [{ conditions: [
 			{ field: 'queue', operator: 'in', values: [String(desk.id), String(second.id)] }] }] },
 			macroIds: [macro.id] });

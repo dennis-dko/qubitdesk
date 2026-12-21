@@ -24,7 +24,7 @@ func TestTheTicketListIsSearchedByWhatTicketsSay(t *testing.T) {
 	p.awaitJSON(`(async () => {
 		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
-		const urgent = (await api('/ticket-priorities')).items.find((priority) => priority.name === 'very-high');
+		const urgent = (await api('/ticket-priorities')).items.find((priority) => priority.name === '1-very-high');
 		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams on every page.' });
 		const flooded = await send('/tickets', { title: 'Water in the cellar', queueId: desk.id,
 			body: 'Somebody noticed a smell.' });

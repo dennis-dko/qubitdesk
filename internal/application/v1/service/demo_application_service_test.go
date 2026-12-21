@@ -55,7 +55,7 @@ func newDemoWorld(t *testing.T) demoWorld {
 
 	priorities := memory.NewTicketPriorityRepository()
 
-	for level, name := range []string{"very-high", "high", "normal", "low", "very-low"} {
+	for level, name := range []string{"1-very-high", "2-high", model.PriorityNormal, "4-low", "5-very-low"} {
 		_, _ = priorities.Save(ctx, &model.TicketPriority{Name: name, Level: level + 1, Valid: true,
 			IsSystem: name == model.PriorityNormal})
 	}

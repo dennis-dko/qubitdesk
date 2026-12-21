@@ -108,7 +108,7 @@ func TestAJobRunsOverHTTP(t *testing.T) {
 
 	high := ""
 	for _, priority := range priorities.Items {
-		if priority.Name == "high" {
+		if priority.Name == "2-high" {
 			high = strconv.FormatUint(uint64(priority.ID), 10)
 		}
 	}
@@ -199,7 +199,7 @@ func TestOpeningATicketStartsTheJobWaitingForIt(t *testing.T) {
 
 	high := ""
 	for _, priority := range priorities.Items {
-		if priority.Name == "high" {
+		if priority.Name == "2-high" {
 			high = strconv.FormatUint(uint64(priority.ID), 10)
 		}
 	}

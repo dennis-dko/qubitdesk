@@ -163,7 +163,7 @@ var demoTickets = []demoTicket{
 	{title: demoText{"demo.ticket.vpn.title", "The VPN connection drops every few minutes"},
 		opening: demoText{"demo.ticket.vpn.opening", "Lea Hoffmann reports that her VPN connection from home " +
 			"drops every few minutes since yesterday; her colleagues in the office are not affected."},
-		kind: "incident", priority: "high", state: model.StateOpen, contact: "Lea Hoffmann",
+		kind: "incident", priority: "2-high", state: model.StateOpen, contact: "Lea Hoffmann",
 		opened: 26 * time.Hour, minutes: 5, owned: true,
 		steps: []demoStep{
 			{ago: 25 * time.Hour, channel: model.ChannelNote, visible: true, minutes: 10,
@@ -180,7 +180,7 @@ var demoTickets = []demoTicket{
 	{title: demoText{"demo.ticket.share.title", "Access to the accounting share"},
 		opening: demoText{"demo.ticket.share.opening", "Tom Fischer asks for read and write access to the " +
 			"accounting team's shared drive, for himself and a temporary colleague."},
-		kind: "service-request", priority: "low", state: model.StateOpen, contact: "Tom Fischer",
+		kind: "service-request", priority: "4-low", state: model.StateOpen, contact: "Tom Fischer",
 		opened: 50 * time.Hour, minutes: 5, owned: true,
 		steps: []demoStep{
 			{ago: 48 * time.Hour, channel: model.ChannelNote, visible: true, minutes: 5,
@@ -208,7 +208,7 @@ var demoTickets = []demoTicket{
 	{title: demoText{"demo.ticket.monitor.title", "The second monitor flickers"},
 		opening: demoText{"demo.ticket.monitor.opening", "Paul Wagner says his second monitor flickers every few " +
 			"seconds."},
-		kind: "incident", priority: "low", state: model.StateOpen, contact: "Paul Wagner",
+		kind: "incident", priority: "4-low", state: model.StateOpen, contact: "Paul Wagner",
 		opened: 120 * time.Hour, minutes: 5, owned: true,
 		steps: []demoStep{
 			{ago: 119 * time.Hour, channel: model.ChannelNote, minutes: 15,
@@ -224,12 +224,12 @@ var demoTickets = []demoTicket{
 	{title: demoText{"demo.ticket.certificate.title", "The customer portal warns of an expired certificate"},
 		opening: demoText{"demo.ticket.certificate.opening", "Tom Fischer reports that Harbourline's customer " +
 			"portal shows a warning about an expired certificate since this morning, and customers are calling."},
-		kind: "incident", priority: "very-high", state: model.StateOpen, contact: "Tom Fischer",
+		kind: "incident", priority: "1-very-high", state: model.StateOpen, contact: "Tom Fischer",
 		opened: 6 * time.Hour, minutes: 5, owned: true, watched: true, about: "server"},
 	{title: demoText{"demo.ticket.toner.title", "Toner for the meeting room printer"},
 		opening: demoText{"demo.ticket.toner.opening", "Anna Becker asks for two black toner cartridges for the " +
 			"printer in the meeting room."},
-		kind: "service-request", priority: "very-low", state: model.StateNew, contact: "Anna Becker",
+		kind: "service-request", priority: "5-very-low", state: model.StateNew, contact: "Anna Becker",
 		opened: 40 * time.Minute, minutes: 5},
 }
 

@@ -277,7 +277,7 @@ func TestARefusalNamesAStateAndARoleTheWayTheScreenDoes(t *testing.T) {
 		return [await refusal('/roles/' + admin.id), await refusal('/ticket-states/' + reminder.id)];
 	})()`, &said)
 
-	for i, want := range []string{"„Administrator“", "„warten auf Erinnerung“"} {
+	for i, want := range []string{"„Administrator“", "„warten zur Erinnerung“"} {
 		if i >= len(said) || !strings.Contains(said[i], want) {
 			t.Errorf("the refusals read %q; want the %d. naming %s", said, i+1, want)
 		}

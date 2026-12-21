@@ -30,7 +30,7 @@ func newSearchTables(t *testing.T) searchTables {
 		into  *uint
 		query string
 	}{
-		{&high, "SELECT id FROM ticket_priorities WHERE name = 'very-high'"},
+		{&high, "SELECT id FROM ticket_priorities WHERE name = '1-very-high'"},
 		{&incident, "SELECT id FROM ticket_types WHERE name = 'incident'"},
 	} {
 		if err := tables.db.QueryRow(read.query).Scan(read.into); err != nil {

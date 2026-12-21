@@ -38,7 +38,7 @@ func newTicketTables(t *testing.T) ticketTables {
 		{&tables.desk, "SELECT id FROM queues WHERE name = 'Service Desk'"},
 		{&tables.open, "SELECT id FROM ticket_states WHERE name = 'open'"},
 		{&tables.closed, "SELECT id FROM ticket_states WHERE name = 'closed'"},
-		{&tables.normal, "SELECT id FROM ticket_priorities WHERE name = 'normal'"},
+		{&tables.normal, "SELECT id FROM ticket_priorities WHERE name = '3-normal'"},
 		{&tables.unsorted, "SELECT id FROM ticket_types WHERE name = 'unclassified'"},
 	} {
 		if err := db.QueryRow(read.query).Scan(read.into); err != nil {

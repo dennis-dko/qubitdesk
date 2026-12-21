@@ -122,11 +122,11 @@ func TestTheTicketSetupNamesWhatShipsInTheReadersLanguage(t *testing.T) {
 
 	p.run("open the ticket setup", p.openScreen("ticketsetup"),
 		chromedp.WaitVisible("#table-state", chromedp.ByID))
-	p.waitForText("#table-state tbody", "warten auf Erinnerung")
+	p.waitForText("#table-state tbody", "warten zur Erinnerung")
 
 	for table, want := range map[string]string{
 		"#table-state tbody":    "wartend, mit Erinnerung",
-		"#table-priority tbody": "sehr hoch",
+		"#table-priority tbody": "1 sehr hoch",
 		"#table-type tbody":     "Serviceanfrage",
 	} {
 		if got := p.text(table); !strings.Contains(got, want) {
@@ -134,8 +134,12 @@ func TestTheTicketSetupNamesWhatShipsInTheReadersLanguage(t *testing.T) {
 		}
 	}
 
-	if got := p.text("#table-priority tbody"); strings.Contains(got, "very-high") {
+	if got := p.text("#table-priority tbody"); strings.Contains(got, "1-very-high") {
 		t.Errorf("a priority is shown by its identifier: %q", got)
+	}
+
+	if got := p.text("#table-type tbody"); !strings.Contains(got, "Unklassifiziert") {
+		t.Errorf("the shipped unclassified type is not named as the help desk names it: %q", got)
 	}
 }
 

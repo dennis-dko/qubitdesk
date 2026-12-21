@@ -14935,7 +14935,7 @@ function fillTicketForm(form, ticket, assignees) {
     const shipped = (items, name) => items.find((item) => item.name === name)?.id;
 
     form.elements.typeId.value = String(shipped(cache.types, 'unclassified') ?? form.elements.typeId.value);
-    form.elements.priorityId.value = String(shipped(cache.priorities, 'normal') ?? form.elements.priorityId.value);
+    form.elements.priorityId.value = String(shipped(cache.priorities, '3-normal') ?? form.elements.priorityId.value);
   }
 
   drawTicketFields(form, ticket);
@@ -15263,13 +15263,13 @@ const SHIPPED_STATE_TITLES = {
   merged: 'merged',
 };
 
-/** The English for the priorities that ship, as for the states. */
+/** The English for the priorities that ship, as for the states: their rank in front, as a help desk names them. */
 const SHIPPED_PRIORITY_TITLES = {
-  'very-high': 'very high',
-  high: 'high',
-  normal: 'normal',
-  low: 'low',
-  'very-low': 'very low',
+  '1-very-high': '1 very high',
+  '2-high': '2 high',
+  '3-normal': '3 normal',
+  '4-low': '4 low',
+  '5-very-low': '5 very low',
 };
 
 /** The English for the ticket types that ship, as for the states. */

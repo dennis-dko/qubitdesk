@@ -55,7 +55,7 @@ func filled(t *testing.T) (*sql.DB, *model.User) {
 	}{
 		{&queue, "SELECT id FROM queues WHERE name = 'Service Desk'"},
 		{&state, "SELECT id FROM ticket_states WHERE name = 'open'"},
-		{&priority, "SELECT id FROM ticket_priorities WHERE name = 'normal'"},
+		{&priority, "SELECT id FROM ticket_priorities WHERE name = '3-normal'"},
 		{&kind, "SELECT id FROM ticket_types WHERE name = 'unclassified'"},
 	} {
 		if err := db.QueryRow(read.query).Scan(read.into); err != nil {

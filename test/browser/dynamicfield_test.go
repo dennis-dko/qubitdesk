@@ -97,7 +97,7 @@ func TestAFilterAsksAFieldOfTicketsByItsWords(t *testing.T) {
 		await send('/dynamic-fields', { name: 'Device', label: 'Kind of device', object: 'ticket', type: 'selection',
 			options: [{ key: 'laptop', label: 'Laptop' }, { key: 'desktop', label: 'Desktop' }] });
 		await send('/macros', { name: 'Raise', actions: [{ type: 'PrioritySet',
-			parameters: { priorityId: String(priorities.find((p) => p.name === 'very-high').id) } }] });
+			parameters: { priorityId: String(priorities.find((p) => p.name === '1-very-high').id) } }] });
 		await refreshAll();
 		return true;
 	})()`, &made)

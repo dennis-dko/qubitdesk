@@ -70,7 +70,7 @@ func TestTheTicketSearchNarrowsByEveryCriterion(t *testing.T) {
 
 	admin.must(admin.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &me)
 
-	urgent := catalogID(t, admin, "/ticket-priorities", "very-high")
+	urgent := catalogID(t, admin, "/ticket-priorities", "1-very-high")
 	incident := catalogID(t, admin, "/ticket-types", "incident")
 
 	openTicket(t, admin, desk, "Plain", nil)
@@ -252,7 +252,7 @@ func TestTheStatisticsCountASpanOverHTTP(t *testing.T) {
 	admin.must(admin.api(http.MethodGet, "/reports/tickets?by=priority", nil), http.StatusOK).Data(t, &report)
 
 	if report.By != "priority" || report.Total.Opened != 2 || len(report.Rows) != 1 ||
-		report.Rows[0].Name != "normal" || report.Rows[0].Opened != 2 || len(report.Days) != 30 {
+		report.Rows[0].Name != "3-normal" || report.Rows[0].Opened != 2 || len(report.Days) != 30 {
 		t.Errorf("the last thirty days by priority read %+v; want both tickets under normal", report)
 	}
 

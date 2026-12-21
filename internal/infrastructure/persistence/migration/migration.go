@@ -313,6 +313,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261221010000: {UP: func(d migration.Datasource) error { return createDynamicFields(d, dialect) }},
 		20261221020000: {UP: func(d migration.Datasource) error { return createDynamicFieldValues(d, dialect) }},
 		20261221030000: {UP: func(d migration.Datasource) error { return indexDynamicFieldValues(d) }},
+
+		// The shipped priorities under the names they ship with now.
+		20261221040000: {UP: func(d migration.Datasource) error { return renameShippedPriorities(d, dialect) }},
 	})
 }
 
@@ -1329,9 +1332,8 @@ func seedTicketStates(d migration.Datasource, dialect string) error {
 }
 
 // createTicketPriorities keeps how urgent a ticket can be. level orders them,
-// the most urgent first, because a name says nothing about where it belongs:
-// very-high sorts after normal by its letters. valid and is_system mean what
-// they mean for a state.
+// the most urgent first, because a name an installation gives says nothing
+// about where it belongs. valid and is_system mean what they mean for a state.
 func createTicketPriorities(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`CREATE TABLE ticket_priorities (
 		%[1]s,
@@ -1343,15 +1345,17 @@ func createTicketPriorities(d migration.Datasource, dialect string) error {
 	)`, primaryKey(dialect), boolean(dialect), trueLiteral(dialect), falseLiteral(dialect)))
 }
 
-// seedTicketPriorities gives a new installation QubitDesk's five priorities. normal
-// is what a ticket starts with when nobody says otherwise, so it is the code's
-// own and marked is_system; the others are the installation's.
+// seedTicketPriorities gives a new installation QubitDesk's five priorities,
+// named as a help desk names them, with their rank in front: 1 very high to 5
+// very low. 3 normal is what a ticket starts with when nobody says otherwise,
+// so it is the code's own and marked is_system; the others are the
+// installation's.
 func seedTicketPriorities(d migration.Datasource, dialect string) error {
 	insert := sqldb.Rebind(dialect,
 		"INSERT INTO ticket_priorities (name, level, is_system) VALUES (?, ?, ?)")
 
-	for level, name := range []string{"very-high", "high", "normal", "low", "very-low"} {
-		if _, err := d.SQL.Exec(insert, name, level+1, name == "normal"); err != nil {
+	for level, name := range []string{"1-very-high", "2-high", "3-normal", "4-low", "5-very-low"} {
+		if _, err := d.SQL.Exec(insert, name, level+1, name == model.PriorityNormal); err != nil {
 			return fmt.Errorf("seeding the ticket priority %q: %w", name, err)
 		}
 	}
@@ -2499,4 +2503,35 @@ func largeBlob(dialect string) string {
 	}
 
 	return blob(dialect)
+}
+
+// renameShippedPriorities gives the priorities an installation was seeded with
+// before they carried their rank the names they ship under now, because the
+// screen, the notifications and the code find a shipped priority by its name.
+// A priority the installation renamed is left as it is, and so is one whose new
+// name is taken already, which the unique name would refuse.
+func renameShippedPriorities(d migration.Datasource, dialect string) error {
+	taken := sqldb.Rebind(dialect, "SELECT COUNT(*) FROM ticket_priorities WHERE name = ?")
+	rename := sqldb.Rebind(dialect, "UPDATE ticket_priorities SET name = ? WHERE name = ?")
+
+	for _, shipped := range [][2]string{
+		{"very-high", "1-very-high"}, {"high", "2-high"}, {"normal", model.PriorityNormal},
+		{"low", "4-low"}, {"very-low", "5-very-low"},
+	} {
+		var count int
+
+		if err := d.SQL.QueryRow(taken, shipped[1]).Scan(&count); err != nil {
+			return fmt.Errorf("asking whether the priority %q is there: %w", shipped[1], err)
+		}
+
+		if count > 0 {
+			continue
+		}
+
+		if _, err := d.SQL.Exec(rename, shipped[1], shipped[0]); err != nil {
+			return fmt.Errorf("renaming the priority %q: %w", shipped[0], err)
+		}
+	}
+
+	return nil
 }

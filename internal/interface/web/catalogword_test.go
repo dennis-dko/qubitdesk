@@ -20,7 +20,7 @@ func ticketStates(t *testing.T) map[string]struct{} {
 // shippedPriorities reads the priorities that ship, as ticketStates reads the
 // states.
 func shippedPriorities(t *testing.T) map[string]struct{} {
-	return seededNames(t, "seedTicketPriorities", `"([a-z-]+)"`)
+	return seededNames(t, "seedTicketPriorities", `"([a-z0-9-]+)"`)
 }
 
 // shippedCatalogValues reads the values of the general catalog that ship, as
@@ -114,7 +114,7 @@ func scriptTitles(t *testing.T, table string) map[string]struct{} {
 // The badge and the tables are drawn as t(`status.${status}`) and the like from
 // whatever the server sent, so no literal key appears in the source and the
 // coverage tests cannot see these. The shipped names are identifiers, so without
-// both a reader is shown "very-high" - which is how "active" once sat in the
+// both a reader is shown "1-very-high" - which is how "active" once sat in the
 // middle of an otherwise German table - and a title left behind by a value that
 // went is a word nobody notices is wrong. A value an installation adds is shown
 // as it was typed, the only sensible answer for a word this application has never

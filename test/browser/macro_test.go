@@ -32,7 +32,7 @@ func TestAMacroIsPutTogetherStepByStep(t *testing.T) {
 	p.run("name it", chromedp.SetValue(`#form-macro [name="name"]`, "Escalate", chromedp.ByQuery))
 	p.run("raise the priority",
 		p.chooseOptionByText("#macro-step-kind", "Set the priority"), p.click("#macro-add-step"),
-		p.chooseOptionByText(`#macro-steps > li:nth-child(1) [data-parameter="priorityId"]`, "very high"))
+		p.chooseOptionByText(`#macro-steps > li:nth-child(1) [data-parameter="priorityId"]`, "1 very high"))
 	p.run("say so",
 		p.chooseOptionByText("#macro-step-kind", "Add an article"), p.click("#macro-add-step"),
 		chromedp.SetValue(`#macro-steps > li:nth-child(2) [data-parameter="body"]`, "Escalated by the desk.",
@@ -62,7 +62,7 @@ func TestAMacroIsPutTogetherStepByStep(t *testing.T) {
 	read := `(async () => {
 		const macro = (await api('/macros')).items.find((m) => m.name.startsWith('Escalate'));
 		const priorities = (await api('/ticket-priorities')).items;
-		return { steps: macro.actions, veryHigh: String(priorities.find((p) => p.name === 'very-high').id) };
+		return { steps: macro.actions, veryHigh: String(priorities.find((p) => p.name === '1-very-high').id) };
 	})()`
 
 	p.awaitJSON(read, &saved)

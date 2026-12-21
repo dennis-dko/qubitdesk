@@ -53,7 +53,7 @@ func TestAJobsFilterIsAskedOfTheDatabase(t *testing.T) {
 	var high uint
 
 	for _, priority := range priorities.Items {
-		if priority.Name == "high" {
+		if priority.Name == "2-high" {
 			high = priority.ID
 		}
 	}

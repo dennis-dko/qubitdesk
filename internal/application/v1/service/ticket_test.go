@@ -101,9 +101,9 @@ func newTicketFixture(t *testing.T) ticketFixture {
 		t.Fatal(err)
 	}
 
-	for level, name := range []string{"high", "normal", "low"} {
-		f.priority[name], _ = priorities.Save(ctx, &model.TicketPriority{
-			Name: name, Level: level + 1, Valid: true, IsSystem: name == "normal",
+	for level, shipped := range [][2]string{{"high", "2-high"}, {"normal", model.PriorityNormal}, {"low", "4-low"}} {
+		f.priority[shipped[0]], _ = priorities.Save(ctx, &model.TicketPriority{
+			Name: shipped[1], Level: level + 1, Valid: true, IsSystem: shipped[1] == model.PriorityNormal,
 		})
 	}
 
@@ -358,7 +358,7 @@ func TestEveryChangeIsInTheHistoryByTheNamesThingsHadThen(t *testing.T) {
 
 	for _, want := range []string{
 		"title Slow network > Slow network on the second floor",
-		"priority normal > high",
+		"priority 3-normal > 2-high",
 		"owner  > Agnes Agent",
 		"lock false > true",
 	} {

@@ -39,7 +39,7 @@ func TestAnAutomatorIsOfferedWhatAStepCanName(t *testing.T) {
 	p.run("open the automation", p.openScreen("automation"), p.startCreating("macro"))
 	p.run("raise the priority", p.chooseOptionByText("#macro-step-kind", "Set the priority"),
 		p.click("#macro-add-step"),
-		p.chooseOptionByText(`#macro-steps > li:nth-child(1) [data-parameter="priorityId"]`, "very high"))
+		p.chooseOptionByText(`#macro-steps > li:nth-child(1) [data-parameter="priorityId"]`, "1 very high"))
 	p.run("give it to Agnes", p.chooseOptionByText("#macro-step-kind", "Set the owner"),
 		p.click("#macro-add-step"),
 		p.chooseOptionByText(`#macro-steps > li:nth-child(2) [data-parameter="ownerId"]`, "Agnes"))
