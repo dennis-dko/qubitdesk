@@ -46,8 +46,8 @@ func (r *RoleRepository) Save(ctx context.Context, role *model.Role) (*model.Rol
 
 	err := r.withTx(ctx, func(tx base) error {
 		newID, err := tx.insert(ctx,
-			"INSERT INTO roles (name, description, is_system) VALUES (?, ?, ?)",
-			role.Name, role.Description, role.IsSystem)
+			"INSERT INTO roles (name, description, is_system, usage_context) VALUES (?, ?, ?, ?)",
+			role.Name, role.Description, role.IsSystem, string(role.UsedBy()))
 		if err != nil {
 			return translateRoleErr(err, role.Name)
 		}
@@ -73,11 +73,11 @@ func (r *RoleRepository) GetByName(ctx context.Context, name string) (*model.Rol
 
 func (r *RoleRepository) getBy(ctx context.Context, where string, arg any, label string) (*model.Role, error) {
 	row := r.db.QueryRowContext(ctx,
-		r.rebind("SELECT id, name, description, is_system FROM roles WHERE "+where), arg)
+		r.rebind("SELECT id, name, description, is_system, usage_context FROM roles WHERE "+where), arg)
 
 	var role model.Role
 
-	err := row.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem)
+	err := row.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.UsageContext)
 	if problem := problemReading(err, "role", label); problem != nil {
 		return nil, problem
 	}
@@ -91,7 +91,7 @@ func (r *RoleRepository) getBy(ctx context.Context, where string, arg any, label
 }
 
 func (r *RoleRepository) GetAll(ctx context.Context) ([]*model.Role, error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, name, description, is_system FROM roles ORDER BY id")
+	rows, err := r.db.QueryContext(ctx, "SELECT id, name, description, is_system, usage_context FROM roles ORDER BY id")
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
@@ -101,7 +101,7 @@ func (r *RoleRepository) GetAll(ctx context.Context) ([]*model.Role, error) {
 
 	for rows.Next() {
 		var role model.Role
-		if scanErr := rows.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem); scanErr != nil {
+		if scanErr := rows.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.UsageContext); scanErr != nil {
 			return nil, apperror.Internal(scanErr)
 		}
 
@@ -132,9 +132,9 @@ func (r *RoleRepository) GetAll(ctx context.Context) ([]*model.Role, error) {
 func (r *RoleRepository) Update(ctx context.Context, role *model.Role) (*model.Role, error) {
 	err := r.withTx(ctx, func(tx base) error {
 		found, updateErr := tx.update(ctx, "roles",
-			"UPDATE roles SET name = ?, description = ? WHERE id = ?",
+			"UPDATE roles SET name = ?, description = ?, usage_context = ? WHERE id = ?",
 			role.ID,
-			role.Name, role.Description, role.ID)
+			role.Name, role.Description, string(role.UsedBy()), role.ID)
 		if updateErr != nil {
 			return translateRoleErr(updateErr, role.Name)
 		}

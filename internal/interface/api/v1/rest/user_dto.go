@@ -303,6 +303,9 @@ type RoleResponse struct {
 	IsSystem    bool     `json:"isSystem"`
 	Permissions []string `json:"permissions"`
 
+	// UsageContext is where the role is used: agent, customer or both.
+	UsageContext string `json:"usageContext"`
+
 	// IsDefault marks one of the roles a fresh installation is seeded with. Sent
 	// so the interface does not offer a delete the server will refuse: these can
 	// be edited like any other role and cannot be removed, because they are what
@@ -319,6 +322,10 @@ type RoleRequest struct {
 	Description *string  `json:"description"`
 	Permissions []string `json:"permissions"`
 
+	// UsageContext is where the role is used: agent, customer or both. Left out,
+	// a new role is the agents' and a role corrected keeps its own.
+	UsageContext *model.UsageContext `json:"usageContext"`
+
 	// Version, as the role was read, makes a change conditional: refused as
 	// changedMeanwhile if the role has changed since. Left out, the change is made
 	// whatever the role says now.
@@ -332,12 +339,13 @@ func newRoleResponse(r *model.Role) RoleResponse {
 	}
 
 	return RoleResponse{
-		ID:          r.ID,
-		Name:        r.Name,
-		Description: r.Description,
-		IsSystem:    r.IsSystem,
-		IsDefault:   r.IsDefault(),
-		Permissions: permissions,
-		Version:     common.RoleVersion(r),
+		ID:           r.ID,
+		Name:         r.Name,
+		Description:  r.Description,
+		IsSystem:     r.IsSystem,
+		IsDefault:    r.IsDefault(),
+		Permissions:  permissions,
+		UsageContext: string(r.UsedBy()),
+		Version:      common.RoleVersion(r),
 	}
 }

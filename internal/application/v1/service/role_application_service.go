@@ -16,8 +16,10 @@ import (
 type RoleService interface {
 	ListRoles(ctx context.Context) ([]*model.Role, error)
 	GetRole(ctx context.Context, id uint) (*model.Role, error)
-	CreateRole(ctx context.Context, name, description string, permissions []string) (*model.Role, error)
-	UpdateRole(ctx context.Context, id uint, name, description *string, permissions []string, version string) (*model.Role, error)
+	CreateRole(ctx context.Context, name, description string, usage model.UsageContext, permissions []string) (*model.Role, error)
+	UpdateRole(
+		ctx context.Context, id uint, name, description *string, usage *model.UsageContext, permissions []string, version string,
+	) (*model.Role, error)
 	DeleteRole(ctx context.Context, id uint) error
 }
 
@@ -62,6 +64,7 @@ func (s *RoleApplicationService) GetRole(ctx context.Context, id uint) (*model.R
 func (s *RoleApplicationService) CreateRole(
 	ctx context.Context,
 	name, description string,
+	usage model.UsageContext,
 	permissions []string,
 ) (*model.Role, error) {
 	clean, err := validateRole(name, permissions)
@@ -73,10 +76,19 @@ func (s *RoleApplicationService) CreateRole(
 		return nil, apperror.InvalidFields("description")
 	}
 
+	if usage == "" {
+		usage = model.UsageAgent
+	}
+
+	if !slices.Contains(model.UsageContexts(), usage) {
+		return nil, apperror.InvalidFields("usageContext")
+	}
+
 	return s.roles.Save(ctx, &model.Role{
-		Name:        strings.TrimSpace(name),
-		Description: strings.TrimSpace(description),
-		Permissions: clean,
+		Name:         strings.TrimSpace(name),
+		Description:  strings.TrimSpace(description),
+		UsageContext: usage,
+		Permissions:  clean,
 	})
 }
 
@@ -84,6 +96,7 @@ func (s *RoleApplicationService) UpdateRole(
 	ctx context.Context,
 	id uint,
 	name, description *string,
+	usage *model.UsageContext,
 	permissions []string,
 	version string,
 ) (*model.Role, error) {
@@ -152,6 +165,22 @@ func (s *RoleApplicationService) UpdateRole(
 				"the description of the shipped role %q cannot be changed", role.Name).
 				WithCode("systemRoleDescriptionFixed", role.Name)
 		}
+
+		// Nor where it is used: the customer role is what makes a contact's
+		// account a customer's, and the others are what make an account staff.
+		if usage != nil && *usage != role.UsedBy() {
+			return nil, apperror.Conflictf(
+				"where the shipped role %q is used cannot be changed", role.Name).
+				WithCode("systemRoleUsageFixed", role.Name)
+		}
+	}
+
+	if usage != nil {
+		if !slices.Contains(model.UsageContexts(), *usage) {
+			return nil, apperror.InvalidFields("usageContext")
+		}
+
+		role.UsageContext = *usage
 	}
 
 	if name != nil {

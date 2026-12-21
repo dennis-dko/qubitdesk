@@ -1337,6 +1337,7 @@
               "example": {
                 "name": "Reader",
                 "description": "Reads the tickets and the knowledge base",
+                "usageContext": "agent",
                 "permissions": [
                   "tickets:read",
                   "faq:read",
@@ -11222,6 +11223,16 @@
               "type": "string"
             },
             "description": "The permissions the role grants, at least one."
+          },
+          "usageContext": {
+            "type": "string",
+            "enum": [
+              "agent",
+              "customer",
+              "both"
+            ],
+            "nullable": true,
+            "description": "Where the role is used: by the agents, by customers in the portal, or by both. A role the agents use is what makes an account one of the staff. Left out, a new role is the agents' and a role corrected keeps its own; a shipped role keeps the one it ships with."
           },
           "version": {
             "type": "string",

@@ -82,7 +82,8 @@ func (h *RoleHandler) Create(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(apperror.InvalidFields("name"))
 	}
 
-	role, err := h.roles.CreateRole(c, *req.Name, valueOr(req.Description, ""), req.Permissions)
+	role, err := h.roles.CreateRole(c, *req.Name, valueOr(req.Description, ""), valueOr(req.UsageContext, ""),
+		req.Permissions)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -106,7 +107,7 @@ func (h *RoleHandler) Update(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	role, err := h.roles.UpdateRole(c, id, req.Name, req.Description, req.Permissions, req.Version)
+	role, err := h.roles.UpdateRole(c, id, req.Name, req.Description, req.UsageContext, req.Permissions, req.Version)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}

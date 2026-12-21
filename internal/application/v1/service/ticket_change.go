@@ -229,8 +229,9 @@ func (s *TicketApplicationService) chosenType(ctx context.Context, id *uint) (ui
 var errNotStaff = errors.New("not an account on the staff side")
 
 // staff is the account a request newly names as owner or responsible: one that
-// exists, works on the staff side and is in use at now. A customer's account
-// owns no ticket, and one out of use is given none.
+// exists, works on the staff side - holds a role the agents use, whatever it is
+// called - and is in use at now. A customer's account owns no ticket, and one out
+// of use is given none.
 func (s *TicketApplicationService) staff(ctx context.Context, id *uint, now time.Time) (*uint, error) {
 	if id == nil {
 		return nil, nil
@@ -245,7 +246,12 @@ func (s *TicketApplicationService) staff(ctx context.Context, id *uint, now time
 		return nil, err
 	}
 
-	if user.RoleName == model.RoleCustomer {
+	held, err := rolesOf(ctx, s.roles, user)
+	if err != nil {
+		return nil, err
+	}
+
+	if !slices.ContainsFunc(held, (*model.Role).ForAgents) {
 		return nil, errNotStaff
 	}
 

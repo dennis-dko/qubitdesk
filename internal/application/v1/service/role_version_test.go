@@ -45,7 +45,7 @@ func (r *heldRoleReads) GetByID(ctx context.Context, id uint) (*model.Role, erro
 func anAuditor(t *testing.T, f *fixture) *model.Role {
 	t.Helper()
 
-	role, err := f.roles.CreateRole(context.Background(), "auditor", "", []string{model.PermTicketRead})
+	role, err := f.roles.CreateRole(context.Background(), "auditor", "", "", []string{model.PermTicketRead})
 	if err != nil {
 		t.Fatalf("create a role: %v", err)
 	}
@@ -62,17 +62,17 @@ func TestAChangeMadeToAnOlderVersionOfTheRoleIsRefused(t *testing.T) {
 	opened := common.RoleVersion(auditor)
 
 	name := "reviewer"
-	if _, err := f.roles.UpdateRole(ctx, auditor.ID, &name, nil, nil, opened); err != nil {
+	if _, err := f.roles.UpdateRole(ctx, auditor.ID, &name, nil, nil, nil, opened); err != nil {
 		t.Fatalf("the first change: %v", err)
 	}
 
 	description := "Reads the hours"
-	_, err := f.roles.UpdateRole(ctx, auditor.ID, nil, &description, nil, opened)
+	_, err := f.roles.UpdateRole(ctx, auditor.ID, nil, &description, nil, nil, opened)
 	if !hasCode(err, "changedMeanwhile") {
 		t.Fatalf("a change of the version the first one replaced answered %v, want changedMeanwhile", err)
 	}
 
-	if _, err := f.roles.UpdateRole(ctx, auditor.ID, nil, &description, nil, ""); err != nil {
+	if _, err := f.roles.UpdateRole(ctx, auditor.ID, nil, &description, nil, nil, ""); err != nil {
 		t.Fatalf("the same change sent with no version: %v", err)
 	}
 }
@@ -96,7 +96,7 @@ func TestTwoChangesAtOnceOfOneVersionOfARoleMakeOne(t *testing.T) {
 			description = "Second"
 		}
 
-		_, err := roles.UpdateRole(ctx, auditor.ID, nil, &description, nil, opened)
+		_, err := roles.UpdateRole(ctx, auditor.ID, nil, &description, nil, nil, opened)
 
 		return err
 	})

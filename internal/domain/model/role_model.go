@@ -12,7 +12,50 @@ type Role struct {
 	// be deleted or renamed, and their permissions cannot be reduced.
 	IsSystem bool
 
+	// UsageContext is where the role is used; see UsageContext.
+	UsageContext UsageContext
+
 	Permissions []string
+}
+
+// UsageContext is where a role is used: by the agents on the staff side, by
+// customers in the portal, or by both - as the help desk QubitDesk follows tells
+// its roles apart. A role the agents use is what makes an account one of the
+// staff, whatever the role is called.
+type UsageContext string
+
+const (
+	// UsageAgent is a role the agents use, and what a role is used by when
+	// nothing says otherwise.
+	UsageAgent UsageContext = "agent"
+	// UsageCustomer is a role customers use in the portal.
+	UsageCustomer UsageContext = "customer"
+	// UsageBoth is a role used on both sides.
+	UsageBoth UsageContext = "both"
+)
+
+// UsageContexts are the contexts a role can be used in.
+func UsageContexts() []UsageContext {
+	return []UsageContext{UsageAgent, UsageCustomer, UsageBoth}
+}
+
+// UsedBy is the context the role is used in, the agents' where none was said.
+func (r *Role) UsedBy() UsageContext {
+	if r.UsageContext == "" {
+		return UsageAgent
+	}
+
+	return r.UsageContext
+}
+
+// ForAgents reports whether the agents use the role on the staff side.
+func (r *Role) ForAgents() bool {
+	return r.UsedBy() != UsageCustomer
+}
+
+// ForCustomers reports whether customers use the role in the portal.
+func (r *Role) ForCustomers() bool {
+	return r.UsageContext == UsageCustomer || r.UsageContext == UsageBoth
 }
 
 // Has reports whether the role grants the permission.

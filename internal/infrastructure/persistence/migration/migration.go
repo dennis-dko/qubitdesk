@@ -327,6 +327,10 @@ func All(dialect string) map[int64]migration.Migrate {
 		// Every role an account holds, not only its main one.
 		20261221080000: {UP: func(d migration.Datasource) error { return createUserRoles(d, dialect) }},
 		20261221090000: {UP: func(d migration.Datasource) error { return copyUserRoles(d) }},
+
+		// Where each role is used, the agents' or the customers'.
+		20261221100000: {UP: func(d migration.Datasource) error { return addRoleUsageContext(d) }},
+		20261221110000: {UP: func(d migration.Datasource) error { return markTheCustomersRole(d) }},
 	})
 }
 
@@ -2668,4 +2672,15 @@ func createUserRoles(d migration.Datasource, dialect string) error {
 // copyUserRoles gives every account the role it held as the one it holds now.
 func copyUserRoles(d migration.Datasource) error {
 	return exec(d, `INSERT INTO user_roles (user_id, role_id) SELECT id, role_id FROM users`)
+}
+
+// addRoleUsageContext keeps where each role is used: by the agents, by
+// customers, or by both. Every role is the agents' until it says otherwise.
+func addRoleUsageContext(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE roles ADD COLUMN usage_context VARCHAR(8) NOT NULL DEFAULT 'agent'`)
+}
+
+// markTheCustomersRole has the shipped customer role used by the customers.
+func markTheCustomersRole(d migration.Datasource) error {
+	return exec(d, `UPDATE roles SET usage_context = 'customer' WHERE name = 'customer'`)
 }

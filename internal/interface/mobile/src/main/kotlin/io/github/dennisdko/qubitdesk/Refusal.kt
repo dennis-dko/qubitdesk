@@ -37,6 +37,7 @@ val refusalValues: Map<String, Map<Int, String>> = mapOf(
     "systemRoleUnrenamable" to mapOf(0 to "roleTitle"),
     "systemRoleRightsFixed" to mapOf(0 to "roleTitle"),
     "systemRoleDescriptionFixed" to mapOf(0 to "roleTitle"),
+    "systemRoleUsageFixed" to mapOf(0 to "roleTitle"),
     "systemRoleUndeletable" to mapOf(0 to "roleTitle"),
     "defaultRoleUndeletable" to mapOf(0 to "roleTitle"),
     "roleStillAssigned" to mapOf(0 to "roleTitle"),

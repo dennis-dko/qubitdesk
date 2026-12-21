@@ -225,20 +225,23 @@ const (
 func DefaultRoles() []Role {
 	return []Role{
 		{
-			Name:        RoleAdmin,
-			Description: "Administers the installation and may do everything in it",
-			IsSystem:    true,
-			Permissions: AdminPermissions(),
+			Name:         RoleAdmin,
+			Description:  "Administers the installation and may do everything in it",
+			IsSystem:     true,
+			UsageContext: UsageAgent,
+			Permissions:  AdminPermissions(),
 		},
 		{
-			Name:        RoleAgent,
-			Description: "Works on the tickets of the teams the role was given",
-			Permissions: AgentPermissions(),
+			Name:         RoleAgent,
+			Description:  "Works on the tickets of the teams the role was given",
+			UsageContext: UsageAgent,
+			Permissions:  AgentPermissions(),
 		},
 		{
-			Name:        RoleCustomer,
-			Description: "A customer: opens tickets in the portal and follows their own",
-			Permissions: CustomerPermissions(),
+			Name:         RoleCustomer,
+			Description:  "A customer: opens tickets in the portal and follows their own",
+			UsageContext: UsageCustomer,
+			Permissions:  CustomerPermissions(),
 		},
 	}
 }

@@ -68,11 +68,11 @@ func TestSystemRoleCannotBeDeletedOrWeakened(t *testing.T) {
 
 	// Stripping permissions from the system role would lock the installation
 	// out of its own administration.
-	_, err := f.roles.UpdateRole(context.Background(), admin.ID, nil, nil, []string{model.PermUserRead}, "")
+	_, err := f.roles.UpdateRole(context.Background(), admin.ID, nil, nil, nil, []string{model.PermUserRead}, "")
 	requireKind(t, err, apperror.KindConflict)
 
 	renamed := "superuser"
-	_, err = f.roles.UpdateRole(context.Background(), admin.ID, &renamed, nil, nil, "")
+	_, err = f.roles.UpdateRole(context.Background(), admin.ID, &renamed, nil, nil, nil, "")
 	requireKind(t, err, apperror.KindConflict)
 }
 
@@ -100,7 +100,7 @@ func TestCreateRoleRejectsUnknownPermission(t *testing.T) {
 	f := newFixture(t)
 
 	_, err := f.roles.CreateRole(context.Background(), "auditor", "",
-		[]string{model.PermUserRead, "tickets:invent"})
+		"", []string{model.PermUserRead, "tickets:invent"})
 	requireKind(t, err, apperror.KindInvalid)
 }
 
@@ -111,15 +111,15 @@ func TestARolesDescriptionIsHeldToTheLengthOfADescription(t *testing.T) {
 	ctx := context.Background()
 	long := strings.Repeat("a", model.MaxDescriptionLength+1)
 
-	_, err := f.roles.CreateRole(ctx, "auditor", long, []string{model.PermUserRead})
+	_, err := f.roles.CreateRole(ctx, "auditor", long, "", []string{model.PermUserRead})
 	requireKind(t, err, apperror.KindInvalid)
 
-	role, err := f.roles.CreateRole(ctx, "auditor", strings.Repeat("a", model.MaxDescriptionLength), []string{model.PermUserRead})
+	role, err := f.roles.CreateRole(ctx, "auditor", strings.Repeat("a", model.MaxDescriptionLength), "", []string{model.PermUserRead})
 	if err != nil {
 		t.Fatalf("a description of exactly the length allowed is refused: %v", err)
 	}
 
-	_, err = f.roles.UpdateRole(ctx, role.ID, nil, &long, nil, "")
+	_, err = f.roles.UpdateRole(ctx, role.ID, nil, &long, nil, nil, "")
 	requireKind(t, err, apperror.KindInvalid)
 }
 
@@ -127,7 +127,7 @@ func TestRoleInUseCannotBeDeleted(t *testing.T) {
 	f := newFixture(t)
 
 	role, err := f.roles.CreateRole(context.Background(), "auditor", "read only",
-		[]string{model.PermUserRead})
+		"", []string{model.PermUserRead})
 	if err != nil {
 		t.Fatalf("create role: %v", err)
 	}

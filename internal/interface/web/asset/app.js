@@ -643,6 +643,7 @@ const FIELD_NAMES = {
   unlockMinutes: 'Unlock after (minutes)',
   updateMinutes: 'Between answers (minutes)',
   url: 'Website',
+  usageContext: 'Usage context',
   userFilter: 'User filter',
   username: 'User name',
   value: 'Value',
@@ -811,6 +812,7 @@ const REFUSAL_VALUES = {
   systemRoleUnrenamable: { 0: roleTitle },
   systemRoleRightsFixed: { 0: roleTitle },
   systemRoleDescriptionFixed: { 0: roleTitle },
+  systemRoleUsageFixed: { 0: roleTitle },
   systemRoleUndeletable: { 0: roleTitle },
   defaultRoleUndeletable: { 0: roleTitle },
   roleStillAssigned: { 0: roleTitle },
@@ -6820,6 +6822,9 @@ async function loadRoles() {
   const roleForm = $('#form-role');
   if (!beingEdited(roleForm) && !roleForm.elements.id.value) renderPermissionCheckboxes();
 
+  // Its words in the reader's language, keeping what is chosen.
+  fillUsageChoices(roleForm);
+
   const rows = cache.roles.map((role) => {
     const actions = el('td', { class: 'actions' });
 
@@ -6869,12 +6874,39 @@ async function loadRoles() {
           ? []
           : [el('span', { class: 'muted', text: ` ${role.name}` })])),
       el('td', { class: 'text', text: roleDescription(role) || '–' }),
+      el('td', { text: usageName(role.usageContext) }),
       el('td', { class: 'num', text: String(role.permissions.length) }),
       actions,
     );
   });
 
-  fillTable($('#table-roles tbody'), rows, 4, t('role.empty', 'No roles available.'));
+  fillTable($('#table-roles tbody'), rows, 5, t('role.empty', 'No roles available.'));
+}
+
+/** Where a role can be used, in English; see usageName. */
+const USAGE_TITLES = {
+  agent: 'Agent',
+  customer: 'Customer',
+  both: 'Agent and customer',
+};
+
+/**
+ * Where a role is used, in the reader's language: by the agents, by customers
+ * in the portal, or by both. A role the agents use is what makes an account one
+ * of the staff.
+ */
+function usageName(usage) {
+  return t(`roleusage.${usage}`, USAGE_TITLES[usage] ?? usage);
+}
+
+/** Offers the contexts a role can be used in, keeping the one chosen. */
+function fillUsageChoices(form) {
+  const chosen = form.elements.usageContext.value || 'agent';
+
+  fillSelect(form.elements.usageContext,
+    Object.keys(USAGE_TITLES).map((usage) => ({ value: usage, label: usageName(usage) })),
+    { labelKey: 'label', valueKey: 'value' });
+  form.elements.usageContext.value = chosen;
 }
 
 /**
@@ -6982,6 +7014,9 @@ function editRole(role) {
 
   form.elements.name.readOnly = shipped;
   form.elements.description.readOnly = shipped;
+  fillUsageChoices(form);
+  form.elements.usageContext.value = role.usageContext || 'agent';
+  form.elements.usageContext.disabled = shipped;
 
   renderPermissionCheckboxes(role.permissions, { fixed: shipped });
 
@@ -7031,6 +7066,9 @@ function resetRoleForm() {
   form.elements.version.value = '';
   form.elements.name.readOnly = false;
   form.elements.description.readOnly = false;
+  form.elements.usageContext.disabled = false;
+  form.elements.usageContext.value = '';
+  fillUsageChoices(form);
 
   // Made with Create, as every other new record is; Save is for one that exists.
   const save = $('#role-submit');
@@ -27854,6 +27892,7 @@ function wireForms() {
     const body = {
       name: form.elements.name.value.trim(),
       description: form.elements.description.value.trim(),
+      usageContext: form.elements.usageContext.value,
       permissions,
     };
 

@@ -41,7 +41,10 @@ func NewRoleRepository(users *UserRepository) *RoleRepository {
 var _ repository.RoleRepository = (*RoleRepository)(nil)
 
 func (r *RoleRepository) Save(_ context.Context, role *model.Role) (*model.Role, error) {
-	return r.store.add(role, func(x *model.Role, id uint) { x.ID = id }), nil
+	saved := *role
+	saved.UsageContext = role.UsedBy()
+
+	return r.store.add(&saved, func(x *model.Role, id uint) { x.ID = id }), nil
 }
 
 func (r *RoleRepository) GetByID(_ context.Context, id uint) (*model.Role, error) {
