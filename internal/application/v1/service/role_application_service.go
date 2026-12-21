@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -16,10 +17,8 @@ import (
 type RoleService interface {
 	ListRoles(ctx context.Context) ([]*model.Role, error)
 	GetRole(ctx context.Context, id uint) (*model.Role, error)
-	CreateRole(ctx context.Context, name, description string, usage model.UsageContext, permissions []string) (*model.Role, error)
-	UpdateRole(
-		ctx context.Context, id uint, name, description *string, usage *model.UsageContext, permissions []string, version string,
-	) (*model.Role, error)
+	CreateRole(ctx context.Context, cmd command.CreateRoleCommand) (*model.Role, error)
+	UpdateRole(ctx context.Context, cmd command.UpdateRoleCommand) (*model.Role, error)
 	DeleteRole(ctx context.Context, id uint) error
 }
 
@@ -61,12 +60,10 @@ func (s *RoleApplicationService) GetRole(ctx context.Context, id uint) (*model.R
 	return s.roles.GetByID(ctx, id)
 }
 
-func (s *RoleApplicationService) CreateRole(
-	ctx context.Context,
-	name, description string,
-	usage model.UsageContext,
-	permissions []string,
-) (*model.Role, error) {
+func (s *RoleApplicationService) CreateRole(ctx context.Context, cmd command.CreateRoleCommand) (*model.Role, error) {
+	name, description := cmd.Name, cmd.Description
+	usage, permissions := cmd.UsageContext, cmd.Permissions
+
 	clean, err := validateRole(name, permissions)
 	if err != nil {
 		return nil, err
@@ -92,14 +89,11 @@ func (s *RoleApplicationService) CreateRole(
 	})
 }
 
-func (s *RoleApplicationService) UpdateRole(
-	ctx context.Context,
-	id uint,
-	name, description *string,
-	usage *model.UsageContext,
-	permissions []string,
-	version string,
-) (*model.Role, error) {
+func (s *RoleApplicationService) UpdateRole(ctx context.Context, cmd command.UpdateRoleCommand) (*model.Role, error) {
+	id, version := cmd.ID, cmd.Version
+	name, description := cmd.Name, cmd.Description
+	usage, permissions := cmd.UsageContext, cmd.Permissions
+
 	if id == 0 {
 		return nil, apperror.InvalidFields("id")
 	}

@@ -139,7 +139,7 @@ func TestARoleDeletedWhileAnAccountIsMovedToItLeavesNoAccountWithoutOne(t *testi
 	ctx := context.Background()
 	f := newFixture(t)
 
-	auditor, err := f.roles.CreateRole(ctx, "auditor", "", "", []string{model.PermTicketRead})
+	auditor, err := f.roles.CreateRole(ctx, command.CreateRoleCommand{Name: "auditor", Permissions: []string{model.PermTicketRead}})
 	if err != nil {
 		t.Fatalf("create a role: %v", err)
 	}

@@ -306,7 +306,7 @@ func TestAContactsAccountIsGivenNoRoleThatAdministers(t *testing.T) {
 	_, err = f.userDomain.AssignRoleToUser(ctx, account.ID, model.RoleAdmin)
 	refusedWith(t, err, "portalAccountAdministers")
 
-	plus, err := f.roles.CreateRole(ctx, "customer plus", "", "", []string{model.PermPortalUse})
+	plus, err := f.roles.CreateRole(ctx, command.CreateRoleCommand{Name: "customer plus", Permissions: []string{model.PermPortalUse}})
 	if err != nil {
 		t.Fatalf("make a role: %v", err)
 	}
@@ -315,11 +315,10 @@ func TestAContactsAccountIsGivenNoRoleThatAdministers(t *testing.T) {
 		t.Fatalf("move the account to a role that does not administer: %v", err)
 	}
 
-	_, err = f.roles.UpdateRole(ctx, plus.ID, nil, nil, nil, []string{model.PermPortalUse, model.PermUserWrite}, "")
+	_, err = f.roles.UpdateRole(ctx, command.UpdateRoleCommand{ID: plus.ID, Permissions: []string{model.PermPortalUse, model.PermUserWrite}})
 	refusedWith(t, err, "roleHeldByPortalAccounts")
 
-	if _, err := f.roles.UpdateRole(ctx, plus.ID, nil, nil,
-		nil, []string{model.PermPortalUse, model.PermFAQRead}, ""); err != nil {
+	if _, err := f.roles.UpdateRole(ctx, command.UpdateRoleCommand{ID: plus.ID, Permissions: []string{model.PermPortalUse, model.PermFAQRead}}); err != nil {
 		t.Errorf("a right that does not administer was refused: %v", err)
 	}
 

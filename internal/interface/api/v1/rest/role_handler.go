@@ -3,6 +3,7 @@ package rest
 import (
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
@@ -82,8 +83,7 @@ func (h *RoleHandler) Create(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(apperror.InvalidFields("name"))
 	}
 
-	role, err := h.roles.CreateRole(c, *req.Name, valueOr(req.Description, ""), valueOr(req.UsageContext, ""),
-		req.Permissions)
+	role, err := h.roles.CreateRole(c, command.CreateRoleCommand{Name: *req.Name, Description: valueOr(req.Description, ""), UsageContext: valueOr(req.UsageContext, ""), Permissions: req.Permissions})
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -107,7 +107,7 @@ func (h *RoleHandler) Update(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	role, err := h.roles.UpdateRole(c, id, req.Name, req.Description, req.UsageContext, req.Permissions, req.Version)
+	role, err := h.roles.UpdateRole(c, command.UpdateRoleCommand{ID: id, Name: req.Name, Description: req.Description, UsageContext: req.UsageContext, Permissions: req.Permissions, Version: req.Version})
 	if err != nil {
 		return nil, toHTTPError(err)
 	}

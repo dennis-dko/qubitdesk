@@ -18,7 +18,7 @@ func TestARoleSaysWhereItIsUsed(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	portal, err := f.roles.CreateRole(ctx, "Portal plus", "", model.UsageCustomer, []string{model.PermPortalUse})
+	portal, err := f.roles.CreateRole(ctx, command.CreateRoleCommand{Name: "Portal plus", UsageContext: model.UsageCustomer, Permissions: []string{model.PermPortalUse}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestARoleSaysWhereItIsUsed(t *testing.T) {
 		t.Errorf("a role made for the customers is used by %q", portal.UsageContext)
 	}
 
-	plain, err := f.roles.CreateRole(ctx, "Plain", "", "", []string{model.PermTicketRead})
+	plain, err := f.roles.CreateRole(ctx, command.CreateRoleCommand{Name: "Plain", Permissions: []string{model.PermTicketRead}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,18 +36,18 @@ func TestARoleSaysWhereItIsUsed(t *testing.T) {
 		t.Errorf("a role made saying nothing of its context is used by %q, want the agents", plain.UsageContext)
 	}
 
-	_, err = f.roles.CreateRole(ctx, "Nowhere", "", "nowhere", []string{model.PermTicketRead})
+	_, err = f.roles.CreateRole(ctx, command.CreateRoleCommand{Name: "Nowhere", UsageContext: "nowhere", Permissions: []string{model.PermTicketRead}})
 	requireKind(t, err, apperror.KindInvalid)
 
 	both := model.UsageBoth
 
-	if changed, err := f.roles.UpdateRole(ctx, plain.ID, nil, nil, &both, nil, ""); err != nil || changed.UsageContext != both {
+	if changed, err := f.roles.UpdateRole(ctx, command.UpdateRoleCommand{ID: plain.ID, UsageContext: &both}); err != nil || changed.UsageContext != both {
 		t.Fatalf("given both contexts, the role is used by %v, %v", changed, err)
 	}
 
 	description := "Reads the tickets"
 
-	if kept, err := f.roles.UpdateRole(ctx, plain.ID, nil, &description, nil, nil, ""); err != nil || kept.UsageContext != both {
+	if kept, err := f.roles.UpdateRole(ctx, command.UpdateRoleCommand{ID: plain.ID, Description: &description}); err != nil || kept.UsageContext != both {
 		t.Errorf("a correction saying nothing of the context left it %v, %v; want both kept", kept, err)
 	}
 
@@ -63,7 +63,7 @@ func TestARoleSaysWhereItIsUsed(t *testing.T) {
 			t.Errorf("the shipped role %s is used by %q, want %q", name, shipped.UsageContext, want)
 		}
 
-		_, err = f.roles.UpdateRole(ctx, shipped.ID, nil, nil, &both, nil, "")
+		_, err = f.roles.UpdateRole(ctx, command.UpdateRoleCommand{ID: shipped.ID, UsageContext: &both})
 		requireKind(t, err, apperror.KindConflict)
 	}
 }

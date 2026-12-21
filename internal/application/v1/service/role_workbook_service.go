@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
@@ -225,11 +226,10 @@ func (s *RoleWorkbookService) ApplyRoles(ctx context.Context, plan *RolePlan) (i
 		var err error
 
 		if planned.id == 0 {
-			_, err = s.admin.CreateRole(ctx,
-				planned.row.Name, planned.row.Description, "", planned.row.Granted)
+			_, err = s.admin.CreateRole(ctx, command.CreateRoleCommand{Name: planned.row.Name, Description: planned.row.Description, Permissions: planned.row.Granted})
 		} else {
 			description := planned.row.Description
-			_, err = s.admin.UpdateRole(ctx, planned.id, nil, &description, nil, planned.row.Granted, "")
+			_, err = s.admin.UpdateRole(ctx, command.UpdateRoleCommand{ID: planned.id, Description: &description, Permissions: planned.row.Granted})
 		}
 
 		if err != nil {
