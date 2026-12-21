@@ -28,7 +28,9 @@ func queuePath(id uint) string { return "/queues/" + strconv.FormatUint(uint64(i
 // An agent sees the queues their role reaches and nothing of the others: a queue
 // they do not reach is not in the list and not found by its id - never refused,
 // because the difference between the two is what they may not learn. They are
-// shown their own line of a queue's access, and not who else reaches it.
+// shown their own line of a queue's access, and not who else reaches it. An
+// installation ships three teams the agents work in, the Service Desk, its
+// Monitoring and the Junk.
 func TestAnAgentSeesOnlyTheQueuesTheirRoleReaches(t *testing.T) {
 	t.Parallel()
 
@@ -45,19 +47,33 @@ func TestAnAgentSeesOnlyTheQueuesTheirRoleReaches(t *testing.T) {
 
 	agent.must(agent.api(http.MethodGet, "/queues", nil), http.StatusOK).Data(t, &seen)
 
-	if len(seen.Items) != 1 || seen.Items[0].Name != "Service Desk" || seen.Items[0].Reach != "write" {
-		t.Fatalf("an agent sees %+v; want only the Service Desk, to work in", seen.Items)
+	shipped := map[string]bool{"Service Desk": true, "Monitoring": true, "Junk": true}
+
+	var desk *queueResponse
+
+	for i, queue := range seen.Items {
+		if !shipped[queue.Name] || queue.Reach != "write" {
+			t.Errorf("an agent sees %q, reached as %q; want only the shipped teams, to work in", queue.Name, queue.Reach)
+		}
+
+		if queue.Name == "Service Desk" {
+			desk = &seen.Items[i]
+		}
 	}
 
-	if len(seen.Items[0].Access) != 1 {
-		t.Errorf("an agent is shown %d lines of the desk's access, want only their own", len(seen.Items[0].Access))
+	if len(seen.Items) != len(shipped) || desk == nil {
+		t.Fatalf("an agent sees %+v; want the Service Desk, its Monitoring and the Junk", seen.Items)
+	}
+
+	if len(desk.Access) != 1 {
+		t.Errorf("an agent is shown %d lines of the desk's access, want only their own", len(desk.Access))
 	}
 
 	if hidden := agent.api(http.MethodGet, queuePath(second.ID), nil); hidden.Status != http.StatusNotFound {
 		t.Errorf("a queue the agent does not reach was answered %d, want 404", hidden.Status)
 	}
 
-	agentRole := seen.Items[0].Access[0].RoleID
+	agentRole := desk.Access[0].RoleID
 
 	admin.must(admin.api(http.MethodPut, queuePath(second.ID), map[string]any{
 		"access": []map[string]any{{"roleId": agentRole, "level": "read"}},
@@ -84,33 +100,25 @@ func TestTheQueuesAreAdministeredAndLogged(t *testing.T) {
 	a := start(t)
 	admin := a.signInAsAdmin("a-much-better-password")
 
-	var queues queueList
-
-	admin.must(admin.api(http.MethodGet, "/queues", nil), http.StatusOK).Data(t, &queues)
-
-	if len(queues.Items) != 1 {
-		t.Fatalf("a fresh installation has %d queues, want the Service Desk", len(queues.Items))
-	}
-
-	desk := queues.Items[0]
+	desk := theDesk(t, admin)
 
 	var child queueResponse
 
 	admin.must(admin.api(http.MethodPost, "/queues", map[string]any{
-		"name": "Monitoring", "parentId": desk.ID, "followUp": "new-ticket", "unlockMinutes": 60,
+		"name": "Second Level", "parentId": desk, "followUp": "new-ticket", "unlockMinutes": 60,
 	}), http.StatusCreated).Data(t, &child)
 
-	if child.ParentID == nil || *child.ParentID != desk.ID {
+	if child.ParentID == nil || *child.ParentID != desk {
 		t.Errorf("the new queue sits under %v, want the desk", child.ParentID)
 	}
 
-	looped := admin.api(http.MethodPut, queuePath(desk.ID), map[string]any{"parentId": child.ID})
+	looped := admin.api(http.MethodPut, queuePath(desk), map[string]any{"parentId": child.ID})
 	if looped.Status != http.StatusBadRequest || errorCode(t, looped) != "queueUnderItself" {
 		t.Errorf("putting the desk under its own child was answered %d %s, want 400 queueUnderItself",
 			looped.Status, looped.Body)
 	}
 
-	parent := admin.api(http.MethodDelete, queuePath(desk.ID), nil)
+	parent := admin.api(http.MethodDelete, queuePath(desk), nil)
 	if parent.Status != http.StatusConflict || errorCode(t, parent) != "queueHasChildren" {
 		t.Errorf("deleting the desk with a queue under it was answered %d %s, want 409 queueHasChildren",
 			parent.Status, parent.Body)
