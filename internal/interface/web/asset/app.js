@@ -3681,12 +3681,13 @@ function rolesGivenByDefault() {
  * What a role is for, in the reader's language.
  *
  * The description lives in the database, in English, because an administrator writes
- * their own there. The ones that ship with the application are translated instead,
- * keyed on the name - a custom role falls through to whatever was typed, which is the
- * only sensible answer for words this application has never seen.
+ * their own there. One a shipped role still carries as it shipped is translated,
+ * keyed on the name; any other is shown as it was written - a custom role's, and a
+ * shipped role's somebody rewrote, which the translation would otherwise hide behind
+ * the words it replaced.
  */
 function roleDescription(role) {
-  return t(`role.desc.${role.name}`, role.description || '');
+  return role.descriptionShipped ? t(`role.desc.${role.name}`, role.description || '') : (role.description || '');
 }
 
 /**
@@ -24517,7 +24518,7 @@ function importWords(spec) {
 
   // The role sheet's own columns come first - name, description, system - and
   // a column per right after them: see spreadsheet.RoleColumns.
-  const shipped = (name) => cache.roles.find((role) => role.name === name && (role.isSystem || role.isDefault));
+  const shipped = (name) => cache.roles.find((role) => role.name === name && role.descriptionShipped);
 
   return {
     heading: (column) => (PERMISSION_TITLES[column] === undefined

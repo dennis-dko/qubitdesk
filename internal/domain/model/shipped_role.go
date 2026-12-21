@@ -161,3 +161,15 @@ func AgentPermissions() []string {
 
 	return rights
 }
+
+// ShippedDescription is the description a role QubitDesk ships carries as it
+// ships, and false for a name no shipped role has.
+func ShippedDescription(name string) (string, bool) {
+	for _, role := range DefaultRoles() {
+		if role.Name == name {
+			return role.Description, true
+		}
+	}
+
+	return "", false
+}

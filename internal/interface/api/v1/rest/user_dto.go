@@ -325,6 +325,13 @@ type RoleResponse struct {
 	// others (model.NewAccountRoles), which the account form ticks for a new one.
 	GivenByDefault bool `json:"givenByDefault"`
 
+	// DescriptionShipped says the role still carries the description it shipped
+	// with, which the interface shows in the reader's language. Nineteen of the
+	// shipped roles are the installation's to change, and a description somebody
+	// rewrote is shown as written: translated by the role's name, it was replaced
+	// on screen by the words it had replaced.
+	DescriptionShipped bool `json:"descriptionShipped"`
+
 	// Version is what the role form sends back; see RoleRequest.Version.
 	Version string `json:"version"`
 }
@@ -361,19 +368,22 @@ func newRoleResponse(r *model.Role) RoleResponse {
 		permissions = []string{}
 	}
 
+	shipped, isShipped := model.ShippedDescription(r.Name)
+
 	return RoleResponse{
-		ID:             r.ID,
-		Name:           r.Name,
-		Description:    r.Description,
-		IsSystem:       r.IsSystem,
-		IsDefault:      r.IsFixed(),
-		GivenByDefault: slices.Contains(model.NewAccountRoles(), r.Name),
-		Permissions:    permissions,
-		UsageContext:   string(r.UsedBy()),
-		AllTeams:       string(r.AllTeams),
-		AllClasses:     string(r.AllClasses),
-		Classes:        classAccessResponses(r.Classes),
-		Version:        common.RoleVersion(r),
+		ID:                 r.ID,
+		Name:               r.Name,
+		Description:        r.Description,
+		IsSystem:           r.IsSystem,
+		IsDefault:          r.IsFixed(),
+		GivenByDefault:     slices.Contains(model.NewAccountRoles(), r.Name),
+		DescriptionShipped: isShipped && r.Description == shipped,
+		Permissions:        permissions,
+		UsageContext:       string(r.UsedBy()),
+		AllTeams:           string(r.AllTeams),
+		AllClasses:         string(r.AllClasses),
+		Classes:            classAccessResponses(r.Classes),
+		Version:            common.RoleVersion(r),
 	}
 }
 
