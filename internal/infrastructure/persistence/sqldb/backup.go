@@ -64,6 +64,7 @@ var BackupTables = []string{
 	"organisations",
 	"organisation_domains",
 	"contacts",
+	"contact_emails",
 	"dynamic_fields",
 	"tickets",
 	"articles",

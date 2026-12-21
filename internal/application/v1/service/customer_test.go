@@ -252,3 +252,51 @@ func TestAContactKeepsItsTelephonesAndItsAddress(t *testing.T) {
 	})
 	invalidFields(t, err, "title", "mobile", "postalCode")
 }
+
+// A contact has its own address and up to five more it writes from, each kept
+// in one spelling, none twice and none another contact has; a message from any
+// of them finds the contact, and an address made its own is none of its others.
+func TestAContactIsFoundByEveryAddressItHas(t *testing.T) {
+	ctx := context.Background()
+	f := newCustomerFixture()
+
+	jana, err := f.customers.CreateContact(ctx, command.ContactCommand{
+		LastName: ptr("Krüger"), Email: ptr("jana@example.com"),
+		OtherEmails: &[]string{" J.Krueger@Example.org ", "jana@example.com", "j.krueger@example.org", ""},
+	})
+	if err != nil || !slices.Equal(jana.OtherEmails, []string{"j.krueger@example.org"}) {
+		t.Fatalf("a contact with other addresses answered %+v, %v; want one other, in one spelling", jana, err)
+	}
+
+	if found, err := f.contacts.GetByEmail(ctx, "J.KRUEGER@example.org"); err != nil || found.ID != jana.ID {
+		t.Errorf("her other address finds %+v, %v; want Jana", found, err)
+	}
+
+	_, err = f.customers.CreateContact(ctx, command.ContactCommand{
+		LastName: ptr("Else"), Email: ptr("j.krueger@example.org"),
+	})
+	refusedWith(t, err, "contactEmailTaken")
+
+	_, err = f.customers.CreateContact(ctx, command.ContactCommand{
+		LastName: ptr("Else"), Email: ptr("else@example.com"), OtherEmails: &[]string{"jana@example.com"},
+	})
+	refusedWith(t, err, "contactEmailTaken")
+
+	six := []string{"a@example.com", "b@example.com", "c@example.com", "d@example.com", "e@example.com", "f@example.com"}
+
+	_, err = f.customers.UpdateContact(ctx, jana.ID, command.ContactCommand{OtherEmails: &six})
+	invalidFields(t, err, "otherEmails")
+
+	_, err = f.customers.UpdateContact(ctx, jana.ID, command.ContactCommand{OtherEmails: &[]string{"not an address"}})
+	invalidFields(t, err, "otherEmails")
+
+	_, err = f.customers.CreateContact(ctx, command.ContactCommand{
+		LastName: ptr("Nobody"), OtherEmails: &[]string{"n@example.com"},
+	})
+	invalidFields(t, err, "email")
+
+	moved, err := f.customers.UpdateContact(ctx, jana.ID, command.ContactCommand{Email: ptr("j.krueger@example.org")})
+	if err != nil || moved.Email != "j.krueger@example.org" || len(moved.OtherEmails) != 0 {
+		t.Fatalf("making her other address her own answered %+v, %v; want it hers and no other left", moved, err)
+	}
+}

@@ -217,7 +217,9 @@ func (r *ContactRepository) List(_ context.Context, filter repository.CustomerFi
 		return (filter.ValidOnly && !c.Valid) ||
 			(filter.OrganisationID != nil && (c.OrganisationID == nil || *c.OrganisationID != *filter.OrganisationID)) ||
 			(words != "" && !strings.Contains(strings.ToLower(c.Name), words) &&
-				!strings.Contains(strings.ToLower(c.Email), words))
+				!slices.ContainsFunc(c.Addresses(), func(address string) bool {
+					return strings.Contains(strings.ToLower(address), words)
+				}))
 	})
 
 	slices.SortFunc(matching, func(a, b *model.Contact) int { return strings.Compare(a.Name, b.Name) })
@@ -241,7 +243,7 @@ func (r *ContactRepository) GetByUserID(_ context.Context, userID uint) (*model.
 
 func (r *ContactRepository) GetByEmail(_ context.Context, email string) (*model.Contact, error) {
 	for _, contact := range r.items.all() {
-		if contact.Email != "" && strings.EqualFold(contact.Email, email) {
+		if slices.ContainsFunc(contact.Addresses(), func(address string) bool { return strings.EqualFold(address, email) }) {
 			return contact, nil
 		}
 	}
@@ -250,11 +252,12 @@ func (r *ContactRepository) GetByEmail(_ context.Context, email string) (*model.
 }
 
 func (r *ContactRepository) Save(_ context.Context, contact *model.Contact) (*model.Contact, error) {
-	if r.emailTaken(contact) {
-		return nil, contactEmailTaken(contact.Email)
+	if taken := r.emailTaken(contact); taken != "" {
+		return nil, contactEmailTaken(taken)
 	}
 
 	saved := *contact
+	saved.OtherEmails = slices.Clone(contact.OtherEmails)
 	saved.UserID = nil
 	saved.Fields, saved.FieldChanges = withFieldChanges(nil, contact.FieldChanges), nil
 
@@ -266,8 +269,8 @@ func (r *ContactRepository) Update(_ context.Context, contact *model.Contact) (*
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if r.emailTaken(contact) {
-		return nil, contactEmailTaken(contact.Email)
+	if taken := r.emailTaken(contact); taken != "" {
+		return nil, contactEmailTaken(taken)
 	}
 
 	stored, err := r.items.get(contact.ID)
@@ -276,6 +279,7 @@ func (r *ContactRepository) Update(_ context.Context, contact *model.Contact) (*
 	}
 
 	updated := *contact
+	updated.OtherEmails = slices.Clone(contact.OtherEmails)
 	updated.UserID = stored.UserID
 	updated.Fields, updated.FieldChanges = withFieldChanges(stored.Fields, contact.FieldChanges), nil
 
@@ -342,14 +346,20 @@ func (r *ContactRepository) CountTickets(_ context.Context, id uint) (int, error
 	return r.tickets[id], nil
 }
 
-func (r *ContactRepository) emailTaken(contact *model.Contact) bool {
-	if contact.Email == "" {
-		return false
+// emailTaken is the first of the contact's addresses another contact has, as
+// the database's one index across every address refuses it, or "".
+func (r *ContactRepository) emailTaken(contact *model.Contact) string {
+	others := r.items.all()
+
+	for _, address := range contact.Addresses() {
+		if slices.ContainsFunc(others, func(other *model.Contact) bool {
+			return other.ID != contact.ID && slices.Contains(other.Addresses(), address)
+		}) {
+			return address
+		}
 	}
 
-	return slices.ContainsFunc(r.items.all(), func(other *model.Contact) bool {
-		return other.ID != contact.ID && other.Email == contact.Email
-	})
+	return ""
 }
 
 func contactEmailTaken(email string) error {

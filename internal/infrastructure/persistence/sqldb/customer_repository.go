@@ -330,7 +330,8 @@ const contactColumns = "id, organisation_id, title, first_name, last_name, name,
 	"street, postal_code, city, country, note, valid, user_id, sees_organisation, created_at"
 
 func (r *ContactRepository) List(ctx context.Context, filter repository.CustomerFilter) ([]*model.Contact, uint, error) {
-	where, args := customerConditions(filter, "(LOWER(name) LIKE ? ESCAPE '!' OR LOWER(email) LIKE ? ESCAPE '!')")
+	where, args := customerConditions(filter, "(LOWER(name) LIKE ? ESCAPE '!' OR "+
+		"id IN (SELECT contact_id FROM contact_emails WHERE email LIKE ? ESCAPE '!'))")
 
 	if filter.OrganisationID != nil {
 		where += " AND organisation_id = ?"
@@ -368,6 +369,10 @@ func (r *ContactRepository) List(ctx context.Context, filter repository.Customer
 		return nil, 0, apperror.Internal(err)
 	}
 
+	if err := r.readEmails(ctx, contacts...); err != nil {
+		return nil, 0, err
+	}
+
 	return contacts, total, nil
 }
 
@@ -386,6 +391,10 @@ func (r *ContactRepository) GetByID(ctx context.Context, id uint) (*model.Contac
 		return nil, err
 	}
 
+	if err := r.readEmails(ctx, contact); err != nil {
+		return nil, err
+	}
+
 	return contact, nil
 }
 
@@ -400,18 +409,26 @@ func (r *ContactRepository) GetByUserID(ctx context.Context, userID uint) (*mode
 		return nil, apperror.Internal(err)
 	}
 
+	if err := r.readEmails(ctx, contact); err != nil {
+		return nil, err
+	}
+
 	return contact, nil
 }
 
 func (r *ContactRepository) GetByEmail(ctx context.Context, email string) (*model.Contact, error) {
-	contact, err := scanContact(r.db.QueryRowContext(ctx,
-		r.rebind("SELECT "+contactColumns+" FROM contacts WHERE LOWER(email) = LOWER(?) ORDER BY id LIMIT 1"), email))
+	contact, err := scanContact(r.db.QueryRowContext(ctx, r.rebind("SELECT "+contactColumns+" FROM contacts "+
+		"WHERE id IN (SELECT contact_id FROM contact_emails WHERE email = LOWER(?)) ORDER BY id LIMIT 1"), email))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, apperror.NotFound("contact", email)
 	}
 
 	if err != nil {
 		return nil, apperror.Internal(err)
+	}
+
+	if err := r.readEmails(ctx, contact); err != nil {
+		return nil, err
 	}
 
 	return contact, nil
@@ -435,6 +452,10 @@ func (r *ContactRepository) Save(ctx context.Context, contact *model.Contact) (*
 			contact.Valid, contact.SeesOrganisation, contact.CreatedAt)
 		if insertErr != nil {
 			return translateContactErr(insertErr, contact.Email)
+		}
+
+		if err := writeEmails(ctx, tx, id, contact); err != nil {
+			return err
 		}
 
 		return writeFieldChanges(ctx, tx, id, contact.FieldChanges)
@@ -465,6 +486,10 @@ func (r *ContactRepository) Update(ctx context.Context, contact *model.Contact) 
 
 		if !found {
 			return apperror.NotFound("contact", strconv.FormatUint(uint64(contact.ID), 10))
+		}
+
+		if err := writeEmails(ctx, tx, contact.ID, contact); err != nil {
+			return err
 		}
 
 		return writeFieldChanges(ctx, tx, contact.ID, contact.FieldChanges)
@@ -505,6 +530,10 @@ func (r *ContactRepository) Delete(ctx context.Context, id uint) error {
 
 		if err := deleteFieldValues(ctx, tx, model.FieldOnContact, id); err != nil {
 			return err
+		}
+
+		if _, err := tx.exec(ctx, "DELETE FROM contact_emails WHERE contact_id = ?", id); err != nil {
+			return apperror.Internal(err)
 		}
 
 		affected, err := tx.exec(ctx, "DELETE FROM contacts WHERE id = ?", id)
@@ -550,6 +579,76 @@ func customerConditions(filter repository.CustomerFilter, search string) (string
 	}
 
 	return strings.Join(where, " AND "), args
+}
+
+// readEmails fills in the other addresses of the contacts, in one read for all
+// of them; the contact's own, at position 0, is the one contacts.email holds.
+func (r *ContactRepository) readEmails(ctx context.Context, contacts ...*model.Contact) error {
+	if len(contacts) == 0 {
+		return nil
+	}
+
+	byID := make(map[uint]*model.Contact, len(contacts))
+	ids := make([]any, 0, len(contacts))
+
+	for _, contact := range contacts {
+		contact.OtherEmails = []string{}
+		byID[contact.ID] = contact
+		ids = append(ids, contact.ID)
+	}
+
+	rows, err := r.db.QueryContext(ctx, r.rebind(
+		"SELECT contact_id, email FROM contact_emails WHERE position > 0 AND contact_id IN ("+
+			placeholders(len(ids))+") ORDER BY contact_id, position"), ids...)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var (
+			id    uint
+			email string
+		)
+
+		if err := rows.Scan(&id, &email); err != nil {
+			return apperror.Internal(err)
+		}
+
+		byID[id].OtherEmails = append(byID[id].OtherEmails, email)
+	}
+
+	if err := rows.Err(); err != nil {
+		return apperror.Internal(err)
+	}
+
+	return nil
+}
+
+// writeEmails replaces the addresses kept for a contact with every address it
+// has now, its own first, in tx. The unique index across them refuses an
+// address another contact has, which comes back as that contact's being taken.
+func writeEmails(ctx context.Context, tx base, id uint, contact *model.Contact) error {
+	if _, err := tx.exec(ctx, "DELETE FROM contact_emails WHERE contact_id = ?", id); err != nil {
+		return apperror.Internal(err)
+	}
+
+	position := 0
+
+	if contact.Email == "" {
+		position = 1
+	}
+
+	for _, email := range contact.Addresses() {
+		if _, err := tx.exec(ctx,
+			"INSERT INTO contact_emails (contact_id, position, email) VALUES (?, ?, ?)", id, position, email); err != nil {
+			return translateContactErr(err, email)
+		}
+
+		position++
+	}
+
+	return nil
 }
 
 func scanOrganisation(row scanner) (*model.Organisation, error) {

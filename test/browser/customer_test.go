@@ -5,6 +5,7 @@ package browser
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -38,9 +39,18 @@ func TestACustomerIsMadeGivenATicketAndDeletedWithItsTicketKept(t *testing.T) {
 		chromedp.SetValue(`#form-contact [name="firstName"]`, "Ann", chromedp.ByQuery),
 		chromedp.SetValue(`#form-contact [name="lastName"]`, "Anders", chromedp.ByQuery),
 		chromedp.SetValue(`#form-contact [name="email"]`, "ann@acme.example", chromedp.ByQuery),
+		chromedp.SetValue(`#form-contact [name="otherEmails"]`, "Ann.Anders@Example.org\nann@acme.example", chromedp.ByQuery),
 		p.chooseOptionByText(`#form-contact [name="organisationId"]`, "Acme Industries"),
 		p.click("#contact-submit"))
 	p.waitForText("#table-contact tbody", "Ann Anders")
+
+	var others []string
+
+	p.awaitJSON(`(async () => (await api('/contacts?q=Anders')).items[0].otherEmails)()`, &others)
+
+	if !slices.Equal(others, []string{"ann.anders@example.org"}) {
+		t.Errorf("Ann's other addresses are %q; want the one she has beside her own, in one spelling", others)
+	}
 
 	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
 		chromedp.WaitVisible("#form-ticket", chromedp.ByID))
@@ -130,8 +140,8 @@ func TestSavingKeepsAnOrganisationNoListHolds(t *testing.T) {
 	p.waitForValue(`#form-contact [name="id"]`)
 
 	// Made with her name whole, she is corrected in its two parts.
-	if first, last := p.value(`#form-contact [name="firstName"]`), p.value(`#form-contact [name="lastName"]`); first != "Zoe" ||
-		last != "Zimmer" {
+	first, last := p.value(`#form-contact [name="firstName"]`), p.value(`#form-contact [name="lastName"]`)
+	if first != "Zoe" || last != "Zimmer" {
 		t.Errorf("the correction shows Zoe Zimmer as %q and %q; want her first and her last name", first, last)
 	}
 

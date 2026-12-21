@@ -6176,6 +6176,9 @@
                 "firstName": "Jana",
                 "lastName": "Krüger",
                 "email": "jana.krueger@example.com",
+                "otherEmails": [
+                  "j.krueger@example.org"
+                ],
                 "phone": "+49 40 1234567",
                 "mobile": "+49 170 1234567",
                 "street": "Hafenstraße 12",
@@ -11472,6 +11475,16 @@
             "format": "email",
             "maxLength": 255,
             "description": "Unique where given; empty keeps none"
+          },
+          "otherEmails": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "format": "email",
+              "maxLength": 255
+            },
+            "description": "The addresses the person writes from beside email, which a message from any of them finds them by; each unique among every contact's addresses. An empty list takes them away, and they need an email of the contact's own"
           },
           "phone": {
             "type": "string",

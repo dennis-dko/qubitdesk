@@ -80,6 +80,7 @@ type ContactResponse struct {
 	LastName         string    `json:"lastName"`
 	Name             string    `json:"name"`
 	Email            string    `json:"email"`
+	OtherEmails      []string  `json:"otherEmails"`
 	Phone            string    `json:"phone"`
 	Mobile           string    `json:"mobile"`
 	Fax              string    `json:"fax"`
@@ -103,23 +104,24 @@ type ContactResponse struct {
 // id sent as null cannot be told apart from one that was not sent. Name is a
 // name sent whole, divided at its last space where neither part is sent.
 type ContactRequest struct {
-	Title             *string `json:"title"`
-	FirstName         *string `json:"firstName"`
-	LastName          *string `json:"lastName"`
-	Name              *string `json:"name"`
-	Email             *string `json:"email"`
-	Phone             *string `json:"phone"`
-	Mobile            *string `json:"mobile"`
-	Fax               *string `json:"fax"`
-	Street            *string `json:"street"`
-	PostalCode        *string `json:"postalCode"`
-	City              *string `json:"city"`
-	Country           *string `json:"country"`
-	Note              *string `json:"note"`
-	OrganisationID    *uint   `json:"organisationId"`
-	ClearOrganisation bool    `json:"clearOrganisation"`
-	Valid             *bool   `json:"valid"`
-	SeesOrganisation  *bool   `json:"seesOrganisation"`
+	Title             *string   `json:"title"`
+	FirstName         *string   `json:"firstName"`
+	LastName          *string   `json:"lastName"`
+	Name              *string   `json:"name"`
+	Email             *string   `json:"email"`
+	OtherEmails       *[]string `json:"otherEmails"`
+	Phone             *string   `json:"phone"`
+	Mobile            *string   `json:"mobile"`
+	Fax               *string   `json:"fax"`
+	Street            *string   `json:"street"`
+	PostalCode        *string   `json:"postalCode"`
+	City              *string   `json:"city"`
+	Country           *string   `json:"country"`
+	Note              *string   `json:"note"`
+	OrganisationID    *uint     `json:"organisationId"`
+	ClearOrganisation bool      `json:"clearOrganisation"`
+	Valid             *bool     `json:"valid"`
+	SeesOrganisation  *bool     `json:"seesOrganisation"`
 
 	// Fields sets the dynamic fields it names; one it does not name is left.
 	Fields map[string][]string `json:"fields"`
@@ -142,7 +144,7 @@ func newContactResponse(c *model.Contact, organisations map[uint]string) Contact
 	return ContactResponse{
 		ID: c.ID, OrganisationID: c.OrganisationID, OrganisationName: nameIn(organisations, c.OrganisationID),
 		Title: c.Title, FirstName: c.FirstName, LastName: c.LastName, Name: c.Name, Email: c.Email,
-		Phone: c.Phone, Mobile: c.Mobile, Fax: c.Fax,
+		OtherEmails: append([]string{}, c.OtherEmails...), Phone: c.Phone, Mobile: c.Mobile, Fax: c.Fax,
 		Street: c.Street, PostalCode: c.PostalCode, City: c.City, Country: c.Country, Note: c.Note,
 		Valid: c.Valid, HasPortalAccount: c.UserID != nil, SeesOrganisation: c.SeesOrganisation, CreatedAt: c.CreatedAt,
 	}
@@ -479,7 +481,7 @@ func (r OrganisationRequest) command() command.OrganisationCommand {
 func (r ContactRequest) command() command.ContactCommand {
 	return command.ContactCommand{
 		Title: r.Title, FirstName: r.FirstName, LastName: r.LastName, Name: r.Name, Email: r.Email,
-		Phone: r.Phone, Mobile: r.Mobile, Fax: r.Fax,
+		OtherEmails: r.OtherEmails, Phone: r.Phone, Mobile: r.Mobile, Fax: r.Fax,
 		Street: r.Street, PostalCode: r.PostalCode, City: r.City, Country: r.Country, Note: r.Note,
 		OrganisationID: r.OrganisationID, ClearOrganisation: r.ClearOrganisation, Valid: r.Valid,
 		SeesOrganisation: r.SeesOrganisation, Fields: r.Fields,

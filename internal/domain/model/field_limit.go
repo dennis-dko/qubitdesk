@@ -40,6 +40,10 @@ const (
 	MaxDomainPatternLength = 255
 	// MaxOrganisationDomains is how many mail domains one organisation names.
 	MaxOrganisationDomains = 25
+	// MaxOtherEmails is how many addresses a contact has beside its own: six in
+	// all, as the help desk QubitDesk follows keeps them, each in
+	// contact_emails.email, VARCHAR(255).
+	MaxOtherEmails = 5
 	// MaxMailFilterConditions is how many conditions one mail filter tests.
 	MaxMailFilterConditions = 20
 	// MaxMailPatternLength bounds what one condition of a mail filter looks for:

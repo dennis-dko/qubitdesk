@@ -168,6 +168,7 @@ func TestTheFormLimitsAreTheOnesTheServerEnforces(t *testing.T) {
 		"form-contact/firstName":    model.MaxNameLength,
 		"form-contact/lastName":     model.MaxNameLength,
 		"form-contact/email":        model.MaxEmailLength,
+		"form-contact/otherEmails":  model.MaxOtherEmails * (model.MaxEmailLength + 1),
 		"form-contact/phone":        model.MaxPhoneLength,
 		"form-contact/mobile":       model.MaxPhoneLength,
 		"form-contact/fax":          model.MaxPhoneLength,

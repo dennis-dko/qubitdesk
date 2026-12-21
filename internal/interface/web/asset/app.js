@@ -580,6 +580,7 @@ const FIELD_NAMES = {
   order: 'Direction',
   organisation: 'Organisation',
   organisationId: 'Organisation',
+  otherEmails: 'Other email addresses',
   overdue: 'Only overdue tickets',
   ownerId: 'Owner',
   page: 'Page',
@@ -13112,6 +13113,7 @@ async function editCustomer(kind, entry) {
   form.elements.valid.checked = entry.valid;
 
   if (kind === 'contact') {
+    form.elements.otherEmails.value = (read?.otherEmails ?? entry.otherEmails ?? []).join('\n');
     form.elements.seesOrganisation.checked = entry.seesOrganisation;
     offerFound('contactOrganisation', keptEntry(entry.organisationId, entry.organisationName));
   } else {
@@ -13169,6 +13171,8 @@ function saveCustomer(kind, form) {
     else if (id) sent.clearOrganisation = true;
 
     sent.seesOrganisation = form.elements.seesOrganisation.checked;
+    // One per line, as the organisation's domains are.
+    sent.otherEmails = form.elements.otherEmails.value.split(/[\s,;]+/).filter(Boolean);
   } else {
     // One per line as the field asks, and forgiving of a list pasted with
     // commas: a domain holds neither.

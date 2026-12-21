@@ -98,6 +98,11 @@ type Contact struct {
 	// it, and an address that were two contacts would have no answer to whose.
 	Email string
 
+	// OtherEmails are the addresses the person writes from beside Email, at most
+	// MaxOtherEmails of them, each unique among every contact's addresses as
+	// Email is: a message from any of them finds the contact.
+	OtherEmails []string
+
 	Phone  string
 	Mobile string
 	Fax    string
@@ -129,6 +134,16 @@ type Contact struct {
 	// are: read with it, and written with it in its transaction.
 	Fields       map[uint][]string
 	FieldChanges map[uint][]string
+}
+
+// Addresses are every address the contact is found by, Email first.
+func (c *Contact) Addresses() []string {
+	addresses := make([]string, 0, 1+len(c.OtherEmails))
+	if c.Email != "" {
+		addresses = append(addresses, c.Email)
+	}
+
+	return append(addresses, c.OtherEmails...)
 }
 
 // FullName is a person's name as every screen shows it: the first name, then

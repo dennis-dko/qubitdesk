@@ -361,6 +361,11 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261222080000: {UP: func(d migration.Datasource) error { return addContactCity(d) }},
 		20261222090000: {UP: func(d migration.Datasource) error { return addContactCountry(d) }},
 		20261222100000: {UP: func(d migration.Datasource) error { return splitTheContactsNames(d, dialect) }},
+
+		// Every address a contact is found by, its own and five more, in one table
+		// that keeps each unique; then the addresses contacts had, moved in.
+		20261222110000: {UP: func(d migration.Datasource) error { return createContactEmails(d, dialect) }},
+		20261222120000: {UP: func(d migration.Datasource) error { return copyTheContactsAddresses(d) }},
 	})
 }
 
@@ -3084,4 +3089,25 @@ func splitTheContactsNames(d migration.Datasource, dialect string) error {
 	}
 
 	return nil
+}
+
+// createContactEmails keeps every address a contact is found by: its own at
+// position 0, written beside contacts.email, and the others after it. The one
+// unique index across all of them is the point: an arriving message finds its
+// sender by any of them, so no two contacts may share one, and a check across
+// two columns or two tables could be raced past where an index cannot.
+func createContactEmails(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE contact_emails (
+		contact_id %[1]s NOT NULL REFERENCES contacts(id),
+		position INT NOT NULL,
+		email VARCHAR(255) NOT NULL UNIQUE,
+		PRIMARY KEY (contact_id, position)
+	)`, foreignKeyID(dialect)))
+}
+
+// copyTheContactsAddresses puts the address every contact had where its
+// addresses are kept now.
+func copyTheContactsAddresses(d migration.Datasource) error {
+	return exec(d, `INSERT INTO contact_emails (contact_id, position, email)
+		SELECT id, 0, email FROM contacts WHERE email IS NOT NULL`)
 }

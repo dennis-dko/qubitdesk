@@ -540,6 +540,14 @@ func (s *CustomerApplicationService) applyContact(ctx context.Context, contact *
 		contact.Email = normalizeEmail(*cmd.Email)
 	}
 
+	if cmd.OtherEmails != nil {
+		contact.OtherEmails = *cmd.OtherEmails
+	}
+
+	// Whichever of the two was sent: an address the contact made its own is no
+	// longer one of its others.
+	contact.OtherEmails = otherEmails(contact.Email, contact.OtherEmails)
+
 	if cmd.Valid != nil {
 		contact.Valid = *cmd.Valid
 	}
@@ -564,8 +572,17 @@ func (s *CustomerApplicationService) applyContact(ctx context.Context, contact *
 		invalid = append(invalid, "title")
 	}
 
-	if contact.Email != "" && (!validEmail(contact.Email) || model.TooLong(contact.Email, model.MaxEmailLength)) {
+	// Its other addresses come after a contact's own, which a message to it is
+	// written to; a contact made of others alone would be written to at none.
+	if (contact.Email != "" && (!validEmail(contact.Email) || model.TooLong(contact.Email, model.MaxEmailLength))) ||
+		(contact.Email == "" && len(contact.OtherEmails) > 0) {
 		invalid = append(invalid, "email")
+	}
+
+	unusable := func(email string) bool { return !validEmail(email) || model.TooLong(email, model.MaxEmailLength) }
+
+	if len(contact.OtherEmails) > model.MaxOtherEmails || slices.ContainsFunc(contact.OtherEmails, unusable) {
+		invalid = append(invalid, "otherEmails")
 	}
 
 	if model.TooLong(contact.Phone, model.MaxPhoneLength) {
@@ -631,6 +648,21 @@ func (s *CustomerApplicationService) applyContact(ctx context.Context, contact *
 	}
 
 	return nil
+}
+
+// otherEmails are the addresses sent as a contact's others, each in the one
+// spelling an address is kept in, without an empty one and without one the
+// contact has already - its own or one listed before.
+func otherEmails(own string, sent []string) []string {
+	others := make([]string, 0, len(sent))
+
+	for _, email := range sent {
+		if email = normalizeEmail(email); email != "" && email != own && !slices.Contains(others, email) {
+			others = append(others, email)
+		}
+	}
+
+	return others
 }
 
 // customerPage is a listing's page as the repositories take it, the same bounds

@@ -33,7 +33,12 @@ type ContactCommand struct {
 	// sent.
 	Name *string
 
-	Email             *string
+	Email *string
+
+	// OtherEmails replaces the addresses the person writes from beside Email;
+	// an empty list takes them all away.
+	OtherEmails *[]string
+
 	Phone             *string
 	Mobile            *string
 	Fax               *string
