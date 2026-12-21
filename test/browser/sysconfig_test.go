@@ -85,6 +85,10 @@ func TestTheSystemConfigurationNamesTheTickets(t *testing.T) {
 		p.waitGone("#form-sysconfig")
 	}
 
+	// Each put-back draws the table again once its own request has landed, and the
+	// form goes away before that: the table is read once it has been drawn.
+	p.settled()
+
 	if changed := p.text("#table-sysconfig tbody"); strings.Contains(changed, "changed") {
 		t.Errorf("after both were put back the table still says %q", changed)
 	}
