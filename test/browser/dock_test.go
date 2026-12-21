@@ -48,7 +48,7 @@ func TestOnAPhoneTheDockHoldsThePlacesAThumbReaches(t *testing.T) {
 		};
 	})())`, &dock)
 
-	if want := []string{"Start", "Tickets", "Overview", "Knowledge base", "More"}; !slices.Equal(dock.Labels, want) {
+	if want := []string{"Start", "Tickets", "Overview", "FAQ", "More"}; !slices.Equal(dock.Labels, want) {
 		t.Errorf("the dock holds %v, want %v", dock.Labels, want)
 	}
 

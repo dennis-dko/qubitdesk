@@ -303,7 +303,7 @@
         <button class="tab" data-view="overview" data-perm="tickets:read,reports:read" data-i18n="nav.overview">Overview<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-overview"/></svg></button>
         <button class="tab" data-view="tickets" data-perm="tickets:read" data-i18n="nav.tickets">Tickets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
         <button class="tab" data-view="customers" data-perm="customers:read" data-i18n="nav.customers">Customers<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-customers"/></svg></button>
-        <button class="tab" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">Knowledge base<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
+        <button class="tab" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">FAQ<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
         <button class="tab" data-view="assets" data-perm="assets:read,catalog:write" data-i18n="nav.assets">Assets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-assets"/></svg></button>
         <button class="tab" data-view="changes" data-perm="changes:read" data-i18n="nav.changes">Changes<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-changes"/></svg></button>
         <!-- The account's controls at the foot of More's sheet on a telephone,
@@ -365,7 +365,7 @@
       <button type="button" class="dock-item" data-view="portal" data-perm="portal:use" data-i18n="nav.portal">My tickets<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
       <button type="button" class="dock-item" data-view="tickets" data-perm="tickets:read" data-i18n="nav.tickets">Tickets<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
       <button type="button" class="dock-item" data-view="overview" data-perm="tickets:read,reports:read" data-i18n="nav.overview">Overview<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-overview"/></svg></button>
-      <button type="button" class="dock-item" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">Knowledge base<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
+      <button type="button" class="dock-item" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">FAQ<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
       <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg><span id="dock-account" class="dock-account" aria-hidden="true"></span></button>
     </nav>
   </header>
@@ -666,7 +666,7 @@
       </div>
     </form>
     <p class="login-faq-offer" id="login-faq-offer" hidden>
-      <button type="button" class="link" id="login-faq-open" data-i18n="login.faq">Look something up in the knowledge base</button>
+      <button type="button" class="link" id="login-faq-open" data-i18n="login.faq">Look something up in the FAQ</button>
     </p>
 
     <!-- What anybody may read of the knowledge base, offered on the sign-in
@@ -674,7 +674,7 @@
          promise the screen does not keep. In place of the form while it is
          open, and the form comes back with the button at its foot. -->
     <div class="login-card public-faq" id="public-faq" hidden>
-      <h2 data-i18n="faq.title">Knowledge base</h2>
+      <h2 data-i18n="faq.title">FAQ</h2>
         <form method="post" id="form-public-faq" class="form">
           <div class="grid">
             <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="faq.searchHint" placeholder="words in the title or the text"></label>
@@ -865,7 +865,7 @@
       </div>
 
       <div class="card" id="portal-faq-card">
-        <h2 data-i18n="faq.title">Knowledge base</h2>
+        <h2 data-i18n="faq.title">FAQ</h2>
         <p class="muted" data-i18n="portal.faqHint">Answers to what is often asked. Search by the words in an article's title, keywords or text.</p>
         <form method="post" id="form-portal-faq" class="form">
           <div class="grid">
@@ -1456,7 +1456,7 @@
     <section id="view-faq" class="view" hidden>
       <div class="card" id="faq-card">
         <div class="card-head">
-          <h2 data-i18n="faq.title">Knowledge base</h2>
+          <h2 data-i18n="faq.title">FAQ</h2>
           <div class="row">
             <button type="button" id="faq-article-new" data-perm="faq:write" data-i18n="faq.new">+ New article</button>
           </div>
@@ -3206,7 +3206,7 @@
              wherever the installation runs. -->
         <div class="token-assistant" id="token-assistant" data-perm="tickets:read">
           <h3 data-i18n="token.assistantTitle">Connecting an AI assistant</h3>
-          <p class="muted" data-i18n="token.assistantHint">An assistant such as Claude can read, open and answer tickets through the Model Context Protocol (MCP). It signs in with one of these tokens and can do exactly what you could do with it, on the tickets and in the knowledge base you reach and nothing else. Give it a token of its own, which can be taken back without disconnecting anything else. Its address:</p>
+          <p class="muted" data-i18n="token.assistantHint">An assistant such as Claude can read, open and answer tickets through the Model Context Protocol (MCP). It signs in with one of these tokens and can do exactly what you could do with it, on the tickets and in the FAQ you reach and nothing else. Give it a token of its own, which can be taken back without disconnecting anything else. Its address:</p>
           <pre class="value" id="token-assistant-address"></pre>
           <p class="muted" data-i18n="token.assistantHeader">The token travels in this header, with every message:</p>
           <pre class="value" id="token-assistant-header"></pre>

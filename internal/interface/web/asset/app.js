@@ -20705,7 +20705,7 @@ const TOUR_STEPS = [
     permission: 'faq:read',
     title: () => t('tour.faq.title', 'What is known'),
     text: () => t('tour.faq.text',
-      'The knowledge base, searched by the words in an article\'s title, keywords or text. Each article says who '
+      'The FAQ, searched by the words in an article\'s title, keywords or text. Each article says who '
       + 'may read it: the staff alone, customers signed in as well, or anybody.'),
   },
   {
@@ -20716,7 +20716,7 @@ const TOUR_STEPS = [
     text: () => t('tour.faqArticle.text',
       'Write an article in the window "+ New article" opens. It is for the staff alone unless you say '
       + 'otherwise; one that has stopped being true is made invalid, and then only those who write the '
-      + 'knowledge base see it.'),
+      + 'FAQ see it.'),
   },
   {
     target: '#faq-category-card',
