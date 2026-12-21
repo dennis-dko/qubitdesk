@@ -4,6 +4,7 @@ package integration
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -114,8 +115,8 @@ func TestARolesAndAnAccountsPreviewSayWhatEachRowWouldDo(t *testing.T) {
 	expectStates(t, "a new role", statesOf(added), map[int]string{2: "new"})
 
 	people, err := spreadsheet.WriteUsers("", []spreadsheet.UserRow{
-		{Name: "Wera", Email: "wera@example.com", Roles: "agent"},
-		{Name: "Olaf Larsen", Email: "olaf@example.com", Roles: "agent"},
+		{Name: "Wera", Email: "wera@example.com", Roles: strings.Join(agentRoles, ", ")},
+		{Name: "Olaf Larsen", Email: "olaf@example.com", Roles: strings.Join(agentRoles, ", ")},
 	})
 	if err != nil {
 		t.Fatalf("building the accounts workbook: %v", err)

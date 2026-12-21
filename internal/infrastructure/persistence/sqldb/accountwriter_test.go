@@ -94,7 +94,7 @@ func TestEveryAccountWriterWritesOnlyItsOwnColumns(t *testing.T) {
 	roles := sqldb.NewRoleRepository(db, sqldb.DialectSQLite)
 	users := sqldb.NewUserRepository(db, sqldb.DialectSQLite)
 
-	worker, err := roles.GetByName(ctx, model.RoleAgent)
+	worker, err := roles.GetByName(ctx, model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestRestoringTheSystemUserWritesItsThreeColumnsAndNoOthers(t *testing.T) {
 	ctx := context.Background()
 	users := sqldb.NewUserRepository(db, sqldb.DialectSQLite)
 
-	worker, err := sqldb.NewRoleRepository(db, sqldb.DialectSQLite).GetByName(ctx, model.RoleAgent)
+	worker, err := sqldb.NewRoleRepository(db, sqldb.DialectSQLite).GetByName(ctx, model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatal(err)
 	}

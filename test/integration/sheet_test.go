@@ -112,8 +112,8 @@ func TestImportingPeopleChangesThemAndCreatesNothing(t *testing.T) {
 	a.signInAsAgent(admin, "Mika", "mika@example.com")
 
 	book, err := spreadsheet.WriteUsers("", []spreadsheet.UserRow{
-		{Name: "Mika Renamed", Email: "mika@example.com", Roles: "agent"},
-		{Name: "Nobody", Email: "nobody@example.com", Roles: "agent"},
+		{Name: "Mika Renamed", Email: "mika@example.com", Roles: strings.Join(agentRoles, ", ")},
+		{Name: "Nobody", Email: "nobody@example.com", Roles: strings.Join(agentRoles, ", ")},
 	})
 	if err != nil {
 		t.Fatalf("building the workbook: %v", err)
@@ -397,7 +397,7 @@ func TestASystemRoleCannotBeStrippedByASheet(t *testing.T) {
 	// The built-in administrator's own role, granted one right instead of the ones
 	// it needs.
 	book, err := spreadsheet.WriteRoles("", permissions, []spreadsheet.RoleRow{{
-		Name: "admin", Description: "narrowed", Granted: permissions[:1],
+		Name: "Superuser", Description: "narrowed", Granted: permissions[:1],
 	}})
 	if err != nil {
 		t.Fatalf("building the workbook: %v", err)
@@ -478,7 +478,7 @@ func TestAnUnreadableRowNamesItsReason(t *testing.T) {
 	_, admin, _ := startWithWorker(t)
 
 	book, err := spreadsheet.WriteUsers("", []spreadsheet.UserRow{
-		{Name: "Nobody", Email: "", Roles: "agent"},
+		{Name: "Nobody", Email: "", Roles: strings.Join(agentRoles, ", ")},
 	})
 	if err != nil {
 		t.Fatalf("building the workbook: %v", err)

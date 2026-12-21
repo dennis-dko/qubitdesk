@@ -81,7 +81,7 @@ func TestTheUpdateCardIsOfferedToEverybodyWhoAdministers(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
-	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "admin")
+	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "Superuser")
 
 	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))

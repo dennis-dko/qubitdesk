@@ -131,7 +131,7 @@ func TestAnAgentStartsWithTheirRolesDashboard(t *testing.T) {
 	widgets := service.NewDashboardWidgetApplicationService(own, searchRepo).
 		WithRoleDashboards(memory.NewRoleDashboardRepository(own), roles)
 
-	agentRole, err := roles.GetByName(ctx, model.RoleAgent)
+	agentRole, err := roles.GetByName(ctx, model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -31,7 +31,7 @@ func sealedEverywhere(t *testing.T, db *sql.DB, key *security.Sealer) uint {
 		return sealed
 	}
 
-	role, err := sqldb.NewRoleRepository(db, sqldb.DialectSQLite).GetByName(ctx, model.RoleAgent)
+	role, err := sqldb.NewRoleRepository(db, sqldb.DialectSQLite).GetByName(ctx, model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatalf("read seeded role: %v", err)
 	}
@@ -266,7 +266,7 @@ func TestAPushKeyThatCannotBeReadKeepsItsSubscriptions(t *testing.T) {
 		t.Fatalf("store the push key: %v", err)
 	}
 
-	role, err := sqldb.NewRoleRepository(db, sqldb.DialectSQLite).GetByName(ctx, model.RoleAgent)
+	role, err := sqldb.NewRoleRepository(db, sqldb.DialectSQLite).GetByName(ctx, model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatalf("read seeded role: %v", err)
 	}

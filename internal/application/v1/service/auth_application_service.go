@@ -205,7 +205,7 @@ func (s *AuthService) EnsureSystemUser(ctx context.Context) (created bool, err e
 		return false, s.repairSystemUser(ctx, existing)
 	}
 
-	adminRole, err := s.roles.GetByName(ctx, model.RoleAdmin)
+	adminRole, err := s.roles.GetByName(ctx, model.RoleSuperuser)
 	if err != nil {
 		return false, err
 	}

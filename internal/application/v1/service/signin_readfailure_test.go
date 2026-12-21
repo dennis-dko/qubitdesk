@@ -44,13 +44,13 @@ func (unreadableIdentifiers) GetByExternalID(context.Context, string) (*model.Us
 // directory, and signed in with everything they hold.
 func TestADirectoryEntryCannotClaimAnAdministratorWhoseRoleCannotBeRead(t *testing.T) {
 	f := newFixture(t)
-	admin := localUserWithRole(t, f, "chief@example.com", model.RoleAdmin)
+	admin := localUserWithRole(t, f, "chief@example.com", model.RoleSuperuser)
 
 	sessions := service.NewSessionService(f.userRepo, unreadableRoles{f.roleRepo}, newStubSessions(),
 		f.auth, time.Hour).
 		WithExternalAuth(&fakeAuthenticator{user: &service.ExternalUser{
 			ID: "uuid-intruder", Email: "chief@example.com", Name: "Not Them",
-		}}, model.RoleAgent)
+		}}, []string{model.RoleTicketAgentBase})
 
 	if _, err := sessions.Login(context.Background(), "chief@example.com", "anything", ""); err == nil {
 		t.Error("the directory signed in as a local administrator while the role could not be read")
@@ -82,7 +82,7 @@ func TestADirectorySignInDoesNotCreateASecondAccountWhenTheLookupFails(t *testin
 		newStubSessions(), f.auth, time.Hour).
 		WithExternalAuth(&fakeAuthenticator{user: &service.ExternalUser{
 			ID: "uuid-1", Email: "married.name@example.com", Name: "Sam Taylor",
-		}}, model.RoleAgent)
+		}}, []string{model.RoleTicketAgentBase})
 
 	if _, err := sessions.Login(context.Background(), "married.name@example.com", "anything", ""); err == nil {
 		t.Error("the sign-in went on without being able to read who this is")
@@ -151,7 +151,7 @@ func TestATicketSignInTheDatabaseCannotAnswerIsCountedAsTheDatabase(t *testing.T
 		newStubSessions(), f.auth, time.Hour).
 		WithExternalAuth(&lookupDirectory{entries: map[string]*service.ExternalUser{
 			"jdoe": {ID: "uuid-jdoe", Email: "jdoe@example.com"},
-		}}, model.RoleAgent).
+		}}, []string{model.RoleTicketAgentBase}).
 		WithMetrics(spy)
 
 	if _, err := sessions.KerberosLogin(context.Background(), "jdoe", "EXAMPLE.COM", ""); err == nil {
@@ -179,7 +179,7 @@ func TestASignInTheDirectoryCannotAnswerIsCountedAsTheDirectory(t *testing.T) {
 	spy := &counterSpy{counted: map[string][]string{}}
 
 	sessions := service.NewSessionService(f.userRepo, f.roleRepo, newStubSessions(), f.auth, time.Hour).
-		WithExternalAuth(unansweringDirectory{}, model.RoleAgent).
+		WithExternalAuth(unansweringDirectory{}, []string{model.RoleTicketAgentBase}).
 		WithMetrics(spy)
 
 	_, err := sessions.Login(context.Background(), "someone@example.com", "a-password", "")

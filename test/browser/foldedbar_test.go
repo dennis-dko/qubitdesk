@@ -138,7 +138,7 @@ func TestOnAPhoneMoreOpensThePlacesAndTheAccountWhole(t *testing.T) {
 
 	// The account with the most places to go: one that administers, in German,
 	// whose words are the longest.
-	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "admin")
+	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "Superuser")
 	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn("bothe@example.com", "both-jobs-password-1")
@@ -244,7 +244,7 @@ func TestTheAccountIsItsInitialsAndItsMenuNamesIt(t *testing.T) {
 			method: 'POST',
 			credentials: 'same-origin',
 			headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-			body: JSON.stringify({ name: 'Erika Mustermann', email: 'erika@example.com', role: 'agent',
+			body: JSON.stringify({ name: 'Erika Mustermann', email: 'erika@example.com', role: 'Ticket Agent',
 				password: 'a-long-enough-password' }),
 		});
 		return String(r.status);

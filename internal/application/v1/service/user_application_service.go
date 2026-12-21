@@ -371,9 +371,14 @@ func (s *UserApplicationService) DeleteUser(ctx context.Context, cmd command.Del
 }
 
 // rolesFor are the roles a command names: Roles where it names any, Role among
-// them made the main one, or else Role alone - the agent's where that is empty
-// too. A name no role has is refused as the field that named it.
+// them made the main one, or else Role alone - the roles a new account is given
+// where that is empty too. A name no role has is refused as the field that
+// named it.
 func (s *UserApplicationService) rolesFor(ctx context.Context, main string, names []string) ([]*model.Role, error) {
+	if names == nil && strings.TrimSpace(main) == "" {
+		return rolesStillThere(ctx, s.roleRepository, model.NewAccountRoles())
+	}
+
 	if names == nil {
 		role, err := s.resolveRole(ctx, main)
 		if err != nil {
@@ -409,15 +414,10 @@ func (s *UserApplicationService) rolesFor(ctx context.Context, main string, name
 	return append([]*model.Role{roles[at]}, slices.Delete(slices.Clone(roles), at, at+1)...), nil
 }
 
-// resolveRole accepts a role name, defaulting to the least privileged role of
-// the staff when none is given.
+// resolveRole is the role by a name a request gave, refused as the field that
+// named it where no role has the name.
 func (s *UserApplicationService) resolveRole(ctx context.Context, name string) (*model.Role, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		name = model.RoleAgent
-	}
-
-	role, err := s.roleRepository.GetByName(ctx, name)
+	role, err := s.roleRepository.GetByName(ctx, strings.TrimSpace(name))
 	if err != nil {
 		return nil, apperror.InvalidFields("role")
 	}

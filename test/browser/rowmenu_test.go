@@ -217,10 +217,11 @@ func TestARowsActionsWaitBehindOneMenu(t *testing.T) {
 }
 
 // A table folds its actions only where its rows offer more than one, and then
-// every row of it, so that a column holds one kind of control. The roles a new
-// installation ships with offer one each, to be looked at, and keep it as a
-// word; a role of one's own can be changed and deleted, and from then on every
-// row opens a menu, the shipped ones too.
+// every row of it, so that a column holds one kind of control. One's own tokens
+// offer one each, to be taken back, and keep it as a word; the roles offer more
+// - every shipped role but the four fixed ones can be changed and deleted - so
+// every row of theirs opens a menu, a fixed role's holding its one action, to be
+// looked at.
 func TestATableFoldsItsActionsOnlyWhereARowOffersMore(t *testing.T) {
 	t.Parallel()
 
@@ -257,30 +258,46 @@ func TestATableFoldsItsActionsOnlyWhereARowOffersMore(t *testing.T) {
 		return r
 	}
 
-	if alone := read(); alone.Menus != 0 || len(alone.Words) != alone.Rows || alone.Words[0] != "anzeigen" {
-		t.Errorf("with the shipped roles alone the table shows %d menus and the words %q, want each role's one word",
-			alone.Menus, alone.Words)
+	roles := read()
+
+	if roles.Menus != roles.Rows || len(roles.Words) != 0 {
+		t.Errorf("%d of the %d roles open a menu and the words %q stay in the rows, want every row behind its ⋯",
+			roles.Menus, roles.Rows, roles.Words)
+	}
+
+	if strings.Join(roles.Shipped, " ") != "view" {
+		t.Errorf("a fixed role's menu holds %q, want its one action", roles.Shipped)
 	}
 
 	var made bool
 
 	p.awaitJSON(`(async () => {
-		await api('/roles', { method: 'POST', body: JSON.stringify({
-			name: 'reviewer-01', description: 'Reads the tickets', permissions: ['tickets:read'],
-		}) });
+		await api('/me/tokens', { method: 'POST', body: JSON.stringify({ name: 'Laptop', expiresInDays: 30 }) });
 		await refreshAll();
 		return true;
 	})()`, &made)
 
-	mixed := read()
+	p.run("open my account", p.openScreen("settings"))
+	p.showTabOf("#table-tokens")
+	p.waitForNode("#table-tokens tbody td.actions button")
 
-	if mixed.Menus != mixed.Rows || len(mixed.Words) != 0 {
-		t.Errorf("with a role of one's own %d of %d rows open a menu and the words %q stay in the rows, want every row behind its ⋯",
-			mixed.Menus, mixed.Rows, mixed.Words)
-	}
+	var tokens reading
 
-	if strings.Join(mixed.Shipped, " ") != "view" {
-		t.Errorf("a shipped role's menu holds %q, want its one action", mixed.Shipped)
+	p.evalJSON(`JSON.stringify((() => {
+		const cells = [...document.querySelectorAll('#table-tokens tbody td.actions')]
+			.filter((cell) => cell.querySelector('button'));
+
+		return {
+			rows: cells.length,
+			menus: cells.filter((cell) => cell.querySelector('.row-more')).length,
+			words: cells.flatMap((cell) => [...cell.querySelectorAll('button:not(.row-more)')]
+				.filter((button) => button.checkVisibility()).map((button) => button.textContent.trim())),
+		};
+	})())`, &tokens)
+
+	if tokens.Rows == 0 || tokens.Menus != 0 || len(tokens.Words) != tokens.Rows {
+		t.Errorf("the tokens table shows %d menus and the words %q for %d rows, want each token's one word",
+			tokens.Menus, tokens.Words, tokens.Rows)
 	}
 }
 

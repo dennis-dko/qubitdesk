@@ -170,21 +170,6 @@ func AdminPermissions() []string {
 	}
 }
 
-// AgentPermissions is what somebody who works on tickets holds: the tickets of
-// the queues their role reaches, the customers, the knowledge base, the figures,
-// and the configuration items and changes to look up - and nothing that changes
-// how the installation is set up, nor the inventory or the changes themselves.
-func AgentPermissions() []string {
-	return []string{
-		PermTicketRead, PermTicketCreate, PermTicketWrite,
-		PermCustomerRead, PermCustomerWrite,
-		PermFAQRead, PermFAQWrite,
-		PermReportRead,
-		PermAssetRead,
-		PermChangeRead,
-	}
-}
-
 // CustomerPermissions is what a customer's account holds: the portal, and
 // through it their own tickets.
 func CustomerPermissions() []string {
@@ -206,54 +191,4 @@ func SystemAdminPermissions() []string {
 // IsPermission reports whether name is a permission this application enforces.
 func IsPermission(name string) bool {
 	return slices.Contains(AllPermissions(), name)
-}
-
-// Default role names created on first start.
-//
-// These are identifiers, and the interface does not show them raw - each is
-// translated where it is displayed, so a German reader chooses "Agent" rather
-// than a lowercase English word. An installation that renamed a role sees
-// whatever it typed, which is the only sensible answer for words this
-// application has never seen.
-const (
-	RoleAdmin = "admin"
-
-	// RoleAgent is somebody who works on tickets. It is what an account is given
-	// when nobody says otherwise, and what the directory hands out by default.
-	RoleAgent = "agent"
-
-	// RoleCustomer is the role of a contact's own account, which reaches the
-	// customer portal and nothing on the staff side. Shipped, and undeletable like
-	// the other two, because giving a contact access to the portal has to have a
-	// role to give them.
-	RoleCustomer = "customer"
-)
-
-// DefaultRoles is the role set seeded on first start. Admin is marked as a
-// system role: it cannot be deleted or stripped of its permissions, otherwise
-// an installation could be locked out of its own administration.
-func DefaultRoles() []Role {
-	return []Role{
-		{
-			Name:         RoleAdmin,
-			Description:  "Administers the installation and may do everything in it",
-			IsSystem:     true,
-			UsageContext: UsageAgent,
-			AllClasses:   AccessWrite,
-			Permissions:  AdminPermissions(),
-		},
-		{
-			Name:         RoleAgent,
-			Description:  "Works on the tickets of the teams the role was given",
-			UsageContext: UsageAgent,
-			AllClasses:   AccessRead,
-			Permissions:  AgentPermissions(),
-		},
-		{
-			Name:         RoleCustomer,
-			Description:  "A customer: opens tickets in the portal and follows their own",
-			UsageContext: UsageCustomer,
-			Permissions:  CustomerPermissions(),
-		},
-	}
 }

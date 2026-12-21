@@ -37,7 +37,7 @@ func TestEveryShortcutActsInFirefox(t *testing.T) {
 	// An administrator of their own, as the question came from somebody adding
 	// an account, signed in through the form as anybody would be.
 	post(t, b, "/api/v1/users", `{"name":"Erika","email":"erika@example.com",`+
-		`"role":"admin","password":"erika-password-1"}`)
+		`"role":"Superuser","password":"erika-password-1"}`)
 	post(t, b, "/api/v1/auth/logout", "null")
 
 	b.goTo(app.BaseURL())
@@ -206,7 +206,7 @@ func (b *browser) holdDown(modifier, key string, times int) {
 	})
 }
 
-// fillTheAccount puts an address, the ordinary role alone and a password into
+// fillTheAccount puts an address, Ticket Agent alone and a password into
 // the window that adds an account, and the focus back in its name.
 func fillTheAccount(b *browser, email string) {
 	b.t.Helper()
@@ -214,7 +214,7 @@ func fillTheAccount(b *browser, email string) {
 	b.eval(fmt.Sprintf(`(() => {
 		const form = document.querySelector('#form-user');
 		form.elements.email.value = %q;
-		for (const box of form.querySelectorAll('input[name="roles"]')) box.checked = box.value === 'agent';
+		for (const box of form.querySelectorAll('input[name="roles"]')) box.checked = box.value === 'Ticket Agent';
 		form.elements.password.value = 'a-password-of-its-own-1';
 		form.elements.name.focus();
 		return true;

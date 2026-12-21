@@ -22,7 +22,7 @@ func TestWhatIsDoneToAnAccountNamesIt(t *testing.T) {
 		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma Flint", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com", chromedp.ByQuery),
-		p.tickRoles("agent"),
+		p.tickRoles("Ticket Agent"),
 		chromedp.SendKeys(`#form-user input[name="password"]`, "wilma-password-1", chromedp.ByQuery),
 		p.click(`#form-user button[type="submit"]`))
 
@@ -31,9 +31,9 @@ func TestWhatIsDoneToAnAccountNamesIt(t *testing.T) {
 	// Her roles, from the account form - the one place they are chosen.
 	p.run("change her roles", p.click(`#table-users tbody button[data-action="edit"]`),
 		chromedp.WaitVisible("#user-cancel", chromedp.ByID),
-		p.tickRoles("agent", "admin"),
+		p.tickRoles("Ticket Agent", "Superuser"),
 		p.click(`#form-user button[type="submit"]`))
 
 	p.waitForText("#toast", "User Wilma Flint saved")
-	p.waitForText("#table-users tbody", "Agent, Administrator")
+	p.waitForText("#table-users tbody", "Ticket Agent, Superuser")
 }

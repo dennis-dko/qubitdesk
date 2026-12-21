@@ -24,7 +24,7 @@ func TestDefaultRolesAreSeeded(t *testing.T) {
 		byName[role.Name] = role
 	}
 
-	for _, expected := range []string{model.RoleAdmin, model.RoleAgent, model.RoleCustomer} {
+	for _, expected := range []string{model.RoleSuperuser, model.RoleTicketAgentBase, model.RoleCustomer} {
 		if _, ok := byName[expected]; !ok {
 			t.Fatalf("expected default role %q to exist", expected)
 		}
@@ -32,14 +32,14 @@ func TestDefaultRolesAreSeeded(t *testing.T) {
 
 	// The admin role must be able to administer, or an installation could end
 	// up with nobody able to manage roles.
-	if !byName[model.RoleAdmin].Has(model.PermRoleWrite) {
+	if !byName[model.RoleSuperuser].Has(model.PermRoleWrite) {
 		t.Error("the admin role must hold roles:write")
 	}
 
 	// Somebody who works on tickets does not administer: an agent that could
 	// change roles or accounts could make itself whatever it liked.
 	for _, administering := range model.SystemAdminPermissions() {
-		if byName[model.RoleAgent].Has(administering) {
+		if byName[model.RoleTicketAgentBase].Has(administering) {
 			t.Errorf("the agent role holds %q, which administers the installation", administering)
 		}
 	}
@@ -52,7 +52,7 @@ func TestDefaultRolesAreSeeded(t *testing.T) {
 		t.Errorf("the customer role holds %v, want the portal and nothing else", customer.Permissions)
 	}
 
-	for _, staff := range []string{model.RoleAdmin, model.RoleAgent} {
+	for _, staff := range []string{model.RoleSuperuser, model.RoleTicketAgentBase} {
 		if byName[staff].Has(model.PermPortalUse) {
 			t.Errorf("the %s role holds %q, which is the customer's side", staff, model.PermPortalUse)
 		}
@@ -62,7 +62,7 @@ func TestDefaultRolesAreSeeded(t *testing.T) {
 func TestSystemRoleCannotBeDeletedOrWeakened(t *testing.T) {
 	f := newFixture(t)
 
-	admin := roleNamed(t, f, model.RoleAdmin)
+	admin := roleNamed(t, f, model.RoleSuperuser)
 
 	requireKind(t, f.roles.DeleteRole(context.Background(), admin.ID), apperror.KindConflict)
 
@@ -205,7 +205,7 @@ func TestSystemUserIsProtected(t *testing.T) {
 
 	// Nor may it be demoted to a role that cannot administer.
 	_, err = f.userDomain.AssignRoleToUser(context.Background(),
-		principal.User.ID, model.RoleAgent)
+		principal.User.ID, model.RoleTicketAgentBase)
 	requireKind(t, err, apperror.KindConflict)
 }
 
@@ -271,7 +271,7 @@ func TestPrincipalPermissionsComeFromRole(t *testing.T) {
 	f := newFixture(t)
 
 	if _, err := f.users.CreateUser(context.Background(), command.CreateUserCommand{
-		Name: "Worker", Email: "worker@example.com", Role: model.RoleAgent,
+		Name: "Worker", Email: "worker@example.com", Role: model.RoleTicketAgentBase,
 		Password: "worker-password",
 	}); err != nil {
 		t.Fatalf("create user: %v", err)

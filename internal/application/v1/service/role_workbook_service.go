@@ -126,7 +126,7 @@ func (s *RoleWorkbookService) PlanRoles(
 		// there: this asked only the administrator's rights, so a file changing the
 		// agent role was shown as a change, and writing it stopped at that row with
 		// the rows before it already written.
-		if found != nil && found.IsDefault() && (!sameRights(row.Granted, found.Permissions) ||
+		if found != nil && found.IsFixed() && (!sameRights(row.Granted, found.Permissions) ||
 			strings.TrimSpace(row.Description) != found.Description) {
 			plan.add(problemRow(row.Number, cells, spreadsheet.Problemf("systemRole",
 				"%q is one of the roles this application ships with, and it cannot be changed", found.Name)))

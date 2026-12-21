@@ -46,7 +46,7 @@ func TestAContactIsGivenThePortalOverHTTP(t *testing.T) {
 	customer := a.newClient()
 	account := customer.signIn("ada@example.com", "first-password-1")
 
-	if account.Role != "customer" || !account.MustChangePassword {
+	if account.Role != "Customer" || !account.MustChangePassword {
 		t.Errorf("the contact's account is %+v, want the customer role with an initial password", account)
 	}
 
@@ -58,8 +58,8 @@ func TestAContactIsGivenThePortalOverHTTP(t *testing.T) {
 		name string
 		r    response
 	}{
-		{"the account form", admin.api(http.MethodPut, path("/users/", account.ID), map[string]any{"role": "admin"})},
-		{"the role route", admin.api(http.MethodPut, path("/users/", account.ID, "/role"), map[string]any{"role": "admin"})},
+		{"the account form", admin.api(http.MethodPut, path("/users/", account.ID), map[string]any{"role": "Superuser"})},
+		{"the role route", admin.api(http.MethodPut, path("/users/", account.ID, "/role"), map[string]any{"role": "Superuser"})},
 	} {
 		if attempt.r.Status != http.StatusConflict || refusalOf(t, attempt.r).Code != "portalAccountAdministers" {
 			t.Errorf("moving the contact's account to admin through %s answered %d: %s", attempt.name,

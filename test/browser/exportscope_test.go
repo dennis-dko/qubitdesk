@@ -79,7 +79,7 @@ func TestAnExportAsksForEverythingOrThePageOnScreen(t *testing.T) {
 	// Eleven more than the administrator, so that ten a page leaves a second one.
 	for i := 1; i <= 11; i++ {
 		if status := p.askThePage("POST", "/users", fmt.Sprintf(`JSON.stringify({ name: 'Agent %02d',
-			email: 'agent%02d@example.com', role: 'agent', password: 'agent-password-1' })`, i, i)); status != "201" {
+			email: 'agent%02d@example.com', role: 'Ticket Agent', password: 'agent-password-1' })`, i, i)); status != "201" {
 			t.Fatalf("creating account %d answered %s", i, status)
 		}
 	}

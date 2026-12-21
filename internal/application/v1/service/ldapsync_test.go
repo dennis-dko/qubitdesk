@@ -75,7 +75,7 @@ func newSyncFixture(t *testing.T, ratio float64) *syncFixture {
 		purger:    purger,
 		runs:      runs,
 		sync: service.NewLDAPSyncService(directory, f.userRepo, f.roleRepo,
-			f.owned, purger, f.sessionRepo, runs, ratio, model.RoleAgent),
+			f.owned, purger, f.sessionRepo, runs, ratio, []string{model.RoleTicketAgentBase}),
 	}
 }
 
@@ -84,7 +84,7 @@ func externalUser(t *testing.T, f *fixture, email string) uint {
 	t.Helper()
 
 	created, err := f.users.CreateUser(context.Background(), command.CreateUserCommand{
-		Name: email, Email: email, Role: model.RoleAgent,
+		Name: email, Email: email, Role: model.RoleTicketAgentBase,
 	})
 	if err != nil {
 		t.Fatalf("create %s: %v", email, err)

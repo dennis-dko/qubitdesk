@@ -368,16 +368,7 @@ func (s *SettingsService) LDAP(ctx context.Context) (model.LDAPConfig, error) {
 		return config, err
 	}
 
-	// A stored empty role beats the default, because unmarshalling writes the
-	// field it finds over the default. Installations configured
-	// before the role was checked on the way in have exactly that stored, and
-	// what it produces is a picker with nothing selected - which saves the
-	// emptiness again the next time the card is used. Repaired on the way out so
-	// those installations come right without anybody knowing there was anything
-	// to repair.
-	if strings.TrimSpace(config.DefaultRole) == "" {
-		config.DefaultRole = model.RoleAgent
-	}
+	config.DefaultRole = strings.TrimSpace(config.DefaultRole)
 
 	password, err := s.secrets.Open(config.BindPassword)
 	if err != nil {
@@ -409,26 +400,27 @@ func (s *SettingsService) SaveLDAP(ctx context.Context, config model.LDAPConfig)
 	// schedule above is: the card is saved repeatedly while it is being
 	// configured and switched on last, so everything checked only when enabled is
 	// checked after it has already been stored wrong.
+	// Empty is the roles a new account is given, which is what an installation
+	// that never chose starts with.
 	config.DefaultRole = strings.TrimSpace(config.DefaultRole)
-	if config.DefaultRole == "" {
-		config.DefaultRole = model.RoleAgent
-	}
 
-	// An unknown default role could be given to nobody: the accounts would start
-	// on the everyday role while the screen named another.
-	role, err := s.roles.GetByName(ctx, config.DefaultRole)
-	if err != nil {
-		return apperror.InvalidFields("defaultRole")
-	}
+	if config.DefaultRole != "" {
+		// An unknown default role could be given to nobody: the accounts would start
+		// on the everyday roles while the screen named another.
+		role, err := s.roles.GetByName(ctx, config.DefaultRole)
+		if err != nil {
+			return apperror.InvalidFields("defaultRole")
+		}
 
-	// Nor one holding any administration: every entry anybody writes to the
-	// directory would arrive holding it. roleForArrival would hand out the everyday
-	// role instead, and refusing here is what keeps the screen from saying one
-	// role while the accounts get another.
-	if role.Administers() {
-		return apperror.Invalidf("%q holds rights of the administration and cannot be the "+
-			"role every account from the directory starts with", role.Name).
-			WithCode("directoryRoleAdministers", role.Name)
+		// Nor one holding any administration: every entry anybody writes to the
+		// directory would arrive holding it. rolesForArrival would hand out the
+		// everyday roles instead, and refusing here is what keeps the screen from
+		// saying one role while the accounts get others.
+		if role.Administers() {
+			return apperror.Invalidf("%q holds rights of the administration and cannot be the "+
+				"role every account from the directory starts with", role.Name).
+				WithCode("directoryRoleAdministers", role.Name)
+		}
 	}
 
 	if config.Enabled {

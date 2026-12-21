@@ -974,7 +974,7 @@
                   },
                   "role": {
                     "type": "string",
-                    "description": "The role's name; empty is the agent role. Sent with `roles`, it is one of them and becomes the main one."
+                    "description": "The role's name. Sent with `roles`, it is one of them and becomes the main one; with neither, the account is given the roles a new account starts with, Ticket Agent its main one."
                   },
                   "roles": {
                     "type": "array",
@@ -996,7 +996,9 @@
                 "name": "Anna Berger",
                 "email": "anna.berger@example.com",
                 "roles": [
-                  "agent"
+                  "Ticket Agent",
+                  "Agent User",
+                  "FAQ Reader"
                 ]
               }
             }
@@ -1145,7 +1147,9 @@
               },
               "example": {
                 "roles": [
-                  "agent"
+                  "Ticket Agent",
+                  "Agent User",
+                  "FAQ Reader"
                 ]
               }
             }

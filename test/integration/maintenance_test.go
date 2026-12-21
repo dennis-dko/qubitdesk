@@ -35,7 +35,7 @@ func TestMaintenanceModeTurnsOrdinaryWorkAway(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Worker", "email": "worker@example.com",
-		"role": "agent", "password": "worker-password-1",
+		"password": "worker-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	user := a.newClient()
@@ -235,7 +235,7 @@ func TestAnEmptyMessageFallsBackToSomethingReadable(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Reader", "email": "reader@example.com",
-		"role": "agent", "password": "reader-password-1",
+		"password": "reader-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	user := a.newClient()

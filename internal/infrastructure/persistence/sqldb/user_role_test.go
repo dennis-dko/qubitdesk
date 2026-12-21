@@ -19,12 +19,12 @@ func TestAnAccountKeepsEveryRoleItHolds(t *testing.T) {
 	users := sqldb.NewUserRepository(db, sqldb.DialectSQLite)
 	roles := sqldb.NewRoleRepository(db, sqldb.DialectSQLite)
 
-	reader, err := roles.Save(ctx, &model.Role{Name: "Ticket Reader", Permissions: []string{model.PermTicketRead}})
+	reader, err := roles.Save(ctx, &model.Role{Name: "Desk Reader", Permissions: []string{model.PermTicketRead}})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	faq, err := roles.Save(ctx, &model.Role{Name: "FAQ Reader", Permissions: []string{model.PermFAQRead}})
+	faq, err := roles.Save(ctx, &model.Role{Name: "Desk Librarian", Permissions: []string{model.PermFAQRead}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestAnAccountKeepsEveryRoleItHolds(t *testing.T) {
 	}
 
 	if !slices.Equal(account.Roles(), []uint{reader.ID, faq.ID}) {
-		t.Errorf("the account reads back holding %v; want the Ticket Reader and the FAQ Reader, in that order",
+		t.Errorf("the account reads back holding %v; want the Desk Reader and the Desk Librarian, in that order",
 			account.Roles())
 	}
 
@@ -51,7 +51,7 @@ func TestAnAccountKeepsEveryRoleItHolds(t *testing.T) {
 	}
 
 	if read, err := users.GetByID(ctx, account.ID); err != nil || !slices.Equal(read.Roles(), []uint{faq.ID}) {
-		t.Errorf("after the change the account holds %v, %v; want the FAQ Reader alone", read.Roles(), err)
+		t.Errorf("after the change the account holds %v, %v; want the Desk Librarian alone", read.Roles(), err)
 	}
 
 	account.RoleID = reader.ID
@@ -60,7 +60,7 @@ func TestAnAccountKeepsEveryRoleItHolds(t *testing.T) {
 	}
 
 	if read, err := users.GetByID(ctx, account.ID); err != nil || read.RoleID != faq.ID {
-		t.Errorf("after the refused change the account's main role is %d, %v; want the FAQ Reader's %d",
+		t.Errorf("after the refused change the account's main role is %d, %v; want the Desk Librarian's %d",
 			read.RoleID, err, faq.ID)
 	}
 

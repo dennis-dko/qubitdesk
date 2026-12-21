@@ -54,7 +54,7 @@ func TestARoleSaysWhereItIsUsedOnItsScreen(t *testing.T) {
 	}
 
 	p.awaitJSON(`(async () => {
-		const customer = (await api('/roles')).items.find((role) => role.name === 'customer');
+		const customer = (await api('/roles')).items.find((role) => role.name === 'Customer');
 		document.querySelector('#table-roles tbody tr[data-record="' + customer.id + '"] button.link').click();
 		const choice = document.querySelector('#form-role select[name="usageContext"]');
 		return { context: choice.value, disabled: choice.disabled };

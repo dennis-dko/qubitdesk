@@ -27,7 +27,7 @@ func TestTheGreetingIsAScreenReachableFromTheTitle(t *testing.T) {
 		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Sven", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "sven@example.com", chromedp.ByQuery),
-		p.tickRoles("agent"),
+		p.tickRoles("Ticket Agent"),
 		chromedp.SendKeys(`#form-user input[name="password"]`, "sven-password-1", chromedp.ByQuery),
 		p.click(`#form-user button[type="submit"]`),
 	)

@@ -284,9 +284,10 @@ type LDAPConfig struct {
 	IDAttribute string
 
 	// DefaultRole is the role an account the directory brings in starts with,
-	// whether it arrives by signing in or by a synchronisation. A role that
-	// administers the installation is refused when this is saved, and never
-	// handed out if it comes to administer afterwards.
+	// whether it arrives by signing in or by a synchronisation; empty is the
+	// roles a new account is given (NewAccountRoles). A role that administers
+	// the installation is refused when this is saved, and never handed out if it
+	// comes to administer afterwards.
 	DefaultRole string
 
 	// SyncSchedule is when the reconciliation runs on its own, as a five-field
@@ -310,7 +311,6 @@ func DefaultLDAPConfig() LDAPConfig {
 		NameAttribute:  "cn",
 		EmailAttribute: "mail",
 		IDAttribute:    "entryUUID",
-		DefaultRole:    RoleAgent,
 	}
 }
 

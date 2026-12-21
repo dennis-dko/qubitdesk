@@ -33,6 +33,7 @@ func NewRoleRepository(users *UserRepository) *RoleRepository {
 
 	for _, role := range model.DefaultRoles() {
 		seeded := role
+		seeded.UsageContext = role.UsedBy()
 		r.store.add(&seeded, func(x *model.Role, id uint) { x.ID = id })
 	}
 

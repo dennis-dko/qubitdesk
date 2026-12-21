@@ -179,7 +179,7 @@ func TestARowThatCannotBeDeletedHasNoCheckboxButKeepsItsPlace(t *testing.T) {
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
-		p.tickRoles("agent"),
+		p.tickRoles("Ticket Agent"),
 		chromedp.SendKeys(`#form-user input[name="password"]`, "wilma-password-1",
 			chromedp.ByQuery),
 		p.click(`#form-user button[type="submit"]`))
@@ -237,7 +237,7 @@ func TestTheRoleChoicesExplainEachRole(t *testing.T) {
 			.map((box) => ({ value: box.value, label: box.closest('label').textContent }))`, &options))
 
 	if len(options) < 3 {
-		t.Fatalf("the form offers %d role(s), want the three that ship: %v",
+		t.Fatalf("the form offers %d role(s), want at least the fixed ones: %v",
 			len(options), options)
 	}
 
@@ -249,14 +249,10 @@ func TestTheRoleChoicesExplainEachRole(t *testing.T) {
 				option.Label)
 		}
 
-		// And no label is the identifier. Those are lowercase, hyphenated and English
-		// because that is what the API takes; a person choosing what a colleague may do
-		// should be reading a title in their own language, and for a while they were
-		// reading the identifier.
-		if strings.HasPrefix(option.Label, option.Value+" ") ||
-			strings.HasPrefix(option.Label, option.Value+"—") {
-			t.Errorf("the choice for %q is shown by its identifier: %q",
-				option.Value, option.Label)
+		// And it opens with the role's name, which is shown as it is in every
+		// language, as the help desk QubitDesk follows shows its roles' names.
+		if !strings.HasPrefix(option.Label, option.Value+" — ") {
+			t.Errorf("the choice for %q does not open with its name: %q", option.Value, option.Label)
 		}
 	}
 
@@ -265,13 +261,13 @@ func TestTheRoleChoicesExplainEachRole(t *testing.T) {
 	administering := ""
 
 	for _, option := range options {
-		if option.Value == "admin" {
+		if option.Value == "Superuser" {
 			administering = option.Label
 		}
 	}
 
 	if administering == "" {
-		t.Fatalf("the administrator's role is not offered at all: %v", options)
+		t.Fatalf("the Superuser role is not offered at all: %v", options)
 	}
 
 	// German, because readyAdmin leaves the interface in whatever the browser asked
@@ -302,10 +298,9 @@ func TestASystemRolesRightsCannotBeTicked(t *testing.T) {
 		chromedp.WaitVisible("#table-roles", chromedp.ByID))
 
 	// The built-in administrator's own role, which is the system one.
-	p.waitForText("#table-roles tbody", "admin")
+	p.waitForText("#table-roles tbody", "Superuser")
 
-	p.run("edit it", chromedp.Click(
-		`#table-roles tbody tr:nth-child(1) button.link`, chromedp.ByQuery),
+	p.run("open it", p.click(`#table-roles tbody tr:nth-child(1) [data-action="view"]`),
 		chromedp.WaitVisible("#permission-list input", chromedp.ByQuery))
 
 	// Every box, not merely the first: a loop that disabled one would look right in a

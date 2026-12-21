@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/test/harness"
 )
 
@@ -466,7 +467,7 @@ func startWithWorker(t *testing.T) (*app, *client, *client) {
 	return a, admin, a.signInAsAgent(admin, "Wera", "wera@example.com")
 }
 
-// signInAsGrantedAdministrator creates an account holding the admin role.
+// signInAsGrantedAdministrator creates an account holding the Superuser role.
 //
 // The same rights as the built-in account, which is what makes it equivalent to
 // it - except where something is reserved for what the built-in account is
@@ -477,7 +478,7 @@ func (a *app) signInAsGrantedAdministrator(admin *client, name, email string) *c
 	const password = "granted-admin-password-1"
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
-		"name": name, "email": email, "role": "admin", "password": password,
+		"name": name, "email": email, "role": "Superuser", "password": password,
 	}), http.StatusCreated, http.StatusOK)
 
 	user := a.newClient()
@@ -486,8 +487,19 @@ func (a *app) signInAsGrantedAdministrator(admin *client, name, email string) *c
 	return user
 }
 
-// signInAsAgent creates an account of the agent role, the one an account is
-// given when nobody says otherwise, and signs in as it.
+// agentRoles are the roles of the agent this suite was written against, put
+// together from the roles that ship: the tickets of the Service Desk and its
+// Monitoring to work in and no other team, the customers and the knowledge base
+// to write, the assets, the reports and the changes to read. A case asking what
+// an account may not do asks it of this agent, so it keeps to the teams it is
+// given rather than reaching every one, as the roles a new account starts with
+// do.
+var agentRoles = []string{
+	model.RoleTicketAgentBase, model.RoleTicketAgentServiceDesk, model.RoleAgentUser, model.RoleFAQEditor,
+	model.RoleCustomerManager, model.RoleAssetReader, model.RoleReportUser, model.RoleChangeReader,
+}
+
+// signInAsAgent creates an account holding agentRoles and signs in as it.
 //
 // It works on tickets and administers nothing, so a test that needs somebody who
 // is not an administrator needs one of these.
@@ -497,7 +509,7 @@ func (a *app) signInAsAgent(admin *client, name, email string) *client {
 	const password = "another-password-1"
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
-		"name": name, "email": email, "role": "agent", "password": password,
+		"name": name, "email": email, "roles": agentRoles, "password": password,
 	}), http.StatusCreated, http.StatusOK)
 
 	user := a.newClient()

@@ -106,28 +106,18 @@ func (r *Role) Administers() bool {
 	return slices.ContainsFunc(SystemAdminPermissions(), r.Has)
 }
 
-// IsDefault reports whether this is one of the roles a fresh installation is
-// seeded with.
+// IsFixed reports whether this is one of the shipped roles nothing changes or
+// deletes - see FixedRoles.
 //
 // A separate question from IsSystem, and the two are separate on purpose.
-//
-// IsSystem is about the installation being able to administer itself: the admin
-// role cannot be deleted, renamed, or stripped of a right, because an
-// installation that loses it loses the way back into its own settings.
-//
-// This one is about the answers the shipped roles are to questions asked
-// elsewhere: the agent role is what an account is given when nobody says
-// otherwise and what the directory synchronisation assigns by default, the
-// customer role is what the portal hands a contact, and the interface names all
-// three in its own words. So none of them is deleted, renamed, or given other
-// rights or another description; a role that should grant something else is a
-// new role.
-func (r *Role) IsDefault() bool {
-	for _, shipped := range DefaultRoles() {
-		if shipped.Name == r.Name {
-			return true
-		}
-	}
-
-	return false
+// IsSystem is about the installation being able to administer itself: the
+// Superuser cannot be deleted, renamed or stripped of a right, because an
+// installation that loses it loses the way back into its own settings. This
+// one is about the answers the fixed roles are to questions asked elsewhere -
+// which account is one of the staff, which a contact's - so none of them is
+// deleted, renamed, or given other rights or another description; a role that
+// should grant something else is a new role. The other shipped roles are the
+// installation's to change.
+func (r *Role) IsFixed() bool {
+	return slices.Contains(FixedRoles(), r.Name)
 }

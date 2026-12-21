@@ -2,6 +2,7 @@ package rest
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
@@ -315,11 +316,14 @@ type RoleResponse struct {
 	AllClasses string                `json:"allClasses"`
 	Classes    []ClassAccessResponse `json:"classes"`
 
-	// IsDefault marks one of the roles a fresh installation is seeded with. Sent
-	// so the interface does not offer a delete the server will refuse: these can
-	// be edited like any other role and cannot be removed, because they are what
-	// every new account and every synchronised one is assigned.
+	// IsDefault marks one of the shipped roles nothing changes or deletes
+	// (model.FixedRoles). Sent so the interface does not offer a change or a
+	// delete the server will refuse.
 	IsDefault bool `json:"isDefault"`
+
+	// GivenByDefault marks a role an account is given where nobody chooses
+	// others (model.NewAccountRoles), which the account form ticks for a new one.
+	GivenByDefault bool `json:"givenByDefault"`
 
 	// Version is what the role form sends back; see RoleRequest.Version.
 	Version string `json:"version"`
@@ -358,17 +362,18 @@ func newRoleResponse(r *model.Role) RoleResponse {
 	}
 
 	return RoleResponse{
-		ID:           r.ID,
-		Name:         r.Name,
-		Description:  r.Description,
-		IsSystem:     r.IsSystem,
-		IsDefault:    r.IsDefault(),
-		Permissions:  permissions,
-		UsageContext: string(r.UsedBy()),
-		AllTeams:     string(r.AllTeams),
-		AllClasses:   string(r.AllClasses),
-		Classes:      classAccessResponses(r.Classes),
-		Version:      common.RoleVersion(r),
+		ID:             r.ID,
+		Name:           r.Name,
+		Description:    r.Description,
+		IsSystem:       r.IsSystem,
+		IsDefault:      r.IsFixed(),
+		GivenByDefault: slices.Contains(model.NewAccountRoles(), r.Name),
+		Permissions:    permissions,
+		UsageContext:   string(r.UsedBy()),
+		AllTeams:       string(r.AllTeams),
+		AllClasses:     string(r.AllClasses),
+		Classes:        classAccessResponses(r.Classes),
+		Version:        common.RoleVersion(r),
 	}
 }
 

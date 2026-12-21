@@ -87,7 +87,7 @@ func TestInvalidInputCarriesItsReasonAndValues(t *testing.T) {
 
 	// A password shorter than the rule, which is refused with the length it asks for.
 	refused := admin.api(http.MethodPost, "/users", map[string]any{
-		"name": "Kurt", "email": "kurt@example.com", "role": "agent", "password": "short",
+		"name": "Kurt", "email": "kurt@example.com", "password": "short",
 	})
 
 	if refused.Status != http.StatusBadRequest {
@@ -136,7 +136,7 @@ func TestAFieldRejectionIsNamedAndSaysWhichField(t *testing.T) {
 	_, admin, _ := startWithWorker(t)
 
 	refused := admin.api(http.MethodPost, "/users", map[string]any{
-		"name": "", "email": "nameless@example.com", "role": "agent", "password": "a-password-long-enough",
+		"name": "", "email": "nameless@example.com", "password": "a-password-long-enough",
 	})
 
 	if refused.Status != http.StatusBadRequest {

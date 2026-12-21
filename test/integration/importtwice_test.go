@@ -4,6 +4,7 @@ package integration
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -33,8 +34,8 @@ func TestARowNamingWhatAnEarlierRowNamesIsRefused(t *testing.T) {
 	}
 
 	people, err := spreadsheet.WriteUsers("", []spreadsheet.UserRow{
-		{Name: "Olaf Larsen", Email: "olaf@example.com", Roles: "agent"},
-		{Name: "Olaf L.", Email: "Olaf@Example.com", Roles: "agent"},
+		{Name: "Olaf Larsen", Email: "olaf@example.com", Roles: strings.Join(agentRoles, ", ")},
+		{Name: "Olaf L.", Email: "Olaf@Example.com", Roles: strings.Join(agentRoles, ", ")},
 	})
 	if err != nil {
 		t.Fatalf("building the accounts workbook: %v", err)

@@ -298,7 +298,7 @@ func newSessionFixture(t *testing.T, directoryUser *service.ExternalUser) (*fixt
 	f := newFixture(t)
 	sessions := service.NewSessionService(f.userRepo, f.roleRepo, newStubSessions(),
 		f.auth, time.Hour).
-		WithExternalAuth(&fakeAuthenticator{user: directoryUser}, model.RoleAgent)
+		WithExternalAuth(&fakeAuthenticator{user: directoryUser}, []string{model.RoleTicketAgentBase})
 
 	return f, sessions
 }
@@ -486,7 +486,7 @@ func TestADirectoryEntryCannotClaimAnAdministratorsAccount(t *testing.T) {
 		ID: "uuid-intruder", Email: "chief@example.com", Name: "Not Them",
 	})
 
-	admin := localUserWithRole(t, f, "chief@example.com", model.RoleAdmin)
+	admin := localUserWithRole(t, f, "chief@example.com", model.RoleSuperuser)
 
 	if _, err := sessions.Login(context.Background(), "chief@example.com", "anything", ""); err == nil {
 		t.Fatal("the directory signed in as a local administrator")
@@ -590,7 +590,7 @@ func TestAnOrdinaryLocalAccountIsStillAdoptedByTheDirectory(t *testing.T) {
 		ID: "uuid-staff", Email: "worker@example.com",
 	})
 
-	existing := localUserWithRole(t, f, "worker@example.com", model.RoleAgent)
+	existing := localUserWithRole(t, f, "worker@example.com", model.RoleTicketAgentBase)
 
 	if _, err := sessions.Login(context.Background(), "worker@example.com", "anything", ""); err != nil {
 		t.Fatalf("an ordinary account should migrate to the directory: %v", err)
@@ -615,7 +615,7 @@ func TestAnExternalAdministratorStillSignsIn(t *testing.T) {
 	})
 
 	created, err := f.users.CreateUser(context.Background(), command.CreateUserCommand{
-		Name: "boss", Email: "boss@example.com", Role: model.RoleAdmin,
+		Name: "boss", Email: "boss@example.com", Role: model.RoleSuperuser,
 	})
 	if err != nil {
 		t.Fatalf("create: %v", err)

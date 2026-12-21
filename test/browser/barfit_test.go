@@ -83,7 +83,7 @@ func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
-	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "admin")
+	p.createAccount(t, "bothe@example.com", "both-jobs-password-1", "Superuser")
 
 	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
@@ -199,7 +199,7 @@ func TestALongNameTakesNoMoreOfTheBar(t *testing.T) {
 			method: 'POST',
 			credentials: 'same-origin',
 			headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-			body: JSON.stringify({ name: '`+long+`', email: 'long@example.com', role: 'admin',
+			body: JSON.stringify({ name: '`+long+`', email: 'long@example.com', role: 'Superuser',
 				password: 'a-long-enough-password' }),
 		});
 		return String(r.status);
@@ -303,7 +303,7 @@ func TestTheMenuNamesTheAccountWhole(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
-	p.createAccount(t, "erika@example.com", "a-long-enough-password", "admin")
+	p.createAccount(t, "erika@example.com", "a-long-enough-password", "Superuser")
 
 	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
@@ -314,7 +314,7 @@ func TestTheMenuNamesTheAccountWhole(t *testing.T) {
 
 	var role string
 
-	p.evalJSON(`JSON.stringify(roleTitle('admin'))`, &role)
+	p.evalJSON(`JSON.stringify(roleTitle('Superuser'))`, &role)
 
 	for _, width := range []int64{1280, 1920} {
 		p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 900))

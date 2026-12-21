@@ -21,8 +21,8 @@ func TestTheRoleInAUsersRowCanBeRead(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.createAccount(t, "bo@example.com", "a-long-enough-password", "agent")
-	p.createAccount(t, "cleo@example.com", "a-long-enough-password", "admin")
+	p.createAccount(t, "bo@example.com", "a-long-enough-password", "Ticket Agent")
+	p.createAccount(t, "cleo@example.com", "a-long-enough-password", "Superuser")
 
 	p.run("a desktop", chromedp.EmulateViewport(1600, 900))
 	p.chooseLanguage("de")
@@ -55,7 +55,7 @@ func TestTheRoleInAUsersRowCanBeRead(t *testing.T) {
 		Admin string `json:"admin"`
 	}
 
-	p.evalJSON(`JSON.stringify({ agent: roleTitle('agent'), admin: roleTitle('admin') })`, &titles)
+	p.evalJSON(`JSON.stringify({ agent: roleTitle('Ticket Agent'), admin: roleTitle('Superuser') })`, &titles)
 
 	want := map[string]string{"bo@example.com": titles.Agent, "cleo@example.com": titles.Admin}
 

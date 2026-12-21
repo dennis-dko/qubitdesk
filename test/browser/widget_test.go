@@ -103,7 +103,7 @@ func TestTheAgentsStartWithTheDashboardTheirRoleIsOffered(t *testing.T) {
 
 	p.run("open the overview", p.click(`#tabs .tab[data-view="overview"]`),
 		chromedp.WaitVisible("#form-widget-role", chromedp.ByID),
-		p.chooseOptionByText(`#form-widget-role [name="roleId"]`, "Agent"),
+		p.chooseOptionByText(`#form-widget-role [name="roleId"]`, "Ticket Agent Base Permission"),
 		p.click(`#form-widget-role button[type="submit"]`))
 	p.waitForText("#toast", "The role starts its agents with this dashboard now.")
 

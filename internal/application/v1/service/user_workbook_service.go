@@ -151,19 +151,33 @@ func (s *UserWorkbookService) PlanUsers(
 // userState is what writing a row would do to the account it names. The name and
 // the roles are all the write sets, and each only where its cell is filled, so an
 // account whose filled cells say what it already has is unchanged. A role is
-// matched as roles are everywhere, whatever its case, and in its place: the
-// first is the main one.
+// matched as roles are everywhere, whatever its case; the first is the main
+// one, and the others are a set, in whatever order a cell lists them.
 func userState(row spreadsheet.UserRow, person *model.User) string {
 	name := strings.TrimSpace(row.Name)
 	roles := namedRoles(row.Roles)
 
-	held := slices.EqualFunc(roles, person.RoleNames, strings.EqualFold)
-
-	if (name == "" || name == person.Name) && (len(roles) == 0 || held) {
+	if (name == "" || name == person.Name) && (len(roles) == 0 || sameRolesHeld(roles, person.RoleNames)) {
 		return RowUnchanged
 	}
 
 	return RowChanges
+}
+
+// sameRolesHeld reports whether a cell names the roles an account holds: its
+// main role first, and the others whatever their order.
+func sameRolesHeld(named, held []string) bool {
+	if len(named) != len(held) || len(named) == 0 || !strings.EqualFold(named[0], held[0]) {
+		return false
+	}
+
+	for _, name := range named[1:] {
+		if !slices.ContainsFunc(held[1:], func(role string) bool { return strings.EqualFold(role, name) }) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // namedRoles are the roles a cell names, after commas, the main one first.

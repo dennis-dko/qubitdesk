@@ -13,8 +13,9 @@ import (
 // A role's reach into the asset classes is kept with it and checked as it is
 // saved: a class one by one is a class of the catalog, named once, read or
 // maintained; a correction saying nothing of the classes keeps them; and a
-// shipped role keeps the reach it ships with - the administrator's every class
-// maintained, the agent's every class read.
+// shipped role reaches as it ships - the Superuser and System Admin every class
+// maintained, Asset Reader every class read, its Base Permission none - and a
+// fixed one keeps that reach.
 func TestAClassReachIsKeptWithTheRole(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
@@ -56,7 +57,10 @@ func TestAClassReachIsKeptWithTheRole(t *testing.T) {
 		t.Errorf("an empty list of classes left %v, %v; want none", cleared, err)
 	}
 
-	for name, want := range map[string]model.AccessLevel{model.RoleAdmin: model.AccessWrite, model.RoleAgent: model.AccessRead} {
+	for name, want := range map[string]model.AccessLevel{
+		model.RoleSuperuser: model.AccessWrite, model.RoleSystemAdmin: model.AccessWrite,
+		model.RoleAssetReader: model.AccessRead, model.RoleAssetReaderBase: "",
+	} {
 		shipped, err := f.roleRepo.GetByName(ctx, name)
 		if err != nil {
 			t.Fatal(err)
@@ -64,6 +68,10 @@ func TestAClassReachIsKeptWithTheRole(t *testing.T) {
 
 		if shipped.AllClasses != want {
 			t.Errorf("the shipped role %s reaches every class as %q, want %q", name, shipped.AllClasses, want)
+		}
+
+		if !shipped.IsFixed() {
+			continue
 		}
 
 		none := model.AccessLevel("")

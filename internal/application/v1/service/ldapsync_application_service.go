@@ -11,6 +11,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
+	domainservice "github.com/dennis-dko/qubitdesk/internal/domain/service"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
@@ -50,7 +51,7 @@ type LDAPSyncService struct {
 	// safety net can be adjusted without a restart.
 	limits *LimitsProvider
 
-	defaultRole string
+	defaultRoles []string
 
 	// running is held for the whole of a run that changes anything, and taken
 	// rather than waited on.
@@ -83,9 +84,10 @@ type UserPurger interface {
 
 // NewLDAPSyncService takes two settings beside its repositories. maxDeleteRatio
 // is the share of the directory's accounts one run may remove, which WithLimits
-// lets the Settings screen move without a restart; defaultRole is the role an
+// lets the Settings screen move without a restart; defaultRoles are the roles an
 // account the directory brings in starts with when the directory settings name
-// none that may be given - see roleForArrival - and the ordinary one when empty.
+// none that may be given - see rolesForArrival - and the roles a new account is
+// given when empty.
 func NewLDAPSyncService(
 	directory DirectoryLister,
 	users repository.UserRepository,
@@ -95,10 +97,10 @@ func NewLDAPSyncService(
 	sessions repository.SessionRepository,
 	runs repository.DirectoryRunRepository,
 	maxDeleteRatio float64,
-	defaultRole string,
+	defaultRoles []string,
 ) *LDAPSyncService {
-	if defaultRole == "" {
-		defaultRole = model.RoleAgent
+	if len(defaultRoles) == 0 {
+		defaultRoles = model.NewAccountRoles()
 	}
 
 	return &LDAPSyncService{
@@ -110,7 +112,7 @@ func NewLDAPSyncService(
 		sessions:       sessions,
 		runs:           runs,
 		maxDeleteRatio: maxDeleteRatio,
-		defaultRole:    defaultRole,
+		defaultRoles:   defaultRoles,
 	}
 }
 
@@ -592,7 +594,7 @@ func (s *LDAPSyncService) createMissing(
 	// the client held when it listed them. So the roles are held for the whole
 	// loop rather than per account: a role found for the first arrival is handed
 	// to the last, and must not be deleted in between.
-	arrivals := map[string]*model.Role{}
+	arrivals := map[string][]*model.Role{}
 
 	release := s.roles.Hold()
 	defer release()
@@ -639,16 +641,16 @@ func (s *LDAPSyncService) createMissing(
 			continue
 		}
 
-		role, resolved := arrivals[directoryUser.Role]
+		roles, resolved := arrivals[directoryUser.Role]
 		if !resolved {
 			var err error
 
-			role, err = roleForArrival(ctx, s.roles, directoryUser.Role, s.defaultRole)
+			roles, err = rolesForArrival(ctx, s.roles, directoryUser.Role, s.defaultRoles)
 			if err != nil {
 				return err
 			}
 
-			arrivals[directoryUser.Role] = role
+			arrivals[directoryUser.Role] = roles
 		}
 
 		name := directoryUser.Name
@@ -656,14 +658,10 @@ func (s *LDAPSyncService) createMissing(
 			name = email
 		}
 
-		_, err := s.users.Save(ctx, &model.User{
-			Name:       name,
-			Email:      email,
-			RoleID:     role.ID,
-			IsExternal: true,
-			ExternalID: directoryUser.ID,
-		})
-		if err != nil {
+		account := &model.User{Name: name, Email: email, IsExternal: true, ExternalID: directoryUser.ID}
+		account.HoldRoles(domainservice.RoleIDsOf(roles))
+
+		if _, err := s.users.Save(ctx, account); err != nil {
 			return err
 		}
 

@@ -15,7 +15,7 @@ import (
 // gives it: a team no role is named in is reached too, a team that gives a
 // role beside it more is reached as far as that, and the tickets of every team
 // are listed for it. A reach there is not is refused, a correction saying
-// nothing of it keeps it, and a shipped role keeps the reach it ships with.
+// nothing of it keeps it, and a fixed role keeps the reach it ships with.
 func TestARoleReachesEveryTeamItSaysItDoes(t *testing.T) {
 	ctx := context.Background()
 	f := newTicketFixture(t)
@@ -27,7 +27,7 @@ func TestARoleReachesEveryTeamItSaysItDoes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	agentRole, _ := f.roles.GetByName(ctx, model.RoleAgent)
+	agentRole, _ := f.roles.GetByName(ctx, model.RoleTicketAgentBase)
 	reader := &service.Principal{Role: readers, Roles: []*model.Role{readers}, Permissions: readers.Permissions}
 	both := &service.Principal{
 		Role: agentRole, Roles: []*model.Role{agentRole, readers},
@@ -93,11 +93,50 @@ func TestTheReachIntoEveryTeamIsKeptWithTheRole(t *testing.T) {
 		t.Errorf("a correction saying nothing of the reach left it %v, %v; want it kept", kept, err)
 	}
 
-	agent, err := f.roleRepo.GetByName(ctx, model.RoleAgent)
+	agent, err := f.roleRepo.GetByName(ctx, model.RoleAgentUser)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	_, err = f.roles.UpdateRole(ctx, command.UpdateRoleCommand{ID: agent.ID, AllTeams: &write})
 	requireKind(t, err, apperror.KindConflict)
+}
+
+// An account is offered as somebody to give a ticket to where its roles
+// together let it work in the team - the right to work on tickets from one role
+// and the team from another, as the help desk QubitDesk follows splits them
+// between a base permission and a team's own role.
+func TestAnAccountWorksInATeamThroughItsRolesTogether(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+
+	base, _ := f.roles.GetByName(ctx, model.RoleTicketAgentBase)
+
+	team, err := f.roles.Save(ctx, &model.Role{Name: "Board team", Description: "Works in the Board"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	board := *f.hidden
+	board.Access = []model.QueueAccess{{RoleID: team.ID, Level: model.AccessWrite}}
+
+	if _, err := f.queues.Update(ctx, &board); err != nil {
+		t.Fatal(err)
+	}
+
+	worker, err := f.users.Save(ctx, &model.User{
+		Name: "Bo Board", Email: "bo@example.com", RoleID: base.ID, RoleIDs: []uint{base.ID, team.ID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	people, err := f.tickets.Assignees(ctx, f.admin, f.hidden.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.ContainsFunc(people, func(user *model.User) bool { return user.ID == worker.ID }) {
+		t.Errorf("the Board offers %d people to give a ticket to, not Bo, who works there through two roles", len(people))
+	}
 }

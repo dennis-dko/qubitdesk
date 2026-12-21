@@ -160,7 +160,7 @@ session
 signed_in POST /auth/login '{"email":"admin@local","password":"a-camera-password-1"}' > /dev/null
 signed_in PUT /settings/timezone "{\"timezone\":\"$zone\"}" > /dev/null
 signed_in POST /users \
-  '{"name":"Robin Keller","email":"robin@example.com","role":"agent","password":"robin-password-1"}' > /dev/null
+  '{"name":"Robin Keller","email":"robin@example.com","role":"Ticket Agent","password":"robin-password-1"}' > /dev/null
 
 # An account's first password is one to replace before it may do anything else,
 # a token included.

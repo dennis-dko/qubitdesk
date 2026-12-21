@@ -3656,43 +3656,25 @@ function permissionGroup(right) {
   return { key: area, label: t(`perm.group.${area}`, PERMISSION_GROUPS[area] ?? area) };
 }
 
-// The role somebody gets when nobody has said otherwise: the one that works on
-// tickets and administers nothing.
-const ORDINARY_ROLE = 'agent';
-
 /**
- * The English titles of the roles that ship.
+ * What a role is called: its name, in every language.
  *
- * These are what an English reader sees, because English is what a t() fallback is for.
- * Without them the fallback would be the identifier itself, which is not a thing to
- * put in front of somebody deciding what a colleague may do.
+ * The roles that ship are named as the help desk QubitDesk follows names them -
+ * Superuser, Ticket Agent, FAQ Reader - and a name is not translated, there or
+ * here; what a role is for is, by roleDescription. A role an installation named
+ * itself is shown as it was named, which is the only sensible answer for a word
+ * this application has never seen.
  *
- * A role an installation named itself is not in here and falls back to the name it was
- * given, which is the only sensible answer for a word this application has never seen.
- */
-const SHIPPED_ROLE_TITLES = {
-  admin: 'Administrator',
-  agent: 'Agent',
-  customer: 'Customer',
-};
-
-/**
- * What a role is called, in the reader's language.
- *
- * The name in the database is an identifier: lowercase, hyphenated, English - admin,
- * agent, customer. It is what the API takes, what the directory configuration stores
- * and what the role editor edits. It is not what somebody choosing a colleague's role
- * should have to read, and it was: the dropdown, the account list, the greeting and the
- * confirmation before deleting a role all showed it raw, so a German reader picked
- * between two lowercase English words.
- *
- * Takes the name rather than the role, because most of the places that show one have
- * only the name - an account carries the name of its role, not the role.
+ * Takes the name rather than the role, because most of the places that show one
+ * have only the name - an account carries the names of its roles, not the roles.
  */
 function roleTitle(name) {
-  if (!name) return '';
+  return name ?? '';
+}
 
-  return t(`role.name.${name}`, SHIPPED_ROLE_TITLES[name] ?? name);
+/** The roles an account is given where nobody chooses others, by name. */
+function rolesGivenByDefault() {
+  return cache.roles.filter((role) => role.givenByDefault).map((role) => role.name);
 }
 
 /**
@@ -3718,19 +3700,11 @@ function roleDescription(role) {
  * The value stays the identifier, because that is what the API takes.
  */
 function roleChoices() {
-  // The roles that ship, when nothing has been loaded.
-  //
-  // The list normally comes from /roles, which is only fetched by somebody
-  // holding roles:read - so a picker built from it is empty for anybody who may
-  // configure the installation without administering its roles, and empty again
-  // whenever that fetch has not happened or did not finish. An empty picker is
-  // the one answer that is always wrong: these are seeded, cannot be deleted,
-  // and are therefore always a truthful set of choices.
-  const roles = cache.roles.length > 0
-    ? cache.roles
-    : Object.keys(SHIPPED_ROLE_TITLES).map((name) => ({ name }));
-
-  return roles.map((role) => {
+  // The list comes from /roles, which is only fetched by somebody holding
+  // roles:read. Without it the account form offers no roles and sends none, so
+  // a new account is given the roles a new account is given, and the
+  // directory's picker offers that same answer as its empty choice.
+  return cache.roles.map((role) => {
     const title = roleTitle(role.name);
     const purpose = roleDescription(role);
 
@@ -3748,20 +3722,21 @@ function roleChoices() {
  * administrator's rights since the maintainer's decision of 2026-12-03, a role
  * of one's own that only reads the accounts included. The rights are the
  * server's model.SystemAdminPermissions, copied because the page cannot ask for
- * them and held to them by a test. Without the role list - which somebody
- * holding settings:manage but not roles:read never loads - the ordinary role is
- * the only one known not to administer, so it is the one choice.
+ * them and held to them by a test. The empty choice is the roles a new account
+ * is given, which is also the one choice left without the role list - which
+ * somebody holding settings:manage but not roles:read never loads.
  */
 function directoryRoleChoices() {
   const administering = ['users:read', 'users:write', 'users:delete', 'roles:read', 'roles:write', 'settings:manage'];
 
-  const allowed = cache.roles.length > 0
-    ? new Set(cache.roles
-      .filter((role) => !(role.permissions ?? []).some((right) => administering.includes(right)))
-      .map((role) => role.name))
-    : new Set([ORDINARY_ROLE]);
+  const allowed = new Set(cache.roles
+    .filter((role) => !(role.permissions ?? []).some((right) => administering.includes(right)))
+    .map((role) => role.name));
 
-  return roleChoices().filter((choice) => allowed.has(choice.name));
+  return [
+    { name: '', label: t('admin.defaultRoleNew', 'the roles a new account is given') },
+    ...roleChoices().filter((choice) => allowed.has(choice.name)),
+  ];
 }
 
 /**
@@ -6745,7 +6720,7 @@ function resetUserForm() {
   form.elements.id.value = '';
   form.elements.version.value = '';
   delete form.dataset.mainRole;
-  tickRoles(form, [NEW_ACCOUNT_ROLE]);
+  tickRoles(form, rolesGivenByDefault());
 
   showUserCreationFields(true);
 
@@ -6761,9 +6736,6 @@ function showUserCreationFields(shown) {
   if (password) password.hidden = !shown;
 }
 
-/** The role a new account is given when nobody chooses another. */
-const NEW_ACCOUNT_ROLE = 'agent';
-
 /**
  * Draws a switch for every role in the account form, each saying what the role
  * is for as well as its name: whether somebody can administer the installation
@@ -6776,7 +6748,7 @@ function drawRoleChoices() {
   const list = $('#user-roles');
   if (!form || !list) return;
 
-  const ticked = list.childElementCount > 0 ? tickedRoles(form) : [NEW_ACCOUNT_ROLE];
+  const ticked = list.childElementCount > 0 ? tickedRoles(form) : rolesGivenByDefault();
 
   list.replaceChildren(...roleChoices().map((role) =>
     choiceSwitch({ name: 'roles', value: role.name }, role.label, ticked.includes(role.name))));
@@ -6785,6 +6757,15 @@ function drawRoleChoices() {
 /** Ticks exactly these roles in the account form. */
 function tickRoles(form, names) {
   for (const input of $$('input[name=roles]', form)) input.checked = names.includes(input.value);
+}
+
+/**
+ * The roles the account form sends: none where it offers none - somebody who
+ * cannot read the roles is shown no switches, and an empty list would be
+ * refused - and otherwise the roles ticked.
+ */
+function rolesChosen(form) {
+  return $$('input[name=roles]', form).length > 0 ? { roles: tickedRoles(form) } : {};
 }
 
 /**
@@ -18182,11 +18163,8 @@ async function loadAdmin() {
       ldapForm.elements[flag].checked = Boolean(ldap[flag]);
     }
 
-    // || rather than ??, because the value that actually arrives from an older
-    // installation is an empty string rather than a missing field - and ?? lets
-    // it through, which sets a <select> to a value none of its options carry and
-    // leaves it showing nothing at all.
-    ldapForm.elements.defaultRole.value = ldap.defaultRole || ORDINARY_ROLE;
+    // Empty is a choice the picker carries: the roles a new account is given.
+    ldapForm.elements.defaultRole.value = ldap.defaultRole ?? '';
     ldapForm.elements.version.value = ldap.version ?? '';
   }
 
@@ -18194,22 +18172,12 @@ async function loadAdmin() {
 
   holdTheDirectoryToTheServersRules(ldapForm);
 
-  // Whatever happened above, something is selected. A <select> set to a value
-  // none of its options carry selects nothing and draws an empty box, which is
-  // what this card kept showing; there is always at least one role to fall back
-  // to, and none of the options is an empty one.
-  //
-  // The ordinary user role before the first option in the list, because the two
-  // are not the same answer: the list is in whatever order the roles came back
-  // in, and the first of them can as easily be the administrator. A directory
-  // nobody has configured yet should provision people who record time, not
-  // people who can reconfigure the installation - so if the stored role is
-  // missing or unknown, this lands on the safe one rather than the nearest one.
+  // Whatever happened above, something is selected: a stored role that has gone
+  // lands on the empty choice, the roles a new account is given - the safe one
+  // rather than the nearest, which can as easily be a role that does more.
   const picker = ldapForm.elements.defaultRole;
 
-  if (!picker.value) picker.value = ORDINARY_ROLE;
-
-  if (!picker.value) picker.selectedIndex = 0;
+  if (picker.selectedIndex < 0) picker.value = '';
 
   await loadOpenIDSettings();
 
@@ -27967,7 +27935,7 @@ function wireForms() {
       const correction = {
         name: form.elements.name.value.trim(),
         email: form.elements.email.value.trim(),
-        roles: tickedRoles(form),
+        ...rolesChosen(form),
         version: form.elements.version.value,
       };
 
@@ -27978,7 +27946,15 @@ function wireForms() {
       return;
     }
 
-    const body = { ...formData(form), roles: tickedRoles(form) };
+    const body = formData(form);
+    delete body.roles;
+
+    // The roles a new account is given by default are left to the server, which
+    // knows which of them is the main one; any other choice is sent as chosen.
+    const chosen = rolesChosen(form);
+    const defaults = rolesGivenByDefault();
+    const byDefault = chosen.roles?.length === defaults.length && defaults.every((name) => chosen.roles.includes(name));
+    if (!byDefault) Object.assign(body, chosen);
 
     mutate(() => api('/users', { method: 'POST', body: JSON.stringify(body) }),
       t('msg.userCreated', 'User created'),

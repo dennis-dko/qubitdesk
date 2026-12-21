@@ -42,7 +42,7 @@ func refusalOf(err error) (string, []any) {
 func TestAnAccountOutOfUseIsToldSoOnceItsPasswordMatches(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	id := localUserWithRole(t, f, "leaver@example.com", model.RoleAgent)
+	id := localUserWithRole(t, f, "leaver@example.com", model.RoleTicketAgentBase)
 
 	takeOutOfUse(t, f, id, nil)
 
@@ -84,7 +84,7 @@ func TestAnAccountOutOfUseIsToldSoOnceItsPasswordMatches(t *testing.T) {
 func TestAnAccountOutOfUseIsNotAskedForItsSecondFactor(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	id := localUserWithRole(t, f, "guarded@example.com", model.RoleAgent)
+	id := localUserWithRole(t, f, "guarded@example.com", model.RoleTicketAgentBase)
 
 	if err := f.userRepo.SetTOTP(ctx, id, "JBSWY3DPEHPK3PXP", true); err != nil {
 		t.Fatalf("enrol a second factor: %v", err)
@@ -105,7 +105,7 @@ func TestAnAccountOutOfUseIsNotAskedForItsSecondFactor(t *testing.T) {
 func TestASessionOfAnAccountTakenOutOfUseOpensNothing(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	id := localUserWithRole(t, f, "worker@example.com", model.RoleAgent)
+	id := localUserWithRole(t, f, "worker@example.com", model.RoleTicketAgentBase)
 
 	signedIn, err := f.sessions.Login(ctx, "worker@example.com", "a-password-of-their-own", "")
 	if err != nil {
@@ -161,7 +161,7 @@ func TestATokenOfAnAccountOutOfUseOpensNothing(t *testing.T) {
 // account as it found it.
 func TestADirectorySignInLeavesAnAccountOutOfUseAsItWas(t *testing.T) {
 	f, sessions := newSessionFixture(t, &service.ExternalUser{ID: "uuid-leaver", Email: "leaver@example.com"})
-	id := localUserWithRole(t, f, "leaver@example.com", model.RoleAgent)
+	id := localUserWithRole(t, f, "leaver@example.com", model.RoleTicketAgentBase)
 
 	takeOutOfUse(t, f, id, nil)
 

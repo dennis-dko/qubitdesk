@@ -25,7 +25,7 @@ func TestTheBarIsOneLineWhereItFitsAndTwoWhereItDoesNot(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
-	p.createAccount(t, "both@example.com", "a-long-enough-password", "admin")
+	p.createAccount(t, "both@example.com", "a-long-enough-password", "Superuser")
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn("both@example.com", "a-long-enough-password")
 	p.waitGone("#login-screen")

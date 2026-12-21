@@ -689,14 +689,14 @@ func main() {
 	registerBusinessMetrics(app)
 
 	sessions := appservice.NewSessionService(userRepo, roleRepo, sessionRepo, auth, cfg.SessionLifetime).
-		WithExternalAuth(ldapClient, model.RoleAgent).
+		WithExternalAuth(ldapClient, model.NewAccountRoles()).
 		WithLimits(limits).
 		WithMetrics(app.Metrics())
 
 	// The account repository answers what an account would leave behind and
 	// removes it, so the two cannot disagree about which tickets are its own.
 	ldapSync := appservice.NewLDAPSyncService(ldapClient, userRepo, roleRepo, userRepo,
-		userRepo, sessionRepo, directoryRunRepo, cfg.LDAPSyncMaxDeleteRatio, model.RoleAgent).
+		userRepo, sessionRepo, directoryRunRepo, cfg.LDAPSyncMaxDeleteRatio, model.NewAccountRoles()).
 		WithLimits(limits).
 		WithMetrics(app.Metrics())
 

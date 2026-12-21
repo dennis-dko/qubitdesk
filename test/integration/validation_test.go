@@ -74,19 +74,19 @@ func TestCreatingAnAccountRefusesWhatCannotBeStored(t *testing.T) {
 
 	checkRefusals(t, admin, []badRequest{
 		{"an account with no name", http.MethodPost, "/users",
-			map[string]any{"name": "", "email": "a@example.com", "role": "agent", "password": "a-password-1"}},
+			map[string]any{"name": "", "email": "a@example.com", "password": "a-password-1"}},
 		{"an account with no address", http.MethodPost, "/users",
-			map[string]any{"name": "A", "email": "", "role": "agent", "password": "a-password-1"}},
+			map[string]any{"name": "A", "email": "", "password": "a-password-1"}},
 		{"an address that is not one", http.MethodPost, "/users",
-			map[string]any{"name": "A", "email": "not-an-address", "role": "agent", "password": "a-password-1"}},
+			map[string]any{"name": "A", "email": "not-an-address", "password": "a-password-1"}},
 		{"an address with a space in it", http.MethodPost, "/users",
-			map[string]any{"name": "A", "email": "a b@example.com", "role": "agent", "password": "a-password-1"}},
+			map[string]any{"name": "A", "email": "a b@example.com", "password": "a-password-1"}},
 		{"a role nobody has", http.MethodPost, "/users",
 			map[string]any{"name": "A", "email": "b@example.com", "role": "sorcerer", "password": "a-password-1"}},
 		{"a password too short to be one", http.MethodPost, "/users",
-			map[string]any{"name": "A", "email": "c@example.com", "role": "agent", "password": "x"}},
+			map[string]any{"name": "A", "email": "c@example.com", "password": "x"}},
 		{"a name longer than any column", http.MethodPost, "/users",
-			map[string]any{"name": tooLong, "email": "d@example.com", "role": "agent", "password": "a-password-1"}},
+			map[string]any{"name": tooLong, "email": "d@example.com", "password": "a-password-1"}},
 	})
 }
 

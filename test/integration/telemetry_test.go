@@ -117,9 +117,9 @@ func TestTelemetryNeedsTheRightToManageSettings(t *testing.T) {
 
 	for _, account := range []map[string]any{
 		{"name": "Second admin", "email": "admin2@example.com",
-			"role": "admin", "password": "admin2-password-1"},
+			"role": "Superuser", "password": "admin2-password-1"},
 		{"name": "Worker", "email": "worker@example.com",
-			"role": "agent", "password": "worker-password-1"},
+			"password": "worker-password-1"},
 	} {
 		admin.must(admin.api(http.MethodPost, "/users", account),
 			http.StatusCreated, http.StatusOK)
@@ -712,20 +712,20 @@ func TestAManualCheckNeedsToBeAnAdministrator(t *testing.T) {
 // A directory that is not switched on yet still has to come back with a role
 // somebody can be given.
 //
-// The check that the default role exists runs only when the directory is
-// enabled, which is the wrong way round for how the card is filled in: it is
-// saved repeatedly while it is still being configured, and switched on last.
-// An empty role saved during that gets stored, and the stored empty value then
-// beats the default the reader has - so the picker comes back with nothing
-// selected, and saving again writes the empty value once more.
+// A directory naming no default role gives the accounts it brings in the roles
+// a new account is given, and keeps saying so: the empty choice is a choice the
+// card offers, stored as it was chosen rather than repaired into a role. A role
+// that is not there is refused whether or not the directory is switched on,
+// because the card is saved repeatedly while it is still being configured and
+// switched on last.
 func TestADirectoryThatIsOffStillNamesARoleForNewAccounts(t *testing.T) {
 	t.Parallel()
 
 	a := start(t)
 	admin := a.signInAsAdmin("a-much-better-password")
 
-	// The card as it is part way through: switched off, and the role picker
-	// showing nothing because nothing was chosen.
+	// The card as it is part way through: switched off, and the role picker on
+	// its empty choice.
 	admin.must(admin.api(http.MethodPut, "/settings/ldap", map[string]any{
 		"enabled":        false,
 		"host":           "",
@@ -738,36 +738,22 @@ func TestADirectoryThatIsOffStillNamesARoleForNewAccounts(t *testing.T) {
 	}), http.StatusOK)
 
 	// The response embeds the request, so the field sits at the top level rather
-	// than under an "ldap" key - reading it in the wrong place answers "" for
-	// every installation and would make this case pass for nothing.
+	// than under an "ldap" key.
 	var saved struct {
 		DefaultRole string `json:"defaultRole"`
 	}
 
 	admin.must(admin.api(http.MethodGet, "/settings/ldap", nil), http.StatusOK).Data(t, &saved)
 
-	if saved.DefaultRole == "" {
-		t.Fatal("the directory came back with no default role, so the picker on the " +
-			"card has nothing selected and the next save stores the emptiness again")
+	if saved.DefaultRole != "" {
+		t.Errorf("the directory came back naming %q; want its empty choice, the roles a new account is given",
+			saved.DefaultRole)
 	}
 
-	// And it has to be a role that exists, or accounts the directory creates are
-	// unusable.
-	var roles listOf[struct {
-		Name string `json:"name"`
-	}]
-
-	admin.must(admin.api(http.MethodGet, "/roles", nil), http.StatusOK).Data(t, &roles)
-
-	found := false
-
-	for _, role := range roles.Items {
-		if role.Name == saved.DefaultRole {
-			found = true
-		}
-	}
-
-	if !found {
-		t.Errorf("the default role %q is not one of the roles that exist", saved.DefaultRole)
+	if refused := admin.api(http.MethodPut, "/settings/ldap", map[string]any{
+		"enabled": false, "port": 389, "userFilter": "(|(uid=%s)(mail=%s))", "nameAttribute": "cn",
+		"emailAttribute": "mail", "idAttribute": "entryUUID", "defaultRole": "nobody's role",
+	}); refused.Status != http.StatusBadRequest {
+		t.Errorf("a default role that is not there was answered %d, want 400", refused.Status)
 	}
 }

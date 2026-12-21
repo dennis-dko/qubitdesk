@@ -154,7 +154,7 @@ func TestAUserCannotAdministerUsersOrRoles(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Erika", "email": "erika@example.com",
-		"role": "agent", "password": "erika-password-1",
+		"password": "erika-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	user := a.newClient()
@@ -166,7 +166,7 @@ func TestAUserCannotAdministerUsersOrRoles(t *testing.T) {
 	}{
 		{http.MethodGet, "/users", nil},
 		{http.MethodPost, "/users", map[string]any{
-			"name": "Sneaky", "email": "sneaky@example.com", "role": "admin",
+			"name": "Sneaky", "email": "sneaky@example.com", "role": "Superuser",
 		}},
 		{http.MethodPost, "/roles", map[string]any{"name": "superuser"}},
 		// GET /overtime was here, the team-wide balance. It is not forbidden any
@@ -226,7 +226,7 @@ func TestAPITokenWorksAndCarriesTheOwnersRole(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Erika", "email": "erika@example.com",
-		"role": "agent", "password": "erika-password-1",
+		"password": "erika-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	user := a.newClient()

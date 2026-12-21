@@ -19,7 +19,7 @@ func TestTheAutomationsChoicesAreWhatAStepCanName(t *testing.T) {
 	ctx := context.Background()
 	users := memory.NewUserRepository()
 	roles := memory.NewRoleRepository(users)
-	agentRole, _ := roles.GetByName(ctx, model.RoleAgent)
+	agentRole, _ := roles.GetByName(ctx, model.RoleTicketAgentBase)
 	customerRole, _ := roles.GetByName(ctx, model.RoleCustomer)
 
 	if _, err := users.Save(ctx, &model.User{Name: "Agnes Agent", Email: "agnes@example.com",

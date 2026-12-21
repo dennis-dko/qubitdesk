@@ -17,7 +17,7 @@ func TestTheSettingsScreenShowsWhoChangedWhat(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
-	p.createAccount(t, "erika@example.com", "erika-password-1", "agent")
+	p.createAccount(t, "erika@example.com", "erika-password-1", "Ticket Agent")
 
 	// Made past the interface, which reloads what a save of its own changed and
 	// nothing else; the log is read again as the account screen's save would.
@@ -66,7 +66,7 @@ func TestTheChangeLogIsSearchedNarrowedAndPagedOnItsCard(t *testing.T) {
 			}) });
 		}
 		await api('/users', { method: 'POST', body: JSON.stringify({
-			name: 'Greta Grün', email: 'greta@example.com', role: 'agent', password: 'greta-password-1',
+			name: 'Greta Grün', email: 'greta@example.com', role: 'Ticket Agent', password: 'greta-password-1',
 		}) });
 		await loadChanges();
 		return (await api('/admin/changes?limit=1')).totalCount;
@@ -142,7 +142,7 @@ func TestTheChangeLogIsFoundByTheWordsItsSentencesSay(t *testing.T) {
 			name: 'reviewer-01', description: 'Reads the tickets', permissions: ['tickets:read'],
 		}) });
 		await api('/users', { method: 'POST', body: JSON.stringify({
-			name: 'Greta Grün', email: 'greta@example.com', role: 'agent', password: 'greta-password-1',
+			name: 'Greta Grün', email: 'greta@example.com', role: 'Ticket Agent', password: 'greta-password-1',
 		}) });
 		await loadChanges();
 		return true;

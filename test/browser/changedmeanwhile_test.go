@@ -22,7 +22,7 @@ func TestACorrectionOfAnAccountChangedMeanwhileAsksFirst(t *testing.T) {
 	p.readyAdmin()
 
 	if status := p.askThePage("POST", "/users",
-		`JSON.stringify({ name: 'Erika Muster', email: 'erika@example.com', role: 'agent' })`); status != "201" {
+		`JSON.stringify({ name: 'Erika Muster', email: 'erika@example.com', role: 'Ticket Agent' })`); status != "201" {
 		t.Fatalf("creating the account answered %s", status)
 	}
 

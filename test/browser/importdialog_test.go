@@ -123,7 +123,7 @@ func TestCheckingAFileOpensItsCheckOverTheScreen(t *testing.T) {
 
 	// The accounts' card opens its check the same way, and closes it by its way back.
 	people, err := spreadsheet.WriteUsers("en", []spreadsheet.UserRow{
-		{Name: "Carla Coral", Email: "carla@example.com", Roles: "agent"},
+		{Name: "Carla Coral", Email: "carla@example.com", Roles: "Ticket Agent"},
 	})
 	peopleFile := writeBook(t, "users.xlsx", people, err)
 
@@ -166,10 +166,10 @@ func TestARolesFileIsCheckedInTheReadersWords(t *testing.T) {
 		Permissions []string `json:"permissions"`
 	}
 
-	p.awaitJSON(`(async () => (await api('/roles')).items.find((role) => role.name === 'agent'))()`, &agent)
+	p.awaitJSON(`(async () => (await api('/roles')).items.find((role) => role.name === 'Ticket Agent Base Permission'))()`, &agent)
 
 	book, err := spreadsheet.WriteRoles("en", model.AllPermissions(), []spreadsheet.RoleRow{
-		{Name: "agent", Description: agent.Description, Granted: agent.Permissions},
+		{Name: "Ticket Agent Base Permission", Description: agent.Description, Granted: agent.Permissions},
 		{Name: "reviewer", Description: "Reads the tickets", Granted: []string{"tickets:read"}},
 	})
 	file := writeBook(t, "roles.xlsx", book, err)
@@ -196,7 +196,7 @@ func TestARolesFileIsCheckedInTheReadersWords(t *testing.T) {
 		const words = (tr) => (tr ? [...tr.cells].map((td) => td.textContent.trim()) : []);
 		return {
 			headings: [...table.querySelectorAll('thead th')].map((th) => th.textContent.trim()),
-			shipped: words(row('`+german["role.desc.agent"]+`') ?? row('agent')),
+			shipped: words(row('`+german["role.desc.Ticket Agent Base Permission"]+`') ?? row('Ticket Agent Base Permission')),
 			own: words(row('reviewer')),
 		};
 	})())`, &check)
@@ -205,8 +205,9 @@ func TestARolesFileIsCheckedInTheReadersWords(t *testing.T) {
 		t.Errorf("the check heads its columns %v, want the rights by their titles", check.Headings)
 	}
 
-	if !slices.Contains(check.Shipped, german["role.name.agent"]) || !slices.Contains(check.Shipped, german["role.desc.agent"]) {
-		t.Errorf("the shipped role reads %v, want its name and purpose in German", check.Shipped)
+	if !slices.Contains(check.Shipped, "Ticket Agent Base Permission") ||
+		!slices.Contains(check.Shipped, german["role.desc.Ticket Agent Base Permission"]) {
+		t.Errorf("the shipped role reads %v, want its name as it is and its purpose in German", check.Shipped)
 	}
 
 	if !slices.Contains(check.Own, "reviewer") || !slices.Contains(check.Own, "Reads the tickets") {

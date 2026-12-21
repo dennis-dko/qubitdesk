@@ -23,7 +23,7 @@ func TestAGrantedAdministratorIsOfferedTheDirectoryRun(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
-	p.createAccount(t, "gerd@example.com", "granted-admin-password-1", "admin")
+	p.createAccount(t, "gerd@example.com", "granted-admin-password-1", "Superuser")
 
 	p.run("sign out", pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))
@@ -417,12 +417,14 @@ func TestTheDirectoryRolePickerOffersTheRolesAfterADraftComesBack(t *testing.T) 
 	}
 }
 
-// The directory's role picker offers the roles and starts on the ordinary one.
+// The directory's role picker offers the roles and starts on the roles a new
+// account is given.
 //
 // Reported twice as still empty after two attempts at it, so this asserts the
 // requirement itself rather than one theory of what breaks it: there are options
-// to choose from, nothing empty is selected, and what is selected before anybody
-// touches it is the ordinary user role.
+// to choose from, something is selected, and what is selected before anybody
+// touches it is the empty choice - the roles a new account is given, which is
+// what a directory nobody has configured hands its arrivals - and it says so.
 func TestTheDirectoryRolePickerIsNeverEmptyAndDefaultsToTheOrdinaryRole(t *testing.T) {
 	t.Parallel()
 
@@ -433,30 +435,26 @@ func TestTheDirectoryRolePickerIsNeverEmptyAndDefaultsToTheOrdinaryRole(t *testi
 		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
-	if n := p.count("#form-ldap select[name=defaultRole] option"); n == 0 {
-		t.Fatal("the role picker offers nothing to choose")
+	if n := p.count("#form-ldap select[name=defaultRole] option"); n < 2 {
+		t.Fatalf("the role picker offers %d choice(s), want the roles a new account is given and the roles", n)
 	}
 
-	// Nothing empty to choose, so the card cannot store an empty role again.
-	if empty := p.count(`#form-ldap select[name=defaultRole] option[value=""]`); empty != 0 {
-		t.Errorf("the picker offers %d empty option(s), which is what got stored last time", empty)
+	if empty := p.count(`#form-ldap select[name=defaultRole] option[value=""]`); empty != 1 {
+		t.Errorf("the picker offers %d choice(s) for the roles a new account is given, want one", empty)
 	}
 
-	value := p.value("#form-ldap select[name=defaultRole]")
-	if value == "" {
-		t.Fatal("the picker has options but none of them is selected, which is what the " +
-			"empty box on screen actually is")
+	var picked int
+
+	p.run("read the choice", chromedp.Evaluate(
+		`document.querySelector('#form-ldap select[name=defaultRole]').selectedIndex`, &picked))
+
+	if picked != 0 || p.value("#form-ldap select[name=defaultRole]") != "" {
+		t.Errorf("a directory nobody has configured starts the picker on choice %d; want the roles a new "+
+			"account is given", picked)
 	}
 
-	if value != "agent" {
-		t.Errorf("a directory nobody has configured should provision agents, "+
-			"the picker starts on %q", value)
-	}
-
-	// And the selected option says something a person can read, rather than a
-	// bare identifier.
-	if label := strings.TrimSpace(p.text("#form-ldap select[name=defaultRole] option[value=agent]")); label == "" {
-		t.Error("the chosen role has no label, so the box looks empty even when it is not")
+	if label := strings.TrimSpace(p.text(`#form-ldap select[name=defaultRole] option[value=""]`)); label == "" {
+		t.Error("the choice of the roles a new account is given says nothing, so the box looks empty")
 	}
 }
 
@@ -464,9 +462,8 @@ func TestTheDirectoryRolePickerIsNeverEmptyAndDefaultsToTheOrdinaryRole(t *testi
 //
 // The server refuses to store one as the directory's default - every entry
 // anybody writes to the directory would arrive holding the installation - so a
-// picker offering the administrator offered a refusal. The agent is still there,
-// and so is anything else that does not hold settings:manage, roles:write or
-// users:write.
+// picker offering the Superuser offered a refusal. Ticket Agent is still there,
+// and so is anything else that holds none of the administration's rights.
 func TestTheDirectoryRolePickerOffersNoRoleThatAdministers(t *testing.T) {
 	t.Parallel()
 
@@ -477,13 +474,14 @@ func TestTheDirectoryRolePickerOffersNoRoleThatAdministers(t *testing.T) {
 		p.click(`#admin-tabs [data-card-tab="directory"]`),
 		chromedp.WaitVisible("#form-ldap", chromedp.ByID))
 
-	if n := p.count(`#form-ldap select[name=defaultRole] option[value="admin"]`); n != 0 {
-		t.Error("the picker offers the administrator, which the server refuses as the " +
-			"directory's default role")
+	for _, administering := range []string{"Superuser", "System Admin"} {
+		if n := p.count(`#form-ldap select[name=defaultRole] option[value="` + administering + `"]`); n != 0 {
+			t.Errorf("the picker offers %s, which the server refuses as the directory's default role", administering)
+		}
 	}
 
-	if n := p.count(`#form-ldap select[name=defaultRole] option[value="agent"]`); n != 1 {
-		t.Errorf("the agent is offered %d time(s), want once", n)
+	if n := p.count(`#form-ldap select[name=defaultRole] option[value="Ticket Agent"]`); n != 1 {
+		t.Errorf("Ticket Agent is offered %d time(s), want once", n)
 	}
 }
 
@@ -508,7 +506,7 @@ func TestAnAdminCorrectsALocalAccountFromTheTable(t *testing.T) {
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
-		p.tickRoles("agent"),
+		p.tickRoles("Ticket Agent"),
 		chromedp.SendKeys(`#form-user input[name="password"]`, "wilma-password-1",
 			chromedp.ByQuery),
 		p.click(`#form-user button[type="submit"]`))
@@ -544,7 +542,7 @@ func TestAnAdminCorrectsALocalAccountFromTheTable(t *testing.T) {
 	var agent bool
 
 	p.run("read her roles", chromedp.Evaluate(
-		`document.querySelector('#form-user input[name=roles][value="agent"]').checked`, &agent))
+		`document.querySelector('#form-user input[name=roles][value="Ticket Agent"]').checked`, &agent))
 
 	if !agent {
 		t.Error("the account opened without the agent role it holds ticked")
@@ -605,7 +603,7 @@ func TestADirectoryAccountIsNotOfferedForCorrection(t *testing.T) {
 			const server = api;
 			api = (path, options) => path === '/users'
 				? Promise.resolve({ items: [{
-					id: 4711, name: 'Sven', email: 'sven@example.com', role: 'agent',
+					id: 4711, name: 'Sven', email: 'sven@example.com', role: 'Ticket Agent',
 					isSystem: false, isExternal: true,
 				}] })
 				: server(path, options);
@@ -645,7 +643,7 @@ func TestAnAdministratorResetsAPasswordFromTheTable(t *testing.T) {
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
-		p.tickRoles("agent"),
+		p.tickRoles("Ticket Agent"),
 		chromedp.SendKeys(`#form-user input[name="password"]`, "wilma-password-1",
 			chromedp.ByQuery),
 		p.click(`#form-user button[type="submit"]`))

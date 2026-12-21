@@ -61,7 +61,7 @@ func TestAChangeOfAnOlderVersionIsRefusedOverHTTP(t *testing.T) {
 
 	var account versioned
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
-		"name": "Ida", "email": "ida@example.com", "role": "agent",
+		"name": "Ida", "email": "ida@example.com",
 	}), http.StatusCreated, http.StatusOK).Data(t, &account)
 
 	at := path("/users/", account.ID)

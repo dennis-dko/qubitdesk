@@ -30,7 +30,7 @@ func newQueueFixture(t *testing.T) queueFixture {
 
 	roles := memory.NewRoleRepository(nil)
 
-	agent, err := roles.GetByName(context.Background(), model.RoleAgent)
+	agent, err := roles.GetByName(context.Background(), model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatalf("read the agent role: %v", err)
 	}

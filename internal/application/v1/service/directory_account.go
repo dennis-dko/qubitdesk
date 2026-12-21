@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	domainservice "github.com/dennis-dko/qubitdesk/internal/domain/service"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
@@ -79,7 +80,7 @@ func (s *SessionService) provisionExternal(ctx context.Context, directoryUser *E
 	release := s.roles.Hold()
 	defer release()
 
-	role, err := roleForArrival(ctx, s.roles, directoryUser.Role, s.defaultRole)
+	roles, err := rolesForArrival(ctx, s.roles, directoryUser.Role, s.defaultRoles)
 	if err != nil {
 		return nil, err
 	}
@@ -89,13 +90,10 @@ func (s *SessionService) provisionExternal(ctx context.Context, directoryUser *E
 		name = email
 	}
 
-	return s.users.Save(ctx, &model.User{
-		Name:       name,
-		Email:      email,
-		RoleID:     role.ID,
-		IsExternal: true,
-		ExternalID: directoryUser.ID,
-	})
+	account := &model.User{Name: name, Email: email, IsExternal: true, ExternalID: directoryUser.ID}
+	account.HoldRoles(domainservice.RoleIDsOf(roles))
+
+	return s.users.Save(ctx, account)
 }
 
 // reconcileExternal keeps the local copy in step with the directory: it adopts

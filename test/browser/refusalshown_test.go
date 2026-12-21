@@ -35,7 +35,7 @@ func TestAServerRefusalIsShownInTheReadersLanguage(t *testing.T) {
 			p.startCreating("user"),
 			chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 			chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com", chromedp.ByQuery),
-			p.tickRoles("agent"),
+			p.tickRoles("Ticket Agent"),
 			chromedp.SendKeys(`#form-user input[name="password"]`, "wilma-password-1", chromedp.ByQuery),
 			p.click(`#form-user button[type="submit"]`))
 	}

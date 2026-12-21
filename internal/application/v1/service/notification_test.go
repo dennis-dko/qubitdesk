@@ -36,8 +36,8 @@ func newNotifying(t *testing.T) notifying {
 	ctx := context.Background()
 	f := newTicketFixture(t)
 
-	agentRole, _ := f.roles.GetByName(ctx, model.RoleAgent)
-	adminRole, _ := f.roles.GetByName(ctx, model.RoleAdmin)
+	agentRole, _ := f.roles.GetByName(ctx, model.RoleTicketAgentBase)
+	adminRole, _ := f.roles.GetByName(ctx, model.RoleSuperuser)
 
 	bob, err := f.users.Save(ctx, &model.User{
 		Name: "Bob Agent", Email: "bob@example.com", RoleID: agentRole.ID, Language: model.LanguageGerman,

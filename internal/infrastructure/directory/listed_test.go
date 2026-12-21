@@ -25,7 +25,7 @@ import (
 func TestAnEntryWithoutAnAddressIsListedByItsIdentifier(t *testing.T) {
 	config := model.LDAPConfig{
 		EmailAttribute: "mail", IDAttribute: "entryUUID", NameAttribute: "cn",
-		DefaultRole: model.RoleAgent,
+		DefaultRole: model.RoleTicketAgentBase,
 	}
 
 	entries := []*ldap.Entry{
@@ -41,8 +41,8 @@ func TestAnEntryWithoutAnAddressIsListedByItsIdentifier(t *testing.T) {
 	}
 
 	want := []appservice.ExternalUser{
-		{ID: "a-1", Email: "alice@example.com", Name: "Alice", Role: model.RoleAgent},
-		{ID: "c-1", Name: "Carol", Role: model.RoleAgent},
+		{ID: "a-1", Email: "alice@example.com", Name: "Alice", Role: model.RoleTicketAgentBase},
+		{ID: "c-1", Name: "Carol", Role: model.RoleTicketAgentBase},
 	}
 
 	if got := listed(entries, config, time.Now()); !slices.Equal(got, want) {

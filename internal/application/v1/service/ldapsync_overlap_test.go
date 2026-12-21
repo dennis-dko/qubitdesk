@@ -53,7 +53,7 @@ func TestASynchronisationThatStartsWhileAnotherRunsIsTurnedAway(t *testing.T) {
 
 	purger := &recordingPurger{users: f.userRepo}
 	sync := service.NewLDAPSyncService(directory, f.userRepo, f.roleRepo,
-		f.owned, purger, f.sessionRepo, nil, 0.9, model.RoleAgent)
+		f.owned, purger, f.sessionRepo, nil, 0.9, []string{model.RoleTicketAgentBase})
 
 	first := make(chan error, 1)
 

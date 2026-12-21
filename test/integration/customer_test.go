@@ -104,7 +104,7 @@ func TestAnAgentWorksCustomersAndACustomerAccountDoesNot(t *testing.T) {
 	agent.must(agent.api(http.MethodPost, "/organisations", map[string]any{"name": "Bolt"}), http.StatusCreated)
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
-		"name": "Customer", "email": "customer@example.com", "role": "customer", "password": "another-password-1",
+		"name": "Customer", "email": "customer@example.com", "role": "Customer", "password": "another-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	customer := a.newClient()

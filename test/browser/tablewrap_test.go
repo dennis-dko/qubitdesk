@@ -39,7 +39,7 @@ func TestATableWithOrdinaryDataFitsItsCard(t *testing.T) {
 		const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf };
 		const out = [];
 
-		for (const [name, email, role] of [['`+long+`', 'long@example.com', 'admin'], ['Bo', 'bo@example.com', 'agent']]) {
+		for (const [name, email, role] of [['`+long+`', 'long@example.com', 'Superuser'], ['Bo', 'bo@example.com', 'Ticket Agent']]) {
 			const r = await fetch('/api/v1/users', { method: 'POST', credentials: 'same-origin', headers,
 				body: JSON.stringify({ name, email, role, password: 'a-long-enough-password' }) });
 			out.push(r.status);
@@ -166,7 +166,7 @@ func TestOnAPhoneATableKeepsItsActionsInSight(t *testing.T) {
 			.find(c => c.startsWith('qubitdesk_csrf='))?.slice('qubitdesk_csrf='.length) ?? '';
 		const r = await fetch('/api/v1/users', { method: 'POST', credentials: 'same-origin',
 			headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-			body: JSON.stringify({ name: '`+long+`', email: 'lang@example.com', role: 'agent', password: 'a-long-enough-password' }) });
+			body: JSON.stringify({ name: '`+long+`', email: 'lang@example.com', role: 'Ticket Agent', password: 'a-long-enough-password' }) });
 		return String(r.status);
 	})()`, &status, awaitPromise))
 
@@ -195,8 +195,13 @@ func TestOnAPhoneATableKeepsItsActionsInSight(t *testing.T) {
 				if (!wrap) return { missing: 'no table' };
 
 				const hidden = [...table.querySelectorAll('tbody td.actions button')].filter((button) => {
-					// Brought up the window, and only up it: scrolling the table sideways
-					// would bring a hidden action into view by itself.
+					// Brought up the window, and down the table where it scrolls inside
+					// its box - a row below the box's foot is out of sight by being
+					// further down, which is not what this asks - but never sideways:
+					// scrolling the table sideways would bring a hidden action into view
+					// by itself.
+					const inBox = button.getBoundingClientRect();
+					wrap.scrollTop += inBox.top - wrap.getBoundingClientRect().top - wrap.clientHeight / 2;
 					const before = button.getBoundingClientRect();
 					window.scrollTo(0, window.scrollY + before.top - window.innerHeight / 2);
 

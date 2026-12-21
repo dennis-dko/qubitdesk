@@ -4,6 +4,7 @@ package browser
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/chromedp/cdproto/webauthn"
 	"github.com/chromedp/chromedp"
 
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/test/harness"
 )
 
@@ -364,18 +366,33 @@ func TestAPasskeySignsInWithoutTheSecondFactor(t *testing.T) {
 
 // ------------------------------------------------------------------ helpers
 
-// createOrdinaryAccount adds an ordinary account through the API, since the point of
-// these tests is the passkey ceremony and not the staff form.
-func (p *page) createOrdinaryAccount(t *testing.T, email, password string) {
-	p.createAccount(t, email, password, "agent")
+// workerRoles are the roles of the ordinary account this suite was written
+// against, put together from the roles that ship: the tickets of the Service
+// Desk and its Monitoring to work in, the customers and the knowledge base to
+// write, the assets, the reports and the changes to read.
+var workerRoles = []string{
+	model.RoleTicketAgentBase, model.RoleTicketAgentServiceDesk, model.RoleAgentUser, model.RoleFAQEditor,
+	model.RoleCustomerManager, model.RoleAssetReader, model.RoleReportUser, model.RoleChangeReader,
 }
 
-// createAccount is the same for an account that holds a different role, which is
+// createOrdinaryAccount adds an ordinary account through the API, holding
+// workerRoles, since the point of these tests is the passkey ceremony and not
+// the staff form.
+func (p *page) createOrdinaryAccount(t *testing.T, email, password string) {
+	p.createAccount(t, email, password, workerRoles...)
+}
+
+// createAccount is the same for an account that holds other roles, which is
 // how a screen that differs between two kinds of administrator can be looked at.
-func (p *page) createAccount(t *testing.T, email, password, role string) {
+func (p *page) createAccount(t *testing.T, email, password string, roles ...string) {
 	t.Helper()
 
 	var status string
+
+	named, err := json.Marshal(roles)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	p.run("create "+email, chromedp.Evaluate(`
 		(async () => {
@@ -388,7 +405,7 @@ func (p *page) createAccount(t *testing.T, email, password, role string) {
 				headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
 				body: JSON.stringify({
 					name: `+"`"+`Erika`+"`"+`, email: '`+email+`',
-					role: '`+role+`', password: '`+password+`',
+					roles: `+string(named)+`, password: '`+password+`',
 				}),
 			});
 

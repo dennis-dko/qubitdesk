@@ -30,7 +30,7 @@ func (tables ticketTables) agent(t *testing.T) uint {
 
 	ctx := context.Background()
 
-	role, err := sqldb.NewRoleRepository(tables.db, sqldb.DialectSQLite).GetByName(ctx, model.RoleAgent)
+	role, err := sqldb.NewRoleRepository(tables.db, sqldb.DialectSQLite).GetByName(ctx, model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatal(err)
 	}

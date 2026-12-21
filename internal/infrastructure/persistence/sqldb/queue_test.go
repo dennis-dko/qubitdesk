@@ -21,12 +21,12 @@ func TestTheQueueRepositoryKeepsAQueueAndItsAccessTogether(t *testing.T) {
 	queues := sqldb.NewQueueRepository(db, sqldb.DialectSQLite)
 	roles := sqldb.NewRoleRepository(db, sqldb.DialectSQLite)
 
-	agent, err := roles.GetByName(ctx, model.RoleAgent)
+	agent, err := roles.GetByName(ctx, model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatalf("read the agent role: %v", err)
 	}
 
-	admin, err := roles.GetByName(ctx, model.RoleAdmin)
+	admin, err := roles.GetByName(ctx, model.RoleSuperuser)
 	if err != nil {
 		t.Fatalf("read the admin role: %v", err)
 	}
@@ -36,10 +36,15 @@ func TestTheQueueRepositoryKeepsAQueueAndItsAccessTogether(t *testing.T) {
 		t.Fatalf("the shipped queues read as %d, %v; want the Service Desk, Monitoring and Junk", len(shipped), err)
 	}
 
+	deskRole, err := roles.GetByName(ctx, model.RoleTicketAgentServiceDesk)
+	if err != nil {
+		t.Fatalf("read the Service Desk's ticket role: %v", err)
+	}
+
 	desk := shipped[slices.IndexFunc(shipped, func(queue *model.Queue) bool { return queue.Name == "Service Desk" })]
 	if desk.Name != "Service Desk" || len(desk.Access) != 1 ||
-		desk.Access[0] != (model.QueueAccess{RoleID: agent.ID, Level: model.AccessWrite}) {
-		t.Errorf("the shipped queue reads as %+v; want the Service Desk the agents work in", desk)
+		desk.Access[0] != (model.QueueAccess{RoleID: deskRole.ID, Level: model.AccessWrite}) {
+		t.Errorf("the shipped queue reads as %+v; want the Service Desk its ticket role works in", desk)
 	}
 
 	made, err := queues.Save(ctx, &model.Queue{

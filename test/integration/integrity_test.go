@@ -37,7 +37,7 @@ func TestDeletingAnAccountWithNothingAttached(t *testing.T) {
 
 	c.must(c.api(http.MethodPost, "/users", map[string]any{
 		"name": "Passing through", "email": "transient@example.com",
-		"role": "agent", "password": "transient-password-1",
+		"password": "transient-password-1",
 	}), http.StatusCreated, http.StatusOK).Data(t, &created)
 
 	c.must(c.api(http.MethodDelete, path("/users/", created.ID), nil),

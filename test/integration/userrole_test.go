@@ -29,24 +29,24 @@ func TestAnAccountHoldsEveryRoleTheAPIGivesIt(t *testing.T) {
 	var made heldRoles
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
-		"name": "Bea", "email": "bea@example.com", "roles": []string{"agent", "admin"}, "password": "bea-password-1",
+		"name": "Bea", "email": "bea@example.com", "roles": []string{"Ticket Agent", "Superuser"}, "password": "bea-password-1",
 	}), http.StatusCreated).Data(t, &made)
 
-	if made.Role != "agent" || !slices.Equal(made.Roles, []string{"agent", "admin"}) {
-		t.Errorf("made holding %v with %q as its main role; want agent first, then admin", made.Roles, made.Role)
+	if made.Role != "Ticket Agent" || !slices.Equal(made.Roles, []string{"Ticket Agent", "Superuser"}) {
+		t.Errorf("made holding %v with %q as its main role; want Ticket Agent first, then Superuser", made.Roles, made.Role)
 	}
 
 	var turned heldRoles
 
 	admin.must(admin.api(http.MethodPut, path("/users/", made.ID, "/role"), map[string]any{
-		"roles": []string{"admin", "agent"},
+		"roles": []string{"Superuser", "Ticket Agent"},
 	}), http.StatusOK).Data(t, &turned)
 
-	if turned.Role != "admin" || !slices.Equal(turned.Roles, []string{"admin", "agent"}) {
-		t.Errorf("given admin and agent, the account holds %v with %q as its main role", turned.Roles, turned.Role)
+	if turned.Role != "Superuser" || !slices.Equal(turned.Roles, []string{"Superuser", "Ticket Agent"}) {
+		t.Errorf("given Superuser and Ticket Agent, the account holds %v with %q as its main role", turned.Roles, turned.Role)
 	}
 
-	admin.must(admin.api(http.MethodPut, path("/users/", made.ID), map[string]any{"roles": []string{"agent"}}),
+	admin.must(admin.api(http.MethodPut, path("/users/", made.ID), map[string]any{"roles": []string{"Ticket Agent"}}),
 		http.StatusOK)
 
 	if refused := admin.api(http.MethodPut, path("/users/", made.ID), map[string]any{"roles": []string{}}); refused.Status != http.StatusBadRequest {
@@ -57,8 +57,8 @@ func TestAnAccountHoldsEveryRoleTheAPIGivesIt(t *testing.T) {
 
 	admin.must(admin.api(http.MethodGet, path("/users/", made.ID), nil), http.StatusOK).Data(t, &read)
 
-	if read.Role != "agent" || !slices.Equal(read.Roles, []string{"agent"}) {
-		t.Errorf("corrected to the agent role, the account reads back holding %v with %q as its main role",
+	if read.Role != "Ticket Agent" || !slices.Equal(read.Roles, []string{"Ticket Agent"}) {
+		t.Errorf("corrected to Ticket Agent, the account reads back holding %v with %q as its main role",
 			read.Roles, read.Role)
 	}
 }

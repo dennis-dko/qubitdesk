@@ -154,7 +154,7 @@ func (s *RoleApplicationService) UpdateRole(ctx context.Context, cmd command.Upd
 	//
 	// A role that should grant something different is a new role. Making one is a
 	// minute's work and it says what it is.
-	if role.IsDefault() {
+	if role.IsFixed() {
 		if name != nil && *name != role.Name {
 			return nil, apperror.Conflictf("the shipped role %q cannot be renamed", role.Name).
 				WithCode("systemRoleUnrenamable", role.Name)
@@ -298,7 +298,7 @@ func (s *RoleApplicationService) DeleteRole(ctx context.Context, id uint) error 
 	// an account is given when nobody says otherwise, the one the directory
 	// synchronisation assigns by default, the one the portal hands a contact - and
 	// deleting one leaves those without an answer. See IsDefault.
-	if role.IsDefault() {
+	if role.IsFixed() {
 		return apperror.Conflictf("%q is one of the roles this application ships "+
 			"with and cannot be deleted", role.Name).
 			WithCode("defaultRoleUndeletable", role.Name)

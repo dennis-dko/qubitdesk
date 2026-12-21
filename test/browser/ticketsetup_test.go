@@ -454,7 +454,7 @@ func TestARefreshLeavesAQueueBeingCorrectedAsItWas(t *testing.T) {
 
 	p.awaitJSON(`(async () => {
 		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
-		const agent = (await api('/roles')).items.find((role) => role.name === 'agent');
+		const agent = (await api('/roles')).items.find((role) => role.name === 'Ticket Agent Base Permission');
 		const gold = await send('/service-levels', { name: 'Gold', solutionMinutes: 480 });
 		await send('/queues', { name: 'Escalations', serviceLevelId: gold.id,
 			access: [{ roleId: agent.id, level: 'read' }] });
@@ -471,7 +471,7 @@ func TestARefreshLeavesAQueueBeingCorrectedAsItWas(t *testing.T) {
 	const holds = `JSON.stringify({
 		level: document.querySelector('#form-queue [name="serviceLevelId"]').selectedOptions[0]?.textContent ?? '',
 		agents: [...document.querySelectorAll('#queue-access-list label')]
-			.filter((label) => label.textContent.startsWith('Agent'))
+			.filter((label) => label.textContent.startsWith('Ticket Agent Base Permission'))
 			.map((label) => label.querySelector('select').value).join(''),
 	})`
 
@@ -499,7 +499,7 @@ func TestARefreshLeavesAQueueBeingCorrectedAsItWas(t *testing.T) {
 
 	p.awaitJSON(`(async () => {
 		const queue = (await api('/queues')).items.find((entry) => entry.name === 'Escalations');
-		const agent = (await api('/roles')).items.find((role) => role.name === 'agent');
+		const agent = (await api('/roles')).items.find((role) => role.name === 'Ticket Agent Base Permission');
 		const level = (await api('/service-levels')).items.find((entry) => entry.id === queue.serviceLevelId);
 		return { level: level?.name ?? '', agents: queue.access.filter((entry) => entry.roleId === agent.id)
 			.map((entry) => entry.level).join('') };

@@ -23,7 +23,7 @@ func TestAFileOfRolesChangesNoShippedRole(t *testing.T) {
 
 	shipped := map[string]*model.Role{}
 
-	for _, name := range []string{model.RoleAdmin, model.RoleAgent, model.RoleCustomer} {
+	for _, name := range []string{model.RoleSuperuser, model.RoleAgentUser, model.RoleCustomer} {
 		role, err := f.roleRepo.GetByName(ctx, name)
 		if err != nil {
 			t.Fatalf("reading the shipped role %s: %v", name, err)
@@ -32,7 +32,7 @@ func TestAFileOfRolesChangesNoShippedRole(t *testing.T) {
 		shipped[name] = role
 	}
 
-	agent, customer, admin := shipped[model.RoleAgent], shipped[model.RoleCustomer], shipped[model.RoleAdmin]
+	agent, customer, admin := shipped[model.RoleAgentUser], shipped[model.RoleCustomer], shipped[model.RoleSuperuser]
 
 	check := func(what string, rows []spreadsheet.RoleRow, want map[int]string) {
 		t.Helper()

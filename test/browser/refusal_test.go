@@ -266,7 +266,7 @@ func TestARefusalNamesAStateAndARoleTheWayTheScreenDoes(t *testing.T) {
 			}
 		};
 
-		const admin = (await api('/roles')).items.find((role) => role.name === 'admin');
+		const admin = (await api('/roles')).items.find((role) => role.name === 'Superuser');
 		const reminder = (await api('/ticket-states')).items.find((state) => state.name === 'pending-reminder');
 		const queue = (await api('/queues')).items[0];
 		const made = await api('/tickets', { method: 'POST', body: JSON.stringify(
@@ -277,7 +277,7 @@ func TestARefusalNamesAStateAndARoleTheWayTheScreenDoes(t *testing.T) {
 		return [await refusal('/roles/' + admin.id), await refusal('/ticket-states/' + reminder.id)];
 	})()`, &said)
 
-	for i, want := range []string{"„Administrator“", "„warten zur Erinnerung“"} {
+	for i, want := range []string{"„Superuser“", "„warten zur Erinnerung“"} {
 		if i >= len(said) || !strings.Contains(said[i], want) {
 			t.Errorf("the refusals read %q; want the %d. naming %s", said, i+1, want)
 		}

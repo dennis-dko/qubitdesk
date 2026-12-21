@@ -9,8 +9,10 @@ import (
 )
 
 // A new installation has the teams a help desk ships: the Service Desk, which
-// customers open tickets in from the portal, Monitoring under it and Junk -
-// agents work in all three, and only the Service Desk is offered in the portal.
+// customers open tickets in from the portal, Monitoring under it and Junk. The
+// Service Desk's ticket role works in the first two by their own access, Junk is
+// reached only by the roles reaching every team, and only the Service Desk is
+// offered in the portal.
 func TestANewInstallationHasTheHelpDesksTeams(t *testing.T) {
 	ctx := context.Background()
 	db := newTestDBWithKeys(t)
@@ -40,9 +42,18 @@ func TestANewInstallationHasTheHelpDesksTeams(t *testing.T) {
 			desk.Portal, monitoring.Portal, junk.Portal)
 	}
 
-	for _, queue := range []*model.Queue{desk, monitoring, junk} {
-		if len(queue.Access) != 1 || queue.Access[0].Level != model.AccessWrite {
-			t.Errorf("%s is reached by %+v; want the agents working in it", queue.Name, queue.Access)
+	deskRole, err := sqldb.NewRoleRepository(db, sqldb.DialectSQLite).GetByName(ctx, model.RoleTicketAgentServiceDesk)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, queue := range []*model.Queue{desk, monitoring} {
+		if len(queue.Access) != 1 || queue.Access[0] != (model.QueueAccess{RoleID: deskRole.ID, Level: model.AccessWrite}) {
+			t.Errorf("%s is reached by %+v; want the Service Desk's ticket role working in it", queue.Name, queue.Access)
 		}
+	}
+
+	if len(junk.Access) != 0 {
+		t.Errorf("Junk is reached by %+v of its own; want only the roles reaching every team", junk.Access)
 	}
 }

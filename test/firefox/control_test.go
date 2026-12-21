@@ -243,7 +243,7 @@ func createAccount(t *testing.T, b *browser, email string) {
 	t.Helper()
 
 	post(t, b, "/api/v1/users", fmt.Sprintf(
-		`{"name":"Sven","email":%q,"role":"agent","password":"sven-password-1"}`, email))
+		`{"name":"Sven","email":%q,"role":"Ticket Agent","password":"sven-password-1"}`, email))
 }
 
 // post sends one request from the page, so it carries the session and the token

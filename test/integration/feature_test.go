@@ -235,7 +235,7 @@ func TestSavingWithoutChangingAnythingIsNotAnError(t *testing.T) {
 	}
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
-		"name": "Ulla", "email": "ulla@example.com", "role": "agent", "password": "ulla-password-1",
+		"name": "Ulla", "email": "ulla@example.com", "password": "ulla-password-1",
 	}), http.StatusCreated, http.StatusOK).Data(t, &made)
 
 	// Twice with the same values. The second is the one that used to 404.

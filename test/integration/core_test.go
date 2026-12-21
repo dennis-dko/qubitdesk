@@ -342,7 +342,7 @@ func TestSetupWizardIsAdministratorOnly(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Erika", "email": "erika@example.com",
-		"role": "agent", "password": "erika-password-1",
+		"password": "erika-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	user := a.newClient()

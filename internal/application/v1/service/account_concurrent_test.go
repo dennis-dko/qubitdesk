@@ -73,7 +73,7 @@ func TestARoleAndAPasswordChangedAtOnceKeepBoth(t *testing.T) {
 
 	answers := atOnce(func() error {
 		if turn.Add(1) == 1 {
-			_, err := roles.AssignRoleToUser(ctx, f.userID, model.RoleAdmin)
+			_, err := roles.AssignRoleToUser(ctx, f.userID, model.RoleSuperuser)
 
 			return err
 		}
@@ -92,8 +92,8 @@ func TestARoleAndAPasswordChangedAtOnceKeepBoth(t *testing.T) {
 		t.Fatalf("read the account: %v", err)
 	}
 
-	if user.RoleName != model.RoleAdmin {
-		t.Errorf("the account's role is %q, want %q", user.RoleName, model.RoleAdmin)
+	if user.RoleName != model.RoleSuperuser {
+		t.Errorf("the account's role is %q, want %q", user.RoleName, model.RoleSuperuser)
 	}
 
 	if !security.VerifyPassword(user.PasswordHash, "the-new-password-2") {

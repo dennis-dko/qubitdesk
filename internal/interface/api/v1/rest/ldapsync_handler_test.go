@@ -59,7 +59,7 @@ func TestADirectoryRunFromTheScreenSaysWhoseAccessItChanged(t *testing.T) {
 	sync := service.NewLDAPSyncService(
 		switchingDirectory{{Email: "off@example.com", Disabled: true}},
 		users, memory.NewRoleRepository(users), ownsNothing{}, purgingNobody{},
-		memory.NewSessionRepository(), nil, 1, model.RoleAgent)
+		memory.NewSessionRepository(), nil, 1, []string{model.RoleTicketAgentBase})
 
 	logger := &warnings{Logger: logging.NewMockLogger(logging.ERROR)}
 	c := &gofr.Context{

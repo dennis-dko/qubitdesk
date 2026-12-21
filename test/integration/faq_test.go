@@ -106,7 +106,7 @@ func TestACustomerDoesNotSearchTheStaffsKnowledgeBase(t *testing.T) {
 	admin := a.signInAsAdmin("a-much-better-password")
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
-		"name": "Carl", "email": "carl@example.com", "role": "customer", "password": "customer-password-1",
+		"name": "Carl", "email": "carl@example.com", "role": "Customer", "password": "customer-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	carl := a.newClient()

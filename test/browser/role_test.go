@@ -34,7 +34,7 @@ func TestAShippedRoleIsShownRatherThanEdited(t *testing.T) {
 
 	p.evalJSON(`JSON.stringify(
 		[...document.querySelectorAll('#table-roles tbody tr')]
-			.filter((row) => row.textContent.includes('Administrator'))
+			.filter((row) => row.textContent.includes('Superuser'))
 			.map((row) => row.querySelector('button.link')?.textContent ?? '')
 			.join('|'))`, &offered)
 

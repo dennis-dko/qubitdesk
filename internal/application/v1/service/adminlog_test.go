@@ -21,20 +21,20 @@ func TestTheAdministrationLogNamesPeopleAsTheyAreNow(t *testing.T) {
 	log := service.NewAdminLogService(memory.NewAdminEventRepository(), f.userRepo, f.roleRepo, f.contactRepo)
 
 	admin, err := f.users.CreateUser(context.Background(), command.CreateUserCommand{
-		Name: "Ada", Email: "ada@example.com", Role: model.RoleAdmin,
+		Name: "Ada", Email: "ada@example.com", Role: model.RoleSuperuser,
 	})
 	if err != nil {
 		t.Fatalf("seed the administrator: %v", err)
 	}
 
 	gone, err := f.users.CreateUser(context.Background(), command.CreateUserCommand{
-		Name: "Gunter", Email: "gunter@example.com", Role: model.RoleAgent,
+		Name: "Gunter", Email: "gunter@example.com", Role: model.RoleTicketAgentBase,
 	})
 	if err != nil {
 		t.Fatalf("seed the account to erase: %v", err)
 	}
 
-	role, err := f.roleRepo.GetByName(context.Background(), model.RoleAgent)
+	role, err := f.roleRepo.GetByName(context.Background(), model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatalf("read the ordinary role: %v", err)
 	}
@@ -48,7 +48,7 @@ func TestTheAdministrationLogNamesPeopleAsTheyAreNow(t *testing.T) {
 	}{
 		{"user.created", gone.Result.ID, ""},
 		{"role.updated", role.ID, ""},
-		{"user.role", f.userID, model.RoleAdmin},
+		{"user.role", f.userID, model.RoleSuperuser},
 		{"settings.branding", 0, ""},
 	} {
 		if err := log.Record(ctx, admin.Result.ID, change.action, change.target, change.detail); err != nil {
@@ -76,11 +76,11 @@ func TestTheAdministrationLogNamesPeopleAsTheyAreNow(t *testing.T) {
 		t.Errorf("the newest entry reads %+v, want Ada changing the branding", first)
 	}
 
-	if assigned := newest[1]; assigned.TargetName != "Dennis" || assigned.Detail != model.RoleAdmin {
-		t.Errorf("the role assignment reads %+v, want Dennis given %s", assigned, model.RoleAdmin)
+	if assigned := newest[1]; assigned.TargetName != "Dennis" || assigned.Detail != model.RoleSuperuser {
+		t.Errorf("the role assignment reads %+v, want Dennis given %s", assigned, model.RoleSuperuser)
 	}
 
-	if changed := newest[2]; changed.TargetName != model.RoleAgent {
+	if changed := newest[2]; changed.TargetName != model.RoleTicketAgentBase {
 		t.Errorf("the role change reads %+v, want the role named", changed)
 	}
 
@@ -110,20 +110,20 @@ func TestTheAdministrationLogIsSearchedAndNarrowedToAnArea(t *testing.T) {
 	ctx := context.Background()
 
 	admin, err := f.users.CreateUser(ctx, command.CreateUserCommand{
-		Name: "Ada", Email: "ada@example.com", Role: model.RoleAdmin,
+		Name: "Ada", Email: "ada@example.com", Role: model.RoleSuperuser,
 	})
 	if err != nil {
 		t.Fatalf("seed the administrator: %v", err)
 	}
 
 	greta, err := f.users.CreateUser(ctx, command.CreateUserCommand{
-		Name: "Greta Grün", Email: "greta@example.com", Role: model.RoleAgent,
+		Name: "Greta Grün", Email: "greta@example.com", Role: model.RoleTicketAgentBase,
 	})
 	if err != nil {
 		t.Fatalf("seed the account changed: %v", err)
 	}
 
-	role, err := f.roleRepo.GetByName(ctx, model.RoleAgent)
+	role, err := f.roleRepo.GetByName(ctx, model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatalf("read the ordinary role: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestTheAdministrationLogIsSearchedAndNarrowedToAnArea(t *testing.T) {
 		{"role.updated", role.ID, ""},
 		{"settings.branding", 0, ""},
 		{"settings.maintenance", 0, "true"},
-		{"user.role", f.userID, model.RoleAdmin},
+		{"user.role", f.userID, model.RoleSuperuser},
 		{"directory.synchronised", 0, ""},
 	} {
 		if err := log.Record(ctx, admin.Result.ID, change.action, change.target, change.detail); err != nil {
@@ -184,7 +184,7 @@ func TestTheAdministrationLogIsSearchedAndNarrowedToAnArea(t *testing.T) {
 			"role.updated", "user.created",
 		}},
 		{"an action", service.AdminLogQuery{Text: "Maintenance"}, []string{"settings.maintenance"}},
-		{"a detail", service.AdminLogQuery{Text: model.RoleAdmin, Area: "accounts"}, []string{"user.role"}},
+		{"a detail", service.AdminLogQuery{Text: model.RoleSuperuser, Area: "accounts"}, []string{"user.role"}},
 		{"nothing there", service.AdminLogQuery{Text: "nobody by that name"}, nil},
 	} {
 		got, total := actions(ask.query)

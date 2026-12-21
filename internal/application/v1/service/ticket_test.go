@@ -55,9 +55,10 @@ func newTicketFixture(t *testing.T) ticketFixture {
 	users := memory.NewUserRepository()
 	roles := memory.NewRoleRepository(users)
 
-	agentRole, _ := roles.GetByName(ctx, model.RoleAgent)
-	adminRole, _ := roles.GetByName(ctx, model.RoleAdmin)
+	agentRole, _ := roles.GetByName(ctx, model.RoleTicketAgentBase)
+	adminRole, _ := roles.GetByName(ctx, model.RoleSuperuser)
 	customerRole, _ := roles.GetByName(ctx, model.RoleCustomer)
+	assetReader, _ := roles.GetByName(ctx, model.RoleAssetReader)
 
 	agentUser, _ := users.Save(ctx, &model.User{Name: "Agnes Agent", Email: "agent@example.com", RoleID: agentRole.ID})
 	adminUser, _ := users.Save(ctx, &model.User{Name: "Ada Admin", Email: "admin@example.com", RoleID: adminRole.ID})
@@ -77,9 +78,10 @@ func newTicketFixture(t *testing.T) ticketFixture {
 		states:        map[string]*model.TicketState{},
 		priority:      map[string]*model.TicketPriority{},
 		admin:         &service.Principal{User: adminUser, Role: adminRole, Permissions: model.AdminPermissions()},
-		agent:         &service.Principal{User: agentUser, Role: agentRole, Permissions: model.AgentPermissions()},
-		agentUser:     agentUser,
-		customer:      customer,
+		agent: &service.Principal{User: agentUser, Role: agentRole, Roles: []*model.Role{agentRole, assetReader},
+			Permissions: model.AgentPermissions()},
+		agentUser: agentUser,
+		customer:  customer,
 	}
 
 	for _, seed := range []model.TicketState{

@@ -88,7 +88,7 @@ func TestEveryErrorTheAPICanGiveIsNamed(t *testing.T) {
 			status: http.StatusBadRequest,
 			do: func() response {
 				return admin.api(http.MethodPost, "/users",
-					map[string]any{"name": "", "email": "", "role": "agent"})
+					map[string]any{"name": "", "email": ""})
 			},
 		},
 		{
@@ -240,9 +240,9 @@ func errorCode(t *testing.T, res response) string {
 	return body.Error.Code
 }
 
-// shippedRoles is how many roles a fresh installation is given: the administrator,
-// the agent and the customer.
-const shippedRoles = 3
+// shippedRoles is how many of the roles a fresh installation is given nothing
+// changes or deletes: Superuser, System Admin, Agent User and Customer.
+const shippedRoles = 4
 
 // The roles a fresh installation ships with cannot be deleted.
 //
@@ -431,7 +431,7 @@ func TestAnAccountFromTheDirectoryIsEditedInTheDirectory(t *testing.T) {
 
 	created := admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Dirk", "email": "dirk@example.com",
-		"role": "agent", "password": "dirk-password-1",
+		"password": "dirk-password-1",
 	})
 
 	var made struct {
@@ -485,7 +485,7 @@ func TestAnAccountFromTheDirectoryIsEditedInTheDirectory(t *testing.T) {
 
 	// The role is still this installation's to decide.
 	role := admin.api(http.MethodPut, fmt.Sprintf("/users/%d/role", made.ID),
-		map[string]any{"role": "admin"})
+		map[string]any{"role": "Superuser"})
 
 	if role.Status != http.StatusOK {
 		t.Errorf("changing a directory account's role answered %d\n%s",

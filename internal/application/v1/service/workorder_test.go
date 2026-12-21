@@ -55,7 +55,7 @@ func newWorkOrderWorld(t *testing.T) workOrderWorld {
 		}
 	}
 
-	agentRole, _ := w.roles.GetByName(ctx, model.RoleAgent)
+	agentRole, _ := w.roles.GetByName(ctx, model.RoleChangeReader)
 	customerRole, _ := w.roles.GetByName(ctx, model.RoleCustomer)
 	w.colleague, _ = w.users.Save(ctx, &model.User{Name: "Carl Colleague", Email: "carl@example.com",
 		RoleID: agentRole.ID})

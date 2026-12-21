@@ -28,7 +28,7 @@ func TestTheDirectoryAndProviderSecretsAreShownKeptAndNeverHeld(t *testing.T) {
 	if status := p.askThePage("PUT", "/settings/ldap", `JSON.stringify({
 		enabled: false, host: 'ldap.example.com', port: 389, baseDn: 'ou=people,dc=example,dc=com',
 		bindDn: 'cn=reader,dc=example,dc=com', bindPassword: 'the-bind-secret', userFilter: '(uid=%s)',
-		nameAttribute: 'cn', emailAttribute: 'mail', idAttribute: 'entryUUID', defaultRole: 'agent' })`); status != "200" {
+		nameAttribute: 'cn', emailAttribute: 'mail', idAttribute: 'entryUUID', defaultRole: '' })`); status != "200" {
 		t.Fatalf("storing a directory answered %s", status)
 	}
 

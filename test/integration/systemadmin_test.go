@@ -23,7 +23,7 @@ func TestTheAdministratorAdministers(t *testing.T) {
 	// Accounts and roles.
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Olaf", "email": "olaf@example.com",
-		"role": "agent", "password": "olaf-password-1",
+		"password": "olaf-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	admin.must(admin.api(http.MethodGet, "/users", nil), http.StatusOK)
@@ -67,14 +67,14 @@ func TestTheAdministratorsRightsCannotBeChangedAtAll(t *testing.T) {
 	var held []string
 
 	for _, role := range roles.Items {
-		if role.Name == "admin" {
+		if role.Name == "Superuser" {
 			adminRole = role.ID
 			held = role.Permissions
 		}
 	}
 
 	if adminRole == 0 {
-		t.Fatal("there is no admin role")
+		t.Fatal("there is no Superuser role")
 	}
 
 	// Everything on the staff side, and the portal not.

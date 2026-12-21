@@ -31,8 +31,8 @@ func newDemoWorld(t *testing.T) demoWorld {
 	ctx := context.Background()
 	users := memory.NewUserRepository()
 	roles := memory.NewRoleRepository(users)
-	adminRole, _ := roles.GetByName(ctx, model.RoleAdmin)
-	agentRole, _ := roles.GetByName(ctx, model.RoleAgent)
+	adminRole, _ := roles.GetByName(ctx, model.RoleSuperuser)
+	agentRole, _ := roles.GetByName(ctx, model.RoleTicketAgentBase)
 
 	admin, err := users.Save(ctx, &model.User{Name: "Administrator", Email: service.SystemUserEmail,
 		RoleID: adminRole.ID})

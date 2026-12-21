@@ -19,7 +19,7 @@ import (
 func TestASecondFactorCodeOpensOneSignInOnly(t *testing.T) {
 	f := newFixture(t)
 	email := "two.factor@example.com"
-	id := localUserWithRole(t, f, email, model.RoleAgent)
+	id := localUserWithRole(t, f, email, model.RoleTicketAgentBase)
 
 	secret, err := security.NewTOTPSecret()
 	if err != nil {

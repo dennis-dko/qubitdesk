@@ -114,8 +114,9 @@ func TestARolesDashboardIsWhereItsAgentsStart(t *testing.T) {
 
 	var agentRole uint
 
+	// The agent's main role, the one whose dashboard an agent starts with.
 	for _, role := range roles.Items {
-		if role.Name == "agent" {
+		if role.Name == agentRoles[0] {
 			agentRole = role.ID
 		}
 	}

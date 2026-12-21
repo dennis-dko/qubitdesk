@@ -103,9 +103,9 @@ func TestADefaultRoleThatAdministersIsNotHandedOut(t *testing.T) {
 			t.Fatalf("login: %v", err)
 		}
 
-		if got := roleOf(t, f, "new.person@example.com"); got != model.RoleAgent {
+		if got := roleOf(t, f, "new.person@example.com"); got != model.RoleTicketAgentBase {
 			t.Errorf("with %s on the default role the account starts as %q, want %q",
-				right, got, model.RoleAgent)
+				right, got, model.RoleTicketAgentBase)
 		}
 	}
 }
@@ -124,8 +124,8 @@ func TestADefaultRoleThatIsGoneFallsBackToTheEverydayOne(t *testing.T) {
 		t.Fatalf("sync: %v", err)
 	}
 
-	if got := roleOf(t, f.fixture, "arrived@example.com"); got != model.RoleAgent {
-		t.Errorf("the account starts as %q, want %q", got, model.RoleAgent)
+	if got := roleOf(t, f.fixture, "arrived@example.com"); got != model.RoleTicketAgentBase {
+		t.Errorf("the account starts as %q, want %q", got, model.RoleTicketAgentBase)
 	}
 }
 

@@ -1587,9 +1587,10 @@ td > select {
 td.pick, th.pick { padding-right: 0; width: 1px; }
 td.pick input, th.pick input { cursor: pointer; margin: 0; }
 
-/* The room around a selection box, 24 pixels square, which is what a finger can
+/* The room around a selection box, 24 pixels square, which is what a pointer can
    hit beside the next row's box; the box itself is 13. A label, so a tap on the
-   room ticks the box. */
+   room ticks the box. A finger asks for the 44 a touch guideline does, as every
+   other control here gives it. */
 .pick-hit {
   align-items: center;
   cursor: pointer;
@@ -1598,6 +1599,10 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
   min-height: 24px;
   min-width: 24px;
   vertical-align: middle;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .pick-hit { min-height: 44px; min-width: 44px; }
 }
 
 /* The bar under a table, shown only while something is ticked: a pane of the
@@ -2633,8 +2638,8 @@ button.secondary:active,
    round a change's fields among them. */
 fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
 
-.perms, .queue-access, .queue-mail { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--button-space); padding: 12px 14px; }
-.perms legend, .queue-access legend, .queue-mail legend { color: var(--muted); font-size: 12px; padding: 0 6px; text-transform: uppercase; }
+.perms, .queue-access, .queue-mail, .role-reach { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--button-space); padding: 12px 14px; }
+.perms legend, .queue-access legend, .queue-mail legend, .role-reach legend { color: var(--muted); font-size: 12px; padding: 0 6px; text-transform: uppercase; }
 
 /* A configuration item's attributes, laid out as its class's definition orders
    them: a section is a bordered group named by its legend, nested as deep as

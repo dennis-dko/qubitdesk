@@ -144,6 +144,10 @@ func TestTheInstallationsCalendarIsChosenOnTheCard(t *testing.T) {
 		p.click("#sysconfig-submit"))
 	p.waitGone("#form-sysconfig")
 
+	// The row is drawn again once the save has landed, and the form goes away
+	// before that.
+	p.settled()
+
 	var named string
 
 	p.evalJSON(`JSON.stringify(`+row+`.textContent)`, &named)

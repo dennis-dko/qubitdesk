@@ -11,9 +11,9 @@ import (
 
 // A role says where it is used: by the agents on the staff side, by customers
 // in the portal, or by both. Nothing said is the agents'; a context there is
-// not is refused; a correction that says nothing of it keeps it; and a shipped
-// role keeps the context it ships with - the customer role the customers', the
-// others the agents'.
+// not is refused; a correction that says nothing of it keeps it; and a fixed
+// role keeps the context it ships with - Customer the customers', the others
+// the agents'.
 func TestARoleSaysWhereItIsUsed(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
@@ -52,7 +52,8 @@ func TestARoleSaysWhereItIsUsed(t *testing.T) {
 	}
 
 	for name, want := range map[string]model.UsageContext{
-		model.RoleAdmin: model.UsageAgent, model.RoleAgent: model.UsageAgent, model.RoleCustomer: model.UsageCustomer,
+		model.RoleSuperuser: model.UsageAgent, model.RoleSystemAdmin: model.UsageAgent,
+		model.RoleAgentUser: model.UsageAgent, model.RoleCustomer: model.UsageCustomer,
 	} {
 		shipped, err := f.roleRepo.GetByName(ctx, name)
 		if err != nil {

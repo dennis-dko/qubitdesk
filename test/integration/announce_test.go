@@ -289,7 +289,7 @@ func TestARoleChangeReachesTheStreamOfTheAccountItWasMadeTo(t *testing.T) {
 	// does nothing at all - which is the whole point of the case.
 	admin.must(admin.api(http.MethodPut,
 		fmt.Sprintf("/users/%d/role", before.User.ID),
-		map[string]any{"role": "admin"}), http.StatusOK)
+		map[string]any{"role": "Superuser"}), http.StatusOK)
 
 	deadline := time.After(30 * time.Second)
 

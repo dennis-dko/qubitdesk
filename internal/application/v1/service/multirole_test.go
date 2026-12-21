@@ -19,8 +19,8 @@ func TestMovingAnAccountToAnotherRoleLeavesItNothingOfTheOld(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	writer, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Ticket Writer", Permissions: []string{model.PermTicketWrite}})
-	reader, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Ticket Reader", Permissions: []string{model.PermTicketRead}})
+	writer, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Desk Writer", Permissions: []string{model.PermTicketWrite}})
+	reader, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Desk Reader", Permissions: []string{model.PermTicketRead}})
 
 	account, err := f.userRepo.Save(ctx, &model.User{
 		Name: "Agnes", Email: "agnes@example.com", RoleID: writer.ID, RoleIDs: []uint{writer.ID},
@@ -34,7 +34,7 @@ func TestMovingAnAccountToAnotherRoleLeavesItNothingOfTheOld(t *testing.T) {
 	}
 
 	if read, _ := f.userRepo.GetByID(ctx, account.ID); !slices.Equal(read.Roles(), []uint{reader.ID}) {
-		t.Errorf("moved to the Ticket Reader, the account holds %v; want the Ticket Reader alone", read.Roles())
+		t.Errorf("moved to the Desk Reader, the account holds %v; want the Desk Reader alone", read.Roles())
 	}
 
 	caller, err := f.auth.PrincipalByID(ctx, account.ID)
@@ -43,7 +43,7 @@ func TestMovingAnAccountToAnotherRoleLeavesItNothingOfTheOld(t *testing.T) {
 	}
 
 	if caller.Can(model.PermTicketWrite) {
-		t.Error("moved to the Ticket Reader, the account still writes tickets; want the old role's rights gone")
+		t.Error("moved to the Desk Reader, the account still writes tickets; want the old role's rights gone")
 	}
 }
 
@@ -55,8 +55,8 @@ func TestAnAccountHoldsTheRightsOfEveryRoleItHolds(t *testing.T) {
 	users := memory.NewUserRepository()
 	roles := memory.NewRoleRepository(users)
 
-	reader, _ := roles.Save(ctx, &model.Role{Name: "Ticket Reader", Permissions: []string{model.PermTicketRead}})
-	faq, _ := roles.Save(ctx, &model.Role{Name: "FAQ Reader", Permissions: []string{model.PermFAQRead}})
+	reader, _ := roles.Save(ctx, &model.Role{Name: "Desk Reader", Permissions: []string{model.PermTicketRead}})
+	faq, _ := roles.Save(ctx, &model.Role{Name: "Desk Librarian", Permissions: []string{model.PermFAQRead}})
 	agent, _ := roles.Save(ctx, &model.Role{Name: "Servicedesk", Permissions: []string{model.PermTicketWrite}})
 
 	account, err := users.Save(ctx, &model.User{
@@ -78,7 +78,7 @@ func TestAnAccountHoldsTheRightsOfEveryRoleItHolds(t *testing.T) {
 	}
 
 	if caller.Role == nil || caller.Role.ID != reader.ID || len(caller.Roles) != 3 {
-		t.Errorf("the principal holds %v as its main role and %d roles; want the Ticket Reader first of three",
+		t.Errorf("the principal holds %v as its main role and %d roles; want the Desk Reader first of three",
 			caller.Role, len(caller.Roles))
 	}
 
@@ -107,8 +107,8 @@ func TestAnAccountIsGivenEveryRoleItIsGiven(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	reader, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Ticket Reader", Permissions: []string{model.PermTicketRead}})
-	faq, _ := f.roleRepo.Save(ctx, &model.Role{Name: "FAQ Reader", Permissions: []string{model.PermFAQRead}})
+	reader, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Desk Reader", Permissions: []string{model.PermTicketRead}})
+	faq, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Desk Librarian", Permissions: []string{model.PermFAQRead}})
 	keeper, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Role Keeper", Permissions: []string{model.PermRoleWrite}})
 
 	created, err := f.users.CreateUser(ctx, command.CreateUserCommand{
@@ -119,7 +119,7 @@ func TestAnAccountIsGivenEveryRoleItIsGiven(t *testing.T) {
 	}
 
 	if got := created.Result.Roles; !slices.Equal(got, []string{reader.Name, faq.Name}) {
-		t.Errorf("created holding %v; want the Ticket Reader, named as the main role, and the FAQ Reader once", got)
+		t.Errorf("created holding %v; want the Desk Reader, named as the main role, and the Desk Librarian once", got)
 	}
 
 	id := created.Result.ID
@@ -130,7 +130,7 @@ func TestAnAccountIsGivenEveryRoleItIsGiven(t *testing.T) {
 	}
 
 	if got := updated.Result.Roles; !slices.Equal(got, []string{faq.Name}) || updated.Result.Role != faq.Name {
-		t.Errorf("given the FAQ Reader alone, the account holds %v with %q as its main role", got, updated.Result.Role)
+		t.Errorf("given the Desk Librarian alone, the account holds %v with %q as its main role", got, updated.Result.Role)
 	}
 
 	_, err = f.users.UpdateUser(ctx, command.UpdateUserCommand{ID: id, Roles: []string{}})
@@ -148,11 +148,11 @@ func TestAnAccountIsGivenEveryRoleItIsGiven(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = f.users.UpdateUser(ctx, command.UpdateUserCommand{ID: admin.ID, Roles: []string{model.RoleAgent}})
+	_, err = f.users.UpdateUser(ctx, command.UpdateUserCommand{ID: admin.ID, Roles: []string{model.RoleTicketAgentBase}})
 	requireKind(t, err, apperror.KindConflict)
 
 	if _, err := f.users.UpdateUser(ctx, command.UpdateUserCommand{
-		ID: admin.ID, Roles: []string{model.RoleAgent, keeper.Name},
+		ID: admin.ID, Roles: []string{model.RoleTicketAgentBase, keeper.Name},
 	}); err != nil {
 		t.Errorf("the built-in administrator given the agent role and one that keeps the roles was refused: %v", err)
 	}

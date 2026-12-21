@@ -141,7 +141,7 @@ func TestARunNamesOnlyTheAccessItChanged(t *testing.T) {
 		}
 
 		run := service.NewLDAPSyncService(f.directory, f.userRepo, f.roleRepo, f.owned, f.purger,
-			sessionsThatStick{f.sessionRepo}, f.runs, 1, model.RoleAgent)
+			sessionsThatStick{f.sessionRepo}, f.runs, 1, []string{model.RoleTicketAgentBase})
 
 		report, err := run.Sync(ctx)
 		if err == nil {

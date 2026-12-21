@@ -343,6 +343,9 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// The text modules and the knowledge base's categories, rights of their own.
 		20261221160000: {UP: func(d migration.Datasource) error { return giveTheNewRightsToTheirHolders(d, dialect) }},
+
+		// The roles QubitDesk ships, as the help desk it follows ships them.
+		20261221170000: {UP: func(d migration.Datasource) error { return shipTheHelpDeskRoles(d, dialect) }},
 	})
 }
 
@@ -2772,6 +2775,194 @@ func giveTheNewRightsToTheirHolders(d migration.Datasource, dialect string) erro
 		for _, id := range roles {
 			if _, err := d.SQL.Exec(insert, id, move.to); err != nil {
 				return fmt.Errorf("giving role %d %s: %w", id, move.to, err)
+			}
+		}
+	}
+
+	return nil
+}
+
+// roleNamed and queueNamed find a role and a team by name: how many there are,
+// and the id of the one there is.
+const (
+	roleNamed  = "SELECT COUNT(*), COALESCE(MAX(id), 0) FROM roles WHERE name = ?"
+	queueNamed = "SELECT COUNT(*), COALESCE(MAX(id), 0) FROM queues WHERE name = ?"
+)
+
+// shipTheHelpDeskRoles brings an installation to the roles QubitDesk ships, as
+// the help desk it follows ships them, whatever this chain seeded it with.
+//
+// Written as a reconciliation rather than as steps, because the seed earlier in
+// the chain reads model.DefaultRoles() as it runs: a fresh installation was
+// seeded with these roles already, and one seeded before holds the three roles
+// that shipped then. Those three are renamed rather than replaced - admin to
+// Superuser, customer to Customer, agent to Ticket Agent - so that every
+// account, every team's access and every dashboard they had stays theirs; then
+// every shipped role is set as it ships, the Service Desk's ticket role is given
+// its teams, and an account that held the agent's role is given the rest of the
+// roles a new account starts with.
+func shipTheHelpDeskRoles(d migration.Datasource, dialect string) error {
+	query := func(statement string) string { return sqldb.Rebind(dialect, statement) }
+
+	idOf := func(named, name string) (int64, error) {
+		var count, id int64
+
+		err := d.SQL.QueryRow(query(named), name).Scan(&count, &id)
+
+		return id, err
+	}
+
+	for _, rename := range [][2]string{
+		{"admin", model.RoleSuperuser}, {"customer", model.RoleCustomer}, {"agent", model.RoleTicketAgent},
+	} {
+		if taken, err := idOf(roleNamed, rename[1]); err != nil || taken != 0 {
+			if err != nil {
+				return fmt.Errorf("asking whether %q is there: %w", rename[1], err)
+			}
+
+			continue
+		}
+
+		if _, err := d.SQL.Exec(query("UPDATE roles SET name = ? WHERE name = ?"), rename[1], rename[0]); err != nil {
+			return fmt.Errorf("renaming %q to %q: %w", rename[0], rename[1], err)
+		}
+	}
+
+	for _, role := range model.DefaultRoles() {
+		if err := shipRole(d, query, idOf, role); err != nil {
+			return err
+		}
+	}
+
+	desk, err := idOf(roleNamed, model.RoleTicketAgentServiceDesk)
+	if err != nil {
+		return err
+	}
+
+	for _, team := range model.ServiceDeskTeams() {
+		queue, err := idOf(queueNamed, team)
+		if err != nil || queue == 0 {
+			if err != nil {
+				return err
+			}
+
+			continue
+		}
+
+		var granted int64
+		if err := d.SQL.QueryRow(query("SELECT COUNT(*) FROM queue_roles WHERE queue_id = ? AND role_id = ?"),
+			queue, desk).Scan(&granted); err != nil {
+			return err
+		}
+
+		if granted == 0 {
+			if _, err := d.SQL.Exec(query("INSERT INTO queue_roles (queue_id, role_id, access) VALUES (?, ?, 'write')"),
+				queue, desk); err != nil {
+				return fmt.Errorf("letting the Service Desk's ticket role work in %q: %w", team, err)
+			}
+		}
+	}
+
+	return giveTheAgentsTheirRoles(d, query, idOf)
+}
+
+// shipRole sets one shipped role as it ships: added where it is missing, its
+// description, context and reach as shipped, and its rights replaced by those it
+// ships with.
+func shipRole(
+	d migration.Datasource,
+	query func(string) string,
+	idOf func(named, name string) (int64, error),
+	role model.Role,
+) error {
+	id, err := idOf(roleNamed, role.Name)
+	if err != nil {
+		return err
+	}
+
+	columns := []any{role.Description, role.IsSystem, string(role.UsedBy()), string(role.AllTeams), string(role.AllClasses)}
+
+	if id == 0 {
+		if _, err := d.SQL.Exec(query("INSERT INTO roles (description, is_system, usage_context, all_teams, all_classes, name) "+
+			"VALUES (?, ?, ?, ?, ?, ?)"), append(columns, role.Name)...); err != nil {
+			return fmt.Errorf("adding the role %q: %w", role.Name, err)
+		}
+
+		if id, err = idOf(roleNamed, role.Name); err != nil {
+			return err
+		}
+	} else if _, err := d.SQL.Exec(query("UPDATE roles SET description = ?, is_system = ?, usage_context = ?, "+
+		"all_teams = ?, all_classes = ? WHERE id = ?"), append(columns, id)...); err != nil {
+		return fmt.Errorf("setting the role %q as it ships: %w", role.Name, err)
+	}
+
+	for _, statement := range []string{"DELETE FROM role_permissions WHERE role_id = ?", "DELETE FROM role_classes WHERE role_id = ?"} {
+		if _, err := d.SQL.Exec(query(statement), id); err != nil {
+			return fmt.Errorf("clearing what %q grants: %w", role.Name, err)
+		}
+	}
+
+	for _, permission := range role.Permissions {
+		if _, err := d.SQL.Exec(query("INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)"),
+			id, permission); err != nil {
+			return fmt.Errorf("granting %q to %q: %w", permission, role.Name, err)
+		}
+	}
+
+	return nil
+}
+
+// giveTheAgentsTheirRoles gives every account holding Ticket Agent - the
+// agent's role, renamed - the rest of the roles a new account starts with.
+func giveTheAgentsTheirRoles(
+	d migration.Datasource,
+	query func(string) string,
+	idOf func(named, name string) (int64, error),
+) error {
+	agent, err := idOf(roleNamed, model.RoleTicketAgent)
+	if err != nil || agent == 0 {
+		return err
+	}
+
+	rows, err := d.SQL.Query(query("SELECT user_id FROM user_roles WHERE role_id = ?"), agent)
+	if err != nil {
+		return err
+	}
+
+	var agents []int64
+
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			_ = rows.Close()
+
+			return err
+		}
+
+		agents = append(agents, id)
+	}
+
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+
+	for _, name := range model.NewAccountRoles()[1:] {
+		role, err := idOf(roleNamed, name)
+		if err != nil {
+			return err
+		}
+
+		for _, user := range agents {
+			var held int64
+			if err := d.SQL.QueryRow(query("SELECT COUNT(*) FROM user_roles WHERE user_id = ? AND role_id = ?"),
+				user, role).Scan(&held); err != nil {
+				return err
+			}
+
+			if held == 0 {
+				if _, err := d.SQL.Exec(query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)"), user, role); err != nil {
+					return fmt.Errorf("giving account %d the role %q: %w", user, name, err)
+				}
 			}
 		}
 	}

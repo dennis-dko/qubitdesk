@@ -28,9 +28,9 @@ func queuePath(id uint) string { return "/queues/" + strconv.FormatUint(uint64(i
 // An agent sees the queues their role reaches and nothing of the others: a queue
 // they do not reach is not in the list and not found by its id - never refused,
 // because the difference between the two is what they may not learn. They are
-// shown their own line of a queue's access, and not who else reaches it. An
-// installation ships three teams the agents work in, the Service Desk, its
-// Monitoring and the Junk.
+// shown their own line of a queue's access, and not who else reaches it. The
+// agent of this suite works in the Service Desk and its Monitoring through the
+// Service Desk's ticket role, and not in the Junk.
 func TestAnAgentSeesOnlyTheQueuesTheirRoleReaches(t *testing.T) {
 	t.Parallel()
 
@@ -47,13 +47,13 @@ func TestAnAgentSeesOnlyTheQueuesTheirRoleReaches(t *testing.T) {
 
 	agent.must(agent.api(http.MethodGet, "/queues", nil), http.StatusOK).Data(t, &seen)
 
-	shipped := map[string]bool{"Service Desk": true, "Monitoring": true, "Junk": true}
+	shipped := map[string]bool{"Service Desk": true, "Monitoring": true}
 
 	var desk *queueResponse
 
 	for i, queue := range seen.Items {
 		if !shipped[queue.Name] || queue.Reach != "write" {
-			t.Errorf("an agent sees %q, reached as %q; want only the shipped teams, to work in", queue.Name, queue.Reach)
+			t.Errorf("an agent sees %q, reached as %q; want only the Service Desk's teams, to work in", queue.Name, queue.Reach)
 		}
 
 		if queue.Name == "Service Desk" {
@@ -62,7 +62,7 @@ func TestAnAgentSeesOnlyTheQueuesTheirRoleReaches(t *testing.T) {
 	}
 
 	if len(seen.Items) != len(shipped) || desk == nil {
-		t.Fatalf("an agent sees %+v; want the Service Desk, its Monitoring and the Junk", seen.Items)
+		t.Fatalf("an agent sees %+v; want the Service Desk and its Monitoring", seen.Items)
 	}
 
 	if len(desk.Access) != 1 {

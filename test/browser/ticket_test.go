@@ -125,7 +125,7 @@ func TestATicketInAQueueOnlyReadIsShownAndNotOfferedForChange(t *testing.T) {
 	p.awaitJSON(`(async () => {
 		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 		const roles = await api('/roles');
-		const agent = roles.items.find((role) => role.name === 'agent');
+		const agent = roles.items.find((role) => role.name === 'Ticket Agent Base Permission');
 		const queue = await send('/queues', { name: 'Finance', access: [{ roleId: agent.id, level: 'read' }] });
 		await send('/tickets', { title: 'An invoice', queueId: queue.id, body: 'Please pay.' });
 		return true;

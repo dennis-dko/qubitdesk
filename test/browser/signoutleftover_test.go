@@ -144,7 +144,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 
 	p.awaitJSON(`(async () => {
 		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
-		await send('/users', { name: 'Wilma', email: 'wilma@example.com', role: 'agent', password: 'wilma-password-1' });
+		await send('/users', { name: 'Wilma', email: 'wilma@example.com', role: 'Ticket Agent', password: 'wilma-password-1' });
 		const acme = await send('/organisations', { name: 'Acme' });
 		const ann = await send('/contacts', { name: 'Ann', organisationId: acme.id });
 		const queue = (await api('/queues')).items[0];
@@ -193,7 +193,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 	// ticket's number in the list, because opening a ticket puts it there.
 	openers := map[string]string{
 		"form-user":         `#table-users tbody button[data-action="edit"]`,
-		"form-role":         `#table-roles tbody td.actions button`,
+		"form-role":         `#table-roles tbody td.actions [data-action="view"]`,
 		"form-queue":        `#table-queue tbody td.actions button.link:not(.danger)`,
 		"form-state":        `#table-state tbody td.actions button.link:not(.danger)`,
 		"form-priority":     `#table-priority tbody td.actions button.link:not(.danger)`,

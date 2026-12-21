@@ -56,27 +56,23 @@ func TestTheAccountsNameOpensItsControls(t *testing.T) {
 }
 
 // The account's role, beside its name in the bar and at the head of its
-// controls, speaks the language just chosen. In the time recording this was
-// cloned from it was written once, before the new language's words had arrived,
-// so after a switch from the account's own controls the bar said "Erika · User"
-// on a German screen until the next reload.
-//
-// Asked of a customer, because the staff's roles are written alike in both
-// languages - an Agent is an Agent in German too - and only the customer's
-// role is a different word in each.
-func TestTheAccountsRoleSpeaksTheLanguageChosen(t *testing.T) {
+// controls, is shown by its name in every language, as the help desk QubitDesk
+// follows shows its roles' names - and stays so across a change of language,
+// which in the time recording this was cloned from left the bar's words in the
+// language just left until the next reload.
+func TestTheAccountsRoleIsShownByItsNameInEveryLanguage(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 	p.becomeCustomer()
 
-	for _, language := range []struct{ code, role, other string }{{"de", "Kunde", "Customer"}, {"en", "Customer", "Kunde"}} {
-		p.chooseLanguage(language.code)
+	for _, language := range []string{"de", "en"} {
+		p.chooseLanguage(language)
 
 		for _, place := range []string{"#who", "#account-head"} {
-			if said := p.text(place); !strings.Contains(said, language.role) || strings.Contains(said, language.other) {
-				t.Errorf("in %s, %s says %q, want the role as %s", language.code, place, said, language.role)
+			if said := p.text(place); !strings.Contains(said, "Customer") || strings.Contains(said, "Kunde") {
+				t.Errorf("in %s, %s says %q, want the role by its name, Customer", language, place, said)
 			}
 		}
 	}

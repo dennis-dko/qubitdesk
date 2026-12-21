@@ -44,7 +44,7 @@ func TestConcurrentWritesAreServedRatherThanRefused(t *testing.T) {
 
 		admin.must(admin.api(http.MethodPost, "/users", map[string]any{
 			"name": fmt.Sprintf("Writer %d", i), "email": email,
-			"role": "agent", "password": "writer-password-1",
+			"password": "writer-password-1",
 		}), http.StatusCreated, http.StatusOK)
 
 		c := a.newClient()
@@ -123,7 +123,7 @@ func TestAWriteRightAfterSigningInIsServed(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Tarek", "email": "tarek@example.com",
-		"role": "agent", "password": "tarek-password-1",
+		"password": "tarek-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	for attempt := 0; attempt < 5; attempt++ {
@@ -185,7 +185,7 @@ func TestASettingWrittenInPassingDoesNotRevertAnother(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Yusuf", "email": "yusuf@example.com",
-		"role": "agent", "password": "yusuf-password-1",
+		"password": "yusuf-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	// Repeated, because the order of two concurrent writes is not fixed and the

@@ -122,7 +122,7 @@ func TestTheLogIsOnlyReadableByTheBuiltInAdministrator(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Nosy", "email": "nosy@example.com",
-		"role": "agent", "password": "nosy-password-1",
+		"password": "nosy-password-1",
 	}), http.StatusCreated, http.StatusOK)
 
 	user := a.newClient()
@@ -442,13 +442,13 @@ func TestAShippedRolesDescriptionCannotBeChanged(t *testing.T) {
 	}
 
 	for _, role := range roles.Items {
-		if role.Name == "agent" {
+		if role.Name == "Agent User" {
 			shipped.ID, shipped.Name, shipped.Description = role.ID, role.Name, role.Description
 		}
 	}
 
 	if shipped.ID == 0 {
-		t.Fatal("the shipped agent role is missing, so there is nothing to protect")
+		t.Fatal("the fixed Agent User role is missing, so there is nothing to protect")
 	}
 
 	res := c.api(http.MethodPut, fmt.Sprintf("/roles/%d", shipped.ID), map[string]any{

@@ -25,7 +25,7 @@ func TestChangingTheIdentifierAttributeForgetsTheRecordedIdentifiers(t *testing.
 
 	created := admin.api(http.MethodPost, "/users", map[string]any{
 		"name": "Dirk", "email": "dirk@example.com",
-		"role": "agent", "password": "dirk-password-1",
+		"password": "dirk-password-1",
 	})
 
 	var made struct {

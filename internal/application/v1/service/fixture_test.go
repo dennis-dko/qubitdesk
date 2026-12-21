@@ -102,7 +102,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 
 	user, err := f.users.CreateUser(context.Background(), command.CreateUserCommand{
-		Name: "Dennis", Email: "dennis@example.com", Role: model.RoleAgent,
+		Name: "Dennis", Email: "dennis@example.com", Role: model.RoleTicketAgentBase,
 	})
 	if err != nil {
 		t.Fatalf("seed user: %v", err)

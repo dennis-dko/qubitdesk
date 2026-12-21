@@ -31,7 +31,7 @@ func TestAnAccountOnItsInitialPasswordIsShownOnlyWhatItCanUse(t *testing.T) {
 
 	p.awaitJSON(`(async () => {
 		await api('/users', { method: 'POST', body: JSON.stringify({
-			name: 'Erika', email: 'erika@example.com', role: 'agent',
+			name: 'Erika', email: 'erika@example.com', role: 'Ticket Agent',
 		}) });
 		return true;
 	})()`, &made)

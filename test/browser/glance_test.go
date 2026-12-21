@@ -19,7 +19,7 @@ func TestTheGreetingShowsWhoeverRunsTheInstallationHowItStands(t *testing.T) {
 
 	p := openWith(t, "BACKUP_PASSPHRASE=the installation's own passphrase")
 	p.readyAdmin()
-	p.createAccount(t, "erika@example.com", "erika-password-1", "agent")
+	p.createAccount(t, "erika@example.com", "erika-password-1", "Ticket Agent")
 
 	var running string
 

@@ -83,8 +83,8 @@ func newChangeWorld(t *testing.T) changeWorld {
 
 	users := memory.NewUserRepository()
 	roles := memory.NewRoleRepository(users)
-	adminRole, _ := roles.GetByName(ctx, model.RoleAdmin)
-	agentRole, _ := roles.GetByName(ctx, model.RoleAgent)
+	adminRole, _ := roles.GetByName(ctx, model.RoleSuperuser)
+	agentRole, _ := roles.GetByName(ctx, model.RoleChangeReader)
 	admin, _ := users.Save(ctx, &model.User{Name: "Ada Admin", Email: "ada@example.com", RoleID: adminRole.ID})
 	agent, _ := users.Save(ctx, &model.User{Name: "Agnes Agent", Email: "agnes@example.com", RoleID: agentRole.ID})
 	now := time.Date(2026, 11, 21, 23, 30, 0, 0, time.UTC)
@@ -242,7 +242,7 @@ func TestAnAccountOutOfUseIsGivenNoChange(t *testing.T) {
 	ctx := context.Background()
 	w := newChangeWorld(t)
 
-	adminRole, _ := w.roles.GetByName(ctx, model.RoleAdmin)
+	adminRole, _ := w.roles.GetByName(ctx, model.RoleSuperuser)
 
 	otto, err := w.users.Save(ctx, &model.User{Name: "Otto Admin", Email: "otto@example.com", RoleID: adminRole.ID})
 	if err != nil {

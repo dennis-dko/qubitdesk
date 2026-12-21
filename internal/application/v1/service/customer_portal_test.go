@@ -259,7 +259,7 @@ func TestAContactsAccountOnTheStaffSideIsLeftToWhoeverAdministersAccounts(t *tes
 	}
 
 	account := f.account(t, ada.ID)
-	if _, err := f.userDomain.AssignRoleToUser(ctx, account.ID, model.RoleAgent); err != nil {
+	if _, err := f.userDomain.AssignRoleToUser(ctx, account.ID, model.RoleTicketAgentBase); err != nil {
 		t.Fatalf("make the account an agent: %v", err)
 	}
 
@@ -300,10 +300,10 @@ func TestAContactsAccountIsGivenNoRoleThatAdministers(t *testing.T) {
 
 	account := f.account(t, ada.ID)
 
-	_, err := f.users.UpdateUser(ctx, command.UpdateUserCommand{ID: account.ID, Role: ptr(model.RoleAdmin)})
+	_, err := f.users.UpdateUser(ctx, command.UpdateUserCommand{ID: account.ID, Role: ptr(model.RoleSuperuser)})
 	refusedWith(t, err, "portalAccountAdministers")
 
-	_, err = f.userDomain.AssignRoleToUser(ctx, account.ID, model.RoleAdmin)
+	_, err = f.userDomain.AssignRoleToUser(ctx, account.ID, model.RoleSuperuser)
 	refusedWith(t, err, "portalAccountAdministers")
 
 	plus, err := f.roles.CreateRole(ctx, command.CreateRoleCommand{Name: "customer plus", Permissions: []string{model.PermPortalUse}})
@@ -323,7 +323,7 @@ func TestAContactsAccountIsGivenNoRoleThatAdministers(t *testing.T) {
 	}
 
 	if _, err := f.users.UpdateUser(ctx, command.UpdateUserCommand{
-		ID: f.userID, Role: ptr(model.RoleAdmin),
+		ID: f.userID, Role: ptr(model.RoleSuperuser),
 	}); err != nil {
 		t.Errorf("an account no contact signs in with was refused the admin role: %v", err)
 	}

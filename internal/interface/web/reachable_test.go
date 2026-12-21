@@ -253,19 +253,14 @@ func TestEveryPermissionTheInterfaceNamesExists(t *testing.T) {
 	}
 }
 
-// Every role the application ships has a name and an explanation, in both languages.
+// Every role the application ships says what it is for, in both languages.
 //
-// A role is chosen from a dropdown by somebody deciding what a colleague may do, and
-// what the database calls it is an identifier: lowercase, hyphenated, English, and
-// "agent" against "customer" does not say that the difference is whether that person
-// works on the staff side or only reaches the portal. So the screen shows a title and a
-// description, and for the roles that ship both are translated.
-//
-// Four things have to line up for each of them. The German title and the German
-// description, or a German reader picks between two lowercase English words. The English
-// title, because a t() fallback is what an English reader gets and the fallback would
-// otherwise be the identifier itself. And the English description, which is what the
-// seed writes into the database and what a custom role has instead of a translation.
+// A role is chosen by somebody deciding what a colleague may do. Its name is shown
+// as it is in every language, as the help desk QubitDesk follows shows the names of
+// its roles - Superuser, Ticket Agent, FAQ Reader - so what has to line up is the
+// explanation: the English one the seed writes into the database, which is also what
+// a role an installation makes has, and the German one beside it, or a German reader
+// chooses by guessing. And no word is kept for a name or a role that does not ship.
 //
 // Read from the model rather than restated here, so another role cannot arrive with
 // nothing to explain it.
@@ -275,14 +270,11 @@ func TestEverySeededRoleSaysWhatItIsFor(t *testing.T) {
 		t.Fatal("no German dictionary")
 	}
 
-	english := shippedRoleTitles(t)
 	shipped := map[string]bool{}
 
 	for _, role := range model.DefaultRoles() {
 		shipped[role.Name] = true
 
-		// The seed writes an English sentence into the database, which is the fallback
-		// and has to be there too: a custom role has nothing else.
 		if strings.TrimSpace(role.Description) == "" {
 			t.Errorf("the seeded role %q has no description at all, so a custom-role "+
 				"reader would see an empty explanation", role.Name)
@@ -290,77 +282,23 @@ func TestEverySeededRoleSaysWhatItIsFor(t *testing.T) {
 
 		if _, translated := dict["role.desc."+role.Name]; !translated {
 			t.Errorf("the seeded role %q has no German description, so a German reader "+
-				"chooses it from the dropdown by guessing", role.Name)
-		}
-
-		if _, translated := dict["role.name."+role.Name]; !translated {
-			t.Errorf("the seeded role %q has no German name, so a German reader is shown "+
-				"the identifier instead", role.Name)
-		}
-
-		if _, titled := english[role.Name]; !titled {
-			t.Errorf("the seeded role %q has no English title, so an English reader is "+
-				"shown the identifier instead", role.Name)
+				"chooses it by guessing", role.Name)
 		}
 	}
 
-	// And nothing left over, in either direction: a role that was removed leaves its
-	// words behind, and words nobody shows are words nobody notices are wrong.
 	for key := range dict {
-		for _, prefix := range []string{"role.desc.", "role.name."} {
-			name, isRole := strings.CutPrefix(key, prefix)
-			if !isRole {
-				continue
-			}
+		if _, named := strings.CutPrefix(key, "role.name."); named {
+			t.Errorf("%q translates a role's name, which is shown as it is", key)
+		}
 
-			if !shipped[name] {
-				t.Errorf("%q names or explains a role this application does not ship", key)
-			}
+		if name, isRole := strings.CutPrefix(key, "role.desc."); isRole && !shipped[name] {
+			t.Errorf("%q explains a role this application does not ship", key)
 		}
 	}
 
-	for name := range english {
-		if !shipped[name] {
-			t.Errorf("SHIPPED_ROLE_TITLES has an English title for %q, which this "+
-				"application does not ship", name)
-		}
+	if strings.Contains(asset(t, "/app.js"), "SHIPPED_ROLE_TITLES") {
+		t.Error("app.js keeps titles for the shipped roles, whose names are shown as they are")
 	}
-}
-
-// shippedRoleTitles reads the English titles out of app.js.
-//
-// They live there rather than in the model because they are what a t() fallback shows,
-// and a fallback is the interface's own business: the server sends an identifier and an
-// English sentence, and neither of those is a title.
-func shippedRoleTitles(t *testing.T) map[string]string {
-	t.Helper()
-
-	js := asset(t, "/app.js")
-
-	start := strings.Index(js, "const SHIPPED_ROLE_TITLES = {")
-	if start < 0 {
-		t.Fatal("app.js has no SHIPPED_ROLE_TITLES, so this guard is no longer reading " +
-			"what an English reader is shown")
-	}
-
-	end := strings.Index(js[start:], "};")
-	if end < 0 {
-		t.Fatal("SHIPPED_ROLE_TITLES is not closed")
-	}
-
-	found := map[string]string{}
-
-	for _, match := range regexp.MustCompile(`'?([a-z-]+)'?:\s*'([^']+)'`).
-		FindAllStringSubmatch(js[start:start+end], -1) {
-		found[match[1]] = match[2]
-	}
-
-	if len(found) == 0 {
-		t.Fatal("SHIPPED_ROLE_TITLES parsed as empty; the shape changed and this guard " +
-			"no longer guards anything")
-	}
-
-	return found
 }
 
 // Nothing on screen asks which person.

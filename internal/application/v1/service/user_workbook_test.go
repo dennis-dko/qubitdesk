@@ -18,10 +18,10 @@ func TestAWorkbookRowGivesAnAccountEveryRoleItNames(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 
-	reader, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Ticket Reader", Permissions: []string{model.PermTicketRead}})
+	reader, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Desk Reader", Permissions: []string{model.PermTicketRead}})
 	book := service.NewUserWorkbookService(f.userRepo, f.roleRepo, f.users)
 
-	row := spreadsheet.UserRow{Number: 2, Email: "dennis@example.com", Roles: "Ticket Reader, agent"}
+	row := spreadsheet.UserRow{Number: 2, Email: "dennis@example.com", Roles: "Desk Reader, Ticket Agent Base Permission"}
 
 	plan, err := book.PlanUsers(ctx, "", []spreadsheet.UserRow{row}, nil)
 	if err != nil {
@@ -36,10 +36,10 @@ func TestAWorkbookRowGivesAnAccountEveryRoleItNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	agent, _ := f.roleRepo.GetByName(ctx, model.RoleAgent)
+	agent, _ := f.roleRepo.GetByName(ctx, model.RoleTicketAgentBase)
 
 	if account, _ := f.userRepo.GetByID(ctx, f.userID); !slices.Equal(account.Roles(), []uint{reader.ID, agent.ID}) {
-		t.Errorf("written, the account holds %v; want the Ticket Reader first, then the agent role", account.Roles())
+		t.Errorf("written, the account holds %v; want the Desk Reader first, then the agent role", account.Roles())
 	}
 
 	again, err := book.PlanUsers(ctx, "", []spreadsheet.UserRow{row}, nil)
@@ -51,7 +51,7 @@ func TestAWorkbookRowGivesAnAccountEveryRoleItNames(t *testing.T) {
 		t.Errorf("read again, the row is planned as %q; want it to change nothing", again.Rows[0].State)
 	}
 
-	row.Roles = "agent, Nobody's Role"
+	row.Roles = "Desk Reader, Nobody's Role"
 
 	refused, err := book.PlanUsers(ctx, "", []spreadsheet.UserRow{row}, nil)
 	if err != nil {

@@ -25,7 +25,7 @@ func TestAnAutomatorIsOfferedWhatAStepCanName(t *testing.T) {
 		await send('/roles', { name: 'automator', permissions: ['automation:write'] });
 		await send('/users', { name: 'Otto', email: 'otto@example.com', role: 'automator',
 			password: 'otto-password-1' });
-		await send('/users', { name: 'Agnes', email: 'agnes@example.com', role: 'agent',
+		await send('/users', { name: 'Agnes', email: 'agnes@example.com', role: 'Ticket Agent',
 			password: 'agnes-password-1' });
 		return true;
 	})()`, &made)

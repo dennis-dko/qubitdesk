@@ -73,7 +73,7 @@ func (f *fixture) user(t *testing.T, email string, roleID uint, system bool) *mo
 
 func TestAssigningARoleToAnOrdinaryUser(t *testing.T) {
 	f := newFixture(t)
-	everyday := f.role(t, model.RoleAgent, model.AgentPermissions()...)
+	everyday := f.role(t, model.RoleTicketAgentBase, model.AgentPermissions()...)
 
 	// A custom role an installation could create, which is all this case needs -
 	// somewhere to move somebody.
@@ -96,11 +96,11 @@ func TestAssigningARoleToAnOrdinaryUser(t *testing.T) {
 // tidying up permissions.
 func TestTheBuiltInAdministratorCannotLoseAdministrationRights(t *testing.T) {
 	f := newFixture(t)
-	admin := f.role(t, model.RoleAdmin, model.AdminPermissions()...)
-	agent := f.role(t, model.RoleAgent, model.AgentPermissions()...)
+	admin := f.role(t, model.RoleSuperuser, model.AdminPermissions()...)
+	agent := f.role(t, model.RoleTicketAgentBase, model.AgentPermissions()...)
 	system := f.user(t, "admin@local", admin.ID, true)
 
-	_, err := f.userDomain.AssignRoleToUser(context.Background(), system.ID, model.RoleAgent)
+	_, err := f.userDomain.AssignRoleToUser(context.Background(), system.ID, model.RoleTicketAgentBase)
 	if err == nil {
 		t.Fatal("the built-in administrator was moved to a role that cannot administer")
 	}
@@ -124,7 +124,7 @@ func TestTheBuiltInAdministratorCannotLoseAdministrationRights(t *testing.T) {
 // is about the capability, not about pinning it to one particular role.
 func TestTheBuiltInAdministratorCanMoveToAnotherAdministeringRole(t *testing.T) {
 	f := newFixture(t)
-	admin := f.role(t, model.RoleAdmin, model.AdminPermissions()...)
+	admin := f.role(t, model.RoleSuperuser, model.AdminPermissions()...)
 	other := f.role(t, "superuser", model.PermRoleWrite, model.PermUserWrite)
 	system := f.user(t, "admin@local", admin.ID, true)
 
@@ -140,7 +140,7 @@ func TestTheBuiltInAdministratorCanMoveToAnotherAdministeringRole(t *testing.T) 
 
 func TestAssigningARoleThatDoesNotExist(t *testing.T) {
 	f := newFixture(t)
-	everyday := f.role(t, model.RoleAgent, model.AgentPermissions()...)
+	everyday := f.role(t, model.RoleTicketAgentBase, model.AgentPermissions()...)
 	user := f.user(t, "someone@example.com", everyday.ID, false)
 
 	if _, err := f.userDomain.AssignRoleToUser(context.Background(), user.ID, "wizard"); err == nil {
@@ -150,9 +150,9 @@ func TestAssigningARoleThatDoesNotExist(t *testing.T) {
 
 func TestAssigningARoleToAUserThatDoesNotExist(t *testing.T) {
 	f := newFixture(t)
-	f.role(t, model.RoleAgent, model.AgentPermissions()...)
+	f.role(t, model.RoleTicketAgentBase, model.AgentPermissions()...)
 
-	if _, err := f.userDomain.AssignRoleToUser(context.Background(), 9999, model.RoleAgent); err == nil {
+	if _, err := f.userDomain.AssignRoleToUser(context.Background(), 9999, model.RoleTicketAgentBase); err == nil {
 		t.Error("a role was assigned to a user that does not exist")
 	}
 }

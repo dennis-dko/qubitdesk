@@ -35,7 +35,7 @@ func filled(t *testing.T) (*sql.DB, *model.User) {
 	db := newTestDB(t)
 	ctx := context.Background()
 
-	role, err := sqldb.NewRoleRepository(db, sqldb.DialectSQLite).GetByName(ctx, model.RoleAgent)
+	role, err := sqldb.NewRoleRepository(db, sqldb.DialectSQLite).GetByName(ctx, model.RoleTicketAgentBase)
 	if err != nil {
 		t.Fatalf("read seeded role: %v", err)
 	}
@@ -187,7 +187,7 @@ func TestABackupRestoresWhatWasBackedUp(t *testing.T) {
 	}
 
 	// And the next account gets an id of its own rather than one the restore wrote.
-	role, _ := sqldb.NewRoleRepository(restored, sqldb.DialectSQLite).GetByName(ctx, model.RoleAgent)
+	role, _ := sqldb.NewRoleRepository(restored, sqldb.DialectSQLite).GetByName(ctx, model.RoleTicketAgentBase)
 
 	next, err := sqldb.NewUserRepository(restored, sqldb.DialectSQLite).Save(ctx, &model.User{
 		Name: "Next", Email: "next@example.com", RoleID: role.ID,

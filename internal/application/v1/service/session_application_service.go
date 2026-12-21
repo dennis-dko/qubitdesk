@@ -72,9 +72,9 @@ type SessionService struct {
 	// lifetime when absent, which is what the tests rely on.
 	limits *LimitsProvider
 
-	// defaultRole is given to an account provisioned from the directory when the
-	// directory settings name no role that may be given; see roleForArrival.
-	defaultRole string
+	// defaultRoles are given to an account provisioned from the directory when
+	// the directory settings name no role that may be given; see rolesForArrival.
+	defaultRoles []string
 
 	// spent is the time step of the last second-factor code each account had
 	// accepted; see spendTOTP.
@@ -103,13 +103,13 @@ func NewSessionService(
 	lifetime time.Duration,
 ) *SessionService {
 	return &SessionService{
-		users:       users,
-		roles:       roles,
-		sessions:    sessions,
-		auth:        auth,
-		lifetime:    lifetime,
-		defaultRole: model.RoleAgent,
-		spent:       map[uint]int64{},
+		users:        users,
+		roles:        roles,
+		sessions:     sessions,
+		auth:         auth,
+		lifetime:     lifetime,
+		defaultRoles: model.NewAccountRoles(),
+		spent:        map[uint]int64{},
 	}
 }
 
@@ -164,11 +164,11 @@ func (s *SessionService) sessionLifetime(ctx context.Context) time.Duration {
 }
 
 // WithExternalAuth attaches a directory to authenticate against.
-func (s *SessionService) WithExternalAuth(external ExternalAuthenticator, defaultRole string) *SessionService {
+func (s *SessionService) WithExternalAuth(external ExternalAuthenticator, defaultRoles []string) *SessionService {
 	s.external = external
 
-	if defaultRole != "" {
-		s.defaultRole = defaultRole
+	if len(defaultRoles) > 0 {
+		s.defaultRoles = defaultRoles
 	}
 
 	return s

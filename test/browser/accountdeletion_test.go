@@ -26,9 +26,9 @@ func TestDeletingAnAccountAsksFirst(t *testing.T) {
 	p.awaitJSON(`(async () => {
 		const queue = (await api('/queues')).items[0];
 		await api('/users', { method: 'POST', body: JSON.stringify({
-			name: 'Dora Idle', email: 'dora@example.com', role: 'agent', password: 'dora-password-1' }) });
+			name: 'Dora Idle', email: 'dora@example.com', role: 'Ticket Agent', password: 'dora-password-1' }) });
 		const otto = await api('/users', { method: 'POST', body: JSON.stringify({
-			name: 'Otto Owner', email: 'otto@example.com', role: 'agent', password: 'otto-password-1' }) });
+			name: 'Otto Owner', email: 'otto@example.com', role: 'Ticket Agent', password: 'otto-password-1' }) });
 		await api('/tickets', { method: 'POST', body: JSON.stringify(
 			{ title: 'Printer', queueId: queue.id, body: 'It jams.', ownerId: otto.id }) });
 		await refreshAll();

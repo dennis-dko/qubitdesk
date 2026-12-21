@@ -48,7 +48,7 @@ func TestALongTablePagesAndSearches(t *testing.T) {
 		for (let i = 1; i <= 29; i++) {
 			const number = String(i).padStart(2, '0');
 			await api('/users', { method: 'POST', body: JSON.stringify({
-				name: 'Person ' + number, email: 'person' + number + '@example.com', role: i > 20 ? 'customer' : 'agent',
+				name: 'Person ' + number, email: 'person' + number + '@example.com', role: i > 20 ? 'Customer' : 'Ticket Agent',
 			}) });
 		}
 		await loadUsers();
@@ -255,7 +255,7 @@ func TestATablesFilterSearchAndSortReadTheRoleAPickerShows(t *testing.T) {
 		for (let i = 1; i <= 11; i++) {
 			const number = String(i).padStart(2, '0');
 			await api('/users', { method: 'POST', body: JSON.stringify({
-				name: 'Person ' + number, email: 'person' + number + '@example.com', role: i > 7 ? 'customer' : 'agent',
+				name: 'Person ' + number, email: 'person' + number + '@example.com', role: i > 7 ? 'Customer' : 'Ticket Agent',
 			}) });
 		}
 		await loadUsers();
@@ -269,8 +269,8 @@ func TestATablesFilterSearchAndSortReadTheRoleAPickerShows(t *testing.T) {
 	p.evalJSON(`JSON.stringify([...document.querySelectorAll('`+tools+` select.pager-choice option')]
 		.map((option) => option.textContent))`, &offered)
 
-	if strings.Join(offered, "|") != "All|Administrator|Agent|Customer" {
-		t.Errorf("the role filter offers %q; want All and the three roles", offered)
+	if strings.Join(offered, "|") != "All|Customer|Superuser|Ticket Agent" {
+		t.Errorf("the role filter offers %q; want All and the three roles the accounts hold", offered)
 	}
 
 	p.run("show the customers", p.chooseOption(tools+` select.pager-choice`, "Customer"))
@@ -289,7 +289,7 @@ func TestATablesFilterSearchAndSortReadTheRoleAPickerShows(t *testing.T) {
 	})()`, nil))
 	p.waitForText(card+` .pager-range`, "of 12")
 
-	// Twice: ascending, then descending, which puts the customers first.
+	// Twice: ascending, then descending, which puts the agents first.
 	for range 2 {
 		p.run("sort by role", p.click(`#table-users thead th[data-filter] .sort-toggle`))
 	}
@@ -297,9 +297,7 @@ func TestATablesFilterSearchAndSortReadTheRoleAPickerShows(t *testing.T) {
 	p.waitEvaluates("the table is sorted by role, last first",
 		`document.querySelector('#table-users thead th[data-filter]').getAttribute('aria-sort')`, "descending")
 
-	if first := p.text(`#table-users tbody tr:first-child`); !strings.Contains(first, "Person 08") &&
-		!strings.Contains(first, "Person 09") && !strings.Contains(first, "Person 10") &&
-		!strings.Contains(first, "Person 11") {
-		t.Errorf("sorted by role, last first, the table begins with %q; want a customer", first)
+	if first := p.text(`#table-users tbody tr:first-child`); !strings.Contains(first, "Ticket Agent") {
+		t.Errorf("sorted by role, last first, the table begins with %q; want an agent", first)
 	}
 }

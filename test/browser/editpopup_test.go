@@ -56,7 +56,7 @@ func TestACorrectionOpensOverTheListItWasOpenedFrom(t *testing.T) {
 
 	for name, address := range map[string]string{"Anna Attic": "anna@example.com", "Carl Cellar": "carl@example.com"} {
 		if status := p.askThePage("POST", "/users",
-			fmt.Sprintf(`JSON.stringify({ name: %q, email: %q, role: 'agent' })`, name, address)); status != "201" {
+			fmt.Sprintf(`JSON.stringify({ name: %q, email: %q, role: 'Ticket Agent' })`, name, address)); status != "201" {
 			t.Fatalf("creating %s answered %s", name, status)
 		}
 	}
@@ -169,7 +169,7 @@ func TestAShippedRoleClosesWithDoneOrAPressBesideIt(t *testing.T) {
 	p.readyAdmin()
 	p.showView("roles")
 
-	p.run("open a shipped role", p.click(`#table-roles tbody td.actions button`))
+	p.run("open a shipped role", p.click(`#table-roles tbody tr:first-child [data-action="view"]`))
 	p.waitShown("#form-role")
 
 	if !p.visible("#role-done") || p.visible("#role-reset") || p.visible(`#form-role button[type="submit"]`) {
@@ -180,7 +180,7 @@ func TestAShippedRoleClosesWithDoneOrAPressBesideIt(t *testing.T) {
 	p.waitGone("#form-role")
 
 	// Beside the window, on the dimmed screen around it.
-	p.run("open it again", p.click(`#table-roles tbody td.actions button`))
+	p.run("open it again", p.click(`#table-roles tbody tr:first-child [data-action="view"]`))
 	p.waitShown("#form-role")
 	p.run("press beside it", chromedp.MouseClickXY(8, 400))
 	p.waitGone("#form-role")

@@ -102,11 +102,9 @@ func (s *TicketApplicationService) Assignees(
 		return nil, err
 	}
 
-	working := map[uint]bool{}
-
+	byID := make(map[uint]*model.Role, len(roles))
 	for _, role := range roles {
-		level, reached := Reach(&Principal{Role: role, Permissions: role.Permissions}, queue)
-		working[role.ID] = role.Has(model.PermTicketWrite) && reached && level == model.AccessWrite
+		byID[role.ID] = role
 	}
 
 	users, err := s.users.GetAll(ctx)
@@ -117,8 +115,23 @@ func (s *TicketApplicationService) Assignees(
 	assignees := make([]*model.User, 0)
 	now := s.now()
 
+	// Asked of each account's roles together, not of each role: the right to work
+	// on tickets can come from one role and the team from another, as a base
+	// permission and a team's own role divide them.
 	for _, user := range users {
-		if user.HoldsAnyOf(working) && user.AccessAt(now) == model.AccessActive {
+		if user.AccessAt(now) != model.AccessActive {
+			continue
+		}
+
+		held := make([]*model.Role, 0, len(user.Roles()))
+		for _, id := range user.Roles() {
+			if role := byID[id]; role != nil {
+				held = append(held, role)
+			}
+		}
+
+		worker := principalOf(user, held)
+		if level, reached := Reach(worker, queue); worker.Can(model.PermTicketWrite) && reached && level == model.AccessWrite {
 			assignees = append(assignees, user)
 		}
 	}
