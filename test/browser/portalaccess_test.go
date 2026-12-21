@@ -57,6 +57,10 @@ func TestAContactIsGivenThePortalFromTheirRow(t *testing.T) {
 		chromedp.Value("#portal-password-field", &generated, chromedp.ByID))
 	p.run("give it", p.click(".confirm-card button.confirm-proceed"))
 	p.waitForText("#toast", "Portal access given")
+
+	// The toast comes before the screen is read again, and the redraw replaces
+	// the row whose menu the next step opens.
+	p.settled()
 	p.run("her row offers a new password",
 		chromedp.WaitReady(`#table-contact tbody button[data-action="portal-password"]`, chromedp.ByQuery))
 
@@ -66,6 +70,7 @@ func TestAContactIsGivenThePortalFromTheirRow(t *testing.T) {
 		chromedp.Value("#portal-password-field", &generated, chromedp.ByID))
 	p.run("set it", p.click(".confirm-card button.confirm-proceed"))
 	p.waitForText("#toast", "New portal password set")
+	p.settled()
 
 	p.run("take it away", p.click(`#table-contact tbody button[data-action="portal-take"]`),
 		chromedp.WaitVisible(".confirm-overlay", chromedp.ByQuery),
