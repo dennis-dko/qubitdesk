@@ -4,6 +4,7 @@ package browser
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -147,13 +148,15 @@ func TestAReloadStaysOnTheScreenThatWasOpen(t *testing.T) {
 		t.Error("the reload landed on the greeting rather than on the roles")
 	}
 
-	var open string
+	// The roles' own tab among the areas of Settings, which Settings in the
+	// account's menu is marked current beside, as the way to every area.
+	var open []string
 
-	p.run("read which tab is current", chromedp.Evaluate(
-		`document.querySelector('.tab[aria-current="true"]')?.dataset.view ?? ''`, &open))
+	p.run("read which tabs are current", chromedp.Evaluate(
+		`[...document.querySelectorAll('.tab[aria-current="true"]')].map((tab) => tab.dataset.view)`, &open))
 
-	if open != "roles" {
-		t.Errorf("the navigation marks %q as the open screen after the reload", open)
+	if !slices.Contains(open, "roles") {
+		t.Errorf("the navigation marks %v as the open screen after the reload; want the roles among them", open)
 	}
 }
 

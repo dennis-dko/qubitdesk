@@ -203,12 +203,14 @@ func checkGermanEverywhere(t *testing.T, signIn func(*page), atLeast int) {
 
 	// Every view, because a tab nobody opened is a tab nobody looked at - and the
 	// spreadsheet cards in particular are built by the script rather than written
-	// in the markup.
+	// in the markup. Settings in the account's menu is left out: it leads to the
+	// first area of Settings, which has a tab of its own, and is no screen.
 	var views []string
 
 	p.run("list the tabs", chromedp.Evaluate(
 		`Array.from(document.querySelectorAll('.tab[data-view]'))
-			.filter(t => !t.hidden).map(t => t.dataset.view)`, &views))
+			.filter(t => !t.hidden && document.getElementById('view-' + t.dataset.view))
+			.map(t => t.dataset.view)`, &views))
 
 	if len(views) < atLeast {
 		t.Fatalf("only %d tabs are open to this account; this proves little", len(views))
