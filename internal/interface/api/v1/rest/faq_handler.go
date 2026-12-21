@@ -115,7 +115,7 @@ func (h *FAQHandler) Categories(c *gofr.Context) (any, error) {
 
 // CreateCategory handles POST /api/v1/faq/categories.
 func (h *FAQHandler) CreateCategory(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermFAQWrite); err != nil {
+	if _, err := h.authz.Require(c, model.PermFAQCategoryWrite); err != nil {
 		return nil, err
 	}
 
@@ -134,7 +134,7 @@ func (h *FAQHandler) CreateCategory(c *gofr.Context) (any, error) {
 
 // UpdateCategory handles PUT /api/v1/faq/categories/{id}.
 func (h *FAQHandler) UpdateCategory(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermFAQWrite); err != nil {
+	if _, err := h.authz.Require(c, model.PermFAQCategoryWrite); err != nil {
 		return nil, err
 	}
 
@@ -158,7 +158,7 @@ func (h *FAQHandler) UpdateCategory(c *gofr.Context) (any, error) {
 
 // DeleteCategory handles DELETE /api/v1/faq/categories/{id}.
 func (h *FAQHandler) DeleteCategory(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermFAQWrite); err != nil {
+	if _, err := h.authz.Require(c, model.PermFAQCategoryWrite); err != nil {
 		return nil, err
 	}
 

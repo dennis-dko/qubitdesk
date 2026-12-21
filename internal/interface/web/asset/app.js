@@ -3564,6 +3564,7 @@ const PERMISSION_TITLES = {
   'queues:write': 'Set up teams',
   'automation:write': 'Set up the automation',
   'communication:write': 'Set up communication',
+  'textmodules:write': 'Set up text modules',
   'tickets:read': 'See tickets',
   'tickets:create': 'Open tickets',
   'tickets:write': 'Work on tickets',
@@ -3572,6 +3573,7 @@ const PERMISSION_TITLES = {
   'customers:write': 'Create and change customers',
   'faq:read': 'Read the knowledge base',
   'faq:write': 'Write the knowledge base',
+  'faqcategories:write': 'Keep the FAQ categories',
   'reports:read': 'Evaluate tickets',
   'catalog:write': 'Set up the general catalog',
   'assets:read': 'See the configuration items',
@@ -3597,7 +3599,8 @@ const PERMISSION_DETAILS = {
   'settings:manage': 'The installation itself: the database connection, the directory, the mailboxes tickets arrive through, appearance, maintenance mode, telemetry, the log and the restart. This is the right that makes somebody an administrator.',
   'queues:write': 'Make and change teams and decide which role reaches each - and with them the states, priorities and types tickets are sorted by and the service levels. Whoever holds it reaches every team.',
   'automation:write': 'Make and change the macros and what runs them. A macro acts as the application on every ticket it is given, in any team and deleting included - so this reaches further than any right on tickets.',
-  'communication:write': 'Make and change the notifications the agents around a ticket are told and the answer templates an article starts from, and set up the mail: the mailboxes, the outgoing server and the mail filters.',
+  'communication:write': 'Make and change the notifications the agents around a ticket are told, and set up the mail: the mailboxes, the outgoing server and the mail filters.',
+  'textmodules:write': 'Make and change the text modules an article starts from, offered in one team or in every team.',
   'tickets:read': 'The tickets in the teams this role reaches, with everything written in them. A team the role does not reach is not there for it.',
   'tickets:create': 'Open a ticket for a customer - one who called, or one to write to - in a team this role may work in.',
   'tickets:write': 'Answer, note, change state and priority, take a ticket and hand it over, move it to another team - in the teams this role may work in.',
@@ -3606,6 +3609,7 @@ const PERMISSION_DETAILS = {
   'customers:write': 'Add and change organisations and contacts, and give a contact access to the customer portal.',
   'faq:read': 'The knowledge base, its internal articles included.',
   'faq:write': 'Write, change and remove knowledge base articles, and decide who may read each.',
+  'faqcategories:write': 'Make, change and retire the categories the knowledge base articles are filed under.',
   'reports:read': 'Figures over the tickets of the teams this role reaches: how many arrived, how many were closed, how long they took.',
   'catalog:write': 'Add to and change the general catalog - the classes a configuration item can be of, its deployment and incident states and what each means, and the lists its details pick from - and retire a value nobody should pick any more.',
   'assets:read': 'Every configuration item and every version of it, whatever its class.',
@@ -3623,9 +3627,11 @@ const PERMISSION_GROUPS = {
   queues: 'Teams',
   automation: 'Automation',
   communication: 'Communication',
+  textmodules: 'Text modules',
   tickets: 'Tickets',
   customers: 'Customers',
   faq: 'Knowledge base',
+  faqcategories: 'FAQ categories',
   reports: 'Evaluations',
   catalog: 'General catalog',
   assets: 'Configuration items',
@@ -15624,19 +15630,29 @@ async function loadTicketSetup() {
  * setting communication up takes no right to set the queues up.
  */
 async function loadCommunication() {
-  if (!can('communication:write')) return;
+  // The text modules have a right of their own, so the screen is filled for
+  // either right with what that right reads, and nothing it does not.
+  const communicates = can('communication:write');
+  const keepsTexts = can('textmodules:write');
+  if (!communicates && !keepsTexts) return;
 
+  const asked = (allowed, path) => (allowed ? api(path) : null);
   const [notifying, templates, choices, mailboxes, mailServer, mailFilters, mailOAuth, addresses, levels] =
     await Promise.all([
-      ...['/notification-definitions', '/response-templates', '/automation/choices', '/mail-accounts', '/mail-server',
-        '/mail-filters', '/mail-oauth-profiles', '/system-addresses'].map((path) => api(path)),
-    // The service levels a filter can choose are read with the tickets or the
-    // queues; without either the choice is offered empty.
-    can('tickets:read') || can('queues:write') ? api('/service-levels') : null,
-  ]);
+      asked(communicates, '/notification-definitions'),
+      asked(keepsTexts, '/response-templates'),
+      api('/automation/choices'),
+      ...['/mail-accounts', '/mail-server', '/mail-filters', '/mail-oauth-profiles', '/system-addresses']
+        .map((path) => asked(communicates, path)),
+      // The service levels a filter can choose are read with the tickets or the
+      // queues; without either the choice is offered empty.
+      communicates && (can('tickets:read') || can('queues:write')) ? api('/service-levels') : null,
+    ]);
+
+  if (keepsTexts) drawTemplates(templates, choices?.queues ?? []);
+  if (!communicates) return;
 
   drawNotifications(notifying, filterChoicesOf(choices));
-  drawTemplates(templates, choices?.queues ?? []);
   drawSystemAddresses(addresses, choices?.queues ?? []);
   drawMailOAuth(mailOAuth);
   drawMailboxes(mailboxes, choices?.queues ?? []);
@@ -20655,7 +20671,7 @@ const TOUR_STEPS = [
   {
     target: '#settings-areas',
     view: 'administration',
-    permission: 'settings:manage,users:read,roles:read,queues:write,communication:write,automation:write',
+    permission: 'settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write',
     title: () => t('tour.settingsAreas.title', 'Setting the installation up'),
     text: () => t('tour.settingsAreas.text',
       "Settings, in your account's menu, holds everything that sets the installation up - the "

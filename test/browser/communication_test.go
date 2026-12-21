@@ -9,9 +9,9 @@ import (
 )
 
 // An account whose role may set communication up and nothing else finds the
-// notifications and the answer templates on a screen of their own, and is
-// offered the queues they name - through the rules' own choices, since it may
-// not set the queues up.
+// notifications on a screen of their own, and not the text modules, which are
+// kept with a right of their own; nor is it offered the ticket setup, which it
+// may not set up.
 func TestACommunicatorSetsCommunicationUpOnItsOwnScreen(t *testing.T) {
 	t.Parallel()
 
@@ -39,8 +39,9 @@ func TestACommunicatorSetsCommunicationUpOnItsOwnScreen(t *testing.T) {
 	}
 
 	p.run("open the communication", p.openScreen("communication"),
-		chromedp.WaitVisible("#notification-card", chromedp.ByID),
-		chromedp.WaitVisible("#template-card", chromedp.ByID))
-	p.run("offer a template in the desk", p.startCreating("template"),
-		p.chooseOptionByText(`#form-template [name="queueId"]`, "Service Desk"))
+		chromedp.WaitVisible("#notification-card", chromedp.ByID))
+
+	if p.visible("#template-card") {
+		t.Error("a communicator is shown the text modules, which are kept with a right of their own")
+	}
 }

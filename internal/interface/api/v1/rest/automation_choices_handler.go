@@ -75,7 +75,8 @@ type AutomationFieldChoice struct {
 // that names tickets: the automation, and the notifications the communication
 // sends.
 func (h *MacroHandler) Choices(c *gofr.Context) (any, error) {
-	if _, err := h.authz.RequireAny(c, model.PermAutomationWrite, model.PermCommunicationWrite); err != nil {
+	if _, err := h.authz.RequireAny(c, model.PermAutomationWrite, model.PermCommunicationWrite,
+		model.PermTextModuleWrite); err != nil {
 		return nil, err
 	}
 

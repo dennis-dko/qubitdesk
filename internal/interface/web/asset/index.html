@@ -340,7 +340,7 @@
                  firstSettingsArea. -->
             <nav id="account-places" class="account-places" data-i18n-aria="nav.accountPlaces" aria-label="Your account">
               <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
-              <button class="tab" data-view="administration" id="tab-admin" hidden data-perm="settings:manage,users:read,roles:read,queues:write,communication:write,automation:write" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+              <button class="tab" data-view="administration" id="tab-admin" hidden data-perm="settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
             </nav>
             <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
           </div>
@@ -710,7 +710,7 @@
       <button class="tab" data-view="users" data-perm="users:read" data-i18n="nav.users">Users<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-users"/></svg></button>
       <button class="tab" data-view="roles" data-perm="roles:read" data-i18n="nav.roles">Roles<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-roles"/></svg></button>
       <button class="tab" data-view="ticketsetup" data-perm="queues:write" data-i18n="nav.ticketSetup">Ticket setup<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-ticketsetup"/></svg></button>
-      <button class="tab" data-view="communication" data-perm="communication:write" data-i18n="nav.communication">Communication<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-communication"/></svg></button>
+      <button class="tab" data-view="communication" data-perm="communication:write,textmodules:write" data-i18n="nav.communication">Communication<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-communication"/></svg></button>
       <button class="tab" data-view="automation" data-perm="automation:write" data-i18n="nav.automation">Automation<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-automation"/></svg></button>
     </nav>
     <!-- The greeting, as a screen rather than something that interrupts one.
@@ -1519,7 +1519,7 @@
         </div>
       </form>
 
-      <div class="card" id="faq-category-card" data-perm="faq:write">
+      <div class="card" id="faq-category-card" data-perm="faqcategories:write">
         <div class="card-head">
           <h2 data-i18n="faq.categories">Categories</h2>
           <div class="row">
@@ -2102,7 +2102,7 @@
       </div>
 
       <!-- Answers written once and sent often. -->
-      <div class="card" id="template-card" data-perm="communication:write">
+      <div class="card" id="template-card" data-perm="textmodules:write">
         <div class="card-head">
           <h2 data-i18n="template.title">Answer templates</h2>
           <div class="row">

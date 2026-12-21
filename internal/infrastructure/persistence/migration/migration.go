@@ -2,6 +2,7 @@ package migration
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -339,6 +340,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261221130000: {UP: func(d migration.Datasource) error { return addRoleAllClasses(d) }},
 		20261221140000: {UP: func(d migration.Datasource) error { return createRoleClasses(d, dialect) }},
 		20261221150000: {UP: func(d migration.Datasource) error { return giveTheAssetRolesEveryClass(d) }},
+
+		// The text modules and the knowledge base's categories, rights of their own.
+		20261221160000: {UP: func(d migration.Datasource) error { return giveTheNewRightsToTheirHolders(d, dialect) }},
 	})
 }
 
@@ -2727,4 +2731,50 @@ func giveTheAssetRolesEveryClass(d migration.Datasource) error {
 
 	return exec(d, `UPDATE roles SET all_classes = 'write' WHERE id IN `+
 		`(SELECT role_id FROM role_permissions WHERE permission = 'assets:write')`)
+}
+
+// giveTheNewRightsToTheirHolders hands textmodules:write to every role that set
+// the text modules up with communication:write, and faqcategories:write to every
+// role that kept the categories with faq:write, so an installation does exactly
+// what it did. The roles are read first and written after: MySQL refuses an
+// insert reading the table it writes in some shapes, and a role seeded with the
+// new right already is left as it is.
+func giveTheNewRightsToTheirHolders(d migration.Datasource, dialect string) error {
+	insert := sqldb.Rebind(dialect, "INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)")
+
+	for _, move := range []struct{ from, to string }{
+		{"communication:write", "textmodules:write"},
+		{"faq:write", "faqcategories:write"},
+	} {
+		rows, err := d.SQL.Query(sqldb.Rebind(dialect, "SELECT role_id FROM role_permissions WHERE permission = ? "+
+			"AND role_id NOT IN (SELECT role_id FROM role_permissions WHERE permission = ?)"), move.from, move.to)
+		if err != nil {
+			return fmt.Errorf("finding the roles holding %s: %w", move.from, err)
+		}
+
+		var roles []int64
+
+		for rows.Next() {
+			var id int64
+			if err := rows.Scan(&id); err != nil {
+				_ = rows.Close()
+
+				return err
+			}
+
+			roles = append(roles, id)
+		}
+
+		if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+			return err
+		}
+
+		for _, id := range roles {
+			if _, err := d.SQL.Exec(insert, id, move.to); err != nil {
+				return fmt.Errorf("giving role %d %s: %w", id, move.to, err)
+			}
+		}
+	}
+
+	return nil
 }

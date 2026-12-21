@@ -51,6 +51,11 @@ const (
 	// queues.
 	PermCommunicationWrite = "communication:write"
 
+	// PermTextModuleWrite sets up the text modules an article starts from: a
+	// right of its own, as the help desk QubitDesk follows keeps it, so that
+	// whoever words the answers need not set up the mail.
+	PermTextModuleWrite = "textmodules:write"
+
 	// The four rights on tickets. Each reaches only the queues the holder's role
 	// was given - reading where the role may read a queue, the other three where it
 	// may work in it - and a ticket in a queue the role does not reach is not found
@@ -78,6 +83,11 @@ const (
 	// read each. A customer reads the published ones with PermPortalUse instead.
 	PermFAQRead  = "faq:read"
 	PermFAQWrite = "faq:write"
+
+	// PermFAQCategoryWrite keeps the tree of the knowledge base's categories:
+	// whoever writes the articles files them under the headings somebody else
+	// keeps.
+	PermFAQCategoryWrite = "faqcategories:write"
 
 	// PermReportRead is the figures over tickets, narrowed to the queues the role
 	// may read like the tickets they count.
@@ -119,10 +129,10 @@ func AllPermissions() []string {
 		PermSettingsManage,
 		PermQueueWrite,
 		PermAutomationWrite,
-		PermCommunicationWrite,
+		PermCommunicationWrite, PermTextModuleWrite,
 		PermTicketRead, PermTicketCreate, PermTicketWrite, PermTicketDelete,
 		PermCustomerRead, PermCustomerWrite,
-		PermFAQRead, PermFAQWrite,
+		PermFAQRead, PermFAQWrite, PermFAQCategoryWrite,
 		PermReportRead,
 		PermCatalogWrite,
 		PermAssetRead, PermAssetWrite,
@@ -149,10 +159,10 @@ func AdminPermissions() []string {
 		PermSettingsManage,
 		PermQueueWrite,
 		PermAutomationWrite,
-		PermCommunicationWrite,
+		PermCommunicationWrite, PermTextModuleWrite,
 		PermTicketRead, PermTicketCreate, PermTicketWrite, PermTicketDelete,
 		PermCustomerRead, PermCustomerWrite,
-		PermFAQRead, PermFAQWrite,
+		PermFAQRead, PermFAQWrite, PermFAQCategoryWrite,
 		PermReportRead,
 		PermCatalogWrite,
 		PermAssetRead, PermAssetWrite,
