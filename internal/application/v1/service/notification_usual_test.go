@@ -24,7 +24,7 @@ func TestTheUsualNotificationsAreSetUpOnceInTheCallersLanguage(t *testing.T) {
 		t.Fatalf("setting up the usual notifications made %d, %v; want %d", len(made), err, len(usualNotifications()))
 	}
 
-	if made[0].Name != "Neues Ticket in meinen Queues" {
+	if made[0].Name != "Neues Ticket in meinen Teams" {
 		t.Errorf("the first is named %q; want it named in German, as it was asked for", made[0].Name)
 	}
 
