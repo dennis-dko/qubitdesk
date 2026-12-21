@@ -661,7 +661,11 @@ const FIELD_NAMES = {
  */
 function fieldName(field) {
   const dynamic = field.startsWith('fields.') ? field.slice('fields.'.length) : null;
-  if (dynamic !== null) return cache.dynamicFields.find((one) => one.name === dynamic)?.label ?? dynamic;
+  if (dynamic !== null) {
+    const known = cache.dynamicFields.find((one) => one.name === dynamic);
+
+    return known ? fieldLabel(known) : dynamic;
+  }
 
   return t(`field.${field}`, FIELD_NAMES[field] ?? field);
 }
@@ -7699,7 +7703,10 @@ function stepChoices(kind, current) {
     channel: () => AGENT_CHANNELS.map((channel) => ({ value: channel, label: channelName(channel) })),
     field: () => cache.stepChoices.ticketFields
       .filter((field) => field.field.startsWith('dynamic.') && (field.valid || field.field === `dynamic.${current}`))
-      .map((field) => ({ value: field.field.slice('dynamic.'.length), label: field.label })),
+      .map((field) => ({
+        value: field.field.slice('dynamic.'.length),
+        label: fieldLabel({ name: field.field.slice('dynamic.'.length), label: field.label }),
+      })),
   }[kind]?.() ?? [];
 
   if (current && !choices.some((choice) => choice.value === current)) {
@@ -9943,6 +9950,42 @@ function choosesFromOptions(type) {
   return type === 'selection' || type === 'multiselect';
 }
 
+/** The English labels of the fields that ship, by name - the words the screen translates while a field keeps them. */
+const SHIPPED_FIELD_LABELS = {
+  WorkOrder: 'Work Order',
+  RiskAssumptionRemark: 'Risk Assumption Remark',
+  PlanBegin: 'Plan Begin',
+  PlanEnd: 'Plan End',
+  Source: 'Source',
+  Type: 'Type',
+};
+
+/** The English of the options the shipped fields offer, by field and key, as for their labels. */
+const SHIPPED_FIELD_OPTIONS = {
+  Type: {
+    customer: 'customer',
+    'supplier-partner-external': 'supplier/partner (external)',
+    'supplier-partner-internal': 'supplier/partner (internal)',
+    'service-provider': 'service provider',
+  },
+};
+
+/**
+ * What a field is called, in the reader's language where it ships and still
+ * carries the label it shipped with - a label the installation gave it is
+ * shown as typed, as an added state is.
+ */
+function fieldLabel(field) {
+  return SHIPPED_FIELD_LABELS[field.name] === field.label ? t(`fieldlabel.${field.name}`, field.label) : field.label;
+}
+
+/** What an option of a field is called, as fieldLabel says for the field. */
+function fieldOptionLabel(field, option) {
+  const shipped = SHIPPED_FIELD_OPTIONS[field.name]?.[option.key];
+
+  return shipped === option.label ? t(`fieldoption.${field.name}.${option.key}`, option.label) : option.label;
+}
+
 /**
  * Reads the dynamic fields, for whoever is shown a record that holds them or
  * enters them, and draws their card for whoever administers.
@@ -9956,7 +9999,7 @@ async function loadDynamicFields() {
   if (!tbody || !can('settings:manage')) return;
 
   fillTable(tbody, cache.dynamicFields.map((field) => el('tr', {},
-    el('td', { class: 'text', text: field.label }),
+    el('td', { class: 'text', text: fieldLabel(field) }),
     el('td', { class: 'text' }, el('code', { text: field.name })),
     el('td', { class: 'text', text: fieldObjectName(field.object) }),
     el('td', { class: 'text', text: fieldTypeName(field.type) }),
@@ -9968,7 +10011,7 @@ async function loadDynamicFields() {
       }),
       // An internal field is the installation's own and never deleted, so it is offered no way to be.
       field.internal ? null : deleteButton({
-        label: `${t('entity.field', 'Field')} "${field.label}"`,
+        label: `${t('entity.field', 'Field')} "${fieldLabel(field)}"`,
         path: `/dynamic-fields/${field.id}`,
         message: t('msg.fieldDeleted', 'Field deleted'),
         after: refreshAll,
@@ -10069,7 +10112,7 @@ function editDynamicField(field) {
   delete heading.dataset.i18nSource;
 
   redrawable('dynamicFieldFormTitle', () => {
-    heading.textContent = t('dynfield.edit', 'Edit the field {0}').replace('{0}', field.label);
+    heading.textContent = t('dynfield.edit', 'Edit the field {0}').replace('{0}', fieldLabel(field));
   });
 
   swapTheLabel($('#dynfield-submit'), 'action.save', 'Save');
@@ -10121,28 +10164,29 @@ function optionsNoLongerOffered(field, values = []) {
 function fieldControls(field) {
   const name = `dynamic.${field.name}`;
   const longest = String(field.maxLength || MAX_FIELD_VALUE_LENGTH);
-  const options = () => field.options.map((option) => el('option', { value: option.key, text: option.label }));
+  const options = () => field.options.map((option) => el('option', { value: option.key, text: fieldOptionLabel(field, option) }));
+  const label = fieldLabel(field);
 
   switch (field.type) {
     case 'textarea':
-      return [el('label', { class: 'wide' }, field.label, el('textarea', { name, rows: '3', maxlength: longest }))];
+      return [el('label', { class: 'wide' }, label, el('textarea', { name, rows: '3', maxlength: longest }))];
     case 'selection':
-      return [el('label', {}, field.label, el('select', { name }, el('option', { value: '', text: '–' }), ...options()))];
+      return [el('label', {}, label, el('select', { name }, el('option', { value: '', text: '–' }), ...options()))];
     case 'multiselect':
-      return [el('label', {}, field.label,
+      return [el('label', {}, label,
         el('select', { name, multiple: true, size: String(Math.min(Math.max(field.options.length, 2), 5)) }, ...options()))];
     case 'date':
-      return [el('label', {}, field.label, el('input', { type: 'date', name }))];
+      return [el('label', {}, label, el('input', { type: 'date', name }))];
     case 'datetime':
       return [
-        el('label', {}, field.label, el('input', { type: 'date', name })),
+        el('label', {}, label, el('input', { type: 'date', name })),
         el('label', {}, t('ticket.pendingTime', 'at'), el('input', { type: 'time', name: `${name}.time` })),
       ];
     case 'checkbox':
       return [el('label', { class: 'switch' }, el('input', { type: 'checkbox', name }),
-        el('span', { class: 'switch-track' }), el('span', { class: 'switch-label', text: field.label }))];
+        el('span', { class: 'switch-track' }), el('span', { class: 'switch-label', text: label }))];
     default:
-      return [el('label', {}, field.label, el('input', { type: 'text', name, maxlength: longest }))];
+      return [el('label', {}, label, el('input', { type: 'text', name, maxlength: longest }))];
   }
 }
 
@@ -10266,7 +10310,9 @@ function shownFieldValues(field, values) {
     if (field.type === 'date') return fmtDate(value);
     if (field.type === 'datetime') return fmtMoment(value);
 
-    return field.options.find((option) => option.key === value)?.label ?? value;
+    const option = field.options.find((one) => one.key === value);
+
+    return option ? fieldOptionLabel(field, option) : value;
   }).join(', ');
 }
 
@@ -10281,7 +10327,7 @@ function ticketFieldFacts(ticket, fact) {
   const unknown = Object.keys(held).filter((name) => !known.some((field) => field.name === name)).sort();
 
   return [
-    ...known.flatMap((field) => fact(field.label, shownFieldValues(field, held[field.name]))),
+    ...known.flatMap((field) => fact(fieldLabel(field), shownFieldValues(field, held[field.name]))),
     ...unknown.flatMap((name) => fact(name, held[name].join(', '))),
   ];
 }

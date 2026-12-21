@@ -58,6 +58,24 @@ func shippedTicketTypes(t *testing.T) map[string]struct{} {
 func seededNames(t *testing.T, function, name string) map[string]struct{} {
 	t.Helper()
 
+	names := map[string]struct{}{}
+
+	for _, match := range regexp.MustCompile(name).FindAllSubmatch(seedList(t, function), -1) {
+		names[string(match[1])] = struct{}{}
+	}
+
+	if len(names) == 0 {
+		t.Fatalf("read no names out of %s", function)
+	}
+
+	return names
+}
+
+// seedList is the list one seeding migration walks, as its source spells it -
+// only the list, because a statement above it has quoted words too.
+func seedList(t *testing.T, function string) []byte {
+	t.Helper()
+
 	source, err := os.ReadFile(filepath.Join("..", "..", "..",
 		"internal", "infrastructure", "persistence", "migration", "migration.go"))
 	if err != nil {
@@ -69,23 +87,12 @@ func seededNames(t *testing.T, function, name string) map[string]struct{} {
 		t.Fatalf("the migrations no longer seed in %s", function)
 	}
 
-	// Only the list being walked: a statement above it has quoted words too.
 	list := regexp.MustCompile(`(?s)range \[\](?:string|struct ?\{.*?\})\{(.*?)\s*\} \{`).FindSubmatch(seed)
 	if list == nil {
 		t.Fatalf("%s no longer walks a list of what it seeds", function)
 	}
 
-	names := map[string]struct{}{}
-
-	for _, match := range regexp.MustCompile(name).FindAllSubmatch(list[1], -1) {
-		names[string(match[1])] = struct{}{}
-	}
-
-	if len(names) == 0 {
-		t.Fatalf("read no names out of %s", function)
-	}
-
-	return names
+	return list[1]
 }
 
 // scriptTitles reads one of the script's tables of English titles, by its name.

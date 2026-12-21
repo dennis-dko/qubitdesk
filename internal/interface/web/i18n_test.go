@@ -249,6 +249,7 @@ func TestNoTranslationIsUnused(t *testing.T) {
 	types := shippedTicketTypes(t)
 	catalogValues := shippedCatalogValues(t)
 	catalogClasses := shippedCatalogClasses(t)
+	fieldLabels, fieldOptions := shippedFields(t)
 	words := tableWords()
 	entities := notFoundEntities(t)
 	rights := permissionRights(t)
@@ -347,6 +348,10 @@ func TestNoTranslationIsUnused(t *testing.T) {
 				if _, known := catalogClasses[class]; known {
 					continue
 				}
+			}
+
+			if shippedFieldWord(key, fieldLabels, fieldOptions) {
+				continue
 			}
 
 			// The rest of the families the script names from a table of its own,

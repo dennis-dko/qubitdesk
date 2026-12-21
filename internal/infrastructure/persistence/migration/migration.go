@@ -319,6 +319,7 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// The fields the installation ships because the code relies on them.
 		20261221050000: {UP: func(d migration.Datasource) error { return addDynamicFieldInternal(d, dialect) }},
+		20261221060000: {UP: func(d migration.Datasource) error { return seedShippedDynamicFields(d, dialect) }},
 	})
 }
 
@@ -2545,4 +2546,48 @@ func renameShippedPriorities(d migration.Datasource, dialect string) error {
 func addDynamicFieldInternal(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE dynamic_fields ADD COLUMN internal %s NOT NULL DEFAULT %s`,
 		boolean(dialect), falseLiteral(dialect)))
+}
+
+// seedShippedDynamicFields gives an installation the fields a help desk ships
+// with: a work order and a risk remark on tickets, the planned start and end a
+// ticket calendar reads - internal, because the code relies on them - where a
+// contact came from and what kind of organisation one is. The labels are the
+// English the screen translates while they stay as shipped. A name an
+// installation has taken already is left to it.
+func seedShippedDynamicFields(d migration.Datasource, dialect string) error {
+	taken := sqldb.Rebind(dialect, "SELECT COUNT(*) FROM dynamic_fields WHERE name = ?")
+	insert := sqldb.Rebind(dialect, "INSERT INTO dynamic_fields "+
+		"(name, label, object, field_type, options, internal, position) VALUES (?, ?, ?, ?, ?, ?, ?)")
+
+	for position, field := range []struct {
+		name, label, object, kind, options string
+		internal                           bool
+	}{
+		{"WorkOrder", "Work Order", "ticket", "textarea", "[]", false},
+		{"RiskAssumptionRemark", "Risk Assumption Remark", "ticket", "textarea", "[]", false},
+		{"PlanBegin", "Plan Begin", "ticket", "datetime", "[]", true},
+		{"PlanEnd", "Plan End", "ticket", "datetime", "[]", true},
+		{"Source", "Source", "contact", "text", "[]", false},
+		{"Type", "Type", "organisation", "multiselect", `[{"key":"customer","label":"customer"},` +
+			`{"key":"supplier-partner-external","label":"supplier/partner (external)"},` +
+			`{"key":"supplier-partner-internal","label":"supplier/partner (internal)"},` +
+			`{"key":"service-provider","label":"service provider"}]`, false},
+	} {
+		var count int
+
+		if err := d.SQL.QueryRow(taken, field.name).Scan(&count); err != nil {
+			return fmt.Errorf("asking whether the field %q is there: %w", field.name, err)
+		}
+
+		if count > 0 {
+			continue
+		}
+
+		if _, err := d.SQL.Exec(insert, field.name, field.label, field.object, field.kind, field.options,
+			field.internal, position+1); err != nil {
+			return fmt.Errorf("seeding the field %q: %w", field.name, err)
+		}
+	}
+
+	return nil
 }

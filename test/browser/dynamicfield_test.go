@@ -285,3 +285,68 @@ func TestAContactsFieldIsFilledInAndKept(t *testing.T) {
 		t.Errorf("after the correction the contact holds %v; want the customer number kept", kept)
 	}
 }
+
+// The fields that ship are listed in the reader's language, and the two a
+// ticket calendar reads are internal: the list says so and offers no way to
+// delete them, while a shipped field that is not internal can go.
+func TestTheShippedFieldsAreListedInTheReadersLanguage(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.chooseLanguage("de")
+
+	p.run("open the system's settings", p.openScreen("admin"))
+	p.showTabOf("#dynfield-card")
+	p.waitForText("#table-dynfield tbody", "Plan Beginn")
+
+	var rows []struct {
+		Name     string `json:"name"`
+		Label    string `json:"label"`
+		Internal string `json:"internal"`
+		Deletes  bool   `json:"deletes"`
+	}
+
+	// The columns are found by their headings: a table whose rows can be deleted
+	// carries a column for ticking them in front.
+	p.awaitJSON(`(() => {
+		const heads = [...document.querySelectorAll('#table-dynfield thead th')];
+		const at = (key) => heads.findIndex((th) => th.dataset.i18n === key);
+		const [label, name, internal] = [at('field.label'), at('field.name'), at('dynfield.internal')];
+
+		return [...document.querySelectorAll('#table-dynfield tbody tr')].map((row) => ({
+			name: row.cells[name].textContent.trim(),
+			label: row.cells[label].textContent.trim(),
+			internal: row.cells[internal].textContent.trim(),
+			deletes: row.querySelector('[data-action="delete"]') !== null,
+		}));
+	})()`, &rows)
+
+	want := map[string]struct {
+		label, internal string
+		deletes         bool
+	}{
+		"PlanBegin": {"Plan Beginn", "ja", false},
+		"PlanEnd":   {"Plan Ende", "ja", false},
+		"WorkOrder": {"Arbeitsanweisung", "nein", true},
+		"Source":    {"Quelle", "nein", true},
+		"Type":      {"Typ", "nein", true},
+	}
+
+	for _, row := range rows {
+		expected, listed := want[row.Name]
+		if !listed {
+			continue
+		}
+
+		if row.Label != expected.label || row.Internal != expected.internal || row.Deletes != expected.deletes {
+			t.Errorf("the field %s is listed as %+v; want %+v", row.Name, row, expected)
+		}
+
+		delete(want, row.Name)
+	}
+
+	for name := range want {
+		t.Errorf("the shipped field %s is not listed", name)
+	}
+}
