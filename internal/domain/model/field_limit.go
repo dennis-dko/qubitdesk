@@ -40,6 +40,8 @@ const (
 	MaxDomainPatternLength = 255
 	// MaxOrganisationDomains is how many mail domains one organisation names.
 	MaxOrganisationDomains = 25
+	// MaxContactOrganisations is how many organisations one contact belongs to.
+	MaxContactOrganisations = 25
 	// MaxOtherEmails is how many addresses a contact has beside its own: six in
 	// all, as the help desk QubitDesk follows keeps them, each in
 	// contact_emails.email, VARCHAR(255).

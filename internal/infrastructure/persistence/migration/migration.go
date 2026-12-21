@@ -366,6 +366,10 @@ func All(dialect string) map[int64]migration.Migrate {
 		// that keeps each unique; then the addresses contacts had, moved in.
 		20261222110000: {UP: func(d migration.Datasource) error { return createContactEmails(d, dialect) }},
 		20261222120000: {UP: func(d migration.Datasource) error { return copyTheContactsAddresses(d) }},
+
+		// Every organisation a contact belongs to; then the one each belonged to.
+		20261222130000: {UP: func(d migration.Datasource) error { return createContactOrganisations(d, dialect) }},
+		20261222140000: {UP: func(d migration.Datasource) error { return copyTheContactsOrganisations(d) }},
 	})
 }
 
@@ -3110,4 +3114,22 @@ func createContactEmails(d migration.Datasource, dialect string) error {
 func copyTheContactsAddresses(d migration.Datasource) error {
 	return exec(d, `INSERT INTO contact_emails (contact_id, position, email)
 		SELECT id, 0, email FROM contacts WHERE email IS NOT NULL`)
+}
+
+// createContactOrganisations keeps every organisation a contact belongs to, the
+// primary among them; contacts.organisation_id goes on naming the primary,
+// which a ticket for the contact is for unless it says otherwise.
+func createContactOrganisations(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE contact_organisations (
+		contact_id %[1]s NOT NULL REFERENCES contacts(id),
+		organisation_id %[1]s NOT NULL REFERENCES organisations(id),
+		PRIMARY KEY (contact_id, organisation_id)
+	)`, foreignKeyID(dialect)))
+}
+
+// copyTheContactsOrganisations puts the organisation every contact belonged to
+// among the organisations it belongs to now.
+func copyTheContactsOrganisations(d migration.Datasource) error {
+	return exec(d, `INSERT INTO contact_organisations (contact_id, organisation_id)
+		SELECT id, organisation_id FROM contacts WHERE organisation_id IS NOT NULL`)
 }

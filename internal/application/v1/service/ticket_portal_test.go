@@ -391,3 +391,37 @@ func TestACustomerAttachesFilesOnlyToTheirOwnWords(t *testing.T) {
 	_, err = f.tickets.AttachFromPortal(ctx, f.customer, ticket.ID, agents[0].ID, file)
 	requireKind(t, err, apperror.KindNotFound)
 }
+
+// A customer who sees their organisations' tickets follows those of every
+// organisation they belong to, not only their primary's, and opens them - and
+// none of an organisation they do not belong to.
+func TestACustomerFollowsTheTicketsOfEveryOrganisationTheyBelongTo(t *testing.T) {
+	ctx := context.Background()
+	f := newPortalTickets(t)
+
+	beta, _ := f.organisations.Save(ctx, &model.Organisation{Name: "Beta", Valid: true})
+	gamma, _ := f.organisations.Save(ctx, &model.Organisation{Name: "Gamma", Valid: true})
+	bea, _ := f.contacts.Save(ctx, &model.Contact{Name: "Bea", Valid: true, OrganisationID: &beta.ID})
+	gus, _ := f.contacts.Save(ctx, &model.Contact{Name: "Gus", Valid: true, OrganisationID: &gamma.ID})
+
+	betas := f.forContact(t, bea, "Beta's printer")
+	gammas := f.forContact(t, gus, "Gamma's printer")
+
+	f.carl.SeesOrganisation = true
+	f.carl.OrganisationIDs = []uint{f.acme.ID, beta.ID}
+
+	if _, err := f.contacts.Update(ctx, f.carl); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := f.titles(t, f.customer, false); !slices.Equal(got, []string{"Beta's printer"}) {
+		t.Errorf("Carl, belonging to Acme and Beta, follows %v; want Beta's ticket and not Gamma's", got)
+	}
+
+	if _, err := f.tickets.PortalTicketOf(ctx, f.customer, betas.ID); err != nil {
+		t.Errorf("Carl cannot open Beta's ticket: %v", err)
+	}
+
+	_, err := f.tickets.PortalTicketOf(ctx, f.customer, gammas.ID)
+	requireKind(t, err, apperror.KindNotFound)
+}

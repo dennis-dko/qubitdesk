@@ -35,22 +35,53 @@ func TestACustomerIsMadeGivenATicketAndDeletedWithItsTicketKept(t *testing.T) {
 		t.Error("the organisation's website is not shown as a link to it")
 	}
 
+	p.run("make a second organisation", p.startCreating("organisation"),
+		chromedp.SetValue(`#form-organisation [name="name"]`, "Beta Works", chromedp.ByQuery),
+		p.click("#organisation-submit"))
+	p.waitForText("#table-organisation tbody", "Beta Works")
+
 	p.run("make a contact at it", p.startCreating("contact"),
 		chromedp.SetValue(`#form-contact [name="firstName"]`, "Ann", chromedp.ByQuery),
 		chromedp.SetValue(`#form-contact [name="lastName"]`, "Anders", chromedp.ByQuery),
 		chromedp.SetValue(`#form-contact [name="email"]`, "ann@acme.example", chromedp.ByQuery),
 		chromedp.SetValue(`#form-contact [name="otherEmails"]`, "Ann.Anders@Example.org\nann@acme.example", chromedp.ByQuery),
 		p.chooseOptionByText(`#form-contact [name="organisationId"]`, "Acme Industries"),
+		p.chooseOptionByText(`#form-contact [name="organisationIds"]`, "Beta Works"),
 		p.click("#contact-submit"))
 	p.waitForText("#table-contact tbody", "Ann Anders")
 
-	var others []string
-
-	p.awaitJSON(`(async () => (await api('/contacts?q=Anders')).items[0].otherEmails)()`, &others)
-
-	if !slices.Equal(others, []string{"ann.anders@example.org"}) {
-		t.Errorf("Ann's other addresses are %q; want the one she has beside her own, in one spelling", others)
+	var ann struct {
+		OtherEmails   []string `json:"otherEmails"`
+		Organisations []struct {
+			Name string `json:"name"`
+		} `json:"organisations"`
 	}
+
+	p.awaitJSON(`(async () => (await api('/contacts?q=Anders')).items[0])()`, &ann)
+
+	if !slices.Equal(ann.OtherEmails, []string{"ann.anders@example.org"}) {
+		t.Errorf("Ann's other addresses are %q; want the one she has beside her own, in one spelling", ann.OtherEmails)
+	}
+
+	if len(ann.Organisations) != 2 || ann.Organisations[0].Name != "Acme Industries" ||
+		ann.Organisations[1].Name != "Beta Works" {
+		t.Errorf("Ann belongs to %+v; want Acme Industries, her primary, and Beta Works", ann.Organisations)
+	}
+
+	p.run("correct Ann", p.click(`#table-contact tbody [data-action="edit"]`))
+	p.waitForText("#contact-form-title", "Ann Anders")
+
+	var further []string
+
+	p.run("read her further organisations", chromedp.Evaluate(
+		`[...document.querySelector('#form-contact [name="organisationIds"]').selectedOptions].map((o) => o.textContent)`,
+		&further))
+
+	if !slices.Equal(further, []string{"Beta Works"}) {
+		t.Errorf("correcting Ann shows the further organisations %q; want Beta Works", further)
+	}
+
+	p.run("leave her as she is", p.click("#contact-cancel"))
 
 	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
 		chromedp.WaitVisible("#form-ticket", chromedp.ByID))

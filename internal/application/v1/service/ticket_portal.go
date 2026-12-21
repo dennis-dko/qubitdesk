@@ -142,9 +142,8 @@ func (s *TicketApplicationService) PortalTickets(
 	}
 
 	follower := &repository.Follower{ContactID: contact.ID}
-	if contact.SeesOrganisation && contact.OrganisationID != nil {
-		organisation := *contact.OrganisationID
-		follower.OrganisationID = &organisation
+	if contact.SeesOrganisation {
+		follower.OrganisationIDs = contact.OrganisationIDs
 	}
 
 	tickets, total, err := s.tickets.List(ctx, repository.TicketFilter{

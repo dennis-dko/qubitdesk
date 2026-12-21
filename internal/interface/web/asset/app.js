@@ -580,6 +580,7 @@ const FIELD_NAMES = {
   order: 'Direction',
   organisation: 'Organisation',
   organisationId: 'Organisation',
+  organisationIds: 'Further organisations',
   otherEmails: 'Other email addresses',
   overdue: 'Only overdue tickets',
   ownerId: 'Owner',
@@ -10503,6 +10504,12 @@ const SEARCHED = {
     form: '#form-contact', search: 'organisationSearch', select: 'organisationId', kind: 'organisation',
     none: () => t('ticket.nobody', 'nobody'),
   },
+  // Several of them, chosen in one list that keeps what is chosen whatever a
+  // search finds: the organisations a contact belongs to beside its primary.
+  contactMoreOrganisations: {
+    form: '#form-contact', search: 'moreOrganisationSearch', select: 'organisationIds', kind: 'organisation',
+    multiple: true,
+  },
   ticketContact: {
     form: '#form-ticket', search: 'contactSearch', select: 'contactId', kind: 'contact',
     none: () => t('ticket.nobody', 'nobody'),
@@ -10535,12 +10542,19 @@ function keptEntry(id, name) {
  * Fills a searched choice with what its search last found, and keeps the entry
  * given - a record's own, or null for a new record - or, given nothing, the one
  * it names now. The kept entry stays among the options, retired or not, so no
- * search can take away what the form was going to keep.
+ * search can take away what the form was going to keep. A choice of several
+ * keeps a list of entries the same way, every one of them chosen.
  */
 function offerFound(name, keep) {
   const choice = SEARCHED[name];
   const select = $(choice.form)?.elements[choice.select];
   if (!select) return;
+
+  if (choice.multiple) {
+    offerFoundToChooseSeveral(name, select, keep);
+
+    return;
+  }
 
   const named = select.value
     ? { value: select.value, label: select.selectedOptions[0]?.textContent ?? `#${select.value}` }
@@ -10554,6 +10568,22 @@ function offerFound(name, keep) {
 
   fillSelect(select, choices, { placeholder: choice.none(), labelKey: 'label', valueKey: 'value' });
   select.value = kept?.value ?? '';
+}
+
+/** offerFound for a choice of several, whose chosen entries are all kept. */
+function offerFoundToChooseSeveral(name, select, keep) {
+  const kept = keep ?? [...select.selectedOptions].map((option) => ({ value: option.value, label: option.textContent }));
+  const choices = (cache.found[name]?.entries ?? []).map((entry) => ({
+    value: String(entry.id), label: SEARCHED_KINDS[SEARCHED[name].kind].describe(entry),
+  }));
+
+  for (const entry of [...kept].reverse()) {
+    if (!choices.some((offered) => offered.value === entry.value)) choices.unshift(entry);
+  }
+
+  fillSelect(select, choices, { labelKey: 'label', valueKey: 'value' });
+
+  for (const option of select.options) option.selected = kept.some((entry) => entry.value === option.value);
 }
 
 /**
@@ -10644,6 +10674,7 @@ async function loadCustomers() {
     loadContactPage(),
     beingEdited($('#form-contact-filter')) ? null : searchChoices('contactFilterOrganisation'),
     beingEdited($('#form-contact')) ? null : searchChoices('contactOrganisation'),
+    beingEdited($('#form-contact')) ? null : searchChoices('contactMoreOrganisations'),
   ]);
 }
 
@@ -13116,6 +13147,9 @@ async function editCustomer(kind, entry) {
     form.elements.otherEmails.value = (read?.otherEmails ?? entry.otherEmails ?? []).join('\n');
     form.elements.seesOrganisation.checked = entry.seesOrganisation;
     offerFound('contactOrganisation', keptEntry(entry.organisationId, entry.organisationName));
+    offerFound('contactMoreOrganisations', (read?.organisations ?? entry.organisations ?? [])
+      .filter((organisation) => organisation.id !== entry.organisationId)
+      .map((organisation) => keptEntry(organisation.id, organisation.name)));
   } else {
     form.elements.domains.value = (entry.domains ?? []).join('\n');
   }
@@ -13144,7 +13178,10 @@ function resetCustomerForm(kind) {
   form.elements.id.value = '';
   drawFieldControls(form, $(`#${kind}-fields`, form), kind);
 
-  if (kind === 'contact') offerFound('contactOrganisation', null);
+  if (kind === 'contact') {
+    offerFound('contactOrganisation', null);
+    offerFound('contactMoreOrganisations', []);
+  }
 
   stopRedrawing(`${kind}FormTitle`);
   swapTheLabel($(`#${kind}-form-title`), ...card.create);
@@ -13166,9 +13203,13 @@ function saveCustomer(kind, form) {
 
   if (kind === 'contact') {
     const organisation = form.elements.organisationId.value;
+    const more = [...form.elements.organisationIds.selectedOptions].map((option) => Number(option.value));
 
+    // The primary comes along by itself; a contact with no primary left takes
+    // the first of the others as its primary, and one with none at all says so.
+    sent.organisationIds = more;
     if (organisation) sent.organisationId = Number(organisation);
-    else if (id) sent.clearOrganisation = true;
+    else if (id && more.length === 0) sent.clearOrganisation = true;
 
     sent.seesOrganisation = form.elements.seesOrganisation.checked;
     // One per line, as the organisation's domains are.

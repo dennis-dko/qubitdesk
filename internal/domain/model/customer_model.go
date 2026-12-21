@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
@@ -80,9 +81,15 @@ func OrganisationOfDomain(owners map[string]uint, domain string) (uint, bool) {
 type Contact struct {
 	ID uint
 
-	// OrganisationID is the company the contact belongs to, which a ticket for
+	// OrganisationID is the contact's primary organisation, which a ticket for
 	// the contact is for unless it says otherwise.
 	OrganisationID *uint
+
+	// OrganisationIDs are every organisation the contact belongs to, the primary
+	// first and among them whenever there is one: a person can work for several
+	// companies, or for a company and its parent, as the help desk QubitDesk
+	// follows keeps them.
+	OrganisationIDs []uint
 
 	// Title, FirstName and LastName are the person's name as a form asks for
 	// it; the last name is the one a contact cannot be without. Name is the
@@ -175,12 +182,11 @@ func (c *Contact) Rename(whole string) {
 }
 
 // Follows reports whether the portal shows the contact the ticket: one for
-// them, or one for their organisation where they see its tickets.
+// them, or one for any of their organisations where they see their tickets.
 func (c *Contact) Follows(ticket *Ticket) bool {
 	if ticket.ContactID != nil && *ticket.ContactID == c.ID {
 		return true
 	}
 
-	return c.SeesOrganisation && c.OrganisationID != nil && ticket.OrganisationID != nil &&
-		*ticket.OrganisationID == *c.OrganisationID
+	return c.SeesOrganisation && ticket.OrganisationID != nil && slices.Contains(c.OrganisationIDs, *ticket.OrganisationID)
 }

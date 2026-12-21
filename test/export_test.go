@@ -69,6 +69,8 @@ func TestEveryTableErasedWithAnAccountIsInItsExport(t *testing.T) {
 var writtenAndKept = map[string]string{
 	"contact_emails": "the addresses a contact writes from are the contact's, which outlives the account it " +
 		"signs in with; the export hands over those of the contact the account signs in as",
+	"contact_organisations": "the organisations a contact belongs to are the contact's, which outlives the " +
+		"account it signs in with; the export hands over those of the contact the account signs in as",
 	"dynamic_field_values": "the values of a contact's dynamic fields are the contact's, which outlives the " +
 		"account it signs in with; the export hands over those of the contact the account signs in as",
 	"articles": "what an agent wrote in a ticket is the ticket's record and stays, signed by an id " +

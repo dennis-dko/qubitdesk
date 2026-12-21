@@ -167,10 +167,10 @@ type TicketRepository interface {
 }
 
 // Follower is a contact as the portal shows them tickets: those for them, and
-// those for their organisation where OrganisationID names it.
+// those for any of the organisations OrganisationIDs names.
 type Follower struct {
-	ContactID      uint
-	OrganisationID *uint
+	ContactID       uint
+	OrganisationIDs []uint
 }
 
 // TicketFilter says which tickets a listing allows, and which page of them.

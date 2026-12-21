@@ -300,3 +300,63 @@ func TestAContactIsFoundByEveryAddressItHas(t *testing.T) {
 		t.Fatalf("making her other address her own answered %+v, %v; want it hers and no other left", moved, err)
 	}
 }
+
+// A contact belongs to several organisations, its primary first among them. A
+// primary that leaves the list is followed by the first of the others; one the
+// contact belongs to already stays when it is retired, and a new one has to be
+// offered. Clearing the organisation takes every one away.
+func TestAContactBelongsToSeveralOrganisationsWithAPrimary(t *testing.T) {
+	ctx := context.Background()
+	f := newCustomerFixture()
+
+	organisation := func(name string) uint {
+		t.Helper()
+
+		made, err := f.customers.CreateOrganisation(ctx, command.OrganisationCommand{Name: ptr(name)})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return made.ID
+	}
+
+	acme, beta, gamma, delta := organisation("Acme"), organisation("Beta"), organisation("Gamma"), organisation("Delta")
+
+	ann, err := f.customers.CreateContact(ctx, command.ContactCommand{
+		LastName: ptr("Anders"), OrganisationID: &beta, OrganisationIDs: &[]uint{acme},
+	})
+	if err != nil || ann.OrganisationID == nil || *ann.OrganisationID != beta ||
+		!slices.Equal(ann.OrganisationIDs, []uint{beta, acme}) {
+		t.Fatalf("a contact of two organisations answered %+v, %v; want Beta its primary and first", ann, err)
+	}
+
+	moved, err := f.customers.UpdateContact(ctx, ann.ID, command.ContactCommand{OrganisationIDs: &[]uint{gamma, acme}})
+	if err != nil || moved.OrganisationID == nil || *moved.OrganisationID != gamma ||
+		!slices.Equal(moved.OrganisationIDs, []uint{gamma, acme}) {
+		t.Fatalf("leaving the primary out answered %+v, %v; want the first of the others its primary", moved, err)
+	}
+
+	for _, retire := range []uint{gamma, delta} {
+		if _, err := f.customers.UpdateOrganisation(ctx, retire, command.OrganisationCommand{Valid: ptr(false)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if _, err := f.customers.UpdateContact(ctx, ann.ID, command.ContactCommand{OrganisationIDs: &[]uint{gamma, acme}}); err != nil {
+		t.Errorf("keeping an organisation retired since: %v", err)
+	}
+
+	_, err = f.customers.UpdateContact(ctx, ann.ID, command.ContactCommand{OrganisationIDs: &[]uint{gamma, acme, delta}})
+	refusedWith(t, err, "organisationRetired")
+
+	_, err = f.customers.UpdateContact(ctx, ann.ID, command.ContactCommand{OrganisationIDs: &[]uint{acme, 999}})
+	invalidFields(t, err, "organisationIds")
+
+	_, err = f.customers.UpdateContact(ctx, ann.ID, command.ContactCommand{ClearOrganisation: true, OrganisationIDs: &[]uint{acme}})
+	invalidFields(t, err, "organisationIds")
+
+	cleared, err := f.customers.UpdateContact(ctx, ann.ID, command.ContactCommand{ClearOrganisation: true})
+	if err != nil || cleared.OrganisationID != nil || len(cleared.OrganisationIDs) != 0 {
+		t.Errorf("clearing the organisation answered %+v, %v; want none left", cleared, err)
+	}
+}

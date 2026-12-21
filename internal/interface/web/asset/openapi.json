@@ -6187,6 +6187,9 @@
                 "country": "Germany",
                 "note": "Prefers to be called back",
                 "organisationId": 1,
+                "organisationIds": [
+                  2
+                ],
                 "seesOrganisation": false,
                 "valid": true
               }
@@ -11520,15 +11523,23 @@
           },
           "organisationId": {
             "type": "integer",
-            "description": "The organisation the contact belongs to"
+            "description": "The contact's primary organisation, which a ticket for the contact is for unless it says otherwise"
           },
           "clearOrganisation": {
             "type": "boolean",
-            "description": "true takes the organisation away; an absent organisationId leaves it"
+            "description": "true takes every organisation away, the primary with the others; an absent organisationId leaves the primary"
+          },
+          "organisationIds": {
+            "type": "array",
+            "maxItems": 25,
+            "items": {
+              "type": "integer"
+            },
+            "description": "Every organisation the contact belongs to, replacing the ones it had; the primary comes along whether it is listed or not, and where the primary is not among them and no organisationId is sent, the first of them becomes the primary. One the contact belongs to already stays, retired or not; a new one has to be offered. Answers carry them as `organisations`, the primary first"
           },
           "seesOrganisation": {
             "type": "boolean",
-            "description": "Whether the contact reads their organisation's tickets in the portal as well as their own; off unless turned on"
+            "description": "Whether the contact reads the tickets of their organisations in the portal as well as their own; off unless turned on"
           },
           "valid": {
             "type": "boolean",

@@ -19,9 +19,9 @@ type OrganisationCommand struct {
 }
 
 // ContactCommand creates a contact or changes one. Creating needs a last name;
-// changing leaves a nil field as it was. The organisation is the one field that
-// has to be emptiable and cannot say so by being empty, so ClearOrganisation
-// says it.
+// changing leaves a nil field as it was. The primary organisation is the one
+// field that has to be emptiable and cannot say so by being empty, so
+// ClearOrganisation says it - and takes every organisation away with it.
 type ContactCommand struct {
 	Title     *string
 	FirstName *string
@@ -49,8 +49,13 @@ type ContactCommand struct {
 	Note              *string
 	OrganisationID    *uint
 	ClearOrganisation bool
-	Valid             *bool
-	SeesOrganisation  *bool
+
+	// OrganisationIDs replaces every organisation the contact belongs to; the
+	// primary stays where it is among them, and is otherwise the first.
+	OrganisationIDs *[]uint
+
+	Valid            *bool
+	SeesOrganisation *bool
 
 	// Fields sets the dynamic fields it names, as an organisation's does.
 	Fields map[string][]string

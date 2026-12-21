@@ -48,6 +48,8 @@ var accountExport = []struct {
 		"street, postal_code, city, country, created_at FROM contacts WHERE user_id = ?"},
 	{"contact-emails", "SELECT email FROM contact_emails WHERE position > 0 " +
 		"AND contact_id IN (SELECT id FROM contacts WHERE user_id = ?) ORDER BY position"},
+	{"contact-organisations", "SELECT organisation_id FROM contact_organisations WHERE " +
+		"contact_id IN (SELECT id FROM contacts WHERE user_id = ?) ORDER BY organisation_id"},
 	{"contact-fields", "SELECT f.name AS field, v.value " +
 		"FROM dynamic_field_values v LEFT JOIN dynamic_fields f ON f.id = v.field_id WHERE f.object = 'contact' " +
 		"AND v.object_id IN (SELECT id FROM contacts WHERE user_id = ?) ORDER BY f.name, v.position"},

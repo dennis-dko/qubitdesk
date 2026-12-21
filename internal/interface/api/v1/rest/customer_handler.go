@@ -67,32 +67,40 @@ type OrganisationRequest struct {
 	Fields map[string][]string `json:"fields"`
 }
 
-// ContactResponse is a contact as the API hands it out, naming its organisation
-// as well as numbering it. HasPortalAccount says whether the contact signs in to
+// ContactOrganisation is an organisation a contact belongs to, named.
+type ContactOrganisation struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+}
+
+// ContactResponse is a contact as the API hands it out, naming its organisations
+// as well as numbering them - the primary as organisationId and
+// organisationName, and every one, the primary first, as organisations. HasPortalAccount says whether the contact signs in to
 // the portal, without saying which account that is, which is the account's own
 // business.
 type ContactResponse struct {
-	ID               uint      `json:"id"`
-	OrganisationID   *uint     `json:"organisationId"`
-	OrganisationName string    `json:"organisationName"`
-	Title            string    `json:"title"`
-	FirstName        string    `json:"firstName"`
-	LastName         string    `json:"lastName"`
-	Name             string    `json:"name"`
-	Email            string    `json:"email"`
-	OtherEmails      []string  `json:"otherEmails"`
-	Phone            string    `json:"phone"`
-	Mobile           string    `json:"mobile"`
-	Fax              string    `json:"fax"`
-	Street           string    `json:"street"`
-	PostalCode       string    `json:"postalCode"`
-	City             string    `json:"city"`
-	Country          string    `json:"country"`
-	Note             string    `json:"note"`
-	Valid            bool      `json:"valid"`
-	HasPortalAccount bool      `json:"hasPortalAccount"`
-	SeesOrganisation bool      `json:"seesOrganisation"`
-	CreatedAt        time.Time `json:"createdAt"`
+	ID               uint                  `json:"id"`
+	OrganisationID   *uint                 `json:"organisationId"`
+	OrganisationName string                `json:"organisationName"`
+	Organisations    []ContactOrganisation `json:"organisations"`
+	Title            string                `json:"title"`
+	FirstName        string                `json:"firstName"`
+	LastName         string                `json:"lastName"`
+	Name             string                `json:"name"`
+	Email            string                `json:"email"`
+	OtherEmails      []string              `json:"otherEmails"`
+	Phone            string                `json:"phone"`
+	Mobile           string                `json:"mobile"`
+	Fax              string                `json:"fax"`
+	Street           string                `json:"street"`
+	PostalCode       string                `json:"postalCode"`
+	City             string                `json:"city"`
+	Country          string                `json:"country"`
+	Note             string                `json:"note"`
+	Valid            bool                  `json:"valid"`
+	HasPortalAccount bool                  `json:"hasPortalAccount"`
+	SeesOrganisation bool                  `json:"seesOrganisation"`
+	CreatedAt        time.Time             `json:"createdAt"`
 
 	// Fields are the values of its dynamic fields by field name, on an answer
 	// about one contact rather than a page of them.
@@ -120,6 +128,7 @@ type ContactRequest struct {
 	Note              *string   `json:"note"`
 	OrganisationID    *uint     `json:"organisationId"`
 	ClearOrganisation bool      `json:"clearOrganisation"`
+	OrganisationIDs   *[]uint   `json:"organisationIds"`
 	Valid             *bool     `json:"valid"`
 	SeesOrganisation  *bool     `json:"seesOrganisation"`
 
@@ -141,9 +150,15 @@ func newOrganisationResponse(o *model.Organisation) OrganisationResponse {
 }
 
 func newContactResponse(c *model.Contact, organisations map[uint]string) ContactResponse {
+	named := make([]ContactOrganisation, 0, len(c.OrganisationIDs))
+	for _, id := range c.OrganisationIDs {
+		named = append(named, ContactOrganisation{ID: id, Name: organisations[id]})
+	}
+
 	return ContactResponse{
 		ID: c.ID, OrganisationID: c.OrganisationID, OrganisationName: nameIn(organisations, c.OrganisationID),
-		Title: c.Title, FirstName: c.FirstName, LastName: c.LastName, Name: c.Name, Email: c.Email,
+		Organisations: named,
+		Title:         c.Title, FirstName: c.FirstName, LastName: c.LastName, Name: c.Name, Email: c.Email,
 		OtherEmails: append([]string{}, c.OtherEmails...), Phone: c.Phone, Mobile: c.Mobile, Fax: c.Fax,
 		Street: c.Street, PostalCode: c.PostalCode, City: c.City, Country: c.Country, Note: c.Note,
 		Valid: c.Valid, HasPortalAccount: c.UserID != nil, SeesOrganisation: c.SeesOrganisation, CreatedAt: c.CreatedAt,
@@ -483,7 +498,8 @@ func (r ContactRequest) command() command.ContactCommand {
 		Title: r.Title, FirstName: r.FirstName, LastName: r.LastName, Name: r.Name, Email: r.Email,
 		OtherEmails: r.OtherEmails, Phone: r.Phone, Mobile: r.Mobile, Fax: r.Fax,
 		Street: r.Street, PostalCode: r.PostalCode, City: r.City, Country: r.Country, Note: r.Note,
-		OrganisationID: r.OrganisationID, ClearOrganisation: r.ClearOrganisation, Valid: r.Valid,
+		OrganisationID: r.OrganisationID, ClearOrganisation: r.ClearOrganisation, OrganisationIDs: r.OrganisationIDs,
+		Valid:            r.Valid,
 		SeesOrganisation: r.SeesOrganisation, Fields: r.Fields,
 	}
 }

@@ -215,7 +215,7 @@ func (r *ContactRepository) List(_ context.Context, filter repository.CustomerFi
 
 	matching := slices.DeleteFunc(r.items.all(), func(c *model.Contact) bool {
 		return (filter.ValidOnly && !c.Valid) ||
-			(filter.OrganisationID != nil && (c.OrganisationID == nil || *c.OrganisationID != *filter.OrganisationID)) ||
+			(filter.OrganisationID != nil && !slices.Contains(c.OrganisationIDs, *filter.OrganisationID)) ||
 			(words != "" && !strings.Contains(strings.ToLower(c.Name), words) &&
 				!slices.ContainsFunc(c.Addresses(), func(address string) bool {
 					return strings.Contains(strings.ToLower(address), words)
@@ -258,6 +258,7 @@ func (r *ContactRepository) Save(_ context.Context, contact *model.Contact) (*mo
 
 	saved := *contact
 	saved.OtherEmails = slices.Clone(contact.OtherEmails)
+	saved.OrganisationIDs = withPrimary(contact)
 	saved.UserID = nil
 	saved.Fields, saved.FieldChanges = withFieldChanges(nil, contact.FieldChanges), nil
 
@@ -280,6 +281,7 @@ func (r *ContactRepository) Update(_ context.Context, contact *model.Contact) (*
 
 	updated := *contact
 	updated.OtherEmails = slices.Clone(contact.OtherEmails)
+	updated.OrganisationIDs = withPrimary(contact)
 	updated.UserID = stored.UserID
 	updated.Fields, updated.FieldChanges = withFieldChanges(stored.Fields, contact.FieldChanges), nil
 
@@ -344,6 +346,26 @@ func (r *ContactRepository) CountTickets(_ context.Context, id uint) (int, error
 	defer r.mu.Unlock()
 
 	return r.tickets[id], nil
+}
+
+// withPrimary is every organisation the contact belongs to, its primary first
+// and the others by id, as the database's repository reads them.
+func withPrimary(contact *model.Contact) []uint {
+	organisations := []uint{}
+	if contact.OrganisationID != nil {
+		organisations = append(organisations, *contact.OrganisationID)
+	}
+
+	others := slices.Clone(contact.OrganisationIDs)
+	slices.Sort(others)
+
+	for _, organisation := range others {
+		if !slices.Contains(organisations, organisation) {
+			organisations = append(organisations, organisation)
+		}
+	}
+
+	return organisations
 }
 
 // emailTaken is the first of the contact's addresses another contact has, as

@@ -221,8 +221,8 @@ func (s *CustomerApplicationService) GetContact(ctx context.Context, id uint) (*
 	return s.contacts.GetByID(ctx, id)
 }
 
-// OrganisationNames are the names of the organisations the contacts belong to,
-// so a contact says where it works by itself: a screen that read the
+// OrganisationNames are the names of every organisation the contacts belong
+// to, so a contact says where it works by itself: a screen that read the
 // organisations to name them got two hundred at most, and named a contact of
 // the next one as working nowhere. One that is gone has none.
 func (s *CustomerApplicationService) OrganisationNames(
@@ -232,22 +232,20 @@ func (s *CustomerApplicationService) OrganisationNames(
 	names := map[uint]string{}
 
 	for _, contact := range contacts {
-		if contact.OrganisationID == nil {
-			continue
-		}
+		for _, id := range primaryFirst(contact.OrganisationID, contact.OrganisationIDs) {
+			if _, known := names[id]; known {
+				continue
+			}
 
-		if _, known := names[*contact.OrganisationID]; known {
-			continue
-		}
+			organisation, err := s.organisations.GetByID(ctx, id)
+			if err != nil && apperror.KindOf(err) != apperror.KindNotFound {
+				return nil, err
+			}
 
-		organisation, err := s.organisations.GetByID(ctx, *contact.OrganisationID)
-		if err != nil && apperror.KindOf(err) != apperror.KindNotFound {
-			return nil, err
-		}
-
-		names[*contact.OrganisationID] = ""
-		if organisation != nil {
-			names[*contact.OrganisationID] = organisation.Name
+			names[id] = ""
+			if organisation != nil {
+				names[id] = organisation.Name
+			}
 		}
 	}
 
@@ -621,33 +619,120 @@ func (s *CustomerApplicationService) applyContact(ctx context.Context, contact *
 		invalid = append(invalid, "organisationId")
 	}
 
+	if cmd.OrganisationIDs != nil &&
+		((cmd.ClearOrganisation && len(*cmd.OrganisationIDs) > 0) || len(*cmd.OrganisationIDs) > model.MaxContactOrganisations) {
+		invalid = append(invalid, "organisationIds")
+	}
+
 	if len(invalid) > 0 {
 		return apperror.InvalidFields(invalid...)
 	}
 
-	switch {
-	case cmd.ClearOrganisation:
-		contact.OrganisationID = nil
-	case cmd.OrganisationID != nil && (contact.OrganisationID == nil || *contact.OrganisationID != *cmd.OrganisationID):
-		organisation, err := s.organisations.GetByID(ctx, *cmd.OrganisationID)
-		if apperror.KindOf(err) == apperror.KindNotFound {
-			return apperror.InvalidFields("organisationId")
+	return s.applyOrganisations(ctx, contact, cmd)
+}
+
+// applyOrganisations writes what cmd says about the organisations a contact
+// belongs to. One it belongs to already stays, retired or not; one newly
+// chosen has to exist and still be offered. The primary is one of them
+// whenever there is one, first among them, and the first of them where the
+// one it was has gone.
+func (s *CustomerApplicationService) applyOrganisations(
+	ctx context.Context,
+	contact *model.Contact,
+	cmd command.ContactCommand,
+) error {
+	if cmd.ClearOrganisation {
+		contact.OrganisationID, contact.OrganisationIDs = nil, []uint{}
+
+		return nil
+	}
+
+	kept := slices.Clone(contact.OrganisationIDs)
+	if contact.OrganisationID != nil && !slices.Contains(kept, *contact.OrganisationID) {
+		kept = append(kept, *contact.OrganisationID)
+	}
+
+	if cmd.OrganisationIDs != nil {
+		chosen := []uint{}
+
+		for _, id := range *cmd.OrganisationIDs {
+			if slices.Contains(chosen, id) {
+				continue
+			}
+
+			if err := s.organisationChosen(ctx, id, kept, "organisationIds"); err != nil {
+				return err
+			}
+
+			chosen = append(chosen, id)
 		}
 
-		if err != nil {
+		contact.OrganisationIDs = chosen
+
+		if contact.OrganisationID != nil && !slices.Contains(chosen, *contact.OrganisationID) {
+			contact.OrganisationID = nil
+		}
+	}
+
+	if cmd.OrganisationID != nil && (contact.OrganisationID == nil || *contact.OrganisationID != *cmd.OrganisationID) {
+		if err := s.organisationChosen(ctx, *cmd.OrganisationID, kept, "organisationId"); err != nil {
 			return err
 		}
 
-		if !organisation.Valid {
-			return apperror.Conflictf("the organisation %q is no longer offered", organisation.Name).
-				WithCode("organisationRetired", organisation.Name)
-		}
-
-		id := organisation.ID
+		id := *cmd.OrganisationID
 		contact.OrganisationID = &id
 	}
 
+	if contact.OrganisationID == nil && len(contact.OrganisationIDs) > 0 {
+		first := contact.OrganisationIDs[0]
+		contact.OrganisationID = &first
+	}
+
+	contact.OrganisationIDs = primaryFirst(contact.OrganisationID, contact.OrganisationIDs)
+
 	return nil
+}
+
+// organisationChosen checks an organisation a contact is to belong to: one it
+// belongs to already, kept, stays whatever has become of it, and a new one has
+// to exist - refused as the field it was sent in otherwise - and still be
+// offered.
+func (s *CustomerApplicationService) organisationChosen(ctx context.Context, id uint, kept []uint, field string) error {
+	if slices.Contains(kept, id) {
+		return nil
+	}
+
+	organisation, err := s.organisations.GetByID(ctx, id)
+	if apperror.KindOf(err) == apperror.KindNotFound {
+		return apperror.InvalidFields(field)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	if !organisation.Valid {
+		return apperror.Conflictf("the organisation %q is no longer offered", organisation.Name).
+			WithCode("organisationRetired", organisation.Name)
+	}
+
+	return nil
+}
+
+// primaryFirst is a contact's organisations with its primary first and the
+// others after it by id, which is the order the repositories read them in.
+func primaryFirst(primary *uint, organisations []uint) []uint {
+	ordered := []uint{}
+	if primary != nil {
+		ordered = append(ordered, *primary)
+	}
+
+	others := slices.DeleteFunc(slices.Clone(organisations), func(id uint) bool {
+		return primary != nil && id == *primary
+	})
+	slices.Sort(others)
+
+	return append(ordered, slices.Compact(others)...)
 }
 
 // otherEmails are the addresses sent as a contact's others, each in the one

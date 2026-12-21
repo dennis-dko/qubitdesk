@@ -232,9 +232,13 @@ func ticketConditions(filter repository.TicketFilter) (string, []any) {
 
 	switch follower := filter.Follower; {
 	case follower == nil:
-	case follower.OrganisationID != nil:
-		where = append(where, "(contact_id = ? OR organisation_id = ?)")
-		args = append(args, follower.ContactID, *follower.OrganisationID)
+	case len(follower.OrganisationIDs) > 0:
+		where = append(where, "(contact_id = ? OR organisation_id IN ("+placeholders(len(follower.OrganisationIDs))+"))")
+		args = append(args, follower.ContactID)
+
+		for _, organisation := range follower.OrganisationIDs {
+			args = append(args, organisation)
+		}
 	default:
 		where = append(where, "contact_id = ?")
 		args = append(args, follower.ContactID)

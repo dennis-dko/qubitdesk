@@ -363,14 +363,13 @@ func (r *TicketRepository) AddArticle(
 }
 
 // follows says whether the ticket is one the follower is shown: for them, or
-// for the organisation they follow.
+// for an organisation they follow.
 func follows(follower *repository.Follower, ticket *model.Ticket) bool {
 	if ticket.ContactID != nil && *ticket.ContactID == follower.ContactID {
 		return true
 	}
 
-	return follower.OrganisationID != nil && ticket.OrganisationID != nil &&
-		*ticket.OrganisationID == *follower.OrganisationID
+	return ticket.OrganisationID != nil && slices.Contains(follower.OrganisationIDs, *ticket.OrganisationID)
 }
 
 func (r *TicketRepository) AddFollowUp(
