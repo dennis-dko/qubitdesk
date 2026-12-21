@@ -974,7 +974,14 @@
                   },
                   "role": {
                     "type": "string",
-                    "description": "The role's name; empty is the agent role."
+                    "description": "The role's name; empty is the agent role. Sent with `roles`, it is one of them and becomes the main one."
+                  },
+                  "roles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Every role the account holds, by name, its main one first - what they grant adds up. Left out, it holds `role` alone."
                   },
                   "password": {
                     "type": "string",
@@ -988,7 +995,9 @@
               "example": {
                 "name": "Anna Berger",
                 "email": "anna.berger@example.com",
-                "role": "agent"
+                "roles": [
+                  "agent"
+                ]
               }
             }
           }
@@ -1040,7 +1049,14 @@
                   "role": {
                     "type": "string",
                     "nullable": true,
-                    "description": "The role's name."
+                    "description": "The role's name. Sent with `roles`, it is one of them and becomes the main one."
+                  },
+                  "roles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Every role the account is to hold, by name, its main one first. Left out, they stay as they are; an empty list is refused."
                   },
                   "version": {
                     "type": "string",
@@ -1113,18 +1129,24 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "role"
-                ],
                 "properties": {
                   "role": {
                     "type": "string",
-                    "description": "The role's name."
+                    "description": "The role's name, for an account that is to hold it alone."
+                  },
+                  "roles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Every role the account is to hold, by name, its main one first; sent, `role` is not read."
                   }
                 }
               },
               "example": {
-                "role": "agent"
+                "roles": [
+                  "agent"
+                ]
               }
             }
           }

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -72,41 +73,100 @@ func (s *UserDomainService) AssignRoleToUser(
 	userID uint,
 	roleName string,
 ) (*model.User, error) {
+	return s.AssignRolesToUser(ctx, userID, []string{roleName})
+}
+
+// AssignRolesToUser gives a user the named roles, the first its main one.
+func (s *UserDomainService) AssignRolesToUser(ctx context.Context, userID uint, roleNames []string) (*model.User, error) {
 	user, err := s.userRepository.GetByID(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
 
-	// Held from finding the role to writing the account, so the role cannot be
-	// deleted in between.
+	// Held from finding the roles to writing the account, so none of them can
+	// be deleted in between.
 	release := s.roleRepository.Hold()
 	defer release()
 
-	role, err := s.roleRepository.GetByName(ctx, roleName)
+	roles, err := RolesNamed(ctx, s.roleRepository, roleNames)
 	if err != nil {
 		return nil, err
 	}
 
-	// The built-in administrator must keep a role that can still administer,
-	// otherwise an installation can be locked out of its own user management.
-	if user.IsSystem && !role.Has(model.PermRoleWrite) {
-		return nil, apperror.Conflictf(
-			"the built-in administrator cannot be moved to role %q, which lacks %q",
-			role.Name, model.PermRoleWrite).
-			WithCode("adminRoleMustAdminister", role.Name, model.PermRoleWrite)
-	}
-
-	if err := RefuseAdministeringContact(ctx, s.contactRepository, user, role); err != nil {
+	if err := RefuseRolesFor(ctx, s.contactRepository, user, roles); err != nil {
 		return nil, err
 	}
 
-	user.HoldOnly(role.ID)
+	user.HoldRoles(RoleIDsOf(roles))
 
 	if err := s.userRepository.SetRole(ctx, user); err != nil {
 		return nil, err
 	}
 
 	return s.userRepository.GetByID(ctx, userID)
+}
+
+// RolesNamed are the roles by these names, each once, in the order first named.
+// An account holds a role, so no name at all is refused; a name no role has is
+// the repository's answer, which the caller turns into its own.
+func RolesNamed(ctx context.Context, roles repository.RoleRepository, names []string) ([]*model.Role, error) {
+	if len(names) == 0 {
+		return nil, apperror.InvalidFields("roles")
+	}
+
+	named := make([]*model.Role, 0, len(names))
+
+	for _, name := range names {
+		role, err := roles.GetByName(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+
+		if !slices.ContainsFunc(named, func(held *model.Role) bool { return held.ID == role.ID }) {
+			named = append(named, role)
+		}
+	}
+
+	return named, nil
+}
+
+// RoleIDsOf are the roles' ids, in their order.
+func RoleIDsOf(roles []*model.Role) []uint {
+	ids := make([]uint, 0, len(roles))
+	for _, role := range roles {
+		ids = append(ids, role.ID)
+	}
+
+	return ids
+}
+
+// RefuseRolesFor refuses roles an account may not hold together. The built-in
+// administrator keeps a role that can still administer among them, or an
+// installation could lock itself out of its own user management - one beside
+// its main role is enough, because what the roles grant adds up. And an account
+// a contact signs in to the portal with is given none that administers.
+func RefuseRolesFor(
+	ctx context.Context,
+	contacts repository.ContactRepository,
+	user *model.User,
+	roles []*model.Role,
+) error {
+	if user.IsSystem && !slices.ContainsFunc(roles, func(held *model.Role) bool { return held.Has(model.PermRoleWrite) }) {
+		role := roles[0]
+
+		return apperror.Conflictf(
+			"the built-in administrator cannot be moved to role %q, none of whose roles holds %q",
+			role.Name, model.PermRoleWrite).
+			WithCode("adminRoleMustAdminister", role.Name, model.PermRoleWrite)
+	}
+
+	for _, role := range roles {
+		if err := RefuseAdministeringContact(ctx, contacts, user, role); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // SetAccess decides whether an account may be used: in use, deactivated until

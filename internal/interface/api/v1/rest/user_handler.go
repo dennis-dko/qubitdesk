@@ -131,6 +131,7 @@ func (h *UserHandler) Create(c *gofr.Context) (any, error) {
 		Name:     req.Name,
 		Email:    req.Email,
 		Role:     req.Role,
+		Roles:    req.Roles,
 		Password: req.Password,
 	})
 	if err != nil {
@@ -161,6 +162,7 @@ func (h *UserHandler) Update(c *gofr.Context) (any, error) {
 		Name:    req.Name,
 		Email:   req.Email,
 		Role:    req.Role,
+		Roles:   req.Roles,
 		Version: req.Version,
 	})
 	if err != nil {
@@ -232,7 +234,12 @@ func (h *UserHandler) AssignRole(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	user, err := h.domain.AssignRoleToUser(c, id, req.Role)
+	names := req.Roles
+	if names == nil {
+		names = []string{req.Role}
+	}
+
+	user, err := h.domain.AssignRolesToUser(c, id, names)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}

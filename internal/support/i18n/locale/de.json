@@ -1108,6 +1108,7 @@
   "field.requestedAt": "Gewünscht für",
   "field.responsibleId": "Verantwortlicher",
   "field.role": "Rolle",
+  "field.roles": "Rollen",
   "field.rows": "Angezeigte Tickets",
   "field.schedule": "Zeitplan",
   "field.scope": "Scope",

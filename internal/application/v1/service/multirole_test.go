@@ -9,6 +9,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // Moving an account to another role leaves it nothing of the one it held. An
@@ -95,5 +96,73 @@ func TestAnAccountHoldsTheRightsOfEveryRoleItHolds(t *testing.T) {
 
 	if read, _ := users.GetByID(ctx, account.ID); !slices.Equal(read.Roles(), []uint{reader.ID, faq.ID, agent.ID}) {
 		t.Errorf("the account reads back holding %v; want its three roles, the main one first", read.Roles())
+	}
+}
+
+// An account is given every role it is given, its main one first, each once;
+// an account holds a role, so an empty list is refused, and so is a name no
+// role has. The built-in administrator keeps a role that can still
+// administer among all it holds, and a role beside it that does is enough.
+func TestAnAccountIsGivenEveryRoleItIsGiven(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+
+	reader, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Ticket Reader", Permissions: []string{model.PermTicketRead}})
+	faq, _ := f.roleRepo.Save(ctx, &model.Role{Name: "FAQ Reader", Permissions: []string{model.PermFAQRead}})
+	keeper, _ := f.roleRepo.Save(ctx, &model.Role{Name: "Role Keeper", Permissions: []string{model.PermRoleWrite}})
+
+	created, err := f.users.CreateUser(ctx, command.CreateUserCommand{
+		Name: "Agnes", Email: "agnes@example.com", Role: reader.Name, Roles: []string{faq.Name, reader.Name, faq.Name},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := created.Result.Roles; !slices.Equal(got, []string{reader.Name, faq.Name}) {
+		t.Errorf("created holding %v; want the Ticket Reader, named as the main role, and the FAQ Reader once", got)
+	}
+
+	id := created.Result.ID
+
+	updated, err := f.users.UpdateUser(ctx, command.UpdateUserCommand{ID: id, Roles: []string{faq.Name}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := updated.Result.Roles; !slices.Equal(got, []string{faq.Name}) || updated.Result.Role != faq.Name {
+		t.Errorf("given the FAQ Reader alone, the account holds %v with %q as its main role", got, updated.Result.Role)
+	}
+
+	_, err = f.users.UpdateUser(ctx, command.UpdateUserCommand{ID: id, Roles: []string{}})
+	requireKind(t, err, apperror.KindInvalid)
+
+	_, err = f.users.UpdateUser(ctx, command.UpdateUserCommand{ID: id, Roles: []string{faq.Name, "Nobody's Role"}})
+	requireKind(t, err, apperror.KindInvalid)
+
+	if _, err := f.auth.EnsureSystemUser(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	admin, err := f.userRepo.GetByEmail(ctx, service.SystemUserEmail)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = f.users.UpdateUser(ctx, command.UpdateUserCommand{ID: admin.ID, Roles: []string{model.RoleAgent}})
+	requireKind(t, err, apperror.KindConflict)
+
+	if _, err := f.users.UpdateUser(ctx, command.UpdateUserCommand{
+		ID: admin.ID, Roles: []string{model.RoleAgent, keeper.Name},
+	}); err != nil {
+		t.Errorf("the built-in administrator given the agent role and one that keeps the roles was refused: %v", err)
+	}
+
+	assigned, err := f.userDomain.AssignRolesToUser(ctx, id, []string{reader.Name, faq.Name})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(assigned.Roles(), []uint{reader.ID, faq.ID}) {
+		t.Errorf("assigned two roles, the account holds %v; want both, the first its main one", assigned.Roles())
 	}
 }

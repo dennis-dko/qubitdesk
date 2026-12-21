@@ -17,6 +17,9 @@ type UserResponse struct {
 	RoleID uint   `json:"roleId"`
 	Role   string `json:"role"`
 
+	// Roles are the names of every role the account holds, Role first.
+	Roles []string `json:"roles"`
+
 	IsSystem           bool `json:"isSystem"`
 	MustChangePassword bool `json:"mustChangePassword"`
 
@@ -124,6 +127,11 @@ type CreateUserRequest struct {
 	Email string `json:"email"`
 	Role  string `json:"role"`
 
+	// Roles are every role the account holds, by name, its main one first; left
+	// out, it holds Role alone. Role, where both are sent, is one of them and
+	// becomes the main one.
+	Roles []string `json:"roles"`
+
 	// Password may be omitted; the account then starts with the initial
 	// password and has to change it before it can be used.
 	Password string `json:"password"`
@@ -136,15 +144,21 @@ type UpdateUserRequest struct {
 	Email *string `json:"email"`
 	Role  *string `json:"role"`
 
+	// Roles are every role the account is to hold, by name, its main one first;
+	// left out they stay as they are, and an empty list is refused.
+	Roles []string `json:"roles"`
+
 	// Version, as the account was read, makes the change of its name and address
 	// conditional: refused as changedMeanwhile if either has changed since. Left
 	// out, the change is made whatever the account says now.
 	Version string `json:"version"`
 }
 
-// AssignRoleRequest moves a user to another role.
+// AssignRoleRequest gives a user its roles: Roles, the first its main one, or
+// Role alone where Roles is left out.
 type AssignRoleRequest struct {
-	Role string `json:"role"`
+	Role  string   `json:"role"`
+	Roles []string `json:"roles"`
 }
 
 // SetPasswordRequest is an administrator giving an account a password it can
@@ -201,6 +215,7 @@ func newUserResponse(r *common.UserResult, instanceTimezone string) UserResponse
 		Email:              r.Email,
 		RoleID:             r.RoleID,
 		Role:               r.Role,
+		Roles:              append([]string{}, r.Roles...),
 		IsSystem:           r.IsSystem,
 		MustChangePassword: r.MustChangePassword,
 		IsExternal:         r.IsExternal,
@@ -250,6 +265,7 @@ func newUserResponseFromModel(u *model.User, instanceTimezone string) UserRespon
 		Email:              u.Email,
 		RoleID:             u.RoleID,
 		Role:               u.RoleName,
+		Roles:              common.RoleNamesOf(u),
 		IsSystem:           u.IsSystem,
 		MustChangePassword: u.MustChangePassword,
 		TOTPEnabled:        u.TOTPEnabled,

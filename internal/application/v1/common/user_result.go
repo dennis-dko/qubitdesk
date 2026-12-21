@@ -15,6 +15,9 @@ type UserResult struct {
 	RoleID uint
 	Role   string
 
+	// Roles are the names of every role the account holds, its main one first.
+	Roles []string
+
 	IsSystem           bool
 	MustChangePassword bool
 
@@ -77,6 +80,7 @@ func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
 			Email:              userModel.Email,
 			RoleID:             userModel.RoleID,
 			Role:               userModel.RoleName,
+			Roles:              RoleNamesOf(userModel),
 			IsSystem:           userModel.IsSystem,
 			MustChangePassword: userModel.MustChangePassword,
 			IsExternal:         userModel.IsExternal,
@@ -96,4 +100,18 @@ func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
 	}
 
 	return userResult
+}
+
+// RoleNamesOf are the names of every role the account holds, its main one
+// first: its main role's alone where nothing read the others.
+func RoleNamesOf(user *model.User) []string {
+	if len(user.RoleNames) == 0 {
+		if user.RoleName == "" {
+			return []string{}
+		}
+
+		return []string{user.RoleName}
+	}
+
+	return append([]string{}, user.RoleNames...)
 }

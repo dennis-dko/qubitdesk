@@ -603,6 +603,7 @@ const FIELD_NAMES = {
   requestedAt: 'Requested for',
   responsibleId: 'Responsible',
   role: 'Role',
+  roles: 'Roles',
   rows: 'Tickets shown',
   schedule: 'Schedule',
   scope: 'Scope',

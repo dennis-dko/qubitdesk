@@ -26,6 +26,9 @@ type User struct {
 	// alone - see Roles.
 	RoleIDs []uint
 
+	// RoleNames are the names of RoleIDs, in their order, as they were read.
+	RoleNames []string
+
 	// PasswordHash is a bcrypt hash. It is never included in an API response.
 	PasswordHash string
 
@@ -205,7 +208,12 @@ func (u *User) Roles() []uint {
 
 // HoldOnly makes the role the account's one role, and so its main one.
 func (u *User) HoldOnly(roleID uint) {
-	u.RoleID, u.RoleIDs = roleID, []uint{roleID}
+	u.HoldRoles([]uint{roleID})
+}
+
+// HoldRoles makes these the account's roles, the first its main one.
+func (u *User) HoldRoles(roleIDs []uint) {
+	u.RoleID, u.RoleIDs, u.RoleNames = roleIDs[0], append([]uint(nil), roleIDs...), nil
 }
 
 // RolesInOrder reports whether the main role leads the roles the account holds,

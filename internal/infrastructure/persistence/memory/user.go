@@ -37,6 +37,16 @@ func (r *UserRepository) withRoleName(user *model.User) *model.User {
 		user.RoleName = role.Name
 	}
 
+	user.RoleNames = make([]string, 0, len(user.Roles()))
+	for _, id := range user.Roles() {
+		name := ""
+		if role, err := r.roles.store.get(id); err == nil {
+			name = role.Name
+		}
+
+		user.RoleNames = append(user.RoleNames, name)
+	}
+
 	return user
 }
 

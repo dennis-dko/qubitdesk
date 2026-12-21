@@ -11,6 +11,10 @@ type UpdateUserCommand struct {
 	// Role is the role name to move the user to.
 	Role *string
 
+	// Roles are every role the account is to hold, by name, its main one first.
+	// Nil leaves them; an empty list is refused, because an account holds a role.
+	Roles []string
+
 	// Version is the account's common.AccountVersion as the editor read it, empty
 	// to change it whatever it says now.
 	Version string

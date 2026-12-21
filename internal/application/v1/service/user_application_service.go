@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
@@ -128,7 +129,7 @@ func (s *UserApplicationService) CreateUser(
 	release := s.roleRepository.Hold()
 	defer release()
 
-	role, err := s.resolveRole(ctx, cmd.Role)
+	roles, err := s.rolesFor(ctx, cmd.Role, cmd.Roles)
 	if err != nil {
 		return nil, err
 	}
@@ -148,13 +149,15 @@ func (s *UserApplicationService) CreateUser(
 		return nil, passwordError(err)
 	}
 
-	createdUser, err := s.userRepository.Save(ctx, &model.User{
+	account := &model.User{
 		Name:               cmd.Name,
 		Email:              normalizeEmail(cmd.Email),
-		RoleID:             role.ID,
 		PasswordHash:       hash,
 		MustChangePassword: mustChange,
-	})
+	}
+	account.HoldRoles(domainservice.RoleIDsOf(roles))
+
+	createdUser, err := s.userRepository.Save(ctx, account)
 	if err != nil {
 		return nil, err
 	}
@@ -265,31 +268,30 @@ func (s *UserApplicationService) UpdateUser(
 		existingUser.Email = normalizeEmail(*cmd.Email)
 	}
 
-	if cmd.Role != nil {
-		// Held from finding the role to writing the account, so the role cannot be
-		// deleted in between.
+	movesRoles := cmd.Role != nil || cmd.Roles != nil
+
+	if movesRoles {
+		// Held from finding the roles to writing the account, so none of them can
+		// be deleted in between.
 		release := s.roleRepository.Hold()
 		defer release()
 
-		role, roleErr := s.resolveRole(ctx, *cmd.Role)
+		var main string
+		if cmd.Role != nil {
+			main = *cmd.Role
+		}
+
+		roles, roleErr := s.rolesFor(ctx, main, cmd.Roles)
 		if roleErr != nil {
 			return nil, roleErr
 		}
 
-		// Same protection as the domain service: the built-in administrator
-		// must keep a role that can still administer.
-		if existingUser.IsSystem && !role.Has(model.PermRoleWrite) {
-			return nil, apperror.Conflictf(
-				"the built-in administrator cannot be moved to role %q, which lacks %q",
-				role.Name, model.PermRoleWrite).
-				WithCode("adminRoleMustAdminister", role.Name, model.PermRoleWrite)
-		}
-
-		if err := domainservice.RefuseAdministeringContact(ctx, s.contacts, existingUser, role); err != nil {
+		// The same rules as the domain service's.
+		if err := domainservice.RefuseRolesFor(ctx, s.contacts, existingUser, roles); err != nil {
 			return nil, err
 		}
 
-		existingUser.HoldOnly(role.ID)
+		existingUser.HoldRoles(domainservice.RoleIDsOf(roles))
 	}
 
 	if err := validateUser(existingUser.Name, existingUser.Email); err != nil {
@@ -302,7 +304,7 @@ func (s *UserApplicationService) UpdateUser(
 		}
 	}
 
-	if cmd.Role != nil {
+	if movesRoles {
 		if err := s.userRepository.SetRole(ctx, existingUser); err != nil {
 			return nil, err
 		}
@@ -366,6 +368,45 @@ func (s *UserApplicationService) DeleteUser(ctx context.Context, cmd command.Del
 	}
 
 	return s.purger.PurgeUser(ctx, cmd.ID)
+}
+
+// rolesFor are the roles a command names: Roles where it names any, Role among
+// them made the main one, or else Role alone - the agent's where that is empty
+// too. A name no role has is refused as the field that named it.
+func (s *UserApplicationService) rolesFor(ctx context.Context, main string, names []string) ([]*model.Role, error) {
+	if names == nil {
+		role, err := s.resolveRole(ctx, main)
+		if err != nil {
+			return nil, err
+		}
+
+		return []*model.Role{role}, nil
+	}
+
+	roles, err := domainservice.RolesNamed(ctx, s.roleRepository, names)
+	if apperror.KindOf(err) == apperror.KindNotFound {
+		return nil, apperror.InvalidFields("roles")
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	if strings.TrimSpace(main) == "" {
+		return roles, nil
+	}
+
+	first, err := s.resolveRole(ctx, main)
+	if err != nil {
+		return nil, err
+	}
+
+	at := slices.IndexFunc(roles, func(role *model.Role) bool { return role.ID == first.ID })
+	if at < 0 {
+		return nil, apperror.InvalidFields("role")
+	}
+
+	return append([]*model.Role{roles[at]}, slices.Delete(slices.Clone(roles), at, at+1)...), nil
 }
 
 // resolveRole accepts a role name, defaulting to the least privileged role of

@@ -230,12 +230,14 @@ func (r *UserRepository) withRoles(ctx context.Context, users ...*model.User) er
 	byID := make(map[uint]*model.User, len(users))
 	for _, user := range users {
 		byID[user.ID] = user
-		user.RoleIDs = []uint{user.RoleID}
+		user.RoleIDs, user.RoleNames = []uint{user.RoleID}, []string{user.RoleName}
 	}
 
-	query, args := "SELECT user_id, role_id FROM user_roles ORDER BY user_id, role_id", []any(nil)
+	const held = "SELECT u.user_id, u.role_id, COALESCE(r.name, '') FROM user_roles u LEFT JOIN roles r ON r.id = u.role_id"
+
+	query, args := held+" ORDER BY u.user_id, u.role_id", []any(nil)
 	if len(users) == 1 {
-		query, args = "SELECT user_id, role_id FROM user_roles WHERE user_id = ? ORDER BY role_id", []any{users[0].ID}
+		query, args = held+" WHERE u.user_id = ? ORDER BY u.role_id", []any{users[0].ID}
 	}
 
 	rows, err := r.db.QueryContext(ctx, r.rebind(query), args...)
@@ -245,14 +247,17 @@ func (r *UserRepository) withRoles(ctx context.Context, users ...*model.User) er
 	defer func() { _ = rows.Close() }()
 
 	for rows.Next() {
-		var userID, roleID uint
+		var (
+			userID, roleID uint
+			name           string
+		)
 
-		if err := rows.Scan(&userID, &roleID); err != nil {
+		if err := rows.Scan(&userID, &roleID, &name); err != nil {
 			return apperror.Internal(err)
 		}
 
 		if user := byID[userID]; user != nil && roleID != user.RoleID {
-			user.RoleIDs = append(user.RoleIDs, roleID)
+			user.RoleIDs, user.RoleNames = append(user.RoleIDs, roleID), append(user.RoleNames, name)
 		}
 	}
 

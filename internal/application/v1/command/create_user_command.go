@@ -10,6 +10,11 @@ type CreateUserCommand struct {
 	// Role is the role name. Empty falls back to the least privileged role.
 	Role string
 
+	// Roles are every role the account holds, by name, its main one first;
+	// left empty it holds Role alone. Role, where both are given, is one of
+	// them and becomes the main one.
+	Roles []string
+
 	// Password may be empty, in which case the account is created with the
 	// initial password and must change it on first use.
 	Password string
