@@ -86,8 +86,8 @@ func TestTheGermanExportIsInGerman(t *testing.T) {
 	defer func() { _ = book.Close() }()
 
 	sheets := book.GetSheetList()
-	if len(sheets) != 1 || sheets[0] != "Benutzer" {
-		t.Errorf("sheets are %v, want exactly [Benutzer]", sheets)
+	if len(sheets) != 1 || sheets[0] != "Nutzer" {
+		t.Errorf("sheets are %v, want exactly [Nutzer]", sheets)
 	}
 
 	want := []string{"Name", "E-Mail", "Rolle", "Verzeichnis"}
