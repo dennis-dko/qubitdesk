@@ -31,7 +31,7 @@ func TestAFirstSignInIsWalkedThroughTheApplication(t *testing.T) {
 		p.startCreating("user"),
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Rieke", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "rieke@example.com", chromedp.ByQuery),
-		p.chooseOption(`#form-user select[name="role"]`, "agent"),
+		p.tickRoles("agent"),
 		chromedp.SendKeys(`#form-user input[name="password"]`, "rieke-password-1", chromedp.ByQuery),
 		p.click(`#form-user button[type="submit"]`),
 	)

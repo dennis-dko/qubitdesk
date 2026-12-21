@@ -6409,33 +6409,11 @@ async function loadUsers() {
       }));
     }
 
-    const roleCell = el('td', {});
-
-    // The built-in account's role is shown as text rather than as a control that
-    // cannot be used. A disabled dropdown still looks like something to click,
-    // and the answer to clicking it is "no" - which is worse than not offering it.
-    // Its role is fixed anyway: it must keep one that can still administer.
-    if (u.isSystem) {
-      roleCell.append(el('span', { text: roleTitle(u.role) }));
-    } else if (can('users:write') && can('roles:read')) {
-      // Changing a role is a select rather than a form: it is the one field
-      // that is changed on its own often enough to deserve it.
-      //
-      // Named by its title alone, where the account form adds what each role is
-      // for. A dropdown is as wide as its longest choice, and in a row that is
-      // room taken from the row's actions; the closed box showed the title and
-      // the first letter of the purpose anyway.
-      const select = el('select', {
-        onchange: (e) => patch(`/users/${u.id}/role`, { role: e.target.value },
-          fillIn(t('msg.roleChanged', 'Role changed for {0}'), [u.name]), refreshAll),
-      });
-      fillSelect(select, roleChoices().map((role) => ({ ...role, label: roleTitle(role.name) })),
-        { labelKey: 'label', valueKey: 'name' });
-      select.value = u.role;
-      roleCell.append(select);
-    } else {
-      roleCell.textContent = roleTitle(u.role) || '–';
-    }
+    // Every role the account holds, by title alone: the account form, where they
+    // are chosen, says what each is for.
+    const roleCell = el('td', {
+      text: (u.roles?.length ? u.roles : [u.role]).filter(Boolean).map(roleTitle).join(', ') || '–',
+    });
 
     return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '', 'data-record': String(u.id) },
       el('td', { class: 'text' }, u.name, ...accessNote(u)),
@@ -6732,6 +6710,8 @@ function editUser(user) {
   form.elements.version.value = user.version ?? '';
   form.elements.name.value = user.name;
   form.elements.email.value = user.email;
+  form.dataset.mainRole = user.role ?? '';
+  tickRoles(form, user.roles?.length ? user.roles : [user.role]);
 
   showUserCreationFields(false);
 
@@ -6752,6 +6732,8 @@ function resetUserForm() {
   form.reset();
   form.elements.id.value = '';
   form.elements.version.value = '';
+  delete form.dataset.mainRole;
+  tickRoles(form, [NEW_ACCOUNT_ROLE]);
 
   showUserCreationFields(true);
 
@@ -6761,23 +6743,48 @@ function resetUserForm() {
   closeFormPopup(form);
 }
 
-/**
- * Shows or hides the two fields that only a new account has.
- *
- * The required flag goes with the role rather than staying on it. A control that
- * is hidden and still required is one the browser refuses to submit past and
- * cannot scroll to, so the form does nothing at all and says nothing about why -
- * which is a worse outcome than either of the two this is choosing between.
- */
+/** Shows or hides the password, which only a new account is given here. */
 function showUserCreationFields(shown) {
-  const role = $('#user-role-field');
   const password = $('#user-password-field');
-
-  if (role) role.hidden = !shown;
   if (password) password.hidden = !shown;
+}
 
-  const chooser = $('#form-user select[name=role]');
-  if (chooser) chooser.required = shown;
+/** The role a new account is given when nobody chooses another. */
+const NEW_ACCOUNT_ROLE = 'agent';
+
+/**
+ * Draws a switch for every role in the account form, each saying what the role
+ * is for as well as its name: whether somebody can administer the installation
+ * is not something to infer from a name. What is ticked stays ticked, because
+ * this runs on every reload of the screens and an account half set up keeps the
+ * roles chosen for it; the first drawing ticks a new account's role.
+ */
+function drawRoleChoices() {
+  const form = $('#form-user');
+  const list = $('#user-roles');
+  if (!form || !list) return;
+
+  const ticked = list.childElementCount > 0 ? tickedRoles(form) : [NEW_ACCOUNT_ROLE];
+
+  list.replaceChildren(...roleChoices().map((role) =>
+    choiceSwitch({ name: 'roles', value: role.name }, role.label, ticked.includes(role.name))));
+}
+
+/** Ticks exactly these roles in the account form. */
+function tickRoles(form, names) {
+  for (const input of $$('input[name=roles]', form)) input.checked = names.includes(input.value);
+}
+
+/**
+ * The roles ticked in the account form, the account's main role first while it
+ * stays ticked: the main role is the one whose dashboard the account starts
+ * with, and ticking a role beside it should not quietly change that.
+ */
+function tickedRoles(form) {
+  const ticked = $$('input[name=roles]:checked', form).map((input) => input.value);
+  const main = form.dataset.mainRole;
+
+  return ticked.includes(main) ? [main, ...ticked.filter((name) => name !== main)] : ticked;
 }
 
 async function loadRoles() {
@@ -6797,8 +6804,7 @@ async function loadRoles() {
     cache.permissions = [];
   }
 
-  fillSelect($('#form-user select[name=role]'), roleChoices(),
-    { labelKey: 'label', valueKey: 'name' });
+  drawRoleChoices();
 
   // Not over a role somebody is part way through. This runs on every reload of
   // the screens - a language chosen, a neighbouring card saved - and it rebuilds
@@ -27810,25 +27816,25 @@ function wireForms() {
     const form = e.target;
     const id = form.elements.id.value;
 
-    // Correcting an existing account, which takes the two fields that have no
-    // other control. The role is changed from its own dropdown in the row, and a
-    // password is not set for somebody else here - so neither is read from a form
-    // that is not showing them, and neither is sent.
+    // Correcting an existing account: its name, address and roles. A password is
+    // not set for somebody else here, so it is neither read from a form that is
+    // not showing it nor sent.
     if (id) {
       const correction = {
         name: form.elements.name.value.trim(),
         email: form.elements.email.value.trim(),
+        roles: tickedRoles(form),
         version: form.elements.version.value,
       };
 
       mutate(() => putOpened(form, `/users/${id}`, correction),
-      t('msg.userSaved', 'User saved'),
+      fillIn(t('msg.userSavedFor', 'User {0} saved'), [correction.name]),
       async () => { resetUserForm(); await refreshAll(); });
 
       return;
     }
 
-    const body = formData(form);
+    const body = { ...formData(form), roles: tickedRoles(form) };
 
     mutate(() => api('/users', { method: 'POST', body: JSON.stringify(body) }),
       t('msg.userCreated', 'User created'),

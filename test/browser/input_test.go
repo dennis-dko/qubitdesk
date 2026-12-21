@@ -4,6 +4,7 @@ package browser
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -42,6 +43,45 @@ func (p *page) chooseOption(selector, value string) chromedp.Action {
 
 			if time.Now().After(deadline) {
 				return fmt.Errorf("%s never offered the option %q", selector, value)
+			}
+
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+	})
+}
+
+// tickRoles ticks exactly these roles in the account form once it offers them,
+// pressing each switch that has to change, as somebody does.
+func (p *page) tickRoles(names ...string) chromedp.Action {
+	wanted, _ := json.Marshal(names)
+
+	return chromedp.ActionFunc(func(ctx context.Context) error {
+		deadline := time.Now().Add(waitPatience)
+
+		for {
+			var ready bool
+
+			if err := chromedp.Run(ctx, chromedp.Evaluate(fmt.Sprintf(`%s.every((name) =>
+				document.querySelector('#form-user input[name=roles][value="' + name + '"]'))`, wanted),
+				&ready)); err != nil {
+				return err
+			}
+
+			if ready {
+				return chromedp.Run(ctx, chromedp.Evaluate(fmt.Sprintf(`(() => {
+					const wanted = %s;
+					for (const box of document.querySelectorAll('#form-user input[name=roles]')) {
+						if (box.checked !== wanted.includes(box.value)) box.click();
+					}
+				})()`, wanted), nil))
+			}
+
+			if time.Now().After(deadline) {
+				return fmt.Errorf("the account form never offered the roles %v", names)
 			}
 
 			select {

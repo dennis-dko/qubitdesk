@@ -179,7 +179,7 @@ func TestARowThatCannotBeDeletedHasNoCheckboxButKeepsItsPlace(t *testing.T) {
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
-		p.chooseOption(`#form-user select[name="role"]`, "agent"),
+		p.tickRoles("agent"),
 		chromedp.SendKeys(`#form-user input[name="password"]`, "wilma-password-1",
 			chromedp.ByQuery),
 		p.click(`#form-user button[type="submit"]`))
@@ -209,21 +209,21 @@ func TestARowThatCannotBeDeletedHasNoCheckboxButKeepsItsPlace(t *testing.T) {
 	}
 }
 
-// The role dropdown says what each role is for.
+// The role choices say what each role is for.
 //
 // Somebody deciding what a colleague may do picks from this list, and "admin"
 // against "agent" is a difference you can only infer from the name - the difference
 // being whether that person can administer the installation. Only a browser can check
 // it: the labels are built at render time from what the server sent, so reading app.js
 // proves nothing about what is on screen.
-func TestTheRoleDropdownExplainsEachRole(t *testing.T) {
+func TestTheRoleChoicesExplainEachRole(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 
 	p.run("open the people screen", p.openScreen("users"), p.startCreating("user"),
-		chromedp.WaitVisible(`#form-user select[name="role"]`, chromedp.ByQuery))
+		chromedp.WaitVisible(`#form-user input[name="roles"]`, chromedp.ByQuery))
 
 	// Value and label together, because they are deliberately different things: the
 	// value is the identifier the API takes, and the label is what a person reads.
@@ -233,11 +233,11 @@ func TestTheRoleDropdownExplainsEachRole(t *testing.T) {
 	}
 
 	p.run("read the choices", chromedp.Evaluate(
-		`[...document.querySelectorAll('#form-user select[name="role"] option')]
-			.map((o) => ({ value: o.value, label: o.textContent }))`, &options))
+		`[...document.querySelectorAll('#form-user input[name="roles"]')]
+			.map((box) => ({ value: box.value, label: box.closest('label').textContent }))`, &options))
 
 	if len(options) < 3 {
-		t.Fatalf("the dropdown offers %d role(s), want the three that ship: %v",
+		t.Fatalf("the form offers %d role(s), want the three that ship: %v",
 			len(options), options)
 	}
 

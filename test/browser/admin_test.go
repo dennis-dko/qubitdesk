@@ -508,7 +508,7 @@ func TestAnAdminCorrectsALocalAccountFromTheTable(t *testing.T) {
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
-		p.chooseOption(`#form-user select[name="role"]`, "agent"),
+		p.tickRoles("agent"),
 		chromedp.SendKeys(`#form-user input[name="password"]`, "wilma-password-1",
 			chromedp.ByQuery),
 		p.click(`#form-user button[type="submit"]`))
@@ -534,12 +534,20 @@ func TestAnAdminCorrectsALocalAccountFromTheTable(t *testing.T) {
 		t.Errorf("the form opened on %q rather than on the account that was picked", got)
 	}
 
-	// The role is not on this form while it is editing: the row has a control for
-	// it already, and two places to answer one question is how they end up
-	// disagreeing. Nor is a password - nobody sets somebody else's from here.
-	if p.visible("#user-role-field") || p.visible("#user-password-field") {
-		t.Error("editing an account offers the role and the password as well, which " +
-			"are answered elsewhere")
+	// The roles are on this form whatever it is doing, because it is the one place
+	// they are chosen, and they open as the account holds them. A password is not
+	// - nobody sets somebody else's from here.
+	if !p.visible("#user-roles-field") || p.visible("#user-password-field") {
+		t.Error("editing an account should offer its roles and no password")
+	}
+
+	var agent bool
+
+	p.run("read her roles", chromedp.Evaluate(
+		`document.querySelector('#form-user input[name=roles][value="agent"]').checked`, &agent))
+
+	if !agent {
+		t.Error("the account opened without the agent role it holds ticked")
 	}
 
 	p.run("correct the name",
@@ -568,7 +576,7 @@ func TestAnAdminCorrectsALocalAccountFromTheTable(t *testing.T) {
 		t.Error("the form kept the account it was editing after saving it")
 	}
 
-	if !p.visible("#user-role-field") || !p.visible("#user-password-field") {
+	if !p.visible("#user-roles-field") || !p.visible("#user-password-field") {
 		t.Error("the fields a new account needs did not come back")
 	}
 }
@@ -637,7 +645,7 @@ func TestAnAdministratorResetsAPasswordFromTheTable(t *testing.T) {
 		chromedp.SendKeys(`#form-user input[name="name"]`, "Wilma", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-user input[name="email"]`, "wilma@example.com",
 			chromedp.ByQuery),
-		p.chooseOption(`#form-user select[name="role"]`, "agent"),
+		p.tickRoles("agent"),
 		chromedp.SendKeys(`#form-user input[name="password"]`, "wilma-password-1",
 			chromedp.ByQuery),
 		p.click(`#form-user button[type="submit"]`))

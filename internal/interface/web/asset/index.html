@@ -1563,12 +1563,12 @@
       <!-- One form for adding somebody and for correcting them, told apart by the
            id: the same arrangement the role form uses.
 
-           Two of its fields belong only to a new account. The role has a control
-           of its own in every row of the table below, and offering a second one
-           here is two places to answer one question - which is how they end up
-           disagreeing. A password is not set for somebody else from an
-           administration screen at all. So both are put away while an existing
-           account is open, and come back with the form. -->
+           The roles are chosen here and nowhere else, for a new account and an
+           existing one alike: an account holds several, so the table below can
+           show them but has no room to choose them. A password belongs only to a
+           new account - it is not set for somebody else from an administration
+           screen at all - so it is put away while an existing account is open,
+           and comes back with the form. -->
       <form method="post" id="form-user" class="card form popup-form" data-perm="users:write">
         <h2 id="user-form-title" data-i18n="user.create">Add user</h2>
         <input type="hidden" name="id">
@@ -1576,11 +1576,14 @@
         <div class="grid">
           <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
           <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" required></label>
-          <label id="user-role-field" data-i18n="field.role">Role<select name="role" required></select></label>
           <label id="user-password-field" data-i18n="field.password">Password<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="72"
                    data-i18n-placeholder="user.initialPassword" placeholder="empty = initial password">
           </label>
         </div>
+        <fieldset class="perms" id="user-roles-field">
+          <legend data-i18n="field.roles">Roles</legend>
+          <div class="perm-grid" id="user-roles"></div>
+        </fieldset>
         <div class="row">
           <button type="submit" id="user-submit" data-i18n="action.create">Create</button>
           <button type="button" class="link" id="user-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
@@ -1600,7 +1603,7 @@
               <tr>
                 <th data-i18n="field.name">Name</th>
                 <th data-i18n="field.email">Email</th>
-                <th data-filter data-i18n="field.role">Role</th>
+                <th data-filter data-i18n="field.roles">Roles</th>
                 <!-- Where the account is kept, which decides what may be done to
                      it here: a directory account's name and address are copied
                      from the entry on every synchronisation, and removing it here
