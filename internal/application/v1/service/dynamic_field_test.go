@@ -294,3 +294,39 @@ func TestAMacroStepSetsAFieldToAValueItTakes(t *testing.T) {
 		}
 	}
 }
+
+// A field the installation ships because the code relies on it is internal: it
+// is never deleted, whatever its values, and a change to it keeps it internal.
+// No request makes a field internal, so every field an administrator adds can
+// go again.
+func TestAnInternalFieldIsNeverDeleted(t *testing.T) {
+	ctx := context.Background()
+	repo := memory.NewDynamicFieldRepository()
+	fields := service.NewDynamicFieldApplicationService(repo)
+
+	planned, err := repo.Save(ctx, &model.DynamicField{
+		Name: "PlanBegin", Label: "Plan Begin", Object: model.FieldOnTicket, Type: model.DynamicDateTime,
+		Valid: true, Internal: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	refusedWith(t, fields.Delete(ctx, planned.ID), "fieldInternal")
+
+	if renamed, err := fields.Update(ctx, planned.ID, command.DynamicFieldCommand{Label: ptr("Planned start")}); err != nil ||
+		!renamed.Internal || renamed.Label != "Planned start" {
+		t.Errorf("the internal field was corrected to %+v, %v; want its new label and still internal", renamed, err)
+	}
+
+	made, err := fields.Create(ctx, command.DynamicFieldCommand{
+		Name: ptr("Tag"), Label: ptr("Tag"), Object: ptr("ticket"), Type: ptr("text"),
+	})
+	if err != nil || made.Internal {
+		t.Fatalf("an administrator's field was made as %+v, %v; want one that is not internal", made, err)
+	}
+
+	if err := fields.Delete(ctx, made.ID); err != nil {
+		t.Errorf("deleting an administrator's field was refused: %v", err)
+	}
+}

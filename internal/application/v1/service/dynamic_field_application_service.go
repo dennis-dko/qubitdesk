@@ -126,6 +126,11 @@ func (s *DynamicFieldApplicationService) Delete(ctx context.Context, id uint) er
 		return err
 	}
 
+	if field.Internal {
+		return apperror.Conflictf("the field %q is the installation's own and stays; make it invalid instead",
+			field.Name).WithCode("fieldInternal", field.Name)
+	}
+
 	used, err := s.fields.CountValues(ctx, id)
 	if err != nil {
 		return err

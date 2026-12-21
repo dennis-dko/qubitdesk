@@ -37,6 +37,7 @@ type DynamicFieldResponse struct {
 	Options   []FieldOptionPayload `json:"options"`
 	MaxLength int                  `json:"maxLength"`
 	Customer  bool                 `json:"customer"`
+	Internal  bool                 `json:"internal"`
 	Valid     bool                 `json:"valid"`
 	Position  int                  `json:"position"`
 }
@@ -82,7 +83,7 @@ func newDynamicFieldResponse(field *model.DynamicField) DynamicFieldResponse {
 
 	return DynamicFieldResponse{
 		ID: field.ID, Name: field.Name, Label: field.Label, Object: string(field.Object), Type: string(field.Type),
-		Options: options, MaxLength: field.MaxLength, Customer: field.Customer, Valid: field.Valid,
+		Options: options, MaxLength: field.MaxLength, Customer: field.Customer, Internal: field.Internal, Valid: field.Valid,
 		Position: field.Position,
 	}
 }

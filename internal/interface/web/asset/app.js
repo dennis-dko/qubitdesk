@@ -9960,19 +9960,21 @@ async function loadDynamicFields() {
     el('td', { class: 'text' }, el('code', { text: field.name })),
     el('td', { class: 'text', text: fieldObjectName(field.object) }),
     el('td', { class: 'text', text: fieldTypeName(field.type) }),
+    el('td', { text: field.internal ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { text: field.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
       el('button', {
         class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editDynamicField(field),
       }),
-      deleteButton({
+      // An internal field is the installation's own and never deleted, so it is offered no way to be.
+      field.internal ? null : deleteButton({
         label: `${t('entity.field', 'Field')} "${field.label}"`,
         path: `/dynamic-fields/${field.id}`,
         message: t('msg.fieldDeleted', 'Field deleted'),
         after: refreshAll,
         things: THINGS.dynamicFields,
       })),
-  )), 6, t('dynfield.empty', 'No fields of your own yet.'));
+  )), 7, t('dynfield.empty', 'No fields of your own yet.'));
 
   const form = $('#form-dynfield');
   if (form && !beingEdited(form) && !form.elements.id.value) fillDynamicFieldChoices(form);

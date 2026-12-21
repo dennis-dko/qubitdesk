@@ -8836,7 +8836,7 @@
           "settings"
         ],
         "summary": "Delete a dynamic field",
-        "description": "Takes `settings:manage`. Refused while records hold its values, with how many; make it invalid instead.",
+        "description": "Takes `settings:manage`. Refused for a field the installation ships as internal, and while records hold its values, with how many; make it invalid instead.",
         "responses": {
           "204": {
             "description": "Deleted"

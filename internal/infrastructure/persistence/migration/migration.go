@@ -316,6 +316,9 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// The shipped priorities under the names they ship with now.
 		20261221040000: {UP: func(d migration.Datasource) error { return renameShippedPriorities(d, dialect) }},
+
+		// The fields the installation ships because the code relies on them.
+		20261221050000: {UP: func(d migration.Datasource) error { return addDynamicFieldInternal(d, dialect) }},
 	})
 }
 
@@ -2534,4 +2537,12 @@ func renameShippedPriorities(d migration.Datasource, dialect string) error {
 	}
 
 	return nil
+}
+
+// addDynamicFieldInternal marks the fields the installation ships because the
+// code relies on them, which are never deleted. A boolean with a default, as
+// the column comes to fields that are there already.
+func addDynamicFieldInternal(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE dynamic_fields ADD COLUMN internal %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
 }

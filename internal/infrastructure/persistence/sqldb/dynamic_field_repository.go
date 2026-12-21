@@ -24,7 +24,7 @@ func NewDynamicFieldRepository(db DB, dialect string) *DynamicFieldRepository {
 
 var _ repository.DynamicFieldRepository = (*DynamicFieldRepository)(nil)
 
-const dynamicFieldColumns = "id, name, label, object, field_type, options, max_length, customer, valid, position"
+const dynamicFieldColumns = "id, name, label, object, field_type, options, max_length, customer, internal, valid, position"
 
 // fieldOption is an option as the options column keeps it.
 type fieldOption struct {
@@ -40,7 +40,7 @@ func scanDynamicField(row interface{ Scan(dest ...any) error }) (*model.DynamicF
 	)
 
 	if err := row.Scan(&field.ID, &field.Name, &field.Label, &object, &typed, &options, &field.MaxLength,
-		&field.Customer, &field.Valid, &field.Position); err != nil {
+		&field.Customer, &field.Internal, &field.Valid, &field.Position); err != nil {
 		return nil, err
 	}
 
@@ -119,9 +119,9 @@ func (r *DynamicFieldRepository) Save(ctx context.Context, field *model.DynamicF
 	}
 
 	id, err := r.insert(ctx, "INSERT INTO dynamic_fields (name, label, object, field_type, options, max_length, "+
-		"customer, valid, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"customer, internal, valid, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		field.Name, field.Label, string(field.Object), string(field.Type), options, field.MaxLength, field.Customer,
-		field.Valid, field.Position)
+		field.Internal, field.Valid, field.Position)
 	if err != nil {
 		return nil, translateDynamicFieldErr(err, field.Name)
 	}

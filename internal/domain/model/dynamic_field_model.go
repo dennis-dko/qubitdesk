@@ -87,6 +87,11 @@ type DynamicField struct {
 	// record says to them already.
 	Customer bool
 
+	// Internal marks a field the installation ships because the code relies on
+	// it - the planned start and end a ticket calendar reads - so it is never
+	// deleted, as a shipped state is not. No request sets it.
+	Internal bool
+
 	Valid    bool
 	Position int
 }
