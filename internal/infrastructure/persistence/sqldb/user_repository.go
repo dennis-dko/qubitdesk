@@ -61,15 +61,30 @@ func (r *UserRepository) Save(ctx context.Context, user *model.User) (*model.Use
 		return nil, apperror.Internal(err)
 	}
 
-	id, err := r.insert(ctx,
-		"INSERT INTO users (name, email, role_id, password_hash, must_change_password, "+
-			"is_system, totp_secret, totp_enabled, "+
-			"language, is_external, external_id, timezone, tour_seen, theme) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		user.Name, user.Email, user.RoleID, user.PasswordHash, user.MustChangePassword,
-		user.IsSystem,
-		secret, user.TOTPEnabled, user.Language, user.IsExternal, user.ExternalID,
-		user.Timezone, user.TourSeen, user.Theme)
+	if !user.RolesInOrder() {
+		return nil, rolesOutOfOrder(user)
+	}
+
+	var id uint
+
+	err = r.withTx(ctx, func(tx base) error {
+		var err error
+
+		id, err = tx.insert(ctx,
+			"INSERT INTO users (name, email, role_id, password_hash, must_change_password, "+
+				"is_system, totp_secret, totp_enabled, "+
+				"language, is_external, external_id, timezone, tour_seen, theme) "+
+				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			user.Name, user.Email, user.RoleID, user.PasswordHash, user.MustChangePassword,
+			user.IsSystem,
+			secret, user.TOTPEnabled, user.Language, user.IsExternal, user.ExternalID,
+			user.Timezone, user.TourSeen, user.Theme)
+		if err != nil {
+			return err
+		}
+
+		return writeRoles(ctx, tx, id, user.Roles())
+	})
 	if err != nil {
 		return nil, translateUserErr(err, user.Email)
 	}
@@ -86,7 +101,7 @@ func (r *UserRepository) GetByID(ctx context.Context, id uint) (*model.User, err
 		return nil, problem
 	}
 
-	return user, nil
+	return user, r.withRoles(ctx, user)
 }
 
 // GetByExternalID resolves a directory-backed account by the identifier the
@@ -103,7 +118,7 @@ func (r *UserRepository) GetByExternalID(ctx context.Context, externalID string)
 		return nil, problem
 	}
 
-	return user, nil
+	return user, r.withRoles(ctx, user)
 }
 
 // ForgetExternalIDs clears every recorded directory identifier in one statement.
@@ -122,7 +137,7 @@ func (r *UserRepository) GetByEmail(ctx context.Context, email string) (*model.U
 		return nil, problem
 	}
 
-	return user, nil
+	return user, r.withRoles(ctx, user)
 }
 
 func (r *UserRepository) GetAll(ctx context.Context) ([]*model.User, error) {
@@ -147,7 +162,7 @@ func (r *UserRepository) GetAll(ctx context.Context) ([]*model.User, error) {
 		return nil, apperror.Internal(err)
 	}
 
-	return users, nil
+	return users, r.withRoles(ctx, users...)
 }
 
 func (r *UserRepository) SetIdentity(ctx context.Context, user *model.User) error {
@@ -155,8 +170,97 @@ func (r *UserRepository) SetIdentity(ctx context.Context, user *model.User) erro
 		"UPDATE users SET name = ?, email = ? WHERE id = ?", user.Name, user.Email)
 }
 
+// SetRole writes the roles an account holds, its main one into users.role_id
+// beside them, in one transaction.
 func (r *UserRepository) SetRole(ctx context.Context, user *model.User) error {
-	return r.set(ctx, "", user.ID, "UPDATE users SET role_id = ? WHERE id = ?", user.RoleID)
+	if !user.RolesInOrder() {
+		return rolesOutOfOrder(user)
+	}
+
+	return r.withTx(ctx, func(tx base) error {
+		found, err := tx.update(ctx, "users", "UPDATE users SET role_id = ? WHERE id = ?", user.ID,
+			user.RoleID, user.ID)
+		if err != nil {
+			return translateUserErr(err, "")
+		}
+
+		if !found {
+			return apperror.NotFound("user", strconv.FormatUint(uint64(user.ID), 10))
+		}
+
+		return writeRoles(ctx, tx, user.ID, user.Roles())
+	})
+}
+
+// rolesOutOfOrder refuses to keep roles the account's main role does not lead.
+func rolesOutOfOrder(user *model.User) error {
+	return apperror.Internal(fmt.Errorf("the main role %d does not lead the roles %v", user.RoleID, user.Roles()))
+}
+
+// writeRoles replaces the roles an account holds with these, each once.
+func writeRoles(ctx context.Context, tx base, userID uint, roles []uint) error {
+	if _, err := tx.exec(ctx, "DELETE FROM user_roles WHERE user_id = ?", userID); err != nil {
+		return err
+	}
+
+	written := map[uint]bool{}
+
+	for _, roleID := range roles {
+		if written[roleID] {
+			continue
+		}
+
+		written[roleID] = true
+
+		if _, err := tx.exec(ctx, "INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)", userID, roleID); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// withRoles reads the roles the accounts hold into them, each account's main
+// role first and the rest in the order they were made.
+func (r *UserRepository) withRoles(ctx context.Context, users ...*model.User) error {
+	if len(users) == 0 {
+		return nil
+	}
+
+	byID := make(map[uint]*model.User, len(users))
+	for _, user := range users {
+		byID[user.ID] = user
+		user.RoleIDs = []uint{user.RoleID}
+	}
+
+	query, args := "SELECT user_id, role_id FROM user_roles ORDER BY user_id, role_id", []any(nil)
+	if len(users) == 1 {
+		query, args = "SELECT user_id, role_id FROM user_roles WHERE user_id = ? ORDER BY role_id", []any{users[0].ID}
+	}
+
+	rows, err := r.db.QueryContext(ctx, r.rebind(query), args...)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	for rows.Next() {
+		var userID, roleID uint
+
+		if err := rows.Scan(&userID, &roleID); err != nil {
+			return apperror.Internal(err)
+		}
+
+		if user := byID[userID]; user != nil && roleID != user.RoleID {
+			user.RoleIDs = append(user.RoleIDs, roleID)
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return apperror.Internal(err)
+	}
+
+	return nil
 }
 
 func (r *UserRepository) SetPassword(ctx context.Context, id uint, hash string, mustChange bool) error {
@@ -208,7 +312,19 @@ func (r *UserRepository) SetAccess(ctx context.Context, user *model.User) error 
 }
 
 func (r *UserRepository) Delete(ctx context.Context, id uint) error {
-	affected, err := r.exec(ctx, "DELETE FROM users WHERE id = ?", id)
+	var affected int64
+
+	err := r.withTx(ctx, func(tx base) error {
+		if _, err := tx.exec(ctx, "DELETE FROM user_roles WHERE user_id = ?", id); err != nil {
+			return err
+		}
+
+		var err error
+
+		affected, err = tx.exec(ctx, "DELETE FROM users WHERE id = ?", id)
+
+		return err
+	})
 	if err != nil {
 		return apperror.Internal(err)
 	}

@@ -222,12 +222,8 @@ func (s *SessionService) reconcileExternal(
 // and sign in with everything they hold - the guard opening exactly when
 // nothing could be checked.
 func (s *SessionService) reachesOthers(ctx context.Context, user *model.User) (bool, error) {
-	role, err := s.roles.GetByID(ctx, user.RoleID)
-	if err != nil {
-		if apperror.KindOf(err) == apperror.KindNotFound {
-			return false, nil
-		}
-
+	role, err := accountRole(ctx, s.roles, user)
+	if err != nil || role == nil {
 		return false, err
 	}
 

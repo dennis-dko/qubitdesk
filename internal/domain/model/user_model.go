@@ -14,10 +14,17 @@ type User struct {
 	Name  string
 	Email string
 
-	// RoleID is the authoritative link; RoleName is filled in when reading for
-	// display and is never written back.
+	// RoleID is the account's main role: the one its badge names and whose
+	// dashboard it starts with. RoleName is filled in when reading for display
+	// and is never written back.
 	RoleID   uint
 	RoleName string
+
+	// RoleIDs are every role the account holds, the main one first: what each
+	// grants adds up, and so does how far each reaches into a team, as the help
+	// desk QubitDesk follows hands out its roles. Empty means the main role
+	// alone - see Roles.
+	RoleIDs []uint
 
 	// PasswordHash is a bcrypt hash. It is never included in an API response.
 	PasswordHash string
@@ -184,4 +191,38 @@ func (u *User) EffectiveLanguage() string {
 	}
 
 	return u.Language
+}
+
+// Roles are the roles the account holds, its main role first. An account
+// written before it could hold several holds its main role alone.
+func (u *User) Roles() []uint {
+	if len(u.RoleIDs) == 0 {
+		return []uint{u.RoleID}
+	}
+
+	return u.RoleIDs
+}
+
+// HoldOnly makes the role the account's one role, and so its main one.
+func (u *User) HoldOnly(roleID uint) {
+	u.RoleID, u.RoleIDs = roleID, []uint{roleID}
+}
+
+// RolesInOrder reports whether the main role leads the roles the account holds,
+// which a writer asks before it keeps them: an account is read holding its
+// roles, and a change that moved RoleID and kept RoleIDs as it read them would
+// keep the old role, and every right it grants.
+func (u *User) RolesInOrder() bool {
+	return u.Roles()[0] == u.RoleID
+}
+
+// HoldsAnyOf reports whether the account holds one of the roles the set marks.
+func (u *User) HoldsAnyOf(roles map[uint]bool) bool {
+	for _, id := range u.Roles() {
+		if roles[id] {
+			return true
+		}
+	}
+
+	return false
 }

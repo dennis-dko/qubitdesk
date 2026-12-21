@@ -83,7 +83,7 @@ func (r *RoleRepository) DeleteUnassigned(ctx context.Context, id uint) (assigne
 		}
 
 		for _, user := range all {
-			if user.RoleID == id {
+			if user.HoldsAnyOf(map[uint]bool{id: true}) {
 				assigned++
 			}
 		}

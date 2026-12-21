@@ -157,7 +157,7 @@ func (s *CustomerApplicationService) portalAccount(
 		return nil, err
 	}
 
-	role, err := s.accounts.Roles.GetByID(ctx, account.RoleID)
+	role, err := accountRole(ctx, s.accounts.Roles, account)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +197,7 @@ func (s *CustomerApplicationService) accountInStep(
 		return nil, err
 	}
 
-	role, err := s.accounts.Roles.GetByID(ctx, account.RoleID)
+	role, err := accountRole(ctx, s.accounts.Roles, account)
 	if err != nil {
 		return nil, err
 	}
@@ -247,7 +247,7 @@ func (s *CustomerApplicationService) eraseWithContact(ctx context.Context, conta
 		return err
 	}
 
-	role, err := s.accounts.Roles.GetByID(ctx, account.RoleID)
+	role, err := accountRole(ctx, s.accounts.Roles, account)
 	if err != nil {
 		return err
 	}
@@ -263,6 +263,10 @@ func (s *CustomerApplicationService) eraseWithContact(ctx context.Context, conta
 // portal at most. An account holding one is its contact's alone, and whoever
 // keeps the contacts keeps it.
 func onlyThePortal(role *model.Role) bool {
+	if role == nil {
+		return true
+	}
+
 	return !slices.ContainsFunc(role.Permissions, func(right string) bool { return right != model.PermPortalUse })
 }
 

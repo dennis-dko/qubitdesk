@@ -24,6 +24,7 @@ var BackupTables = []string{
 	"roles",
 	"role_permissions",
 	"users",
+	"user_roles",
 	"api_tokens",
 	"passkeys",
 	"openid_identities",

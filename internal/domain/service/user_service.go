@@ -100,7 +100,7 @@ func (s *UserDomainService) AssignRoleToUser(
 		return nil, err
 	}
 
-	user.RoleID = role.ID
+	user.HoldOnly(role.ID)
 
 	if err := s.userRepository.SetRole(ctx, user); err != nil {
 		return nil, err

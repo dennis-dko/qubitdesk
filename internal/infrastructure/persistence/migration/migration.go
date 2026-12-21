@@ -323,6 +323,10 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// The teams a help desk ships beside the Service Desk.
 		20261221070000: {UP: func(d migration.Datasource) error { return seedHelpDeskQueues(d, dialect) }},
+
+		// Every role an account holds, not only its main one.
+		20261221080000: {UP: func(d migration.Datasource) error { return createUserRoles(d, dialect) }},
+		20261221090000: {UP: func(d migration.Datasource) error { return copyUserRoles(d) }},
 	})
 }
 
@@ -2646,4 +2650,22 @@ func seedHelpDeskQueues(d migration.Datasource, dialect string) error {
 	}
 
 	return nil
+}
+
+// createUserRoles keeps every role an account holds, as the help desk QubitDesk
+// follows hands out several roles to one account and adds up what they grant.
+// users.role_id stays the main role - the one whose dashboard the account
+// starts with - and is written beside this table, so a version reading only it
+// still finds a role there.
+func createUserRoles(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE user_roles (
+		user_id %[1]s NOT NULL REFERENCES users(id),
+		role_id %[1]s NOT NULL REFERENCES roles(id),
+		PRIMARY KEY (user_id, role_id)
+	)`, foreignKeyID(dialect)))
+}
+
+// copyUserRoles gives every account the role it held as the one it holds now.
+func copyUserRoles(d migration.Datasource) error {
+	return exec(d, `INSERT INTO user_roles (user_id, role_id) SELECT id, role_id FROM users`)
 }

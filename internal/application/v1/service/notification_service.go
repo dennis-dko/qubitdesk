@@ -528,20 +528,27 @@ func (s *NotificationService) around(ctx context.Context, ticket *model.Ticket) 
 	}
 
 	for _, user := range around.users {
-		at := slices.IndexFunc(roles, func(role *model.Role) bool { return role.ID == user.RoleID })
-		if at < 0 {
+		var held []*model.Role
+
+		for _, id := range user.Roles() {
+			if at := slices.IndexFunc(roles, func(role *model.Role) bool { return role.ID == id }); at >= 0 {
+				held = append(held, roles[at])
+			}
+		}
+
+		if len(held) == 0 {
 			continue
 		}
 
-		role := roles[at]
-		level, reached := Reach(&Principal{User: user, Role: role, Permissions: role.Permissions}, queue)
-		around.reads[user.ID] = reached && role.Has(model.PermTicketRead)
+		reader := principalOf(user, held)
+		level, reached := Reach(reader, queue)
+		around.reads[user.ID] = reached && reader.Can(model.PermTicketRead)
 
 		if around.reads[user.ID] {
 			around.recipients[model.RecipientReaders] = append(around.recipients[model.RecipientReaders], user.ID)
 		}
 
-		if around.reads[user.ID] && level == model.AccessWrite && role.Has(model.PermTicketWrite) {
+		if around.reads[user.ID] && level == model.AccessWrite && reader.Can(model.PermTicketWrite) {
 			around.recipients[model.RecipientWriters] = append(around.recipients[model.RecipientWriters], user.ID)
 		}
 	}

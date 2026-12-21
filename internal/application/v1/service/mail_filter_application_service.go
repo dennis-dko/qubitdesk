@@ -382,12 +382,8 @@ func (s *MailFilterApplicationService) worksOnTickets(ctx context.Context, id ui
 		return false, err
 	}
 
-	role, err := s.refs.Roles.GetByID(ctx, user.RoleID)
-	if apperror.KindOf(err) == apperror.KindNotFound {
-		return false, nil
-	}
-
-	if err != nil {
+	role, err := accountRole(ctx, s.refs.Roles, user)
+	if err != nil || role == nil {
 		return false, err
 	}
 

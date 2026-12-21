@@ -482,7 +482,7 @@ func (r *ContactRepository) CountLinkedWithRole(ctx context.Context, roleID uint
 	var accounts int
 
 	if err := r.db.QueryRowContext(ctx, r.rebind(
-		"SELECT COUNT(*) FROM contacts c JOIN users u ON u.id = c.user_id WHERE u.role_id = ?"),
+		"SELECT COUNT(DISTINCT c.id) FROM contacts c JOIN user_roles u ON u.user_id = c.user_id WHERE u.role_id = ?"),
 		roleID).Scan(&accounts); err != nil {
 		return 0, apperror.Internal(err)
 	}

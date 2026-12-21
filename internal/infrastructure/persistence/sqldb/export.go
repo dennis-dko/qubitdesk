@@ -48,6 +48,7 @@ var accountExport = []struct {
 	{"contact-fields", "SELECT f.name AS field, v.value " +
 		"FROM dynamic_field_values v LEFT JOIN dynamic_fields f ON f.id = v.field_id WHERE f.object = 'contact' " +
 		"AND v.object_id IN (SELECT id FROM contacts WHERE user_id = ?) ORDER BY f.name, v.position"},
+	{"roles", "SELECT r.name FROM user_roles u LEFT JOIN roles r ON r.id = u.role_id WHERE u.user_id = ? ORDER BY r.name"},
 	{"watched-tickets", "SELECT ticket_id FROM ticket_watchers WHERE user_id = ? ORDER BY ticket_id"},
 	{"notifications", "SELECT ticket_id, definition_id, created_at, read_at " +
 		"FROM notifications WHERE user_id = ? ORDER BY id"},

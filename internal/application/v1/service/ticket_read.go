@@ -118,7 +118,7 @@ func (s *TicketApplicationService) Assignees(
 	now := s.now()
 
 	for _, user := range users {
-		if working[user.RoleID] && user.AccessAt(now) == model.AccessActive {
+		if user.HoldsAnyOf(working) && user.AccessAt(now) == model.AccessActive {
 			assignees = append(assignees, user)
 		}
 	}

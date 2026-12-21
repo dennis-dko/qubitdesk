@@ -22,11 +22,15 @@ const (
 	SystemUserPassword = "changeme123"
 )
 
-// Principal is an authenticated user together with the permissions their role
-// currently grants.
+// Principal is an authenticated user together with the permissions their roles
+// currently grant.
 type Principal struct {
-	User        *model.User
+	User *model.User
+
+	// Role is the account's main role; Roles are all it holds, the main one
+	// first, and Permissions what all of them grant together.
 	Role        *model.Role
+	Roles       []*model.Role
 	Permissions []string
 
 	// SignedInAt is when the session this principal was resolved from was
@@ -156,15 +160,25 @@ func (s *AuthService) principalFor(ctx context.Context, user *model.User) (*Prin
 		return nil, err
 	}
 
-	role, err := s.roles.GetByID(ctx, user.RoleID)
+	// A role that has gone grants nothing rather than refusing the account, so
+	// the rest of the system still treats it as a valid account with what its
+	// other roles give it.
+	held, err := rolesOf(ctx, s.roles, user)
 	if err != nil {
-		// A user pointing at a deleted role gets no permissions rather than
-		// an error, so the rest of the system still treats them as a valid
-		// but powerless account.
-		return &Principal{User: user}, nil
+		return nil, err
 	}
 
-	return &Principal{User: user, Role: role, Permissions: role.Permissions}, nil
+	return principalOf(user, held), nil
+}
+
+// holdsRole reports whether the caller holds the role, whichever of its roles
+// it is.
+func (p *Principal) holdsRole(id uint) bool {
+	if p.Role != nil && p.Role.ID == id {
+		return true
+	}
+
+	return slices.ContainsFunc(p.Roles, func(role *model.Role) bool { return role.ID == id })
 }
 
 // EnsureSystemUser creates the built-in administrator if it is missing.

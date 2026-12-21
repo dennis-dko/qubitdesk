@@ -108,7 +108,7 @@ func (s *MacroApplicationService) workers(ctx context.Context) ([]*model.User, e
 	now := time.Now()
 
 	for _, user := range users {
-		if (s.refs.Roles == nil || works[user.RoleID]) && user.AccessAt(now) == model.AccessActive {
+		if (s.refs.Roles == nil || user.HoldsAnyOf(works)) && user.AccessAt(now) == model.AccessActive {
 			workers = append(workers, user)
 		}
 	}

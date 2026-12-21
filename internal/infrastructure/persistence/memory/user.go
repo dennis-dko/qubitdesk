@@ -41,6 +41,10 @@ func (r *UserRepository) withRoleName(user *model.User) *model.User {
 }
 
 func (r *UserRepository) Save(_ context.Context, user *model.User) (*model.User, error) {
+	if !user.RolesInOrder() {
+		return nil, apperror.Internal(fmt.Errorf("the main role %d does not lead the roles %v", user.RoleID, user.Roles()))
+	}
+
 	r.store.mu.RLock()
 	for _, existing := range r.store.items {
 		if existing.Email == user.Email {
@@ -138,8 +142,12 @@ func (r *UserRepository) SetIdentity(_ context.Context, user *model.User) error 
 }
 
 func (r *UserRepository) SetRole(_ context.Context, user *model.User) error {
+	if !user.RolesInOrder() {
+		return apperror.Internal(fmt.Errorf("the main role %d does not lead the roles %v", user.RoleID, user.Roles()))
+	}
+
 	return r.store.change(user.ID, func(current *model.User) error {
-		current.RoleID = user.RoleID
+		current.RoleID, current.RoleIDs = user.RoleID, append([]uint(nil), user.Roles()...)
 
 		return nil
 	})

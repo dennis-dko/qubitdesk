@@ -314,7 +314,7 @@ func (r *ContactRepository) CountLinkedWithRole(ctx context.Context, roleID uint
 			continue
 		}
 
-		if user, err := users.GetByID(ctx, *contact.UserID); err == nil && user.RoleID == roleID {
+		if user, err := users.GetByID(ctx, *contact.UserID); err == nil && user.HoldsAnyOf(map[uint]bool{roleID: true}) {
 			count++
 		}
 	}

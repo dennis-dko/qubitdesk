@@ -78,6 +78,7 @@ func (r *UserRepository) PurgeUser(ctx context.Context, userID uint) error {
 			{"push subscriptions", "DELETE FROM push_subscriptions WHERE user_id = ?"},
 			{"picture", "DELETE FROM user_pictures WHERE user_id = ?"},
 			{"openid identities", "DELETE FROM openid_identities WHERE user_id = ?"},
+			{"roles held", "DELETE FROM user_roles WHERE user_id = ?"},
 		}
 
 		for _, step := range steps {

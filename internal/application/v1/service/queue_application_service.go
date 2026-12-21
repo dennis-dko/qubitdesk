@@ -71,23 +71,23 @@ func (s *QueueApplicationService) WithSystemAddresses(
 
 var _ QueueService = (*QueueApplicationService)(nil)
 
-// Reach is how far a caller reaches into a queue.
+// Reach is how far a caller reaches into a queue: the furthest any of its roles
+// reaches, so a role that reads it and one that works in it work in it
+// together.
 func Reach(caller *Principal, queue *model.Queue) (model.AccessLevel, bool) {
 	if caller.Can(model.PermQueueWrite) {
 		return model.AccessWrite, true
 	}
 
-	if caller.Role == nil {
-		return "", false
-	}
+	level, reached := model.AccessLevel(""), false
 
 	for _, entry := range queue.Access {
-		if entry.RoleID == caller.Role.ID {
-			return entry.Level, true
+		if caller.holdsRole(entry.RoleID) && (!reached || entry.Level == model.AccessWrite) {
+			level, reached = entry.Level, true
 		}
 	}
 
-	return "", false
+	return level, reached
 }
 
 func (s *QueueApplicationService) ListQueues(ctx context.Context, caller *Principal) ([]*model.Queue, error) {
@@ -456,20 +456,25 @@ func (s *QueueApplicationService) placeable(ctx context.Context, queue *model.Qu
 }
 
 // asSeenBy is the queue as a caller is shown it, and whether they are shown it
-// at all: everything to whoever holds queues:write, the caller's own line of its
-// access to anybody it reaches, and nothing to the rest.
+// at all: everything to whoever holds queues:write, the lines of its access that
+// name the caller's own roles to anybody it reaches, and nothing to the rest.
 func asSeenBy(caller *Principal, queue *model.Queue) (*model.Queue, bool) {
 	if caller.Can(model.PermQueueWrite) {
 		return queue, true
 	}
 
-	level, reached := Reach(caller, queue)
-	if !reached {
+	if _, reached := Reach(caller, queue); !reached {
 		return nil, false
 	}
 
 	visible := *queue
-	visible.Access = []model.QueueAccess{{RoleID: caller.Role.ID, Level: level}}
+	visible.Access = nil
+
+	for _, entry := range queue.Access {
+		if caller.holdsRole(entry.RoleID) {
+			visible.Access = append(visible.Access, entry)
+		}
+	}
 
 	return &visible, true
 }

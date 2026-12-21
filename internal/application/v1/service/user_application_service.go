@@ -289,7 +289,7 @@ func (s *UserApplicationService) UpdateUser(
 			return nil, err
 		}
 
-		existingUser.RoleID = role.ID
+		existingUser.HoldOnly(role.ID)
 	}
 
 	if err := validateUser(existingUser.Name, existingUser.Email); err != nil {

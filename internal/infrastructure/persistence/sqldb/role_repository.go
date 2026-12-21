@@ -168,7 +168,7 @@ func (r *RoleRepository) DeleteUnassigned(ctx context.Context, id uint) (assigne
 	defer r.handingOut.Unlock()
 
 	err = r.db.QueryRowContext(ctx,
-		r.rebind("SELECT COUNT(*) FROM users WHERE role_id = ?"), id).Scan(&assigned)
+		r.rebind("SELECT COUNT(DISTINCT user_id) FROM user_roles WHERE role_id = ?"), id).Scan(&assigned)
 	if err != nil {
 		return 0, apperror.Internal(err)
 	}

@@ -252,8 +252,8 @@ func (s *ChangeApplicationService) People(ctx context.Context) ([]*ChangePerson,
 	now := s.now()
 
 	for _, user := range users {
-		if sees[user.RoleID] && user.AccessAt(now) == model.AccessActive {
-			people = append(people, &ChangePerson{ID: user.ID, Name: user.Name, Works: works[user.RoleID]})
+		if user.HoldsAnyOf(sees) && user.AccessAt(now) == model.AccessActive {
+			people = append(people, &ChangePerson{ID: user.ID, Name: user.Name, Works: user.HoldsAnyOf(works)})
 		}
 	}
 
@@ -419,11 +419,7 @@ func accountWithRole(
 		return nil, nil, err
 	}
 
-	role, err := roles.GetByID(ctx, user.RoleID)
-	if apperror.KindOf(err) == apperror.KindNotFound {
-		return user, nil, nil
-	}
-
+	role, err := accountRole(ctx, roles, user)
 	if err != nil {
 		return nil, nil, err
 	}

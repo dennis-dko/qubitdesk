@@ -112,7 +112,7 @@ func TestEveryAccountWriterWritesOnlyItsOwnColumns(t *testing.T) {
 		{"SetIdentity", func(u *model.User) error { return users.SetIdentity(ctx, u) },
 			[]string{"Name", "Email"}},
 		{"SetRole", func(u *model.User) error { return users.SetRole(ctx, u) },
-			[]string{"RoleID", "RoleName"}},
+			[]string{"RoleID", "RoleIDs", "RoleName"}},
 		{"SetPassword", func(u *model.User) error {
 			return users.SetPassword(ctx, u.ID, u.PasswordHash, u.MustChangePassword)
 		}, []string{"PasswordHash", "MustChangePassword"}},
@@ -128,7 +128,7 @@ func TestEveryAccountWriterWritesOnlyItsOwnColumns(t *testing.T) {
 
 			different := &model.User{
 				ID: before.ID, Name: "After", Email: fmt.Sprintf("after-%d@example.com", i),
-				RoleID: other.ID, RoleName: other.Name, PasswordHash: "hash-after",
+				RoleID: other.ID, RoleIDs: []uint{other.ID}, RoleName: other.Name, PasswordHash: "hash-after",
 				IsSystem: true, TOTPSecret: "secret-after",
 				Language: "en", Theme: "light", Dashboard: []string{"overdue"}, Timezone: "UTC",
 				IsExternal: true, ExternalID: "entry-after", DeactivatedAt: &day, DeactivatedByDirectory: true,
