@@ -34,11 +34,13 @@ func TestHoldingCtrlShowsTheKeysInFirefox(t *testing.T) {
 	signInAs(b, "sven@example.com", "sven-password-1")
 	settleGreeting(b)
 
-	// The window is the page and the browser's own bar, so the new ticket is
-	// brought into the middle: a cap stands only on what can be seen.
+	// The window is the page and the browser's own bar, so the new ticket's
+	// heading, which N names, is brought into the middle: a cap stands only on
+	// what can be seen, and the whole form no longer fits, holding the fields an
+	// installation ships.
 	b.eval(`(() => {
 		switchView('tickets');
-		document.querySelector('#form-ticket').scrollIntoView({ block: 'center' });
+		document.querySelector('#ticket-form-title').scrollIntoView({ block: 'center' });
 		document.activeElement?.blur();
 		return true;
 	})()`)
@@ -86,8 +88,8 @@ func TestHoldingCtrlShowsTheKeysInFirefox(t *testing.T) {
 	b.eval(`(() => { switchView('tickets'); return true; })()`)
 	b.waitFor(`document.querySelector('#view-tickets')?.hidden === false`, "the tickets never opened again")
 	b.eval(`(() => {
-		document.querySelector('#form-ticket').scrollIntoView({ block: 'center' });
-		document.querySelector('#form-ticket input[name="title"]').focus();
+		document.querySelector('#ticket-submit').scrollIntoView({ block: 'center' });
+		document.querySelector('#form-ticket input[name="title"]').focus({ preventScroll: true });
 		return true;
 	})()`)
 	b.waitFor(`document.activeElement?.name === 'title'`, "a new ticket's title never took the focus in Firefox")

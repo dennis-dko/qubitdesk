@@ -149,9 +149,11 @@ func TestHoldingCtrlShowsTheKeysOnTheControls(t *testing.T) {
 	p.run("a laptop", chromedp.EmulateViewport(1280, 900))
 	p.run("open the tickets", chromedp.Evaluate(`switchView('tickets')`, nil))
 	p.atRest()
-	// The ticket form stands under the list; a cap stands only on what is in sight.
+	// The ticket form stands under the list, and a cap stands only on what is in
+	// sight: its heading, which N names, in the middle. The whole form no longer
+	// fits a laptop's window, holding the fields an installation ships.
 	p.run("the ticket form in sight", chromedp.Evaluate(
-		`document.querySelector('#form-ticket').scrollIntoView({ block: 'center' }); true`, nil))
+		`document.querySelector('#ticket-form-title').scrollIntoView({ block: 'center' }); true`, nil))
 	p.run("with nothing in hand", chromedp.Evaluate(`document.activeElement?.blur(); true`, nil))
 
 	p.run("tap Ctrl", holdControl(), letGoOfControl(), chromedp.Sleep(600*time.Millisecond))
@@ -257,7 +259,7 @@ func TestHoldingCtrlShowsTheKeysOnTheControls(t *testing.T) {
 	p.run("back to the tickets", chromedp.Evaluate(`switchView('tickets')`, nil))
 	p.atRest()
 	p.run("into the title", chromedp.Evaluate(`(() => {
-		document.querySelector('#form-ticket').scrollIntoView({ block: 'center' });
+		document.querySelector('#ticket-submit').scrollIntoView({ block: 'center' });
 		document.querySelector('#form-ticket input[name="title"]').focus({ preventScroll: true });
 		return true;
 	})()`, nil))

@@ -115,18 +115,18 @@ func TestTheBarIsOneLineWhereItFitsAndTwoWhereItDoesNot(t *testing.T) {
 
 	// A laptop: an administrator's places beside the title and the account do not
 	// fit, so they take a line of their own, centred, under a title in the middle.
-	p.run("a laptop", chromedp.EmulateViewport(1000, 800))
-	read("1000px")
+	p.run("a laptop", chromedp.EmulateViewport(920, 800))
+	read("920px")
 
 	if bar.Tabs.Top < bar.Title.Bottom {
-		t.Errorf("1000px: the places to go start at %.0f, beside the title rather than under it (ending %.0f)",
+		t.Errorf("920px: the places to go start at %.0f, beside the title rather than under it (ending %.0f)",
 			bar.Tabs.Top, bar.Title.Bottom)
 	}
 
 	barMiddle := middle(bar.Bar)
 
 	if math.Abs(middle(bar.Tabs)-barMiddle) > 2 || math.Abs(middle(bar.Title)-barMiddle) > 2 {
-		t.Errorf("1000px: the places to go are centred at %.0f and the title at %.0f, and the bar at %.0f",
+		t.Errorf("920px: the places to go are centred at %.0f and the title at %.0f, and the bar at %.0f",
 			middle(bar.Tabs), middle(bar.Title), barMiddle)
 	}
 
