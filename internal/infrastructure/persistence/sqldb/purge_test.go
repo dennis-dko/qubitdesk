@@ -4,22 +4,18 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 
-	gofrmigration "gofr.dev/pkg/gofr/migration"
-
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
-	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/migration"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
 
 	_ "modernc.org/sqlite"
 )
 
-// newTestDB opens a throwaway SQLite database and applies the real migrations,
-// so the cascade is exercised against the schema that actually ships rather
-// than a hand-written copy of it.
+// newTestDB opens a throwaway SQLite database holding what the real migrations
+// make, so the cascade is exercised against the schema that actually ships
+// rather than a hand-written copy of it.
 func newTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 
@@ -34,12 +30,16 @@ func newTestDBWithKeys(t *testing.T) *sql.DB {
 	return migratedTestDB(t, "?_pragma=foreign_keys(1)")
 }
 
-// migratedTestDB opens a throwaway SQLite database with the options given and
-// applies the real migrations to it.
+// migratedTestDB opens, with the options given, a throwaway copy of the
+// database the real migrations ran on (chainTemplate).
 func migratedTestDB(t *testing.T, options string) *sql.DB {
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), "purge-test.db")
+
+	if err := copyMigrated(path); err != nil {
+		t.Fatalf("copy the migrated database: %v", err)
+	}
 
 	db, err := sql.Open("sqlite", "file:"+path+options)
 	if err != nil {
@@ -47,22 +47,6 @@ func migratedTestDB(t *testing.T, options string) *sql.DB {
 	}
 
 	t.Cleanup(func() { _ = db.Close() })
-
-	all := migration.All(sqldb.DialectSQLite)
-
-	versions := make([]int64, 0, len(all))
-	for version := range all {
-		versions = append(versions, version)
-	}
-
-	// Migrations must run in their declared order.
-	slices.Sort(versions)
-
-	for _, version := range versions {
-		if err := all[version].UP(gofrmigration.Datasource{SQL: db}); err != nil {
-			t.Fatalf("migration %d: %v", version, err)
-		}
-	}
 
 	return db
 }
