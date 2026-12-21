@@ -67,7 +67,7 @@ func TestEveryWordAWorkbookWritesIsInEveryDictionary(t *testing.T) {
 		})
 	}
 
-	if !written["Users"] || !written["yes"] || len(written) < 10 {
+	if !written["Users"] || !written["yes"] || len(written) < 9 {
 		t.Fatalf("found %d words a workbook writes; this case is no longer reading them", len(written))
 	}
 

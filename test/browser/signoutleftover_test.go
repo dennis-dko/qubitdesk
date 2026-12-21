@@ -33,7 +33,7 @@ func TestASignOutTakesAnImportsFileAndVerdictWithIt(t *testing.T) {
 	dir := t.TempDir()
 
 	people, err := spreadsheet.WriteUsers("en", []spreadsheet.UserRow{
-		{Name: "A name of somebody else's", Email: "else@example.com", Role: "agent"},
+		{Name: "A name of somebody else's", Email: "else@example.com", Roles: "agent"},
 	})
 	if err != nil {
 		t.Fatalf("building the people: %v", err)

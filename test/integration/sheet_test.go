@@ -112,8 +112,8 @@ func TestImportingPeopleChangesThemAndCreatesNothing(t *testing.T) {
 	a.signInAsAgent(admin, "Mika", "mika@example.com")
 
 	book, err := spreadsheet.WriteUsers("", []spreadsheet.UserRow{
-		{Name: "Mika Renamed", Email: "mika@example.com", Role: "agent"},
-		{Name: "Nobody", Email: "nobody@example.com", Role: "agent"},
+		{Name: "Mika Renamed", Email: "mika@example.com", Roles: "agent"},
+		{Name: "Nobody", Email: "nobody@example.com", Roles: "agent"},
 	})
 	if err != nil {
 		t.Fatalf("building the workbook: %v", err)
@@ -192,7 +192,7 @@ func TestThePeopleSheetCarriesOnlyWhatTheAdministratorSets(t *testing.T) {
 		t.Fatal("the people sheet has no columns at all")
 	}
 
-	want := map[string]bool{"Name": true, "Email": true, "Role": true, "Directory": true}
+	want := map[string]bool{"Name": true, "Email": true, "Roles": true, "Directory": true}
 
 	for _, column := range preview.Columns {
 		if !want[column] {
@@ -436,7 +436,7 @@ func TestARefusedRowNamesItsReasonAndNotOnlyInEnglish(t *testing.T) {
 	_, admin, _ := startWithWorker(t)
 
 	book, err := spreadsheet.WriteUsers("", []spreadsheet.UserRow{
-		{Name: "Wera", Email: "wera@example.com", Role: "sorcerer"},
+		{Name: "Wera", Email: "wera@example.com", Roles: "sorcerer"},
 	})
 	if err != nil {
 		t.Fatalf("building the workbook: %v", err)
@@ -478,7 +478,7 @@ func TestAnUnreadableRowNamesItsReason(t *testing.T) {
 	_, admin, _ := startWithWorker(t)
 
 	book, err := spreadsheet.WriteUsers("", []spreadsheet.UserRow{
-		{Name: "Nobody", Email: "", Role: "agent"},
+		{Name: "Nobody", Email: "", Roles: "agent"},
 	})
 	if err != nil {
 		t.Fatalf("building the workbook: %v", err)

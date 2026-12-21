@@ -28,7 +28,7 @@ func TestAnExportInAnyLanguageReadsBackUnchanged(t *testing.T) {
 			t.Parallel()
 
 			written, err := spreadsheet.WriteUsers(language, []spreadsheet.UserRow{{
-				Name: "Vera", Email: "vera@example.test", Role: "agent",
+				Name: "Vera", Email: "vera@example.test", Roles: "agent",
 				Directory: true,
 			}})
 			if err != nil {
@@ -51,7 +51,7 @@ func TestAnExportInAnyLanguageReadsBackUnchanged(t *testing.T) {
 
 			got := rows[0]
 
-			if got.Email != "vera@example.test" || got.Name != "Vera" || got.Role != "agent" {
+			if got.Email != "vera@example.test" || got.Name != "Vera" || got.Roles != "agent" {
 				t.Errorf("a column moved: %+v", got)
 			}
 
@@ -72,7 +72,7 @@ func TestTheGermanExportIsInGerman(t *testing.T) {
 	t.Parallel()
 
 	written, err := spreadsheet.WriteUsers("de", []spreadsheet.UserRow{{
-		Name: "Vera", Email: "vera@example.test", Role: "agent", Directory: true,
+		Name: "Vera", Email: "vera@example.test", Roles: "agent", Directory: true,
 	}})
 	if err != nil {
 		t.Fatalf("writing: %v", err)
@@ -90,7 +90,7 @@ func TestTheGermanExportIsInGerman(t *testing.T) {
 		t.Errorf("sheets are %v, want exactly [Nutzer]", sheets)
 	}
 
-	want := []string{"Name", "E-Mail", "Rolle", "Verzeichnis"}
+	want := []string{"Name", "E-Mail", "Rollen", "Verzeichnis"}
 
 	if got := spreadsheet.UserColumns("de"); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("German columns are %v, want %v", got, want)

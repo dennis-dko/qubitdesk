@@ -33,8 +33,8 @@ func TestARowNamingWhatAnEarlierRowNamesIsRefused(t *testing.T) {
 	}
 
 	people, err := spreadsheet.WriteUsers("", []spreadsheet.UserRow{
-		{Name: "Olaf Larsen", Email: "olaf@example.com", Role: "agent"},
-		{Name: "Olaf L.", Email: "Olaf@Example.com", Role: "agent"},
+		{Name: "Olaf Larsen", Email: "olaf@example.com", Roles: "agent"},
+		{Name: "Olaf L.", Email: "Olaf@Example.com", Roles: "agent"},
 	})
 	if err != nil {
 		t.Fatalf("building the accounts workbook: %v", err)

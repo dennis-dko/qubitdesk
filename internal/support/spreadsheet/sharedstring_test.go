@@ -104,7 +104,7 @@ func workbookWithSharedStrings(t *testing.T, cell string) []byte {
 	t.Helper()
 
 	genuine, err := WriteUsers("", []UserRow{{
-		Name: "Nils", Email: "nils@example.test", Role: "agent",
+		Name: "Nils", Email: "nils@example.test", Roles: "agent",
 	}})
 	if err != nil {
 		t.Fatal(err)

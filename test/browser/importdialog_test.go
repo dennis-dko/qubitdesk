@@ -123,7 +123,7 @@ func TestCheckingAFileOpensItsCheckOverTheScreen(t *testing.T) {
 
 	// The accounts' card opens its check the same way, and closes it by its way back.
 	people, err := spreadsheet.WriteUsers("en", []spreadsheet.UserRow{
-		{Name: "Carla Coral", Email: "carla@example.com", Role: "agent"},
+		{Name: "Carla Coral", Email: "carla@example.com", Roles: "agent"},
 	})
 	peopleFile := writeBook(t, "users.xlsx", people, err)
 

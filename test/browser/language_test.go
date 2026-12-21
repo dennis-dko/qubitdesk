@@ -106,7 +106,7 @@ func TestSwitchingLanguageRedrawsWhatIsAlreadyOnScreen(t *testing.T) {
 	t.Parallel()
 
 	book, err := spreadsheet.WriteUsers("en", []spreadsheet.UserRow{
-		{Name: "Nobody here", Email: "nobody@example.com", Role: "agent"},
+		{Name: "Nobody here", Email: "nobody@example.com", Roles: "agent"},
 	})
 	if err != nil {
 		t.Fatalf("building the workbook: %v", err)

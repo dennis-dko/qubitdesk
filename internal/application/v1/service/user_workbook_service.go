@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"strings"
 
@@ -54,7 +55,7 @@ func (s *UserWorkbookService) Export(ctx context.Context, language string, only 
 		rows = append(rows, spreadsheet.UserRow{
 			Name:      user.Name,
 			Email:     user.Email,
-			Role:      user.Role,
+			Roles:     strings.Join(user.Roles, ", "),
 			Directory: user.IsExternal,
 		})
 	}
@@ -123,7 +124,7 @@ func (s *UserWorkbookService) PlanUsers(
 			continue
 		}
 
-		if role := strings.TrimSpace(row.Role); role != "" && !known[strings.ToLower(role)] {
+		if role, unknown := unknownRole(row.Roles, known); unknown {
 			plan.add(problemRow(row.Number, cells,
 				spreadsheet.Problemf("noSuchRole", "%q is not a role", role)))
 
@@ -148,18 +149,45 @@ func (s *UserWorkbookService) PlanUsers(
 }
 
 // userState is what writing a row would do to the account it names. The name and
-// the role are all the write sets, and each only where its cell is filled, so an
+// the roles are all the write sets, and each only where its cell is filled, so an
 // account whose filled cells say what it already has is unchanged. A role is
-// matched as roles are everywhere, whatever its case.
+// matched as roles are everywhere, whatever its case, and in its place: the
+// first is the main one.
 func userState(row spreadsheet.UserRow, person *model.User) string {
 	name := strings.TrimSpace(row.Name)
-	role := strings.TrimSpace(row.Role)
+	roles := namedRoles(row.Roles)
 
-	if (name == "" || name == person.Name) && (role == "" || strings.EqualFold(role, person.RoleName)) {
+	held := slices.EqualFunc(roles, person.RoleNames, strings.EqualFold)
+
+	if (name == "" || name == person.Name) && (len(roles) == 0 || held) {
 		return RowUnchanged
 	}
 
 	return RowChanges
+}
+
+// namedRoles are the roles a cell names, after commas, the main one first.
+func namedRoles(cell string) []string {
+	var names []string
+
+	for _, name := range strings.Split(cell, ",") {
+		if name = strings.TrimSpace(name); name != "" {
+			names = append(names, name)
+		}
+	}
+
+	return names
+}
+
+// unknownRole is the first role a cell names that is not among the known ones.
+func unknownRole(cell string, known map[string]bool) (string, bool) {
+	for _, name := range namedRoles(cell) {
+		if !known[strings.ToLower(name)] {
+			return name, true
+		}
+	}
+
+	return "", false
 }
 
 func (s *UserWorkbookService) roleNames(ctx context.Context) (map[string]bool, error) {
@@ -183,7 +211,7 @@ func userCells(language string, row spreadsheet.UserRow) []string {
 	}
 
 	return []string{
-		row.Name, row.Email, row.Role, spreadsheet.Translate(language, directory),
+		row.Name, row.Email, row.Roles, spreadsheet.Translate(language, directory),
 	}
 }
 
@@ -194,7 +222,7 @@ func userCells(language string, row spreadsheet.UserRow) []string {
 // goes through. Setting a field to the value it already has is what makes this safe
 // to run twice, so a run that stopped part way is finished by running it again.
 //
-// The name and the role, and nothing else, which is what the account form changes
+// The name and the roles, and nothing else, which is what the account form changes
 // too. The time zone and the language are the person's own, set under My account:
 // in the time recording this was cloned from, the import wrote its time figures as
 // well, which made a spreadsheet the widest way into settings a single right was
@@ -224,8 +252,8 @@ func (s *UserWorkbookService) ApplyUsers(ctx context.Context, plan *UserPlan) (i
 			cmd.Name = &name
 		}
 
-		if role := strings.TrimSpace(planned.row.Role); role != "" {
-			cmd.Role = &role
+		if roles := namedRoles(planned.row.Roles); len(roles) > 0 {
+			cmd.Roles = roles
 		}
 
 		if _, err := s.accounts.UpdateUser(ctx, cmd); err != nil {

@@ -50,11 +50,11 @@ func TestChoosingAnotherFileDoesNotBringTheOldVerdictBack(t *testing.T) {
 	}
 
 	first := write("first.xlsx", []spreadsheet.UserRow{
-		{Name: "The file that was checked", Email: "checked@example.com", Role: "agent"},
+		{Name: "The file that was checked", Email: "checked@example.com", Roles: "agent"},
 	})
 
 	second := write("second.xlsx", []spreadsheet.UserRow{
-		{Name: "The file that was not", Email: "unchecked@example.com", Role: "agent"},
+		{Name: "The file that was not", Email: "unchecked@example.com", Roles: "agent"},
 	})
 
 	const card = `#view-users .card:has(input[type="file"])`

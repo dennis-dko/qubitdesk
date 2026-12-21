@@ -8,7 +8,7 @@ import (
 // users is the sheet of people.
 var users = Table{
 	Key:      "Users",
-	Headings: []string{"Name", "Email", "Role", "Directory"},
+	Headings: []string{"Name", "Email", "Roles", "Directory"},
 	Widths:   []float64{24, 30, 16, 12},
 }
 
@@ -30,7 +30,10 @@ type UserRow struct {
 
 	Name  string
 	Email string
-	Role  string
+
+	// Roles are every role the account holds, by name, its main one first and
+	// the rest after commas.
+	Roles string
 
 	// Directory says the password lives in LDAP. Written for information and ignored
 	// on reading: an account cannot be moved into the directory, or out of it, by
@@ -49,7 +52,7 @@ func WriteUsers(language string, rows []UserRow) ([]byte, error) {
 		cells = append(cells, []Cell{
 			Text(row.Name),
 			Text(row.Email),
-			Text(row.Role),
+			Text(row.Roles),
 			Text(translate(language, yesNo(row.Directory))),
 		})
 	}
@@ -90,6 +93,6 @@ func parseUserRow(number int, cells []string) (UserRow, error) {
 		Number: number,
 		Name:   value(0),
 		Email:  email,
-		Role:   value(2),
+		Roles:  value(2),
 	}, nil
 }

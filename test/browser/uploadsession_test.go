@@ -36,7 +36,7 @@ func TestAnEndedSessionDuringAnUploadHandsBackTheScreen(t *testing.T) {
 
 	// A perfectly good file: this case is about the answer, not the contents.
 	book, err := spreadsheet.WriteUsers("en", []spreadsheet.UserRow{
-		{Name: "Fine either way", Email: "fine@example.com", Role: "agent"},
+		{Name: "Fine either way", Email: "fine@example.com", Roles: "agent"},
 	})
 	if err != nil {
 		t.Fatalf("building the workbook: %v", err)

@@ -58,7 +58,7 @@ func TestAWorkbookThatUnpacksTooLargeIsRefused(t *testing.T) {
 // everything.
 func TestAnOrdinaryWorkbookIsStillReadAfterTheBound(t *testing.T) {
 	book, err := WriteUsers("", []UserRow{{
-		Name: "Nils", Email: "nils@example.test", Role: "agent",
+		Name: "Nils", Email: "nils@example.test", Roles: "agent",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func oversizedWorkbook(t *testing.T, unpacked int) []byte {
 	t.Helper()
 
 	genuine, err := WriteUsers("", []UserRow{{
-		Name: "Nils", Email: "nils@example.test", Role: "agent",
+		Name: "Nils", Email: "nils@example.test", Roles: "agent",
 	}})
 	if err != nil {
 		t.Fatal(err)
