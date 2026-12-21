@@ -206,15 +206,15 @@ func (b *browser) holdDown(modifier, key string, times int) {
 	})
 }
 
-// fillTheAccount puts an address, the ordinary role and a password into the
-// window that adds an account, and the focus back in its name.
+// fillTheAccount puts an address, the ordinary role alone and a password into
+// the window that adds an account, and the focus back in its name.
 func fillTheAccount(b *browser, email string) {
 	b.t.Helper()
 
 	b.eval(fmt.Sprintf(`(() => {
 		const form = document.querySelector('#form-user');
 		form.elements.email.value = %q;
-		form.elements.role.value = 'agent';
+		for (const box of form.querySelectorAll('input[name="roles"]')) box.checked = box.value === 'agent';
 		form.elements.password.value = 'a-password-of-its-own-1';
 		form.elements.name.focus();
 		return true;
