@@ -130,7 +130,7 @@ func TestEveryExpertModeWritesItsFieldsAndFillsThemBack(t *testing.T) {
 
 			area := `#` + form.id + ` [data-expert-json]`
 
-			p.run("open the form", p.click(`.tab[data-view="`+form.view+`"]`), p.startCreating(form.kind))
+			p.run("open the form", p.openScreen(form.view), p.startCreating(form.kind))
 			p.run("name it in the fields",
 				chromedp.SetValue(`#`+form.id+` [name="name"]`, "Written", chromedp.ByQuery),
 				p.click(`#`+form.id+` [data-expert]`))
