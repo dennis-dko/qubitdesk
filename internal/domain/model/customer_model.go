@@ -15,7 +15,12 @@ type Organisation struct {
 	// empty where the installation keeps none.
 	Number string
 
-	Address string
+	// Street, PostalCode, City and Country are where the organisation is written
+	// to, in the parts a contact's address has.
+	Street     string
+	PostalCode string
+	City       string
+	Country    string
 
 	// URL is the organisation's website, shown as a link and therefore only ever
 	// an http or https address.

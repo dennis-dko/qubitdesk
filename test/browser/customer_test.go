@@ -28,8 +28,17 @@ func TestACustomerIsMadeGivenATicketAndDeletedWithItsTicketKept(t *testing.T) {
 	p.run("make an organisation",
 		chromedp.SetValue(`#form-organisation [name="name"]`, "Acme Industries", chromedp.ByQuery),
 		chromedp.SetValue(`#form-organisation [name="url"]`, "https://acme.example", chromedp.ByQuery),
+		chromedp.SetValue(`#form-organisation [name="city"]`, "Hamburg", chromedp.ByQuery),
 		p.click("#organisation-submit"))
 	p.waitForText("#table-organisation tbody", "Acme Industries")
+
+	var city string
+
+	p.awaitJSON(`(async () => (await api('/organisations?q=Acme')).items[0].city)()`, &city)
+
+	if city != "Hamburg" {
+		t.Errorf("the organisation keeps the city %q; want the one its form was given", city)
+	}
 
 	if link := p.text(`#table-organisation tbody a[href="https://acme.example"]`); link == "" {
 		t.Error("the organisation's website is not shown as a link to it")

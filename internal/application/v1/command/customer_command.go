@@ -1,17 +1,20 @@
 package command
 
 // OrganisationCommand creates an organisation or changes one. Creating needs
-// Name; changing leaves a nil field as it was. The number, the address, the
-// website and the note are emptied by sending them empty, since an empty value is
-// a value they can hold, and the domains by sending none.
+// Name; changing leaves a nil field as it was. The number, the address's parts,
+// the website and the note are emptied by sending them empty, since an empty
+// value is a value they can hold, and the domains by sending none.
 type OrganisationCommand struct {
-	Name    *string
-	Number  *string
-	Address *string
-	URL     *string
-	Note    *string
-	Domains *[]string
-	Valid   *bool
+	Name       *string
+	Number     *string
+	Street     *string
+	PostalCode *string
+	City       *string
+	Country    *string
+	URL        *string
+	Note       *string
+	Domains    *[]string
+	Valid      *bool
 
 	// Fields sets the dynamic fields it names, by name: the values each is to
 	// hold, none to clear it. A field it does not name is left as it is.

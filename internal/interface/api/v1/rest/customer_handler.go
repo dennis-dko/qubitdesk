@@ -37,15 +37,18 @@ func (h *CustomerHandler) WithSessionEnder(sessions *SessionEnder) *CustomerHand
 
 // OrganisationResponse is an organisation as the API hands it out.
 type OrganisationResponse struct {
-	ID        uint      `json:"id"`
-	Name      string    `json:"name"`
-	Number    string    `json:"number"`
-	Address   string    `json:"address"`
-	URL       string    `json:"url"`
-	Note      string    `json:"note"`
-	Domains   []string  `json:"domains"`
-	Valid     bool      `json:"valid"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID         uint      `json:"id"`
+	Name       string    `json:"name"`
+	Number     string    `json:"number"`
+	Street     string    `json:"street"`
+	PostalCode string    `json:"postalCode"`
+	City       string    `json:"city"`
+	Country    string    `json:"country"`
+	URL        string    `json:"url"`
+	Note       string    `json:"note"`
+	Domains    []string  `json:"domains"`
+	Valid      bool      `json:"valid"`
+	CreatedAt  time.Time `json:"createdAt"`
 
 	// Fields are the values of its dynamic fields by field name, on an answer
 	// about one organisation rather than a page of them.
@@ -55,13 +58,16 @@ type OrganisationResponse struct {
 // OrganisationRequest creates or changes an organisation; on a change an absent
 // field is left as it was.
 type OrganisationRequest struct {
-	Name    *string   `json:"name"`
-	Number  *string   `json:"number"`
-	Address *string   `json:"address"`
-	URL     *string   `json:"url"`
-	Note    *string   `json:"note"`
-	Domains *[]string `json:"domains"`
-	Valid   *bool     `json:"valid"`
+	Name       *string   `json:"name"`
+	Number     *string   `json:"number"`
+	Street     *string   `json:"street"`
+	PostalCode *string   `json:"postalCode"`
+	City       *string   `json:"city"`
+	Country    *string   `json:"country"`
+	URL        *string   `json:"url"`
+	Note       *string   `json:"note"`
+	Domains    *[]string `json:"domains"`
+	Valid      *bool     `json:"valid"`
 
 	// Fields sets the dynamic fields it names; one it does not name is left.
 	Fields map[string][]string `json:"fields"`
@@ -144,7 +150,8 @@ type PortalAccessRequest struct {
 
 func newOrganisationResponse(o *model.Organisation) OrganisationResponse {
 	return OrganisationResponse{
-		ID: o.ID, Name: o.Name, Number: o.Number, Address: o.Address, URL: o.URL, Note: o.Note,
+		ID: o.ID, Name: o.Name, Number: o.Number,
+		Street: o.Street, PostalCode: o.PostalCode, City: o.City, Country: o.Country, URL: o.URL, Note: o.Note,
 		Domains: append([]string{}, o.Domains...), Valid: o.Valid, CreatedAt: o.CreatedAt,
 	}
 }
@@ -488,7 +495,9 @@ func customerListFilter(c *gofr.Context) (service.CustomerListFilter, error) {
 
 func (r OrganisationRequest) command() command.OrganisationCommand {
 	return command.OrganisationCommand{
-		Name: r.Name, Number: r.Number, Address: r.Address, URL: r.URL, Note: r.Note, Domains: r.Domains,
+		Name: r.Name, Number: r.Number,
+		Street: r.Street, PostalCode: r.PostalCode, City: r.City, Country: r.Country,
+		URL: r.URL, Note: r.Note, Domains: r.Domains,
 		Valid: r.Valid, Fields: r.Fields,
 	}
 }

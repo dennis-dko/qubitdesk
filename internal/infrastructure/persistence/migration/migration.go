@@ -370,6 +370,14 @@ func All(dialect string) map[int64]migration.Migrate {
 		// Every organisation a contact belongs to; then the one each belonged to.
 		20261222130000: {UP: func(d migration.Datasource) error { return createContactOrganisations(d, dialect) }},
 		20261222140000: {UP: func(d migration.Datasource) error { return copyTheContactsOrganisations(d) }},
+
+		// An organisation's address in the parts a contact's has; then the one line
+		// each had, kept as its street.
+		20261222150000: {UP: func(d migration.Datasource) error { return addOrganisationStreet(d) }},
+		20261222160000: {UP: func(d migration.Datasource) error { return addOrganisationPostalCode(d) }},
+		20261222170000: {UP: func(d migration.Datasource) error { return addOrganisationCity(d) }},
+		20261222180000: {UP: func(d migration.Datasource) error { return addOrganisationCountry(d) }},
+		20261222190000: {UP: func(d migration.Datasource) error { return keepTheOrganisationsAddressAsItsStreet(d) }},
 	})
 }
 
@@ -3132,4 +3140,33 @@ func createContactOrganisations(d migration.Datasource, dialect string) error {
 func copyTheContactsOrganisations(d migration.Datasource) error {
 	return exec(d, `INSERT INTO contact_organisations (contact_id, organisation_id)
 		SELECT id, organisation_id FROM contacts WHERE organisation_id IS NOT NULL`)
+}
+
+// addOrganisationStreet keeps the street an organisation is written to at.
+func addOrganisationStreet(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE organisations ADD COLUMN street VARCHAR(255) NOT NULL DEFAULT ''`)
+}
+
+// addOrganisationPostalCode keeps an organisation's postal code.
+func addOrganisationPostalCode(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE organisations ADD COLUMN postal_code VARCHAR(32) NOT NULL DEFAULT ''`)
+}
+
+// addOrganisationCity keeps an organisation's city.
+func addOrganisationCity(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE organisations ADD COLUMN city VARCHAR(255) NOT NULL DEFAULT ''`)
+}
+
+// addOrganisationCountry keeps an organisation's country.
+func addOrganisationCountry(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE organisations ADD COLUMN country VARCHAR(255) NOT NULL DEFAULT ''`)
+}
+
+// keepTheOrganisationsAddressAsItsStreet moves the address every organisation
+// had, written as one line, into its street, where somebody can divide it: a
+// line of free text cannot be taken apart into a city and a country without
+// guessing. organisations.address stays, read by nothing, as a column dropped in
+// the release that brings the parts would break the release before it.
+func keepTheOrganisationsAddressAsItsStreet(d migration.Datasource) error {
+	return exec(d, `UPDATE organisations SET street = SUBSTR(address, 1, 255) WHERE address <> ''`)
 }

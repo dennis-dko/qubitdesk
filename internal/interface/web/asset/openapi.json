@@ -6041,7 +6041,10 @@
                 "name": "Nordwind Logistik GmbH",
                 "number": "K-10482",
                 "url": "https://www.example.com",
-                "address": "Am Hafen 4\n20457 Hamburg",
+                "street": "Am Hafen 4",
+                "postalCode": "20457",
+                "city": "Hamburg",
+                "country": "Germany",
                 "note": "Support contract until 2027",
                 "domains": [
                   "nordwind-logistik.example",
@@ -6100,7 +6103,7 @@
                 "name": "Nordwind Logistik GmbH",
                 "number": "K-10482",
                 "url": "https://www.example.com",
-                "address": "Am Hafen 6\n20457 Hamburg",
+                "street": "Am Hafen 6",
                 "note": "Support contract until 2027",
                 "domains": [
                   "nordwind-logistik.example",
@@ -11418,9 +11421,21 @@
             "maxLength": 255,
             "description": "Its website, an http or https address, shown as a link"
           },
-          "address": {
+          "street": {
             "type": "string",
-            "maxLength": 1000
+            "maxLength": 255
+          },
+          "postalCode": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 255
           },
           "note": {
             "type": "string",

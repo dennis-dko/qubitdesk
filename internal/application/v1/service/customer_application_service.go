@@ -366,7 +366,8 @@ func (s *CustomerApplicationService) DeleteContact(ctx context.Context, id uint,
 // that runs what somebody typed.
 func applyOrganisation(organisation *model.Organisation, cmd command.OrganisationCommand) error {
 	for field, value := range map[*string]*string{
-		&organisation.Name: cmd.Name, &organisation.Number: cmd.Number, &organisation.Address: cmd.Address,
+		&organisation.Name: cmd.Name, &organisation.Number: cmd.Number, &organisation.Street: cmd.Street,
+		&organisation.PostalCode: cmd.PostalCode, &organisation.City: cmd.City, &organisation.Country: cmd.Country,
 		&organisation.URL: cmd.URL, &organisation.Note: cmd.Note,
 	} {
 		if value != nil {
@@ -397,8 +398,20 @@ func applyOrganisation(organisation *model.Organisation, cmd command.Organisatio
 		invalid = append(invalid, "number")
 	}
 
-	if model.TooLong(organisation.Address, model.MaxAddressLength) {
-		invalid = append(invalid, "address")
+	if model.TooLong(organisation.Street, model.MaxPlaceLength) {
+		invalid = append(invalid, "street")
+	}
+
+	if model.TooLong(organisation.PostalCode, model.MaxPostalCodeLength) {
+		invalid = append(invalid, "postalCode")
+	}
+
+	if model.TooLong(organisation.City, model.MaxPlaceLength) {
+		invalid = append(invalid, "city")
+	}
+
+	if model.TooLong(organisation.Country, model.MaxPlaceLength) {
+		invalid = append(invalid, "country")
 	}
 
 	if model.TooLong(organisation.URL, model.MaxURLLength) || (organisation.URL != "" && !webAddress(organisation.URL)) {

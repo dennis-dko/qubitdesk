@@ -476,7 +476,6 @@ const FIELD_NAMES = {
   actions: 'Steps',
   actualEndAt: 'Actual end',
   actualStartAt: 'Actual start',
-  address: 'Address',
   agentId: 'Agent',
   allClasses: 'All asset classes',
   allTeams: 'All teams',
@@ -10635,7 +10634,7 @@ function wireSearches() {
 const CUSTOMER_FORMS = {
   organisation: {
     path: '/organisations',
-    fields: ['name', 'number', 'url', 'address', 'note'],
+    fields: ['name', 'number', 'url', 'street', 'postalCode', 'city', 'country', 'note'],
     focus: 'name',
     create: ['customer.organisationCreate', 'Add an organisation'],
     editing: (entry) => t('customer.organisationEdit', 'Edit the organisation {0}').replace('{0}', entry.name),

@@ -31,8 +31,6 @@ const (
 	MaxTokenLabelLength = 120
 	// MaxOrganisationNumberLength covers organisations.number, VARCHAR(64).
 	MaxOrganisationNumberLength = 64
-	// MaxAddressLength covers organisations.address, VARCHAR(1000).
-	MaxAddressLength = 1000
 	// MaxURLLength covers organisations.url, VARCHAR(255).
 	MaxURLLength = 255
 	// MaxDomainPatternLength covers organisation_domains.domain, VARCHAR(255): a
@@ -58,10 +56,11 @@ const (
 	MaxPhoneLength = 64
 	// MaxPersonTitleLength covers contacts.title, VARCHAR(64).
 	MaxPersonTitleLength = 64
-	// MaxPlaceLength covers contacts.street, contacts.city and contacts.country,
-	// VARCHAR(255) each.
+	// MaxPlaceLength covers the street, the city and the country of contacts and
+	// organisations, VARCHAR(255) each.
 	MaxPlaceLength = 255
-	// MaxPostalCodeLength covers contacts.postal_code, VARCHAR(32).
+	// MaxPostalCodeLength covers contacts.postal_code and organisations.postal_code,
+	// VARCHAR(32) each.
 	MaxPostalCodeLength = 32
 	// MaxCatalogNameLength covers the names of what tickets are sorted by:
 	// ticket_states.name, ticket_priorities.name and ticket_types.name, each

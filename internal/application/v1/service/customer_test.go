@@ -360,3 +360,27 @@ func TestAContactBelongsToSeveralOrganisationsWithAPrimary(t *testing.T) {
 		t.Errorf("clearing the organisation answered %+v, %v; want none left", cleared, err)
 	}
 }
+
+// An organisation keeps its address in the parts a contact's has, each bounded
+// by the column it is kept in.
+func TestAnOrganisationKeepsItsAddressInParts(t *testing.T) {
+	ctx := context.Background()
+	f := newCustomerFixture()
+
+	acme, err := f.customers.CreateOrganisation(ctx, command.OrganisationCommand{
+		Name: ptr("Acme"), Street: ptr(" Am Hafen 4 "), PostalCode: ptr("20457"), City: ptr("Hamburg"), Country: ptr("Germany"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if kept := []string{acme.Street, acme.PostalCode, acme.City, acme.Country}; !slices.Equal(kept,
+		[]string{"Am Hafen 4", "20457", "Hamburg", "Germany"}) {
+		t.Errorf("Acme keeps the address %q", kept)
+	}
+
+	_, err = f.customers.UpdateOrganisation(ctx, acme.ID, command.OrganisationCommand{
+		PostalCode: ptr(strings.Repeat("1", 33)), Country: ptr(strings.Repeat("x", 256)),
+	})
+	invalidFields(t, err, "postalCode", "country")
+}
