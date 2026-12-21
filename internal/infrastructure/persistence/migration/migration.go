@@ -334,6 +334,11 @@ func All(dialect string) map[int64]migration.Migrate {
 
 		// How far a role reaches into every team, beyond each team's own access.
 		20261221120000: {UP: func(d migration.Datasource) error { return addRoleAllTeams(d) }},
+
+		// How far a role reaches into the asset classes, every one or one by one.
+		20261221130000: {UP: func(d migration.Datasource) error { return addRoleAllClasses(d) }},
+		20261221140000: {UP: func(d migration.Datasource) error { return createRoleClasses(d, dialect) }},
+		20261221150000: {UP: func(d migration.Datasource) error { return giveTheAssetRolesEveryClass(d) }},
 	})
 }
 
@@ -2693,4 +2698,33 @@ func markTheCustomersRole(d migration.Datasource) error {
 // every installation reaching exactly what its teams gave it.
 func addRoleAllTeams(d migration.Datasource) error {
 	return exec(d, `ALTER TABLE roles ADD COLUMN all_teams VARCHAR(8) NOT NULL DEFAULT ''`)
+}
+
+// addRoleAllClasses keeps how far each role reaches into every asset class.
+func addRoleAllClasses(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE roles ADD COLUMN all_classes VARCHAR(8) NOT NULL DEFAULT ''`)
+}
+
+// createRoleClasses keeps the asset classes a role reaches one by one.
+func createRoleClasses(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE role_classes (
+		role_id %[1]s NOT NULL REFERENCES roles(id),
+		class_id %[1]s NOT NULL REFERENCES general_catalog(id),
+		access VARCHAR(8) NOT NULL,
+		PRIMARY KEY (role_id, class_id)
+	)`, foreignKeyID(dialect)))
+}
+
+// giveTheAssetRolesEveryClass has every role that reads or maintains the assets
+// reach every class as far, which is what assets:read and assets:write meant
+// before a class could be reached on its own - so an installation reads and
+// maintains exactly what it did.
+func giveTheAssetRolesEveryClass(d migration.Datasource) error {
+	if err := exec(d, `UPDATE roles SET all_classes = 'read' WHERE id IN `+
+		`(SELECT role_id FROM role_permissions WHERE permission = 'assets:read')`); err != nil {
+		return err
+	}
+
+	return exec(d, `UPDATE roles SET all_classes = 'write' WHERE id IN `+
+		`(SELECT role_id FROM role_permissions WHERE permission = 'assets:write')`)
 }

@@ -78,10 +78,11 @@ type ConfigItemWithVersion struct {
 	Version *model.ConfigItemVersion
 }
 
-// List is one page of the items the filter allows, by name, and how many it
-// allows altogether.
+// List is one page of the items the filter allows of the classes the caller
+// reads, by name, and how many it allows altogether.
 func (s *ConfigItemApplicationService) List(
 	ctx context.Context,
+	caller *Principal,
 	filter ConfigItemListFilter,
 ) ([]*model.ConfigItem, uint, error) {
 	if filter.Limit == 0 {
@@ -96,8 +97,22 @@ func (s *ConfigItemApplicationService) List(
 		return nil, 0, apperror.InvalidFields("page")
 	}
 
+	classes := filter.ClassIDs
+
+	if every, readable := readableClasses(caller); !every {
+		if len(classes) == 0 {
+			classes = readable
+		} else {
+			classes = slices.DeleteFunc(slices.Clone(classes), func(id uint) bool { return !slices.Contains(readable, id) })
+		}
+
+		if len(classes) == 0 {
+			return []*model.ConfigItem{}, 0, nil
+		}
+	}
+
 	return s.items.List(ctx, repository.ConfigItemFilter{
-		ClassIDs: filter.ClassIDs, Search: filter.Search, Limit: filter.Limit, Page: filter.Page,
+		ClassIDs: classes, Search: filter.Search, Limit: filter.Limit, Page: filter.Page,
 	})
 }
 
@@ -124,13 +139,55 @@ func (s *ConfigItemApplicationService) Definition(ctx context.Context, classID u
 	return s.definitions.Current(ctx, classID)
 }
 
-// Get is an item and the version it stands at.
-func (s *ConfigItemApplicationService) Get(ctx context.Context, id uint) (*ConfigItemWithVersion, error) {
+// Get is an item of a class the caller reads, and the version it stands at.
+func (s *ConfigItemApplicationService) Get(ctx context.Context, caller *Principal, id uint) (*ConfigItemWithVersion, error) {
+	item, err := s.reached(ctx, caller, id, false)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.standing(ctx, item)
+}
+
+// Versions is every version of an item of a class the caller reads, the newest
+// first.
+func (s *ConfigItemApplicationService) Versions(
+	ctx context.Context,
+	caller *Principal,
+	id uint,
+) ([]*model.ConfigItemVersion, error) {
+	if _, err := s.reached(ctx, caller, id, false); err != nil {
+		return nil, err
+	}
+
+	return s.items.Versions(ctx, id)
+}
+
+// reached is an item the caller reaches: one of a class its roles read, or
+// maintain where the item is to change. Any other item is not found, as a
+// ticket of a team not reached is, because the difference between the two is
+// what the caller may not learn.
+func (s *ConfigItemApplicationService) reached(
+	ctx context.Context,
+	caller *Principal,
+	id uint,
+	change bool,
+) (*model.ConfigItem, error) {
 	item, err := s.items.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
+	level, ok := ClassReach(caller, item.ClassID)
+	if !ok || (change && level != model.AccessWrite) {
+		return nil, apperror.NotFound("configitem", strconv.FormatUint(uint64(id), 10))
+	}
+
+	return item, nil
+}
+
+// standing is an item and the version it stands at.
+func (s *ConfigItemApplicationService) standing(ctx context.Context, item *model.ConfigItem) (*ConfigItemWithVersion, error) {
 	version, err := s.items.Version(ctx, item.VersionID)
 	if err != nil {
 		return nil, err
@@ -139,20 +196,23 @@ func (s *ConfigItemApplicationService) Get(ctx context.Context, id uint) (*Confi
 	return &ConfigItemWithVersion{Item: item, Version: version}, nil
 }
 
-// Versions is every version of an item, the newest first.
-func (s *ConfigItemApplicationService) Versions(ctx context.Context, id uint) ([]*model.ConfigItemVersion, error) {
-	if _, err := s.items.GetByID(ctx, id); err != nil {
+// standingByID is standing, read by the item's id.
+func (s *ConfigItemApplicationService) standingByID(ctx context.Context, id uint) (*ConfigItemWithVersion, error) {
+	item, err := s.items.GetByID(ctx, id)
+	if err != nil {
 		return nil, err
 	}
 
-	return s.items.Versions(ctx, id)
+	return s.standing(ctx, item)
 }
 
-// Create makes an item of a class still offered, its first version written
-// under the definition the class has now, by the account given.
+// Create makes an item of a class still offered that the caller maintains, its
+// first version written under the definition the class has now, by the caller.
+// A class the caller does not reach is no class, as one that is not there; a
+// class only read is refused as read only, because the caller sees its items.
 func (s *ConfigItemApplicationService) Create(
 	ctx context.Context,
-	author uint,
+	caller *Principal,
 	classID uint,
 	cmd ConfigItemVersionCommand,
 ) (*ConfigItemWithVersion, error) {
@@ -161,8 +221,18 @@ func (s *ConfigItemApplicationService) Create(
 		return nil, err
 	}
 
-	if class == nil {
+	level, reached := model.AccessLevel(""), false
+	if class != nil {
+		level, reached = ClassReach(caller, class.ID)
+	}
+
+	if class == nil || !reached {
 		return nil, apperror.InvalidFields("classId")
+	}
+
+	if level != model.AccessWrite {
+		return nil, apperror.Conflictf("the items of the class %q may be read here and not maintained", class.Name).
+			WithCode("classReadOnly", class.Name)
 	}
 
 	if !class.Valid {
@@ -175,7 +245,7 @@ func (s *ConfigItemApplicationService) Create(
 		return nil, err
 	}
 
-	now := s.now().UTC()
+	now, author := s.now().UTC(), authorOf(caller)
 	version.CreatedAt, version.CreatedBy = now, author
 
 	item, err := s.items.Create(ctx, &model.ConfigItem{ClassID: class.ID, CreatedAt: now, CreatedBy: author}, version,
@@ -184,20 +254,35 @@ func (s *ConfigItemApplicationService) Create(
 		return nil, err
 	}
 
-	return s.Get(ctx, item.ID)
+	return s.standingByID(ctx, item.ID)
+}
+
+// authorOf is the account a caller writes as, none for the application.
+func authorOf(caller *Principal) uint {
+	if caller.User == nil {
+		return 0
+	}
+
+	return caller.User.ID
 }
 
 // AddVersion writes an item's next version, under the definition its class has
-// now, by the account given. It is refused when it says what the version it
-// stands at says, under the same definition. An item of a retired class goes on
-// taking versions: retiring a class stops new items, not the ones there are.
+// now, by the caller, who maintains the class. It is refused when it says what
+// the version it stands at says, under the same definition. An item of a
+// retired class goes on taking versions: retiring a class stops new items, not
+// the ones there are.
 func (s *ConfigItemApplicationService) AddVersion(
 	ctx context.Context,
-	author uint,
+	caller *Principal,
 	id uint,
 	cmd ConfigItemVersionCommand,
 ) (*ConfigItemWithVersion, error) {
-	current, err := s.Get(ctx, id)
+	item, err := s.reached(ctx, caller, id, true)
+	if err != nil {
+		return nil, err
+	}
+
+	current, err := s.standing(ctx, item)
 	if err != nil {
 		return nil, err
 	}
@@ -216,17 +301,22 @@ func (s *ConfigItemApplicationService) AddVersion(
 		return nil, apperror.Invalidf("the version says what the item says now").WithCode("configItemUnchanged")
 	}
 
-	version.ItemID, version.CreatedAt, version.CreatedBy = id, s.now().UTC(), author
+	version.ItemID, version.CreatedAt, version.CreatedBy = id, s.now().UTC(), authorOf(caller)
 
 	if _, err := s.items.AddVersion(ctx, version); err != nil {
 		return nil, err
 	}
 
-	return s.Get(ctx, id)
+	return s.standingByID(ctx, id)
 }
 
-// Delete removes an item with every version of it.
-func (s *ConfigItemApplicationService) Delete(ctx context.Context, id uint) error {
+// Delete removes an item of a class the caller maintains, with every version of
+// it.
+func (s *ConfigItemApplicationService) Delete(ctx context.Context, caller *Principal, id uint) error {
+	if _, err := s.reached(ctx, caller, id, true); err != nil {
+		return err
+	}
+
 	return s.items.Delete(ctx, id)
 }
 

@@ -310,6 +310,11 @@ type RoleResponse struct {
 	// empty for not at all.
 	AllTeams string `json:"allTeams"`
 
+	// AllClasses is how far the role reaches into every asset class, and
+	// Classes the classes it reaches one by one.
+	AllClasses string                `json:"allClasses"`
+	Classes    []ClassAccessResponse `json:"classes"`
+
 	// IsDefault marks one of the roles a fresh installation is seeded with. Sent
 	// so the interface does not offer a delete the server will refuse: these can
 	// be edited like any other role and cannot be removed, because they are what
@@ -335,6 +340,11 @@ type RoleRequest struct {
 	// corrected keeps its own reach.
 	AllTeams *model.AccessLevel `json:"allTeams"`
 
+	// AllClasses is how far the role reaches into every asset class, and Classes
+	// the classes it reaches one by one; left out, as AllTeams.
+	AllClasses *model.AccessLevel   `json:"allClasses"`
+	Classes    []ClassAccessRequest `json:"classes"`
+
 	// Version, as the role was read, makes a change conditional: refused as
 	// changedMeanwhile if the role has changed since. Left out, the change is made
 	// whatever the role says now.
@@ -356,6 +366,43 @@ func newRoleResponse(r *model.Role) RoleResponse {
 		Permissions:  permissions,
 		UsageContext: string(r.UsedBy()),
 		AllTeams:     string(r.AllTeams),
+		AllClasses:   string(r.AllClasses),
+		Classes:      classAccessResponses(r.Classes),
 		Version:      common.RoleVersion(r),
 	}
+}
+
+// ClassAccessResponse is how far a role reaches into one asset class.
+type ClassAccessResponse struct {
+	ClassID uint   `json:"classId"`
+	Level   string `json:"level"`
+}
+
+// ClassAccessRequest is how far a role is to reach into one asset class.
+type ClassAccessRequest struct {
+	ClassID uint              `json:"classId"`
+	Level   model.AccessLevel `json:"level"`
+}
+
+func classAccessResponses(classes []model.ClassAccess) []ClassAccessResponse {
+	out := make([]ClassAccessResponse, 0, len(classes))
+	for _, entry := range classes {
+		out = append(out, ClassAccessResponse{ClassID: entry.ClassID, Level: string(entry.Level)})
+	}
+
+	return out
+}
+
+// classAccessOf is what a request says of the classes, nil where it says nothing.
+func classAccessOf(classes []ClassAccessRequest) []model.ClassAccess {
+	if classes == nil {
+		return nil
+	}
+
+	out := make([]model.ClassAccess, 0, len(classes))
+	for _, entry := range classes {
+		out = append(out, model.ClassAccess{ClassID: entry.ClassID, Level: entry.Level})
+	}
+
+	return out
 }

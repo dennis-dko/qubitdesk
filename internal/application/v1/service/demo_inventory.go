@@ -79,7 +79,7 @@ func (s *DemoService) seedInventory(
 			return nil, fmt.Errorf("writing the values of %s: %w", item.key, err)
 		}
 
-		made, err := s.inventory.items.Create(ctx, caller.User.ID, class, ConfigItemVersionCommand{
+		made, err := s.inventory.items.Create(ctx, caller, class, ConfigItemVersionCommand{
 			Name: item.name.in(t), DeploymentStateID: deployment, IncidentStateID: incident, Data: data,
 		})
 		if err != nil {

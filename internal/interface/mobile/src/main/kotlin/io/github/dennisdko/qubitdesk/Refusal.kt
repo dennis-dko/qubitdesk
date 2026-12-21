@@ -49,6 +49,7 @@ val refusalValues: Map<String, Map<Int, String>> = mapOf(
     "mailConditionInvalid" to mapOf(1 to "fieldName"),
     "catalogValueRetired" to mapOf(0 to "catalogValueTitle"),
     "configItemClassRetired" to mapOf(0 to "catalogValueTitle"),
+    "classReadOnly" to mapOf(0 to "catalogValueTitle"),
     "configItemNoDefinition" to mapOf(0 to "catalogValueTitle"),
     "changeStateNotAllowed" to mapOf(0 to "catalogValueTitle", 1 to "catalogValueTitle"),
     "workOrderStateNotAllowed" to mapOf(0 to "catalogValueTitle", 1 to "catalogValueTitle"),

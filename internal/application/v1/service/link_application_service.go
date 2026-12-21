@@ -248,7 +248,7 @@ func (s *LinkApplicationService) label(
 			return "", apperror.NotFound("configitem", strconv.FormatUint(uint64(id), 10))
 		}
 
-		item, err := s.items.items.GetByID(ctx, id)
+		item, err := s.items.reached(ctx, caller, id, change)
 		if err != nil {
 			return "", err
 		}

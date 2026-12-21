@@ -121,7 +121,8 @@ func (h *ConfigItemHandler) detail(c *gofr.Context, item *service.ConfigItemWith
 // List handles GET /api/v1/cmdb/items: a page of the items, narrowed by
 // ?class= - one class or several, comma-separated - and ?q=, by name.
 func (h *ConfigItemHandler) List(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermAssetRead); err != nil {
+	principal, err := h.authz.Require(c, model.PermAssetRead)
+	if err != nil {
 		return nil, err
 	}
 
@@ -150,7 +151,7 @@ func (h *ConfigItemHandler) List(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	items, total, err := h.items.List(c, service.ConfigItemListFilter{
+	items, total, err := h.items.List(c, principal, service.ConfigItemListFilter{
 		ClassIDs: classes, Search: c.Param("q"), Limit: limit, Page: page,
 	})
 	if err != nil {
@@ -172,7 +173,8 @@ func (h *ConfigItemHandler) List(c *gofr.Context) (any, error) {
 
 // Get handles GET /api/v1/cmdb/items/{id}: the item with the version it stands at.
 func (h *ConfigItemHandler) Get(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermAssetRead); err != nil {
+	principal, err := h.authz.Require(c, model.PermAssetRead)
+	if err != nil {
 		return nil, err
 	}
 
@@ -181,7 +183,7 @@ func (h *ConfigItemHandler) Get(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	item, err := h.items.Get(c, id)
+	item, err := h.items.Get(c, principal, id)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -191,7 +193,8 @@ func (h *ConfigItemHandler) Get(c *gofr.Context) (any, error) {
 
 // Versions handles GET /api/v1/cmdb/items/{id}/versions, the newest first.
 func (h *ConfigItemHandler) Versions(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermAssetRead); err != nil {
+	principal, err := h.authz.Require(c, model.PermAssetRead)
+	if err != nil {
 		return nil, err
 	}
 
@@ -200,7 +203,7 @@ func (h *ConfigItemHandler) Versions(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	versions, err := h.items.Versions(c, id)
+	versions, err := h.items.Versions(c, principal, id)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -228,7 +231,7 @@ func (h *ConfigItemHandler) Create(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	item, err := h.items.Create(c, principal.User.ID, req.ClassID, req.command())
+	item, err := h.items.Create(c, principal, req.ClassID, req.command())
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -254,7 +257,7 @@ func (h *ConfigItemHandler) AddVersion(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	item, err := h.items.AddVersion(c, principal.User.ID, id, req.command())
+	item, err := h.items.AddVersion(c, principal, id, req.command())
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -264,7 +267,8 @@ func (h *ConfigItemHandler) AddVersion(c *gofr.Context) (any, error) {
 
 // Delete handles DELETE /api/v1/cmdb/items/{id}: the item and every version of it.
 func (h *ConfigItemHandler) Delete(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermAssetWrite); err != nil {
+	principal, err := h.authz.Require(c, model.PermAssetWrite)
+	if err != nil {
 		return nil, err
 	}
 
@@ -273,7 +277,7 @@ func (h *ConfigItemHandler) Delete(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	if err := h.items.Delete(c, id); err != nil {
+	if err := h.items.Delete(c, principal, id); err != nil {
 		return nil, toHTTPError(err)
 	}
 

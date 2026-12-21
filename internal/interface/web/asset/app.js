@@ -478,6 +478,7 @@ const FIELD_NAMES = {
   actualStartAt: 'Actual start',
   address: 'Address',
   agentId: 'Agent',
+  allClasses: 'All asset classes',
   allTeams: 'All teams',
   area: 'Made to',
   article: 'Article',
@@ -501,6 +502,7 @@ const FIELD_NAMES = {
   channel: 'Channel',
   class: 'Class',
   classId: 'Class',
+  classes: 'Asset classes',
   clientId: 'Client ID',
   clientSecret: 'Client secret',
   code: 'Code',
@@ -825,6 +827,7 @@ const REFUSAL_VALUES = {
   mailConditionInvalid: { 1: fieldName },
   catalogValueRetired: { 0: catalogValueTitle },
   configItemClassRetired: { 0: catalogValueTitle },
+  classReadOnly: { 0: catalogValueTitle },
   configItemNoDefinition: { 0: catalogValueTitle },
   changeStateNotAllowed: { 0: catalogValueTitle, 1: catalogValueTitle },
   workOrderStateNotAllowed: { 0: catalogValueTitle, 1: catalogValueTitle },
@@ -6823,8 +6826,12 @@ async function loadRoles() {
   const roleForm = $('#form-role');
   if (!beingEdited(roleForm) && !roleForm.elements.id.value) renderPermissionCheckboxes();
 
-  // Its words in the reader's language, keeping what is chosen.
+  // Its words in the reader's language, keeping what is chosen; and the asset
+  // classes a role can reach one by one, which a session may read.
   fillUsageChoices(roleForm);
+
+  if (can('roles:read')) ciClasses = (await api('/cmdb/classes'))?.items ?? [];
+  if (!beingEdited(roleForm) && !roleForm.elements.id.value) drawClassReach(roleForm);
 
   const rows = cache.roles.map((role) => {
     const actions = el('td', { class: 'actions' });
@@ -6877,12 +6884,63 @@ async function loadRoles() {
       el('td', { class: 'text', text: roleDescription(role) || '–' }),
       el('td', { text: usageName(role.usageContext) }),
       el('td', { text: role.allTeams ? accessName(role.allTeams) : '–' }),
+      el('td', { text: classReachShown(role) }),
       el('td', { class: 'num', text: String(role.permissions.length) }),
       actions,
     );
   });
 
-  fillTable($('#table-roles tbody'), rows, 6, t('role.empty', 'No roles available.'));
+  fillTable($('#table-roles tbody'), rows, 7, t('role.empty', 'No roles available.'));
+}
+
+/** How far a role reaches into an asset class, in English; see classAccessName. */
+const CLASS_ACCESS_TITLES = {
+  read: 'reads its assets',
+  write: 'maintains its assets',
+};
+
+/** How far a role reaches into an asset class, in the reader's language. */
+function classAccessName(level) {
+  return t(`classaccess.${level}`, CLASS_ACCESS_TITLES[level] ?? level);
+}
+
+/** A role's reach into the asset classes, as its row says it: every class, the classes by name, or none. */
+function classReachShown(role) {
+  if (role.allClasses) return classAccessName(role.allClasses);
+
+  const named = new Map(ciClasses.map((entry) => [entry.id, catalogValueTitle(entry.name)]));
+
+  return (role.classes ?? []).map((entry) => named.get(entry.classId) ?? `#${entry.classId}`).join(', ') || '–';
+}
+
+/**
+ * Draws a choice for every asset class in the role form, each holding how far
+ * the role reaches into it one by one; fixed for a shipped role.
+ */
+function drawClassReach(form, classes = [], fixed = false) {
+  const box = $('#role-classes');
+  if (!box) return;
+
+  const levels = new Map(classes.map((entry) => [String(entry.classId), entry.level]));
+
+  box.replaceChildren(...[...ciClasses]
+    .sort((a, b) => catalogValueTitle(a.name).localeCompare(catalogValueTitle(b.name)))
+    .map((entry) => {
+      const choice = el('select', { 'data-class': String(entry.id), disabled: fixed },
+        el('option', { value: '', text: '–' }),
+        ...Object.keys(CLASS_ACCESS_TITLES).map((level) => el('option', { value: level, text: classAccessName(level) })));
+      choice.value = levels.get(String(entry.id)) ?? '';
+
+      return el('label', {}, catalogValueTitle(entry.name), choice);
+    }));
+  $('#role-classes-field').hidden = ciClasses.length === 0;
+}
+
+/** The asset classes the role form reaches one by one. */
+function classesChosen(form) {
+  return $$('#role-classes select[data-class]', form)
+    .filter((choice) => choice.value)
+    .map((choice) => ({ classId: Number(choice.dataset.class), level: choice.value }));
 }
 
 /** Where a role can be used, in English; see usageName. */
@@ -6908,6 +6966,7 @@ function usageName(usage) {
 function fillUsageChoices(form) {
   const chosen = form.elements.usageContext.value || 'agent';
   const reach = form.elements.allTeams.value;
+  const classes = form.elements.allClasses.value;
 
   fillSelect(form.elements.usageContext,
     Object.keys(USAGE_TITLES).map((usage) => ({ value: usage, label: usageName(usage) })),
@@ -6919,6 +6978,12 @@ function fillUsageChoices(form) {
     ...Object.keys(ACCESS_TITLES).map((level) => ({ value: level, label: accessName(level) })),
   ], { labelKey: 'label', valueKey: 'value' });
   form.elements.allTeams.value = reach;
+
+  fillSelect(form.elements.allClasses, [
+    { value: '', label: t('role.allClassesNone', 'only the classes it names one by one') },
+    ...Object.keys(CLASS_ACCESS_TITLES).map((level) => ({ value: level, label: classAccessName(level) })),
+  ], { labelKey: 'label', valueKey: 'value' });
+  form.elements.allClasses.value = classes;
 }
 
 /**
@@ -7031,6 +7096,9 @@ function editRole(role) {
   form.elements.usageContext.disabled = shipped;
   form.elements.allTeams.value = role.allTeams ?? '';
   form.elements.allTeams.disabled = shipped;
+  form.elements.allClasses.value = role.allClasses ?? '';
+  form.elements.allClasses.disabled = shipped;
+  drawClassReach(form, role.classes ?? [], shipped);
 
   renderPermissionCheckboxes(role.permissions, { fixed: shipped });
 
@@ -7084,7 +7152,10 @@ function resetRoleForm() {
   form.elements.usageContext.value = '';
   form.elements.allTeams.disabled = false;
   form.elements.allTeams.value = '';
+  form.elements.allClasses.disabled = false;
+  form.elements.allClasses.value = '';
   fillUsageChoices(form);
+  drawClassReach(form);
 
   // Made with Create, as every other new record is; Save is for one that exists.
   const save = $('#role-submit');
@@ -27910,6 +27981,8 @@ function wireForms() {
       description: form.elements.description.value.trim(),
       usageContext: form.elements.usageContext.value,
       allTeams: form.elements.allTeams.value,
+      allClasses: form.elements.allClasses.value,
+      classes: classesChosen(form),
       permissions,
     };
 

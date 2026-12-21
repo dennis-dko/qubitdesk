@@ -28,12 +28,12 @@ func newLinkWorld(t *testing.T) linkWorld {
 	f := newTicketFixture(t)
 	items := newItemWorld(t)
 
-	laptop, err := items.items.Create(ctx, 1, items.computer, items.version("Erika's laptop", items.laptopData()))
+	laptop, err := items.items.Create(ctx, items.as(1), items.computer, items.version("Erika's laptop", items.laptopData()))
 	if err != nil {
 		t.Fatalf("making the laptop: %v", err)
 	}
 
-	another, err := items.items.Create(ctx, 1, items.computer, items.version("Spare laptop", items.laptopData()))
+	another, err := items.items.Create(ctx, items.as(1), items.computer, items.version("Spare laptop", items.laptopData()))
 	if err != nil {
 		t.Fatalf("making the spare: %v", err)
 	}

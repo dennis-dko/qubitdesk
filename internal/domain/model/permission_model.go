@@ -229,12 +229,14 @@ func DefaultRoles() []Role {
 			Description:  "Administers the installation and may do everything in it",
 			IsSystem:     true,
 			UsageContext: UsageAgent,
+			AllClasses:   AccessWrite,
 			Permissions:  AdminPermissions(),
 		},
 		{
 			Name:         RoleAgent,
 			Description:  "Works on the tickets of the teams the role was given",
 			UsageContext: UsageAgent,
+			AllClasses:   AccessRead,
 			Permissions:  AgentPermissions(),
 		},
 		{

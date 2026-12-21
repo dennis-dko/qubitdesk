@@ -29,6 +29,10 @@ type RoleApplicationService struct {
 	roles    repository.RoleRepository
 	contacts repository.ContactRepository
 
+	// catalog is where the asset classes a role reaches one by one are looked
+	// up; see WithCatalog.
+	catalog repository.GeneralCatalogRepository
+
 	// edits lets one change of a role through at a time, from the role as it
 	// stands to the write, so two changes sent with the same version cannot both
 	// pass the check before either has written.
@@ -85,11 +89,22 @@ func (s *RoleApplicationService) CreateRole(ctx context.Context, cmd command.Cre
 		return nil, apperror.InvalidFields("allTeams")
 	}
 
+	if !reachesSoFar(cmd.AllClasses) {
+		return nil, apperror.InvalidFields("allClasses")
+	}
+
+	classes, err := s.classesReached(ctx, cmd.Classes)
+	if err != nil {
+		return nil, err
+	}
+
 	return s.roles.Save(ctx, &model.Role{
 		Name:         strings.TrimSpace(name),
 		Description:  strings.TrimSpace(description),
 		UsageContext: usage,
 		AllTeams:     cmd.AllTeams,
+		AllClasses:   cmd.AllClasses,
+		Classes:      classes,
 		Permissions:  clean,
 	})
 }
@@ -175,11 +190,30 @@ func (s *RoleApplicationService) UpdateRole(ctx context.Context, cmd command.Upd
 
 		// Nor how far it reaches into the teams, which is what it grants as much
 		// as its rights are.
-		if cmd.AllTeams != nil && *cmd.AllTeams != role.AllTeams {
+		if (cmd.AllTeams != nil && *cmd.AllTeams != role.AllTeams) ||
+			(cmd.AllClasses != nil && *cmd.AllClasses != role.AllClasses) ||
+			(cmd.Classes != nil && !sameClasses(cmd.Classes, role.Classes)) {
 			return nil, apperror.Conflictf(
 				"the permissions of the shipped role %q cannot be changed", role.Name).
 				WithCode("systemRoleRightsFixed", role.Name)
 		}
+	}
+
+	if cmd.AllClasses != nil {
+		if !reachesSoFar(*cmd.AllClasses) {
+			return nil, apperror.InvalidFields("allClasses")
+		}
+
+		role.AllClasses = *cmd.AllClasses
+	}
+
+	if cmd.Classes != nil {
+		classes, err := s.classesReached(ctx, cmd.Classes)
+		if err != nil {
+			return nil, err
+		}
+
+		role.Classes = classes
 	}
 
 	if cmd.AllTeams != nil {
@@ -361,4 +395,53 @@ func grantsAtLeast(granted, required []string) bool {
 // all, reading, or working in them.
 func reachesSoFar(level model.AccessLevel) bool {
 	return level == "" || slices.Contains(model.AccessLevels(), level)
+}
+
+// WithCatalog lets roles reach asset classes one by one, each checked to be a
+// class of the general catalog.
+func (s *RoleApplicationService) WithCatalog(catalog repository.GeneralCatalogRepository) *RoleApplicationService {
+	s.catalog = catalog
+
+	return s
+}
+
+// classesReached checks the asset classes a role is to reach one by one: each a
+// class of the catalog, once, read or maintained.
+func (s *RoleApplicationService) classesReached(ctx context.Context, classes []model.ClassAccess) ([]model.ClassAccess, error) {
+	seen := map[uint]bool{}
+
+	for _, entry := range classes {
+		if seen[entry.ClassID] || entry.Level == "" || !reachesSoFar(entry.Level) || s.catalog == nil {
+			return nil, apperror.InvalidFields("classes")
+		}
+
+		seen[entry.ClassID] = true
+
+		class, err := catalogEntry(ctx, s.catalog, entry.ClassID, model.CatalogCIClass)
+		if err != nil {
+			return nil, err
+		}
+
+		if class == nil {
+			return nil, apperror.InvalidFields("classes")
+		}
+	}
+
+	return slices.Clone(classes), nil
+}
+
+// sameClasses reports whether two lists reach the same classes as far, in
+// whatever order.
+func sameClasses(a, b []model.ClassAccess) bool {
+	if len(a) != len(b) {
+		return false
+	}
+
+	for _, entry := range a {
+		if !slices.Contains(b, entry) {
+			return false
+		}
+	}
+
+	return true
 }

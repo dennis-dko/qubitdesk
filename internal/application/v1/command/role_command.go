@@ -17,6 +17,11 @@ type CreateRoleCommand struct {
 	// team's own access gives it; empty is not at all.
 	AllTeams model.AccessLevel
 
+	// AllClasses is how far the role reaches into every asset class, and
+	// Classes the classes it reaches one by one; nothing is no class at all.
+	AllClasses model.AccessLevel
+	Classes    []model.ClassAccess
+
 	Permissions []string
 }
 
@@ -31,6 +36,11 @@ type UpdateRoleCommand struct {
 
 	UsageContext *model.UsageContext
 	AllTeams     *model.AccessLevel
+	AllClasses   *model.AccessLevel
+
+	// Classes are every class the role is to reach one by one; nil leaves them,
+	// and an empty list reaches none.
+	Classes []model.ClassAccess
 
 	// Permissions are every right the role is to grant; nil leaves them.
 	Permissions []string

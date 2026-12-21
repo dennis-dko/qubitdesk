@@ -33,6 +33,7 @@ var BackupTables = []string{
 	"admin_events",
 	"directory_runs",
 	"general_catalog",
+	"role_classes",
 	"ci_class_definitions",
 	"config_items",
 	"config_item_versions",

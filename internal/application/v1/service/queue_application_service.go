@@ -80,24 +80,19 @@ func Reach(caller *Principal, queue *model.Queue) (model.AccessLevel, bool) {
 		return model.AccessWrite, true
 	}
 
-	level, reached := model.AccessLevel(""), false
-	reach := func(at model.AccessLevel) {
-		if at != "" && (!reached || at == model.AccessWrite) {
-			level, reached = at, true
-		}
-	}
+	var reach furthestReach
 
 	for _, role := range caller.heldRoles() {
-		reach(role.AllTeams)
+		reach.add(role.AllTeams)
 	}
 
 	for _, entry := range queue.Access {
 		if caller.holdsRole(entry.RoleID) {
-			reach(entry.Level)
+			reach.add(entry.Level)
 		}
 	}
 
-	return level, reached
+	return reach.level, reach.reached
 }
 
 func (s *QueueApplicationService) ListQueues(ctx context.Context, caller *Principal) ([]*model.Queue, error) {

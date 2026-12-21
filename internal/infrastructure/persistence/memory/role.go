@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 
@@ -43,6 +44,7 @@ var _ repository.RoleRepository = (*RoleRepository)(nil)
 func (r *RoleRepository) Save(_ context.Context, role *model.Role) (*model.Role, error) {
 	saved := *role
 	saved.UsageContext = role.UsedBy()
+	saved.Classes = slices.Clone(role.Classes)
 
 	return r.store.add(&saved, func(x *model.Role, id uint) { x.ID = id }), nil
 }

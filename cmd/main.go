@@ -702,7 +702,7 @@ func main() {
 
 	users := appservice.NewUserApplicationService(userRepo, roleRepo, userRepo, userRepo, contactRepo).
 		WithPasskeys(passkeyRepo)
-	roles := appservice.NewRoleApplicationService(roleRepo, contactRepo)
+	roles := appservice.NewRoleApplicationService(roleRepo, contactRepo).WithCatalog(generalCatalogRepo)
 	queueRepo := sqldb.NewQueueRepository(db, cfg.Dialect)
 	catalogRepos := appservice.TicketCatalogRepositories{
 		States:     sqldb.NewTicketStateRepository(db, cfg.Dialect),

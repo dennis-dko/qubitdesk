@@ -11244,6 +11244,37 @@
             "nullable": true,
             "description": "How far the role reaches into every team, beyond what each team's own access gives it: reading its tickets, working in it, or empty for not at all. An account reaches a team as far as the furthest of its roles does. Left out, a new role reaches none and a role corrected keeps its own; a shipped role keeps the one it ships with."
           },
+          "allClasses": {
+            "type": "string",
+            "enum": [
+              "",
+              "read",
+              "write"
+            ],
+            "nullable": true,
+            "description": "How far the role reaches into every asset class: reading its items, maintaining them, or empty for not at all. An item is read with assets:read and its class reached, and changed with assets:write and its class reached to be maintained; an item of a class not reached is not found. Left out, as allTeams."
+          },
+          "classes": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "properties": {
+                "classId": {
+                  "type": "integer",
+                  "description": "A class of ITSM::ConfigItem::Class in the general catalog."
+                },
+                "level": {
+                  "type": "string",
+                  "enum": [
+                    "read",
+                    "write"
+                  ]
+                }
+              }
+            },
+            "description": "The asset classes the role reaches one by one, each once. Left out, they stay as they are; an empty list reaches none."
+          },
           "version": {
             "type": "string",
             "description": "The version the role was read with, for PUT /roles/{id}; creating a role passes it over."

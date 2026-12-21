@@ -21,7 +21,23 @@ type Role struct {
 	// help desk QubitDesk follows gives its ticket roles every queue.
 	AllTeams AccessLevel
 
+	// AllClasses is how far the role reaches into every asset class - reading
+	// its items or maintaining them - beyond what Classes give it; empty is not
+	// at all. An item is read with assets:read and its class reached, and
+	// changed with assets:write and its class reached to be maintained.
+	AllClasses AccessLevel
+
+	// Classes are the asset classes the role reaches one by one.
+	Classes []ClassAccess
+
 	Permissions []string
+}
+
+// ClassAccess is how far a role reaches into one asset class: reading its
+// items, or maintaining them.
+type ClassAccess struct {
+	ClassID uint
+	Level   AccessLevel
 }
 
 // UsageContext is where a role is used: by the agents on the staff side, by

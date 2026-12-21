@@ -46,15 +46,21 @@ func (r *RoleRepository) Save(ctx context.Context, role *model.Role) (*model.Rol
 
 	err := r.withTx(ctx, func(tx base) error {
 		newID, err := tx.insert(ctx,
-			"INSERT INTO roles (name, description, is_system, usage_context, all_teams) VALUES (?, ?, ?, ?, ?)",
-			role.Name, role.Description, role.IsSystem, string(role.UsedBy()), string(role.AllTeams))
+			"INSERT INTO roles (name, description, is_system, usage_context, all_teams, all_classes) "+
+				"VALUES (?, ?, ?, ?, ?, ?)",
+			role.Name, role.Description, role.IsSystem, string(role.UsedBy()), string(role.AllTeams),
+			string(role.AllClasses))
 		if err != nil {
 			return translateRoleErr(err, role.Name)
 		}
 
 		id = newID
 
-		return replacePermissions(ctx, tx, newID, role.Permissions)
+		if err := replacePermissions(ctx, tx, newID, role.Permissions); err != nil {
+			return err
+		}
+
+		return replaceClasses(ctx, tx, newID, role.Classes)
 	})
 	if err != nil {
 		return nil, err
@@ -73,11 +79,13 @@ func (r *RoleRepository) GetByName(ctx context.Context, name string) (*model.Rol
 
 func (r *RoleRepository) getBy(ctx context.Context, where string, arg any, label string) (*model.Role, error) {
 	row := r.db.QueryRowContext(ctx,
-		r.rebind("SELECT id, name, description, is_system, usage_context, all_teams FROM roles WHERE "+where), arg)
+		r.rebind("SELECT id, name, description, is_system, usage_context, all_teams, all_classes FROM roles WHERE "+
+			where), arg)
 
 	var role model.Role
 
-	err := row.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.UsageContext, &role.AllTeams)
+	err := row.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.UsageContext, &role.AllTeams,
+		&role.AllClasses)
 	if problem := problemReading(err, "role", label); problem != nil {
 		return nil, problem
 	}
@@ -87,12 +95,17 @@ func (r *RoleRepository) getBy(ctx context.Context, where string, arg any, label
 		return nil, err
 	}
 
+	role.Classes, err = r.classesOf(ctx, role.ID)
+	if err != nil {
+		return nil, err
+	}
+
 	return &role, nil
 }
 
 func (r *RoleRepository) GetAll(ctx context.Context) ([]*model.Role, error) {
 	rows, err := r.db.QueryContext(ctx,
-		"SELECT id, name, description, is_system, usage_context, all_teams FROM roles ORDER BY id")
+		"SELECT id, name, description, is_system, usage_context, all_teams, all_classes FROM roles ORDER BY id")
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
@@ -103,7 +116,7 @@ func (r *RoleRepository) GetAll(ctx context.Context) ([]*model.Role, error) {
 	for rows.Next() {
 		var role model.Role
 		if scanErr := rows.Scan(&role.ID, &role.Name, &role.Description, &role.IsSystem, &role.UsageContext,
-			&role.AllTeams); scanErr != nil {
+			&role.AllTeams, &role.AllClasses); scanErr != nil {
 			return nil, apperror.Internal(scanErr)
 		}
 
@@ -121,6 +134,11 @@ func (r *RoleRepository) GetAll(ctx context.Context) ([]*model.Role, error) {
 		if err != nil {
 			return nil, err
 		}
+
+		role.Classes, err = r.classesOf(ctx, role.ID)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	return roles, nil
@@ -134,9 +152,9 @@ func (r *RoleRepository) GetAll(ctx context.Context) ([]*model.Role, error) {
 func (r *RoleRepository) Update(ctx context.Context, role *model.Role) (*model.Role, error) {
 	err := r.withTx(ctx, func(tx base) error {
 		found, updateErr := tx.update(ctx, "roles",
-			"UPDATE roles SET name = ?, description = ?, usage_context = ?, all_teams = ? WHERE id = ?",
+			"UPDATE roles SET name = ?, description = ?, usage_context = ?, all_teams = ?, all_classes = ? WHERE id = ?",
 			role.ID,
-			role.Name, role.Description, string(role.UsedBy()), string(role.AllTeams), role.ID)
+			role.Name, role.Description, string(role.UsedBy()), string(role.AllTeams), string(role.AllClasses), role.ID)
 		if updateErr != nil {
 			return translateRoleErr(updateErr, role.Name)
 		}
@@ -145,7 +163,11 @@ func (r *RoleRepository) Update(ctx context.Context, role *model.Role) (*model.R
 			return apperror.NotFound("role", strconv.FormatUint(uint64(role.ID), 10))
 		}
 
-		return replacePermissions(ctx, tx, role.ID, role.Permissions)
+		if err := replacePermissions(ctx, tx, role.ID, role.Permissions); err != nil {
+			return err
+		}
+
+		return replaceClasses(ctx, tx, role.ID, role.Classes)
 	})
 	if err != nil {
 		return nil, err
@@ -180,6 +202,10 @@ func (r *RoleRepository) DeleteUnassigned(ctx context.Context, id uint) (assigne
 	}
 
 	return 0, r.withTx(ctx, func(tx base) error {
+		if _, err := tx.exec(ctx, "DELETE FROM role_classes WHERE role_id = ?", id); err != nil {
+			return err
+		}
+
 		if _, err := tx.exec(ctx, "DELETE FROM role_permissions WHERE role_id = ?", id); err != nil {
 			return apperror.Internal(err)
 		}
@@ -266,4 +292,48 @@ func translateRoleErr(err error, name string) error {
 	}
 
 	return apperror.Internal(err)
+}
+
+// replaceClasses writes the asset classes a role reaches one by one in place of
+// those it reached.
+func replaceClasses(ctx context.Context, tx base, roleID uint, classes []model.ClassAccess) error {
+	if _, err := tx.exec(ctx, "DELETE FROM role_classes WHERE role_id = ?", roleID); err != nil {
+		return err
+	}
+
+	for _, entry := range classes {
+		if _, err := tx.exec(ctx, "INSERT INTO role_classes (role_id, class_id, access) VALUES (?, ?, ?)",
+			roleID, entry.ClassID, string(entry.Level)); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// classesOf are the asset classes a role reaches one by one, by class.
+func (r *RoleRepository) classesOf(ctx context.Context, roleID uint) ([]model.ClassAccess, error) {
+	rows, err := r.db.QueryContext(ctx,
+		r.rebind("SELECT class_id, access FROM role_classes WHERE role_id = ? ORDER BY class_id"), roleID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var classes []model.ClassAccess
+
+	for rows.Next() {
+		var entry model.ClassAccess
+		if err := rows.Scan(&entry.ClassID, &entry.Level); err != nil {
+			return nil, apperror.Internal(err)
+		}
+
+		classes = append(classes, entry)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return classes, nil
 }

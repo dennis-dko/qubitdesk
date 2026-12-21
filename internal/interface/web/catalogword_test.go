@@ -159,6 +159,7 @@ func TestEveryShippedValueAndStateTypeIsNamedInBothLanguages(t *testing.T) {
 		{"followup.", "FOLLOW_UP_TITLES", set("followup.")},
 		{"queueaccess.", "ACCESS_TITLES", set("queueaccess.")},
 		{"roleusage.", "USAGE_TITLES", set("roleusage.")},
+		{"classaccess.", "CLASS_ACCESS_TITLES", set("classaccess.")},
 		{"channel.", "CHANNEL_TITLES", set("channel.")},
 		{"macrostep.", "MACRO_STEP_TITLES", set("macrostep.")},
 		{"planevent.", "PLAN_EVENT_TITLES", set("planevent.")},
@@ -253,6 +254,10 @@ func tableWords() map[string][]string {
 
 	for _, usage := range model.UsageContexts() {
 		add("roleusage.", string(usage))
+	}
+
+	for _, level := range model.AccessLevels() {
+		add("classaccess.", string(level))
 	}
 
 	for _, channel := range append(model.AgentChannels(), model.ChannelWeb, model.ChannelEmail) {

@@ -93,6 +93,13 @@ func newItemWorld(t *testing.T) itemWorld {
 	return world
 }
 
+// as is somebody who maintains every asset class, signed in as the account
+// with this id.
+func (w itemWorld) as(id uint) *service.Principal {
+	return holding(id, &model.Role{ID: 1, Name: "Asset Maintainer", AllClasses: model.AccessWrite,
+		Permissions: []string{model.PermAssetRead, model.PermAssetWrite}})
+}
+
 // laptopData is the values of a laptop every check passes.
 func (w itemWorld) laptopData() model.AttributeData {
 	return model.AttributeData{
@@ -118,7 +125,7 @@ func TestAConfigItemIsKeptInVersions(t *testing.T) {
 	ctx := context.Background()
 	w := newItemWorld(t)
 
-	made, err := w.items.Create(ctx, 3, w.computer, w.version("Erika's laptop", w.laptopData()))
+	made, err := w.items.Create(ctx, w.as(3), w.computer, w.version("Erika's laptop", w.laptopData()))
 	if err != nil {
 		t.Fatalf("making the laptop: %v", err)
 	}
@@ -131,33 +138,33 @@ func TestAConfigItemIsKeptInVersions(t *testing.T) {
 	data := w.laptopData()
 	data["Vendor"] = []model.AttributeValue{{Value: "Globex"}}
 
-	changed, err := w.items.AddVersion(ctx, 4, made.Item.ID, w.version("Erika's laptop", data))
+	changed, err := w.items.AddVersion(ctx, w.as(4), made.Item.ID, w.version("Erika's laptop", data))
 	if err != nil || changed.Item.VersionCount != 2 || changed.Version.Data["Vendor"][0].Value != "Globex" ||
 		changed.Item.ChangedBy != 4 {
 		t.Fatalf("the laptop's next version reads %+v, %v", changed, err)
 	}
 
-	_, err = w.items.AddVersion(ctx, 4, made.Item.ID, w.version("Erika's laptop", data))
+	_, err = w.items.AddVersion(ctx, w.as(4), made.Item.ID, w.version("Erika's laptop", data))
 	if detail, ok := apperror.Detail(err); !ok || detail.Code != "configItemUnchanged" {
 		t.Errorf("a version saying what the item says answered %v, want configItemUnchanged", err)
 	}
 
-	versions, err := w.items.Versions(ctx, made.Item.ID)
+	versions, err := w.items.Versions(ctx, w.as(1), made.Item.ID)
 	if err != nil || len(versions) != 2 || versions[0].Data["Vendor"][0].Value != "Globex" ||
 		versions[1].Data["Vendor"][0].Value != "Acme" {
 		t.Errorf("the versions read %+v, %v; want both, the newest first", versions, err)
 	}
 
-	listed, total, err := w.items.List(ctx, service.ConfigItemListFilter{ClassIDs: []uint{w.computer}, Search: "erika"})
+	listed, total, err := w.items.List(ctx, w.as(1), service.ConfigItemListFilter{ClassIDs: []uint{w.computer}, Search: "erika"})
 	if err != nil || total != 1 || listed[0].ID != made.Item.ID {
 		t.Errorf("a search for the laptop found %+v (%d, %v)", listed, total, err)
 	}
 
-	if err := w.items.Delete(ctx, made.Item.ID); err != nil {
+	if err := w.items.Delete(ctx, w.as(1), made.Item.ID); err != nil {
 		t.Fatalf("deleting the laptop: %v", err)
 	}
 
-	if _, err := w.items.Get(ctx, made.Item.ID); apperror.KindOf(err) != apperror.KindNotFound {
+	if _, err := w.items.Get(ctx, w.as(1), made.Item.ID); apperror.KindOf(err) != apperror.KindNotFound {
 		t.Errorf("the deleted laptop reads %v, want not found", err)
 	}
 }
@@ -168,12 +175,12 @@ func TestAConfigItemVersionTheDefinitionDoesNotAllowIsRefused(t *testing.T) {
 	ctx := context.Background()
 	w := newItemWorld(t)
 
-	place, err := w.items.Create(ctx, 1, w.location, w.version("Head office", model.AttributeData{}))
+	place, err := w.items.Create(ctx, w.as(1), w.location, w.version("Head office", model.AttributeData{}))
 	if err != nil {
 		t.Fatalf("making a location: %v", err)
 	}
 
-	other, err := w.items.Create(ctx, 1, w.computer, w.version("Another laptop", w.laptopData()))
+	other, err := w.items.Create(ctx, w.as(1), w.computer, w.version("Another laptop", w.laptopData()))
 	if err != nil {
 		t.Fatalf("making a computer: %v", err)
 	}
@@ -192,7 +199,7 @@ func TestAConfigItemVersionTheDefinitionDoesNotAllowIsRefused(t *testing.T) {
 		"configItemValueTooLong":     with(func(d model.AttributeData) { d["Vendor"][0].Value = "Acme Corporation" }),
 		"configItemValueInvalid":     with(func(d model.AttributeData) { d["Bought"][0].Value = "21.11.2026" }),
 	} {
-		_, err := w.items.Create(ctx, 1, w.computer, w.version("Refused", data))
+		_, err := w.items.Create(ctx, w.as(1), w.computer, w.version("Refused", data))
 		if detail, ok := apperror.Detail(err); !ok || detail.Code != code {
 			t.Errorf("a version that should be refused with %s answered %v", code, err)
 		}
@@ -215,7 +222,7 @@ func TestAConfigItemVersionTheDefinitionDoesNotAllowIsRefused(t *testing.T) {
 			d["NIC"][0].Sub["Gateway"] = []model.AttributeValue{{Value: "192.0.2.1"}}
 		},
 	} {
-		_, err := w.items.Create(ctx, 1, w.computer, w.version("Refused", with(change)))
+		_, err := w.items.Create(ctx, w.as(1), w.computer, w.version("Refused", with(change)))
 		if detail, ok := apperror.Detail(err); !ok || (detail.Code != "configItemValueInvalid" &&
 			detail.Code != "configItemAttributeUnknown") {
 			t.Errorf("%s answered %v, want it refused", name, err)
@@ -225,11 +232,11 @@ func TestAConfigItemVersionTheDefinitionDoesNotAllowIsRefused(t *testing.T) {
 	right := with(func(d model.AttributeData) {
 		d["Location"] = []model.AttributeValue{{Value: strconv.FormatUint(uint64(place.Item.ID), 10)}}
 	})
-	if _, err := w.items.Create(ctx, 1, w.computer, w.version("At the head office", right)); err != nil {
+	if _, err := w.items.Create(ctx, w.as(1), w.computer, w.version("At the head office", right)); err != nil {
 		t.Errorf("a laptop at the head office was refused: %v", err)
 	}
 
-	if _, err := w.items.Create(ctx, 1, w.computer, service.ConfigItemVersionCommand{Name: " ", Data: right}); apperror.KindOf(
+	if _, err := w.items.Create(ctx, w.as(1), w.computer, service.ConfigItemVersionCommand{Name: " ", Data: right}); apperror.KindOf(
 		err) != apperror.KindInvalid {
 		t.Errorf("a version with no name and no states answered %v, want it refused", err)
 	}
@@ -245,7 +252,7 @@ func TestAConfigItemNeedsAnOfferedClassWithADefinition(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = w.items.Create(ctx, 1, bare.ID, w.version("An editor", model.AttributeData{}))
+	_, err = w.items.Create(ctx, w.as(1), bare.ID, w.version("An editor", model.AttributeData{}))
 	if detail, ok := apperror.Detail(err); !ok || detail.Code != "configItemNoDefinition" {
 		t.Errorf("an item of a class with no definition answered %v, want configItemNoDefinition", err)
 	}
@@ -257,7 +264,7 @@ func TestAConfigItemNeedsAnOfferedClassWithADefinition(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err = w.items.Create(ctx, 1, w.computer, w.version("A laptop", w.laptopData()))
+	_, err = w.items.Create(ctx, w.as(1), w.computer, w.version("A laptop", w.laptopData()))
 	if detail, ok := apperror.Detail(err); !ok || detail.Code != "configItemClassRetired" {
 		t.Errorf("an item of a retired class answered %v, want configItemClassRetired", err)
 	}
@@ -270,7 +277,7 @@ func TestARetiredValueStaysWhereItIsButIsNotChosenAgain(t *testing.T) {
 	ctx := context.Background()
 	w := newItemWorld(t)
 
-	made, err := w.items.Create(ctx, 1, w.computer, w.version("Erika's laptop", w.laptopData()))
+	made, err := w.items.Create(ctx, w.as(1), w.computer, w.version("Erika's laptop", w.laptopData()))
 	if err != nil {
 		t.Fatalf("making the laptop: %v", err)
 	}
@@ -294,7 +301,7 @@ func TestARetiredValueStaysWhereItIsButIsNotChosenAgain(t *testing.T) {
 	data := w.laptopData()
 	data["Vendor"] = []model.AttributeValue{{Value: "Globex"}}
 
-	if _, err := w.items.AddVersion(ctx, 1, made.Item.ID, w.version("Erika's laptop", data)); err != nil {
+	if _, err := w.items.AddVersion(ctx, w.as(1), made.Item.ID, w.version("Erika's laptop", data)); err != nil {
 		t.Fatalf("a version keeping what was retired since was refused: %v", err)
 	}
 
@@ -311,7 +318,7 @@ func TestARetiredValueStaysWhereItIsButIsNotChosenAgain(t *testing.T) {
 		cmd.Data = w.laptopData()
 		change(&cmd)
 
-		_, err := w.items.Create(ctx, 1, w.computer, cmd)
+		_, err := w.items.Create(ctx, w.as(1), w.computer, cmd)
 		if detail, ok := apperror.Detail(err); !ok || detail.Code != code {
 			t.Errorf("a new item naming what was retired answered %v, want %s", err, code)
 		}
@@ -320,11 +327,11 @@ func TestARetiredValueStaysWhereItIsButIsNotChosenAgain(t *testing.T) {
 	moved := w.version("Erika's laptop", data)
 	moved.DeploymentStateID = w.production
 
-	if _, err := w.items.AddVersion(ctx, 1, made.Item.ID, moved); err != nil {
+	if _, err := w.items.AddVersion(ctx, w.as(1), made.Item.ID, moved); err != nil {
 		t.Fatalf("moving the laptop into production: %v", err)
 	}
 
-	_, err = w.items.AddVersion(ctx, 1, made.Item.ID, w.version("Erika's laptop", data))
+	_, err = w.items.AddVersion(ctx, w.as(1), made.Item.ID, w.version("Erika's laptop", data))
 	if detail, ok := apperror.Detail(err); !ok || detail.Code != "catalogValueRetired" {
 		t.Errorf("moving the laptop back to a state retired since answered %v, want catalogValueRetired", err)
 	}
