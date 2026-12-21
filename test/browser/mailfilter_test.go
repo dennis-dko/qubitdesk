@@ -42,7 +42,7 @@ func TestAMailFilterIsSetUpOnTheCommunicationScreen(t *testing.T) {
 
 	p.run("choose where its tickets go",
 		p.chooseOptionByText(`#form-mailfilter [name="queueId"]`, "Service Desk"),
-		p.chooseOptionByText(`#form-mailfilter [name="priorityId"]`, "high"),
+		p.chooseOptionByText(`#form-mailfilter [name="priorityId"]`, "2 high"),
 		p.chooseOptionByText(`#form-mailfilter [name="stateId"]`, "pending reminder"))
 
 	if !p.visible(`#form-mailfilter [name="pendingMinutes"]`) {
@@ -56,7 +56,7 @@ func TestAMailFilterIsSetUpOnTheCommunicationScreen(t *testing.T) {
 
 	row := p.text("#table-mailfilter tbody tr")
 	for _, words := range []string{"From is alerts@monitor.example", "Subject contains ^critical", "Service Desk",
-		"high", "waits 60 minutes"} {
+		"2 high", "waits 60 minutes"} {
 		if !strings.Contains(row, words) {
 			t.Errorf("the filter's row reads %q, want it to say %q", row, words)
 		}

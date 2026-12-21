@@ -38,8 +38,8 @@ func TestASystemAddressIsSetUpAndChosenByAQueue(t *testing.T) {
 		p.click("#sysaddress-submit"))
 	p.waitForText("#table-sysaddress tbody", "Example Help")
 
-	if row := p.text("#table-sysaddress tbody"); !strings.Contains(row, "the mailbox's queue") {
-		t.Errorf("the corrected address reads %q; want its mail left to the mailbox's queue", row)
+	if row := p.text("#table-sysaddress tbody"); !strings.Contains(row, "the mailbox's team") {
+		t.Errorf("the corrected address reads %q; want its mail left to the mailbox's team", row)
 	}
 
 	p.run("open the ticket setup", p.openScreen("ticketsetup"), chromedp.WaitVisible("#table-queue", chromedp.ByID))
@@ -49,6 +49,10 @@ func TestASystemAddressIsSetUpAndChosenByAQueue(t *testing.T) {
 		p.chooseOptionByText(`#form-queue [name="systemAddressId"]`, "Example Help <support@example.com>"),
 		p.click("#queue-submit"))
 	p.waitGone("#queue-cancel")
+
+	// The row is drawn again once the save has landed, and the form goes away
+	// before that; pressed in between, it opens the desk as it was.
+	p.settled()
 
 	p.pressInQueueRow("Service Desk", "button.link:not(.danger)")
 	p.run("the form holds the desk again", chromedp.WaitVisible("#queue-cancel", chromedp.ByID))
