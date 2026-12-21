@@ -68,7 +68,7 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 	p.waitForText("#table-notification tbody", "Opened at the desk")
 
 	if row := p.text("#table-notification tbody"); !strings.Contains(row, "Ticket opened") ||
-		!strings.Contains(row, "Those who work in its queue") {
+		!strings.Contains(row, "Those who work in its team") {
 		t.Errorf("the notification's row reads %q; want its event and its recipients in words", row)
 	}
 
@@ -137,7 +137,7 @@ func TestTheUsualNotificationsAreSetUpFromTheirCard(t *testing.T) {
 	p.run("open the communication", p.openScreen("communication"),
 		chromedp.WaitVisible("#notification-usual", chromedp.ByID))
 	p.run("set up the usual ones", p.click("#notification-usual"))
-	p.waitForText("#table-notification tbody", "New ticket in my queues")
+	p.waitForText("#table-notification tbody", "New ticket in my teams")
 
 	var count int
 

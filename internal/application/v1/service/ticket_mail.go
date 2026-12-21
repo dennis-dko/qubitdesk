@@ -514,7 +514,7 @@ func mailQueue(
 
 	queue := queues[index]
 	if !queue.Valid {
-		return nil, apperror.Conflictf("the queue %q takes no tickets any more", queue.Name).
+		return nil, apperror.Conflictf("the team %q takes no tickets any more", queue.Name).
 			WithCode("queueRetired", queue.Name)
 	}
 

@@ -95,7 +95,7 @@ func ConfigOptions() []ConfigOption {
 		{
 			Name: ConfigTicketUnlockOnMove, Group: "Ticket", Type: ConfigBool, Access: ConfigInternal,
 			Default: "true",
-			Description: "Moving a ticket to another queue releases its lock, so that the agents of the queue " +
+			Description: "Moving a ticket to another team releases its lock, so that the agents of the team " +
 				"it arrives in can take it up.",
 		},
 		{
@@ -112,7 +112,7 @@ func ConfigOptions() []ConfigOption {
 		},
 		{
 			Name: ConfigTimeWorkingHours, Group: "Framework", Type: ConfigCalendar, Access: ConfigInternal,
-			Description: "The calendar the installation works in: a queue's unlock time is counted in it, and so " +
+			Description: "The calendar the installation works in: a team's unlock time is counted in it, and so " +
 				"is a service level that names no calendar of its own. Around the clock while none is named.",
 		},
 	}

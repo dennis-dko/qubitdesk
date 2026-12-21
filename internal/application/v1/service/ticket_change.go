@@ -28,12 +28,12 @@ func (s *TicketApplicationService) workable(ctx context.Context, caller *Princip
 	}
 
 	if level != model.AccessWrite {
-		return nil, apperror.Conflictf("the queue %q may be read here and not worked in", queue.Name).
+		return nil, apperror.Conflictf("the team %q may be read here and not worked in", queue.Name).
 			WithCode("queueReadOnly", queue.Name)
 	}
 
 	if !queue.Valid {
-		return nil, apperror.Conflictf("the queue %q is no longer offered for tickets", queue.Name).
+		return nil, apperror.Conflictf("the team %q is no longer offered for tickets", queue.Name).
 			WithCode("queueRetired", queue.Name)
 	}
 

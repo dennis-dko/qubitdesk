@@ -397,7 +397,7 @@ func (s *TicketApplicationService) portalQueue(ctx context.Context, id *uint) (*
 	if id == nil {
 		switch len(offered) {
 		case 0:
-			return nil, apperror.Conflictf("the portal offers no queue to open a ticket in").
+			return nil, apperror.Conflictf("the portal offers no team to open a ticket in").
 				WithCode("portalOffersNoQueue")
 		case 1:
 			return offered[0], nil
@@ -500,11 +500,11 @@ func (s *TicketApplicationService) answerAsCustomer(
 
 		switch queue.FollowUp {
 		case model.FollowUpReject:
-			return nil, apperror.Conflictf("ticket %s is finished, and its queue takes no answer to it", ticket.Number).
+			return nil, apperror.Conflictf("ticket %s is finished, and its team takes no answer to it", ticket.Number).
 				WithCode("followUpRejected", ticket.Number)
 		case model.FollowUpNewTicket:
 			if !queue.Valid {
-				return nil, apperror.Conflictf("the queue %q takes no tickets any more", queue.Name).
+				return nil, apperror.Conflictf("the team %q takes no tickets any more", queue.Name).
 					WithCode("queueRetired", queue.Name)
 			}
 

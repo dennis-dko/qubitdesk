@@ -97,7 +97,7 @@ func (s *SystemAddressApplicationService) Delete(ctx context.Context, id uint) e
 	}
 
 	if queues > 0 {
-		return apperror.Conflictf("%d queue(s) send from %q; give them another address or make it invalid instead "+
+		return apperror.Conflictf("%d team(s) send from %q; give them another address or make it invalid instead "+
 			"of deleting it", queues, address.Address).WithCode("systemAddressInUse", address.Address, queues)
 	}
 

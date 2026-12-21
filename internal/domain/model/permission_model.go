@@ -232,7 +232,7 @@ func DefaultRoles() []Role {
 		},
 		{
 			Name:        RoleAgent,
-			Description: "Works on the tickets of the queues the role was given",
+			Description: "Works on the tickets of the teams the role was given",
 			Permissions: AgentPermissions(),
 		},
 		{

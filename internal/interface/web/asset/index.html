@@ -979,7 +979,7 @@
             <label data-widget-for="list" data-i18n="field.rows">Tickets shown<input type="number" name="rows" min="1" max="50" value="10"></label>
             <label data-widget-for="chart" data-i18n="field.breakdown">Counted by<select name="breakdown">
               <option value="state" data-i18n="field.state">State</option>
-              <option value="queue" data-i18n="field.queue">Queue</option>
+              <option value="queue" data-i18n="field.queue">Team</option>
               <option value="priority" data-i18n="field.priority">Priority</option>
               <option value="type" data-i18n="field.type">Type</option>
               <option value="owner" data-i18n="field.ownerId">Owner</option>
@@ -1006,13 +1006,13 @@
       </div>
 
       <div class="card" id="overview-queues-card" data-tab="glance" data-perm="tickets:read">
-        <h2 data-i18n="overview.queues">The queues</h2>
-        <p class="muted" data-i18n="overview.queuesHint">What is still to do in each queue you reach.</p>
+        <h2 data-i18n="overview.queues">The teams</h2>
+        <p class="muted" data-i18n="overview.queuesHint">What is still to do in each team you reach.</p>
         <div class="table-wrap">
           <table id="table-overview-queues">
             <thead>
               <tr>
-                <th data-i18n="field.queue">Queue</th>
+                <th data-i18n="field.queue">Team</th>
                 <th class="num" data-i18n="overview.new">New</th>
                 <th class="num" data-i18n="overview.open">Being worked on</th>
                 <th class="num" data-i18n="overview.waiting">Waiting</th>
@@ -1026,7 +1026,7 @@
 
       <div class="card" id="overview-days-card" data-tab="glance" data-perm="tickets:read">
         <h2 data-i18n="overview.days">The last two weeks</h2>
-        <p class="muted" data-i18n="overview.daysHint">The tickets opened and finished each day in the queues you reach, today last.</p>
+        <p class="muted" data-i18n="overview.daysHint">The tickets opened and finished each day in the teams you reach, today last.</p>
         <div class="chart-legend">
           <span><span class="chart-key chart-key-opened"></span><span data-i18n="overview.opened">Opened</span></span>
           <span><span class="chart-key chart-key-closed"></span><span data-i18n="overview.closed">Finished</span></span>
@@ -1065,7 +1065,7 @@
             <label class="report-custom" data-i18n="field.from" hidden>From<input type="date" name="from"></label>
             <label class="report-custom" data-i18n="field.to" hidden>To<input type="date" name="to"></label>
             <label data-i18n="field.by">Counted by<select name="by">
-              <option value="queue" data-i18n="field.queue">Queue</option>
+              <option value="queue" data-i18n="field.queue">Team</option>
               <option value="priority" data-i18n="field.priority">Priority</option>
               <option value="type" data-i18n="field.type">Type</option>
               <option value="owner" data-i18n="ticket.owner">Owner</option>
@@ -1108,7 +1108,7 @@
           <table id="table-report-rows">
             <thead>
               <tr>
-                <th id="report-rows-by" data-i18n="field.queue">Queue</th>
+                <th id="report-rows-by" data-i18n="field.queue">Team</th>
                 <th class="num" data-i18n="overview.opened">Opened</th>
                 <th class="num" data-i18n="overview.closed">Finished</th>
                 <th class="num" data-i18n="report.responseKept">First answers in time</th>
@@ -1130,7 +1130,7 @@
              the listing, and a submit only refreshes it. -->
         <form method="post" id="form-ticket-filter" class="form">
           <div class="grid">
-            <label data-i18n="field.queue">Queue<select name="queue"></select></label>
+            <label data-i18n="field.queue">Team<select name="queue"></select></label>
             <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.searchHint" placeholder="title or number"></label>
           </div>
           <div class="grid">
@@ -1202,7 +1202,7 @@
                 <th data-i18n="ticket.number">Number</th>
                 <th data-i18n="field.title">Title</th>
                 <th data-i18n="ticket.customer">Customer</th>
-                <th data-i18n="field.queue">Queue</th>
+                <th data-i18n="field.queue">Team</th>
                 <th data-i18n="field.state">State</th>
                 <th data-i18n="field.priority">Priority</th>
                 <th data-i18n="ticket.owner">Owner</th>
@@ -1312,7 +1312,7 @@
         <input type="hidden" name="id">
         <div class="grid">
           <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="255" required></label>
-          <label data-i18n="field.queue">Queue<select name="queueId" required></select></label>
+          <label data-i18n="field.queue">Team<select name="queueId" required></select></label>
           <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevelId"></select></label>
           <label data-i18n="field.type">Type<select name="typeId"></select></label>
           <label data-i18n="field.priority">Priority<select name="priorityId"></select></label>
@@ -1718,12 +1718,12 @@
     <section id="view-ticketsetup" class="view" hidden>
       <div class="card" id="queue-card">
         <div class="card-head">
-          <h2 data-i18n="catalog.queues">Queues</h2>
+          <h2 data-i18n="catalog.queues">Teams</h2>
           <div class="row">
-            <button type="button" id="queue-new" data-i18n="catalog.queueNew">+ New queue</button>
+            <button type="button" id="queue-new" data-i18n="catalog.queueNew">+ New team</button>
           </div>
         </div>
-        <p class="muted" data-i18n="catalog.queuesIntro">Where tickets are sorted to, and which role reaches each queue - to read its tickets, or to work in it. A role with no access does not see the queue at all; whoever may set up queues reaches every one. A queue sits under another to be found, and its access is its own.</p>
+        <p class="muted" data-i18n="catalog.queuesIntro">Where tickets are sorted to, and which role reaches each team - to read its tickets, or to work in it. A role with no access does not see the team at all; whoever may set up teams reaches every one. A team sits under another to be found, and its access is its own.</p>
         <div class="table-wrap">
           <table id="table-queue">
             <thead>
@@ -1740,7 +1740,7 @@
           </table>
         </div>
         <form method="post" id="form-queue" class="form popup-form" data-perm="queues:write">
-          <h3 id="queue-form-title" data-i18n="catalog.queueCreate">Add a queue</h3>
+          <h3 id="queue-form-title" data-i18n="catalog.queueCreate">Add a team</h3>
           <input type="hidden" name="id">
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
@@ -1762,14 +1762,14 @@
                say, on the communication screen. -->
           <fieldset class="queue-mail">
             <legend data-i18n="queue.mail">Mail</legend>
-            <p class="muted" data-i18n="queue.senderHint">Answers from the queue go out from the system address it sends from, and from the outgoing server's own address where it names none. Which queue a message written to an address lands in is set with the address, under Communication.</p>
+            <p class="muted" data-i18n="queue.senderHint">Answers from the team go out from the system address it sends from, and from the outgoing server's own address where it names none. Which team a message written to an address lands in is set with the address, under Communication.</p>
             <div class="grid">
               <label class="wide" data-i18n="field.systemAddressId">Sends from<select name="systemAddressId"></select></label>
               <label class="wide" data-i18n="field.signature">Signature<textarea name="signature" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
               <label class="wide" data-i18n="field.autoReply">Receipt<textarea name="autoReply" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
               <label class="wide" data-i18n="field.followUpRejection">Rejection<textarea name="followUpRejection" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
             </div>
-            <p class="muted" data-i18n="queue.signatureHint">The signature goes under every answer by mail from the queue. &lt;QBD_CURRENT_UserFirstname&gt;, &lt;QBD_CURRENT_UserLastname&gt;, &lt;QBD_CURRENT_Email&gt;, &lt;QBD_QUEUE_Name&gt; and &lt;QBD_TICKET_Number&gt; put in who writes it, the queue and the ticket. The receipt answers a customer whose message by mail opens a ticket in the queue, and the rejection one who answers a finished ticket where the queue takes no answer - never a message a program wrote.</p>
+            <p class="muted" data-i18n="queue.signatureHint">The signature goes under every answer by mail from the team. &lt;QBD_CURRENT_UserFirstname&gt;, &lt;QBD_CURRENT_UserLastname&gt;, &lt;QBD_CURRENT_Email&gt;, &lt;QBD_QUEUE_Name&gt; and &lt;QBD_TICKET_Number&gt; put in who writes it, the team and the ticket. The receipt answers a customer whose message by mail opens a ticket in the team, and the rejection one who answers a finished ticket where the team takes no answer - never a message a program wrote.</p>
           </fieldset>
           <div class="grid">
             <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offeredQueue">Tickets can be put into it</span></label>
@@ -1823,7 +1823,7 @@
       </div>
       <div class="card" id="unlock-card">
         <h2 data-i18n="catalog.unlockTypes">Where a lock runs out</h2>
-        <p class="muted" data-i18n="catalog.unlockTypesIntro">A queue's unlock time frees a ticket's lock only in a state of a type switched on here. New and open ship with the application and stay on.</p>
+        <p class="muted" data-i18n="catalog.unlockTypesIntro">A team's unlock time frees a ticket's lock only in a state of a type switched on here. New and open ship with the application and stay on.</p>
         <form method="post" id="form-unlock-types" class="form" data-perm="queues:write">
           <div id="unlock-types" class="perm-list"></div>
           <div class="row">
@@ -1997,7 +1997,7 @@
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="sla.offered">Offered for queues and tickets</span></label>
+            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="sla.offered">Offered for teams and tickets</span></label>
           </div>
           <div class="row">
             <button type="submit" id="sla-submit" data-i18n="action.create">Create</button>
@@ -2096,13 +2096,13 @@
             <button type="button" id="template-new" data-i18n="template.new">+ New answer template</button>
           </div>
         </div>
-        <p class="muted" data-i18n="template.hint">Answers written once and sent often. Whoever writes in a ticket starts from one offered in its queue, with the ticket's placeholders filled in their words, and changes it before it is sent.</p>
+        <p class="muted" data-i18n="template.hint">Answers written once and sent often. Whoever writes in a ticket starts from one offered in its team, with the ticket's placeholders filled in their words, and changes it before it is sent.</p>
         <div class="table-wrap">
           <table id="table-template">
             <thead>
               <tr>
                 <th data-i18n="field.name">Name</th>
-                <th data-i18n="field.queueId">Queue</th>
+                <th data-i18n="field.queueId">Team</th>
                 <th data-i18n="catalog.valid">Valid</th>
                 <th class="actions" data-i18n="field.action">Action</th>
               </tr>
@@ -2115,7 +2115,7 @@
           <input type="hidden" name="id">
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
-            <label data-i18n="field.queueId">Queue<select name="queueId"></select></label>
+            <label data-i18n="field.queueId">Team<select name="queueId"></select></label>
             <label class="wide" data-i18n="field.subject">Subject<input type="text" name="subject" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label class="wide" data-i18n="field.body">Text<textarea name="body" rows="6" maxlength="10000" required></textarea></label>
           </div>
@@ -2138,7 +2138,7 @@
             <button type="button" id="sysaddress-new" data-i18n="sysaddress.new">+ New system address</button>
           </div>
         </div>
-        <p class="muted" data-i18n="sysaddress.hint">The installation's own addresses. A queue sends its answers from one, under the name beside it, and several queues may share one. A message written to an address opens its ticket in the queue the address names, whichever mailbox fetched it, and otherwise in the mailbox's queue.</p>
+        <p class="muted" data-i18n="sysaddress.hint">The installation's own addresses. A team sends its answers from one, under the name beside it, and several teams may share one. A message written to an address opens its ticket in the team the address names, whichever mailbox fetched it, and otherwise in the mailbox's team.</p>
         <div class="table-wrap">
           <table id="table-sysaddress">
             <thead>
@@ -2182,14 +2182,14 @@
             <button type="button" id="mailbox-new" data-i18n="mailbox.new">+ New mailbox</button>
           </div>
         </div>
-        <p class="muted" data-i18n="mailbox.hint">Every mailbox here is read each minute over IMAP. A message opens a ticket in the mailbox's queue, or lands as an answer in the ticket it answers; what was read is marked as read in the mailbox.</p>
+        <p class="muted" data-i18n="mailbox.hint">Every mailbox here is read each minute over IMAP. A message opens a ticket in the mailbox's team, or lands as an answer in the ticket it answers; what was read is marked as read in the mailbox.</p>
         <div class="table-wrap">
           <table id="table-mailbox">
             <thead>
               <tr>
                 <th data-i18n="field.name">Name</th>
                 <th data-i18n="mailbox.where">Where</th>
-                <th data-i18n="field.queueId">Queue</th>
+                <th data-i18n="field.queueId">Team</th>
                 <th data-i18n="mailbox.lastRead">Last read</th>
                 <th class="actions" data-i18n="field.action">Action</th>
               </tr>
@@ -2202,7 +2202,7 @@
           <input type="hidden" name="id">
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
-            <label data-i18n="field.queueId">Queue<select name="queueId" required></select></label>
+            <label data-i18n="field.queueId">Team<select name="queueId" required></select></label>
             <label data-i18n="field.host">Host<input type="text" name="host" maxlength="255" required autocomplete="off"></label>
             <label data-i18n="field.port">Port<input type="number" name="port" min="1" max="65535" value="993" required></label>
             <label data-i18n="field.security">Encryption<select name="security">
@@ -2277,7 +2277,7 @@
             <label class="switch"><input type="checkbox" name="ignore"><span class="switch-track"></span><span class="switch-label" data-i18n="mailfilter.ignore">Ignore the message</span></label>
           </div>
           <div class="grid" id="mailfilter-choices">
-            <label data-i18n="field.queueId">Queue<select name="queueId"></select></label>
+            <label data-i18n="field.queueId">Team<select name="queueId"></select></label>
             <label data-i18n="field.stateId">State<select name="stateId"></select></label>
             <label data-i18n="field.pendingMinutes">Waits (minutes)<input type="number" name="pendingMinutes" min="1" max="527040" step="1"></label>
             <label data-i18n="field.priorityId">Priority<select name="priorityId"></select></label>
@@ -2357,7 +2357,7 @@
       <!-- The server mail goes out through, one for every queue. A password is typed and never shown again. -->
       <div class="card" id="mailserver-card" data-perm="communication:write">
         <h2 data-i18n="mailserver.title">Outgoing mail</h2>
-        <p class="muted" data-i18n="mailserver.hint">Answers, receipts and notifications by mail go out through this server, from the address of the ticket's queue, or from the one here where the queue has none. Without a host nothing is sent.</p>
+        <p class="muted" data-i18n="mailserver.hint">Answers, receipts and notifications by mail go out through this server, from the address of the ticket's team, or from the one here where the team has none. Without a host nothing is sent.</p>
         <form method="post" id="form-mailserver" class="form">
           <div class="grid">
             <label data-i18n="field.host">Host<input type="text" name="host" maxlength="255" autocomplete="off"></label>
@@ -2989,8 +2989,8 @@
         </div>
         <form method="post" id="form-notify-choices" class="form" data-perm="tickets:read">
           <h3 data-i18n="notify.choices">What you are told</h3>
-          <h4 data-i18n="notify.followed">Queues you follow</h4>
-          <p class="muted" data-i18n="notify.followedHint">A notification sent to those who chose a ticket's queue reaches you for the queues switched on here.</p>
+          <h4 data-i18n="notify.followed">Teams you follow</h4>
+          <p class="muted" data-i18n="notify.followedHint">A notification sent to those who chose a ticket's team reaches you for the teams switched on here.</p>
           <div class="perm-grid" id="notify-queues"></div>
           <h4 data-i18n="notify.taken">Notifications you take</h4>
           <p class="muted" data-i18n="notify.takenHint">The notifications that let you may be switched off here; the rest reach everybody they name.</p>

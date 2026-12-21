@@ -175,7 +175,7 @@ func (s *QueueApplicationService) DeleteQueue(ctx context.Context, id uint) erro
 	}
 
 	if tickets > 0 {
-		return apperror.Conflictf("%d ticket(s) are in the queue %q; make it invalid instead of deleting it",
+		return apperror.Conflictf("%d ticket(s) are in the team %q; make it invalid instead of deleting it",
 			tickets, queue.Name).WithCode("queueInUse", queue.Name, tickets)
 	}
 
@@ -185,7 +185,7 @@ func (s *QueueApplicationService) DeleteQueue(ctx context.Context, id uint) erro
 	}
 
 	if children > 0 {
-		return apperror.Conflictf("%d queue(s) sit under %q; move or delete them first", children, queue.Name).
+		return apperror.Conflictf("%d team(s) sit under %q; move or delete them first", children, queue.Name).
 			WithCode("queueHasChildren", queue.Name, children)
 	}
 
@@ -196,8 +196,8 @@ func (s *QueueApplicationService) DeleteQueue(ctx context.Context, id uint) erro
 		}
 
 		if addresses > 0 {
-			return apperror.Conflictf("%d system address(es) take mail into the queue %q; give them another "+
-				"queue or none first", addresses, queue.Name).WithCode("queueHasSystemAddresses", queue.Name, addresses)
+			return apperror.Conflictf("%d system address(es) take mail into the team %q; give them another "+
+				"team or none first", addresses, queue.Name).WithCode("queueHasSystemAddresses", queue.Name, addresses)
 		}
 	}
 
@@ -208,8 +208,8 @@ func (s *QueueApplicationService) DeleteQueue(ctx context.Context, id uint) erro
 		}
 
 		if templates > 0 {
-			return apperror.Conflictf("%d answer template(s) are offered in the queue %q alone; give them another "+
-				"queue or delete them first", templates, queue.Name).WithCode("queueHasTemplates", queue.Name, templates)
+			return apperror.Conflictf("%d answer template(s) are offered in the team %q alone; give them another "+
+				"team or delete them first", templates, queue.Name).WithCode("queueHasTemplates", queue.Name, templates)
 		}
 	}
 
@@ -434,7 +434,7 @@ func (s *QueueApplicationService) placeable(ctx context.Context, queue *model.Qu
 
 	for at := queue.ParentID; at != nil; {
 		if (queue.ID != 0 && *at == queue.ID) || passed[*at] {
-			return apperror.Invalidf("%q cannot sit under itself or under a queue below it", queue.Name).
+			return apperror.Invalidf("%q cannot sit under itself or under a team below it", queue.Name).
 				WithCode("queueUnderItself", queue.Name)
 		}
 

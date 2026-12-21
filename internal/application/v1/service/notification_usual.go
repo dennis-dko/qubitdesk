@@ -37,7 +37,7 @@ func usualNotifications() []usualNotification {
 	everyone := []model.NotificationRecipient{model.RecipientOwner, model.RecipientResponsible, model.RecipientMyQueues}
 
 	return []usualNotification{
-		{key: "newTicket", name: "New ticket in my queues",
+		{key: "newTicket", name: "New ticket in my teams",
 			subject: "New ticket: <QBD_TICKET_Title>", body: "<QBD_TICKET_NUMBER> was opened in <QBD_TICKET_Queue>.",
 			events: []model.TicketEvent{model.EventTicketCreate}, recipients: []model.NotificationRecipient{model.RecipientMyQueues}},
 		{key: "answerLocked", name: "Customer answered (locked ticket)",
@@ -66,7 +66,7 @@ func usualNotifications() []usualNotification {
 			subject: "Responsible: <QBD_TICKET_Title>", body: "You are now responsible for <QBD_TICKET_NUMBER>.",
 			events:     []model.TicketEvent{model.EventTicketResponsibleUpdate},
 			recipients: []model.NotificationRecipient{model.RecipientResponsible}},
-		{key: "moved", name: "Moved into my queues",
+		{key: "moved", name: "Moved into my teams",
 			subject: "Moved: <QBD_TICKET_Title>", body: "<QBD_TICKET_NUMBER> was moved to <QBD_TICKET_Queue>.",
 			events: []model.TicketEvent{model.EventTicketQueueUpdate}, recipients: []model.NotificationRecipient{model.RecipientMyQueues}},
 		{key: "lockTimeout", name: "Lock ran out",

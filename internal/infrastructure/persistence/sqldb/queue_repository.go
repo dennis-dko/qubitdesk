@@ -302,7 +302,7 @@ func translateQueueErr(err error, queue *model.Queue) error {
 		return apperror.Internal(err)
 	}
 
-	return apperror.Conflictf("a queue named %q already exists", queue.Name).WithCode("queueNameTaken", queue.Name)
+	return apperror.Conflictf("a team named %q already exists", queue.Name).WithCode("queueNameTaken", queue.Name)
 }
 
 // CountForSystemAddress reports how many queues send from the address.

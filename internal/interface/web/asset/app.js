@@ -524,7 +524,7 @@ const FIELD_NAMES = {
   filter: 'Which tickets',
   firstResponseMinutes: 'First response (minutes)',
   folder: 'Folder',
-  followed: 'Queues you follow',
+  followed: 'Teams you follow',
   followUp: 'Answer to a closed ticket',
   followUpRejection: 'Rejection',
   footerText: 'Footer',
@@ -590,8 +590,8 @@ const FIELD_NAMES = {
   priorityId: 'Priority',
   q: 'Search',
   query: 'The search',
-  queue: 'Queue',
-  queueId: 'Queue',
+  queue: 'Team',
+  queueId: 'Team',
   rateLimit: 'Rate limit',
   rateLimitWindowSeconds: 'Rate limit window (seconds)',
   recipient: 'To',
@@ -3203,7 +3203,7 @@ const THINGS = {
   backups: () => t('things.backups', 'Backups'),
   passkeys: () => t('things.passkeys', 'Passkeys'),
   tickets: () => t('things.tickets', 'Tickets'),
-  queues: () => t('things.queues', 'Queues'),
+  queues: () => t('things.queues', 'Teams'),
   states: () => t('things.states', 'States'),
   priorities: () => t('things.priorities', 'Priorities'),
   types: () => t('things.types', 'Types'),
@@ -3554,7 +3554,7 @@ const PERMISSION_TITLES = {
   'roles:read': 'See roles',
   'roles:write': 'Create and change roles',
   'settings:manage': 'Administer the installation',
-  'queues:write': 'Set up queues',
+  'queues:write': 'Set up teams',
   'automation:write': 'Set up the automation',
   'communication:write': 'Set up communication',
   'tickets:read': 'See tickets',
@@ -3588,18 +3588,18 @@ const PERMISSION_DETAILS = {
   'roles:read': 'The roles on this screen and what each grants.',
   'roles:write': 'Make a role, change what it grants, remove one nobody holds. The roles shipped with the application stay as they are.',
   'settings:manage': 'The installation itself: the database connection, the directory, the mailboxes tickets arrive through, appearance, maintenance mode, telemetry, the log and the restart. This is the right that makes somebody an administrator.',
-  'queues:write': 'Make and change queues and decide which role reaches each - and with them the states, priorities and types tickets are sorted by and the service levels. Whoever holds it reaches every queue.',
-  'automation:write': 'Make and change the macros and what runs them. A macro acts as the application on every ticket it is given, in any queue and deleting included - so this reaches further than any right on tickets.',
+  'queues:write': 'Make and change teams and decide which role reaches each - and with them the states, priorities and types tickets are sorted by and the service levels. Whoever holds it reaches every team.',
+  'automation:write': 'Make and change the macros and what runs them. A macro acts as the application on every ticket it is given, in any team and deleting included - so this reaches further than any right on tickets.',
   'communication:write': 'Make and change the notifications the agents around a ticket are told and the answer templates an article starts from, and set up the mail: the mailboxes, the outgoing server and the mail filters.',
-  'tickets:read': 'The tickets in the queues this role reaches, with everything written in them. A queue the role does not reach is not there for it.',
-  'tickets:create': 'Open a ticket for a customer - one who called, or one to write to - in a queue this role may work in.',
-  'tickets:write': 'Answer, note, change state and priority, take a ticket and hand it over, move it to another queue - in the queues this role may work in.',
+  'tickets:read': 'The tickets in the teams this role reaches, with everything written in them. A team the role does not reach is not there for it.',
+  'tickets:create': 'Open a ticket for a customer - one who called, or one to write to - in a team this role may work in.',
+  'tickets:write': 'Answer, note, change state and priority, take a ticket and hand it over, move it to another team - in the teams this role may work in.',
   'tickets:delete': 'Remove a ticket for good, with everything written in it. For what should never have been one; a ticket that is done is closed instead.',
   'customers:read': 'The organisations and the contacts tickets come from.',
   'customers:write': 'Add and change organisations and contacts, and give a contact access to the customer portal.',
   'faq:read': 'The knowledge base, its internal articles included.',
   'faq:write': 'Write, change and remove knowledge base articles, and decide who may read each.',
-  'reports:read': 'Figures over the tickets of the queues this role reaches: how many arrived, how many were closed, how long they took.',
+  'reports:read': 'Figures over the tickets of the teams this role reaches: how many arrived, how many were closed, how long they took.',
   'catalog:write': 'Add to and change the general catalog - the classes a configuration item can be of, its deployment and incident states and what each means, and the lists its details pick from - and retire a value nobody should pick any more.',
   'assets:read': 'Every configuration item and every version of it, whatever its class.',
   'assets:write': 'Create a configuration item, write its next version and delete it.',
@@ -3613,7 +3613,7 @@ const PERMISSION_GROUPS = {
   users: 'Accounts',
   roles: 'Roles',
   settings: 'Settings',
-  queues: 'Queues',
+  queues: 'Teams',
   automation: 'Automation',
   communication: 'Communication',
   tickets: 'Tickets',
@@ -7422,7 +7422,7 @@ const MACRO_STEP_TITLES = {
   StateSet: 'Set the state',
   PrioritySet: 'Set the priority',
   TypeSet: 'Set the type',
-  TeamSet: 'Move to a queue',
+  TeamSet: 'Move to a team',
   OwnerSet: 'Set the owner',
   ResponsibleSet: 'Set the responsible',
   LockSet: 'Lock or unlock',
@@ -8127,7 +8127,7 @@ function resetMacroForm() {
 const PLAN_EVENT_TITLES = {
   TicketCreate: 'Ticket opened',
   TicketTitleUpdate: 'Title changed',
-  TicketQueueUpdate: 'Moved to another queue',
+  TicketQueueUpdate: 'Moved to another team',
   TicketStateUpdate: 'State changed',
   TicketPriorityUpdate: 'Priority changed',
   TicketTypeUpdate: 'Type changed',
@@ -8391,7 +8391,7 @@ function filterChoicesOf(choices) {
 
 /** What a filter's fields ask, in words. The server names them as QubitDesk names its fields. */
 const FILTER_FIELD_TITLES = {
-  queue: 'Queue',
+  queue: 'Team',
   state: 'State',
   stateType: 'State type',
   priority: 'Priority',
@@ -8846,9 +8846,9 @@ const RECIPIENT_TITLES = {
   AgentOwner: 'The owner',
   AgentResponsible: 'The responsible agent',
   AgentWatcher: 'Those watching the ticket',
-  AgentMyQueues: 'Those who chose its queue',
-  AgentWritePermissions: 'Those who work in its queue',
-  AgentReadPermissions: 'Those who can read its queue',
+  AgentMyQueues: 'Those who chose its team',
+  AgentWritePermissions: 'Those who work in its team',
+  AgentReadPermissions: 'Those who can read its team',
 };
 
 /** Who a notification can be sent to, in the reader's language. */
@@ -9115,7 +9115,7 @@ function drawTemplates(page, queues) {
 
   const byId = new Map(queues.map((queue) => [queue.id, queue]));
   const queueName = (id) => {
-    if (!id) return t('template.everyQueue', 'every queue');
+    if (!id) return t('template.everyQueue', 'every team');
 
     return byId.has(id) ? queuePath(byId.get(id), byId) : `#${id}`;
   };
@@ -9150,7 +9150,7 @@ function fillTemplateQueues(form, current) {
   fillSelect(form.elements.queueId,
     queues.map((queue) => ({ value: String(queue.id), label: queuePath(queue, byId) }))
       .sort((a, b) => a.label.localeCompare(b.label)),
-    { placeholder: t('template.everyQueue', 'every queue'), labelKey: 'label', valueKey: 'value' });
+    { placeholder: t('template.everyQueue', 'every team'), labelKey: 'label', valueKey: 'value' });
   form.elements.queueId.value = current ? String(current) : '';
 }
 
@@ -9285,7 +9285,7 @@ function drawSystemAddresses(page, queues) {
 
   const byId = new Map(queues.map((queue) => [queue.id, queue]));
   const queueName = (id) => {
-    if (!id) return t('sysaddress.mailboxQueue', "the mailbox's queue");
+    if (!id) return t('sysaddress.mailboxQueue', "the mailbox's team");
 
     return byId.has(id) ? queuePath(byId.get(id), byId) : `#${id}`;
   };
@@ -9323,7 +9323,7 @@ function fillSystemAddressQueues(form, current) {
   fillSelect(form.elements.queueId,
     queues.map((queue) => ({ value: String(queue.id), label: queuePath(queue, byId) }))
       .sort((a, b) => a.label.localeCompare(b.label)),
-    { placeholder: t('sysaddress.mailboxQueue', "the mailbox's queue"), labelKey: 'label', valueKey: 'value' });
+    { placeholder: t('sysaddress.mailboxQueue', "the mailbox's team"), labelKey: 'label', valueKey: 'value' });
   form.elements.queueId.value = current ? String(current) : '';
 }
 
@@ -13337,7 +13337,7 @@ async function loadTickets() {
   const filter = $('#form-ticket-filter');
   if (filter && !beingEdited(filter)) {
     fillSelect(filter.elements.queue, queueChoices(cache.ticketQueues),
-      { placeholder: t('ticket.allQueues', 'every queue'), labelKey: 'label', valueKey: 'value' });
+      { placeholder: t('ticket.allQueues', 'every team'), labelKey: 'label', valueKey: 'value' });
     fillTicketSearch(filter);
   }
 
@@ -13815,7 +13815,7 @@ function drawQueueLoads(loads) {
       el('td', { class: 'num', text: fmtCount(load.open) }),
       el('td', { class: 'num', text: fmtCount(load.waiting) }),
       el('td', { class: 'num', text: fmtCount(load.overdue) }));
-  }), 5, t('overview.noQueues', 'No queue reaches you.'));
+  }), 5, t('overview.noQueues', 'No team reaches you.'));
 }
 
 /**
@@ -14767,7 +14767,7 @@ function drawTicketDetail(ticket, articles, history) {
 
   const fact = (term, ...description) => [el('dt', { text: term }), el('dd', {}, ...description)];
   const facts = [
-    ...fact(t('field.queue', 'Queue'), queue ? queuePath(queue, byId) : `#${ticket.queueId}`),
+    ...fact(t('field.queue', 'Team'), queue ? queuePath(queue, byId) : `#${ticket.queueId}`),
     ...fact(t('field.state', 'State'), state ? statusBadge(state.name, state.type) : `#${ticket.stateId}`),
     ...fact(t('field.priority', 'Priority'), priority ? priorityName(priority.name) : ''),
     ...fact(t('field.type', 'Type'), type ? ticketTypeName(type.name) : ''),
@@ -14938,7 +14938,7 @@ function fillTicketForm(form, ticket, assignees) {
   const offered = (items, current) => items.filter((item) => item.valid || item.id === current);
 
   fillLevelChoices(form.elements.serviceLevelId, ticket?.serviceLevelId ?? null,
-    ticket ? t('sla.none', 'none') : t('sla.asQueue', 'as the queue says'));
+    ticket ? t('sla.none', 'none') : t('sla.asQueue', 'as the team says'));
   const working = cache.ticketQueues.filter((queue) =>
     (queue.reach === 'write' && queue.valid) || queue.id === ticket?.queueId);
 
@@ -16684,7 +16684,7 @@ function loadQueueCard(queues) {
       .sort((a, b) => queuePath(a, byId).localeCompare(queuePath(b, byId)))
       .map((queue) => queueRow(queue, byId));
 
-    fillTable(tbody, rows, 6, t('catalog.queuesEmpty', 'No queues.'));
+    fillTable(tbody, rows, 6, t('catalog.queuesEmpty', 'No teams.'));
   }
 
   const form = $('#form-queue');
@@ -16709,14 +16709,14 @@ function queueRow(queue, byId) {
       class: 'num',
       text: queue.unlockMinutes ? String(queue.unlockMinutes) : t('catalog.never', 'never'),
     }),
-    el('td', { class: 'text', text: access || t('catalog.onlySetup', 'only whoever sets up queues') }),
+    el('td', { class: 'text', text: access || t('catalog.onlySetup', 'only whoever sets up teams') }),
     el('td', { text: queue.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editQueue(queue) }),
       deleteButton({
-        label: `${t('field.queue', 'Queue')} "${queue.name}"`,
+        label: `${t('field.queue', 'Team')} "${queue.name}"`,
         path: `/queues/${queue.id}`,
-        message: t('msg.queueDeleted', 'Queue deleted'),
+        message: t('msg.queueDeleted', 'Team deleted'),
         after: refreshAll,
         things: THINGS.queues,
       })),
@@ -16802,7 +16802,7 @@ function editQueue(queue) {
   delete heading.dataset.i18nSource;
 
   redrawable('queueFormTitle', () => {
-    heading.textContent = t('catalog.queueEdit', 'Edit the queue {0}').replace('{0}', queue.name);
+    heading.textContent = t('catalog.queueEdit', 'Edit the team {0}').replace('{0}', queue.name);
   });
 
   swapTheLabel($('#queue-submit'), 'action.save', 'Save');
@@ -16866,7 +16866,7 @@ function saveQueue(form) {
 
   mutate(
     () => (id ? api(`/queues/${id}`, { method: 'PUT', body }) : api('/queues', { method: 'POST', body })),
-    id ? t('msg.queueSaved', 'Queue saved') : t('msg.queueCreated', 'Queue created'),
+    id ? t('msg.queueSaved', 'Team saved') : t('msg.queueCreated', 'Team created'),
     async () => { resetQueueForm(); await refreshAll(); },
   );
 }
@@ -18237,9 +18237,9 @@ const CHANGE_SENTENCES = {
   'catalog.created': () => t('change.catalogCreated', 'Added {0} to the general catalog'),
   'catalog.updated': () => t('change.catalogUpdated', 'Changed {0} in the general catalog'),
   'classDefinition.created': () => t('change.classDefinitionCreated', 'Wrote a new definition of the class {0}'),
-  'queue.created': () => t('change.queueCreated', 'Created the queue {0}'),
-  'queue.updated': () => t('change.queueUpdated', 'Changed the queue {0}'),
-  'queue.deleted': () => t('change.queueDeleted', 'Deleted the queue {0}'),
+  'queue.created': () => t('change.queueCreated', 'Created the team {0}'),
+  'queue.updated': () => t('change.queueUpdated', 'Changed the team {0}'),
+  'queue.deleted': () => t('change.queueDeleted', 'Deleted the team {0}'),
   'state.created': () => t('change.stateCreated', 'Created the ticket state {0}'),
   'state.updated': () => t('change.stateUpdated', 'Changed the ticket state {0}'),
   'state.deleted': () => t('change.stateDeleted', 'Deleted the ticket state {0}'),
@@ -20562,7 +20562,7 @@ const TOUR_STEPS = [
     permission: 'reports:read',
     title: () => t('tour.overviewTabs.title', 'The overview, on two tabs'),
     text: () => t('tour.overviewTabs.text',
-      'At a glance shows your work and what waits in your queues today; the statistics count any span of days. '
+      'At a glance shows your work and what waits in your teams today; the statistics count any span of days. '
       + 'The walk opens each as it gets there.'),
   },
   {
@@ -20580,17 +20580,17 @@ const TOUR_STEPS = [
     permission: 'tickets:read',
     title: () => t('tour.overviewMine.title', 'Your work at a glance'),
     text: () => t('tour.overviewMine.text',
-      'What is yours and still to do, what you answer for, what you watch and what is overdue in your queues. '
+      'What is yours and still to do, what you answer for, what you watch and what is overdue in your teams. '
       + 'Each number opens the tickets it counts.'),
   },
   {
     target: '#overview-queues-card',
     view: 'overview',
     permission: 'tickets:read',
-    title: () => t('tour.overviewQueues.title', 'What waits in each queue'),
+    title: () => t('tour.overviewQueues.title', 'What waits in each team'),
     text: () => t('tour.overviewQueues.text',
-      'Every queue you reach, with what is new, being worked on, waiting and overdue in it. '
-      + 'A queue\'s name opens its tickets.'),
+      'Every team you reach, with what is new, being worked on, waiting and overdue in it. '
+      + 'A team\'s name opens its tickets.'),
   },
   {
     target: '#overview-days-card',
@@ -20625,15 +20625,15 @@ const TOUR_STEPS = [
     permission: 'reports:read',
     title: () => t('tour.reportRows.title', 'Broken down by what you chose'),
     text: () => t('tour.reportRows.text',
-      'The same figures for each queue, priority, type, owner, organisation or service level the span\'s tickets carry.'),
+      'The same figures for each team, priority, type, owner, organisation or service level the span\'s tickets carry.'),
   },
   {
     target: '#ticket-list-card',
     view: 'tickets',
     permission: 'tickets:read',
-    title: () => t('tour.tickets.title', 'The tickets of your queues'),
+    title: () => t('tour.tickets.title', 'The tickets of your teams'),
     text: () => t('tour.tickets.text',
-      'Every ticket in a queue your role reaches, what is still to do first. Open one by its number '
+      'Every ticket in a team your role reaches, what is still to do first. Open one by its number '
       + 'to read what was written in it, write in it, and see what happened to it.'),
   },
   {
@@ -20642,7 +20642,7 @@ const TOUR_STEPS = [
     permission: 'tickets:create',
     title: () => t('tour.openTicket.title', 'Opening a ticket'),
     text: () => t('tour.openTicket.text',
-      'A title, the queue it goes to and what was said - the rest starts as the installation '
+      'A title, the team it goes to and what was said - the rest starts as the installation '
       + 'ships it, and can be corrected here once the ticket is open.'),
   },
   {
@@ -20733,8 +20733,8 @@ const TOUR_STEPS = [
     permission: 'queues:write',
     title: () => t('tour.queues.title', 'Where tickets go'),
     text: () => t('tour.queues.text',
-      'A queue is where tickets are sorted to, and each role reaches the queues it is given - to '
-      + 'read their tickets, or to work in them. A role with no access does not see a queue at all.'),
+      'A team is where tickets are sorted to, and each role reaches the teams it is given - to '
+      + 'read their tickets, or to work in them. A role with no access does not see a team at all.'),
   },
   {
     target: '#state-card',
@@ -20752,7 +20752,7 @@ const TOUR_STEPS = [
     permission: 'queues:write',
     title: () => t('tour.unlockTypes.title', 'Where a lock runs out'),
     text: () => t('tour.unlockTypes.text',
-      'The state types a queue\'s unlock time frees a lock in. New and open ship with the application; switch on '
+      'The state types a team\'s unlock time frees a lock in. New and open ship with the application; switch on '
       + 'another, and a lock nobody uses runs out there too.'),
   },
   {
@@ -21069,7 +21069,7 @@ const TOUR_STEPS = [
     title: () => t('tour.sla.title', 'What a ticket is owed'),
     text: () => t('tour.sla.text',
       'Minutes until the first answer and until the solution, counted in the level\'s calendar, in the installation\'s '
-      + 'where it names none, or around the clock. A queue '
+      + 'where it names none, or around the clock. A team '
       + 'names the level its new tickets start with, and a ticket past its moment is marked overdue.'),
   },
   {
@@ -21078,7 +21078,7 @@ const TOUR_STEPS = [
     permission: 'communication:write',
     title: () => t('tour.notifications.title', 'Who is told what'),
     text: () => t('tour.notifications.text',
-      'A notification tells the agents around a ticket - its owner, those watching it, those who work in its queue - '
+      'A notification tells the agents around a ticket - its owner, those watching it, those who work in its team - '
       + 'when something happens to it, each in their language. It is shown to them here and pushed to their browsers.'),
   },
   {
@@ -21087,7 +21087,7 @@ const TOUR_STEPS = [
     permission: 'communication:write',
     title: () => t('tour.templates.title', 'Answers written once'),
     text: () => t('tour.templates.text',
-      'An answer template is offered to whoever writes in a ticket of its queue, or of every queue, with the '
+      'An answer template is offered to whoever writes in a ticket of its team, or of every team, with the '
       + 'ticket\'s placeholders filled in their words. It starts an article; it does not send one.'),
   },
   {
@@ -21096,8 +21096,8 @@ const TOUR_STEPS = [
     permission: 'communication:write',
     title: () => t('tour.sysaddress.title', 'The addresses mail goes out from'),
     text: () => t('tour.sysaddress.text',
-      'A queue answers from one of these addresses, under the name beside it, and several queues can share one. '
-      + 'A message written to an address opens its ticket in the queue the address names.'),
+      'A team answers from one of these addresses, under the name beside it, and several teams can share one. '
+      + 'A message written to an address opens its ticket in the team the address names.'),
   },
   {
     target: '#mailbox-card',
@@ -21105,7 +21105,7 @@ const TOUR_STEPS = [
     permission: 'communication:write',
     title: () => t('tour.mailboxes.title', 'Where mail comes in'),
     text: () => t('tour.mailboxes.text',
-      'The mailboxes read every minute. A message opens a ticket in its mailbox\'s queue, or lands in the ticket '
+      'The mailboxes read every minute. A message opens a ticket in its mailbox\'s team, or lands in the ticket '
       + 'it answers; check a mailbox before you rely on it, or read it now.'),
   },
   {
@@ -21115,7 +21115,7 @@ const TOUR_STEPS = [
     title: () => t('tour.mailfilters.title', 'What becomes of a message'),
     text: () => t('tour.mailfilters.text',
       'The mail filters test every message before anything of it is written: one can ignore it, or choose the '
-      + 'queue, the state, the priority and whom its ticket is for. They run in the order of their names.'),
+      + 'team, the state, the priority and whom its ticket is for. They run in the order of their names.'),
   },
   {
     target: '#mailoauth-card',
@@ -21133,7 +21133,7 @@ const TOUR_STEPS = [
     title: () => t('tour.mailserver.title', 'Where mail goes out'),
     text: () => t('tour.mailserver.text',
       'Every answer, receipt and notification by mail goes out through this one server, from the address of the '
-      + 'ticket\'s queue. Check it before you rely on it: checking sends nothing.'),
+      + 'ticket\'s team. Check it before you rely on it: checking sends nothing.'),
   },
   {
     target: '#configitem-card',
@@ -21197,7 +21197,7 @@ const TOUR_STEPS = [
     permission: 'automation:write',
     title: () => t('tour.jobs.title', 'What runs the macros'),
     text: () => t('tour.jobs.text',
-      'A job takes the tickets its filter asks for - any of its groups of conditions, on the queue, the state, '
+      'A job takes the tickets its filter asks for - any of its groups of conditions, on the team, the state, '
       + 'the owner, the title and more - and runs its macros on each in order, when one of its plans says so or '
       + 'when you run it here.'),
   },

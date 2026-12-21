@@ -84,7 +84,7 @@ func (s *SLAApplicationService) Delete(ctx context.Context, id uint) error {
 	}
 
 	if queues > 0 || tickets > 0 {
-		return apperror.Conflictf("%d queues and %d tickets use the service level %q", queues, tickets, level.Name).
+		return apperror.Conflictf("%d teams and %d tickets use the service level %q", queues, tickets, level.Name).
 			WithCode("serviceLevelInUse", level.Name, queues, tickets)
 	}
 

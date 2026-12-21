@@ -154,7 +154,7 @@ func TestTheUsualNotificationsAreSetUpOverHTTP(t *testing.T) {
 
 	admin.must(admin.api(http.MethodPost, "/notification-definitions/usual", nil), http.StatusCreated).Data(t, &made)
 
-	if len(made.Items) != 12 || made.Items[0].Name != "New ticket in my queues" || len(made.Items[0].Messages) != 2 {
+	if len(made.Items) != 12 || made.Items[0].Name != "New ticket in my teams" || len(made.Items[0].Messages) != 2 {
 		t.Fatalf("setting up the usual notifications answered %+v; want twelve, the first a new ticket's in two "+
 			"languages", made.Items)
 	}

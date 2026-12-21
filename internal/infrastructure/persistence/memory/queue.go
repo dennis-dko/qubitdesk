@@ -141,7 +141,7 @@ func (r *QueueRepository) CountChildren(_ context.Context, id uint) (int, error)
 func (r *QueueRepository) taken(queue *model.Queue) error {
 	for _, other := range r.items.all() {
 		if other.ID != queue.ID && other.Name == queue.Name {
-			return apperror.Conflictf("a queue named %q already exists", queue.Name).
+			return apperror.Conflictf("a team named %q already exists", queue.Name).
 				WithCode("queueNameTaken", queue.Name)
 		}
 	}
