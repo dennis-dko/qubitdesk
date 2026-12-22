@@ -105,7 +105,7 @@ func newDemoWorld(t *testing.T) demoWorld {
 // services anybody works through: customers and their contacts, tickets opened
 // over the last days with what was said in them and the time it took, a service
 // level the Service Desk starts its tickets with - which the ticket nobody has
-// answered yet has already missed - a knowledge base and answer templates.
+// answered yet has already missed - a knowledge base and text modules.
 func TestTheDemoFillsAnEmptyInstallationInTheLanguageAsked(t *testing.T) {
 	ctx := context.Background()
 	w := newDemoWorld(t)

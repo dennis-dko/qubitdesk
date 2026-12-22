@@ -48,7 +48,7 @@ func NewQueueApplicationService(
 	return &QueueApplicationService{queues: queues, roles: roles, levels: levels}
 }
 
-// WithTemplates attaches the answer templates, so that a queue a template is
+// WithTemplates attaches the text modules, so that a queue a template is
 // offered in alone is not deleted from under it. Optional: without it a queue is
 // deleted whatever templates name it.
 func (s *QueueApplicationService) WithTemplates(templates repository.ResponseTemplateRepository) *QueueApplicationService {
@@ -213,7 +213,7 @@ func (s *QueueApplicationService) DeleteQueue(ctx context.Context, id uint) erro
 		}
 
 		if templates > 0 {
-			return apperror.Conflictf("%d answer template(s) are offered in the team %q alone; give them another "+
+			return apperror.Conflictf("%d text module(s) are offered in the team %q alone; give them another "+
 				"team or delete them first", templates, queue.Name).WithCode("queueHasTemplates", queue.Name, templates)
 		}
 	}

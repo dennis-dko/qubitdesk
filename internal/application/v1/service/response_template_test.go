@@ -12,7 +12,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// templating is the ticket fixture with the answer templates over it.
+// templating is the ticket fixture with the text modules over it.
 type templating struct {
 	ticketFixture
 	templates *service.ResponseTemplateApplicationService

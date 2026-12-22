@@ -3249,7 +3249,7 @@ const THINGS = {
   plans: () => t('things.plans', 'Execution plans'),
   jobs: () => t('things.jobs', 'Jobs'),
   notifications: () => t('things.notifications', 'Notifications'),
-  templates: () => t('things.templates', 'Answer templates'),
+  templates: () => t('things.templates', 'Text modules'),
   systemAddresses: () => t('things.systemAddresses', 'System addresses'),
   dynamicFields: () => t('things.dynamicFields', 'Fields of your own'),
   widgets: () => t('things.widgets', 'Widgets'),
@@ -9274,10 +9274,10 @@ function wireNotifications() {
   ));
 }
 
-// --------------------------------------------------------- answer templates
+// --------------------------------------------------------- text modules
 
 /**
- * Draws the answer templates' card, and the form where nobody is filling it in.
+ * Draws the text modules' card, and the form where nobody is filling it in.
  * queues are the ones a template can be offered in.
  */
 function drawTemplates(page, queues) {
@@ -9298,13 +9298,13 @@ function drawTemplates(page, queues) {
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editTemplate(template) }),
       deleteButton({
-        label: `${t('entity.template', 'Answer template')} "${template.name}"`,
+        label: `${t('entity.template', 'Text module')} "${template.name}"`,
         path: `/response-templates/${template.id}`,
-        message: t('msg.templateDeleted', 'Answer template deleted'),
+        message: t('msg.templateDeleted', 'Text module deleted'),
         after: refreshAll,
         things: THINGS.templates,
       })),
-  )), 4, t('template.empty', 'No answer templates yet.'));
+  )), 4, t('template.empty', 'No text modules yet.'));
 
   const form = $('#form-template');
   if (form && !beingEdited(form) && !form.elements.id.value) fillTemplateQueues(form, null);
@@ -9340,7 +9340,7 @@ function saveTemplate(form) {
 
   mutate(
     () => (id ? api(`/response-templates/${id}`, { method: 'PUT', body }) : api('/response-templates', { method: 'POST', body })),
-    id ? t('msg.templateSaved', 'Answer template saved') : t('msg.templateCreated', 'Answer template created'),
+    id ? t('msg.templateSaved', 'Text module saved') : t('msg.templateCreated', 'Text module created'),
     async () => { resetTemplateForm(); await refreshAll(); },
   );
 }
@@ -9364,7 +9364,7 @@ function editTemplate(template) {
   delete heading.dataset.i18nSource;
 
   redrawable('templateFormTitle', () => {
-    heading.textContent = t('template.edit', 'Edit the answer template {0}').replace('{0}', template.name);
+    heading.textContent = t('template.edit', 'Edit the text module {0}').replace('{0}', template.name);
   });
 
   swapTheLabel($('#template-submit'), 'action.save', 'Save');
@@ -9382,7 +9382,7 @@ function resetTemplateForm() {
   fillTemplateQueues(form, null);
 
   stopRedrawing('templateFormTitle');
-  swapTheLabel($('#template-form-title'), 'template.create', 'Add an answer template');
+  swapTheLabel($('#template-form-title'), 'template.create', 'Add a text module');
   swapTheLabel($('#template-submit'), 'action.create', 'Create');
   $('#template-cancel').hidden = true;
   closeFormPopup(form);
@@ -15736,7 +15736,7 @@ async function loadTicketSetup() {
 
 /**
  * Fills the communication screen, for whoever may set communication up: the
- * notifications and the answer templates, QubitDesk's communication area. What a
+ * notifications and the text modules, QubitDesk's communication area. What a
  * notification's filter and a template's queue name is read through the
  * rules' own choices, which this right reads as the automation's does, so that
  * setting communication up takes no right to set the queues up.
@@ -18537,9 +18537,9 @@ const CHANGE_SENTENCES = {
   'job.updated': () => t('change.jobUpdated', 'Changed the job {0}'),
   'job.deleted': () => t('change.jobDeleted', 'Deleted the job {0}'),
   'job.run': () => t('change.jobRun', 'Ran the job {0}'),
-  'template.created': () => t('change.templateCreated', 'Created the answer template {0}'),
-  'template.updated': () => t('change.templateUpdated', 'Changed the answer template {0}'),
-  'template.deleted': () => t('change.templateDeleted', 'Deleted the answer template {0}'),
+  'template.created': () => t('change.templateCreated', 'Created the text module {0}'),
+  'template.updated': () => t('change.templateUpdated', 'Changed the text module {0}'),
+  'template.deleted': () => t('change.templateDeleted', 'Deleted the text module {0}'),
   'field.created': () => t('change.fieldCreated', 'Added the field {0}'),
   'field.updated': () => t('change.fieldUpdated', 'Changed the field {0}'),
   'field.deleted': () => t('change.fieldDeleted', 'Deleted the field {0}'),
@@ -21346,9 +21346,9 @@ const TOUR_STEPS = [
     target: '#template-card',
     view: 'communication',
     permission: 'textmodules:write',
-    title: () => t('tour.templates.title', 'Answers written once'),
+    title: () => t('tour.templates.title', 'Texts written once'),
     text: () => t('tour.templates.text',
-      'An answer template is offered to whoever writes in a ticket of its team, or of every team, with the '
+      'A text module is offered to whoever writes in a ticket of its team, or of every team, with the '
       + 'ticket\'s placeholders filled in their words. It starts an article; it does not send one.'),
   },
   {

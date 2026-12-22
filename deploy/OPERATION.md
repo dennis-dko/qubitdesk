@@ -745,8 +745,8 @@ over the last five days with what was said and noted in them, two changes with
 their work orders - one under way, one still requested - linked to what they
 concern, a service level
 the *Service Desk* starts its tickets with - which one of them has already
-missed - four knowledge base articles, one of them public, and two answer
-templates. All of it is written in the language the installer was read in and
+missed - four knowledge base articles, one of them public, and two text
+modules. All of it is written in the language the installer was read in and
 in the built-in administrator's name, which is the account the browser that
 answered the installer is signed into, so the demo is on screen at once. No
 other account is made for it. It goes only into a database that holds no

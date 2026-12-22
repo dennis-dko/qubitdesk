@@ -251,7 +251,7 @@ func TestAMacroStepSetsATicketsFieldOverHTTP(t *testing.T) {
 	}
 }
 
-// An answer template's placeholder for a dynamic field is filled with what the
+// A text module's placeholder for a dynamic field is filled with what the
 // ticket holds of it - a list's values in their words, a day as the reader's
 // language writes one - and one the ticket holds nothing of, or that names no
 // field, with a dash.

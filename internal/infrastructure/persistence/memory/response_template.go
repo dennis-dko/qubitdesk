@@ -12,7 +12,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// ResponseTemplateRepository keeps answer templates in memory, for the service
+// ResponseTemplateRepository keeps text modules in memory, for the service
 // tests.
 type ResponseTemplateRepository struct {
 	mu        sync.Mutex

@@ -89,7 +89,7 @@ var demoArticles = []demoArticle{
 		demoText{"demo.faq.starter.keywords", "laptop, onboarding"}},
 }
 
-// demoTemplate is one answer template, offered in every queue.
+// demoTemplate is one text module, offered in every queue.
 type demoTemplate struct{ name, subject, body demoText }
 
 var demoTemplates = []demoTemplate{

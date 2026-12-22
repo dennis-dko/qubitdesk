@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// offeredTemplate is an answer template as the ticket it is offered for reads it.
+// offeredTemplate is a text module as the ticket it is offered for reads it.
 type offeredTemplate struct {
 	Name    string `json:"name"`
 	Subject string `json:"subject"`
@@ -38,7 +38,7 @@ func templatesOffered(t *testing.T, c *client, ticketID uint) map[string]offered
 	return named
 }
 
-// A fresh installation has the answer templates a help desk ships: a salutation
+// A fresh installation has the text modules a help desk ships: a salutation
 // in English and one in German, offered in every queue and greeting the
 // ticket's contact by their full name, and an example that is retired, its
 // comment saying what it is there for.
@@ -102,7 +102,7 @@ func TestAFreshInstallationShipsItsAnswerTemplates(t *testing.T) {
 	}
 }
 
-// An answer template is made for a queue over HTTP and through the database,
+// A text module is made for a queue over HTTP and through the database,
 // handed to an agent for a ticket in that queue with the ticket's placeholders
 // filled, offered in every queue once its queue is cleared, and deleted; the
 // administration log names each change.
@@ -184,7 +184,7 @@ func TestAnAnswerTemplateIsUsedOverHTTP(t *testing.T) {
 	}
 }
 
-// A queue an answer template is offered in alone is refused its deletion, with
+// A queue a text module is offered in alone is refused its deletion, with
 // how many templates name it, rather than failing on the database's key.
 func TestAQueueAnAnswerTemplateNamesIsKept(t *testing.T) {
 	t.Parallel()

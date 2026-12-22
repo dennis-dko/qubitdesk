@@ -16,7 +16,7 @@ var namedPlaceholder = regexp.MustCompile(`(?:<|&lt;|\\u003c)QBD_([A-Z]+)(?:_([A
 
 // TestEveryPlaceholderTheDocumentsNameIsFilled reads every placeholder the
 // interface, the API's description and the dictionaries name, and those of
-// what an installation is given - the shipped answer templates, the usual
+// what an installation is given - the shipped text modules, the usual
 // notifications and the demo - and asks the family it belongs to for its word.
 // A word the family does not know is written as a dash, and a family the code
 // does not know leaves the placeholder in the text as it stands, to be sent to

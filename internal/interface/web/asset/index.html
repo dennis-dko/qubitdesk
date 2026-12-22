@@ -1259,7 +1259,7 @@
           <input type="hidden" name="forwards">
           <p class="muted" id="article-forwarding" hidden><span></span> <button type="button" class="link" id="article-dont-forward" data-i18n="article.dontForward">Don't forward</button></p>
           <div class="grid">
-            <label class="wide" data-i18n="ticket.template">Start from a template<select name="template" data-not-an-edit></select></label>
+            <label class="wide" data-i18n="ticket.template">Start from a text module<select name="template" data-not-an-edit></select></label>
             <label data-i18n="field.channel">Channel<select name="channel" required></select></label>
             <label data-i18n="field.minutes">Minutes<input type="number" name="minutes" min="0" max="1440" value="0"></label>
             <!-- Whom an answer by mail goes to, shown while the channel is email. -->
@@ -2061,7 +2061,7 @@
     </section>
 
     <!-- What the installation says to people: the notifications the agents
-         around a ticket are told, the answer templates an article starts from,
+         around a ticket are told, the text modules an article starts from,
          and the mail that comes in and goes out. -->
     <section id="view-communication" class="view" hidden>
       <!-- What the agents around a ticket are told when something happens to it. -->
@@ -2142,15 +2142,15 @@
         </form>
       </div>
 
-      <!-- Answers written once and sent often. -->
+      <!-- Texts written once and used often. -->
       <div class="card" id="template-card" data-perm="textmodules:write">
         <div class="card-head">
-          <h2 data-i18n="template.title">Answer templates</h2>
+          <h2 data-i18n="template.title">Text modules</h2>
           <div class="row">
-            <button type="button" id="template-new" data-i18n="template.new">+ New answer template</button>
+            <button type="button" id="template-new" data-i18n="template.new">+ New text module</button>
           </div>
         </div>
-        <p class="muted" data-i18n="template.hint">Answers written once and sent often. Whoever writes in a ticket starts from one offered in its team, with the ticket's placeholders filled in their words, and changes it before it is sent.</p>
+        <p class="muted" data-i18n="template.hint">Texts written once and used often. Whoever writes in a ticket starts from one offered in its team, with the ticket's placeholders filled in their words, and changes it before it is sent.</p>
         <div class="table-wrap">
           <table id="table-template">
             <thead>
@@ -2165,7 +2165,7 @@
           </table>
         </div>
         <form method="post" id="form-template" class="form popup-form">
-          <h3 id="template-form-title" data-i18n="template.create">Add an answer template</h3>
+          <h3 id="template-form-title" data-i18n="template.create">Add a text module</h3>
           <input type="hidden" name="id">
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>

@@ -16,7 +16,7 @@ import (
 // the installer asked for it, so that every screen has something to show from
 // the first sign-in: customers and their tickets, conversations with time noted
 // on them, a service level some of them have already missed, a knowledge base
-// and answer templates.
+// and text modules.
 //
 // Everything goes through the services the interface uses, so the demo obeys
 // every rule somebody's own work does and cannot make a state the application
@@ -278,7 +278,7 @@ func (s *DemoService) seedKnowledge(
 	return nil
 }
 
-// seedTemplates adds the answer templates.
+// seedTemplates adds the text modules.
 func (s *DemoService) seedTemplates(ctx context.Context, t i18n.Translator, summary *DemoSummary) error {
 	for _, template := range demoTemplates {
 		if _, err := s.templates.Create(ctx, command.ResponseTemplateCommand{

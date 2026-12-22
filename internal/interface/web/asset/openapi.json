@@ -9472,7 +9472,7 @@
         "tags": [
           "tickets"
         ],
-        "summary": "List the answer templates",
+        "summary": "List the text modules",
         "description": "Answers written once and sent often. Takes `communication:write`.",
         "responses": {
           "200": {
@@ -9487,7 +9487,7 @@
         "tags": [
           "tickets"
         ],
-        "summary": "Create an answer template",
+        "summary": "Create a text module",
         "description": "Needs a `name` and a `body`; both it and the `subject` may carry QubitDesk's ticket placeholders. Takes `communication:write`.",
         "requestBody": {
           "required": true,
@@ -9559,7 +9559,7 @@
         "tags": [
           "tickets"
         ],
-        "summary": "Read an answer template",
+        "summary": "Read a text module",
         "description": "Takes `communication:write`.",
         "responses": {
           "200": {
@@ -9574,7 +9574,7 @@
         "tags": [
           "tickets"
         ],
-        "summary": "Change an answer template",
+        "summary": "Change a text module",
         "description": "A field left out stays as it was. Takes `communication:write`.",
         "requestBody": {
           "required": true,
@@ -9647,7 +9647,7 @@
         "tags": [
           "tickets"
         ],
-        "summary": "Delete an answer template",
+        "summary": "Delete a text module",
         "description": "Takes `communication:write`.",
         "responses": {
           "204": {
@@ -9664,7 +9664,7 @@
         "tags": [
           "tickets"
         ],
-        "summary": "List the answer templates offered for a ticket",
+        "summary": "List the text modules offered for a ticket",
         "description": "The valid templates offered in the ticket's queue, their placeholders filled for the ticket in the caller's language. A ticket the caller may not read is not found. Takes `tickets:write`.",
         "responses": {
           "200": {

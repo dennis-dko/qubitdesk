@@ -151,7 +151,7 @@ func TestEveryRecordedChangeBelongsToOneAreaOfTheLogsFilter(t *testing.T) {
 // nothing else: it is where somebody reading the log through the API learns what
 // an action can be. It named the time recording's changes - the accounts, the
 // roles, the settings - and none of the ticket system's, so a queue, a state, a
-// service level, a macro, a job, a notification, an answer template, the catalog
+// service level, a macro, a job, a notification, a text module, the catalog
 // and the system configuration were recorded under actions it never mentioned.
 func TestTheLogsDescriptionNamesEveryChangeItRecords(t *testing.T) {
 	var doc struct {

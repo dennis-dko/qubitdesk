@@ -11,7 +11,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// ResponseTemplateRepository keeps the answer templates in response_templates.
+// ResponseTemplateRepository keeps the text modules in response_templates.
 type ResponseTemplateRepository struct{ base }
 
 // NewResponseTemplateRepository creates the repository for the given dialect.

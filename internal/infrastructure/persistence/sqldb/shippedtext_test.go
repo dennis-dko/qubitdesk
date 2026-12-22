@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// An installation that kept an answer template or a category of its knowledge
+// An installation that kept a text module or a category of its knowledge
 // base under a shipped name before those shipped keeps its own as it wrote it,
 // and is given the others beside it.
 func TestWhatShipsLeavesANameAlreadyTakenToTheInstallation(t *testing.T) {

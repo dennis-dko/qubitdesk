@@ -3629,13 +3629,13 @@ func shipTheOwnerAwayJob(d migration.Datasource, dialect string) error {
 	return nil
 }
 
-// addResponseTemplateComment keeps a note on each answer template for whoever
+// addResponseTemplateComment keeps a note on each text module for whoever
 // keeps them, as the other entries of the administration carry one.
 func addResponseTemplateComment(d migration.Datasource) error {
 	return exec(d, `ALTER TABLE response_templates ADD COLUMN comment VARCHAR(2000) NOT NULL DEFAULT ''`)
 }
 
-// shipTheTextModules gives an installation the answer templates the help desk
+// shipTheTextModules gives an installation the text modules the help desk
 // QubitDesk follows ships: a salutation in English and one in German, offered
 // in every queue, and an example kept retired, its comment saying what it is
 // for. Each greets the ticket's contact by name, which is the contact's first
@@ -3660,7 +3660,7 @@ func shipTheTextModules(d migration.Datasource, dialect string) error {
 		var count int64
 
 		if err := d.SQL.QueryRow(named, template.name).Scan(&count); err != nil {
-			return fmt.Errorf("asking whether the answer template %q is there: %w", template.name, err)
+			return fmt.Errorf("asking whether the text module %q is there: %w", template.name, err)
 		}
 
 		if count > 0 {
@@ -3668,7 +3668,7 @@ func shipTheTextModules(d migration.Datasource, dialect string) error {
 		}
 
 		if _, err := d.SQL.Exec(insert, template.name, template.body, template.comment, template.valid); err != nil {
-			return fmt.Errorf("shipping the answer template %q: %w", template.name, err)
+			return fmt.Errorf("shipping the text module %q: %w", template.name, err)
 		}
 	}
 

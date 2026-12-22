@@ -10,7 +10,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// ResponseTemplateApplicationService administers the answer templates - QubitDesk's
+// ResponseTemplateApplicationService administers the text modules - QubitDesk's
 // text modules - and hands an agent the ones offered for a ticket, with the
 // ticket's placeholders filled in the agent's words. What a template becomes is
 // the agent's to change before it is sent: it starts an article, it does not

@@ -422,7 +422,7 @@ type ticketSurroundings struct {
 
 // surroundingsOf reads what a ticket's placeholders write: its queue, every
 // account for the people it names, and the names of what it is sorted by. The
-// notifications and the answer templates fill the same placeholders from it.
+// notifications and the text modules fill the same placeholders from it.
 func surroundingsOf(ctx context.Context, refs MacroReferences, ticket *model.Ticket) (ticketSurroundings, *model.Queue, error) {
 	around := ticketSurroundings{
 		ticket: ticket, recipients: map[model.NotificationRecipient][]uint{}, reads: map[uint]bool{},

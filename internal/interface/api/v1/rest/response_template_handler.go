@@ -8,7 +8,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
-// ResponseTemplateHandler serves the answer templates: administered by whoever
+// ResponseTemplateHandler serves the text modules: administered by whoever
 // sets up how tickets are sorted and answered, and handed, filled, to whoever
 // writes in a ticket.
 type ResponseTemplateHandler struct {
@@ -24,7 +24,7 @@ func NewResponseTemplateHandler(
 	return &ResponseTemplateHandler{templates: templates, authz: authz}
 }
 
-// ResponseTemplateResponse is an answer template as the API hands it out; a
+// ResponseTemplateResponse is a text module as the API hands it out; a
 // template with no queue is offered in every queue.
 type ResponseTemplateResponse struct {
 	ID      uint   `json:"id"`

@@ -6,7 +6,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
-// ResponseTemplateRepository keeps the answer templates.
+// ResponseTemplateRepository keeps the text modules.
 type ResponseTemplateRepository interface {
 	GetAll(ctx context.Context) ([]*model.ResponseTemplate, error)
 	GetByID(ctx context.Context, id uint) (*model.ResponseTemplate, error)

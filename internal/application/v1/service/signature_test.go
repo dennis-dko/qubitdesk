@@ -12,7 +12,7 @@ import (
 // An answer by mail is signed with its queue's signature: its placeholders
 // filled for the ticket, for the agent writing - their first and last name -
 // and for the queue, one naming nothing written as a dash. A queue without a signature signs nothing, and a ticket
-// the caller may not read is not found. An answer template fills the same
+// the caller may not read is not found. A text module fills the same
 // placeholders.
 func TestAnAnswerIsSignedWithItsQueuesSignature(t *testing.T) {
 	ctx := context.Background()

@@ -10,7 +10,7 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// An answer template is set up on the ticket setup screen for a queue, with a
+// A text module is set up on the ticket setup screen for a queue, with a
 // comment it shows again when it is opened, and whoever writes in a ticket of
 // that queue starts an article from it: its subject where the article has none,
 // its text after what is written already, the ticket's placeholders filled. It
