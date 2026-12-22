@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A release that has outgrown what this version downloads is refused as that,
@@ -56,7 +58,7 @@ func TestAReleaseLargerThanTheBoundIsRefusedAsThat(t *testing.T) {
 			source := New(server.URL, "")
 			source.limit = 1024
 
-			staged := filepath.Join(t.TempDir(), "staged")
+			staged := filepath.Join(tempdir.New(t), "staged")
 
 			err := source.download(context.Background(), server.URL, staged, want)
 			if err == nil {

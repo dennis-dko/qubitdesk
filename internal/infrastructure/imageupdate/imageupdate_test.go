@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/imageupdate"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // Nothing is available where nothing was configured, which is every deployment
@@ -24,7 +25,7 @@ func TestAnUpdaterThatWasNeverDeployedIsNotAvailable(t *testing.T) {
 		t.Error("an installation that configured no updater reports one")
 	}
 
-	if imageupdate.New(filepath.Join(t.TempDir(), "not-there")).Available() {
+	if imageupdate.New(filepath.Join(tempdir.New(t), "not-there")).Available() {
 		t.Error("a directory that does not exist reports an updater behind it")
 	}
 }
@@ -33,7 +34,7 @@ func TestAnUpdaterThatWasNeverDeployedIsNotAvailable(t *testing.T) {
 func TestAFileWhereTheDirectoryShouldBeIsNotAnUpdater(t *testing.T) {
 	t.Parallel()
 
-	path := filepath.Join(t.TempDir(), "requests")
+	path := filepath.Join(tempdir.New(t), "requests")
 
 	if err := os.WriteFile(path, []byte("not a directory"), 0o600); err != nil {
 		t.Fatalf("cannot write the test file: %v", err)
@@ -69,7 +70,7 @@ func sayAlive(t *testing.T, dir, round string, at time.Time) {
 func TestAnUpdaterThatHasNeverSaidItIsThereIsNotAvailable(t *testing.T) {
 	t.Parallel()
 
-	if imageupdate.New(t.TempDir()).Available() {
+	if imageupdate.New(tempdir.New(t)).Available() {
 		t.Error("a directory nothing has said it watches is reported as an updater")
 	}
 }
@@ -78,7 +79,7 @@ func TestAnUpdaterThatHasNeverSaidItIsThereIsNotAvailable(t *testing.T) {
 func TestAnUpdaterThatHasStoppedSayingItIsThereIsNotAvailable(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	sayAlive(t, dir, "3", time.Now().Add(-5*time.Minute))
 
 	if imageupdate.New(dir).Available() {
@@ -90,7 +91,7 @@ func TestAnUpdaterThatHasStoppedSayingItIsThereIsNotAvailable(t *testing.T) {
 func TestAnUpdaterThatSaysItIsThereIsAvailable(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	sayAlive(t, dir, "3", time.Now())
 
 	if !imageupdate.New(dir).Available() {
@@ -106,7 +107,7 @@ func TestAnUpdaterThatSaysItIsThereIsAvailable(t *testing.T) {
 func TestAnUpdaterIsHeardForAsLongAsItsOwnRoundSays(t *testing.T) {
 	t.Parallel()
 
-	slow, quick := t.TempDir(), t.TempDir()
+	slow, quick := tempdir.New(t), tempdir.New(t)
 	twoMinutesAgo := time.Now().Add(-2 * time.Minute)
 
 	sayAlive(t, slow, "60", twoMinutesAgo)
@@ -129,7 +130,7 @@ func TestAnUpdaterIsHeardForAsLongAsItsOwnRoundSays(t *testing.T) {
 func TestAnUpdateUnderWayCountsAsTheUpdaterBeingThere(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	sayAlive(t, dir, "3", time.Now().Add(-10*time.Minute))
 
 	if err := os.WriteFile(filepath.Join(dir, "running"), nil, 0o600); err != nil {
@@ -145,7 +146,7 @@ func TestAnUpdateUnderWayCountsAsTheUpdaterBeingThere(t *testing.T) {
 func TestAskingLeavesARequestTheUpdaterCanFind(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	sayAlive(t, dir, "3", time.Now())
 	updater := imageupdate.New(dir)
 
@@ -179,7 +180,7 @@ func TestAskingLeavesARequestTheUpdaterCanFind(t *testing.T) {
 func TestAskingWhileOneIsRunningIsRefusedAsBusy(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	updater := imageupdate.New(dir)
 
 	// What the updater writes while it works.
@@ -206,7 +207,7 @@ func TestAskingWhileOneIsRunningIsRefusedAsBusy(t *testing.T) {
 func TestAskingWithNoUpdaterSaysSo(t *testing.T) {
 	t.Parallel()
 
-	err := imageupdate.New(filepath.Join(t.TempDir(), "absent")).Ask()
+	err := imageupdate.New(filepath.Join(tempdir.New(t), "absent")).Ask()
 
 	if !errors.Is(err, imageupdate.ErrUnavailable) {
 		t.Errorf("asking an updater that is not there failed as %v", err)
@@ -221,7 +222,7 @@ func TestAskingWithNoUpdaterSaysSo(t *testing.T) {
 func TestTheOutcomeIsReadableMoreThanOnce(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	updater := imageupdate.New(dir)
 
 	if _, ok := updater.Result(); ok {
@@ -256,7 +257,7 @@ func TestTheOutcomeIsReadableMoreThanOnce(t *testing.T) {
 func TestAskingClearsTheLastOutcome(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	sayAlive(t, dir, "3", time.Now())
 	updater := imageupdate.New(dir)
 

@@ -22,6 +22,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/backup"
 	"github.com/dennis-dko/qubitdesk/internal/support/security"
 	"github.com/dennis-dko/qubitdesk/test/harness"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // backupSealedWith writes a backup whose installation had key, holding only that
@@ -61,7 +62,7 @@ func backupSealedWith(t *testing.T, key, passphrase string) string {
 		t.Fatalf("seal the backup: %v", err)
 	}
 
-	path := filepath.Join(t.TempDir(), "qubitdesk-20261120-001922.qdbak")
+	path := filepath.Join(tempdir.New(t), "qubitdesk-20261120-001922.qdbak")
 	if err := os.WriteFile(path, file, 0o600); err != nil {
 		t.Fatalf("write the backup: %v", err)
 	}

@@ -18,6 +18,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // TLS needs either a name to be given a certificate for, or one already held.
@@ -259,7 +261,7 @@ func selfSigned(t *testing.T, names ...string) (certFile, keyFile string) {
 		t.Fatalf("cannot make a certificate: %v", err)
 	}
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	certFile = filepath.Join(dir, "fullchain.pem")
 	keyFile = filepath.Join(dir, "privkey.pem")
 

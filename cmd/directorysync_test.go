@@ -15,6 +15,7 @@ import (
 	"gofr.dev/pkg/gofr/testutil"
 
 	appservice "github.com/dennis-dko/qubitdesk/internal/application/v1/service"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // slowRun has removed one account and works on until it is told to stop, which
@@ -81,9 +82,9 @@ func TestAScheduledRunStopsWithTheProcessAndSaysWhatItRemoved(t *testing.T) {
 // carried a hook on the process's signals to make up for it.
 func TestGoFrEndsAScheduledJobWhenItShutsDown(t *testing.T) {
 	// No configuration file, so the database is the one named here.
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 	t.Setenv("DB_DIALECT", "sqlite")
-	t.Setenv("DB_NAME", filepath.Join(t.TempDir(), "probe"))
+	t.Setenv("DB_NAME", filepath.Join(tempdir.New(t), "probe"))
 
 	app := gofr.New()
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // This is the logic that decides whether the binary serves its installer or the
@@ -94,7 +95,7 @@ func TestAnSSLModePostgreSQLDoesNotKnowIsRefusedByName(t *testing.T) {
 // A password left in the file after switching to SQLite would sit there
 // indefinitely, describing a server nothing connects to any more.
 func TestSavingSQLiteClearsTheServerFields(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "datasource.json")
+	path := filepath.Join(tempdir.New(t), "datasource.json")
 
 	err := config.SaveDatasource(path, config.Datasource{
 		Dialect: "sqlite", Name: "qubitdesk",
@@ -129,7 +130,7 @@ func TestSavingSQLiteClearsTheServerFields(t *testing.T) {
 // start and would then be unable to serve either the application or the screen
 // that could fix it.
 func TestSavingRefusesAnInvalidConnection(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "datasource.json")
+	path := filepath.Join(tempdir.New(t), "datasource.json")
 
 	if err := config.SaveDatasource(path, config.Datasource{Dialect: "sqlite"}); err == nil {
 		t.Error("an invalid connection was saved")
@@ -141,7 +142,7 @@ func TestSavingRefusesAnInvalidConnection(t *testing.T) {
 }
 
 func TestLoadingReportsAbsenceRatherThanGuessing(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 
 	if _, ok := config.LoadDatasource(filepath.Join(dir, "missing.json")); ok {
 		t.Error("a missing file was reported as a configured connection")
@@ -174,7 +175,7 @@ func TestLoadingReportsAbsenceRatherThanGuessing(t *testing.T) {
 func TestDatasourceFromEnvironmentFollowsTheEnvironment(t *testing.T) {
 	// No configs/ directory here, so only the real environment can answer -
 	// which is what the test wants to vary.
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	t.Setenv("DB_DIALECT", "")
 
@@ -214,7 +215,7 @@ func TestDatasourceFromEnvironmentFollowsTheEnvironment(t *testing.T) {
 // one did not, and after a save the card called a change of password pending
 // that a restart would not make.
 func TestASQLiteConnectionFromTheEnvironmentHoldsWhatSavingItKeeps(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 	t.Setenv("DB_DIALECT", "sqlite")
 	t.Setenv("DB_NAME", "qubitdesk")
 	t.Setenv("DB_HOST", "db.example")
@@ -226,7 +227,7 @@ func TestASQLiteConnectionFromTheEnvironmentHoldsWhatSavingItKeeps(t *testing.T)
 		t.Fatal("a configured environment yielded no connection")
 	}
 
-	file := filepath.Join(t.TempDir(), "datasource.json")
+	file := filepath.Join(tempdir.New(t), "datasource.json")
 	if err := config.SaveDatasource(file, running); err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +240,7 @@ func TestASQLiteConnectionFromTheEnvironmentHoldsWhatSavingItKeeps(t *testing.T)
 // Whitespace is what a hand-edited .env file leaves behind, and " " is not a
 // configured database.
 func TestABlankDialectIsNotAConfiguredDatabase(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 	t.Setenv("DB_DIALECT", "   ")
 
 	if _, ok := config.DatasourceFromEnvironment(); ok {
@@ -351,7 +352,7 @@ func TestTheDirectoryHoldingThePasswordIsNotOpenToOthers(t *testing.T) {
 		t.Skip("file modes are not carried on this platform")
 	}
 
-	dir := filepath.Join(t.TempDir(), "made", "by", "save")
+	dir := filepath.Join(tempdir.New(t), "made", "by", "save")
 	path := filepath.Join(dir, "datasource.json")
 
 	err := config.SaveDatasource(path, config.Datasource{
@@ -389,7 +390,7 @@ func TestANewSQLiteDatabaseIsReadableOnlyByItsOwner(t *testing.T) {
 		t.Skip("file modes are not carried on this platform")
 	}
 
-	name := filepath.Join(t.TempDir(), "qubitdesk")
+	name := filepath.Join(tempdir.New(t), "qubitdesk")
 
 	if err := config.ProbeDatasource(context.Background(), config.Datasource{Dialect: "sqlite", Name: name}); err != nil {
 		t.Fatalf("probe a SQLite database that is not there yet: %v", err)

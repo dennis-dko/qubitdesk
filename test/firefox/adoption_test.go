@@ -12,6 +12,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // What Firefox decided about a page's icon, read from its own store.
@@ -74,7 +76,7 @@ func recordedIcons(t *testing.T, profile string) []string {
 		return nil
 	}
 
-	copied := filepath.Join(t.TempDir(), fmt.Sprintf("favicons-%d.sqlite", time.Now().UnixNano()))
+	copied := filepath.Join(tempdir.New(t), fmt.Sprintf("favicons-%d.sqlite", time.Now().UnixNano()))
 
 	for _, suffix := range []string{"", "-wal", "-shm"} {
 		body, err := os.ReadFile(source + suffix)

@@ -20,6 +20,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/dennis-dko/qubitdesk/test/harness"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A customer opens a ticket in the portal and follows it there: given the
@@ -43,7 +44,7 @@ func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 		t.Error("the portal asks for a queue where it offers one")
 	}
 
-	screenshot := filepath.Join(t.TempDir(), "flicker.txt")
+	screenshot := filepath.Join(tempdir.New(t), "flicker.txt")
 	if err := os.WriteFile(screenshot, []byte("every few seconds"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,7 @@ func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 		t.Errorf("the customer is shown the internal note: %q", thread)
 	}
 
-	photo := filepath.Join(t.TempDir(), "photo.txt")
+	photo := filepath.Join(tempdir.New(t), "photo.txt")
 	if err := os.WriteFile(photo, []byte("what the screen shows"), 0o600); err != nil {
 		t.Fatal(err)
 	}

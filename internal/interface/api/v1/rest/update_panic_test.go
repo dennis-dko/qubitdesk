@@ -12,6 +12,7 @@ import (
 	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/selfupdate"
 	"github.com/dennis-dko/qubitdesk/internal/support/hosting"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // fallingTransport falls over the moment it is asked for anything.
@@ -35,7 +36,7 @@ func TestAnInstallThatPanicsTakesItsAnnouncementBack(t *testing.T) {
 		t.Skip("in a container the binary is not what an update replaces")
 	}
 
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	asset := fmt.Sprintf("qubitdesk-web_v9.9.9_%s_%s%s", runtime.GOOS, runtime.GOARCH, binarySuffix())
 

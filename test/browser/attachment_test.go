@@ -10,6 +10,8 @@ import (
 
 	"github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/chromedp"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A file chosen with an article is named beside the chooser, attached once the
@@ -21,7 +23,7 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	report := filepath.Join(t.TempDir(), "jam report.txt")
+	report := filepath.Join(tempdir.New(t), "jam report.txt")
 	if err := os.WriteFile(report, []byte("The roller is worn."), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +57,7 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 		t.Errorf("after the article was written the form still names %q", left)
 	}
 
-	into := t.TempDir()
+	into := tempdir.New(t)
 
 	p.run("take downloads here", browser.SetDownloadBehavior(browser.SetDownloadBehaviorBehaviorAllow).
 		WithDownloadPath(filepath.FromSlash(into)).WithEventsEnabled(true))
@@ -84,7 +86,7 @@ func TestAnArticleWhoseFileIsRefusedIsNotWritten(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	empty := filepath.Join(t.TempDir(), "empty.txt")
+	empty := filepath.Join(tempdir.New(t), "empty.txt")
 	if err := os.WriteFile(empty, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}

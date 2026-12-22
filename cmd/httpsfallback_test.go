@@ -11,6 +11,7 @@ import (
 	"gofr.dev/pkg/gofr/logging"
 
 	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // HTTPS that cannot start leaves the process serving plain HTTP, on purpose -
@@ -28,7 +29,7 @@ func TestHTTPSThatCannotStartSaysSoInTheLineTheGuidesQuote(t *testing.T) {
 	t.Cleanup(func() { _ = held.Close() })
 
 	taken := held.Addr().(*net.TCPAddr).Port
-	absent := filepath.Join(t.TempDir(), "absent.pem")
+	absent := filepath.Join(tempdir.New(t), "absent.pem")
 
 	for _, c := range []struct {
 		name string
@@ -48,7 +49,7 @@ func TestHTTPSThatCannotStartSaysSoInTheLineTheGuidesQuote(t *testing.T) {
 		{
 			name: "a port that cannot be bound",
 			cfg: appconfig.Config{TLSEnabled: true, TLSDomains: []string{"time.example"},
-				TLSCacheDir: t.TempDir(), TLSPort: taken},
+				TLSCacheDir: tempdir.New(t), TLSPort: taken},
 			says: fmt.Sprintf("cannot bind :%d", taken),
 		},
 	} {

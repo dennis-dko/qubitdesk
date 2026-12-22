@@ -17,6 +17,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/announce"
 	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/imageupdate"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // An image update that changed nothing takes back the restart it announced.
@@ -156,7 +157,7 @@ func TestAPressWhileTheUpdaterWorksLeavesTheRestartStanding(t *testing.T) {
 func imageUpdateUnderTest(t *testing.T) (*UpdateHandler, *announce.Hub, string) {
 	t.Helper()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	hub := announce.New()
 
 	// The updater's sign of life, as it writes it on every round - on a round of

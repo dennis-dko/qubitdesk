@@ -14,6 +14,7 @@ import (
 
 	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A restart into a database that does not answer is refused before anything is
@@ -28,7 +29,7 @@ import (
 // replace this test process with a fresh copy of itself where execve exists.
 // Not parallel, because the stored connection is read from the working directory.
 func TestARestartIntoADatabaseThatDoesNotAnswerIsRefused(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	// Nothing listens on port 1, so the probe is refused at once.
 	stored := appconfig.Datasource{
@@ -89,7 +90,7 @@ func TestARestartIntoADatabaseThatDoesNotAnswerIsRefused(t *testing.T) {
 //
 // Not parallel, because the stored connection is read from the working directory.
 func TestARestartIntoADatabaseTheStartCouldNotUseIsRefused(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	sqliteWith(t, "foreign", "CREATE TABLE users (id INTEGER)")
 	sqliteWith(t, "newer",

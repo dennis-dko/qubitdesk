@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // The question whether the new database is to hold demo data travels with the
@@ -75,7 +77,7 @@ func TestASaveAskingForTheDemoAndABackupIsRefused(t *testing.T) {
 func saveTo(t *testing.T, extra string) (*server, *httptest.ResponseRecorder) {
 	t.Helper()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 
 	s := &server{
 		cfg:  Config{Token: "the-token", DatasourceFile: filepath.Join(dir, "datasource.json"), Logf: t.Logf},

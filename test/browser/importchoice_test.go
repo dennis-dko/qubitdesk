@@ -13,6 +13,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/spreadsheet"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A checked file ticks the rows that would do something, and only the ticked
@@ -99,7 +100,7 @@ func writeBook(t *testing.T, name string, book []byte, err error) string {
 		t.Fatalf("building %s: %v", name, err)
 	}
 
-	path := filepath.Join(t.TempDir(), name)
+	path := filepath.Join(tempdir.New(t), name)
 	if err := os.WriteFile(path, book, 0o600); err != nil {
 		t.Fatalf("writing %s: %v", name, err)
 	}

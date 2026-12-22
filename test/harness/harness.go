@@ -379,7 +379,7 @@ func startOnce(t *testing.T, withDatabase bool, env ...string) (*App, error) {
 		t.Fatal("harness.Build() was not called from TestMain")
 	}
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 
 	// GoFr resolves ./configs relative to the working directory, so the real
 	// configuration is copied beside the binary rather than approximated.

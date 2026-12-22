@@ -13,6 +13,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 	"github.com/dennis-dko/qubitdesk/internal/support/i18n"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // The page is handed out with its sentences in every language but English
@@ -284,7 +285,7 @@ func TestTheInstallerPageSaysNothingItCannotTranslate(t *testing.T) {
 // there. The comment on the handover already said neither may be told it
 // succeeded and the file must not be written twice; this holds it to that.
 func TestASecondAnswerIsRefusedOnceAConnectionIsSaved(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	file := filepath.Join(dir, "datasource.json")
 
 	s := &server{
@@ -332,7 +333,7 @@ func TestASecondAnswerIsRefusedOnceAConnectionIsSaved(t *testing.T) {
 // of password pending from the first minute of an installation it would not
 // change at all.
 func TestTheConnectionHandedOverIsTheOneTheNextStartReads(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	file := filepath.Join(dir, "datasource.json")
 
 	s := &server{

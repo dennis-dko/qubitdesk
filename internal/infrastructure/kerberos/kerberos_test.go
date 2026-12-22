@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/test/kerberostest"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // served sends header to the acceptor and says what it answered and whom next
@@ -36,7 +37,7 @@ func served(t *testing.T, acceptor *Acceptor, header string) (int, http.Header, 
 func acceptorFor(t *testing.T, secret string) *Acceptor {
 	t.Helper()
 
-	acceptor, err := Load(kerberostest.KeytabFile(t, t.TempDir(), secret), "", nil)
+	acceptor, err := Load(kerberostest.KeytabFile(t, tempdir.New(t), secret), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +66,7 @@ func TestATicketForThisServiceSaysWhoseItIs(t *testing.T) {
 func TestTicketsInQuickSuccessionAreNotTakenForReplays(t *testing.T) {
 	var log logged
 
-	acceptor, err := Load(kerberostest.KeytabFile(t, t.TempDir(), "the-service-secret"), "", &log)
+	acceptor, err := Load(kerberostest.KeytabFile(t, tempdir.New(t), "the-service-secret"), "", &log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +119,7 @@ func TestATicketFromAnotherRealmIsRefused(t *testing.T) {
 }
 
 func TestAKeytabThatDoesNotHoldTheNamedServiceIsRefused(t *testing.T) {
-	path := kerberostest.KeytabFile(t, t.TempDir(), "the-service-secret")
+	path := kerberostest.KeytabFile(t, tempdir.New(t), "the-service-secret")
 
 	if _, err := Load(path, "HTTP/elsewhere.example.com", nil); err == nil {
 		t.Error("a keytab without the named service was accepted")
@@ -150,7 +151,7 @@ func (l *logged) Debugf(format string, args ...any) {
 func TestARefusedTicketSaysWhyInTheLog(t *testing.T) {
 	var log logged
 
-	acceptor, err := Load(kerberostest.KeytabFile(t, t.TempDir(), "the-service-secret"), "", &log)
+	acceptor, err := Load(kerberostest.KeytabFile(t, tempdir.New(t), "the-service-secret"), "", &log)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,6 +14,7 @@ import (
 	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/selfupdate"
 	"github.com/dennis-dko/qubitdesk/internal/support/hosting"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // An image update into a database that does not answer is refused before
@@ -27,7 +28,7 @@ import (
 //
 // Not parallel, because the stored connection is read from the working directory.
 func TestAnImageUpdateIntoADatabaseThatDoesNotAnswerIsRefused(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	stored := appconfig.Datasource{
 		Dialect: "postgres", Name: "qubitdesk", Host: "127.0.0.1", Port: "1",
@@ -75,7 +76,7 @@ func TestABinaryUpdateIntoADatabaseThatDoesNotAnswerIsRefusedBeforeItIsAnnounced
 		t.Skip("in a container the binary is not what an update replaces")
 	}
 
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	stored := appconfig.Datasource{
 		Dialect: "postgres", Name: "qubitdesk", Host: "127.0.0.1", Port: "1",
@@ -140,7 +141,7 @@ func binarySuffix() string {
 //
 // Not parallel, because the stored connection is read from the working directory.
 func TestAnImageUpdateIntoAnotherApplicationsDatabaseIsRefused(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	sqliteWith(t, "foreign", "CREATE TABLE users (id INTEGER)")
 

@@ -11,6 +11,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/dennis-dko/qubitdesk/internal/support/spreadsheet"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A session that has ended takes the screen with it, uploads included.
@@ -42,7 +43,7 @@ func TestAnEndedSessionDuringAnUploadHandsBackTheScreen(t *testing.T) {
 		t.Fatalf("building the workbook: %v", err)
 	}
 
-	path := filepath.Join(t.TempDir(), "people.xlsx")
+	path := filepath.Join(tempdir.New(t), "people.xlsx")
 	if err := os.WriteFile(path, book, 0o600); err != nil {
 		t.Fatalf("writing the workbook: %v", err)
 	}

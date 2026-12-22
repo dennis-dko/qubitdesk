@@ -16,6 +16,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/support/spreadsheet"
 	"github.com/dennis-dko/qubitdesk/test/harness"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // An import checked by one account leaves nothing behind for the next.
@@ -30,7 +31,7 @@ import (
 func TestASignOutTakesAnImportsFileAndVerdictWithIt(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 
 	people, err := spreadsheet.WriteUsers("en", []spreadsheet.UserRow{
 		{Name: "A name of somebody else's", Email: "else@example.com", Roles: "agent"},

@@ -8,13 +8,15 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A telephone's picture is made half as wide and half as high, and one already
 // no wider than that is left byte for byte as it was, so running the camera's
 // last step twice changes nothing the second time.
 func TestAPictureIsMadeHalfATelephoneWideOnce(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 
 	write := func(name string, w, h int) string {
 		picture := image.NewRGBA(image.Rect(0, 0, w, h))

@@ -11,6 +11,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/dennis-dko/qubitdesk/internal/support/spreadsheet"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A form pressed twice writes once.
@@ -93,7 +94,7 @@ func TestAnImportPressedTwiceImportsOnce(t *testing.T) {
 		t.Fatalf("building the workbook: %v", err)
 	}
 
-	path := filepath.Join(t.TempDir(), "once.xlsx")
+	path := filepath.Join(tempdir.New(t), "once.xlsx")
 	if err := os.WriteFile(path, book, 0o600); err != nil {
 		t.Fatalf("writing the workbook: %v", err)
 	}

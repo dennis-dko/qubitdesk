@@ -7,6 +7,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/backup"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A settings row that no longer decodes reads as nothing stored, for every
@@ -50,7 +51,7 @@ func TestACorruptSettingReadsAsNothingStored(t *testing.T) {
 		t.Errorf("the provider reads %+v, %v; want none", got, err)
 	}
 
-	plan, err := service.NewBackupService(store, nil, backup.NewDirectory(t.TempDir()), "", nil).Plan(ctx)
+	plan, err := service.NewBackupService(store, nil, backup.NewDirectory(tempdir.New(t)), "", nil).Plan(ctx)
 	if err != nil || plan != (model.BackupPlan{}).Normalized() {
 		t.Errorf("the backup plan reads %+v, %v; want the default one", plan, err)
 	}

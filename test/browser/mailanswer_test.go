@@ -13,6 +13,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/dennis-dko/qubitdesk/test/smtptest"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // An answer by mail is written on the ticket once mail can go out. The channel
@@ -93,7 +94,7 @@ func TestAnAnswerByMailIsWrittenOnTheTicket(t *testing.T) {
 		}
 	}
 
-	report := filepath.Join(t.TempDir(), "jam report.txt")
+	report := filepath.Join(tempdir.New(t), "jam report.txt")
 	if err := os.WriteFile(report, []byte("The roller is worn."), 0o600); err != nil {
 		t.Fatal(err)
 	}

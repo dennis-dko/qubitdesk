@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"path/filepath"
 	"testing"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A download that cannot be started keeps the reason it could not.
@@ -13,7 +15,7 @@ import (
 // The refusal was written with %v, so the words survived and the error did not:
 // a caller asking whether the file was simply not there got no for an answer.
 func TestADownloadThatCannotStartKeepsItsCause(t *testing.T) {
-	missing := filepath.Join(t.TempDir(), "never-downloaded"+exeSuffix())
+	missing := filepath.Join(tempdir.New(t), "never-downloaded"+exeSuffix())
 
 	err := runnable(context.Background(), missing, "v9.9.9")
 	if err == nil {

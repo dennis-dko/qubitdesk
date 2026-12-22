@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A download that stops arriving is given up, and one that is merely slow is not.
@@ -60,7 +62,7 @@ func TestADownloadThatStopsArrivingIsGivenUp(t *testing.T) {
 	steady := sha256.Sum256([]byte(strings.Repeat("slow but steady ", 8)))
 
 	if err := source.download(context.Background(), server.URL+"/slow",
-		filepath.Join(t.TempDir(), "slow"), hex.EncodeToString(steady[:])); err != nil {
+		filepath.Join(tempdir.New(t), "slow"), hex.EncodeToString(steady[:])); err != nil {
 		t.Fatalf("a download that kept arriving was given up: %v", err)
 	}
 
@@ -68,7 +70,7 @@ func TestADownloadThatStopsArrivingIsGivenUp(t *testing.T) {
 
 	go func() {
 		done <- source.download(context.Background(), server.URL+"/silent",
-			filepath.Join(t.TempDir(), "silent"), "whatever it would have been")
+			filepath.Join(tempdir.New(t), "silent"), "whatever it would have been")
 	}()
 
 	select {

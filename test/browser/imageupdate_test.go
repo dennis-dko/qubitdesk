@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/chromedp/chromedp"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // The version card says what the last image update came to, where it left this
@@ -32,7 +34,7 @@ func TestTheUpdateCardSaysWhatTheLastImageUpdateCameTo(t *testing.T) {
 	}))
 	defer feed.Close()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 
 	if err := os.WriteFile(filepath.Join(dir, "result"), []byte("none"), 0o600); err != nil {
 		t.Fatalf("cannot leave the updater's answer: %v", err)

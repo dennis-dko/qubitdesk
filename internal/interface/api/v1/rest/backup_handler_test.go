@@ -16,6 +16,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/backup"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // keepOne is a settings store whose backup plan keeps one backup.
@@ -61,7 +62,7 @@ func TestABackupMadeByHandWhoseOldestCannotGoIsAnsweredAsMade(t *testing.T) {
 	}
 
 	backups := service.NewBackupService(keepOne{}, dump,
-		lockedFolder{backup.NewDirectory(filepath.Join(t.TempDir(), "backups"))}, "the server's own passphrase",
+		lockedFolder{backup.NewDirectory(filepath.Join(tempdir.New(t), "backups"))}, "the server's own passphrase",
 		func(context.Context) *time.Location { return time.UTC }).
 		WithClock(func() time.Time { return clock })
 

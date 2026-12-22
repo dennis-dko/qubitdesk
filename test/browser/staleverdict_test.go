@@ -11,6 +11,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/dennis-dko/qubitdesk/internal/support/spreadsheet"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // Choosing another file takes the last file's verdict off the screen for good.
@@ -41,7 +42,7 @@ func TestChoosingAnotherFileDoesNotBringTheOldVerdictBack(t *testing.T) {
 			t.Fatalf("building %s: %v", name, err)
 		}
 
-		path := filepath.Join(t.TempDir(), name)
+		path := filepath.Join(tempdir.New(t), name)
 		if err := os.WriteFile(path, book, 0o600); err != nil {
 			t.Fatalf("writing %s: %v", name, err)
 		}

@@ -13,6 +13,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 	"github.com/dennis-dko/qubitdesk/internal/support/backup"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 const backupPassphrase = "the server's own passphrase"
@@ -30,7 +31,7 @@ func backups(t *testing.T, passphrase string, zone *time.Location) (*service.Bac
 		return 1, err
 	}
 
-	s := service.NewBackupService(newStubSettings(), dump, backup.NewDirectory(filepath.Join(t.TempDir(), "backups")),
+	s := service.NewBackupService(newStubSettings(), dump, backup.NewDirectory(filepath.Join(tempdir.New(t), "backups")),
 		passphrase, func(context.Context) *time.Location { return zone }).
 		WithClock(func() time.Time { return clock })
 
@@ -179,7 +180,7 @@ func TestAScheduledBackupDueWhileOneIsBeingMadeIsNotQueued(t *testing.T) {
 		return 1, err
 	}
 
-	s := service.NewBackupService(newStubSettings(), dump, backup.NewDirectory(filepath.Join(t.TempDir(), "backups")),
+	s := service.NewBackupService(newStubSettings(), dump, backup.NewDirectory(filepath.Join(tempdir.New(t), "backups")),
 		backupPassphrase, func(context.Context) *time.Location { return time.UTC }).
 		WithClock(func() time.Time { return clock })
 
@@ -256,7 +257,7 @@ func TestABackupKeptWhileTheOldestCannotGoIsStillMade(t *testing.T) {
 	}
 
 	s := service.NewBackupService(newStubSettings(), dump,
-		stuckFolder{backup.NewDirectory(filepath.Join(t.TempDir(), "backups"))}, backupPassphrase,
+		stuckFolder{backup.NewDirectory(filepath.Join(tempdir.New(t), "backups"))}, backupPassphrase,
 		func(context.Context) *time.Location { return time.UTC }).
 		WithClock(func() time.Time { return clock })
 

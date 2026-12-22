@@ -26,7 +26,7 @@ func installerOn(t *testing.T) *server {
 
 	return &server{
 		cfg: Config{
-			Token: "the-token", DatasourceFile: filepath.Join(t.TempDir(), "datasource.json"),
+			Token: "the-token", DatasourceFile: filepath.Join(tempdir.New(t), "datasource.json"),
 			Chain: contentChain, Logf: t.Logf,
 		},
 		done: make(chan handover, 1),

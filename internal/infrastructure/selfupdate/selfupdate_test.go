@@ -194,7 +194,7 @@ func stagedRelease(t *testing.T, version, sum string, body []byte) (*Source, Rel
 		Version: version,
 		asset:   server.URL + "/bin",
 		sums:    server.URL + "/sums",
-	}, filepath.Join(t.TempDir(), "staged")
+	}, filepath.Join(tempdir.New(t), "staged")
 }
 
 // What is downloaded is executable, because it is about to be the application.
@@ -394,7 +394,7 @@ func TestOneFunctionDecidesWhichFileThisProgramIs(t *testing.T) {
 func workingProgram(t *testing.T, marker string) []byte {
 	t.Helper()
 
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	source := filepath.Join(dir, "main.go")
 
 	program := `package main
@@ -673,7 +673,7 @@ func TestStartingTheNewVersionKeepsThePreviousOne(t *testing.T) {
 // of those it was but that the binary at the installation's own path is the one
 // that was working a moment ago, rather than nothing at all.
 func TestTheSwapPutsTheWorkingBinaryBackIfTheInstallFails(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	self := filepath.Join(dir, "qubitdesk"+exeSuffix())
 
 	if err := os.WriteFile(self, []byte("the version that works"), 0o600); err != nil {
@@ -717,7 +717,7 @@ func TestTheSwapPutsTheWorkingBinaryBackIfTheInstallFails(t *testing.T) {
 // .pending. A swap that installed correctly and wrote neither would look exactly
 // like a swap that had not run.
 func TestTheSwapKeepsThePreviousBinaryAndNotesTheVersion(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	self := filepath.Join(dir, "qubitdesk"+exeSuffix())
 	staged := filepath.Join(dir, "staged")
 
@@ -975,7 +975,7 @@ func renamesFailing(refused ...[2]string) renamer {
 // so, where the binary went and what puts it back. It said only that the new one
 // could not be put in place, and every screen was then told nothing had changed.
 func TestASwapThatCannotPutTheRunningBinaryBackSaysWhereItIs(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	self := filepath.Join(dir, "qubitdesk"+exeSuffix())
 	staged := filepath.Join(dir, "staged")
 
@@ -1004,7 +1004,7 @@ func TestASwapThatCannotPutTheRunningBinaryBackSaysWhereItIs(t *testing.T) {
 // The same of a rollback: when the previous version cannot be put in place and
 // the one it was replacing cannot be put back, the answer says where both are.
 func TestARollbackThatCannotPutEitherVersionBackSaysWhereTheyAre(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 	self := filepath.Join(dir, "qubitdesk"+exeSuffix())
 
 	for path, content := range map[string]string{self: "the version that failed", self + ".old": "the one before"} {

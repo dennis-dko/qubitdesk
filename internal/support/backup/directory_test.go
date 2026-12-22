@@ -6,13 +6,15 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A backup kept in the directory is listed, newest first, read back whole and
 // removed; and nothing in the folder that is not a backup is listed, read or
 // removed, whatever name a request asks for.
 func TestTheDirectoryKeepsBackupsAndNothingElse(t *testing.T) {
-	folder := filepath.Join(t.TempDir(), "backups")
+	folder := filepath.Join(tempdir.New(t), "backups")
 	dir := NewDirectory(folder)
 
 	if stored, err := dir.List(); err != nil || len(stored) != 0 {

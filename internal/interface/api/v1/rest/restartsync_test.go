@@ -16,6 +16,7 @@ import (
 
 	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/restart"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // directoryRuns stands in for the directory synchronisation: a run is under way
@@ -41,7 +42,7 @@ func (r *directoryRuns) HoldOff() (func(), bool) {
 // the process replaced by a stand-in that reports each call and then fails.
 func restartFor(t *testing.T, runs *directoryRuns) (*RestartHandler, chan struct{}) {
 	t.Helper()
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	running := appconfig.Datasource{Dialect: "sqlite", Name: "qubitdesk"}
 	h := NewRestartHandler(nil, NewAuthorizer(false), appconfig.Config{}, running, false, appconfig.Telemetry{}).

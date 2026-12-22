@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A save that cannot be finished leaves the connection that was working.
@@ -34,7 +35,7 @@ import (
 // past a kilobyte, its next line was refused, and the package failed after every
 // test in it had passed. The save is made bigger than the limit instead.
 func TestASaveThatCannotFinishLeavesTheWorkingConnection(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "configs")
+	dir := filepath.Join(tempdir.New(t), "configs")
 	path := filepath.Join(dir, "datasource.json")
 	working := config.Datasource{Dialect: "postgres", Name: "qubitdesk", Host: "db", User: "qubitdesk", Password: "secret"}
 

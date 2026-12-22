@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // refused is as much of a refusal as these cases read.
@@ -36,7 +38,7 @@ func refusalOf(t *testing.T, rec *httptest.ResponseRecorder) refused {
 // wrong token and for an empty field, had none for this and printed the server's.
 func TestAFailedProbeIsNamedAndKeepsWhatTheDriverSaid(t *testing.T) {
 	s := &server{
-		cfg:  Config{Token: "the-token", DatasourceFile: filepath.Join(t.TempDir(), "datasource.json"), Logf: t.Logf},
+		cfg:  Config{Token: "the-token", DatasourceFile: filepath.Join(tempdir.New(t), "datasource.json"), Logf: t.Logf},
 		done: make(chan handover, 1),
 	}
 
@@ -78,7 +80,7 @@ func TestAFailedProbeIsNamedAndKeepsWhatTheDriverSaid(t *testing.T) {
 // in a container goes wrong, and the operating system's words for it are all the
 // detail there is.
 func TestAConnectionThatCannotBeSavedIsNamed(t *testing.T) {
-	dir := t.TempDir()
+	dir := tempdir.New(t)
 
 	// A file where the directory should be, which no platform can write into.
 	blocker := filepath.Join(dir, "configs")
@@ -130,7 +132,7 @@ func TestAConnectionThatCannotBeSavedIsNamed(t *testing.T) {
 // is passed on as it is, and the server is given it without its quotes.
 func TestAConnectionTheDriverWouldReadOtherwiseIsRefused(t *testing.T) {
 	s := &server{
-		cfg:  Config{Token: "the-token", DatasourceFile: filepath.Join(t.TempDir(), "datasource.json"), Logf: t.Logf},
+		cfg:  Config{Token: "the-token", DatasourceFile: filepath.Join(tempdir.New(t), "datasource.json"), Logf: t.Logf},
 		done: make(chan handover, 1),
 	}
 

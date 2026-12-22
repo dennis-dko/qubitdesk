@@ -6,6 +6,8 @@ import (
 
 	"gofr.dev/pkg/gofr/config"
 	"gofr.dev/pkg/gofr/container"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A start with no database is refused because unavailable says so, and it has
@@ -22,7 +24,7 @@ func TestAStartWithoutADatabaseIsToldApartFromOneWithIt(t *testing.T) {
 
 	opened := container.NewContainer(config.NewMockConfig(map[string]string{
 		"DB_DIALECT": "sqlite",
-		"DB_NAME":    filepath.Join(t.TempDir(), "probe"),
+		"DB_NAME":    filepath.Join(tempdir.New(t), "probe"),
 	}))
 	t.Cleanup(func() { _ = opened.Close() })
 

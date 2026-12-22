@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/chromedp/chromedp"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // aPictureFile writes a PNG of a photograph's shape to a file a case can choose.
@@ -26,7 +28,7 @@ func aPictureFile(t *testing.T) string {
 		}
 	}
 
-	path := filepath.Join(t.TempDir(), "me.png")
+	path := filepath.Join(tempdir.New(t), "me.png")
 
 	file, err := os.Create(path)
 	if err != nil {

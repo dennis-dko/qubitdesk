@@ -12,6 +12,7 @@ import (
 	"github.com/chromedp/chromedp"
 
 	"github.com/dennis-dko/qubitdesk/test/harness"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // The backup file is chosen on a field of the installer's own rather than with
@@ -28,7 +29,7 @@ func TestTheInstallerSaysWhichBackupFileWasChosen(t *testing.T) {
 	ctx, done := installerInGerman(t, app)
 	defer done()
 
-	path := filepath.Join(t.TempDir(), "qubitdesk-20261120-001922.qdbak")
+	path := filepath.Join(tempdir.New(t), "qubitdesk-20261120-001922.qdbak")
 	if err := os.WriteFile(path, bytes.Repeat([]byte{1}, 3290), 0o600); err != nil {
 		t.Fatalf("writing a file to choose: %v", err)
 	}

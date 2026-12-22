@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/chromedp/cdproto/browser"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // Everything about the account leaves from My account as a ZIP, named in the
@@ -21,7 +23,7 @@ func TestEverythingAboutTheAccountLeavesFromMyAccount(t *testing.T) {
 	p.showView("settings")
 	p.showTabOf("#export-me")
 
-	into := t.TempDir()
+	into := tempdir.New(t)
 
 	p.run("take downloads here", browser.SetDownloadBehavior(browser.SetDownloadBehaviorBehaviorAllow).
 		WithDownloadPath(filepath.FromSlash(into)).WithEventsEnabled(true))

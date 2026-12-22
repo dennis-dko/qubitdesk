@@ -15,6 +15,7 @@ import (
 	"gofr.dev/pkg/gofr/logging"
 
 	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A connection that does not answer is not saved.
@@ -28,7 +29,7 @@ import (
 // Not parallel, because the stored connection is written to the working
 // directory.
 func TestAConnectionThatDoesNotAnswerIsNotSaved(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	running := appconfig.Datasource{Dialect: "sqlite", Name: "qubitdesk.db"}
 	h := NewSettingsHandler(nil, NewAuthorizer(false), nil, "sqlite", appconfig.Telemetry{}, "test", nil, nil).
@@ -66,7 +67,7 @@ func TestAConnectionThatDoesNotAnswerIsNotSaved(t *testing.T) {
 // process is the proof, and a server that is down for a moment should not stop
 // somebody saving the card unchanged.
 func TestTheConnectionInUseIsSavedWithoutAProbe(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	running := appconfig.Datasource{
 		Dialect: "postgres", Name: "qubitdesk", Host: "127.0.0.1", Port: "1",

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // A backup staged by a process that did not live to name it is a whole sealed
@@ -13,7 +15,7 @@ import (
 // kept in the folder takes it away - but only one too old to be a backup still
 // being written, which takes seconds.
 func TestAStagedBackupADeadProcessLeftGoesWithTheNextOne(t *testing.T) {
-	folder := filepath.Join(t.TempDir(), "backups")
+	folder := filepath.Join(tempdir.New(t), "backups")
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
