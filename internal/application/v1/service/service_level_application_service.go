@@ -155,8 +155,8 @@ func (s *SLAApplicationService) apply(
 		}
 	}
 
-	if cmd.Valid != nil {
-		level.Valid = *cmd.Valid
+	if !applyValidity(&level.Valid, &level.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	if len(invalid) > 0 {

@@ -167,8 +167,8 @@ func (s *ExecPlanApplicationService) apply(plan *model.ExecPlan, cmd command.Exe
 		plan.Description = description
 	}
 
-	if cmd.Valid != nil {
-		plan.Valid = *cmd.Valid
+	if !applyValidity(&plan.Valid, &plan.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	plan.Type, plan.Weekdays, plan.Times, plan.Events = kind, weekdays, times, events

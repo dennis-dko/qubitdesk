@@ -117,26 +117,28 @@ func (h *JobHandler) Runs(c *gofr.Context) (any, error) {
 // JobResponse is a job: its filter, the macros it runs in order, the plans
 // that say when, and when it last ran - null for never.
 type JobResponse struct {
-	ID          uint             `json:"id"`
-	Name        string           `json:"name"`
-	Description string           `json:"description"`
-	Valid       bool             `json:"valid"`
-	Filter      TicketFilterBody `json:"filter"`
-	MacroIDs    []uint           `json:"macroIds"`
-	PlanIDs     []uint           `json:"planIds"`
-	LastRunAt   *time.Time       `json:"lastRunAt"`
+	ID          uint   `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Valid       bool   `json:"valid"`
+	ValidityResponse
+	Filter    TicketFilterBody `json:"filter"`
+	MacroIDs  []uint           `json:"macroIds"`
+	PlanIDs   []uint           `json:"planIds"`
+	LastRunAt *time.Time       `json:"lastRunAt"`
 }
 
 // JobRequest creates or changes a job; on a change an absent field stays as it
 // was, and its filter, macros and plans, where sent, take the place of what
 // the job had.
 type JobRequest struct {
-	Name        *string           `json:"name"`
-	Description *string           `json:"description"`
-	Valid       *bool             `json:"valid"`
-	Filter      *TicketFilterBody `json:"filter"`
-	MacroIDs    *[]uint           `json:"macroIds"`
-	PlanIDs     *[]uint           `json:"planIds"`
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	Valid       *bool   `json:"valid"`
+	ValidityRequest
+	Filter   *TicketFilterBody `json:"filter"`
+	MacroIDs *[]uint           `json:"macroIds"`
+	PlanIDs  *[]uint           `json:"planIds"`
 }
 
 // nonNil is a list as the API hands it out: empty rather than null.
@@ -150,7 +152,7 @@ func nonNil(ids []uint) []uint {
 
 func newJobResponse(job *model.Job) JobResponse {
 	return JobResponse{
-		ID: job.ID, Name: job.Name, Description: job.Description, Valid: job.Valid,
+		ID: job.ID, Name: job.Name, Description: job.Description, Valid: job.Valid, ValidityResponse: validityResponse(job.Valid, job.InvalidForNow),
 		Filter:   newTicketFilterBody(job.Filter),
 		MacroIDs: nonNil(job.MacroIDs), PlanIDs: nonNil(job.PlanIDs), LastRunAt: job.LastRunAt,
 	}
@@ -158,7 +160,7 @@ func newJobResponse(job *model.Job) JobResponse {
 
 func (r JobRequest) command() command.JobCommand {
 	cmd := command.JobCommand{
-		Name: r.Name, Description: r.Description, Valid: r.Valid, MacroIDs: r.MacroIDs, PlanIDs: r.PlanIDs,
+		Name: r.Name, Description: r.Description, Valid: r.Valid, Validity: r.validity(), MacroIDs: r.MacroIDs, PlanIDs: r.PlanIDs,
 	}
 
 	if r.Filter != nil {

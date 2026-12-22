@@ -31,6 +31,7 @@ type QueueResponse struct {
 	FollowUp      string `json:"followUp"`
 	UnlockMinutes int    `json:"unlockMinutes"`
 	Valid         bool   `json:"valid"`
+	ValidityResponse
 
 	// Portal says whether customers open tickets in the queue from the portal.
 	Portal bool `json:"portal"`
@@ -72,15 +73,16 @@ type QueueAccessResponse struct {
 // as it was; ClearParent moves the queue to the top, because a ParentID sent as
 // null cannot be told apart from one that was not sent.
 type QueueRequest struct {
-	Name          *string               `json:"name"`
-	ParentID      *uint                 `json:"parentId"`
-	ClearParent   bool                  `json:"clearParent"`
-	Description   *string               `json:"description"`
-	FollowUp      *string               `json:"followUp"`
-	UnlockMinutes *int                  `json:"unlockMinutes"`
-	Valid         *bool                 `json:"valid"`
-	Portal        *bool                 `json:"portal"`
-	Access        *[]QueueAccessRequest `json:"access"`
+	Name          *string `json:"name"`
+	ParentID      *uint   `json:"parentId"`
+	ClearParent   bool    `json:"clearParent"`
+	Description   *string `json:"description"`
+	FollowUp      *string `json:"followUp"`
+	UnlockMinutes *int    `json:"unlockMinutes"`
+	Valid         *bool   `json:"valid"`
+	ValidityRequest
+	Portal *bool                 `json:"portal"`
+	Access *[]QueueAccessRequest `json:"access"`
 
 	ServiceLevelID    *uint `json:"serviceLevelId"`
 	ClearServiceLevel bool  `json:"clearServiceLevel"`
@@ -116,7 +118,7 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 
 	return QueueResponse{
 		ID: queue.ID, Name: queue.Name, ParentID: queue.ParentID, Description: queue.Description,
-		FollowUp: string(queue.FollowUp), UnlockMinutes: queue.UnlockMinutes, Valid: queue.Valid, Portal: queue.Portal,
+		FollowUp: string(queue.FollowUp), UnlockMinutes: queue.UnlockMinutes, Valid: queue.Valid, ValidityResponse: validityResponse(queue.Valid, queue.InvalidForNow), Portal: queue.Portal,
 		ServiceLevelID: queue.ServiceLevelID, SystemAddressID: queue.SystemAddressID, Signature: queue.Signature,
 		AutoReply: queue.AutoReply, FollowUpRejection: queue.FollowUpRejection, Reach: string(reach),
 		Access: access,
@@ -126,7 +128,7 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 func (r QueueRequest) command() command.QueueCommand {
 	cmd := command.QueueCommand{
 		Name: r.Name, ParentID: r.ParentID, ClearParent: r.ClearParent, Description: r.Description,
-		FollowUp: r.FollowUp, UnlockMinutes: r.UnlockMinutes, Valid: r.Valid, Portal: r.Portal,
+		FollowUp: r.FollowUp, UnlockMinutes: r.UnlockMinutes, Valid: r.Valid, Validity: r.validity(), Portal: r.Portal,
 		ServiceLevelID: r.ServiceLevelID, ClearServiceLevel: r.ClearServiceLevel,
 		SystemAddressID: r.SystemAddressID, ClearSystemAddress: r.ClearSystemAddress,
 		Signature: r.Signature, AutoReply: r.AutoReply, FollowUpRejection: r.FollowUpRejection,

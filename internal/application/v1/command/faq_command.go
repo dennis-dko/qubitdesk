@@ -1,5 +1,7 @@
 package command
 
+import "github.com/dennis-dko/qubitdesk/internal/domain/model"
+
 // FAQCategoryCommand creates or changes a category of the knowledge base. On a
 // change an absent field stays as it was; ClearParent puts the category at the
 // top again, which an absent ParentID cannot say.
@@ -9,6 +11,9 @@ type FAQCategoryCommand struct {
 	ParentID    *uint
 	ClearParent bool
 	Valid       *bool
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity *model.Validity
 }
 
 // FAQArticleCommand creates or changes an article of the knowledge base. On a
@@ -21,4 +26,7 @@ type FAQArticleCommand struct {
 	Visibility *string
 	Language   *string
 	Valid      *bool
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity *model.Validity
 }

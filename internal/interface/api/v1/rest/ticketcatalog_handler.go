@@ -37,8 +37,9 @@ type TicketStateResponse struct {
 	Type        string `json:"type"`
 	Description string `json:"description"`
 	Valid       bool   `json:"valid"`
-	IsSystem    bool   `json:"isSystem"`
-	NextStateID *uint  `json:"nextStateId"`
+	ValidityResponse
+	IsSystem    bool  `json:"isSystem"`
+	NextStateID *uint `json:"nextStateId"`
 }
 
 // TicketStateRequest creates or changes a state; on a change an absent field is
@@ -48,7 +49,8 @@ type TicketStateRequest struct {
 	Type        *string `json:"type"`
 	Description *string `json:"description"`
 	Valid       *bool   `json:"valid"`
-	NextStateID *uint   `json:"nextStateId"`
+	ValidityRequest
+	NextStateID *uint `json:"nextStateId"`
 }
 
 // TicketPriorityResponse is a priority as the API hands it out.
@@ -58,7 +60,8 @@ type TicketPriorityResponse struct {
 	Level       int    `json:"level"`
 	Description string `json:"description"`
 	Valid       bool   `json:"valid"`
-	IsSystem    bool   `json:"isSystem"`
+	ValidityResponse
+	IsSystem bool `json:"isSystem"`
 }
 
 // TicketPriorityRequest creates or changes a priority; on a change an absent
@@ -68,6 +71,7 @@ type TicketPriorityRequest struct {
 	Level       *int    `json:"level"`
 	Description *string `json:"description"`
 	Valid       *bool   `json:"valid"`
+	ValidityRequest
 }
 
 // TicketTypeResponse is a type as the API hands it out.
@@ -76,7 +80,8 @@ type TicketTypeResponse struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Valid       bool   `json:"valid"`
-	IsSystem    bool   `json:"isSystem"`
+	ValidityResponse
+	IsSystem bool `json:"isSystem"`
 }
 
 // TicketTypeRequest creates or changes a type; on a change an absent field is
@@ -85,25 +90,26 @@ type TicketTypeRequest struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
 	Valid       *bool   `json:"valid"`
+	ValidityRequest
 }
 
 func newTicketStateResponse(s *model.TicketState) TicketStateResponse {
 	return TicketStateResponse{
 		ID: s.ID, Name: s.Name, Type: string(s.Type), Description: s.Description,
-		Valid: s.Valid, IsSystem: s.IsSystem, NextStateID: s.NextStateID,
+		Valid: s.Valid, ValidityResponse: validityResponse(s.Valid, s.InvalidForNow), IsSystem: s.IsSystem, NextStateID: s.NextStateID,
 	}
 }
 
 func newTicketPriorityResponse(p *model.TicketPriority) TicketPriorityResponse {
 	return TicketPriorityResponse{
 		ID: p.ID, Name: p.Name, Level: p.Level, Description: p.Description,
-		Valid: p.Valid, IsSystem: p.IsSystem,
+		Valid: p.Valid, ValidityResponse: validityResponse(p.Valid, p.InvalidForNow), IsSystem: p.IsSystem,
 	}
 }
 
 func newTicketTypeResponse(k *model.TicketType) TicketTypeResponse {
 	return TicketTypeResponse{
-		ID: k.ID, Name: k.Name, Description: k.Description, Valid: k.Valid, IsSystem: k.IsSystem,
+		ID: k.ID, Name: k.Name, Description: k.Description, Valid: k.Valid, ValidityResponse: validityResponse(k.Valid, k.InvalidForNow), IsSystem: k.IsSystem,
 	}
 }
 
@@ -371,16 +377,16 @@ func (h *TicketCatalogHandler) deleteOne(c *gofr.Context, remove func(context.Co
 
 func (r TicketStateRequest) command() command.TicketStateCommand {
 	return command.TicketStateCommand{
-		Name: r.Name, Type: r.Type, Description: r.Description, Valid: r.Valid, NextStateID: r.NextStateID,
+		Name: r.Name, Type: r.Type, Description: r.Description, Valid: r.Valid, Validity: r.validity(), NextStateID: r.NextStateID,
 	}
 }
 
 func (r TicketPriorityRequest) command() command.TicketPriorityCommand {
-	return command.TicketPriorityCommand{Name: r.Name, Level: r.Level, Description: r.Description, Valid: r.Valid}
+	return command.TicketPriorityCommand{Name: r.Name, Level: r.Level, Description: r.Description, Valid: r.Valid, Validity: r.validity()}
 }
 
 func (r TicketTypeRequest) command() command.TicketTypeCommand {
-	return command.TicketTypeCommand{Name: r.Name, Description: r.Description, Valid: r.Valid}
+	return command.TicketTypeCommand{Name: r.Name, Description: r.Description, Valid: r.Valid, Validity: r.validity()}
 }
 
 // listOf turns what a service listed into the list the API hands out.

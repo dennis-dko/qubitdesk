@@ -8,7 +8,10 @@ type Macro struct {
 	Name        string
 	Description string
 	Valid       bool
-	Actions     []MacroAction
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
+	Actions       []MacroAction
 }
 
 // MacroAction is one step of a macro: what it does, and the values it does it

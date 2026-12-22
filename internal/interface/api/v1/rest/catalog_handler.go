@@ -29,6 +29,7 @@ type CatalogItemResponse struct {
 	Functionality string `json:"functionality"`
 	Comment       string `json:"comment"`
 	Valid         bool   `json:"valid"`
+	ValidityResponse
 }
 
 // CatalogClassResponse is a class of the general catalog, with what a value of
@@ -46,18 +47,19 @@ type CatalogItemRequest struct {
 	Functionality *string `json:"functionality"`
 	Comment       *string `json:"comment"`
 	Valid         *bool   `json:"valid"`
+	ValidityRequest
 }
 
 func newCatalogItemResponse(item *model.CatalogItem) CatalogItemResponse {
 	return CatalogItemResponse{
 		ID: item.ID, Class: item.Class, Name: item.Name, Functionality: item.Functionality,
-		Comment: item.Comment, Valid: item.Valid,
+		Comment: item.Comment, Valid: item.Valid, ValidityResponse: validityResponse(item.Valid, item.InvalidForNow),
 	}
 }
 
 func (r CatalogItemRequest) command() command.CatalogItemCommand {
 	return command.CatalogItemCommand{
-		Class: r.Class, Name: r.Name, Functionality: r.Functionality, Comment: r.Comment, Valid: r.Valid,
+		Class: r.Class, Name: r.Name, Functionality: r.Functionality, Comment: r.Comment, Valid: r.Valid, Validity: r.validity(),
 	}
 }
 

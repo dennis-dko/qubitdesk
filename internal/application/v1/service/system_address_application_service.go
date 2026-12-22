@@ -126,8 +126,8 @@ func (s *SystemAddressApplicationService) apply(
 		address.Comment = strings.TrimSpace(*cmd.Comment)
 	}
 
-	if cmd.Valid != nil {
-		address.Valid = *cmd.Valid
+	if !applyValidity(&address.Valid, &address.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	switch {

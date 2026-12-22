@@ -52,6 +52,9 @@ type Queue struct {
 	// Valid says whether a ticket may still be put into the queue. One that is
 	// not keeps the tickets already in it.
 	Valid bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 
 	// Access is which roles reach the queue and how far. A role with no entry
 	// does not reach it at all.

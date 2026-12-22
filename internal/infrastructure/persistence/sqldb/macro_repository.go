@@ -22,12 +22,12 @@ func NewMacroRepository(db DB, dialect string) *MacroRepository {
 
 var _ repository.MacroRepository = (*MacroRepository)(nil)
 
-const macroColumns = "id, name, description, valid"
+const macroColumns = "id, name, description, valid, invalid_for_now"
 
 func scanMacro(row interface{ Scan(dest ...any) error }) (*model.Macro, error) {
 	var macro model.Macro
 
-	if err := row.Scan(&macro.ID, &macro.Name, &macro.Description, &macro.Valid); err != nil {
+	if err := row.Scan(&macro.ID, &macro.Name, &macro.Description, &macro.Valid, &macro.InvalidForNow); err != nil {
 		return nil, err
 	}
 
@@ -87,8 +87,8 @@ func (r *MacroRepository) Save(ctx context.Context, macro *model.Macro) (*model.
 	var id uint
 
 	err := r.withTx(ctx, func(tx base) error {
-		newID, err := tx.insert(ctx, "INSERT INTO macros (name, description, valid) VALUES (?, ?, ?)",
-			macro.Name, macro.Description, macro.Valid)
+		newID, err := tx.insert(ctx, "INSERT INTO macros (name, description, valid, invalid_for_now) VALUES (?, ?, ?, ?)",
+			macro.Name, macro.Description, macro.Valid, macro.InvalidForNow)
 		if err != nil {
 			return translateMacroErr(err, macro.Name)
 		}
@@ -106,8 +106,8 @@ func (r *MacroRepository) Save(ctx context.Context, macro *model.Macro) (*model.
 
 func (r *MacroRepository) Update(ctx context.Context, macro *model.Macro) (*model.Macro, error) {
 	err := r.withTx(ctx, func(tx base) error {
-		found, err := tx.update(ctx, "macros", "UPDATE macros SET name = ?, description = ?, valid = ? WHERE id = ?",
-			macro.ID, macro.Name, macro.Description, macro.Valid, macro.ID)
+		found, err := tx.update(ctx, "macros", "UPDATE macros SET name = ?, description = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
+			macro.ID, macro.Name, macro.Description, macro.Valid, macro.InvalidForNow, macro.ID)
 		if err != nil {
 			return translateMacroErr(err, macro.Name)
 		}

@@ -172,8 +172,8 @@ func applyField(field *model.DynamicField, cmd command.DynamicFieldCommand) []st
 		field.Customer = *cmd.Customer
 	}
 
-	if cmd.Valid != nil {
-		field.Valid = *cmd.Valid
+	if !applyValidity(&field.Valid, &field.InvalidForNow, cmd.Valid, cmd.Validity) {
+		invalid = append(invalid, "validity")
 	}
 
 	if cmd.Position != nil {

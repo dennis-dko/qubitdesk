@@ -26,6 +26,9 @@ type SystemAddress struct {
 
 	Comment string
 	Valid   bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 }
 
 // Sender is the address as a message's From is written with it.

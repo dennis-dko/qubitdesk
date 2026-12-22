@@ -363,9 +363,13 @@ func (s *TicketCatalogApplicationService) applyState(
 		state.Type = model.StateType(strings.TrimSpace(*cmd.Type))
 	}
 
-	applyCatalogEntry(&state.Name, &state.Description, &state.Valid, cmd.Name, cmd.Description, cmd.Valid)
+	applyCatalogEntry(&state.Name, &state.Description, cmd.Name, cmd.Description)
 
 	invalid := catalogEntryProblems(state.Name, state.Description)
+	if !applyValidity(&state.Valid, &state.InvalidForNow, cmd.Valid, cmd.Validity) {
+		invalid = append(invalid, "validity")
+	}
+
 	if !slices.Contains(model.StateTypes(), state.Type) {
 		invalid = append(invalid, "type")
 	}
@@ -430,9 +434,13 @@ func applyPriority(priority *model.TicketPriority, cmd command.TicketPriorityCom
 		priority.Level = *cmd.Level
 	}
 
-	applyCatalogEntry(&priority.Name, &priority.Description, &priority.Valid, cmd.Name, cmd.Description, cmd.Valid)
+	applyCatalogEntry(&priority.Name, &priority.Description, cmd.Name, cmd.Description)
 
 	invalid := catalogEntryProblems(priority.Name, priority.Description)
+	if !applyValidity(&priority.Valid, &priority.InvalidForNow, cmd.Valid, cmd.Validity) {
+		invalid = append(invalid, "validity")
+	}
+
 	if priority.Level < 1 || priority.Level > model.MaxPriorityLevel {
 		invalid = append(invalid, "level")
 	}
@@ -446,28 +454,30 @@ func applyPriority(priority *model.TicketPriority, cmd command.TicketPriorityCom
 
 // applyType is applyState for a type, which is a name and nothing that behaves.
 func applyType(kind *model.TicketType, cmd command.TicketTypeCommand) error {
-	applyCatalogEntry(&kind.Name, &kind.Description, &kind.Valid, cmd.Name, cmd.Description, cmd.Valid)
+	applyCatalogEntry(&kind.Name, &kind.Description, cmd.Name, cmd.Description)
 
-	if invalid := catalogEntryProblems(kind.Name, kind.Description); len(invalid) > 0 {
+	invalid := catalogEntryProblems(kind.Name, kind.Description)
+	if !applyValidity(&kind.Valid, &kind.InvalidForNow, cmd.Valid, cmd.Validity) {
+		invalid = append(invalid, "validity")
+	}
+
+	if len(invalid) > 0 {
 		return apperror.InvalidFields(invalid...)
 	}
 
 	return nil
 }
 
-// applyCatalogEntry writes the three fields every value has, leaving each one
-// the command is silent about as it was.
-func applyCatalogEntry(name, description *string, valid *bool, newName, newDescription *string, newValid *bool) {
+// applyCatalogEntry writes the name and the description every value has,
+// leaving each one the command is silent about as it was; its validity is
+// applyValidity's.
+func applyCatalogEntry(name, description *string, newName, newDescription *string) {
 	if newName != nil {
 		*name = strings.TrimSpace(*newName)
 	}
 
 	if newDescription != nil {
 		*description = strings.TrimSpace(*newDescription)
-	}
-
-	if newValid != nil {
-		*valid = *newValid
 	}
 }
 

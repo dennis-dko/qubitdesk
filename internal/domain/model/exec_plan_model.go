@@ -11,7 +11,10 @@ type ExecPlan struct {
 	Name        string
 	Description string
 	Valid       bool
-	Type        ExecPlanType
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
+	Type          ExecPlanType
 
 	// Weekdays and Times are a time-based plan's: the days it runs on, and the
 	// minutes after midnight it runs at on each, read off the wall in the

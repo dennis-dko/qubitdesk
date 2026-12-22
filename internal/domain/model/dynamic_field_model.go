@@ -92,8 +92,11 @@ type DynamicField struct {
 	// deleted, as a shipped state is not. No request sets it.
 	Internal bool
 
-	Valid    bool
-	Position int
+	Valid bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
+	Position      int
 }
 
 // The bounds a dynamic field is kept within: its name as an identifier, a

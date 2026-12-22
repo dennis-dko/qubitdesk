@@ -1,5 +1,7 @@
 package command
 
+import "github.com/dennis-dko/qubitdesk/internal/domain/model"
+
 // SystemAddressCommand creates a system address or changes one. Creating needs
 // Email, the address itself; changing leaves a nil field as it was.
 //
@@ -14,4 +16,7 @@ type SystemAddressCommand struct {
 	ClearQueue  bool
 	Comment     *string
 	Valid       *bool
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity *model.Validity
 }

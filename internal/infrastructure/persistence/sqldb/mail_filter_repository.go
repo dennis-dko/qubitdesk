@@ -23,7 +23,7 @@ func NewMailFilterRepository(db DB, dialect string) *MailFilterRepository {
 
 var _ repository.MailFilterRepository = (*MailFilterRepository)(nil)
 
-const mailFilterColumns = "id, name, comment, valid, stop_after_match, data"
+const mailFilterColumns = "id, name, comment, valid, invalid_for_now, stop_after_match, data"
 
 // mailFilterData is how a filter's conditions and set are kept in its data
 // column. Records are named by id, as a macro's steps name them, because a
@@ -100,8 +100,8 @@ func (r *MailFilterRepository) Save(ctx context.Context, filter *model.MailFilte
 	}
 
 	id, err := r.insert(ctx,
-		"INSERT INTO mail_filters (name, comment, valid, stop_after_match, data) VALUES (?, ?, ?, ?, ?)",
-		filter.Name, filter.Comment, filter.Valid, filter.StopAfterMatch, data)
+		"INSERT INTO mail_filters (name, comment, valid, invalid_for_now, stop_after_match, data) VALUES (?, ?, ?, ?, ?, ?)",
+		filter.Name, filter.Comment, filter.Valid, filter.InvalidForNow, filter.StopAfterMatch, data)
 	if err != nil {
 		return nil, translateMailFilterErr(err, filter.Name)
 	}
@@ -116,9 +116,9 @@ func (r *MailFilterRepository) Update(ctx context.Context, filter *model.MailFil
 	}
 
 	found, err := r.update(ctx, "mail_filters",
-		"UPDATE mail_filters SET name = ?, comment = ?, valid = ?, stop_after_match = ?, data = ? WHERE id = ?",
+		"UPDATE mail_filters SET name = ?, comment = ?, valid = ?, invalid_for_now = ?, stop_after_match = ?, data = ? WHERE id = ?",
 		filter.ID,
-		filter.Name, filter.Comment, filter.Valid, filter.StopAfterMatch, data, filter.ID)
+		filter.Name, filter.Comment, filter.Valid, filter.InvalidForNow, filter.StopAfterMatch, data, filter.ID)
 	if err != nil {
 		return nil, translateMailFilterErr(err, filter.Name)
 	}
@@ -149,7 +149,7 @@ func scanMailFilter(row interface{ Scan(dest ...any) error }) (*model.MailFilter
 		data   string
 	)
 
-	if err := row.Scan(&filter.ID, &filter.Name, &filter.Comment, &filter.Valid, &filter.StopAfterMatch,
+	if err := row.Scan(&filter.ID, &filter.Name, &filter.Comment, &filter.Valid, &filter.InvalidForNow, &filter.StopAfterMatch,
 		&data); err != nil {
 		return nil, err
 	}

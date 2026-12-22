@@ -240,8 +240,8 @@ func (s *ResponseTemplateApplicationService) apply(
 		template.QueueID = &queue
 	}
 
-	if cmd.Valid != nil {
-		template.Valid = *cmd.Valid
+	if !applyValidity(&template.Valid, &template.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	return nil

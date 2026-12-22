@@ -29,10 +29,11 @@ func NewClassDefinitionHandler(
 // CIClassResponse is a class of configuration items and the version its
 // definition stands at, 0 where it has none yet.
 type CIClassResponse struct {
-	ID      uint   `json:"id"`
-	Name    string `json:"name"`
-	Valid   bool   `json:"valid"`
-	Version int    `json:"version"`
+	ID    uint   `json:"id"`
+	Name  string `json:"name"`
+	Valid bool   `json:"valid"`
+	ValidityResponse
+	Version int `json:"version"`
 }
 
 // ClassDefinitionResponse is one version of a class's definition.
@@ -80,7 +81,8 @@ func (h *ClassDefinitionHandler) Classes(c *gofr.Context) (any, error) {
 	page := listResponse[CIClassResponse]{Items: make([]CIClassResponse, 0, len(classes))}
 	for _, entry := range classes {
 		page.Items = append(page.Items, CIClassResponse{ID: entry.Class.ID, Name: entry.Class.Name,
-			Valid: entry.Class.Valid, Version: entry.Version})
+			Valid: entry.Class.Valid, ValidityResponse: validityResponse(entry.Class.Valid, entry.Class.InvalidForNow),
+			Version: entry.Version})
 	}
 
 	page.TotalCount = uint(len(page.Items))

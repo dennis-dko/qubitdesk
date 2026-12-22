@@ -22,7 +22,7 @@ func NewServiceLevelRepository(db DB, dialect string) *ServiceLevelRepository {
 var _ repository.ServiceLevelRepository = (*ServiceLevelRepository)(nil)
 
 const serviceLevelColumns = "id, name, description, calendar_id, first_response_minutes, update_minutes, " +
-	"solution_minutes, valid, warn_percent"
+	"solution_minutes, valid, invalid_for_now, warn_percent"
 
 func scanServiceLevel(row interface{ Scan(dest ...any) error }) (*model.ServiceLevel, error) {
 	var (
@@ -31,7 +31,7 @@ func scanServiceLevel(row interface{ Scan(dest ...any) error }) (*model.ServiceL
 	)
 
 	err := row.Scan(&level.ID, &level.Name, &level.Description, &calendar, &level.FirstResponseMinutes,
-		&level.UpdateMinutes, &level.SolutionMinutes, &level.Valid, &level.WarnPercent)
+		&level.UpdateMinutes, &level.SolutionMinutes, &level.Valid, &level.InvalidForNow, &level.WarnPercent)
 	if err != nil {
 		return nil, err
 	}
@@ -86,9 +86,9 @@ func (r *ServiceLevelRepository) GetByID(ctx context.Context, id uint) (*model.S
 func (r *ServiceLevelRepository) Save(ctx context.Context, level *model.ServiceLevel) (*model.ServiceLevel, error) {
 	id, err := r.insert(ctx,
 		"INSERT INTO service_levels (name, description, calendar_id, first_response_minutes, update_minutes, "+
-			"solution_minutes, valid, warn_percent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			"solution_minutes, valid, invalid_for_now, warn_percent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		level.Name, level.Description, level.CalendarID, level.FirstResponseMinutes, level.UpdateMinutes,
-		level.SolutionMinutes, level.Valid, level.WarnPercent)
+		level.SolutionMinutes, level.Valid, level.InvalidForNow, level.WarnPercent)
 	if err != nil {
 		return nil, translateServiceLevelErr(err, level.Name)
 	}
@@ -99,10 +99,10 @@ func (r *ServiceLevelRepository) Save(ctx context.Context, level *model.ServiceL
 func (r *ServiceLevelRepository) Update(ctx context.Context, level *model.ServiceLevel) (*model.ServiceLevel, error) {
 	found, err := r.update(ctx, "service_levels",
 		"UPDATE service_levels SET name = ?, description = ?, calendar_id = ?, first_response_minutes = ?, "+
-			"update_minutes = ?, solution_minutes = ?, valid = ?, warn_percent = ? WHERE id = ?",
+			"update_minutes = ?, solution_minutes = ?, valid = ?, invalid_for_now = ?, warn_percent = ? WHERE id = ?",
 		level.ID,
 		level.Name, level.Description, level.CalendarID, level.FirstResponseMinutes, level.UpdateMinutes,
-		level.SolutionMinutes, level.Valid, level.WarnPercent, level.ID)
+		level.SolutionMinutes, level.Valid, level.InvalidForNow, level.WarnPercent, level.ID)
 	if err != nil {
 		return nil, translateServiceLevelErr(err, level.Name)
 	}

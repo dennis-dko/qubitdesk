@@ -29,6 +29,7 @@ type FAQCategoryResponse struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Valid       bool   `json:"valid"`
+	ValidityResponse
 }
 
 // FAQCategoryRequest creates or changes a category. On a change an absent field
@@ -39,19 +40,21 @@ type FAQCategoryRequest struct {
 	ParentID    *uint   `json:"parentId"`
 	ClearParent bool    `json:"clearParent"`
 	Valid       *bool   `json:"valid"`
+	ValidityRequest
 }
 
 // FAQArticleResponse is an article as the API hands it out, with the name of
 // whoever last wrote it.
 type FAQArticleResponse struct {
-	ID            uint      `json:"id"`
-	CategoryID    uint      `json:"categoryId"`
-	Title         string    `json:"title"`
-	Body          string    `json:"body"`
-	Keywords      string    `json:"keywords"`
-	Visibility    string    `json:"visibility"`
-	Language      string    `json:"language"`
-	Valid         bool      `json:"valid"`
+	ID         uint   `json:"id"`
+	CategoryID uint   `json:"categoryId"`
+	Title      string `json:"title"`
+	Body       string `json:"body"`
+	Keywords   string `json:"keywords"`
+	Visibility string `json:"visibility"`
+	Language   string `json:"language"`
+	Valid      bool   `json:"valid"`
+	ValidityResponse
 	CreatedAt     time.Time `json:"createdAt"`
 	UpdatedAt     time.Time `json:"updatedAt"`
 	UpdatedBy     *uint     `json:"updatedBy"`
@@ -76,12 +79,13 @@ type FAQArticleRequest struct {
 	Visibility *string `json:"visibility"`
 	Language   *string `json:"language"`
 	Valid      *bool   `json:"valid"`
+	ValidityRequest
 }
 
 func newFAQCategoryResponse(category *model.FAQCategory) FAQCategoryResponse {
 	return FAQCategoryResponse{
 		ID: category.ID, ParentID: category.ParentID, Name: category.Name, Description: category.Description,
-		Valid: category.Valid,
+		Valid: category.Valid, ValidityResponse: validityResponse(category.Valid, category.InvalidForNow),
 	}
 }
 
@@ -89,7 +93,7 @@ func newFAQArticleResponse(article *model.FAQArticle, names map[uint]string) FAQ
 	response := FAQArticleResponse{
 		ID: article.ID, CategoryID: article.CategoryID, Title: article.Title, Body: article.Body,
 		Keywords: article.Keywords, Visibility: string(article.Visibility), Language: article.Language,
-		Valid: article.Valid, CreatedAt: article.CreatedAt, UpdatedAt: article.UpdatedAt, UpdatedBy: article.UpdatedBy,
+		Valid: article.Valid, ValidityResponse: validityResponse(article.Valid, article.InvalidForNow), CreatedAt: article.CreatedAt, UpdatedAt: article.UpdatedAt, UpdatedBy: article.UpdatedBy,
 	}
 
 	if article.UpdatedBy != nil {
@@ -306,13 +310,13 @@ func (h *FAQHandler) respond(c *gofr.Context, article *model.FAQArticle) (any, e
 
 func (r FAQCategoryRequest) command() command.FAQCategoryCommand {
 	return command.FAQCategoryCommand{
-		Name: r.Name, Description: r.Description, ParentID: r.ParentID, ClearParent: r.ClearParent, Valid: r.Valid,
+		Name: r.Name, Description: r.Description, ParentID: r.ParentID, ClearParent: r.ClearParent, Valid: r.Valid, Validity: r.validity(),
 	}
 }
 
 func (r FAQArticleRequest) command() command.FAQArticleCommand {
 	return command.FAQArticleCommand{
 		CategoryID: r.CategoryID, Title: r.Title, Body: r.Body, Keywords: r.Keywords, Visibility: r.Visibility,
-		Language: r.Language, Valid: r.Valid,
+		Language: r.Language, Valid: r.Valid, Validity: r.validity(),
 	}
 }

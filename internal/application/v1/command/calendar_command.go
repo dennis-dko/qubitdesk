@@ -13,4 +13,7 @@ type CalendarCommand struct {
 	Hours        *[]model.WorkingHours
 	FreeDays     *[]model.FreeDay
 	Valid        *bool
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity *model.Validity
 }

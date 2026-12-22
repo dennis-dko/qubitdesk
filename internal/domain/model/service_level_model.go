@@ -13,6 +13,9 @@ type ServiceLevel struct {
 	UpdateMinutes        int
 	SolutionMinutes      int
 	Valid                bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 
 	// WarnPercent is how much of each promise's time has passed when the agents
 	// around a ticket are warned that it is about to run out: 80 warns once four

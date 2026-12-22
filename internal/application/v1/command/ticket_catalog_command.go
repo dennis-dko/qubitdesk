@@ -1,5 +1,7 @@
 package command
 
+import "github.com/dennis-dko/qubitdesk/internal/domain/model"
+
 // TicketStateCommand creates a ticket state or changes one. Creating needs Name
 // and Type; changing leaves a nil field as it was.
 type TicketStateCommand struct {
@@ -7,6 +9,9 @@ type TicketStateCommand struct {
 	Type        *string
 	Description *string
 	Valid       *bool
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity *model.Validity
 
 	// NextStateID is the state a waiting state moves a ticket on to, which a
 	// state of the pending-auto type needs and no other may have.
@@ -20,6 +25,9 @@ type TicketPriorityCommand struct {
 	Level       *int
 	Description *string
 	Valid       *bool
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity *model.Validity
 }
 
 // TicketTypeCommand creates a ticket type or changes one. Creating needs Name;
@@ -28,4 +36,7 @@ type TicketTypeCommand struct {
 	Name        *string
 	Description *string
 	Valid       *bool
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity *model.Validity
 }

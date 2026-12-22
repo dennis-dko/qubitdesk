@@ -23,11 +23,12 @@ func NewMacroHandler(macros *service.MacroApplicationService, authz *Authorizer)
 
 // MacroResponse is a macro with its steps in the order they are taken.
 type MacroResponse struct {
-	ID          uint                  `json:"id"`
-	Name        string                `json:"name"`
-	Description string                `json:"description"`
-	Valid       bool                  `json:"valid"`
-	Actions     []MacroActionResponse `json:"actions"`
+	ID          uint   `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Valid       bool   `json:"valid"`
+	ValidityResponse
+	Actions []MacroActionResponse `json:"actions"`
 }
 
 // MacroActionResponse is one step of a macro, its parameters by name.
@@ -64,10 +65,11 @@ type MacroParameterResponse struct {
 // MacroRequest creates or changes a macro; on a change an absent field stays as
 // it was, and actions, where sent, take the place of every step it had.
 type MacroRequest struct {
-	Name        *string               `json:"name"`
-	Description *string               `json:"description"`
-	Valid       *bool                 `json:"valid"`
-	Actions     *[]MacroActionRequest `json:"actions"`
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	Valid       *bool   `json:"valid"`
+	ValidityRequest
+	Actions *[]MacroActionRequest `json:"actions"`
 }
 
 // MacroActionRequest is one step as it is sent.
@@ -83,12 +85,12 @@ func newMacroResponse(macro *model.Macro) MacroResponse {
 	}
 
 	return MacroResponse{
-		ID: macro.ID, Name: macro.Name, Description: macro.Description, Valid: macro.Valid, Actions: actions,
+		ID: macro.ID, Name: macro.Name, Description: macro.Description, Valid: macro.Valid, ValidityResponse: validityResponse(macro.Valid, macro.InvalidForNow), Actions: actions,
 	}
 }
 
 func (r MacroRequest) command() command.MacroCommand {
-	cmd := command.MacroCommand{Name: r.Name, Description: r.Description, Valid: r.Valid}
+	cmd := command.MacroCommand{Name: r.Name, Description: r.Description, Valid: r.Valid, Validity: r.validity()}
 
 	if r.Actions != nil {
 		actions := make([]command.MacroActionCommand, 0, len(*r.Actions))

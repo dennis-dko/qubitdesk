@@ -49,10 +49,11 @@ type MailFilterSetBody struct {
 // MailFilterResponse is a mail filter as the API hands it out, naming the
 // contact and the organisation it chooses as well as numbering them.
 type MailFilterResponse struct {
-	ID               uint                `json:"id"`
-	Name             string              `json:"name"`
-	Comment          string              `json:"comment"`
-	Valid            bool                `json:"valid"`
+	ID      uint   `json:"id"`
+	Name    string `json:"name"`
+	Comment string `json:"comment"`
+	Valid   bool   `json:"valid"`
+	ValidityResponse
 	StopAfterMatch   bool                `json:"stopAfterMatch"`
 	Conditions       []MailConditionBody `json:"conditions"`
 	Set              MailFilterSetBody   `json:"set"`
@@ -63,9 +64,10 @@ type MailFilterResponse struct {
 // SaveMailFilterRequest creates or changes a mail filter; on a change an absent
 // field is left as it was, and conditions or a set given are written whole.
 type SaveMailFilterRequest struct {
-	Name           *string              `json:"name"`
-	Comment        *string              `json:"comment"`
-	Valid          *bool                `json:"valid"`
+	Name    *string `json:"name"`
+	Comment *string `json:"comment"`
+	Valid   *bool   `json:"valid"`
+	ValidityRequest
 	StopAfterMatch *bool                `json:"stopAfterMatch"`
 	Conditions     *[]MailConditionBody `json:"conditions"`
 	Set            *MailFilterSetBody   `json:"set"`
@@ -73,7 +75,7 @@ type SaveMailFilterRequest struct {
 
 func (r SaveMailFilterRequest) command() command.MailFilterCommand {
 	cmd := command.MailFilterCommand{
-		Name: r.Name, Comment: r.Comment, Valid: r.Valid, StopAfterMatch: r.StopAfterMatch,
+		Name: r.Name, Comment: r.Comment, Valid: r.Valid, Validity: r.validity(), StopAfterMatch: r.StopAfterMatch,
 	}
 
 	if r.Conditions != nil {
@@ -110,7 +112,7 @@ func newMailFilterResponse(filter *model.MailFilter, contacts, organisations map
 	set := filter.Set
 
 	return MailFilterResponse{
-		ID: filter.ID, Name: filter.Name, Comment: filter.Comment, Valid: filter.Valid,
+		ID: filter.ID, Name: filter.Name, Comment: filter.Comment, Valid: filter.Valid, ValidityResponse: validityResponse(filter.Valid, filter.InvalidForNow),
 		StopAfterMatch: filter.StopAfterMatch, Conditions: conditions,
 		Set: MailFilterSetBody{
 			Ignore: set.Ignore, QueueID: set.QueueID, StateID: set.StateID, PendingMinutes: set.PendingMinutes,

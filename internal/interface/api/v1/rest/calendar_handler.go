@@ -51,6 +51,7 @@ type CalendarResponse struct {
 	Hours        []CalendarHoursDTO   `json:"hours"`
 	FreeDays     []CalendarFreeDayDTO `json:"freeDays"`
 	Valid        bool                 `json:"valid"`
+	ValidityResponse
 }
 
 // CalendarListResponse is the calendars, with the countries and regions a
@@ -73,12 +74,13 @@ type CalendarRequest struct {
 	Hours        *[]CalendarHoursDTO   `json:"hours"`
 	FreeDays     *[]CalendarFreeDayDTO `json:"freeDays"`
 	Valid        *bool                 `json:"valid"`
+	ValidityRequest
 }
 
 func newCalendarResponse(calendar *model.Calendar) CalendarResponse {
 	response := CalendarResponse{
 		ID: calendar.ID, Name: calendar.Name, Description: calendar.Description, Zone: calendar.Zone,
-		HolidayPlace: calendar.HolidayPlace, Valid: calendar.Valid,
+		HolidayPlace: calendar.HolidayPlace, Valid: calendar.Valid, ValidityResponse: validityResponse(calendar.Valid, calendar.InvalidForNow),
 		Hours: make([]CalendarHoursDTO, 0, len(calendar.Hours)), FreeDays: make([]CalendarFreeDayDTO, 0, len(calendar.FreeDays)),
 	}
 
@@ -101,7 +103,7 @@ func newCalendarResponse(calendar *model.Calendar) CalendarResponse {
 // text; a stretch or a day that cannot be read refuses its field.
 func (r CalendarRequest) command() (command.CalendarCommand, error) {
 	cmd := command.CalendarCommand{
-		Name: r.Name, Description: r.Description, Zone: r.Zone, HolidayPlace: r.HolidayPlace, Valid: r.Valid,
+		Name: r.Name, Description: r.Description, Zone: r.Zone, HolidayPlace: r.HolidayPlace, Valid: r.Valid, Validity: r.validity(),
 	}
 
 	if r.Hours != nil {

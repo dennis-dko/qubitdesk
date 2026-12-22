@@ -72,6 +72,9 @@ type TicketState struct {
 	// is not stays on the tickets already in it, which is why a state in use is
 	// retired rather than deleted.
 	Valid bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 
 	// IsSystem marks a state the code moves tickets into by itself. It stays as
 	// it shipped: not renamed, retyped, retired or deleted.

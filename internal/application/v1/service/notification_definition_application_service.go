@@ -177,8 +177,8 @@ func (s *NotificationDefinitionApplicationService) apply(
 		definition.Description = description
 	}
 
-	if cmd.Valid != nil {
-		definition.Valid = *cmd.Valid
+	if !applyValidity(&definition.Valid, &definition.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	if cmd.OncePerDay != nil {

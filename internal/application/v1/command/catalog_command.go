@@ -1,5 +1,7 @@
 package command
 
+import "github.com/dennis-dko/qubitdesk/internal/domain/model"
+
 // CatalogItemCommand makes a value of the general catalog or changes one.
 // Making one needs Class and Name; changing leaves a nil field as it was, and
 // never moves a value to another class.
@@ -9,4 +11,7 @@ type CatalogItemCommand struct {
 	Functionality *string
 	Comment       *string
 	Valid         *bool
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity *model.Validity
 }

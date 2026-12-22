@@ -4476,6 +4476,15 @@
                     "type": "boolean",
                     "description": "A retired filter takes nothing"
                   },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+                  },
                   "stopAfterMatch": {
                     "type": "boolean",
                     "description": "End the run once this filter takes a message"
@@ -4642,6 +4651,15 @@
                   "valid": {
                     "type": "boolean",
                     "description": "A retired filter takes nothing"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   },
                   "stopAfterMatch": {
                     "type": "boolean",
@@ -4827,6 +4845,15 @@
                   "valid": {
                     "type": "boolean",
                     "description": "Offered to the mailboxes and the outgoing server"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -4922,6 +4949,15 @@
                   "valid": {
                     "type": "boolean",
                     "description": "Offered to the mailboxes and the outgoing server"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -6629,6 +6665,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -6772,6 +6817,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -6904,6 +6958,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -6990,6 +7053,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -7180,6 +7252,15 @@
                   "valid": {
                     "type": "boolean"
                   },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+                  },
                   "actions": {
                     "type": "array",
                     "items": {
@@ -7275,6 +7356,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   },
                   "actions": {
                     "type": "array",
@@ -7391,6 +7481,15 @@
                   "valid": {
                     "type": "boolean"
                   },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+                  },
                   "type": {
                     "type": "string",
                     "enum": [
@@ -7493,6 +7592,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   },
                   "type": {
                     "type": "string",
@@ -7679,6 +7787,15 @@
                   "valid": {
                     "type": "boolean"
                   },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+                  },
                   "filter": {
                     "type": "object",
                     "description": "The tickets the job takes: those any group takes, a group taking those each of its conditions holds for; a filter asking nothing is refused, because a step deleting tickets would then delete every one",
@@ -7840,6 +7957,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   },
                   "filter": {
                     "type": "object",
@@ -8053,6 +8179,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   },
                   "events": {
                     "type": "array",
@@ -8297,6 +8432,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   },
                   "events": {
                     "type": "array",
@@ -8731,6 +8875,15 @@
                     "type": "boolean",
                     "description": "Offered for records anew; a field no longer offered stays where a record holds it"
                   },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+                  },
                   "position": {
                     "type": "integer",
                     "minimum": 0,
@@ -8848,6 +9001,15 @@
                     "type": "boolean",
                     "description": "Offered for records anew; a field no longer offered stays where a record holds it"
                   },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+                  },
                   "position": {
                     "type": "integer",
                     "minimum": 0,
@@ -8945,6 +9107,15 @@
                   "valid": {
                     "type": "boolean",
                     "description": "Whether a queue may newly choose to send from it and mail to it is still sorted by it"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -9022,6 +9193,15 @@
                   "valid": {
                     "type": "boolean",
                     "description": "Whether a queue may newly choose to send from it and mail to it is still sorted by it"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -9117,6 +9297,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -9191,6 +9380,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -9297,6 +9495,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -9352,6 +9559,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -9470,6 +9686,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -9551,6 +9776,15 @@
                   },
                   "valid": {
                     "type": "boolean"
+                  },
+                  "validity": {
+                    "type": "string",
+                    "enum": [
+                      "valid",
+                      "invalid",
+                      "invalid-temporarily"
+                    ],
+                    "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
                   }
                 }
               },
@@ -11454,6 +11688,15 @@
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
           },
+          "validity": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid",
+              "invalid-temporarily"
+            ],
+            "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+          },
           "fields": {
             "type": "object",
             "additionalProperties": {
@@ -11560,6 +11803,15 @@
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
           },
+          "validity": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid",
+              "invalid-temporarily"
+            ],
+            "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+          },
           "fields": {
             "type": "object",
             "additionalProperties": {
@@ -11644,6 +11896,15 @@
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
           },
+          "validity": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid",
+              "invalid-temporarily"
+            ],
+            "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+          },
           "systemAddressId": {
             "type": "integer",
             "description": "The system address answers from the queue go out from; without one, the outgoing server's own address"
@@ -11699,6 +11960,15 @@
           "valid": {
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
+          },
+          "validity": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid",
+              "invalid-temporarily"
+            ],
+            "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
           }
         }
       },
@@ -11722,6 +11992,15 @@
           "valid": {
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
+          },
+          "validity": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid",
+              "invalid-temporarily"
+            ],
+            "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
           }
         }
       },
@@ -11739,6 +12018,15 @@
           "valid": {
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
+          },
+          "validity": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid",
+              "invalid-temporarily"
+            ],
+            "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
           }
         }
       },
@@ -11764,6 +12052,15 @@
           "valid": {
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
+          },
+          "validity": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "invalid",
+              "invalid-temporarily"
+            ],
+            "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
           }
         }
       },

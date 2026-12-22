@@ -33,6 +33,7 @@ type ServiceLevelResponse struct {
 	SolutionMinutes      int    `json:"solutionMinutes"`
 	WarnPercent          int    `json:"warnPercent"`
 	Valid                bool   `json:"valid"`
+	ValidityResponse
 }
 
 // ServiceLevelRequest creates or changes a service level; on a change an absent
@@ -47,13 +48,14 @@ type ServiceLevelRequest struct {
 	SolutionMinutes      *int    `json:"solutionMinutes"`
 	WarnPercent          *int    `json:"warnPercent"`
 	Valid                *bool   `json:"valid"`
+	ValidityRequest
 }
 
 func newServiceLevelResponse(level *model.ServiceLevel) ServiceLevelResponse {
 	return ServiceLevelResponse{
 		ID: level.ID, Name: level.Name, Description: level.Description, CalendarID: level.CalendarID,
 		FirstResponseMinutes: level.FirstResponseMinutes, UpdateMinutes: level.UpdateMinutes,
-		SolutionMinutes: level.SolutionMinutes, WarnPercent: level.WarnPercent, Valid: level.Valid,
+		SolutionMinutes: level.SolutionMinutes, WarnPercent: level.WarnPercent, Valid: level.Valid, ValidityResponse: validityResponse(level.Valid, level.InvalidForNow),
 	}
 }
 
@@ -61,7 +63,7 @@ func (r ServiceLevelRequest) command() command.ServiceLevelCommand {
 	return command.ServiceLevelCommand{
 		Name: r.Name, Description: r.Description, CalendarID: r.CalendarID, ClearCalendar: r.ClearCalendar,
 		FirstResponseMinutes: r.FirstResponseMinutes, UpdateMinutes: r.UpdateMinutes,
-		SolutionMinutes: r.SolutionMinutes, WarnPercent: r.WarnPercent, Valid: r.Valid,
+		SolutionMinutes: r.SolutionMinutes, WarnPercent: r.WarnPercent, Valid: r.Valid, Validity: r.validity(),
 	}
 }
 

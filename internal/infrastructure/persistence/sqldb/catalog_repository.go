@@ -21,12 +21,12 @@ func NewGeneralCatalogRepository(db DB, dialect string) *GeneralCatalogRepositor
 
 var _ repository.GeneralCatalogRepository = (*GeneralCatalogRepository)(nil)
 
-const catalogColumns = "id, catalog_class, name, functionality, comment, valid"
+const catalogColumns = "id, catalog_class, name, functionality, comment, valid, invalid_for_now"
 
 func scanCatalogItem(row scanner) (*model.CatalogItem, error) {
 	var item model.CatalogItem
 
-	if err := row.Scan(&item.ID, &item.Class, &item.Name, &item.Functionality, &item.Comment, &item.Valid); err != nil {
+	if err := row.Scan(&item.ID, &item.Class, &item.Name, &item.Functionality, &item.Comment, &item.Valid, &item.InvalidForNow); err != nil {
 		return nil, err
 	}
 
@@ -105,8 +105,8 @@ func (r *GeneralCatalogRepository) GetByID(ctx context.Context, id uint) (*model
 
 func (r *GeneralCatalogRepository) Save(ctx context.Context, item *model.CatalogItem) (*model.CatalogItem, error) {
 	id, err := r.insert(ctx,
-		"INSERT INTO general_catalog (catalog_class, name, functionality, comment, valid) VALUES (?, ?, ?, ?, ?)",
-		item.Class, item.Name, item.Functionality, item.Comment, item.Valid)
+		"INSERT INTO general_catalog (catalog_class, name, functionality, comment, valid, invalid_for_now) VALUES (?, ?, ?, ?, ?, ?)",
+		item.Class, item.Name, item.Functionality, item.Comment, item.Valid, item.InvalidForNow)
 	if err != nil {
 		return nil, translateCatalogErr(err, item)
 	}
@@ -116,8 +116,8 @@ func (r *GeneralCatalogRepository) Save(ctx context.Context, item *model.Catalog
 
 func (r *GeneralCatalogRepository) Update(ctx context.Context, item *model.CatalogItem) (*model.CatalogItem, error) {
 	found, err := r.update(ctx, "general_catalog",
-		"UPDATE general_catalog SET name = ?, functionality = ?, comment = ?, valid = ? WHERE id = ?",
-		item.ID, item.Name, item.Functionality, item.Comment, item.Valid, item.ID)
+		"UPDATE general_catalog SET name = ?, functionality = ?, comment = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
+		item.ID, item.Name, item.Functionality, item.Comment, item.Valid, item.InvalidForNow, item.ID)
 	if err != nil {
 		return nil, translateCatalogErr(err, item)
 	}

@@ -193,8 +193,8 @@ func applyCalendar(calendar *model.Calendar, cmd command.CalendarCommand) error 
 		}
 	}
 
-	if cmd.Valid != nil {
-		calendar.Valid = *cmd.Valid
+	if !applyValidity(&calendar.Valid, &calendar.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	if len(invalid) > 0 {

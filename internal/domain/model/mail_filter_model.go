@@ -16,10 +16,13 @@ import (
 // one still offered whose conditions all hold takes its turn, a later one's
 // choice over an earlier one's, and one that stops after a match ends the run.
 type MailFilter struct {
-	ID             uint
-	Name           string
-	Comment        string
-	Valid          bool
+	ID      uint
+	Name    string
+	Comment string
+	Valid   bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow  bool
 	StopAfterMatch bool
 
 	// Conditions must all hold. A filter naming none would take every message,

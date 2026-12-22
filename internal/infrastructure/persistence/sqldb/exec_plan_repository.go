@@ -23,7 +23,7 @@ func NewExecPlanRepository(db DB, dialect string) *ExecPlanRepository {
 
 var _ repository.ExecPlanRepository = (*ExecPlanRepository)(nil)
 
-const execPlanColumns = "id, name, description, valid, type, parameters"
+const execPlanColumns = "id, name, description, valid, invalid_for_now, type, parameters"
 
 // planParameters is how a plan's weekdays, times and events are kept in its
 // parameters column.
@@ -40,7 +40,7 @@ func scanExecPlan(row interface{ Scan(dest ...any) error }) (*model.ExecPlan, er
 		parameters string
 	)
 
-	if err := row.Scan(&plan.ID, &plan.Name, &plan.Description, &plan.Valid, &kind, &parameters); err != nil {
+	if err := row.Scan(&plan.ID, &plan.Name, &plan.Description, &plan.Valid, &plan.InvalidForNow, &kind, &parameters); err != nil {
 		return nil, err
 	}
 
@@ -130,8 +130,8 @@ func (r *ExecPlanRepository) Save(ctx context.Context, plan *model.ExecPlan) (*m
 	}
 
 	id, err := r.insert(ctx,
-		"INSERT INTO exec_plans (name, description, valid, type, parameters) VALUES (?, ?, ?, ?, ?)",
-		plan.Name, plan.Description, plan.Valid, string(plan.Type), parameters)
+		"INSERT INTO exec_plans (name, description, valid, invalid_for_now, type, parameters) VALUES (?, ?, ?, ?, ?, ?)",
+		plan.Name, plan.Description, plan.Valid, plan.InvalidForNow, string(plan.Type), parameters)
 	if err != nil {
 		return nil, translateExecPlanErr(err, plan.Name)
 	}
@@ -146,8 +146,8 @@ func (r *ExecPlanRepository) Update(ctx context.Context, plan *model.ExecPlan) (
 	}
 
 	found, err := r.update(ctx, "exec_plans",
-		"UPDATE exec_plans SET name = ?, description = ?, valid = ?, type = ?, parameters = ? WHERE id = ?",
-		plan.ID, plan.Name, plan.Description, plan.Valid, string(plan.Type), parameters, plan.ID)
+		"UPDATE exec_plans SET name = ?, description = ?, valid = ?, invalid_for_now = ?, type = ?, parameters = ? WHERE id = ?",
+		plan.ID, plan.Name, plan.Description, plan.Valid, plan.InvalidForNow, string(plan.Type), parameters, plan.ID)
 	if err != nil {
 		return nil, translateExecPlanErr(err, plan.Name)
 	}

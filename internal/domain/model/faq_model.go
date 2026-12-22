@@ -11,6 +11,9 @@ type FAQCategory struct {
 	Name        string
 	Description string
 	Valid       bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 }
 
 // FAQArticle is what the knowledge base says about one thing, and who may read
@@ -29,9 +32,12 @@ type FAQArticle struct {
 	// reader is shown whatever language they read.
 	Language string
 
-	Valid     bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Valid bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 
 	// UpdatedBy is the account that last wrote it - an id without a key, read as a
 	// name when shown, so that an account erased leaves the knowledge base as it

@@ -12,6 +12,9 @@ type ResponseTemplate struct {
 	Body    string
 	QueueID *uint
 	Valid   bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 }
 
 // OfferedIn says whether the template is offered for a ticket in the queue.

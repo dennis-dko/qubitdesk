@@ -22,7 +22,7 @@ func NewMailOAuthProfileRepository(db DB, dialect string) *MailOAuthProfileRepos
 
 var _ repository.MailOAuthProfileRepository = (*MailOAuthProfileRepository)(nil)
 
-const mailOAuthColumns = "id, name, auth_url, token_url, client_id, client_secret, scope, pkce, valid, " +
+const mailOAuthColumns = "id, name, auth_url, token_url, client_id, client_secret, scope, pkce, valid, invalid_for_now, " +
 	"refresh_token, authorized_at"
 
 func (r *MailOAuthProfileRepository) GetAll(ctx context.Context) ([]*model.MailOAuthProfile, error) {
@@ -69,10 +69,10 @@ func (r *MailOAuthProfileRepository) Save(
 	profile *model.MailOAuthProfile,
 ) (*model.MailOAuthProfile, error) {
 	id, err := r.insert(ctx,
-		"INSERT INTO mail_oauth_profiles (name, auth_url, token_url, client_id, client_secret, scope, pkce, valid, "+
-			"refresh_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '')",
+		"INSERT INTO mail_oauth_profiles (name, auth_url, token_url, client_id, client_secret, scope, pkce, valid, invalid_for_now, "+
+			"refresh_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '')",
 		profile.Name, profile.AuthURL, profile.TokenURL, profile.ClientID, profile.ClientSecret, profile.Scope,
-		profile.PKCE, profile.Valid)
+		profile.PKCE, profile.Valid, profile.InvalidForNow)
 	if err != nil {
 		return nil, translateMailOAuthErr(err, profile.Name)
 	}
@@ -86,10 +86,10 @@ func (r *MailOAuthProfileRepository) Update(
 ) (*model.MailOAuthProfile, error) {
 	found, err := r.update(ctx, "mail_oauth_profiles",
 		"UPDATE mail_oauth_profiles SET name = ?, auth_url = ?, token_url = ?, client_id = ?, client_secret = ?, "+
-			"scope = ?, pkce = ?, valid = ? WHERE id = ?",
+			"scope = ?, pkce = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
 		profile.ID,
 		profile.Name, profile.AuthURL, profile.TokenURL, profile.ClientID, profile.ClientSecret, profile.Scope,
-		profile.PKCE, profile.Valid, profile.ID)
+		profile.PKCE, profile.Valid, profile.InvalidForNow, profile.ID)
 	if err != nil {
 		return nil, translateMailOAuthErr(err, profile.Name)
 	}
@@ -140,7 +140,7 @@ func scanMailOAuthProfile(row interface{ Scan(dest ...any) error }) (*model.Mail
 	)
 
 	if err := row.Scan(&profile.ID, &profile.Name, &profile.AuthURL, &profile.TokenURL, &profile.ClientID,
-		&profile.ClientSecret, &profile.Scope, &profile.PKCE, &profile.Valid, &profile.RefreshToken,
+		&profile.ClientSecret, &profile.Scope, &profile.PKCE, &profile.Valid, &profile.InvalidForNow, &profile.RefreshToken,
 		&authorized); err != nil {
 		return nil, err
 	}

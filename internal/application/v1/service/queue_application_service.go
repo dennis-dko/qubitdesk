@@ -280,8 +280,8 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 		queue.UnlockMinutes = *cmd.UnlockMinutes
 	}
 
-	if cmd.Valid != nil {
-		queue.Valid = *cmd.Valid
+	if !applyValidity(&queue.Valid, &queue.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	if cmd.Portal != nil {

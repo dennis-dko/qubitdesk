@@ -37,18 +37,19 @@ func (h *CustomerHandler) WithSessionEnder(sessions *SessionEnder) *CustomerHand
 
 // OrganisationResponse is an organisation as the API hands it out.
 type OrganisationResponse struct {
-	ID         uint      `json:"id"`
-	Name       string    `json:"name"`
-	Number     string    `json:"number"`
-	Street     string    `json:"street"`
-	PostalCode string    `json:"postalCode"`
-	City       string    `json:"city"`
-	Country    string    `json:"country"`
-	URL        string    `json:"url"`
-	Note       string    `json:"note"`
-	Domains    []string  `json:"domains"`
-	Valid      bool      `json:"valid"`
-	CreatedAt  time.Time `json:"createdAt"`
+	ID         uint     `json:"id"`
+	Name       string   `json:"name"`
+	Number     string   `json:"number"`
+	Street     string   `json:"street"`
+	PostalCode string   `json:"postalCode"`
+	City       string   `json:"city"`
+	Country    string   `json:"country"`
+	URL        string   `json:"url"`
+	Note       string   `json:"note"`
+	Domains    []string `json:"domains"`
+	Valid      bool     `json:"valid"`
+	ValidityResponse
+	CreatedAt time.Time `json:"createdAt"`
 
 	// Fields are the values of its dynamic fields by field name, on an answer
 	// about one organisation rather than a page of them.
@@ -68,6 +69,7 @@ type OrganisationRequest struct {
 	Note       *string   `json:"note"`
 	Domains    *[]string `json:"domains"`
 	Valid      *bool     `json:"valid"`
+	ValidityRequest
 
 	// Fields sets the dynamic fields it names; one it does not name is left.
 	Fields map[string][]string `json:"fields"`
@@ -107,10 +109,11 @@ type ContactResponse struct {
 	Country          string                `json:"country"`
 	Note             string                `json:"note"`
 	Valid            bool                  `json:"valid"`
-	HasAccount       bool                  `json:"hasAccount"`
-	HasPortalAccount bool                  `json:"hasPortalAccount"`
-	SeesOrganisation bool                  `json:"seesOrganisation"`
-	CreatedAt        time.Time             `json:"createdAt"`
+	ValidityResponse
+	HasAccount       bool      `json:"hasAccount"`
+	HasPortalAccount bool      `json:"hasPortalAccount"`
+	SeesOrganisation bool      `json:"seesOrganisation"`
+	CreatedAt        time.Time `json:"createdAt"`
 
 	// Fields are the values of its dynamic fields by field name, on an answer
 	// about one contact rather than a page of them.
@@ -140,7 +143,8 @@ type ContactRequest struct {
 	ClearOrganisation bool      `json:"clearOrganisation"`
 	OrganisationIDs   *[]uint   `json:"organisationIds"`
 	Valid             *bool     `json:"valid"`
-	SeesOrganisation  *bool     `json:"seesOrganisation"`
+	ValidityRequest
+	SeesOrganisation *bool `json:"seesOrganisation"`
 
 	// Fields sets the dynamic fields it names; one it does not name is left.
 	Fields map[string][]string `json:"fields"`
@@ -156,7 +160,7 @@ func newOrganisationResponse(o *model.Organisation) OrganisationResponse {
 	return OrganisationResponse{
 		ID: o.ID, Name: o.Name, Number: o.Number,
 		Street: o.Street, PostalCode: o.PostalCode, City: o.City, Country: o.Country, URL: o.URL, Note: o.Note,
-		Domains: append([]string{}, o.Domains...), Valid: o.Valid, CreatedAt: o.CreatedAt,
+		Domains: append([]string{}, o.Domains...), Valid: o.Valid, ValidityResponse: validityResponse(o.Valid, o.InvalidForNow), CreatedAt: o.CreatedAt,
 	}
 }
 
@@ -172,7 +176,7 @@ func newContactResponse(c *model.Contact, organisations map[uint]string, portal 
 		Title:         c.Title, FirstName: c.FirstName, LastName: c.LastName, Name: c.Name, Email: c.Email,
 		OtherEmails: append([]string{}, c.OtherEmails...), Phone: c.Phone, Mobile: c.Mobile, Fax: c.Fax,
 		Street: c.Street, PostalCode: c.PostalCode, City: c.City, Country: c.Country, Note: c.Note,
-		Valid: c.Valid, HasAccount: c.AccountID != nil || c.UserID != nil, HasPortalAccount: portal[c.ID],
+		Valid: c.Valid, ValidityResponse: validityResponse(c.Valid, c.InvalidForNow), HasAccount: c.AccountID != nil || c.UserID != nil, HasPortalAccount: portal[c.ID],
 		SeesOrganisation: c.SeesOrganisation, CreatedAt: c.CreatedAt,
 	}
 }
@@ -515,7 +519,7 @@ func (r OrganisationRequest) command() command.OrganisationCommand {
 		Name: r.Name, Number: r.Number,
 		Street: r.Street, PostalCode: r.PostalCode, City: r.City, Country: r.Country,
 		URL: r.URL, Note: r.Note, Domains: r.Domains,
-		Valid: r.Valid, Fields: r.Fields,
+		Valid: r.Valid, Validity: r.validity(), Fields: r.Fields,
 	}
 }
 
@@ -525,7 +529,7 @@ func (r ContactRequest) command() command.ContactCommand {
 		OtherEmails: r.OtherEmails, Phone: r.Phone, Mobile: r.Mobile, Fax: r.Fax,
 		Street: r.Street, PostalCode: r.PostalCode, City: r.City, Country: r.Country, Note: r.Note,
 		OrganisationID: r.OrganisationID, ClearOrganisation: r.ClearOrganisation, OrganisationIDs: r.OrganisationIDs,
-		Valid:            r.Valid,
+		Valid: r.Valid, Validity: r.validity(),
 		SeesOrganisation: r.SeesOrganisation, Fields: r.Fields,
 	}
 }

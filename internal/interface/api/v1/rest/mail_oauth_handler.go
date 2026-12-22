@@ -32,17 +32,18 @@ func NewMailOAuthHandler(profiles *service.MailOAuthApplicationService, authz *A
 // MailOAuthProfileResponse is a profile as the API hands it out: never its
 // client secret or its refresh token, only whether there are any.
 type MailOAuthProfileResponse struct {
-	ID              uint       `json:"id"`
-	Name            string     `json:"name"`
-	AuthURL         string     `json:"authUrl"`
-	TokenURL        string     `json:"tokenUrl"`
-	ClientID        string     `json:"clientId"`
-	ClientSecretSet bool       `json:"clientSecretSet"`
-	Scope           string     `json:"scope"`
-	PKCE            bool       `json:"pkce"`
-	Valid           bool       `json:"valid"`
-	Authorized      bool       `json:"authorized"`
-	AuthorizedAt    *time.Time `json:"authorizedAt"`
+	ID              uint   `json:"id"`
+	Name            string `json:"name"`
+	AuthURL         string `json:"authUrl"`
+	TokenURL        string `json:"tokenUrl"`
+	ClientID        string `json:"clientId"`
+	ClientSecretSet bool   `json:"clientSecretSet"`
+	Scope           string `json:"scope"`
+	PKCE            bool   `json:"pkce"`
+	Valid           bool   `json:"valid"`
+	ValidityResponse
+	Authorized   bool       `json:"authorized"`
+	AuthorizedAt *time.Time `json:"authorizedAt"`
 }
 
 // SaveMailOAuthProfileRequest creates or changes a profile; on a change an
@@ -56,12 +57,13 @@ type SaveMailOAuthProfileRequest struct {
 	Scope        *string `json:"scope"`
 	PKCE         *bool   `json:"pkce"`
 	Valid        *bool   `json:"valid"`
+	ValidityRequest
 }
 
 func (r SaveMailOAuthProfileRequest) command() command.MailOAuthProfileCommand {
 	return command.MailOAuthProfileCommand{
 		Name: r.Name, AuthURL: r.AuthURL, TokenURL: r.TokenURL, ClientID: r.ClientID, ClientSecret: r.ClientSecret,
-		Scope: r.Scope, PKCE: r.PKCE, Valid: r.Valid,
+		Scope: r.Scope, PKCE: r.PKCE, Valid: r.Valid, Validity: r.validity(),
 	}
 }
 
@@ -69,7 +71,7 @@ func newMailOAuthProfileResponse(profile *model.MailOAuthProfile) MailOAuthProfi
 	return MailOAuthProfileResponse{
 		ID: profile.ID, Name: profile.Name, AuthURL: profile.AuthURL, TokenURL: profile.TokenURL,
 		ClientID: profile.ClientID, ClientSecretSet: profile.ClientSecret != "", Scope: profile.Scope,
-		PKCE: profile.PKCE, Valid: profile.Valid, Authorized: profile.Authorized(), AuthorizedAt: profile.AuthorizedAt,
+		PKCE: profile.PKCE, Valid: profile.Valid, ValidityResponse: validityResponse(profile.Valid, profile.InvalidForNow), Authorized: profile.Authorized(), AuthorizedAt: profile.AuthorizedAt,
 	}
 }
 

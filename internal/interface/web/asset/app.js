@@ -657,6 +657,7 @@ const FIELD_NAMES = {
   usageContext: 'Usage context',
   userFilter: 'User filter',
   username: 'User name',
+  validity: 'Validity',
   value: 'Value',
   visibility: 'Who may read it',
   warnPercent: 'Warn after (% of the time)',
@@ -681,6 +682,22 @@ function fieldName(field) {
   }
 
   return t(`field.${field}`, FIELD_NAMES[field] ?? field);
+}
+
+/**
+ * The validity an entry has, in all three states. An answer from before the
+ * third state carries valid alone, which says one of the other two.
+ */
+function validityOf(entry) {
+  return entry?.validity ?? (entry?.valid === false ? 'invalid' : 'valid');
+}
+
+/** An entry's validity as a table cell says it, in the reader's language. */
+function validityWord(entry) {
+  const validity = validityOf(entry);
+  if (validity === 'invalid-temporarily') return t('validity.invalidTemporarily', 'invalid-temporarily');
+
+  return validity === 'invalid' ? t('validity.invalid', 'invalid') : t('validity.valid', 'valid');
 }
 
 /**
@@ -7242,7 +7259,7 @@ function calendarRow(calendar) {
     el('td', { class: 'text', text: calendar.name }),
     el('td', { class: 'text', text: calendar.zone || t('calendar.installation', "the installation's") }),
     el('td', { class: 'text', text: calendarHolidays(calendar.holidayPlace) }),
-    el('td', { text: calendar.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(calendar) }),
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editCalendar(calendar) }),
       deleteButton({
@@ -7343,7 +7360,7 @@ function saveCalendar(form) {
     holidayPlace: chosenPlace(form),
     hours,
     freeDays: calendarFreeDaysOf(form),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
   });
 
   mutate(
@@ -7360,7 +7377,7 @@ function editCalendar(calendar) {
   form.elements.id.value = String(calendar.id);
   form.elements.name.value = calendar.name;
   form.elements.description.value = calendar.description;
-  form.elements.valid.checked = calendar.valid;
+  form.elements.validity.value = validityOf(calendar);
   fillCalendarForm(form, calendar);
 
   // Drawn rather than declared with a key, because it carries the calendar's
@@ -7436,7 +7453,7 @@ function loadSlaCard() {
     el('td', { class: 'text', text: level.calendarId ? calendarOf(level.calendarId) : t('sla.aroundTheClock', 'around the clock') }),
     el('td', { text: minutes(level.firstResponseMinutes) }),
     el('td', { text: minutes(level.solutionMinutes) }),
-    el('td', { text: level.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(level) }),
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editSla(level) }),
       deleteButton({
@@ -7472,7 +7489,7 @@ function editSla(level) {
   form.elements.updateMinutes.value = String(level.updateMinutes);
   form.elements.solutionMinutes.value = String(level.solutionMinutes);
   form.elements.warnPercent.value = String(level.warnPercent ?? 0);
-  form.elements.valid.checked = level.valid;
+  form.elements.validity.value = validityOf(level);
   fillSlaCalendars(form, level.calendarId);
 
   // Drawn rather than declared with a key, because it carries the level's name;
@@ -7517,7 +7534,7 @@ function saveSla(form) {
     updateMinutes: Number(form.elements.updateMinutes.value),
     solutionMinutes: Number(form.elements.solutionMinutes.value),
     warnPercent: Number(form.elements.warnPercent.value),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
 
     // Said out loud when there is none: a calendar sent as nothing cannot be
     // told apart from one that was not sent, and a correction would keep it.
@@ -7638,7 +7655,7 @@ function macroRow(macro) {
   return el('tr', {},
     el('td', { class: 'text', text: macro.name }),
     el('td', { class: 'text', text: steps || t('macro.noSteps', 'none') }),
-    el('td', { text: macro.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(macro) }),
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editMacro(macro) }),
       deleteButton({
@@ -8180,7 +8197,7 @@ function macroBodyOf(form) {
     name: form.elements.name.value.trim(),
     description: form.elements.description.value.trim(),
     actions: macroStepsOf(),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
   };
 }
 
@@ -8188,7 +8205,7 @@ function macroBodyOf(form) {
 function fillMacroForm(form, macro) {
   form.elements.name.value = macro.name ?? '';
   form.elements.description.value = macro.description ?? '';
-  form.elements.valid.checked = macro.valid ?? true;
+  form.elements.validity.value = validityOf(macro);
   fillMacroSteps(Array.isArray(macro.actions) ? macro.actions : []);
 }
 
@@ -8294,7 +8311,7 @@ function planRow(plan) {
   return el('tr', {},
     el('td', { class: 'text', text: plan.name }),
     el('td', { class: 'text', text: planWhen(plan) }),
-    el('td', { text: plan.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(plan) }),
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editPlan(plan) }),
       deleteButton({
@@ -8362,7 +8379,7 @@ function savePlan(form) {
     weekdays: timed ? on('[data-weekday]').map((box) => Number(box.dataset.weekday)) : [],
     times: timed ? form.elements.times.value.split(',').map((time) => time.trim()).filter(Boolean) : [],
     events: timed ? [] : on('[data-event]').map((box) => box.dataset.event),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
   });
 
   mutate(
@@ -8379,7 +8396,7 @@ function editPlan(plan) {
   form.elements.id.value = String(plan.id);
   form.elements.name.value = plan.name;
   form.elements.description.value = plan.description;
-  form.elements.valid.checked = plan.valid;
+  form.elements.validity.value = validityOf(plan);
   fillPlanForm(form, plan);
 
   // Drawn rather than declared with a key, because it carries the plan's name;
@@ -8445,7 +8462,7 @@ function jobRow(job) {
     el('td', { class: 'text', text: job.macroIds.map(macroName).join(', ') }),
     el('td', { class: 'text', text: job.planIds.map(planName).join(', ') || t('job.byHandOnly', 'by hand only') }),
     el('td', { text: fmtMoment(job.lastRunAt) }),
-    el('td', { text: job.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(job) }),
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editJob(job) }),
       el('button', { class: 'link', text: t('job.run', 'run now'), onclick: (e) => runJob(job, e.currentTarget) }),
@@ -8788,7 +8805,7 @@ function jobBodyOf(form) {
     filter: filterOf($('#job-filter')),
     macroIds: $$('#job-macros > li').map((row) => Number(row.dataset.macro)),
     planIds: $$('[data-plan]', form).filter((box) => box.checked).map((box) => Number(box.dataset.plan)),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
   };
 }
 
@@ -8796,7 +8813,7 @@ function jobBodyOf(form) {
 function fillJobFields(form, job) {
   form.elements.name.value = job.name ?? '';
   form.elements.description.value = job.description ?? '';
-  form.elements.valid.checked = job.valid ?? true;
+  form.elements.validity.value = validityOf(job);
   fillJobForm(form, { ...job, macroIds: job.macroIds ?? [], planIds: job.planIds ?? [] });
 }
 
@@ -9030,7 +9047,7 @@ function notificationRow(definition) {
     el('td', { class: 'text', text: definition.name }),
     el('td', { class: 'text', text: definition.events.map(planEventName).join(', ') }),
     el('td', { class: 'text', text: definition.recipients.map(recipientName).join(', ') }),
-    el('td', { text: definition.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(definition) }),
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editNotification(definition) }),
       deleteButton({
@@ -9130,7 +9147,7 @@ function notificationBodyOf(form) {
     optional: form.elements.optional.checked,
     byMail: form.elements.byMail.checked,
     messages: notificationMessagesOf(form),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
   };
 }
 
@@ -9153,7 +9170,7 @@ function fillNotificationFields(form, definition) {
   form.elements.oncePerDay.checked = given.oncePerDay ?? false;
   form.elements.optional.checked = given.optional ?? false;
   form.elements.byMail.checked = given.byMail ?? false;
-  form.elements.valid.checked = given.valid ?? true;
+  form.elements.validity.value = validityOf(given);
   fillNotificationForm(form, given);
 }
 
@@ -9251,7 +9268,7 @@ function drawTemplates(page, queues) {
   fillTable($('#table-template tbody'), cache.templates.map((template) => el('tr', {},
     el('td', { class: 'text', text: template.name }),
     el('td', { class: 'text', text: queueName(template.queueId) }),
-    el('td', { text: template.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(template) }),
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editTemplate(template) }),
       deleteButton({
@@ -9290,7 +9307,7 @@ function saveTemplate(form) {
     name: form.elements.name.value.trim(),
     subject: form.elements.subject.value.trim(),
     body: form.elements.body.value.trim(),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
     ...(queue ? { queueId: Number(queue) } : { clearQueue: true }),
   });
 
@@ -9309,7 +9326,7 @@ function editTemplate(template) {
   form.elements.name.value = template.name;
   form.elements.subject.value = template.subject;
   form.elements.body.value = template.body;
-  form.elements.valid.checked = template.valid;
+  form.elements.validity.value = validityOf(template);
   fillTemplateQueues(form, template.queueId);
 
   // Drawn rather than declared with a key, because it carries the template's
@@ -9422,7 +9439,7 @@ function drawSystemAddresses(page, queues) {
     el('td', { class: 'text', text: address.email }),
     el('td', { class: 'text', text: address.displayName || '–' }),
     el('td', { class: 'text', text: queueName(address.queueId) }),
-    el('td', { text: address.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(address) }),
     el('td', { class: 'actions' },
       el('button', {
         class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editSystemAddress(address),
@@ -9463,7 +9480,7 @@ function saveSystemAddress(form) {
     email: form.elements.email.value.trim(),
     displayName: form.elements.displayName.value.trim(),
     comment: form.elements.comment.value.trim(),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
     ...(queue ? { queueId: Number(queue) } : { clearQueue: true }),
   });
 
@@ -9482,7 +9499,7 @@ function editSystemAddress(address) {
   form.elements.email.value = address.email;
   form.elements.displayName.value = address.displayName ?? '';
   form.elements.comment.value = address.comment ?? '';
-  form.elements.valid.checked = address.valid;
+  form.elements.validity.value = validityOf(address);
   fillSystemAddressQueues(form, address.queueId);
 
   // Drawn rather than declared with a key, because it carries the address; see
@@ -9700,7 +9717,7 @@ function saveFAQArticle(form) {
     language: form.elements.language.value,
     keywords: form.elements.keywords.value.trim(),
     body: form.elements.body.value.trim(),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
   });
 
   mutate(
@@ -9722,7 +9739,7 @@ function editFAQArticle(article) {
   form.elements.title.value = article.title;
   form.elements.keywords.value = article.keywords;
   form.elements.body.value = article.body;
-  form.elements.valid.checked = article.valid;
+  form.elements.validity.value = validityOf(article);
   fillFAQArticleForm(form, article);
 
   // Drawn rather than declared with a key, because it carries the article's
@@ -9764,7 +9781,7 @@ function drawFAQCategories() {
     .map(({ category, path }) => el('tr', {},
       el('td', { class: 'text', text: path }),
       el('td', { class: 'text', text: category.description }),
-      el('td', { text: category.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+      el('td', { text: validityWord(category) }),
       el('td', { class: 'actions' },
         el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editFAQCategory(category) }),
         deleteButton({
@@ -9797,7 +9814,7 @@ function saveFAQCategory(form) {
   const body = JSON.stringify({
     name: form.elements.name.value.trim(),
     description: form.elements.description.value.trim(),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
     ...(parent ? { parentId: Number(parent) } : { clearParent: true }),
   });
 
@@ -9815,7 +9832,7 @@ function editFAQCategory(category) {
   form.elements.id.value = String(category.id);
   form.elements.name.value = category.name;
   form.elements.description.value = category.description;
-  form.elements.valid.checked = category.valid;
+  form.elements.validity.value = validityOf(category);
   fillFAQParents(form, category);
 
   const heading = $('#faq-category-form-title');
@@ -10132,7 +10149,7 @@ async function loadDynamicFields() {
     el('td', { class: 'text', text: fieldObjectName(field.object) }),
     el('td', { class: 'text', text: fieldTypeName(field.type) }),
     el('td', { text: field.internal ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
-    el('td', { text: field.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(field) }),
     el('td', { class: 'actions' },
       el('button', {
         class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editDynamicField(field),
@@ -10205,7 +10222,7 @@ function saveDynamicField(form) {
     options: choosesFromOptions(type) ? optionsOf(form.elements.options.value) : [],
     maxLength: type === 'text' || type === 'textarea' ? Number(form.elements.maxLength.value) || 0 : 0,
     customer: form.elements.customer.checked,
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
     position: Number(form.elements.position.value) || 0,
   });
 
@@ -10231,7 +10248,7 @@ function editDynamicField(field) {
   form.elements.maxLength.value = field.maxLength ? String(field.maxLength) : '';
   form.elements.position.value = String(field.position ?? 0);
   form.elements.customer.checked = field.customer;
-  form.elements.valid.checked = field.valid;
+  form.elements.validity.value = validityOf(field);
 
   // Drawn rather than declared with a key, because it carries the field's
   // label; see editRole for why the key has to come off.
@@ -10713,7 +10730,7 @@ function organisationRow(organisation) {
     el('td', { class: 'text' }, organisation.url
       ? el('a', { href: organisation.url, text: organisation.url, target: '_blank', rel: 'noopener noreferrer' })
       : '–'),
-    el('td', { text: organisation.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(organisation) }),
     el('td', { class: 'actions' },
       el('button', {
         class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'),
@@ -10757,7 +10774,7 @@ function contactRow(contact) {
     el('td', { class: 'text', text: contact.phone || '–' }),
     el('td', { class: 'text', text: contact.organisationName || '–' }),
     el('td', { text: portalColumn(contact) }),
-    el('td', { text: contact.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(contact) }),
     el('td', { class: 'actions' },
       el('button', {
         class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'),
@@ -11256,7 +11273,7 @@ async function loadGeneralCatalogItems() {
     el('td', { class: 'text', text: catalogValueTitle(item.name) }),
     el('td', { text: functionalityTitle(item.functionality) }),
     el('td', { class: 'text', text: item.comment || '–' }),
-    el('td', { text: item.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(item) }),
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editGeneralCatalogItem(item) })),
   )), 5, t('gencatalog.empty', 'No values.'));
@@ -11287,7 +11304,7 @@ function editGeneralCatalogItem(item) {
   form.elements.class.readOnly = true;
   form.elements.name.value = item.name;
   form.elements.comment.value = item.comment;
-  form.elements.valid.checked = item.valid;
+  form.elements.validity.value = validityOf(item);
   offerFunctionalities(form, item.functionality);
 
   // Drawn rather than declared with a key, because it carries the value's name;
@@ -11329,7 +11346,7 @@ function saveGeneralCatalogItem(form) {
   const sent = {
     name: form.elements.name.value.trim(),
     comment: form.elements.comment.value.trim(),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
     functionality: offered ? form.elements.functionality.value : '',
     ...(id ? {} : { class: form.elements.class.value.trim() }),
   };
@@ -13157,7 +13174,7 @@ async function editCustomer(kind, entry) {
 
   form.elements.id.value = String(entry.id);
   for (const field of card.fields) form.elements[field].value = entry[field] ?? '';
-  form.elements.valid.checked = entry.valid;
+  form.elements.validity.value = validityOf(entry);
 
   if (kind === 'contact') {
     showWhetherItFollowsItsAccount(form, followsItsAccount(entry));
@@ -13225,7 +13242,7 @@ function resetCustomerForm(kind) {
 function saveCustomer(kind, form) {
   const card = CUSTOMER_FORMS[kind];
   const id = form.elements.id.value;
-  const sent = { valid: form.elements.valid.checked };
+  const sent = { validity: form.elements.validity.value };
 
   for (const field of card.fields) sent[field] = form.elements[field].value.trim();
 
@@ -16061,7 +16078,7 @@ function drawMailFilters(page, lists) {
     el('td', { class: 'text', text: filter.name }),
     el('td', { class: 'text', text: filter.conditions.map(conditionInWords).join(' · ') }),
     el('td', { class: 'text', text: mailFilterDoes(filter) }),
-    el('td', { text: filter.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(filter) }),
     el('td', { class: 'actions' },
       el('button', {
         class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editMailFilter(filter),
@@ -16260,7 +16277,7 @@ function mailFilterBody(form) {
   return {
     name: form.elements.name.value.trim(),
     comment: form.elements.comment.value.trim(),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
     stopAfterMatch: form.elements.stopAfterMatch.checked,
     conditions: mailConditionsOf(),
     set,
@@ -16288,7 +16305,7 @@ function fillMailFilterFields(form, filter) {
 
   form.elements.name.value = filter.name ?? '';
   form.elements.comment.value = filter.comment ?? '';
-  form.elements.valid.checked = filter.valid ?? true;
+  form.elements.validity.value = validityOf(filter);
   form.elements.stopAfterMatch.checked = filter.stopAfterMatch ?? false;
   form.elements.ignore.checked = set.ignore ?? false;
   $('#mailfilter-conditions').replaceChildren(...(filter.conditions ?? []).map((condition) => mailConditionRow(condition)));
@@ -16400,7 +16417,7 @@ function drawMailOAuth(page) {
     el('td', {
       text: profile.authorizedAt ? fmtMoment(profile.authorizedAt) : t('mailoauth.notYet', 'not yet'),
     }),
-    el('td', { text: profile.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(profile) }),
     el('td', { class: 'actions' },
       el('button', {
         class: 'link',
@@ -16448,7 +16465,7 @@ function mailOAuthBody(form) {
     clientId: form.elements.clientId.value.trim(),
     scope: form.elements.scope.value.trim(),
     pkce: form.elements.pkce.checked,
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
   };
 
   if (form.elements.clientSecret.value) body.clientSecret = form.elements.clientSecret.value;
@@ -16479,7 +16496,7 @@ function editMailOAuth(profile) {
   form.elements.clientSecret.value = '';
   form.elements.clientSecret.placeholder = profile.clientSecretSet ? t('mailbox.passwordKept', 'kept unless typed again') : '';
   form.elements.pkce.checked = profile.pkce;
-  form.elements.valid.checked = profile.valid;
+  form.elements.validity.value = validityOf(profile);
 
   const heading = $('#mailoauth-form-title');
   delete heading.dataset.i18n;
@@ -16671,7 +16688,7 @@ function catalogRow(kind, entry) {
     el('td', { class: 'text', text: catalog.title(entry.name) }),
     ...catalog.cells(entry),
     el('td', { class: 'text', text: entry.description || '–' }),
-    el('td', { text: entry.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(entry) }),
     actions,
   );
 }
@@ -16684,7 +16701,7 @@ function editCatalogEntry(kind, entry) {
   form.elements.id.value = String(entry.id);
   form.elements.name.value = entry.name;
   form.elements.description.value = entry.description ?? '';
-  form.elements.valid.checked = entry.valid;
+  form.elements.validity.value = validityOf(entry);
   catalog.fill(form, entry);
 
   // Drawn rather than declared with a key, because it carries the value's name;
@@ -16726,7 +16743,7 @@ function saveCatalogEntry(kind, form) {
   const body = JSON.stringify({
     name: form.elements.name.value.trim(),
     description: form.elements.description.value.trim(),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
     ...catalog.sent(form),
   });
 
@@ -16926,7 +16943,7 @@ function queueRow(queue, byId) {
       text: queue.unlockMinutes ? String(queue.unlockMinutes) : t('catalog.never', 'never'),
     }),
     el('td', { class: 'text', text: access || t('catalog.onlySetup', 'only whoever sets up teams') }),
-    el('td', { text: queue.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: validityWord(queue) }),
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editQueue(queue) }),
       deleteButton({
@@ -16995,7 +17012,7 @@ function editQueue(queue) {
   form.elements.name.value = queue.name;
   form.elements.description.value = queue.description ?? '';
   form.elements.unlockMinutes.value = String(queue.unlockMinutes);
-  form.elements.valid.checked = queue.valid;
+  form.elements.validity.value = validityOf(queue);
   form.elements.portal.checked = queue.portal;
   fillQueueSenders(form, queue.systemAddressId);
   form.elements.signature.value = queue.signature ?? '';
@@ -17059,7 +17076,7 @@ function saveQueue(form) {
     description: form.elements.description.value.trim(),
     followUp: form.elements.followUp.value,
     unlockMinutes: Number(form.elements.unlockMinutes.value),
-    valid: form.elements.valid.checked,
+    validity: form.elements.validity.value,
     portal: form.elements.portal.checked,
     signature: form.elements.signature.value.trim(),
     autoReply: form.elements.autoReply.value.trim(),

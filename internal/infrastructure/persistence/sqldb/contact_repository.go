@@ -27,7 +27,7 @@ func NewContactRepository(db DB, dialect string) *ContactRepository {
 var _ repository.ContactRepository = (*ContactRepository)(nil)
 
 const contactColumns = "id, organisation_id, title, first_name, last_name, name, email, phone, mobile, fax, " +
-	"street, postal_code, city, country, note, valid, user_id, sees_organisation, created_at, " +
+	"street, postal_code, city, country, note, valid, invalid_for_now, user_id, sees_organisation, created_at, " +
 	"(SELECT MIN(u.id) FROM users u WHERE u.contact_id = contacts.id)"
 
 func (r *ContactRepository) List(ctx context.Context, filter repository.CustomerFilter) ([]*model.Contact, uint, error) {
@@ -183,12 +183,12 @@ func (r *ContactRepository) Save(ctx context.Context, contact *model.Contact) (*
 
 		id, insertErr = tx.insert(ctx,
 			"INSERT INTO contacts (organisation_id, title, first_name, last_name, name, email, phone, mobile, fax, "+
-				"street, postal_code, city, country, note, valid, sees_organisation, created_at) "+
-				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				"street, postal_code, city, country, note, valid, invalid_for_now, sees_organisation, created_at) "+
+				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			contact.OrganisationID, contact.Title, contact.FirstName, contact.LastName, contact.Name,
 			nullableText(contact.Email), contact.Phone, contact.Mobile, contact.Fax,
 			contact.Street, contact.PostalCode, contact.City, contact.Country, contact.Note,
-			contact.Valid, contact.SeesOrganisation, contact.CreatedAt)
+			contact.Valid, contact.InvalidForNow, contact.SeesOrganisation, contact.CreatedAt)
 		if insertErr != nil {
 			return translateContactErr(insertErr, contact.Email)
 		}
@@ -217,12 +217,12 @@ func (r *ContactRepository) Update(ctx context.Context, contact *model.Contact) 
 		found, updateErr := tx.update(ctx, "contacts",
 			"UPDATE contacts SET organisation_id = ?, title = ?, first_name = ?, last_name = ?, name = ?, "+
 				"email = ?, phone = ?, mobile = ?, fax = ?, street = ?, postal_code = ?, city = ?, country = ?, "+
-				"note = ?, valid = ?, sees_organisation = ? WHERE id = ?",
+				"note = ?, valid = ?, invalid_for_now = ?, sees_organisation = ? WHERE id = ?",
 			contact.ID,
 			contact.OrganisationID, contact.Title, contact.FirstName, contact.LastName, contact.Name,
 			nullableText(contact.Email), contact.Phone, contact.Mobile, contact.Fax,
 			contact.Street, contact.PostalCode, contact.City, contact.Country, contact.Note,
-			contact.Valid, contact.SeesOrganisation, contact.ID)
+			contact.Valid, contact.InvalidForNow, contact.SeesOrganisation, contact.ID)
 		if updateErr != nil {
 			return translateContactErr(updateErr, contact.Email)
 		}
@@ -467,7 +467,7 @@ func scanContact(row scanner) (*model.Contact, error) {
 	err := row.Scan(&contact.ID, &organisation, &contact.Title, &contact.FirstName, &contact.LastName,
 		&contact.Name, &email, &contact.Phone, &contact.Mobile, &contact.Fax,
 		&contact.Street, &contact.PostalCode, &contact.City, &contact.Country, &contact.Note,
-		&contact.Valid, &userID, &contact.SeesOrganisation, &created, &account)
+		&contact.Valid, &contact.InvalidForNow, &userID, &contact.SeesOrganisation, &created, &account)
 	if err != nil {
 		return nil, err
 	}

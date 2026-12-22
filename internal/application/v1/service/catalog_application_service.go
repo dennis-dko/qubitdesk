@@ -97,8 +97,8 @@ func applyCatalogItem(item *model.CatalogItem, cmd command.CatalogItemCommand) e
 		item.Comment = strings.TrimSpace(*cmd.Comment)
 	}
 
-	if cmd.Valid != nil {
-		item.Valid = *cmd.Valid
+	if !applyValidity(&item.Valid, &item.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	var invalid []string

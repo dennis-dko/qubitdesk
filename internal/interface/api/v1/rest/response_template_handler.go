@@ -33,6 +33,7 @@ type ResponseTemplateResponse struct {
 	Body    string `json:"body"`
 	QueueID *uint  `json:"queueId"`
 	Valid   bool   `json:"valid"`
+	ValidityResponse
 }
 
 // ResponseTemplateRequest creates or changes a template. On a change an absent
@@ -45,18 +46,19 @@ type ResponseTemplateRequest struct {
 	QueueID    *uint   `json:"queueId"`
 	ClearQueue bool    `json:"clearQueue"`
 	Valid      *bool   `json:"valid"`
+	ValidityRequest
 }
 
 func (r ResponseTemplateRequest) command() command.ResponseTemplateCommand {
 	return command.ResponseTemplateCommand{
-		Name: r.Name, Subject: r.Subject, Body: r.Body, QueueID: r.QueueID, ClearQueue: r.ClearQueue, Valid: r.Valid,
+		Name: r.Name, Subject: r.Subject, Body: r.Body, QueueID: r.QueueID, ClearQueue: r.ClearQueue, Valid: r.Valid, Validity: r.validity(),
 	}
 }
 
 func newResponseTemplateResponse(template model.ResponseTemplate) ResponseTemplateResponse {
 	return ResponseTemplateResponse{
 		ID: template.ID, Name: template.Name, Subject: template.Subject, Body: template.Body,
-		QueueID: template.QueueID, Valid: template.Valid,
+		QueueID: template.QueueID, Valid: template.Valid, ValidityResponse: validityResponse(template.Valid, template.InvalidForNow),
 	}
 }
 

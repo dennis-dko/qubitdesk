@@ -376,8 +376,8 @@ func applyOrganisation(organisation *model.Organisation, cmd command.Organisatio
 		}
 	}
 
-	if cmd.Valid != nil {
-		organisation.Valid = *cmd.Valid
+	if !applyValidity(&organisation.Valid, &organisation.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	var invalid []string
@@ -560,8 +560,8 @@ func (s *CustomerApplicationService) applyContact(ctx context.Context, contact *
 	// longer one of its others.
 	contact.OtherEmails = otherEmails(contact.Email, contact.OtherEmails)
 
-	if cmd.Valid != nil {
-		contact.Valid = *cmd.Valid
+	if !applyValidity(&contact.Valid, &contact.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	if cmd.SeesOrganisation != nil {

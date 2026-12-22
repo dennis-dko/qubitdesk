@@ -23,7 +23,7 @@ func NewFAQCategoryRepository(db DB, dialect string) *FAQCategoryRepository {
 
 var _ repository.FAQCategoryRepository = (*FAQCategoryRepository)(nil)
 
-const faqCategoryColumns = "id, parent_id, name, description, valid"
+const faqCategoryColumns = "id, parent_id, name, description, valid, invalid_for_now"
 
 func scanFAQCategory(row interface{ Scan(dest ...any) error }) (*model.FAQCategory, error) {
 	var (
@@ -31,7 +31,7 @@ func scanFAQCategory(row interface{ Scan(dest ...any) error }) (*model.FAQCatego
 		parentID sql.NullInt64
 	)
 
-	if err := row.Scan(&category.ID, &parentID, &category.Name, &category.Description, &category.Valid); err != nil {
+	if err := row.Scan(&category.ID, &parentID, &category.Name, &category.Description, &category.Valid, &category.InvalidForNow); err != nil {
 		return nil, err
 	}
 
@@ -83,8 +83,8 @@ func (r *FAQCategoryRepository) GetByID(ctx context.Context, id uint) (*model.FA
 }
 
 func (r *FAQCategoryRepository) Save(ctx context.Context, category *model.FAQCategory) (*model.FAQCategory, error) {
-	id, err := r.insert(ctx, "INSERT INTO faq_categories (parent_id, name, description, valid) VALUES (?, ?, ?, ?)",
-		category.ParentID, category.Name, category.Description, category.Valid)
+	id, err := r.insert(ctx, "INSERT INTO faq_categories (parent_id, name, description, valid, invalid_for_now) VALUES (?, ?, ?, ?, ?)",
+		category.ParentID, category.Name, category.Description, category.Valid, category.InvalidForNow)
 	if err != nil {
 		return nil, translateFAQCategoryErr(err, category.Name)
 	}
@@ -94,8 +94,8 @@ func (r *FAQCategoryRepository) Save(ctx context.Context, category *model.FAQCat
 
 func (r *FAQCategoryRepository) Update(ctx context.Context, category *model.FAQCategory) (*model.FAQCategory, error) {
 	found, err := r.update(ctx, "faq_categories",
-		"UPDATE faq_categories SET parent_id = ?, name = ?, description = ?, valid = ? WHERE id = ?",
-		category.ID, category.ParentID, category.Name, category.Description, category.Valid, category.ID)
+		"UPDATE faq_categories SET parent_id = ?, name = ?, description = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
+		category.ID, category.ParentID, category.Name, category.Description, category.Valid, category.InvalidForNow, category.ID)
 	if err != nil {
 		return nil, translateFAQCategoryErr(err, category.Name)
 	}
@@ -156,7 +156,7 @@ func NewFAQArticleRepository(db DB, dialect string) *FAQArticleRepository {
 
 var _ repository.FAQArticleRepository = (*FAQArticleRepository)(nil)
 
-const faqArticleColumns = "id, category_id, title, body, keywords, visibility, language, valid, created_at, " +
+const faqArticleColumns = "id, category_id, title, body, keywords, visibility, language, valid, invalid_for_now, created_at, " +
 	"updated_at, updated_by"
 
 func scanFAQArticle(row interface{ Scan(dest ...any) error }) (*model.FAQArticle, error) {
@@ -169,7 +169,7 @@ func scanFAQArticle(row interface{ Scan(dest ...any) error }) (*model.FAQArticle
 	)
 
 	if err := row.Scan(&article.ID, &article.CategoryID, &article.Title, &article.Body, &article.Keywords,
-		&visibility, &article.Language, &article.Valid, &created, &updated, &updatedBy); err != nil {
+		&visibility, &article.Language, &article.Valid, &article.InvalidForNow, &created, &updated, &updatedBy); err != nil {
 		return nil, err
 	}
 
@@ -257,10 +257,10 @@ func (r *FAQArticleRepository) GetByID(ctx context.Context, id uint) (*model.FAQ
 
 func (r *FAQArticleRepository) Save(ctx context.Context, article *model.FAQArticle) (*model.FAQArticle, error) {
 	id, err := r.insert(ctx,
-		"INSERT INTO faq_articles (category_id, title, body, keywords, visibility, language, valid, created_at, "+
-			"updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO faq_articles (category_id, title, body, keywords, visibility, language, valid, invalid_for_now, created_at, "+
+			"updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		article.CategoryID, article.Title, article.Body, article.Keywords, string(article.Visibility), article.Language,
-		article.Valid, article.CreatedAt.UTC(), article.UpdatedAt.UTC(), article.UpdatedBy)
+		article.Valid, article.InvalidForNow, article.CreatedAt.UTC(), article.UpdatedAt.UTC(), article.UpdatedBy)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
@@ -271,9 +271,9 @@ func (r *FAQArticleRepository) Save(ctx context.Context, article *model.FAQArtic
 func (r *FAQArticleRepository) Update(ctx context.Context, article *model.FAQArticle) (*model.FAQArticle, error) {
 	found, err := r.update(ctx, "faq_articles",
 		"UPDATE faq_articles SET category_id = ?, title = ?, body = ?, keywords = ?, visibility = ?, language = ?, "+
-			"valid = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+			"valid = ?, invalid_for_now = ?, updated_at = ?, updated_by = ? WHERE id = ?",
 		article.ID, article.CategoryID, article.Title, article.Body, article.Keywords, string(article.Visibility),
-		article.Language, article.Valid, article.UpdatedAt.UTC(), article.UpdatedBy, article.ID)
+		article.Language, article.Valid, article.InvalidForNow, article.UpdatedAt.UTC(), article.UpdatedBy, article.ID)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}

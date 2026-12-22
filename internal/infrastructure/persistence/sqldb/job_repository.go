@@ -24,7 +24,7 @@ func NewJobRepository(db DB, dialect string) *JobRepository {
 
 var _ repository.JobRepository = (*JobRepository)(nil)
 
-const jobColumns = "id, name, description, valid, criteria, last_run_at"
+const jobColumns = "id, name, description, valid, invalid_for_now, criteria, last_run_at"
 
 // jobCriteria is how the tickets a job took were kept in its criteria column
 // before filters had groups, a list of ids for each field and the lock - read
@@ -45,7 +45,7 @@ func scanJob(row interface{ Scan(dest ...any) error }) (*model.Job, error) {
 		lastRun  dateTime
 	)
 
-	if err := row.Scan(&job.ID, &job.Name, &job.Description, &job.Valid, &criteria, &lastRun); err != nil {
+	if err := row.Scan(&job.ID, &job.Name, &job.Description, &job.Valid, &job.InvalidForNow, &criteria, &lastRun); err != nil {
 		return nil, err
 	}
 
@@ -125,8 +125,8 @@ func (r *JobRepository) Save(ctx context.Context, job *model.Job) (*model.Job, e
 	var id uint
 
 	err = r.withTx(ctx, func(tx base) error {
-		newID, err := tx.insert(ctx, "INSERT INTO jobs (name, description, valid, criteria) VALUES (?, ?, ?, ?)",
-			job.Name, job.Description, job.Valid, criteria)
+		newID, err := tx.insert(ctx, "INSERT INTO jobs (name, description, valid, invalid_for_now, criteria) VALUES (?, ?, ?, ?, ?)",
+			job.Name, job.Description, job.Valid, job.InvalidForNow, criteria)
 		if err != nil {
 			return translateJobErr(err, job.Name)
 		}
@@ -150,8 +150,8 @@ func (r *JobRepository) Update(ctx context.Context, job *model.Job) (*model.Job,
 
 	err = r.withTx(ctx, func(tx base) error {
 		found, err := tx.update(ctx, "jobs",
-			"UPDATE jobs SET name = ?, description = ?, valid = ?, criteria = ? WHERE id = ?",
-			job.ID, job.Name, job.Description, job.Valid, criteria, job.ID)
+			"UPDATE jobs SET name = ?, description = ?, valid = ?, invalid_for_now = ?, criteria = ? WHERE id = ?",
+			job.ID, job.Name, job.Description, job.Valid, job.InvalidForNow, criteria, job.ID)
 		if err != nil {
 			return translateJobErr(err, job.Name)
 		}

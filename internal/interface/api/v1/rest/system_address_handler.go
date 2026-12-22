@@ -33,6 +33,7 @@ type SystemAddressResponse struct {
 	QueueID     *uint  `json:"queueId"`
 	Comment     string `json:"comment"`
 	Valid       bool   `json:"valid"`
+	ValidityResponse
 }
 
 // SystemAddressRequest creates or changes a system address. On a change an
@@ -45,19 +46,20 @@ type SystemAddressRequest struct {
 	ClearQueue  bool    `json:"clearQueue"`
 	Comment     *string `json:"comment"`
 	Valid       *bool   `json:"valid"`
+	ValidityRequest
 }
 
 func (r SystemAddressRequest) command() command.SystemAddressCommand {
 	return command.SystemAddressCommand{
 		Email: r.Email, DisplayName: r.DisplayName, QueueID: r.QueueID, ClearQueue: r.ClearQueue,
-		Comment: r.Comment, Valid: r.Valid,
+		Comment: r.Comment, Valid: r.Valid, Validity: r.validity(),
 	}
 }
 
 func newSystemAddressResponse(address model.SystemAddress) SystemAddressResponse {
 	return SystemAddressResponse{
 		ID: address.ID, Email: address.Address, DisplayName: address.DisplayName, QueueID: address.QueueID,
-		Comment: address.Comment, Valid: address.Valid,
+		Comment: address.Comment, Valid: address.Valid, ValidityResponse: validityResponse(address.Valid, address.InvalidForNow),
 	}
 }
 

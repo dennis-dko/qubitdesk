@@ -25,7 +25,7 @@ func NewOrganisationRepository(db DB, dialect string) *OrganisationRepository {
 
 var _ repository.OrganisationRepository = (*OrganisationRepository)(nil)
 
-const organisationColumns = "id, name, number, street, postal_code, city, country, url, note, valid, created_at"
+const organisationColumns = "id, name, number, street, postal_code, city, country, url, note, valid, invalid_for_now, created_at"
 
 func (r *OrganisationRepository) List(
 	ctx context.Context,
@@ -102,11 +102,11 @@ func (r *OrganisationRepository) Save(ctx context.Context, organisation *model.O
 		var insertErr error
 
 		id, insertErr = tx.insert(ctx,
-			"INSERT INTO organisations (name, number, street, postal_code, city, country, url, note, valid, created_at) "+
-				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			"INSERT INTO organisations (name, number, street, postal_code, city, country, url, note, valid, invalid_for_now, created_at) "+
+				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			organisation.Name, nullableText(organisation.Number),
 			organisation.Street, organisation.PostalCode, organisation.City, organisation.Country, organisation.URL,
-			organisation.Note, organisation.Valid, organisation.CreatedAt)
+			organisation.Note, organisation.Valid, organisation.InvalidForNow, organisation.CreatedAt)
 		if insertErr != nil {
 			return translateOrganisationErr(insertErr, organisation.Number)
 		}
@@ -130,11 +130,11 @@ func (r *OrganisationRepository) Update(ctx context.Context, organisation *model
 	err := r.withTx(ctx, func(tx base) error {
 		found, updateErr := tx.update(ctx, "organisations",
 			"UPDATE organisations SET name = ?, number = ?, street = ?, postal_code = ?, city = ?, country = ?, "+
-				"url = ?, note = ?, valid = ? WHERE id = ?",
+				"url = ?, note = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
 			organisation.ID,
 			organisation.Name, nullableText(organisation.Number),
 			organisation.Street, organisation.PostalCode, organisation.City, organisation.Country, organisation.URL,
-			organisation.Note, organisation.Valid, organisation.ID)
+			organisation.Note, organisation.Valid, organisation.InvalidForNow, organisation.ID)
 		if updateErr != nil {
 			return translateOrganisationErr(updateErr, organisation.Number)
 		}
@@ -348,7 +348,7 @@ func scanOrganisation(row scanner) (*model.Organisation, error) {
 
 	err := row.Scan(&organisation.ID, &organisation.Name, &number,
 		&organisation.Street, &organisation.PostalCode, &organisation.City, &organisation.Country, &organisation.URL,
-		&organisation.Note, &organisation.Valid, &created)
+		&organisation.Note, &organisation.Valid, &organisation.InvalidForNow, &created)
 	if err != nil {
 		return nil, err
 	}

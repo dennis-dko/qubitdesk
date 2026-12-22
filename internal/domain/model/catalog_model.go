@@ -20,6 +20,9 @@ type CatalogItem struct {
 
 	Comment string
 	Valid   bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 }
 
 // The classes of the general catalog the code reads, under QubitDesk's names.

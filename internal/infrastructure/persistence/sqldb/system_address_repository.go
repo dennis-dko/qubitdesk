@@ -22,7 +22,7 @@ func NewSystemAddressRepository(db DB, dialect string) *SystemAddressRepository 
 
 var _ repository.SystemAddressRepository = (*SystemAddressRepository)(nil)
 
-const systemAddressColumns = "id, address, display_name, queue_id, comment, valid"
+const systemAddressColumns = "id, address, display_name, queue_id, comment, valid, invalid_for_now"
 
 func scanSystemAddress(row interface{ Scan(dest ...any) error }) (*model.SystemAddress, error) {
 	var (
@@ -31,7 +31,7 @@ func scanSystemAddress(row interface{ Scan(dest ...any) error }) (*model.SystemA
 	)
 
 	if err := row.Scan(&address.ID, &address.Address, &address.DisplayName, &queueID, &address.Comment,
-		&address.Valid); err != nil {
+		&address.Valid, &address.InvalidForNow); err != nil {
 		return nil, err
 	}
 
@@ -84,8 +84,8 @@ func (r *SystemAddressRepository) GetByID(ctx context.Context, id uint) (*model.
 
 func (r *SystemAddressRepository) Save(ctx context.Context, address *model.SystemAddress) (*model.SystemAddress, error) {
 	id, err := r.insert(ctx,
-		"INSERT INTO system_addresses (address, display_name, queue_id, comment, valid) VALUES (?, ?, ?, ?, ?)",
-		address.Address, address.DisplayName, address.QueueID, address.Comment, address.Valid)
+		"INSERT INTO system_addresses (address, display_name, queue_id, comment, valid, invalid_for_now) VALUES (?, ?, ?, ?, ?, ?)",
+		address.Address, address.DisplayName, address.QueueID, address.Comment, address.Valid, address.InvalidForNow)
 	if err != nil {
 		return nil, translateSystemAddressErr(err, address.Address)
 	}
@@ -95,8 +95,8 @@ func (r *SystemAddressRepository) Save(ctx context.Context, address *model.Syste
 
 func (r *SystemAddressRepository) Update(ctx context.Context, address *model.SystemAddress) (*model.SystemAddress, error) {
 	found, err := r.update(ctx, "system_addresses",
-		"UPDATE system_addresses SET address = ?, display_name = ?, queue_id = ?, comment = ?, valid = ? WHERE id = ?",
-		address.ID, address.Address, address.DisplayName, address.QueueID, address.Comment, address.Valid, address.ID)
+		"UPDATE system_addresses SET address = ?, display_name = ?, queue_id = ?, comment = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
+		address.ID, address.Address, address.DisplayName, address.QueueID, address.Comment, address.Valid, address.InvalidForNow, address.ID)
 	if err != nil {
 		return nil, translateSystemAddressErr(err, address.Address)
 	}

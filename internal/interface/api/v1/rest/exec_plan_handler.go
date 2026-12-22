@@ -25,14 +25,15 @@ func NewExecPlanHandler(plans *service.ExecPlanApplicationService, authz *Author
 // as the calendars count them - and its times as the wall reads them in the
 // installation's zone, an event-based one with its events.
 type ExecPlanResponse struct {
-	ID          uint     `json:"id"`
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
-	Valid       bool     `json:"valid"`
-	Type        string   `json:"type"`
-	Weekdays    []int    `json:"weekdays"`
-	Times       []string `json:"times"`
-	Events      []string `json:"events"`
+	ID          uint   `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Valid       bool   `json:"valid"`
+	ValidityResponse
+	Type     string   `json:"type"`
+	Weekdays []int    `json:"weekdays"`
+	Times    []string `json:"times"`
+	Events   []string `json:"events"`
 }
 
 // ExecPlanListResponse is the plans, and every event a plan can run on, so that
@@ -46,18 +47,19 @@ type ExecPlanListResponse struct {
 // ExecPlanRequest creates or changes a plan; on a change an absent field stays
 // as it was.
 type ExecPlanRequest struct {
-	Name        *string   `json:"name"`
-	Description *string   `json:"description"`
-	Valid       *bool     `json:"valid"`
-	Type        *string   `json:"type"`
-	Weekdays    *[]int    `json:"weekdays"`
-	Times       *[]string `json:"times"`
-	Events      *[]string `json:"events"`
+	Name        *string `json:"name"`
+	Description *string `json:"description"`
+	Valid       *bool   `json:"valid"`
+	ValidityRequest
+	Type     *string   `json:"type"`
+	Weekdays *[]int    `json:"weekdays"`
+	Times    *[]string `json:"times"`
+	Events   *[]string `json:"events"`
 }
 
 func newExecPlanResponse(plan *model.ExecPlan) ExecPlanResponse {
 	response := ExecPlanResponse{
-		ID: plan.ID, Name: plan.Name, Description: plan.Description, Valid: plan.Valid, Type: string(plan.Type),
+		ID: plan.ID, Name: plan.Name, Description: plan.Description, Valid: plan.Valid, ValidityResponse: validityResponse(plan.Valid, plan.InvalidForNow), Type: string(plan.Type),
 		Weekdays: make([]int, 0, len(plan.Weekdays)), Times: make([]string, 0, len(plan.Times)),
 		Events: make([]string, 0, len(plan.Events)),
 	}
@@ -81,7 +83,7 @@ func newExecPlanResponse(plan *model.ExecPlan) ExecPlanResponse {
 // day is refused here, where its spelling is still known.
 func (r ExecPlanRequest) command() (command.ExecPlanCommand, error) {
 	cmd := command.ExecPlanCommand{
-		Name: r.Name, Description: r.Description, Valid: r.Valid, Type: r.Type, Weekdays: r.Weekdays, Events: r.Events,
+		Name: r.Name, Description: r.Description, Valid: r.Valid, Validity: r.validity(), Type: r.Type, Weekdays: r.Weekdays, Events: r.Events,
 	}
 
 	if r.Times != nil {

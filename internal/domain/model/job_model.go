@@ -13,9 +13,12 @@ type Job struct {
 	Name        string
 	Description string
 	Valid       bool
-	Filter      TicketFilter
-	MacroIDs    []uint
-	PlanIDs     []uint
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
+	Filter        TicketFilter
+	MacroIDs      []uint
+	PlanIDs       []uint
 
 	// LastRunAt is when the job last ran, which a time-based plan counts its
 	// next run from; nil for a job that never has.

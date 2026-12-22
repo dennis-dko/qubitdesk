@@ -29,6 +29,9 @@ type MailOAuthProfile struct {
 	PKCE bool
 
 	Valid bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 
 	RefreshToken string
 	AuthorizedAt *time.Time

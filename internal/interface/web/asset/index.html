@@ -1392,7 +1392,7 @@
           </div>
           <p class="muted" data-i18n="customer.domainsHint">A contact added without an organisation, or whose address changes while it has none, belongs to this organisation where its address is at one of these domains. One per line; *.example.com takes every domain below example.com.</p>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="customer.offered">Offered for tickets</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="organisation-submit" data-i18n="action.create">Create</button>
@@ -1458,7 +1458,7 @@
             <div class="grid-passthrough" id="contact-fields" hidden></div>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="customer.offered">Offered for tickets</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
             <label class="switch"><input type="checkbox" name="seesOrganisation"><span class="switch-track"></span><span class="switch-label" data-i18n="customer.seesOrganisation">Sees the organisation's tickets in the portal as well</span></label>
           </div>
           <div class="row">
@@ -1529,7 +1529,7 @@
           <label class="wide" data-i18n="field.body">Text<textarea name="body" rows="8" maxlength="100000" required></textarea></label>
         </div>
         <div class="grid">
-          <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="faq.offered">Still true</span></label>
+          <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
         </div>
         <div class="row">
           <button type="submit" id="faq-article-submit" data-i18n="action.create">Create</button>
@@ -1567,7 +1567,7 @@
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="faq.categoryOffered">Offered for new articles</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="faq-category-submit" data-i18n="action.create">Create</button>
@@ -1803,7 +1803,7 @@
             <p class="muted" data-i18n="queue.signatureHint">The signature goes under every answer by mail from the team. &lt;QBD_CURRENT_UserFirstname&gt;, &lt;QBD_CURRENT_UserLastname&gt;, &lt;QBD_CURRENT_Email&gt;, &lt;QBD_QUEUE_Name&gt; and &lt;QBD_TICKET_Number&gt; put in who writes it, the team and the ticket. The receipt answers a customer whose message by mail opens a ticket in the team, and the rejection one who answers a finished ticket where the team takes no answer - never a message a program wrote.</p>
           </fieldset>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offeredQueue">Tickets can be put into it</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
             <label class="switch"><input type="checkbox" name="portal"><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.portalQueue">Customers open tickets in it from the portal</span></label>
           </div>
           <div class="row">
@@ -1844,7 +1844,7 @@
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offered">Offered for tickets</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="state-submit" data-i18n="action.create">Create</button>
@@ -1893,7 +1893,7 @@
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offered">Offered for tickets</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="priority-submit" data-i18n="action.create">Create</button>
@@ -1930,7 +1930,7 @@
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.offered">Offered for tickets</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="type-submit" data-i18n="action.create">Create</button>
@@ -1980,7 +1980,7 @@
           <div id="calendar-free-days"></div>
           <button type="button" class="secondary" id="calendar-add-day" data-i18n="calendar.addDay">Add a free day</button>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="calendar.offered">Offered for service levels</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="calendar-submit" data-i18n="action.create">Create</button>
@@ -2028,7 +2028,7 @@
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="sla.offered">Offered for teams and tickets</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="sla-submit" data-i18n="action.create">Create</button>
@@ -2110,7 +2110,7 @@
             <label class="switch"><input type="checkbox" name="oncePerDay"><span class="switch-track"></span><span class="switch-label" data-i18n="notification.oncePerDay">At most once a day to each agent about a ticket</span></label>
             <label class="switch"><input type="checkbox" name="optional"><span class="switch-track"></span><span class="switch-label" data-i18n="notification.optional">Agents may switch it off for themselves</span></label>
             <label class="switch"><input type="checkbox" name="byMail"><span class="switch-track"></span><span class="switch-label" data-i18n="notification.byMail">Also by mail, to each agent's address</span></label>
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="notification.offered">Sent</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="notification-submit" data-i18n="action.create">Create</button>
@@ -2151,7 +2151,7 @@
             <label class="wide" data-i18n="field.body">Text<textarea name="body" rows="6" maxlength="10000" required></textarea></label>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="template.offered">Offered</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="template-submit" data-i18n="action.create">Create</button>
@@ -2194,7 +2194,7 @@
             <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="template.offered">Offered</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="sysaddress-submit" data-i18n="action.create">Create</button>
@@ -2323,7 +2323,7 @@
           </div>
           <div class="grid">
             <label class="switch"><input type="checkbox" name="stopAfterMatch"><span class="switch-track"></span><span class="switch-label" data-i18n="mailfilter.stop">No filter after this one when it takes a message</span></label>
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="mailfilter.valid">Tests the messages</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="mailfilter-submit" data-i18n="action.create">Create</button>
@@ -2376,7 +2376,7 @@
           <p class="muted"><span data-i18n="mailoauth.redirect">The address to register at the provider:</span> <code id="mailoauth-redirect"></code></p>
           <div class="grid">
             <label class="switch"><input type="checkbox" name="pkce" checked><span class="switch-track"></span><span class="switch-label" data-i18n="mailoauth.pkce">Send a code challenge (PKCE)</span></label>
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="mailoauth.valid">Offered to the mailboxes and the outgoing server</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="mailoauth-submit" data-i18n="action.create">Create</button>
@@ -2534,7 +2534,7 @@
             <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="gencatalog.offered">Offered to pick</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="catalog-submit" data-i18n="action.create">Create</button>
@@ -2756,7 +2756,7 @@
             <button type="button" class="secondary" id="macro-add-step" data-i18n="macro.addStep">Add</button>
           </div>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="automation.offered">Offered for jobs</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="macro-submit" data-i18n="action.create">Create</button>
@@ -2807,7 +2807,7 @@
             <div class="perm-grid" id="plan-events"></div>
           </fieldset>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="automation.offered">Offered for jobs</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="plan-submit" data-i18n="action.create">Create</button>
@@ -2865,7 +2865,7 @@
             <div class="perm-grid" id="job-plans"></div>
           </fieldset>
           <div class="grid">
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="job.offered">Started by its execution plans</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="job-submit" data-i18n="action.create">Create</button>
@@ -3781,7 +3781,7 @@
           </div>
           <div class="grid">
             <label class="switch"><input type="checkbox" name="customer"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">The customer sees it</span></label>
-            <label class="switch"><input type="checkbox" name="valid" checked><span class="switch-track"></span><span class="switch-label" data-i18n="template.offered">Offered</span></label>
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
           </div>
           <div class="row">
             <button type="submit" id="dynfield-submit" data-i18n="action.create">Create</button>

@@ -11,7 +11,10 @@ type NotificationDefinition struct {
 	Name        string
 	Description string
 	Valid       bool
-	Events      []TicketEvent
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
+	Events        []TicketEvent
 
 	// Filter is the tickets it is about; asking nothing is every ticket, which a
 	// notification may be where a job may not, because telling somebody about a

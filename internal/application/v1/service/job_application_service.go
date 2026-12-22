@@ -165,8 +165,8 @@ func (s *JobApplicationService) apply(ctx context.Context, job *model.Job, cmd c
 		job.Description = description
 	}
 
-	if cmd.Valid != nil {
-		job.Valid = *cmd.Valid
+	if !applyValidity(&job.Valid, &job.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	job.Filter, job.MacroIDs, job.PlanIDs = filter, macros, plans

@@ -51,7 +51,20 @@ func TestTheGeneralCatalogIsKeptOnItsScreen(t *testing.T) {
 
 	p.run("correct Acme", p.click(`#table-catalog tbody td.actions button.link`))
 	p.waitForText("#catalog-form-title", "Acme")
-	p.run("retire it", chromedp.Click(`#form-catalog [name="valid"]`, chromedp.ByQuery), p.click("#catalog-submit"))
+	p.run("retire it", chromedp.SetValue(`#form-catalog [name="validity"]`, "invalid", chromedp.ByQuery), p.click("#catalog-submit"))
 	p.waitForText("#toast", "Value saved")
-	p.waitForText("#table-catalog tbody", "no")
+	p.waitForText("#table-catalog tbody", "invalid")
+	p.settled()
+
+	// The third validity: withdrawn as invalid is, and said to be coming back.
+	p.run("correct Acme again", p.click(`#table-catalog tbody td.actions button.link`))
+	p.waitForText("#catalog-form-title", "Acme")
+
+	if chosen := p.value(`#form-catalog [name="validity"]`); chosen != "invalid" {
+		t.Errorf("the correction shows the validity %q; want the one Acme was given", chosen)
+	}
+
+	p.run("withdraw it for a while", chromedp.SetValue(`#form-catalog [name="validity"]`, "invalid-temporarily", chromedp.ByQuery),
+		p.click("#catalog-submit"))
+	p.waitForText("#table-catalog tbody", "invalid-temporarily")
 }

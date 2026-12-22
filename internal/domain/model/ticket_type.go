@@ -8,7 +8,10 @@ type TicketType struct {
 	Name        string
 	Description string
 	Valid       bool
-	IsSystem    bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
+	IsSystem      bool
 }
 
 // TypeUnclassified is the type a ticket has while nobody has said what it is,

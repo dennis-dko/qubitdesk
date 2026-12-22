@@ -71,7 +71,7 @@ func TestTheTicketSetupScreenMakesCorrectsAndDeletesAState(t *testing.T) {
 		t.Errorf("the form's heading reads %q while the state is open", got)
 	}
 
-	p.run("retire it", chromedp.Click(`#form-state [name="valid"]`, chromedp.ByQuery), p.click("#state-submit"))
+	p.run("retire it", chromedp.SetValue(`#form-state [name="validity"]`, "invalid", chromedp.ByQuery), p.click("#state-submit"))
 
 	retired := false
 
@@ -82,7 +82,7 @@ func TestTheTicketSetupScreenMakesCorrectsAndDeletesAState(t *testing.T) {
 			.filter((row) => [...row.cells].some((cell) => cell.textContent === 'waiting for the customer'))
 			.map((row) => row.cells[row.cells.length - 2].textContent).join(''))`, &valid)
 
-		retired = valid == "no"
+		retired = valid == "invalid"
 		if !retired {
 			time.Sleep(200 * time.Millisecond)
 		}

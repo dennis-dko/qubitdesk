@@ -168,15 +168,15 @@ func NewTicketStateRepository(db DB, dialect string) *TicketStateRepository {
 		table:   "ticket_states",
 		missing: func(id string) error { return apperror.NotFound("state", id) },
 		stmts: catalogStatements{
-			all: "SELECT id, name, state_type, description, valid, is_system, next_state_id FROM ticket_states " +
+			all: "SELECT id, name, state_type, description, valid, invalid_for_now, is_system, next_state_id FROM ticket_states " +
 				"ORDER BY id",
-			byID: "SELECT id, name, state_type, description, valid, is_system, next_state_id FROM ticket_states " +
+			byID: "SELECT id, name, state_type, description, valid, invalid_for_now, is_system, next_state_id FROM ticket_states " +
 				"WHERE id = ?",
-			byName: "SELECT id, name, state_type, description, valid, is_system, next_state_id FROM ticket_states " +
+			byName: "SELECT id, name, state_type, description, valid, invalid_for_now, is_system, next_state_id FROM ticket_states " +
 				"WHERE name = ?",
-			insert: "INSERT INTO ticket_states (name, state_type, description, valid, next_state_id) " +
-				"VALUES (?, ?, ?, ?, ?)",
-			update: "UPDATE ticket_states SET name = ?, state_type = ?, description = ?, valid = ?, next_state_id = ? " +
+			insert: "INSERT INTO ticket_states (name, state_type, description, valid, invalid_for_now, next_state_id) " +
+				"VALUES (?, ?, ?, ?, ?, ?)",
+			update: "UPDATE ticket_states SET name = ?, state_type = ?, description = ?, valid = ?, invalid_for_now = ?, next_state_id = ? " +
 				"WHERE id = ?",
 			delete:       "DELETE FROM ticket_states WHERE id = ?",
 			countTickets: "SELECT COUNT(*) FROM tickets WHERE state_id = ?",
@@ -188,7 +188,7 @@ func NewTicketStateRepository(db DB, dialect string) *TicketStateRepository {
 				next  sql.NullInt64
 			)
 
-			if err := row.Scan(&state.ID, &state.Name, &kind, &state.Description, &state.Valid, &state.IsSystem,
+			if err := row.Scan(&state.ID, &state.Name, &kind, &state.Description, &state.Valid, &state.InvalidForNow, &state.IsSystem,
 				&next); err != nil {
 				return nil, err
 			}
@@ -203,7 +203,7 @@ func NewTicketStateRepository(db DB, dialect string) *TicketStateRepository {
 			return &state, nil
 		},
 		written: func(state *model.TicketState) []any {
-			return []any{state.Name, string(state.Type), state.Description, state.Valid, state.NextStateID}
+			return []any{state.Name, string(state.Type), state.Description, state.Valid, state.InvalidForNow, state.NextStateID}
 		},
 		id:   func(state *model.TicketState) uint { return state.ID },
 		name: func(state *model.TicketState) string { return state.Name },
@@ -240,12 +240,12 @@ func NewTicketPriorityRepository(db DB, dialect string) *TicketPriorityRepositor
 		table:   "ticket_priorities",
 		missing: func(id string) error { return apperror.NotFound("priority", id) },
 		stmts: catalogStatements{
-			all: "SELECT id, name, level, description, valid, is_system FROM ticket_priorities " +
+			all: "SELECT id, name, level, description, valid, invalid_for_now, is_system FROM ticket_priorities " +
 				"ORDER BY level, id",
-			byID:         "SELECT id, name, level, description, valid, is_system FROM ticket_priorities WHERE id = ?",
-			byName:       "SELECT id, name, level, description, valid, is_system FROM ticket_priorities WHERE name = ?",
-			insert:       "INSERT INTO ticket_priorities (name, level, description, valid) VALUES (?, ?, ?, ?)",
-			update:       "UPDATE ticket_priorities SET name = ?, level = ?, description = ?, valid = ? WHERE id = ?",
+			byID:         "SELECT id, name, level, description, valid, invalid_for_now, is_system FROM ticket_priorities WHERE id = ?",
+			byName:       "SELECT id, name, level, description, valid, invalid_for_now, is_system FROM ticket_priorities WHERE name = ?",
+			insert:       "INSERT INTO ticket_priorities (name, level, description, valid, invalid_for_now) VALUES (?, ?, ?, ?, ?)",
+			update:       "UPDATE ticket_priorities SET name = ?, level = ?, description = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
 			delete:       "DELETE FROM ticket_priorities WHERE id = ?",
 			countTickets: "SELECT COUNT(*) FROM tickets WHERE priority_id = ?",
 		},
@@ -253,7 +253,7 @@ func NewTicketPriorityRepository(db DB, dialect string) *TicketPriorityRepositor
 			var priority model.TicketPriority
 
 			err := row.Scan(&priority.ID, &priority.Name, &priority.Level, &priority.Description,
-				&priority.Valid, &priority.IsSystem)
+				&priority.Valid, &priority.InvalidForNow, &priority.IsSystem)
 			if err != nil {
 				return nil, err
 			}
@@ -261,7 +261,7 @@ func NewTicketPriorityRepository(db DB, dialect string) *TicketPriorityRepositor
 			return &priority, nil
 		},
 		written: func(priority *model.TicketPriority) []any {
-			return []any{priority.Name, priority.Level, priority.Description, priority.Valid}
+			return []any{priority.Name, priority.Level, priority.Description, priority.Valid, priority.InvalidForNow}
 		},
 		id:   func(priority *model.TicketPriority) uint { return priority.ID },
 		name: func(priority *model.TicketPriority) string { return priority.Name },
@@ -285,25 +285,25 @@ func NewTicketTypeRepository(db DB, dialect string) *TicketTypeRepository {
 		table:   "ticket_types",
 		missing: func(id string) error { return apperror.NotFound("type", id) },
 		stmts: catalogStatements{
-			all:          "SELECT id, name, description, valid, is_system FROM ticket_types ORDER BY id",
-			byID:         "SELECT id, name, description, valid, is_system FROM ticket_types WHERE id = ?",
-			byName:       "SELECT id, name, description, valid, is_system FROM ticket_types WHERE name = ?",
-			insert:       "INSERT INTO ticket_types (name, description, valid) VALUES (?, ?, ?)",
-			update:       "UPDATE ticket_types SET name = ?, description = ?, valid = ? WHERE id = ?",
+			all:          "SELECT id, name, description, valid, invalid_for_now, is_system FROM ticket_types ORDER BY id",
+			byID:         "SELECT id, name, description, valid, invalid_for_now, is_system FROM ticket_types WHERE id = ?",
+			byName:       "SELECT id, name, description, valid, invalid_for_now, is_system FROM ticket_types WHERE name = ?",
+			insert:       "INSERT INTO ticket_types (name, description, valid, invalid_for_now) VALUES (?, ?, ?, ?)",
+			update:       "UPDATE ticket_types SET name = ?, description = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
 			delete:       "DELETE FROM ticket_types WHERE id = ?",
 			countTickets: "SELECT COUNT(*) FROM tickets WHERE type_id = ?",
 		},
 		scan: func(row scanner) (*model.TicketType, error) {
 			var kind model.TicketType
 
-			if err := row.Scan(&kind.ID, &kind.Name, &kind.Description, &kind.Valid, &kind.IsSystem); err != nil {
+			if err := row.Scan(&kind.ID, &kind.Name, &kind.Description, &kind.Valid, &kind.InvalidForNow, &kind.IsSystem); err != nil {
 				return nil, err
 			}
 
 			return &kind, nil
 		},
 		written: func(kind *model.TicketType) []any {
-			return []any{kind.Name, kind.Description, kind.Valid}
+			return []any{kind.Name, kind.Description, kind.Valid, kind.InvalidForNow}
 		},
 		id:   func(kind *model.TicketType) uint { return kind.ID },
 		name: func(kind *model.TicketType) string { return kind.Name },

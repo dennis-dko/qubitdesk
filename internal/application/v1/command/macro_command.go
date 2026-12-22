@@ -1,5 +1,7 @@
 package command
 
+import "github.com/dennis-dko/qubitdesk/internal/domain/model"
+
 // MacroCommand creates or changes a macro. On a change an absent field stays as
 // it was, and Actions, where sent, takes the place of every step the macro had:
 // a macro's steps are one ordered list, and changing one of them in place
@@ -8,7 +10,10 @@ type MacroCommand struct {
 	Name        *string
 	Description *string
 	Valid       *bool
-	Actions     *[]MacroActionCommand
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity *model.Validity
+	Actions  *[]MacroActionCommand
 }
 
 // MacroActionCommand is one step of a macro as it was sent: its type, and its

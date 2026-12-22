@@ -142,8 +142,8 @@ func (s *MacroApplicationService) apply(ctx context.Context, macro *model.Macro,
 		macro.Description = description
 	}
 
-	if cmd.Valid != nil {
-		macro.Valid = *cmd.Valid
+	if !applyValidity(&macro.Valid, &macro.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	if cmd.Actions == nil {

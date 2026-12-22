@@ -384,6 +384,29 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261222200000: {UP: func(d migration.Datasource) error { return addUserContact(d, dialect) }},
 		20261222210000: {UP: func(d migration.Datasource) error { return indexUserContact(d) }},
 		20261222220000: {UP: func(d migration.Datasource) error { return giveEveryAccountItsContact(d, dialect) }},
+
+		// The third validity, invalid for a while, beside the valid every entry
+		// that is offered or withdrawn already keeps.
+		20261223010000: {UP: func(d migration.Datasource) error { return addInvalidForNowToCalendars(d, dialect) }},
+		20261223020000: {UP: func(d migration.Datasource) error { return addInvalidForNowToContacts(d, dialect) }},
+		20261223030000: {UP: func(d migration.Datasource) error { return addInvalidForNowToDynamicFields(d, dialect) }},
+		20261223040000: {UP: func(d migration.Datasource) error { return addInvalidForNowToExecPlans(d, dialect) }},
+		20261223050000: {UP: func(d migration.Datasource) error { return addInvalidForNowToFaqArticles(d, dialect) }},
+		20261223060000: {UP: func(d migration.Datasource) error { return addInvalidForNowToFaqCategories(d, dialect) }},
+		20261223070000: {UP: func(d migration.Datasource) error { return addInvalidForNowToGeneralCatalog(d, dialect) }},
+		20261223080000: {UP: func(d migration.Datasource) error { return addInvalidForNowToJobs(d, dialect) }},
+		20261223090000: {UP: func(d migration.Datasource) error { return addInvalidForNowToMacros(d, dialect) }},
+		20261223100000: {UP: func(d migration.Datasource) error { return addInvalidForNowToMailFilters(d, dialect) }},
+		20261223110000: {UP: func(d migration.Datasource) error { return addInvalidForNowToMailOauthProfiles(d, dialect) }},
+		20261223120000: {UP: func(d migration.Datasource) error { return addInvalidForNowToNotificationDefinitions(d, dialect) }},
+		20261223130000: {UP: func(d migration.Datasource) error { return addInvalidForNowToOrganisations(d, dialect) }},
+		20261223140000: {UP: func(d migration.Datasource) error { return addInvalidForNowToQueues(d, dialect) }},
+		20261223150000: {UP: func(d migration.Datasource) error { return addInvalidForNowToResponseTemplates(d, dialect) }},
+		20261223160000: {UP: func(d migration.Datasource) error { return addInvalidForNowToServiceLevels(d, dialect) }},
+		20261223170000: {UP: func(d migration.Datasource) error { return addInvalidForNowToSystemAddresses(d, dialect) }},
+		20261223180000: {UP: func(d migration.Datasource) error { return addInvalidForNowToTicketPriorities(d, dialect) }},
+		20261223190000: {UP: func(d migration.Datasource) error { return addInvalidForNowToTicketStates(d, dialect) }},
+		20261223200000: {UP: func(d migration.Datasource) error { return addInvalidForNowToTicketTypes(d, dialect) }},
 	})
 }
 
@@ -3320,4 +3343,144 @@ func giveEveryAccountItsContact(d migration.Datasource, dialect string) error {
 	}
 
 	return nil
+}
+
+// addInvalidForNowToCalendars keeps whether a withdrawn entry of calendars is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToCalendars(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE calendars ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToContacts keeps whether a withdrawn entry of contacts is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToContacts(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE contacts ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToDynamicFields keeps whether a withdrawn entry of dynamic_fields is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToDynamicFields(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE dynamic_fields ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToExecPlans keeps whether a withdrawn entry of exec_plans is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToExecPlans(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE exec_plans ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToFaqArticles keeps whether a withdrawn entry of faq_articles is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToFaqArticles(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE faq_articles ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToFaqCategories keeps whether a withdrawn entry of faq_categories is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToFaqCategories(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE faq_categories ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToGeneralCatalog keeps whether a withdrawn entry of general_catalog is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToGeneralCatalog(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE general_catalog ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToJobs keeps whether a withdrawn entry of jobs is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToJobs(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE jobs ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToMacros keeps whether a withdrawn entry of macros is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToMacros(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE macros ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToMailFilters keeps whether a withdrawn entry of mail_filters is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToMailFilters(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE mail_filters ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToMailOauthProfiles keeps whether a withdrawn entry of mail_oauth_profiles is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToMailOauthProfiles(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE mail_oauth_profiles ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToNotificationDefinitions keeps whether a withdrawn entry of notification_definitions is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToNotificationDefinitions(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE notification_definitions ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToOrganisations keeps whether a withdrawn entry of organisations is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToOrganisations(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE organisations ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToQueues keeps whether a withdrawn entry of queues is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToQueues(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE queues ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToResponseTemplates keeps whether a withdrawn entry of response_templates is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToResponseTemplates(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE response_templates ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToServiceLevels keeps whether a withdrawn entry of service_levels is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToServiceLevels(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE service_levels ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToSystemAddresses keeps whether a withdrawn entry of system_addresses is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToSystemAddresses(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE system_addresses ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToTicketPriorities keeps whether a withdrawn entry of ticket_priorities is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToTicketPriorities(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE ticket_priorities ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToTicketStates keeps whether a withdrawn entry of ticket_states is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToTicketStates(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE ticket_states ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addInvalidForNowToTicketTypes keeps whether a withdrawn entry of ticket_types is withdrawn for a while; see
+// model.Validity.
+func addInvalidForNowToTicketTypes(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE ticket_types ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
 }

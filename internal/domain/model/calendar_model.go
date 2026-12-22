@@ -21,6 +21,9 @@ type Calendar struct {
 	Hours        []WorkingHours
 	FreeDays     []FreeDay
 	Valid        bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 }
 
 // WorkingHours is one stretch of a weekday in which the service is given, in

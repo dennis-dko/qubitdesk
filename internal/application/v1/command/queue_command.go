@@ -1,5 +1,7 @@
 package command
 
+import "github.com/dennis-dko/qubitdesk/internal/domain/model"
+
 // QueueCommand creates a queue or changes one. Creating needs Name; changing
 // leaves a nil field as it was.
 //
@@ -14,7 +16,10 @@ type QueueCommand struct {
 	FollowUp      *string
 	UnlockMinutes *int
 	Valid         *bool
-	Portal        *bool
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity *model.Validity
+	Portal   *bool
 
 	// SystemAddressID names the system address answers from the queue go out
 	// from; ClearSystemAddress takes it off, sending from the outgoing server's

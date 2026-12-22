@@ -25,7 +25,7 @@ func NewNotificationDefinitionRepository(db DB, dialect string) *NotificationDef
 
 var _ repository.NotificationDefinitionRepository = (*NotificationDefinitionRepository)(nil)
 
-const notificationDefinitionColumns = "id, name, description, valid, data"
+const notificationDefinitionColumns = "id, name, description, valid, invalid_for_now, data"
 
 // notificationData is how a notification's events, tickets and recipients are
 // kept in its data column.
@@ -54,7 +54,7 @@ func scanNotificationDefinition(row interface{ Scan(dest ...any) error }) (*mode
 		data       string
 	)
 
-	if err := row.Scan(&definition.ID, &definition.Name, &definition.Description, &definition.Valid, &data); err != nil {
+	if err := row.Scan(&definition.ID, &definition.Name, &definition.Description, &definition.Valid, &definition.InvalidForNow, &data); err != nil {
 		return nil, err
 	}
 
@@ -200,8 +200,8 @@ func (r *NotificationDefinitionRepository) Save(
 
 	err = r.withTx(ctx, func(tx base) error {
 		newID, err := tx.insert(ctx,
-			"INSERT INTO notification_definitions (name, description, valid, data) VALUES (?, ?, ?, ?)",
-			definition.Name, definition.Description, definition.Valid, data)
+			"INSERT INTO notification_definitions (name, description, valid, invalid_for_now, data) VALUES (?, ?, ?, ?, ?)",
+			definition.Name, definition.Description, definition.Valid, definition.InvalidForNow, data)
 		if err != nil {
 			return translateNotificationDefinitionErr(err, definition.Name)
 		}
@@ -228,8 +228,8 @@ func (r *NotificationDefinitionRepository) Update(
 
 	err = r.withTx(ctx, func(tx base) error {
 		found, err := tx.update(ctx, "notification_definitions",
-			"UPDATE notification_definitions SET name = ?, description = ?, valid = ?, data = ? WHERE id = ?",
-			definition.ID, definition.Name, definition.Description, definition.Valid, data, definition.ID)
+			"UPDATE notification_definitions SET name = ?, description = ?, valid = ?, invalid_for_now = ?, data = ? WHERE id = ?",
+			definition.ID, definition.Name, definition.Description, definition.Valid, definition.InvalidForNow, data, definition.ID)
 		if err != nil {
 			return translateNotificationDefinitionErr(err, definition.Name)
 		}

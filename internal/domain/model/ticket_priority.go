@@ -12,7 +12,10 @@ type TicketPriority struct {
 
 	Description string
 	Valid       bool
-	IsSystem    bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
+	IsSystem      bool
 }
 
 // MaxPriorityLevel bounds a priority's level. Chosen rather than derived: two

@@ -1,13 +1,18 @@
 package command
 
+import "github.com/dennis-dko/qubitdesk/internal/domain/model"
+
 // MailFilterCommand creates a mail filter or changes one. Creating needs Name
 // and Conditions; changing leaves a nil field as it was. Conditions and Set are
 // each written whole where given, because a condition or a choice is only
 // what it is beside the others.
 type MailFilterCommand struct {
-	Name           *string
-	Comment        *string
-	Valid          *bool
+	Name    *string
+	Comment *string
+	Valid   *bool
+	// Validity sets the validity in all three states and wins over Valid,
+	// which knows two.
+	Validity       *model.Validity
 	StopAfterMatch *bool
 	Conditions     *[]MailConditionCommand
 	Set            *MailFilterSetCommand

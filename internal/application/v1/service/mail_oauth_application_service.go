@@ -231,8 +231,8 @@ func (s *MailOAuthApplicationService) apply(
 		profile.PKCE = *cmd.PKCE
 	}
 
-	if cmd.Valid != nil {
-		profile.Valid = *cmd.Valid
+	if !applyValidity(&profile.Valid, &profile.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	var invalid []string

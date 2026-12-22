@@ -139,8 +139,8 @@ func (s *FAQApplicationService) applyCategory(
 		category.Description = description
 	}
 
-	if cmd.Valid != nil {
-		category.Valid = *cmd.Valid
+	if !applyValidity(&category.Valid, &category.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	switch {
@@ -365,8 +365,8 @@ func (s *FAQApplicationService) applyArticle(
 		article.Language = language
 	}
 
-	if cmd.Valid != nil {
-		article.Valid = *cmd.Valid
+	if !applyValidity(&article.Valid, &article.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	return nil

@@ -38,6 +38,9 @@ type Organisation struct {
 	// Valid says whether the organisation is offered for a ticket or a contact
 	// from now on; one that is not keeps what it already has.
 	Valid bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 
 	CreatedAt time.Time
 
@@ -129,6 +132,9 @@ type Contact struct {
 
 	// Valid means what it means for an organisation.
 	Valid bool
+	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
+	// withdrawn for good; see Validity.
+	InvalidForNow bool
 
 	// UserID is the account the contact signs in to the portal with, made for
 	// the contact when somebody keeping the customers gives them the portal; the

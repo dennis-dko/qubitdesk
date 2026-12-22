@@ -23,13 +23,13 @@ func NewCalendarRepository(db DB, dialect string) *CalendarRepository {
 
 var _ repository.CalendarRepository = (*CalendarRepository)(nil)
 
-const calendarColumns = "id, name, description, zone, holiday_place, valid"
+const calendarColumns = "id, name, description, zone, holiday_place, valid, invalid_for_now"
 
 func scanCalendar(row interface{ Scan(dest ...any) error }) (*model.Calendar, error) {
 	var calendar model.Calendar
 
 	err := row.Scan(&calendar.ID, &calendar.Name, &calendar.Description, &calendar.Zone,
-		&calendar.HolidayPlace, &calendar.Valid)
+		&calendar.HolidayPlace, &calendar.Valid, &calendar.InvalidForNow)
 	if err != nil {
 		return nil, err
 	}
@@ -91,8 +91,8 @@ func (r *CalendarRepository) Save(ctx context.Context, calendar *model.Calendar)
 
 	err := r.withTx(ctx, func(tx base) error {
 		newID, err := tx.insert(ctx,
-			"INSERT INTO calendars (name, description, zone, holiday_place, valid) VALUES (?, ?, ?, ?, ?)",
-			calendar.Name, calendar.Description, calendar.Zone, calendar.HolidayPlace, calendar.Valid)
+			"INSERT INTO calendars (name, description, zone, holiday_place, valid, invalid_for_now) VALUES (?, ?, ?, ?, ?, ?)",
+			calendar.Name, calendar.Description, calendar.Zone, calendar.HolidayPlace, calendar.Valid, calendar.InvalidForNow)
 		if err != nil {
 			return translateCalendarErr(err, calendar.Name)
 		}
@@ -111,9 +111,9 @@ func (r *CalendarRepository) Save(ctx context.Context, calendar *model.Calendar)
 func (r *CalendarRepository) Update(ctx context.Context, calendar *model.Calendar) (*model.Calendar, error) {
 	err := r.withTx(ctx, func(tx base) error {
 		found, err := tx.update(ctx, "calendars",
-			"UPDATE calendars SET name = ?, description = ?, zone = ?, holiday_place = ?, valid = ? WHERE id = ?",
+			"UPDATE calendars SET name = ?, description = ?, zone = ?, holiday_place = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
 			calendar.ID,
-			calendar.Name, calendar.Description, calendar.Zone, calendar.HolidayPlace, calendar.Valid, calendar.ID)
+			calendar.Name, calendar.Description, calendar.Zone, calendar.HolidayPlace, calendar.Valid, calendar.InvalidForNow, calendar.ID)
 		if err != nil {
 			return translateCalendarErr(err, calendar.Name)
 		}

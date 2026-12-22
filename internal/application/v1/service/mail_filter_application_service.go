@@ -204,8 +204,8 @@ func (s *MailFilterApplicationService) apply(
 		}
 	}
 
-	if cmd.Valid != nil {
-		filter.Valid = *cmd.Valid
+	if !applyValidity(&filter.Valid, &filter.InvalidForNow, cmd.Valid, cmd.Validity) {
+		return apperror.InvalidFields("validity")
 	}
 
 	if cmd.StopAfterMatch != nil {
