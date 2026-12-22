@@ -79,7 +79,7 @@ func TestEveryCardHoldingASettingHasASaveButton(t *testing.T) {
 
 		if holder := nearest(); holder != nil {
 			switch name {
-			case "input", "select", "textarea":
+			case "input", "select", "textarea", "text-editor":
 				// Neither is a choice somebody makes in the card: a hidden field
 				// carries what the card is about, and a file is sent by the
 				// button beside it.

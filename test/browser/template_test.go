@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -43,7 +44,7 @@ func TestAnArticleStartsFromAnAnswerTemplate(t *testing.T) {
 		chromedp.SetValue(`#form-template [name="name"]`, "Desk thanks", chromedp.ByQuery),
 		p.chooseOptionByText(`#form-template [name="queueId"]`, "Service Desk"),
 		chromedp.SetValue(`#form-template [name="subject"]`, "Re: <QBD_TICKET_Title>", chromedp.ByQuery),
-		chromedp.SetValue(`#form-template [name="body"]`, "We have <QBD_TICKET_Title> in hand.", chromedp.ByQuery),
+		chromedp.Evaluate(fmt.Sprintf(`document.querySelector(%q).write('', '<p>We have <em>&lt;QBD_TICKET_Title&gt;</em> in hand.</p>')`, theEditor), nil),
 		chromedp.SetValue(`#form-template [name="comment"]`, "For the desk's printers", chromedp.ByQuery),
 		p.click("#template-submit"))
 	p.waitForText("#table-template tbody", "Desk thanks")

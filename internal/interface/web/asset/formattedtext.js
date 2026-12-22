@@ -1,13 +1,15 @@
 'use strict';
 
 /*
- * A formatted text on the page: how its markup becomes the elements it is shown in.
+ * A formatted text on the page: how its markup becomes elements, how plain words
+ * become a text, and what a text says without its formatting.
  *
  * The server writes every text anew before it keeps it, in the elements and class
  * names of internal/support/richtext. The page trusts that as little as markup
  * from anywhere else: it is read in a document of its own, where nothing runs and
- * nothing is fetched, and only what a text can hold is built again from it, by
- * the server's rules.
+ * nothing is fetched, and only what a text can hold is built again from it. So
+ * what somebody pastes - from a page, a mail, a word processor - goes the same
+ * way, by the server's rules, and looks in the editor as it will once it is saved.
  *
  * Shares one scope with app.js, as every script of the page does.
  */
@@ -50,6 +52,9 @@ const LINE_ELEMENTS = new Set([
   'fieldset', 'legend', 'form', 'details', 'summary', 'hgroup', 'dialog',
 ]);
 
+/** The elements a line of a text is written in. */
+const TEXT_LINES = 'p, h1, h2, h3, h4, h5, h6, pre';
+
 /** What an editor puts into a text to hold its cursor, which no text says. */
 const ZERO_WIDTH = /[\u200B\uFEFF]/g;
 
@@ -85,6 +90,11 @@ function linkAddress(written) {
   const whole = /^(https?:\/\/[^\s/?#]|(mailto|tel):\s*[^\s?#])/i.test(address) && !/\p{Cc}/u.test(address);
 
   return whole && URL.canParse(address) && new URL(address).href.length <= 2000 ? address : '';
+}
+
+/** An address as somebody reads and writes it, the placeholders in it as they stand in a text. */
+function addressSaid(address) {
+  return address.replace(/%3C(QBD_\w+)%3E/gi, '<$1>');
 }
 
 /** The class of the colour a value is, among those a text can have, or nothing. */
@@ -322,21 +332,11 @@ class TextReader {
     this.under = {};
   }
 
-  /** The element the next words go into: the one the last went into, as far as their marks are the same. */
+  /** The element the next words go into, opening a line for them where none is open. */
   holder(marks) {
     this.open();
 
-    let holder = this.line;
-    let same = true;
-
-    for (const name of MARK_ORDER) {
-      same &&= (marks[name] || '') === (this.under[name] || '');
-      if (!marks[name]) continue;
-
-      if (!same) holder.append(markElement(name, marks[name]));
-      holder = holder.lastElementChild;
-    }
-
+    const holder = holderIn(this.line, marks, this.under);
     this.under = marks;
 
     return holder;
@@ -529,7 +529,23 @@ function markElement(name, said = true) {
   return el(name, typeof said === 'string' ? { class: said } : {});
 }
 
-/** A formatted text as the elements it is shown in, read from its markup. */
+/** The element the next words of a line go into: the one the last went into, as far as their marks are the same. */
+function holderIn(line, marks, under) {
+  let holder = line;
+  let same = true;
+
+  for (const name of MARK_ORDER) {
+    same &&= (marks[name] || '') === (under[name] || '');
+    if (!marks[name]) continue;
+
+    if (!same) holder.append(markElement(name, marks[name]));
+    holder = holder.lastElementChild;
+  }
+
+  return holder;
+}
+
+/** A formatted text as the elements it is shown and edited in, read from its markup or from what somebody pastes. */
 function formattedText(markup) {
   const text = document.createDocumentFragment();
   const reader = new TextReader(text);
@@ -538,6 +554,90 @@ function formattedText(markup) {
   reader.end();
 
   return text;
+}
+
+/**
+ * Plain words as a text of their own: a paragraph for each part an empty line
+ * sets off, its lines as they stand, and every space of several written so that
+ * it is shown.
+ */
+function plainText(words) {
+  const text = document.createDocumentFragment();
+  const rows = (words ?? '').replace(/\r\n?/g, '\n').replace(/\t/g, '    ').replace(/ +$/gm, '').trim();
+
+  for (const part of rows ? rows.split('\n\n') : []) {
+    const line = el('p');
+
+    part.split('\n').forEach((row, i) => {
+      if (i) line.append(el('br'));
+      line.append(row.replaceAll('  ', ' \u00A0').replace(/^ /, '\u00A0'));
+    });
+
+    if (!part) line.append(el('br'));
+    text.append(line);
+  }
+
+  return text;
+}
+
+/** A text as the elements it is shown and edited in: from its markup where it was formatted, or else from its words. */
+function textFrom(words, markup) {
+  return markup ? formattedText(markup) : plainText(words);
+}
+
+/** Whether nothing in a text is formatted: paragraphs alone, none of them aligned and nothing marked in them. */
+function isPlain(text) {
+  return !text.querySelector('*:not(p, br), [class]');
+}
+
+/**
+ * The markup a text is handed over as. The line break a listing starts with is
+ * none of its own to whoever reads markup, so one that is meant is written twice.
+ */
+function markupOf(text) {
+  const copy = el('div', {}, ...text.cloneNode(true).childNodes);
+
+  for (const listing of copy.querySelectorAll('pre')) {
+    if (listing.textContent.startsWith('\n')) listing.prepend('\n');
+  }
+
+  return copy.innerHTML;
+}
+
+/**
+ * What markupOf has written, as the elements it was, for going back to a text as it
+ * stood: read as any other markup is, it would lose what somebody was about to write
+ * in - an empty heading, a list's first entry, the line above a signature. For markup
+ * from here and nowhere else.
+ */
+function textAsWritten(markup) {
+  const text = document.createDocumentFragment();
+
+  text.append(...new DOMParser().parseFromString(markup, 'text/html').body.childNodes);
+
+  return text;
+}
+
+/**
+ * What a text says without its formatting, its lines apart by an empty one: for
+ * whether there is a text at all, how long it is and what it holds. The words
+ * that are kept beside a formatted text are the server's to read out of it.
+ */
+function wordsOfText(text) {
+  const said = [...text.querySelectorAll(TEXT_LINES)].map((line) => {
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let words = '';
+
+    while (walker.nextNode()) {
+      if (walker.currentNode.nodeType === Node.TEXT_NODE) words += walker.currentNode.data;
+      else if (walker.currentNode.localName === 'br') words += '\n';
+    }
+
+    // The line break at the end of a line only holds it open.
+    return words.replace(ZERO_WIDTH, '').replaceAll('\u00A0', ' ').replace(/\n$/, '').replace(/[ \t]+$/gm, '');
+  });
+
+  return said.join('\n\n').replace(/^\n+|\n+$/g, '');
 }
 
 /**

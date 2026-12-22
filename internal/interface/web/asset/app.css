@@ -857,8 +857,9 @@ label {
    the same line. A text box of several lines is the same field, drawn by this
    rule rather than by the browser - which gave every one a typewriter face on a
    grey box - with the pill's curve at its corners rather than at its ends,
-   which on several lines would cut into the text. */
-input, select, textarea {
+   which on several lines would cut into the text. The one a formatted text is
+   written in is that field again, with its tools along the top; see .text-tools. */
+input, select, textarea, text-editor {
   background: var(--field-bg);
   border: 1px solid var(--glass-line);
   border-radius: var(--pill);
@@ -872,7 +873,8 @@ input, select, textarea {
 
 @media (hover: hover) {
   input:hover:not(:focus, :disabled, [readonly]), select:hover:not(:focus, :disabled),
-  textarea:hover:not(:focus, :disabled, [readonly]) { border-color: var(--field-border-hover); }
+  textarea:hover:not(:focus, :disabled, [readonly]),
+  text-editor:hover:not(:focus-within, :disabled) { border-color: var(--field-border-hover); }
 }
 
 textarea {
@@ -882,7 +884,7 @@ textarea {
   resize: vertical;
 }
 
-input:disabled, select:disabled, textarea:disabled {
+input:disabled, select:disabled, textarea:disabled, text-editor:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -1068,7 +1070,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible {
    than a hard line round the box. The transparent outline is for forced
    colours, where shadows are not drawn and an outline is given a system colour
    that shows. */
-input:focus, select:focus, textarea:focus {
+input:focus, select:focus, textarea:focus, text-editor:focus-within {
   background: var(--surface);
   border-color: var(--violet);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 24%, transparent);
@@ -1101,7 +1103,7 @@ button {
    list is written three times more: for the shadow below, for the lift under
    the pointer and for a touch screen. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar)) {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell)) {
   min-height: var(--control);
   padding: 0 22px;
 }
@@ -1109,7 +1111,7 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
 /* The form's own answer, in the neon, with a sheen along its top and lifted off
    the card on a glow of its own colour. */
 button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item,
-  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, :disabled)) {
+  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, :disabled)) {
   background: var(--neon);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
   color: #fff;
@@ -1127,7 +1129,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
      for on 2026-12-01, when a button only grew lighter under the pointer. Not
      one that is turned off, and not where somebody asked for less motion. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, :disabled)):hover {
+    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, :disabled)):hover {
     transform: translateY(-1px);
   }
 }
@@ -1141,7 +1143,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
    the accent as well, see button.secondary:active. The maintainer's choice on
    2026-12-02 of three drawn side by side: B, a breath of the accent. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, :disabled)):active {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, :disabled)):active {
   transform: scale(0.97);
 }
 
@@ -1966,6 +1968,7 @@ body:has(.form-overlay) { overflow: hidden; }
   inset: auto;
   margin: 0;
   min-width: 220px;
+  overflow-y: auto;
   position: fixed;
 }
 
@@ -2185,6 +2188,165 @@ tr.unread .told-subject { font-weight: 700; }
 .prose span.tone-blue { color: var(--tone-blue); }
 .prose span.tone-violet { color: var(--tone-violet); }
 .prose span.tone-grey { color: var(--tone-grey); }
+
+/* The field a formatted text is written in (texteditor.js). The text grows with
+   what is written in it, up to a part of the window, and scrolls from there on, so
+   that its tools stay at its top. */
+text-editor {
+  border-radius: calc(var(--control) / 2);
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.text-tools {
+  align-items: center;
+  border-bottom: 1px solid var(--glass-line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 6px 14px;
+}
+
+.text-group { display: flex; flex-wrap: wrap; gap: 2px; }
+
+.text-tool {
+  align-items: center;
+  background: none;
+  border-radius: 9px;
+  color: var(--text);
+  display: inline-flex;
+  font-size: 14px;
+  gap: 5px;
+  height: 32px;
+  justify-content: center;
+  min-width: 32px;
+  padding: 0 6px;
+}
+
+.text-tool:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (hover: hover) {
+  .text-tool:hover:not([aria-disabled="true"]) { background: color-mix(in srgb, var(--text) 8%, transparent); }
+}
+
+.text-tool.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.text-tool[aria-disabled="true"] { cursor: default; opacity: 0.35; }
+
+.text-tool > svg,
+.text-menu > button.link > svg {
+  fill: none;
+  height: 18px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  width: 18px;
+}
+
+/* The ⋯, which is there only where some of them wait behind it. */
+.text-tool[data-more] { display: none; }
+.text-tool[data-more] > svg { fill: currentColor; stroke: none; }
+
+/* What opens a menu says so with a small arrow; a link's box is no menu. */
+.text-tool[aria-haspopup]:not([data-tool="link"])::after {
+  border: 4px solid transparent;
+  border-bottom-width: 0;
+  border-top-color: currentColor;
+  content: '';
+  opacity: 0.6;
+}
+
+/* The tools that are a letter show on it what they do. */
+.text-sign { line-height: 1; white-space: nowrap; }
+.text-kind { min-width: 5.6em; text-align: start; }
+[data-tool="strong"] > .text-sign { font-weight: 800; }
+[data-tool="em"] > .text-sign { font-family: Georgia, "Times New Roman", serif; font-size: 16px; font-style: italic; }
+[data-tool="u"] > .text-sign { text-decoration: underline; text-underline-offset: 3px; }
+[data-tool="s"] > .text-sign { text-decoration: line-through; }
+[data-tool="code"] > .text-sign { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+[data-tool="source"] > .text-sign { font-size: 11px; font-weight: 700; }
+[data-tool="tone"] > .text-sign > span { border-bottom: 3px solid currentColor; padding: 0 2px; }
+[data-tool="ground"] > .text-sign > :is(span, mark) { border-radius: 4px; padding: 1px 5px; }
+[data-tool="ground"] > .text-sign > span { background: var(--ground-yellow); }
+
+/* On a narrow field the tools used less often wait behind a ⋯. */
+@container (max-width: 760px) {
+  .text-tools { padding-inline: 10px; }
+  .text-tools:not(.all) > .rare { display: none; }
+  .text-tool[data-more] { display: inline-flex; }
+}
+
+.text-surface {
+  line-height: 1.5;
+  max-height: 60vh;
+  min-height: calc(var(--rows) * 1.5em + 24px);
+  outline: none;
+  overflow: auto;
+  padding: 12px 20px;
+}
+
+.text-surface::before {
+  color: var(--muted);
+  content: attr(data-hint);
+  opacity: 0.8;
+  pointer-events: none;
+  position: absolute;
+}
+
+.text-source,
+.text-source:focus {
+  background: none;
+  border: 0;
+  border-radius: 0 0 calc(var(--control) / 2) calc(var(--control) / 2);
+  box-shadow: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  min-height: 220px;
+}
+
+/* The menus under the tools: a kind of line drawn as it looks, a colour as it is
+   seen, a new table by its size, a link by its address. */
+.text-menu { min-width: 0; }
+.text-menu > button.link { min-height: 36px; }
+.text-menu > button.link[aria-checked="true"] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.text-menu > button.link[aria-checked="true"]::after {
+  content: "✓";
+  content: "✓" / "";
+  margin-inline-start: auto;
+}
+
+:is(.kind-h1, .kind-h2, .kind-h3, .kind-h4, .kind-h5, .kind-h6) { font-weight: 650; }
+.kind-h1 { font-size: 1.45em; }
+.kind-h2 { font-size: 1.25em; }
+.kind-h3 { font-size: 1.12em; }
+.kind-h5 { font-size: 0.93em; }
+.kind-h6 { color: var(--muted); font-size: 0.86em; }
+.kind-pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+.text-swatch { font-weight: 700; text-align: center; width: 24px; }
+.text-swatch > mark { padding: 2px 6px; }
+
+.size-grid { display: grid; gap: 3px; grid-template-columns: repeat(8, 22px); padding: 4px; }
+.size-cell {
+  background: none;
+  border: 1px solid var(--field-border);
+  border-radius: 5px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+}
+.size-cell.in { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
+.size-said { color: var(--muted); margin: 2px 0 4px; text-align: center; }
+
+.link-box { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; width: min(360px, calc(100vw - 34px)); }
+.link-box > button { flex: 1; white-space: nowrap; }
+
+::highlight(text-held) { background-color: Highlight; color: HighlightText; }
 .escalated { background: var(--danger); border-radius: 4px; color: #fff; font-size: 0.8em; margin-right: 6px; padding: 1px 6px; }
 .ticket-history ol { margin: 8px 0 0; padding-left: 20px; }
 
@@ -5035,11 +5197,16 @@ input[readonly]:focus, textarea[readonly]:focus {
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar)),
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     min-height: var(--control);
   }
+
+  .text-tool { height: 44px; min-width: 38px; }
+  .text-menu > button.link { min-height: 44px; }
+  .size-grid { grid-template-columns: repeat(8, 32px); }
+  .size-cell { height: 32px; }
 
   /* As wide as it is now high, so it stays round under a finger. */
   td.actions > .row-more,

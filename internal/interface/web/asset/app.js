@@ -3481,13 +3481,15 @@ function closeRowMenu({ focus = false } = {}) {
 }
 
 function rowMenuItems(menu) {
-  return [...menu.querySelectorAll('[role="menuitem"]')];
+  return [...menu.querySelectorAll('[role^="menuitem"]')];
 }
 
 /**
- * Puts the open menu under its ⋯, its right edge on the ⋯'s, or over it where the
- * window has no room below - and closes it once the ⋯ is out of sight, which a
- * menu left standing in the top layer would no longer point at.
+ * Puts the open menu under its ⋯, its right edge on the ⋯'s - or its left edge on
+ * that of a tool over a text, which stand at the start of their row - or over it
+ * where only there is room for it. Where neither side has any it takes the larger
+ * one and scrolls. It closes once the ⋯ is out of sight, which a menu left
+ * standing in the top layer would no longer point at.
  */
 function placeRowMenu() {
   if (!rowMenuOpen) return;
@@ -3503,11 +3505,16 @@ function placeRowMenu() {
 
   const gap = 6;
   const margin = 8;
-  const below = at.bottom + gap + menu.offsetHeight <= window.innerHeight - margin
-    || at.top - gap - menu.offsetHeight < margin;
+  const under = window.innerHeight - margin - at.bottom - gap;
+  const over = at.top - gap - margin;
+  const needed = menu.scrollHeight + menu.offsetHeight - menu.clientHeight;
+  const below = needed <= under || under >= over;
 
-  menu.style.top = `${below ? at.bottom + gap : at.top - gap - menu.offsetHeight}px`;
-  menu.style.left = `${Math.max(margin, Math.min(at.right - menu.offsetWidth, window.innerWidth - margin - menu.offsetWidth))}px`;
+  menu.style.maxHeight = `${below ? under : over}px`;
+  menu.style.top = `${below ? at.bottom + gap : at.top - gap - Math.min(needed, over)}px`;
+
+  const left = menu.matches('.text-menu') ? at.left : at.right - menu.offsetWidth;
+  menu.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - margin - menu.offsetWidth))}px`;
 }
 
 /**
@@ -3905,7 +3912,7 @@ function draftOf(form) {
       continue;
     }
 
-    values[field.name] = field.value;
+    values[field.name] = field.draft ?? field.value;
   }
 
   // Stamped with the version that wrote it.
@@ -4067,7 +4074,8 @@ function restoreDraft(form) {
     } else if (field.type === 'radio') {
       field.checked = field.value === was;
     } else {
-      field.value = was;
+      // A formatted text is written down with its markup; see TextField.draft.
+      field['draft' in field ? 'draft' : 'value'] = was;
     }
 
     restored.push(field);
@@ -4280,6 +4288,7 @@ const PATTERN_MESSAGES = {
   // A web address as the server takes it: the browser's url type also takes
   // mailto: and ftp:, which the server refuses.
   'https?://.+': () => t('valid.httpUrl', 'Please enter an address beginning with http:// or https://.'),
+  [LINK_PATTERN]: () => t('valid.linkAddress', 'Please enter an address beginning with http://, https://, mailto: or tel:.'),
   '.*%s.*': () => t('valid.userFilter', 'Please put %s where the login name goes.'),
   // A dynamic field's name, as model.ValidFieldName takes it.
   '[A-Za-z][A-Za-z0-9]*': () => t('valid.fieldName', 'Please use letters and digits only, beginning with a letter.'),
@@ -6724,7 +6733,7 @@ function startCreating(form, reset, cancel) {
   }
 
   openFormPopup(form, reset);
-  form.querySelector('input:not([type="hidden"]), select, textarea')?.focus();
+  form.querySelector('input:not([type="hidden"]), select, textarea, text-editor')?.focus();
 }
 
 /**
@@ -9335,7 +9344,7 @@ function saveTemplate(form) {
   const body = JSON.stringify({
     name: form.elements.name.value.trim(),
     subject: form.elements.subject.value.trim(),
-    body: form.elements.body.value.trim(),
+    ...form.elements.body.written(),
     comment: form.elements.comment.value.trim(),
     validity: form.elements.validity.value,
     ...(queue ? { queueId: Number(queue) } : { clearQueue: true }),
@@ -9355,7 +9364,7 @@ function editTemplate(template) {
   form.elements.id.value = String(template.id);
   form.elements.name.value = template.name;
   form.elements.subject.value = template.subject;
-  form.elements.body.value = template.body;
+  form.elements.body.write(template.body, template.bodyHtml);
   form.elements.comment.value = template.comment ?? '';
   form.elements.validity.value = validityOf(template);
   fillTemplateQueues(form, template.queueId);
@@ -27846,7 +27855,7 @@ function placeKeyCap(cap, node) {
     const r = words.getBoundingClientRect();
     left = r.right + 6;
     top = r.top + (r.height - height) / 2;
-  } else if (node.matches('input, select, textarea')) {
+  } else if (node.matches('input, select, textarea, text-editor')) {
     const r = node.getBoundingClientRect();
     left = r.right - width - 8;
     top = r.top + (r.height - height) / 2;
@@ -28474,6 +28483,7 @@ async function init() {
   // Beside the password fields, and for the same reason: a field added later is
   // covered without anybody remembering to come back here.
   enhanceDateFields();
+  wireTextEditors();
 
   // Before anything is shown or loaded: the cards of the two long screens into
   // their tabs, so every loader below fills a card where it will stay.

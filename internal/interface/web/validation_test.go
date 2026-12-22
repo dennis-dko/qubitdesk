@@ -15,7 +15,7 @@ import (
 
 var (
 	markupAttribute = regexp.MustCompile(`([a-zA-Z-]+)(?:="([^"]*)")?`)
-	fieldTag        = map[string]bool{"input": true, "select": true, "textarea": true}
+	fieldTag        = map[string]bool{"input": true, "select": true, "textarea": true, "text-editor": true}
 
 	// notTypedInto are the inputs nobody types into: what they hold is ticked,
 	// chosen as a file, or pressed.

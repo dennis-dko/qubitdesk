@@ -204,6 +204,55 @@
       <symbol id="icon-toast-error" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>
       </symbol>
+      <!-- The tools over a formatted text that are no letter: lines, each a small
+           picture of what the tool makes of the text. -->
+      <symbol id="icon-text-undo" viewBox="0 0 24 24">
+        <path d="M8 4.5l-4 4 4 4M4 8.5h10a5.3 5.3 0 0 1 0 10.6H9"/>
+      </symbol>
+      <symbol id="icon-text-redo" viewBox="0 0 24 24">
+        <path d="M16 4.5l4 4-4 4M20 8.5H10a5.3 5.3 0 0 0 0 10.6h5"/>
+      </symbol>
+      <symbol id="icon-text-ul" viewBox="0 0 24 24">
+        <path d="M10 6h10M10 12h10M10 18h10"/>
+        <g fill="currentColor" stroke="none"><circle cx="5" cy="6" r="1.7"/><circle cx="5" cy="12" r="1.7"/><circle cx="5" cy="18" r="1.7"/></g>
+      </symbol>
+      <symbol id="icon-text-ol" viewBox="0 0 24 24">
+        <path d="M11 6h9M11 12h9M11 18h9"/>
+        <path stroke-width="1.5" d="M4 5.2l1.7-1.1v5.2M3.6 15.6c.2-2 3.1-1.8 3 .1-.1 1.4-3 2.3-3 4.1h3.2"/>
+      </symbol>
+      <symbol id="icon-text-outdent" viewBox="0 0 24 24">
+        <path d="M4 5h16M12 9.7h8M12 14.3h8M4 19h16M7.5 9.3L4.5 12l3 2.7"/>
+      </symbol>
+      <symbol id="icon-text-indent" viewBox="0 0 24 24">
+        <path d="M4 5h16M12 9.7h8M12 14.3h8M4 19h16M4.5 9.3l3 2.7-3 2.7"/>
+      </symbol>
+      <symbol id="icon-text-align-left" viewBox="0 0 24 24">
+        <path d="M4 5h16M4 9.7h10M4 14.3h16M4 19h10"/>
+      </symbol>
+      <symbol id="icon-text-align-center" viewBox="0 0 24 24">
+        <path d="M4 5h16M7 9.7h10M4 14.3h16M7 19h10"/>
+      </symbol>
+      <symbol id="icon-text-align-right" viewBox="0 0 24 24">
+        <path d="M4 5h16M10 9.7h10M4 14.3h16M10 19h10"/>
+      </symbol>
+      <symbol id="icon-text-align-justify" viewBox="0 0 24 24">
+        <path d="M4 5h16M4 9.7h16M4 14.3h16M4 19h16"/>
+      </symbol>
+      <symbol id="icon-text-link" viewBox="0 0 24 24">
+        <path d="M10.2 13.8a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-1.2 1.2M13.8 10.2a4 4 0 0 0-5.7 0l-3.3 3.3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>
+      </symbol>
+      <symbol id="icon-text-quote" viewBox="0 0 24 24">
+        <path stroke-width="3" d="M5 5v14"/><path d="M10.5 6.5H20M10.5 12H20M10.5 17.5h6"/>
+      </symbol>
+      <symbol id="icon-text-table" viewBox="0 0 24 24">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M12 9.5v10"/>
+      </symbol>
+      <symbol id="icon-text-rule" viewBox="0 0 24 24">
+        <path d="M3.5 12h17"/><path opacity="0.45" d="M6 6h12M6 18h12"/>
+      </symbol>
+      <symbol id="icon-text-clear" viewBox="0 0 24 24">
+        <path d="M5 5h13M11.5 5L9 19M6.5 19h4.5M15.5 14.5l5 5M20.5 14.5l-5 5"/>
+      </symbol>
       <symbol id="icon-toast-info" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>
       </symbol>
@@ -2175,7 +2224,7 @@
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
             <label data-i18n="field.queueId">Team<select name="queueId"></select></label>
             <label class="wide" data-i18n="field.subject">Subject<input type="text" name="subject" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label class="wide" data-i18n="field.body">Text<textarea name="body" rows="6" maxlength="10000" required></textarea></label>
+            <label class="wide" data-i18n="field.body">Text<text-editor name="body" rows="6" maxlength="10000" required></text-editor></label>
             <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
@@ -3997,6 +4046,13 @@
   </footer>
 
   <script src="/formattedtext.js"></script>
+  <script src="/textplace.js"></script>
+  <script src="/textchange.js"></script>
+  <script src="/texttable.js"></script>
+  <script src="/textclip.js"></script>
+  <script src="/texttool.js"></script>
+  <script src="/textfield.js"></script>
+  <script src="/texteditor.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

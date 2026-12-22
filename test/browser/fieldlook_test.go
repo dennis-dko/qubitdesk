@@ -26,7 +26,8 @@ func TestEveryFieldIsDrawnAsTheFieldsBesideIt(t *testing.T) {
 		const field = getComputedStyle(document.querySelector('.grid > label > input[type="text"]'));
 		const wrong = [];
 
-		for (const box of document.querySelectorAll('textarea')) {
+		// The box a formatted text's HTML is written in stands in the frame of its field.
+		for (const box of document.querySelectorAll('textarea:not(.text-source), text-editor')) {
 			const drawn = getComputedStyle(box);
 
 			// A form's JSON in its expert mode is code, read in a fixed-width face so

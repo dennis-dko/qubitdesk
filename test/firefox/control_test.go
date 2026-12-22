@@ -148,7 +148,7 @@ func TestNoControlIsOnScreenAtNoSize(t *testing.T) {
 			const out = [];
 
 			for (const el of document.querySelectorAll(
-					'input, select, textarea, button')) {
+					'input, select, textarea, text-editor, button')) {
 				// offsetParent is null for anything inside a hidden view, which is
 				// most of the page at any moment. Those are not on screen and are
 				// not meant to be.
