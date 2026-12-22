@@ -60,7 +60,7 @@ func TestAServiceLevelIsMadeNamedByAQueueAndShownOnATicket(t *testing.T) {
 	p.run("name Gold for it",
 		p.chooseOptionByText(`#form-queue [name="serviceLevelId"]`, "Gold"),
 		p.click("#queue-submit"))
-	p.waitForText("#queue-form-title", "Add a queue")
+	p.waitForText("#queue-form-title", "Add a team")
 
 	var opened bool
 
