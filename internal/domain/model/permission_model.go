@@ -28,7 +28,7 @@ const (
 
 	// PermQueueWrite sets up how tickets are sorted and answered: the queues and
 	// which role reaches each, the states, priorities and types tickets are sorted
-	// by, the service levels and the answer templates.
+	// by, the calendars and the service levels.
 	//
 	// Whoever holds it reaches every queue. A separate lock on the queues
 	// themselves would be decoration: the holder can grant their own role access to
@@ -44,10 +44,9 @@ const (
 	PermAutomationWrite = "automation:write"
 
 	// PermCommunicationWrite sets up what the installation says to people: the
-	// notifications the agents around a ticket are told, the answer templates
-	// an article starts from, the mailboxes, the outgoing server and the mail
-	// filters - the communication screen, which sets none of the tickets'
-	// sorting up and is its own right rather than part of setting up the
+	// notifications the agents around a ticket are told, the mailboxes, the
+	// system addresses, the outgoing server and the mail filters. None of it
+	// sorts tickets, so it is its own right rather than part of setting up the
 	// queues.
 	PermCommunicationWrite = "communication:write"
 

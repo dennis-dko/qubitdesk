@@ -9,14 +9,13 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/spreadsheet"
 )
 
-// TestAFileOfRolesChangesNoShippedRole holds the check of a file of roles to what
-// writing it would refuse. None of the three roles the application ships with
-// can be changed - not its rights, not what it says about itself - and the check
-// refused only the administrator's rights. A file giving the agent role another
-// right was shown as a change, and writing it stopped at that row with the rows
-// before it already written: half a file, from a check that had said all of it
-// would go.
-func TestAFileOfRolesChangesNoShippedRole(t *testing.T) {
+// TestAFileOfRolesChangesNoFixedRole holds the check of a file of roles to what
+// writing it would refuse. None of the fixed roles can be changed - not its
+// rights, not what it says about itself - and the check refused only the
+// administrator's rights. A file giving another of them a right was shown as a
+// change, and writing it stopped at that row with the rows before it already
+// written: half a file, from a check that had said all of it would go.
+func TestAFileOfRolesChangesNoFixedRole(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	sheets := service.NewRoleWorkbookService(f.roleRepo, f.roles)

@@ -1594,10 +1594,10 @@
             "description": "Updated"
           },
           "409": {
-            "description": "A role the application ships with cannot be renamed, described differently or given other permissions, and a role accounts of contacts hold is given no right that administers; or the role changed since the `version` sent was read (changedMeanwhile)"
+            "description": "Superuser, System Admin, Agent User and Customer cannot be renamed, described differently or given other permissions, and a role accounts of contacts hold is given no right that administers; or the role changed since the `version` sent was read (changedMeanwhile)"
           }
         },
-        "description": "A role the application ships with is not changed in any part: not renamed, not described differently, and its permissions not changed in either direction. Each is the answer to a question asked elsewhere - the role a new account gets, the one the directory assigns, the administrator's - and an installation that could weaken the administrator's could lock itself out of its own administration. Sent with the `version` the role was read with, the change is made only if the role still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the role says now."
+        "description": "Four of the roles the application ships with are not changed in any part - Superuser, System Admin, Agent User and Customer: not renamed, not described differently, and neither their permissions nor how far they reach changed in either direction. Each is the answer to a question asked elsewhere - the built-in administrator's role, the one that sets the installation up, the one that makes an account one of the staff, the one a contact signs in to the portal with - and an installation that could weaken the administrator's could lock itself out of its own administration. Every other shipped role is the installation's to change. Sent with the `version` the role was read with, the change is made only if the role still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the role says now."
       },
       "delete": {
         "tags": [
@@ -2918,7 +2918,7 @@
           "roles"
         ],
         "summary": "Import roles from .xlsx",
-        "description": "Creates and changes roles, matched on the name. Needs `roles:write`. A permission column is read by its heading rather than by position, so a file exported before a right existed still imports correctly; a heading naming a permission this application does not enforce is refused, because it means the file came from somewhere else. A row giving a role the application ships with other permissions or another description is refused (`systemRole`), as changing the role is. Every row is reported either way, and nothing is written while a row that is to be written is refused - see `skip`.",
+        "description": "Creates and changes roles, matched on the name. Needs `roles:write`. A permission column is read by its heading rather than by position, so a file exported before a right existed still imports correctly; a heading naming a permission this application does not enforce is refused, because it means the file came from somewhere else. A row giving Superuser, System Admin, Agent User or Customer other permissions or another description is refused (`systemRole`), as changing one of them is. Every row is reported either way, and nothing is written while a row that is to be written is refused - see `skip`.",
         "parameters": [
           {
             "name": "lang",
@@ -11713,7 +11713,7 @@
               "both"
             ],
             "nullable": true,
-            "description": "Where the role is used: by the agents, by customers in the portal, or by both. A role the agents use is what makes an account one of the staff. Left out, a new role is the agents' and a role corrected keeps its own; a shipped role keeps the one it ships with."
+            "description": "Where the role is used: by the agents, by customers in the portal, or by both. A role the agents use is what makes an account one of the staff. Left out, a new role is the agents' and a role corrected keeps its own; a role nothing changes, such as Superuser, keeps the one it ships with."
           },
           "allTeams": {
             "type": "string",
@@ -11723,7 +11723,7 @@
               "write"
             ],
             "nullable": true,
-            "description": "How far the role reaches into every team, beyond what each team's own access gives it: reading its tickets, working in it, or empty for not at all. An account reaches a team as far as the furthest of its roles does. Left out, a new role reaches none and a role corrected keeps its own; a shipped role keeps the one it ships with."
+            "description": "How far the role reaches into every team, beyond what each team's own access gives it: reading its tickets, working in it, or empty for not at all. An account reaches a team as far as the furthest of its roles does. Left out, a new role reaches none and a role corrected keeps its own; a role nothing changes, such as Superuser, keeps the one it ships with."
           },
           "allClasses": {
             "type": "string",

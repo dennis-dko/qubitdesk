@@ -6,23 +6,53 @@ directory, an organisation's provider — and how a script reaches the API.
 ## Access control
 
 Users sign in with their email address and password. What someone may do comes
-from their **role**, and roles are administered at run time through the
-interface: create them, set their permissions, delete them.
+from their **roles**, and roles are administered at run time through the
+interface: create them, set their permissions, delete them. An account holds one
+role or several, and what they grant adds up — so most roles that ship are one
+piece of work each, and an account is given the ones its work is made of.
 
-| Role | Purpose |
-| --- | --- |
-| `admin` | Administers the installation and may do everything on the staff side, tickets included. A system role: it cannot be deleted |
-| `agent` | Works on tickets, contacts and the knowledge base, and changes nothing about how the installation is set up. What an account is given when nobody says otherwise, and what the directory hands out by default |
-| `customer` | A contact's own account: opens tickets in the customer portal and follows their own, and reaches nothing on the staff side |
+| Role | What it is for | Changed? |
+| --- | --- | --- |
+| **Superuser** | The built-in administrator's: every right on the staff side, in every team and every asset class | fixed |
+| **System Admin** | Sets the installation up — accounts, roles, settings, teams, automation, communication, catalog, contacts and assets — and works no tickets; held with *Agent User* | fixed |
+| **Agent User** | Signs in to the staff side and grants nothing else: it makes an account one of the staff, and the roles held beside it give the rights | fixed |
+| **Ticket Reader** | Reads every ticket in every team | yes |
+| **Ticket Agent** | Opens and works on every ticket in every team | yes |
+| **Ticket Agent Base Permission** | Opens and works on tickets, in the teams another role gives it | yes |
+| **Ticket Agent (Service Desk)** | Works in the Service Desk and its Monitoring, with the rights *Ticket Agent Base Permission* gives | yes |
+| **Webform Ticket Creator** | Opens tickets, and nothing else | yes |
+| **Customer Reader** | Reads every organisation and contact | yes |
+| **Customer Manager** | Makes and changes the organisations and the contacts | yes |
+| **FAQ Reader** | Reads the whole knowledge base | yes |
+| **FAQ Editor** | Writes and changes the knowledge base's articles | yes |
+| **FAQ Admin** | Keeps the categories the articles are filed under | yes |
+| **Asset Reader** | Reads the assets of every class | yes |
+| **Asset Maintainer** | Makes and maintains the assets of every class | yes |
+| **Asset Reader Base Permission** | Reads assets, of the classes another role gives it | yes |
+| **Asset Maintainer Base Permission** | Makes and maintains assets, of the classes another role gives it | yes |
+| **Change Reader** | Reads the changes and their work orders | yes |
+| **Change Manager** | Plans and changes the changes and their work orders | yes |
+| **Report User** | Reads the reports | yes |
+| **Report Manager** | Keeps the reports | yes |
+| **Textmodule Admin** | Keeps the text modules an article is started from | yes |
+| **Customer** | A contact's own account: opens tickets in the customer portal and follows their own, and reaches nothing on the staff side | fixed |
 
-What you see is not the identifier. Those names are lowercase, hyphenated and English
-because that is what the API takes, what the directory configuration stores and what the
-role editor edits — and none of that is something to put in front of somebody deciding
-what a colleague may do. Each role is shown by a translated title with its description
-beside it, so a German reader chooses *Kunde* rather than `customer`. The screen that
-administers roles keeps the identifier visible next to the title, because that screen is
-where it matters. A role an installation named itself shows whatever was typed, which is
-the only sensible answer for words this application has never seen.
+An account nobody chose roles for is given *Ticket Agent* as its main role, and
+*Agent User*, *FAQ Reader*, *Asset Reader*, *Customer Reader*, *Report User* and
+*Change Reader* beside it, each while it is there — the directory hands out the
+same where its settings name no role.
+
+**A right says what may be done, and a role's reach says where.** A ticket is
+reached through its team: a team names the roles that read or work in it, and a
+role can reach every team beyond that, as *Ticket Agent* does. An asset is reached
+through its class in the same way. That is what the *Base Permission* roles are
+for: they grant the rights and reach nothing, a team's own role reaches the team
+and grants nothing, and holding both is working in that team alone.
+
+**A role's name is its name in every language**, because it is what the API takes
+and what a directory configuration stores. What it is for stands beside it in the
+reader's own language, for a role that ships as long as nobody has written it
+another description; what an installation writes itself is shown as it was typed.
 
 Permissions are fine grained — reading separately from writing, tickets separately
 from contacts and from the knowledge base — and they are Go constants, not database
@@ -44,7 +74,7 @@ account.
 ### The built-in administrator
 
 Every installation has the built-in administrator before anybody has chosen
-anything: it is how you get in. Its role, `admin`, holds every right on the staff
+anything: it is how you get in. Its role, *Superuser*, holds every right on the staff
 side, tickets included — a ticket is the organisation's record rather than one
 person's, so there is nothing in it the account that runs the installation must be
 kept from, and whoever sets up queues has to be able to open a ticket to see that
@@ -58,12 +88,12 @@ the server, so making, downloading and deleting one are in the
 [administration log](#the-administration-log).
 [`deploy/OPERATION.md`](../deploy/OPERATION.md#backup) says how one is restored.
 
-**The three roles the application ships with are shown, not edited** — not their
-name, not their description, not their rights — and none of them can be deleted.
-They are the answer to questions asked elsewhere: the role every new account gets,
-the one the directory synchronisation assigns, the one a customer's account is
-given, and the words the interface translates for them. A role that should grant
-something different is a new role, which is a minute's work and says what it is.
+**The roles marked fixed above are shown, not edited** — not their name, not their
+description, not their rights, not how far they reach — and none of them can be
+deleted. Each is the answer to a question asked elsewhere: the built-in
+administrator's role, the one that sets an installation up, the one that makes an
+account one of the staff, and the one a contact signs in to the portal with. Every
+other role is the installation's to change or delete.
 
 **The rights are listed in words**, grouped by area, with the identifier beside
 each — the identifier is what the API takes and what a directory configuration

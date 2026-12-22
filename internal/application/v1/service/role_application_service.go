@@ -130,30 +130,22 @@ func (s *RoleApplicationService) UpdateRole(ctx context.Context, cmd command.Upd
 		return nil, err
 	}
 
-	// A shipped role is not changed in any part: not renamed, not given or taken a
+	// A fixed role is not changed in any part: not renamed, not given or taken a
 	// single permission, and not described differently.
 	//
-	// Narrowing was always refused - the application looks the role up by name, and
-	// stripping it would leave the installation unadministrable. Widening was allowed
-	// once, on the reasoning that whoever may manage roles can reach anything anyway.
-	// That reasoning does not survive what the role holds: everything on the staff
-	// side already, so a right added here could only be one that is not the staff's -
-	// the customer portal, which means something only for an account linked to a
-	// contact - handed quietly to the one account nobody chose.
+	// Narrowing the administrator's was always refused - the application looks the
+	// role up by name, and stripping it would leave the installation
+	// unadministrable. Widening was allowed once, on the reasoning that whoever may
+	// manage roles can reach anything anyway. That reasoning does not survive what
+	// the role holds: everything on the staff side already, so a right added here
+	// could only be one that is not the staff's - the customer portal, which means
+	// something only for an account linked to a contact - handed quietly to the one
+	// account nobody chose.
 	//
-	// Every role this application ships with, not only the administrator's.
-	//
-	// It was the administrator's alone at first, on the reasoning that the other
-	// two are ordinary roles whose rights an installation may want to adjust. What
-	// that misses is that they are also the answer to questions asked elsewhere:
-	// the role every new account is given, the one the directory synchronisation
-	// assigns, and the pair the interface names in its own words. A shipped role
-	// renamed or emptied breaks those quietly, and the installation is left with a
-	// role called something else granting something else under a name the
-	// interface still translates.
-	//
-	// A role that should grant something different is a new role. Making one is a
-	// minute's work and it says what it is.
+	// The other three are as fixed, because each is the answer to a question asked
+	// elsewhere (model.FixedRoles), and one renamed or emptied breaks that quietly.
+	// Every other role that ships is the installation's. A role that should grant
+	// something different is a new role: a minute's work, and it says what it is.
 	if role.IsFixed() {
 		if name != nil && *name != role.Name {
 			return nil, apperror.Conflictf("the shipped role %q cannot be renamed", role.Name).
@@ -166,14 +158,8 @@ func (s *RoleApplicationService) UpdateRole(ctx context.Context, cmd command.Upd
 				WithCode("systemRoleRightsFixed", role.Name)
 		}
 
-		// And what it says about itself. This was the one part still open, on the
-		// reasoning that a description is only words - but these three are the
-		// words the interface translates, keyed on the name. An installation that
-		// edits one gets a description in one language that the interface then
-		// overrides in another, which reads as the change not having been saved.
-		//
-		// Nothing about a shipped role is editable now, which is also what its
-		// screen offers: it is shown rather than opened for changes.
+		// And what it says about itself: a fixed role is shown rather than opened
+		// for changes, so nothing about it is left that a change could reach.
 		if description != nil && strings.TrimSpace(*description) != role.Description {
 			return nil, apperror.Conflictf(
 				"the description of the shipped role %q cannot be changed", role.Name).
@@ -293,11 +279,9 @@ func (s *RoleApplicationService) DeleteRole(ctx context.Context, id uint) error 
 			WithCode("systemRoleUndeletable", role.Name)
 	}
 
-	// The other shipped roles go the same way, and for a plainer reason than the
-	// admin role's: they are the answers to questions asked elsewhere - the role
-	// an account is given when nobody says otherwise, the one the directory
-	// synchronisation assigns by default, the one the portal hands a contact - and
-	// deleting one leaves those without an answer. See IsDefault.
+	// The other fixed roles go the same way, and for a plainer reason than the
+	// administrator's: they are the answers to questions asked elsewhere, and
+	// deleting one leaves those without an answer. See model.FixedRoles.
 	if role.IsFixed() {
 		return apperror.Conflictf("%q is one of the roles this application ships "+
 			"with and cannot be deleted", role.Name).

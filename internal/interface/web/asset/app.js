@@ -3622,14 +3622,14 @@ const PERMISSION_TITLES = {
  */
 const PERMISSION_DETAILS = {
   'users:read': 'The list of accounts, their addresses and which role each holds.',
-  'users:write': 'Add an account, change a name or an address, assign a role. Not the initial password of an account somebody else set up.',
+  'users:write': 'Add an account, change its name, address and roles, give somebody else a new password or take their second factor away, and take an account out of use.',
   'users:delete': 'Remove an account. The tickets it owned stay and lose their owner, and what it wrote in them stays without its name.',
   'roles:read': 'The roles on this screen and what each grants.',
-  'roles:write': 'Make a role, change what it grants, remove one nobody holds. The roles shipped with the application stay as they are.',
-  'settings:manage': 'The installation itself: the database connection, the directory, the mailboxes tickets arrive through, appearance, maintenance mode, telemetry, the log and the restart. This is the right that makes somebody an administrator.',
-  'queues:write': 'Make and change teams and decide which role reaches each - and with them the states, priorities and types tickets are sorted by and the service levels. Whoever holds it reaches every team.',
+  'roles:write': 'Make a role, change what it grants, remove one nobody holds. Superuser, System Admin, Agent User and Customer stay as they are; every other role that ships can be changed.',
+  'settings:manage': 'The installation itself: the database connection, the directory, appearance, fields of its own, the backups, maintenance mode, telemetry, the log and the restart. This is the right that makes somebody an administrator.',
+  'queues:write': 'Make and change teams and decide which role reaches each - and with them the states, priorities and types tickets are sorted by, the calendars and the service levels. Whoever holds it reaches every team.',
   'automation:write': 'Make and change the macros and what runs them. A macro acts as the application on every ticket it is given, in any team and deleting included - so this reaches further than any right on tickets.',
-  'communication:write': 'Make and change the notifications the agents around a ticket are told, and set up the mail: the mailboxes, the outgoing server and the mail filters.',
+  'communication:write': 'Make and change the notifications the agents around a ticket are told, and set up the mail: the mailboxes, the system addresses, the outgoing server and the mail filters.',
   'textmodules:write': 'Make and change the text modules an article starts from, offered in one team or in every team.',
   'tickets:read': 'The tickets in the teams this role reaches, with everything written in them. A team the role does not reach is not there for it.',
   'tickets:create': 'Open a ticket for a customer - one who called, or one to write to - in a team this role may work in.',
@@ -3642,8 +3642,8 @@ const PERMISSION_DETAILS = {
   'faqcategories:write': 'Make, change and retire the categories the knowledge base articles are filed under.',
   'reports:read': 'Figures over the tickets of the teams this role reaches: how many arrived, how many were closed, how long they took.',
   'catalog:write': 'Add to and change the general catalog - the classes a configuration item can be of, its deployment and incident states and what each means, and the lists its details pick from - and retire a value nobody should pick any more.',
-  'assets:read': 'Every configuration item and every version of it, whatever its class.',
-  'assets:write': 'Create a configuration item, write its next version and delete it.',
+  'assets:read': 'The configuration items of the asset classes this role reaches, with every version of each. An item of a class the role does not reach is not there for it.',
+  'assets:write': 'Create a configuration item, write its next version and delete it - in the asset classes this role may maintain.',
   'changes:read': 'Every change and its work orders, whatever it is about and whoever manages it - and report on a work order given to the account: what was done, its state, when it ran and how long it took.',
   'changes:write': 'Create a change, correct it, move it on as its states allow, and delete it - and plan, hand out and correct its work orders.',
   'portal:use': 'As a customer: open tickets, read and answer one’s own, and read the public knowledge base. Nothing of anybody else’s.',
@@ -6871,10 +6871,9 @@ async function loadRoles() {
   const rows = cache.roles.map((role) => {
     const actions = el('td', { class: 'actions' });
 
-    // A shipped role cannot be changed in any part - not its name, not its
-    // description, not its rights - so the way in says "view". "Edit" was an
-    // offer the server refuses, which is a button that teaches somebody the
-    // screen is broken.
+    // A fixed role - four of those that ship - cannot be changed in any part,
+    // so the way in says "view". "Edit" was an offer the server refuses, which
+    // is a button that teaches somebody the screen is broken.
     const shipped = role.isSystem || role.isDefault;
 
     if (can('roles:write')) {
@@ -6885,9 +6884,7 @@ async function loadRoles() {
         onclick: () => editRole(role),
       }));
 
-      // Shipped roles are not offered a delete either, because the server
-      // refuses one: they are what every new account and every synchronised one
-      // is assigned.
+      // Nor is a fixed role offered a delete, because the server refuses one.
       if (!shipped) {
         actions.append(deleteButton({
           label: `${t('field.role', 'Role')} "${roleTitle(role.name)}"`,
@@ -6950,7 +6947,7 @@ function classReachShown(role) {
 
 /**
  * Draws a choice for every asset class in the role form, each holding how far
- * the role reaches into it one by one; fixed for a shipped role.
+ * the role reaches into it one by one; fixed for a role nothing changes.
  */
 function drawClassReach(form, classes = [], fixed = false) {
   const box = $('#role-classes');
@@ -7024,14 +7021,12 @@ function fillUsageChoices(form) {
 /**
  * The rights to tick, and whether they can be ticked at all.
  *
- * fixed is for a role this application ships with. Its permissions cannot be changed -
- * neither given nor taken - because each of the three is the answer to a question
- * asked elsewhere: the role a new account gets, the one the directory assigns, the
- * words the interface translates. A role that should grant something else is a new
- * role.
+ * fixed is for a role nothing changes (model.FixedRoles). Its permissions are
+ * neither given nor taken, because each of the four is the answer to a question
+ * asked elsewhere. A role that should grant something else is a new role.
  *
  * Shown as unavailable rather than left clickable and refused on save. The name and
- * the description of a shipped role are read-only in this form for the same reason:
+ * the description of such a role are read-only in this form for the same reason:
  * a control that looks usable and answers "no" is worse than one that says so first.
  */
 function renderPermissionCheckboxes(selected = [], { fixed = false } = {}) {
@@ -7107,8 +7102,8 @@ function renderPermissionLegend() {
 function editRole(role) {
   const form = $('#form-role');
 
-  // Every shipped role, not only the administrator's: the server refuses a
-  // rename, a changed right and a changed description on all three, and a form
+  // Every fixed role, not only the administrator's: the server refuses a
+  // rename, a changed right and a changed description on all four, and a form
   // that offers what the server refuses is worse than one that does not.
   const shipped = role.isSystem || role.isDefault;
 
@@ -7163,7 +7158,7 @@ function editRole(role) {
       : t('role.edit', 'Edit role {0}').replace('{0}', roleTitle(role.name));
   });
 
-  // A shipped role is only read, so its window closes with Done, as the other
+  // A fixed role is only read, so its window closes with Done, as the other
   // windows that change nothing do, rather than offering to give up a change
   // nobody can make.
   $('#role-done').hidden = !shipped;
@@ -25057,10 +25052,10 @@ const SHEET_TEXTS = {
   roles: 'Exports every role with a column per permission, holding yes or no - which '
     + 'is the grid you want when the question is what several roles may do. An import '
     + 'matches rows by name, creates a role that is not there yet, and refuses a '
-    + 'heading naming a right this application does not enforce. A role this application '
-    + 'ships with is not changed: a row giving it other rights or another description is '
-    + 'refused. A row that would change nothing is shown and not imported, and one naming '
-    + 'a role an earlier row names is refused.',
+    + 'heading naming a right this application does not enforce. Superuser, System Admin, '
+    + 'Agent User and Customer are not changed: a row giving one of them other rights or '
+    + 'another description is refused. A row that would change nothing is shown and not '
+    + 'imported, and one naming a role an earlier row names is refused.',
   users: 'Exports every account: name, email, role, and whether its password lives in '
     + 'the directory. An import changes the name and the role, matched on the email '
     + 'address, and does not create accounts - a new one needs a password, which does '
