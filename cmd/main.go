@@ -564,7 +564,9 @@ func main() {
 
 	// Schema first: the binary provisions its own database on first start, so
 	// a deployment needs no separate migration step.
-	app.Migrate(sayingWhy(migration.All(cfg.Dialect), console))
+	overOneConnection(db, app.Config, func() {
+		app.Migrate(sayingWhy(migration.All(cfg.Dialect), console))
+	})
 
 	if unavailable(db) {
 		// Without this the app starts happily and every request panics on a
