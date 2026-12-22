@@ -903,7 +903,7 @@
         <form method="post" id="form-portal-answer" class="form">
           <h3 data-i18n="portal.answer">Answer</h3>
           <div class="grid">
-            <label class="wide" data-i18n="field.body">Text<textarea name="body" rows="5" required></textarea></label>
+            <label class="wide" data-i18n="field.body">Text<text-editor name="body" rows="5" required></text-editor></label>
             <div class="wide row">
               <button type="button" class="secondary" data-file="portal-answer-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
               <input type="file" id="portal-answer-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
@@ -947,7 +947,7 @@
                  every installation offering one, and read as a question. -->
             <label id="portal-queue-choice" data-i18n="portal.queue" hidden>About<select name="queueId"></select></label>
             <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="255" required></label>
-            <label class="wide" data-i18n="portal.describe">What happened<textarea name="body" rows="6" required></textarea></label>
+            <label class="wide" data-i18n="portal.describe">What happened<text-editor name="body" rows="6" required></text-editor></label>
             <div class="wide row">
               <button type="button" class="secondary" data-file="portal-ticket-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
               <input type="file" id="portal-ticket-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>

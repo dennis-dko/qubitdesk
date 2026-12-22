@@ -50,7 +50,7 @@ func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 
 	p.run("open a ticket with a file",
 		chromedp.SetValue(`#form-portal-ticket [name="title"]`, "Screen flickers", chromedp.ByQuery),
-		chromedp.SetValue(`#form-portal-ticket [name="body"]`, "Since this morning.", chromedp.ByQuery),
+		writeFormatted(`#form-portal-ticket [name="body"]`, "<p>Since <em>this</em> morning.</p>"),
 		chromedp.SetUploadFiles(`#form-portal-ticket [name="files"]`, []string{screenshot}, chromedp.ByQuery))
 	p.waitForText(`[data-files-of="portal-ticket-attach"]`, "flicker.txt")
 	p.run("send it", p.click("#portal-ticket-submit"))
@@ -115,13 +115,17 @@ func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 	}
 
 	p.run("answer it with a file",
-		chromedp.SetValue(`#form-portal-answer [name="body"]`, "Another cable did not help.", chromedp.ByQuery),
+		writeFormatted(`#form-portal-answer [name="body"]`, "<p>Another cable did <strong>not</strong> help.</p>"),
 		chromedp.SetUploadFiles(`#form-portal-answer [name="files"]`, []string{photo}, chromedp.ByQuery))
 	p.waitForText(`[data-files-of="portal-answer-attach"]`, "photo.txt")
 	p.run("send it", p.click("#portal-answer-submit"))
 	p.waitForText("#portal-thread", "Another cable did not help.")
 	p.waitForText("#portal-thread", "photo.txt")
 	p.waitForText("#portal-ticket-facts", "open")
+
+	if opened, answered := p.text("#portal-thread .prose em"), p.text("#portal-thread .prose strong"); opened != "this" || answered != "not" {
+		t.Errorf("the customer reads %q in italics and %q in bold; want what they formatted so", opened, answered)
+	}
 
 	if left := p.text(`[data-files-of="portal-answer-attach"]`); left != "" {
 		t.Errorf("after the answer was sent its form still names %q", left)

@@ -13145,7 +13145,7 @@ function savePortalTicket(form) {
   const queue = form.elements.queueId.value;
   const body = JSON.stringify({
     title: form.elements.title.value.trim(),
-    body: form.elements.body.value,
+    ...form.elements.body.written(),
     ...(queue && !$('#portal-queue-choice').hidden ? { queueId: Number(queue) } : {}),
   });
 
@@ -13174,7 +13174,7 @@ function savePortalAnswer(form) {
 
   const id = portalTicketShown.id;
   const files = [...(form.elements.files.files ?? [])];
-  const body = JSON.stringify({ body: form.elements.body.value });
+  const body = JSON.stringify(form.elements.body.written());
 
   mutate(() => api(`/portal/tickets/${id}/articles`, { method: 'POST', body }), t('msg.portalAnswered', 'Answer sent'),
     async (article) => {
