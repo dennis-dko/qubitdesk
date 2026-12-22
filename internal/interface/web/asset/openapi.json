@@ -9530,7 +9530,7 @@
               "example": {
                 "name": "Password reset",
                 "subject": "Your new password",
-                "body": "Hello <QBD_CONTACT_Firstname>, your password has been reset.",
+                "body": "Hello <QBD_TICKET_Contact>, your password has been reset.",
                 "queueId": 1,
                 "valid": true
               }
@@ -9613,7 +9613,7 @@
               "example": {
                 "name": "Password reset",
                 "subject": "Your new password",
-                "body": "Hello <QBD_CONTACT_Firstname>, your password has been reset.",
+                "body": "Hello <QBD_TICKET_Contact>, your password has been reset.",
                 "clearQueue": true,
                 "valid": true
               }
