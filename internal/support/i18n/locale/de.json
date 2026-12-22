@@ -761,7 +761,6 @@
   "err.datasourceEmpty": "Die Datenbank ist leer: Der nächste Start richtet darin eine neue, leere Installation ein. Gespeichert wird sie erst, wenn das bestätigt ist.",
   "err.datasourceFileMissing": "Die Datei gibt es noch nicht: Der nächste Start legt sie als neue, leere Installation an. Gespeichert wird sie erst, wenn das bestätigt ist.",
   "err.datasourceForeign": "Die Datenbank enthält Tabellen, die nicht zu QubitDesk gehören – der nächste Start könnte sie nicht einrichten.",
-  "err.datasourceInvalid": "Die Datenbank-Verbindung ist unvollständig oder ungültig.",
   "err.datasourceNewerSchema": "Die Datenbank enthält eine neuere Version von QubitDesk, mit der diese Version nicht arbeiten kann.",
   "err.datasourceUnreachable": "Die Datenbank antwortet nicht, deshalb wurde die Verbindung nicht gespeichert. Ein Start würde damit nicht hochkommen.",
   "err.dateFormat": "Das Datum „{0}“ muss YYYY-MM-DD oder RFC 3339 sein.",

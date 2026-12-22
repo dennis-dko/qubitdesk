@@ -4,6 +4,7 @@ package integration
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -23,9 +24,14 @@ import (
 // empty field, a pasted address with spaces, a negative number, a date typed the
 // American way, an enum from an older version of the interface.
 
-// badRequest is one call that must be refused.
+// badRequest is one call that must be refused, and what the refusal has to name:
+// the field that is wrong, or the code of a refusal about the whole. Refused is
+// not enough. Three cases about the directory's connection named a role that has
+// not existed since the shipped roles were renamed, and went on passing because
+// the role was refused rather than what they were about.
 type badRequest struct {
 	what   string
+	about  string
 	method string
 	path   string
 	body   any
@@ -52,6 +58,10 @@ func checkRefusals(t *testing.T, c *client, cases []badRequest) {
 			if response.Message() == "" {
 				t.Errorf("%s: refused with %d but said nothing", tc.what, response.Status)
 			}
+
+			if said := refusalOf(t, response); said.Code != tc.about && !slices.Contains(said.Param, tc.about) {
+				t.Errorf("%s: refused for %q about %v, want it about %q", tc.what, said.Code, said.Param, tc.about)
+			}
 		case response.Status >= http.StatusInternalServerError:
 			t.Errorf("%s: answered %d - the value reached something that could not handle it, "+
 				"and the caller is told the application is broken rather than what to correct: %s",
@@ -73,19 +83,19 @@ func TestCreatingAnAccountRefusesWhatCannotBeStored(t *testing.T) {
 	admin := a.signInAsAdmin("a-much-better-password")
 
 	checkRefusals(t, admin, []badRequest{
-		{"an account with no name", http.MethodPost, "/users",
+		{"an account with no name", "name", http.MethodPost, "/users",
 			map[string]any{"name": "", "email": "a@example.com", "password": "a-password-1"}},
-		{"an account with no address", http.MethodPost, "/users",
+		{"an account with no address", "email", http.MethodPost, "/users",
 			map[string]any{"name": "A", "email": "", "password": "a-password-1"}},
-		{"an address that is not one", http.MethodPost, "/users",
+		{"an address that is not one", "email", http.MethodPost, "/users",
 			map[string]any{"name": "A", "email": "not-an-address", "password": "a-password-1"}},
-		{"an address with a space in it", http.MethodPost, "/users",
+		{"an address with a space in it", "email", http.MethodPost, "/users",
 			map[string]any{"name": "A", "email": "a b@example.com", "password": "a-password-1"}},
-		{"a role nobody has", http.MethodPost, "/users",
+		{"a role nobody has", "role", http.MethodPost, "/users",
 			map[string]any{"name": "A", "email": "b@example.com", "role": "sorcerer", "password": "a-password-1"}},
-		{"a password too short to be one", http.MethodPost, "/users",
+		{"a password too short to be one", "passwordTooShort", http.MethodPost, "/users",
 			map[string]any{"name": "A", "email": "c@example.com", "password": "x"}},
-		{"a name longer than any column", http.MethodPost, "/users",
+		{"a name longer than any column", "name", http.MethodPost, "/users",
 			map[string]any{"name": tooLong, "email": "d@example.com", "password": "a-password-1"}},
 	})
 }
@@ -96,17 +106,17 @@ func TestChangingOwnSettingsRefusesWhatCannotBeStored(t *testing.T) {
 	_, _, worker := startWithWorker(t)
 
 	checkRefusals(t, worker, []badRequest{
-		{"a new password too short to be one", http.MethodPut, "/me/password",
-			map[string]any{"currentPassword": "a-much-better-password", "newPassword": "x"}},
-		{"a language nobody speaks here", http.MethodPut, "/me/language",
+		{"a new password too short to be one", "passwordTooShort", http.MethodPut, "/me/password",
+			map[string]any{"currentPassword": "another-password-1", "newPassword": "x"}},
+		{"a language nobody speaks here", "language", http.MethodPut, "/me/language",
 			map[string]any{"language": "xx"}},
-		{"a timezone that does not exist", http.MethodPut, "/me/timezone",
+		{"a timezone that does not exist", "timezone", http.MethodPut, "/me/timezone",
 			map[string]any{"timezone": "Mars/Olympus_Mons"}},
-		{"a token with no label", http.MethodPost, "/me/tokens",
+		{"a token with no label", "name", http.MethodPost, "/me/tokens",
 			map[string]any{"name": ""}},
-		{"a token label longer than any column", http.MethodPost, "/me/tokens",
+		{"a token label longer than any column", "name", http.MethodPost, "/me/tokens",
 			map[string]any{"name": tooLong}},
-		{"a token that expires in the past", http.MethodPost, "/me/tokens",
+		{"a token that expires in the past", "expiresInDays", http.MethodPost, "/me/tokens",
 			map[string]any{"name": "t", "expiresInDays": -5}},
 	})
 }
@@ -118,11 +128,11 @@ func TestAdministeringRolesRefusesWhatCannotBeStored(t *testing.T) {
 	admin := a.signInAsAdmin("a-much-better-password")
 
 	checkRefusals(t, admin, []badRequest{
-		{"a role with no name", http.MethodPost, "/roles",
+		{"a role with no name", "name", http.MethodPost, "/roles",
 			map[string]any{"name": "", "permissions": []string{}}},
-		{"a permission the server does not enforce", http.MethodPost, "/roles",
+		{"a permission the server does not enforce", "unknownPermissions", http.MethodPost, "/roles",
 			map[string]any{"name": "auditor", "permissions": []string{"everything:always"}}},
-		{"a name longer than any column", http.MethodPost, "/roles",
+		{"a name longer than any column", "name", http.MethodPost, "/roles",
 			map[string]any{"name": tooLong, "permissions": []string{}}},
 	})
 }
@@ -137,46 +147,46 @@ func TestAdministeringTheInstanceRefusesWhatCannotBeStored(t *testing.T) {
 	admin := a.signInAsAdmin("a-much-better-password")
 
 	checkRefusals(t, admin, []badRequest{
-		{"a database dialect nobody has", http.MethodPut, "/settings/datasource",
+		{"a database dialect nobody has", "unsupportedDialect", http.MethodPut, "/settings/datasource",
 			map[string]any{"dialect": "oracle", "name": "qubitdesk"}},
-		{"a SQLite connection with no file", http.MethodPut, "/settings/datasource",
+		{"a SQLite connection with no file", "name", http.MethodPut, "/settings/datasource",
 			map[string]any{"dialect": "sqlite", "name": ""}},
-		{"a PostgreSQL connection with no host", http.MethodPut, "/settings/datasource",
+		{"a PostgreSQL connection with no host", "host", http.MethodPut, "/settings/datasource",
 			map[string]any{"dialect": "postgres", "name": "qubitdesk", "user": "qubitdesk"}},
-		{"a database port that is a word", http.MethodPut, "/settings/datasource",
+		{"a database port that is a word", "port", http.MethodPut, "/settings/datasource",
 			map[string]any{"dialect": "postgres", "name": "qubitdesk", "host": "db", "user": "u", "port": "prod"}},
-		{"a directory enabled with no host", http.MethodPut, "/settings/ldap",
+		{"a directory enabled with no host", "host", http.MethodPut, "/settings/ldap",
 			map[string]any{"enabled": true, "baseDn": "dc=example,dc=com",
 				"userFilter": "(uid=%s)", "port": 389, "defaultRole": "Ticket Agent"}},
-		{"a user filter with nothing to substitute", http.MethodPut, "/settings/ldap",
+		{"a user filter with nothing to substitute", "userFilter", http.MethodPut, "/settings/ldap",
 			map[string]any{"enabled": true, "host": "ldap", "baseDn": "dc=example,dc=com",
 				"userFilter": "(uid=fixed)", "port": 389, "defaultRole": "Ticket Agent"}},
-		{"a directory port outside the range", http.MethodPut, "/settings/ldap",
+		{"a directory port outside the range", "port", http.MethodPut, "/settings/ldap",
 			map[string]any{"enabled": true, "host": "ldap", "baseDn": "dc=example,dc=com",
 				"userFilter": "(uid=%s)", "port": 70000, "defaultRole": "Ticket Agent"}},
-		{"a default role nobody has", http.MethodPut, "/settings/ldap",
+		{"a default role nobody has", "defaultRole", http.MethodPut, "/settings/ldap",
 			map[string]any{"enabled": true, "host": "ldap", "baseDn": "dc=example,dc=com",
 				"userFilter": "(uid=%s)", "port": 389, "defaultRole": "sorcerer"}},
-		{"an instance timezone that does not exist", http.MethodPut, "/settings/timezone",
+		{"an instance timezone that does not exist", "timezone", http.MethodPut, "/settings/timezone",
 			map[string]any{"timezone": "Mars/Olympus_Mons"}},
 
 		// The labelling. Each of these carries a maxlength in the form and the
 		// endpoint took whatever it was sent, so the limit applied to whoever used
 		// the screen and to nobody else - and the title and the banner are in the
 		// one response this application hands out before there is a session.
-		{"a title longer than the form allows", http.MethodPut, "/settings/branding",
+		{"a title longer than the form allows", "title", http.MethodPut, "/settings/branding",
 			map[string]any{"title": tooLong}},
-		{"a banner longer than the form allows", http.MethodPut, "/settings/branding",
+		{"a banner longer than the form allows", "banner", http.MethodPut, "/settings/branding",
 			map[string]any{"title": "Fine", "banner": tooLong}},
-		{"a footer longer than the form allows", http.MethodPut, "/settings/branding",
+		{"a footer longer than the form allows", "footerText", http.MethodPut, "/settings/branding",
 			map[string]any{"title": "Fine", "footerText": tooLong}},
-		{"a legal notice longer than the form allows", http.MethodPut, "/settings/branding",
+		{"a legal notice longer than the form allows", "legalNotice", http.MethodPut, "/settings/branding",
 			map[string]any{"title": "Fine", "legalNotice": tooLong}},
-		{"a company name longer than the form allows", http.MethodPut, "/settings/branding",
+		{"a company name longer than the form allows", "companyName", http.MethodPut, "/settings/branding",
 			map[string]any{"title": "Fine", "companyName": tooLong}},
 		// Bounded nowhere until it was: an address of any length was stored and
 		// handed to every screen's footer.
-		{"a company address longer than the form allows", http.MethodPut, "/settings/branding",
+		{"a company address longer than the form allows", "companyUrl", http.MethodPut, "/settings/branding",
 			map[string]any{"title": "Fine", "companyUrl": "https://" + tooLong}},
 	})
 

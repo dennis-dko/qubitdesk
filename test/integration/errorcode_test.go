@@ -27,6 +27,9 @@ type refusal struct {
 	Message string `json:"message"`
 	Code    string `json:"code"`
 	Values  []any  `json:"values"`
+
+	// Param are the fields a refusal about fields names.
+	Param []string `json:"param"`
 }
 
 func refusalOf(t *testing.T, r response) refusal {
