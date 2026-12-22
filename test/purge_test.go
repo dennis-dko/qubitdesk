@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 	"testing"
 )
 
@@ -46,8 +47,9 @@ func TestEveryTableReferencingAnAccountIsPurgedWithIt(t *testing.T) {
 		t.Fatal("no references to users(id) found; this test is reading nothing")
 	}
 
-	// The account's own table is not one of the things cleared before it.
-	delete(referencing, "users")
+	// The account's own table is asked as well. Its own row goes last, but
+	// another account's row can point at it - an absent colleague's substitute -
+	// and on PostgreSQL that row refuses the final DELETE as any other would.
 
 	var missing []string
 
@@ -102,6 +104,13 @@ func referencesToUsers(chain string) map[string]map[string]bool {
 	inTable := regexp.MustCompile(`(?m)^\s*([a-z_]+)\s+\S+.*REFERENCES users\(id\)`)
 
 	for _, at := range inTable.FindAllStringSubmatchIndex(chain, -1) {
+		// An ALTER written on one line is read by the pattern below. Read here, the
+		// word in front of it - a return - was taken for a column of whichever
+		// table had been created last.
+		if strings.Contains(chain[at[0]:at[1]], "ALTER TABLE") {
+			continue
+		}
+
 		column := chain[at[2]:at[3]]
 
 		tables := created.FindAllStringSubmatchIndex(chain[:at[0]], -1)
