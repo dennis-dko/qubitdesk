@@ -33,11 +33,15 @@ func TestASearchSharedFromTheTicketListIsOfferedToTheOtherAgents(t *testing.T) {
 	p.waitGone("#login-screen")
 	p.settleWelcome()
 
+	// The searches the other agents share include Ticket Substitute, which an
+	// installation shares in the built-in administrator's name from its first
+	// day; what is asked here is that the one this case shared is offered too.
 	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
 		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
 	p.waitEvaluates("the shared search offered under its owner's name", `(() => {
 		const group = document.querySelector('#form-ticket-saved [name="saved"] optgroup');
-		return group ? [...group.querySelectorAll('option')].map((option) => option.textContent).join('|') : '';
+		return group ? [...group.querySelectorAll('option')].map((option) => option.textContent)
+			.filter((name) => !name.startsWith('Ticket Substitute ')).join('|') : '';
 	})()`, "Open – System Administrator")
 
 	var offered struct {
@@ -47,7 +51,8 @@ func TestASearchSharedFromTheTicketListIsOfferedToTheOtherAgents(t *testing.T) {
 
 	p.run("choose it", chromedp.Evaluate(`(() => {
 		const select = document.querySelector('#form-ticket-saved [name="saved"]');
-		select.value = select.querySelector('optgroup option').value;
+		select.value = [...select.querySelectorAll('optgroup option')]
+			.find((option) => option.textContent === 'Open – System Administrator').value;
 		select.dispatchEvent(new Event('change', { bubbles: true }));
 	})()`, nil))
 	p.evalJSON(`JSON.stringify({

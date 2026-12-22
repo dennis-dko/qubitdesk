@@ -13,6 +13,30 @@ import (
 	"time"
 )
 
+// keptSearch is a saved search as /me/ticket-searches lists it.
+type keptSearch struct {
+	ID        uint   `json:"id"`
+	Name      string `json:"name"`
+	Query     string `json:"query"`
+	Shared    bool   `json:"shared"`
+	Mine      bool   `json:"mine"`
+	OwnerName string `json:"ownerName"`
+}
+
+// searchesKept lists the saved searches c is offered besides Ticket
+// Substitute, which a fresh installation shares with every agent in the
+// built-in administrator's name from its first day - so that a case counting
+// what it kept itself still notices a search offered that it never kept.
+func searchesKept(t *testing.T, c *client) []keptSearch {
+	t.Helper()
+
+	var listed listOf[keptSearch]
+
+	c.must(c.api(http.MethodGet, "/me/ticket-searches", nil), http.StatusOK).Data(t, &listed)
+
+	return slices.DeleteFunc(listed.Items, func(search keptSearch) bool { return search.Name == "Ticket Substitute" })
+}
+
 // catalogID is the id of the value a ticket catalog names name.
 func catalogID(t *testing.T, c *client, path, name string) uint {
 	t.Helper()
@@ -326,16 +350,8 @@ func TestASearchIsSavedAndReadAsTheListingReadsIt(t *testing.T) {
 		t.Errorf("the search was kept as %+v", saved)
 	}
 
-	var mine struct {
-		Items []struct {
-			Name string `json:"name"`
-		} `json:"items"`
-	}
-
-	admin.must(admin.api(http.MethodGet, "/me/ticket-searches", nil), http.StatusOK).Data(t, &mine)
-
-	if len(mine.Items) != 1 || mine.Items[0].Name != "Urgent printers" {
-		t.Errorf("the administrator keeps %+v", mine.Items)
+	if mine := searchesKept(t, admin); len(mine) != 1 || mine[0].Name != "Urgent printers" {
+		t.Errorf("the administrator keeps %+v", mine)
 	}
 
 	for name, tc := range map[string]struct {
@@ -388,10 +404,8 @@ func TestASearchIsSavedAndReadAsTheListingReadsIt(t *testing.T) {
 
 	admin.must(admin.api(http.MethodDelete, path, nil), http.StatusNoContent, http.StatusOK)
 
-	admin.must(admin.api(http.MethodGet, "/me/ticket-searches", nil), http.StatusOK).Data(t, &mine)
-
-	if len(mine.Items) != 0 {
-		t.Errorf("after deleting it the administrator keeps %+v", mine.Items)
+	if mine := searchesKept(t, admin); len(mine) != 0 {
+		t.Errorf("after deleting it the administrator keeps %+v", mine)
 	}
 }
 
@@ -426,32 +440,22 @@ func TestASharedSearchIsRunByEachAgentAsThemselves(t *testing.T) {
 		"name": "Everything open", "query": "unfinished=true", "shared": true,
 	}), http.StatusCreated).Data(t, &saved)
 
-	var offered struct {
-		Items []struct {
-			ID        uint   `json:"id"`
-			Query     string `json:"query"`
-			Shared    bool   `json:"shared"`
-			Mine      bool   `json:"mine"`
-			OwnerName string `json:"ownerName"`
-		} `json:"items"`
-	}
+	offered := searchesKept(t, agent)
 
-	agent.must(agent.api(http.MethodGet, "/me/ticket-searches", nil), http.StatusOK).Data(t, &offered)
-
-	if len(offered.Items) != 1 || offered.Items[0].ID != saved.ID || offered.Items[0].Mine ||
-		!offered.Items[0].Shared || offered.Items[0].OwnerName == "" {
-		t.Fatalf("the agent is offered %+v; want the administrator's shared search, named as theirs", offered.Items)
+	if len(offered) != 1 || offered[0].ID != saved.ID || offered[0].Mine ||
+		!offered[0].Shared || offered[0].OwnerName == "" {
+		t.Fatalf("the agent is offered %+v; want the administrator's shared search, named as theirs", offered)
 	}
 
 	var found ticketList
 
-	agent.must(agent.api(http.MethodGet, "/tickets?"+offered.Items[0].Query, nil), http.StatusOK).Data(t, &found)
+	agent.must(agent.api(http.MethodGet, "/tickets?"+offered[0].Query, nil), http.StatusOK).Data(t, &found)
 
 	if found.TotalCount != 1 || found.Items[0].Title != "Printer" {
 		t.Errorf("the shared search finds %+v for the agent; want the printer alone", found.Items)
 	}
 
-	admin.must(admin.api(http.MethodGet, "/tickets?"+offered.Items[0].Query, nil), http.StatusOK).Data(t, &found)
+	admin.must(admin.api(http.MethodGet, "/tickets?"+offered[0].Query, nil), http.StatusOK).Data(t, &found)
 
 	if found.TotalCount != 2 {
 		t.Errorf("the shared search finds %d tickets for its owner; want both", found.TotalCount)
@@ -468,10 +472,9 @@ func TestASharedSearchIsRunByEachAgentAsThemselves(t *testing.T) {
 	}
 
 	admin.must(admin.api(http.MethodPut, path, map[string]any{"shared": false}), http.StatusOK)
-	agent.must(agent.api(http.MethodGet, "/me/ticket-searches", nil), http.StatusOK).Data(t, &offered)
 
-	if len(offered.Items) != 0 {
-		t.Errorf("once no longer shared the agent is still offered %+v", offered.Items)
+	if offered := searchesKept(t, agent); len(offered) != 0 {
+		t.Errorf("once no longer shared the agent is still offered %+v", offered)
 	}
 }
 
