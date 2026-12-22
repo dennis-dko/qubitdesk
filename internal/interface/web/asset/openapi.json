@@ -9505,6 +9505,10 @@
                   "body": {
                     "type": "string"
                   },
+                  "comment": {
+                    "type": "string",
+                    "description": "A note for whoever keeps the templates; no part of an answer"
+                  },
                   "queueId": {
                     "type": "integer",
                     "description": "The queue it is offered in alone; without one, every queue"
@@ -9587,6 +9591,10 @@
                   },
                   "body": {
                     "type": "string"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "description": "A note for whoever keeps the templates; no part of an answer"
                   },
                   "queueId": {
                     "type": "integer",

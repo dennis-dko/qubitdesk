@@ -21,7 +21,7 @@ func NewResponseTemplateRepository(db DB, dialect string) *ResponseTemplateRepos
 
 var _ repository.ResponseTemplateRepository = (*ResponseTemplateRepository)(nil)
 
-const responseTemplateColumns = "id, name, subject, body, queue_id, valid, invalid_for_now"
+const responseTemplateColumns = "id, name, subject, body, comment, queue_id, valid, invalid_for_now"
 
 func scanResponseTemplate(row interface{ Scan(dest ...any) error }) (*model.ResponseTemplate, error) {
 	var (
@@ -29,7 +29,7 @@ func scanResponseTemplate(row interface{ Scan(dest ...any) error }) (*model.Resp
 		queueID  sql.NullInt64
 	)
 
-	if err := row.Scan(&template.ID, &template.Name, &template.Subject, &template.Body, &queueID,
+	if err := row.Scan(&template.ID, &template.Name, &template.Subject, &template.Body, &template.Comment, &queueID,
 		&template.Valid, &template.InvalidForNow); err != nil {
 		return nil, err
 	}
@@ -83,8 +83,10 @@ func (r *ResponseTemplateRepository) GetByID(ctx context.Context, id uint) (*mod
 
 func (r *ResponseTemplateRepository) Save(ctx context.Context, template *model.ResponseTemplate) (*model.ResponseTemplate, error) {
 	id, err := r.insert(ctx,
-		"INSERT INTO response_templates (name, subject, body, queue_id, valid, invalid_for_now) VALUES (?, ?, ?, ?, ?, ?)",
-		template.Name, template.Subject, template.Body, template.QueueID, template.Valid, template.InvalidForNow)
+		"INSERT INTO response_templates (name, subject, body, comment, queue_id, valid, invalid_for_now) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?)",
+		template.Name, template.Subject, template.Body, template.Comment, template.QueueID, template.Valid,
+		template.InvalidForNow)
 	if err != nil {
 		return nil, translateResponseTemplateErr(err, template.Name)
 	}
@@ -94,9 +96,10 @@ func (r *ResponseTemplateRepository) Save(ctx context.Context, template *model.R
 
 func (r *ResponseTemplateRepository) Update(ctx context.Context, template *model.ResponseTemplate) (*model.ResponseTemplate, error) {
 	found, err := r.update(ctx, "response_templates",
-		"UPDATE response_templates SET name = ?, subject = ?, body = ?, queue_id = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
-		template.ID, template.Name, template.Subject, template.Body, template.QueueID, template.Valid, template.InvalidForNow,
-		template.ID)
+		"UPDATE response_templates SET name = ?, subject = ?, body = ?, comment = ?, queue_id = ?, valid = ?, "+
+			"invalid_for_now = ? WHERE id = ?",
+		template.ID, template.Name, template.Subject, template.Body, template.Comment, template.QueueID, template.Valid,
+		template.InvalidForNow, template.ID)
 	if err != nil {
 		return nil, translateResponseTemplateErr(err, template.Name)
 	}

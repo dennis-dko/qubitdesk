@@ -10,6 +10,9 @@ type ResponseTemplate struct {
 	Name    string
 	Subject string
 	Body    string
+	// Comment is a note for whoever keeps the templates; it is no part of an
+	// answer.
+	Comment string
 	QueueID *uint
 	Valid   bool
 	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one

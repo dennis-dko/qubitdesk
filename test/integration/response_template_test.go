@@ -3,8 +3,11 @@
 package integration
 
 import (
+	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -121,5 +124,48 @@ func TestAQueueAnAnswerTemplateNamesIsKept(t *testing.T) {
 
 	if code := errorCode(t, admin.api(http.MethodDelete, "/queues/"+strconv.FormatUint(uint64(queue.ID), 10), nil)); code != "queueHasTemplates" {
 		t.Errorf("deleting a queue a template names was answered %q, want queueHasTemplates", code)
+	}
+}
+
+// A template keeps the comment whoever keeps the templates gives it, through
+// the database - a change saying nothing of it leaves it alone - and one longer
+// than a comment may be is refused by its name.
+func TestAnAnswerTemplateKeepsItsCommentOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	var made struct {
+		ID      uint   `json:"id"`
+		Comment string `json:"comment"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/response-templates", map[string]any{
+		"name": "Example", "body": "Lorem ipsum.", "comment": "Just for demonstration purpose.",
+	}), http.StatusCreated).Data(t, &made)
+
+	path := "/response-templates/" + strconv.FormatUint(uint64(made.ID), 10)
+
+	admin.must(admin.api(http.MethodPut, path, map[string]any{"name": "Sample"}), http.StatusOK)
+	admin.must(admin.api(http.MethodGet, path, nil), http.StatusOK).Data(t, &made)
+
+	if made.Comment != "Just for demonstration purpose." {
+		t.Errorf("the template's comment reads %q after a change saying nothing of it", made.Comment)
+	}
+
+	refused := admin.api(http.MethodPut, path, map[string]any{"comment": strings.Repeat("x", 2001)})
+	if refused.Status != http.StatusBadRequest {
+		t.Fatalf("a comment too long was answered %d: %s", refused.Status, refused.Body)
+	}
+
+	var body struct {
+		Error struct {
+			Param []string `json:"param"`
+		} `json:"error"`
+	}
+
+	if err := json.Unmarshal(refused.Body, &body); err != nil || !slices.Equal(body.Error.Param, []string{"comment"}) {
+		t.Errorf("a comment too long was refused naming %v (%v), want comment", body.Error.Param, err)
 	}
 }

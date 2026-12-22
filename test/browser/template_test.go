@@ -9,10 +9,11 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// An answer template is set up on the ticket setup screen for a queue, and
-// whoever writes in a ticket of that queue starts an article from it: its
-// subject where the article has none, its text after what is written already,
-// the ticket's placeholders filled. A template of another queue is not offered.
+// An answer template is set up on the ticket setup screen for a queue, with a
+// comment it shows again when it is opened, and whoever writes in a ticket of
+// that queue starts an article from it: its subject where the article has none,
+// its text after what is written already, the ticket's placeholders filled. A
+// template of another queue is not offered.
 func TestAnArticleStartsFromAnAnswerTemplate(t *testing.T) {
 	t.Parallel()
 
@@ -41,12 +42,23 @@ func TestAnArticleStartsFromAnAnswerTemplate(t *testing.T) {
 		p.chooseOptionByText(`#form-template [name="queueId"]`, "Service Desk"),
 		chromedp.SetValue(`#form-template [name="subject"]`, "Re: <QBD_TICKET_Title>", chromedp.ByQuery),
 		chromedp.SetValue(`#form-template [name="body"]`, "We have <QBD_TICKET_Title> in hand.", chromedp.ByQuery),
+		chromedp.SetValue(`#form-template [name="comment"]`, "For the desk's printers", chromedp.ByQuery),
 		p.click("#template-submit"))
 	p.waitForText("#table-template tbody", "Desk thanks")
 
 	if row := p.text("#table-template tbody"); !strings.Contains(row, "Service Desk") || !strings.Contains(row, "Hardware") {
 		t.Errorf("the templates read %q; want each with its queue", row)
 	}
+
+	p.run("open the desk's template again", chromedp.Evaluate(`[...document.querySelectorAll('#table-template tbody tr')]
+		.find((tr) => tr.textContent.includes('Desk thanks')).querySelector('[data-action="edit"]').click()`, nil))
+	p.waitForValue(`#form-template [name="id"]`)
+
+	if comment := p.value(`#form-template [name="comment"]`); comment != "For the desk's printers" {
+		t.Errorf("the template opened again holds the comment %q; want the one it was given", comment)
+	}
+
+	p.run("leave it as it is", p.click("#template-cancel"))
 
 	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
 	p.waitForText("#table-tickets tbody", "Printer")

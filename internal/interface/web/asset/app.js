@@ -9338,6 +9338,7 @@ function saveTemplate(form) {
     name: form.elements.name.value.trim(),
     subject: form.elements.subject.value.trim(),
     body: form.elements.body.value.trim(),
+    comment: form.elements.comment.value.trim(),
     validity: form.elements.validity.value,
     ...(queue ? { queueId: Number(queue) } : { clearQueue: true }),
   });
@@ -9357,6 +9358,7 @@ function editTemplate(template) {
   form.elements.name.value = template.name;
   form.elements.subject.value = template.subject;
   form.elements.body.value = template.body;
+  form.elements.comment.value = template.comment ?? '';
   form.elements.validity.value = validityOf(template);
   fillTemplateQueues(form, template.queueId);
 

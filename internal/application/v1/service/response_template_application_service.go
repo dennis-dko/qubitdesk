@@ -216,6 +216,11 @@ func (s *ResponseTemplateApplicationService) apply(
 		invalid = append(invalid, "body")
 	}
 
+	comment := strings.TrimSpace(valueOf(cmd.Comment))
+	if model.TooLong(comment, model.MaxDescriptionLength) {
+		invalid = append(invalid, "comment")
+	}
+
 	if cmd.QueueID != nil {
 		if _, err := s.refs.Queues.GetByID(ctx, *cmd.QueueID); err != nil {
 			if apperror.KindOf(err) != apperror.KindNotFound {
@@ -240,6 +245,10 @@ func (s *ResponseTemplateApplicationService) apply(
 
 	if cmd.Body != nil {
 		template.Body = body
+	}
+
+	if cmd.Comment != nil {
+		template.Comment = comment
 	}
 
 	switch {

@@ -9,6 +9,7 @@ type ResponseTemplateCommand struct {
 	Name       *string
 	Subject    *string
 	Body       *string
+	Comment    *string
 	QueueID    *uint
 	ClearQueue bool
 	Valid      *bool

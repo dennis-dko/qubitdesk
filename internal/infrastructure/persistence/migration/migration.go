@@ -411,6 +411,7 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261224020000: {UP: func(d migration.Datasource) error { return addUserOutOfOfficeEnd(d, dialect) }},
 		20261224030000: {UP: func(d migration.Datasource) error { return addUserOutOfOfficeSubstitute(d, dialect) }},
 		20261224040000: {UP: func(d migration.Datasource) error { return shipTheOwnerAwayJob(d, dialect) }},
+		20261225010000: {UP: addResponseTemplateComment},
 	})
 }
 
@@ -3624,4 +3625,10 @@ func shipTheOwnerAwayJob(d migration.Datasource, dialect string) error {
 	}
 
 	return nil
+}
+
+// addResponseTemplateComment keeps a note on each answer template for whoever
+// keeps them, as the other entries of the administration carry one.
+func addResponseTemplateComment(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE response_templates ADD COLUMN comment VARCHAR(2000) NOT NULL DEFAULT ''`)
 }
