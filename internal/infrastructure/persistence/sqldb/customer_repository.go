@@ -359,9 +359,11 @@ func scanOrganisation(row scanner) (*model.Organisation, error) {
 	return &organisation, nil
 }
 
-// nullableText stores an empty value as NULL, for the columns that are unique
-// where they are given: every database counts two empty strings as the same
-// value and two NULLs as different.
+// nullableText stores an empty value as NULL. For the columns that are unique
+// where they are given, every database counts two empty strings as the same
+// value and two NULLs as different; for the markup of a text nobody formatted,
+// it is what every row written before there was any holds, and what MySQL makes
+// of a text column added to a table.
 func nullableText(value string) any {
 	if value == "" {
 		return nil

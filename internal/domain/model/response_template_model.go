@@ -10,6 +10,9 @@ type ResponseTemplate struct {
 	Name    string
 	Subject string
 	Body    string
+	// BodyHTML is Body as somebody formatted it, in the markup richtext writes;
+	// empty where words are all there is to it.
+	BodyHTML string
 	// Comment is a note for whoever keeps the templates; it is no part of an
 	// answer.
 	Comment string

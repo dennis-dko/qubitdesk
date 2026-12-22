@@ -415,6 +415,7 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261225020000: {UP: func(d migration.Datasource) error { return shipTheTextModules(d, dialect) }},
 		20261225030000: {UP: func(d migration.Datasource) error { return shipTheMiscFAQCategory(d, dialect) }},
 		20261226010000: {UP: func(d migration.Datasource) error { return addQueueFollowUpLock(d, dialect) }},
+		20261227010000: {UP: func(d migration.Datasource) error { return addResponseTemplateMarkup(d, dialect) }},
 	})
 }
 
@@ -3705,4 +3706,11 @@ func shipTheMiscFAQCategory(d migration.Datasource, dialect string) error {
 func addQueueFollowUpLock(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE queues ADD COLUMN follow_up_lock %s NOT NULL DEFAULT %s`,
 		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addResponseTemplateMarkup keeps a text module as somebody formatted it, beside
+// its words. NULL where nobody did, as in every row there is: MySQL gives a text
+// column no default, so a column that is never NULL could not be added to rows.
+func addResponseTemplateMarkup(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE response_templates ADD COLUMN body_html %s`, longText(dialect)))
 }

@@ -48,18 +48,8 @@ func (s *ResponseTemplateApplicationService) Create(
 	ctx context.Context,
 	cmd command.ResponseTemplateCommand,
 ) (*model.ResponseTemplate, error) {
-	var missing []string
-
 	if cmd.Name == nil {
-		missing = append(missing, "name")
-	}
-
-	if cmd.Body == nil {
-		missing = append(missing, "body")
-	}
-
-	if len(missing) > 0 {
-		return nil, apperror.InvalidFields(missing...)
+		cmd.Name = new(string)
 	}
 
 	template := &model.ResponseTemplate{Valid: true}
@@ -130,6 +120,7 @@ func (s *ResponseTemplateApplicationService) ForTicket(
 
 	words := around.words(languageOf(caller))
 	offered := make([]model.ResponseTemplate, 0, len(templates))
+	fill := func(text string) string { return fillPlaceholders(text, words, writer, queue, sender) }
 
 	for _, template := range templates {
 		if !template.OfferedIn(ticket.QueueID) {
@@ -137,9 +128,8 @@ func (s *ResponseTemplateApplicationService) ForTicket(
 		}
 
 		filled := *template
-		filled.Subject = shortened(fillPlaceholders(template.Subject, words, writer, queue, sender),
-			model.MaxTicketTitleLength)
-		filled.Body = fillPlaceholders(template.Body, words, writer, queue, sender)
+		filled.Subject = shortened(fill(template.Subject), model.MaxTicketTitleLength)
+		filled.Body, filled.BodyHTML = filledText(template.Body, template.BodyHTML, fill)
 		offered = append(offered, filled)
 	}
 
@@ -211,10 +201,14 @@ func (s *ResponseTemplateApplicationService) apply(
 		invalid = append(invalid, "subject")
 	}
 
-	body := strings.TrimSpace(valueOf(cmd.Body))
-	if cmd.Body != nil && (body == "" || model.TooLong(body, model.MaxTemplateBodyLength)) {
-		invalid = append(invalid, "body")
+	body, refused := readText("body", cmd.Body, cmd.BodyHTML, model.MaxTemplateBodyLength)
+	body.into(&template.Body, &template.BodyHTML)
+
+	if refused == nil && template.Body == "" {
+		refused = []string{"body"}
 	}
+
+	invalid = append(invalid, refused...)
 
 	comment := strings.TrimSpace(valueOf(cmd.Comment))
 	if model.TooLong(comment, model.MaxDescriptionLength) {
@@ -241,10 +235,6 @@ func (s *ResponseTemplateApplicationService) apply(
 
 	if cmd.Subject != nil {
 		template.Subject = subject
-	}
-
-	if cmd.Body != nil {
-		template.Body = body
 	}
 
 	if cmd.Comment != nil {

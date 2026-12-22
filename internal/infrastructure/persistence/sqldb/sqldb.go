@@ -229,6 +229,21 @@ func (b base) exists(ctx context.Context, table string, id uint) (bool, error) {
 	return found > 0, nil
 }
 
+// optionalText scans a text column into a string, one that is NULL as an empty
+// one: the columns nullableText writes.
+type optionalText string
+
+func (t *optionalText) Scan(src any) error {
+	var text sql.NullString
+	if err := text.Scan(src); err != nil {
+		return err
+	}
+
+	*t = optionalText(text.String)
+
+	return nil
+}
+
 // dateTime adapts date/timestamp columns across drivers. Depending on the
 // dialect and driver a date arrives as a time.Time, a string, or a []byte, so
 // scanning straight into time.Time is not portable.

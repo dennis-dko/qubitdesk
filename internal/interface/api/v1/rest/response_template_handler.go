@@ -31,9 +31,11 @@ type ResponseTemplateResponse struct {
 	Name    string `json:"name"`
 	Subject string `json:"subject"`
 	Body    string `json:"body"`
-	Comment string `json:"comment"`
-	QueueID *uint  `json:"queueId"`
-	Valid   bool   `json:"valid"`
+	// BodyHTML is the body as it is formatted; empty where it is words alone.
+	BodyHTML string `json:"bodyHtml"`
+	Comment  string `json:"comment"`
+	QueueID  *uint  `json:"queueId"`
+	Valid    bool   `json:"valid"`
 	ValidityResponse
 }
 
@@ -44,6 +46,7 @@ type ResponseTemplateRequest struct {
 	Name       *string `json:"name"`
 	Subject    *string `json:"subject"`
 	Body       *string `json:"body"`
+	BodyHTML   *string `json:"bodyHtml"`
 	Comment    *string `json:"comment"`
 	QueueID    *uint   `json:"queueId"`
 	ClearQueue bool    `json:"clearQueue"`
@@ -53,15 +56,16 @@ type ResponseTemplateRequest struct {
 
 func (r ResponseTemplateRequest) command() command.ResponseTemplateCommand {
 	return command.ResponseTemplateCommand{
-		Name: r.Name, Subject: r.Subject, Body: r.Body, Comment: r.Comment, QueueID: r.QueueID, ClearQueue: r.ClearQueue,
-		Valid: r.Valid, Validity: r.validity(),
+		Name: r.Name, Subject: r.Subject, Body: r.Body, BodyHTML: r.BodyHTML, Comment: r.Comment, QueueID: r.QueueID,
+		ClearQueue: r.ClearQueue, Valid: r.Valid, Validity: r.validity(),
 	}
 }
 
 func newResponseTemplateResponse(template model.ResponseTemplate) ResponseTemplateResponse {
 	return ResponseTemplateResponse{
-		ID: template.ID, Name: template.Name, Subject: template.Subject, Body: template.Body, Comment: template.Comment,
-		QueueID: template.QueueID, Valid: template.Valid, ValidityResponse: validityResponse(template.Valid, template.InvalidForNow),
+		ID: template.ID, Name: template.Name, Subject: template.Subject, Body: template.Body, BodyHTML: template.BodyHTML,
+		Comment: template.Comment, QueueID: template.QueueID, Valid: template.Valid,
+		ValidityResponse: validityResponse(template.Valid, template.InvalidForNow),
 	}
 }
 

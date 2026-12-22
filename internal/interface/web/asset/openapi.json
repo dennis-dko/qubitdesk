@@ -9498,7 +9498,7 @@
           "tickets"
         ],
         "summary": "Create a text module",
-        "description": "Needs a `name` and a `body`; both it and the `subject` may carry QubitDesk's ticket placeholders. Takes `textmodules:write`.",
+        "description": "Needs a `name` and what it says, as `body` or `bodyHtml`; both that and the `subject` may carry QubitDesk's ticket placeholders. Takes `textmodules:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9513,7 +9513,12 @@
                     "type": "string"
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "What it says, in plain text"
+                  },
+                  "bodyHtml": {
+                    "type": "string",
+                    "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same, and a `body` sent alone takes the formatting away"
                   },
                   "comment": {
                     "type": "string",
@@ -9600,7 +9605,12 @@
                     "type": "string"
                   },
                   "body": {
-                    "type": "string"
+                    "type": "string",
+                    "description": "What it says, in plain text"
+                  },
+                  "bodyHtml": {
+                    "type": "string",
+                    "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same, and a `body` sent alone takes the formatting away"
                   },
                   "comment": {
                     "type": "string",
@@ -9631,7 +9641,7 @@
               "example": {
                 "name": "Password reset",
                 "subject": "Your new password",
-                "body": "Hello <QBD_TICKET_Contact>, your password has been reset.",
+                "bodyHtml": "<p>Hello &lt;QBD_TICKET_Contact&gt;,</p><p>your password has been <strong>reset</strong>.</p>",
                 "clearQueue": true,
                 "valid": true
               }

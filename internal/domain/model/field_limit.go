@@ -81,6 +81,13 @@ const (
 	// customer's message, for the same reason.
 	MaxAutoReplyLength = MaxDescriptionLength
 
+	// MaxMarkupLength bounds the markup a request sends for any formatted text,
+	// whose words are held to the text's own bound besides. Chosen, not derived:
+	// it leaves four characters of formatting for each one of the longest text
+	// somebody keeps, an article of the knowledge base, and is read while a
+	// request waits.
+	MaxMarkupLength = 500000
+
 	// MaxRejectionLength bounds what a queue tells the sender of an answer it
 	// takes no more, for the same reason; VARCHAR(2000) holds it.
 	MaxRejectionLength = MaxDescriptionLength

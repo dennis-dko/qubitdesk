@@ -13,9 +13,10 @@ import (
 
 // offeredTemplate is a text module as the ticket it is offered for reads it.
 type offeredTemplate struct {
-	Name    string `json:"name"`
-	Subject string `json:"subject"`
-	Body    string `json:"body"`
+	Name     string `json:"name"`
+	Subject  string `json:"subject"`
+	Body     string `json:"body"`
+	BodyHTML string `json:"bodyHtml"`
 }
 
 // templatesOffered is what c is offered for a ticket, by name: an installation
