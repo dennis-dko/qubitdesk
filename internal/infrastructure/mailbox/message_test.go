@@ -18,7 +18,7 @@ func crlf(lines ...string) []byte {
 // addresses, a subject in another charset decoded, the ids bare, the plain text
 // rather than the HTML beside it, and the file it carried.
 func TestAMessageIsTakenApartIntoWhatATicketKeeps(t *testing.T) {
-	message, err := mailbox.Parse(crlf(
+	message := mailbox.Parse(crlf(
 		"From: Carl Customer <carl@example.com>",
 		"To: desk@example.com, Help <help@example.com>",
 		"Cc: boss@example.com",
@@ -50,10 +50,6 @@ func TestAMessageIsTakenApartIntoWhatATicketKeeps(t *testing.T) {
 		"JVBERi0xLjQ=",
 		"--outer--",
 	))
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	want := model.InboundMail{
 		From:       model.MailAddress{Name: "Carl Customer", Address: "carl@example.com"},
 		Subject:    "Drucker klämmt",
@@ -82,7 +78,7 @@ func TestAMessageIsTakenApartIntoWhatATicketKeeps(t *testing.T) {
 // A message in HTML alone is read as a browser shows it: a block a line of its
 // own, entities written out, and what a script or a style says left out.
 func TestAMessageInHTMLAloneIsReadAsItIsShown(t *testing.T) {
-	message, err := mailbox.Parse(crlf(
+	message := mailbox.Parse(crlf(
 		"From: carl@example.com",
 		"Subject: Printer",
 		"Content-Type: text/html; charset=utf-8",
@@ -90,10 +86,6 @@ func TestAMessageInHTMLAloneIsReadAsItIsShown(t *testing.T) {
 		"<html><head><style>p { color: red }</style><script>alert('x')</script></head>",
 		"<body><p>It jams &amp; squeaks.</p><div>Every   page.</div></body></html>",
 	))
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	if message.Body != "It jams & squeaks.\nEvery page." {
 		t.Errorf("the HTML was read as %q", message.Body)
 	}
@@ -119,9 +111,9 @@ func TestAMessageFromAProgramIsToldByTheMarksProgramsLeave(t *testing.T) {
 		"Return-Path: <carl@example.com>":   false,
 		"X-Mailer: A person's mail program": false,
 	} {
-		message, err := mailbox.Parse(crlf("From: carl@example.com", "Subject: Printer", header, "", "It jams."))
-		if err != nil || message.Automatic != want {
-			t.Errorf("%q was read as automatic %t (%v), want %t", header, message.Automatic, err, want)
+		message := mailbox.Parse(crlf("From: carl@example.com", "Subject: Printer", header, "", "It jams."))
+		if message.Automatic != want {
+			t.Errorf("%q was read as automatic %t, want %t", header, message.Automatic, want)
 		}
 	}
 }
@@ -135,19 +127,15 @@ func TestAMessageSaysWhatItIsAndWhatWasCut(t *testing.T) {
 			lines = append(lines, "Auto-Submitted: "+auto)
 		}
 
-		message, err := mailbox.Parse(crlf(append(lines, "", "Back on Monday.")...))
-		if err != nil || message.Automatic != want {
-			t.Errorf("Auto-Submitted %q was read as automatic %t (%v), want %t", auto, message.Automatic, err, want)
+		message := mailbox.Parse(crlf(append(lines, "", "Back on Monday.")...))
+		if message.Automatic != want {
+			t.Errorf("Auto-Submitted %q was read as automatic %t, want %t", auto, message.Automatic, want)
 		}
 	}
 
 	long := strings.Repeat("a", model.MaxMailText+10)
 
-	message, err := mailbox.Parse(crlf("From: carl@example.com", "Subject: A log", "", long))
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	message := mailbox.Parse(crlf("From: carl@example.com", "Subject: A log", "", long))
 	if !strings.HasSuffix(message.Body, "[…]") || len(message.Body) > model.MaxMailText+10 ||
 		!slices.Contains(message.Cut, "text") {
 		t.Errorf("a text of %d bytes was kept as %d bytes, cut %v; want it cut where an article stops",
@@ -158,7 +146,7 @@ func TestAMessageSaysWhatItIsAndWhatWasCut(t *testing.T) {
 // Every field of a message's header is kept for the mail filters to test, by
 // its canonical name, decoded to text, and each time it occurs.
 func TestAMessageKeepsEveryFieldOfItsHeaderForTheFilters(t *testing.T) {
-	message, err := mailbox.Parse(crlf(
+	message := mailbox.Parse(crlf(
 		"From: Carl <carl@example.com>",
 		"Subject: Printer",
 		"x-spam-flag: YES",
@@ -167,10 +155,6 @@ func TestAMessageKeepsEveryFieldOfItsHeaderForTheFilters(t *testing.T) {
 		"Received: from mx.example.org",
 		"",
 		"It jams."))
-	if err != nil {
-		t.Fatalf("parse the message: %v", err)
-	}
-
 	for name, want := range map[string][]string{
 		"X-Spam-Flag": {"YES"},
 		"X-Customer":  {"Müller GmbH"},

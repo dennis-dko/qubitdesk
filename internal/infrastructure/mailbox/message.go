@@ -1,173 +1,72 @@
 package mailbox
 
 import (
-	"bytes"
-	"errors"
-	"fmt"
-	"io"
-	"mime"
 	"net/textproto"
+	"slices"
 	"strings"
 
-	_ "github.com/emersion/go-message/charset" // the charsets mail is written in, from x/text
-	"github.com/emersion/go-message/mail"
 	"golang.org/x/net/html"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
-// Parse takes a message apart: its addresses, its ids, the text - the plain
-// part where there is one, the HTML part read as text where not - and its
-// files, within the bounds model sets on what one message may bring in. What
+// Parse takes a message apart: who wrote it to whom, its ids, what it says -
+// the plain part where there is one, the HTML part read as text where not - and
+// its files, within the bounds model sets on what one message may bring in. What
 // is larger is cut, and Cut says what.
-func Parse(raw []byte) (*model.InboundMail, error) {
-	reader, err := mail.CreateReader(bytes.NewReader(raw))
-	if err != nil {
-		return nil, fmt.Errorf("the message cannot be read: %w", err)
-	}
-	defer func() { _ = reader.Close() }()
+//
+// There is no message it cannot read, because what arrives is written by every
+// program there is. A message refused for a quote its sender's program forgot
+// waits in the mailbox until somebody goes and looks, and one read with a part
+// missing is worse, because nobody learns that there was more. So what breaks
+// the rules a message is written by is read the way it is meant, as mail
+// programs do, and what cannot be made out is kept as it came.
+func Parse(raw []byte) *model.InboundMail {
+	whole := partOf(raw, maxHeader)
+	header := whole.header
 
-	header := reader.Header
-	message := &model.InboundMail{}
-
-	if from, err := header.AddressList("From"); err == nil && len(from) > 0 {
-		message.From = model.MailAddress{Name: from[0].Name, Address: from[0].Address}
-	}
-
-	message.To = addresses(header, "To")
-	message.Cc = addresses(header, "Cc")
-	message.Subject, _ = header.Subject()
-	message.MessageID, _ = header.MessageID()
-
-	if replied, err := header.MsgIDList("In-Reply-To"); err == nil && len(replied) > 0 {
-		message.InReplyTo = replied[0]
+	message := &model.InboundMail{
+		To:         addresses(strings.Join(header.Values("To"), ",")),
+		Cc:         addresses(strings.Join(header.Values("Cc"), ",")),
+		Subject:    words(header.Get("Subject")),
+		References: ids(strings.Join(header.Values("References"), " ")),
+		Automatic:  fromAProgram(header),
+		Header:     map[string][]string{},
 	}
 
-	message.References, _ = header.MsgIDList("References")
+	if from := addresses(strings.Join(header.Values("From"), ",")); len(from) > 0 {
+		message.From = from[0]
+	}
 
-	message.Automatic = fromAProgram(header)
-	message.Header = headerFields(header)
+	if own := ids(header.Get("Message-ID")); len(own) > 0 {
+		message.MessageID = own[0]
+	}
 
-	var plain, rich string
+	if answered := ids(header.Get("In-Reply-To")); len(answered) > 0 {
+		message.InReplyTo = answered[0]
+	}
 
-	for {
-		part, err := reader.NextPart()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-
-		if err != nil {
-			return nil, fmt.Errorf("a part of the message cannot be read: %w", err)
-		}
-
-		switch partHeader := part.Header.(type) {
-		case *mail.InlineHeader:
-			kind, _, _ := partHeader.ContentType()
-
-			switch {
-			case kind == "text/plain" && plain == "":
-				plain = readText(part.Body, message)
-			case kind == "text/html" && rich == "":
-				rich = readText(part.Body, message)
-			case !strings.HasPrefix(kind, "text/") && !strings.HasPrefix(kind, "multipart/"):
-				keepFile(message, part.Body, inlineName(partHeader), kind)
-			}
-		case *mail.AttachmentHeader:
-			name, _ := partHeader.Filename()
-			kind, _, _ := partHeader.ContentType()
-			keepFile(message, part.Body, name, kind)
+	for name, values := range header {
+		for _, value := range values {
+			message.Header[name] = append(message.Header[name], words(value))
 		}
 	}
 
-	message.Body = plain
-	if strings.TrimSpace(message.Body) == "" && rich != "" {
-		message.Body = htmlText(rich)
+	var taken unpacking
+
+	said := taken.read(whole, 0)
+	if said.words == "" {
+		// Some programs give every text a name, the message itself included.
+		said = taken.named
 	}
 
-	message.Body = strings.TrimSpace(message.Body)
+	message.Body, message.Files, message.Cut = said.words, taken.files, taken.lost
 
-	return message, nil
-}
-
-// headerFields is every field of a header by its canonical name, decoded to
-// text - a field in a charset nobody knows kept as it arrived - for a mail
-// filter to test.
-func headerFields(header mail.Header) map[string][]string {
-	fields := map[string][]string{}
-
-	for each := header.Fields(); each.Next(); {
-		text, err := each.Text()
-		if err != nil {
-			text = each.Value()
-		}
-
-		key := textproto.CanonicalMIMEHeaderKey(each.Key())
-		fields[key] = append(fields[key], text)
+	if said.cut {
+		message.Cut = slices.Insert(message.Cut, 0, "text")
 	}
 
-	return fields
-}
-
-// addresses reads a header's list of addresses, none where it cannot be read.
-func addresses(header mail.Header, key string) []model.MailAddress {
-	list, err := header.AddressList(key)
-	if err != nil {
-		return nil
-	}
-
-	read := make([]model.MailAddress, 0, len(list))
-	for _, address := range list {
-		read = append(read, model.MailAddress{Name: address.Name, Address: address.Address})
-	}
-
-	return read
-}
-
-// readText reads a text part up to the length an article keeps, cutting the
-// rest with a word that says so.
-func readText(body io.Reader, message *model.InboundMail) string {
-	text, err := io.ReadAll(io.LimitReader(body, model.MaxMailText+1))
-	if err != nil {
-		return string(text)
-	}
-
-	if len(text) > model.MaxMailText {
-		message.Cut = append(message.Cut, "text")
-
-		return string(text[:model.MaxMailText]) + "\n[…]"
-	}
-
-	return string(text)
-}
-
-// keepFile keeps a file the message carried, unless it is larger than a file
-// may be or one more than a message may bring.
-func keepFile(message *model.InboundMail, body io.Reader, name, kind string) {
-	if name == "" {
-		name = "attachment"
-	}
-
-	content, err := io.ReadAll(io.LimitReader(body, model.MaxAttachmentBytes+1))
-
-	switch {
-	case err != nil, len(content) > model.MaxAttachmentBytes, len(message.Files) >= model.MaxMailFiles:
-		message.Cut = append(message.Cut, name)
-	default:
-		message.Files = append(message.Files, model.InboundFile{Name: name, ContentType: kind, Content: content})
-	}
-}
-
-// inlineName is the name an inline part gives itself, where it gives one.
-func inlineName(header *mail.InlineHeader) string {
-	if _, parameters, err := header.ContentDisposition(); err == nil && parameters["filename"] != "" {
-		return parameters["filename"]
-	}
-
-	if _, parameters, err := mime.ParseMediaType(header.Get("Content-Type")); err == nil {
-		return parameters["name"]
-	}
-
-	return ""
+	return message
 }
 
 // htmlText reads the text of an HTML part: what a browser would show, a block
@@ -220,7 +119,7 @@ func htmlText(document string) string {
 // empty Return-Path a bounce comes from - and by Exchange's request that its
 // message be answered by nothing automatic. Two help desks answering each other
 // is what is kept from happening.
-func fromAProgram(header mail.Header) bool {
+func fromAProgram(header textproto.MIMEHeader) bool {
 	if auto := strings.TrimSpace(header.Get("Auto-Submitted")); auto != "" && !strings.EqualFold(auto, "no") {
 		return true
 	}
@@ -230,7 +129,7 @@ func fromAProgram(header mail.Header) bool {
 		return true
 	}
 
-	if header.Has("List-Id") || strings.TrimSpace(header.Get("Return-Path")) == "<>" {
+	if len(header.Values("List-Id")) > 0 || strings.TrimSpace(header.Get("Return-Path")) == "<>" {
 		return true
 	}
 

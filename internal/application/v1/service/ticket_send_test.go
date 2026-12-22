@@ -409,12 +409,8 @@ func TestAnAnswerByMailGoesOutWithItsFiles(t *testing.T) {
 		t.Fatalf("a minute's sending did %+v (%v), want the answer sent", report, err)
 	}
 
-	read, err := mailbox.Parse(sent)
-	if err != nil {
-		t.Fatalf("the message sent cannot be read: %v", err)
-	}
-
-	if strings.TrimSpace(read.Body) != "The log is attached." || len(read.Files) != 2 {
+	read := mailbox.Parse(sent)
+	if read.Body != "The log is attached." || len(read.Files) != 2 {
 		t.Fatalf("the message sent reads %q with %d files; want the text and both files", read.Body, len(read.Files))
 	}
 

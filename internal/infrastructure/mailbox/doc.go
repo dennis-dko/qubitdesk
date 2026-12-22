@@ -17,6 +17,12 @@
 // PLAIN, and LOGIN is written here, because Exchange Online offers nothing
 // else beside XOAUTH2.
 //
+// What is sent is written with go-message, and what arrives is taken apart here.
+// The library holds a message to the rules and refuses it whole where one line
+// breaks them - a field without its colon, a charset it does not know, a part
+// nothing closes - and what arrives was written by every program there is. A
+// message refused is a customer nobody answers, so Parse refuses none.
+//
 // Every connection is dialled here with the caller's context, and none of its
 // deadlines can be set past the caller's - the library sets its own while it
 // waits for each answer - so a mailbox that does not answer holds nothing up past

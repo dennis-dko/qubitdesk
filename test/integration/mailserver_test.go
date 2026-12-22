@@ -202,9 +202,9 @@ func TestAnAnswerByMailGoesOutThroughTheOutgoingServer(t *testing.T) {
 		t.Errorf("the message taken reads:\n%s\nwant the answer under the ticket's number and no blind copy", message)
 	}
 
-	if read, err := mailbox.Parse(sent.Data); err != nil || len(read.Files) != 1 || read.Files[0].Name != "jam.log" ||
+	if read := mailbox.Parse(sent.Data); len(read.Files) != 1 || read.Files[0].Name != "jam.log" ||
 		string(read.Files[0].Content) != "page 3" {
-		t.Errorf("the message taken carries %+v (%v); want the file the answer was written with", read, err)
+		t.Errorf("the message taken carries %+v; want the file the answer was written with", read)
 	}
 
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {
@@ -461,11 +461,7 @@ func TestANotificationGoesOutByMail(t *testing.T) {
 
 	sent := smtp.WaitFor(t, 1, 90*time.Second)[0]
 
-	read, err := mailbox.Parse(sent.Data)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+	read := mailbox.Parse(sent.Data)
 	if !slices.Equal(sent.To, []string{"agnes@example.com"}) || sent.From != "desk@example.com" ||
 		read.Subject != "Neu: Printer jams" || !strings.Contains(read.Body, "Ein Ticket wurde eröffnet.") ||
 		!read.Automatic {

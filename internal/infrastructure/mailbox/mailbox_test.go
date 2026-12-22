@@ -170,13 +170,10 @@ func TestAMailboxIsReadAndWhatWasTakenIsMarked(t *testing.T) {
 	var received []string
 
 	receive := func(_ context.Context, raw []byte) error {
-		message, err := mailbox.Parse(raw)
-		if err != nil {
-			return err
-		}
+		subject := mailbox.Parse(raw).Subject
 
-		received = append(received, message.Subject)
-		if message.Subject == "Refused" {
+		received = append(received, subject)
+		if subject == "Refused" {
 			return errors.New("not wanted")
 		}
 
@@ -253,13 +250,10 @@ func TestARereadTakesAgainWhatAReadingFlagged(t *testing.T) {
 	var received []string
 
 	receive := func(_ context.Context, raw []byte) error {
-		message, err := mailbox.Parse(raw)
-		if err != nil {
-			return err
-		}
+		subject := mailbox.Parse(raw).Subject
 
-		received = append(received, message.Subject)
-		if refused[message.Subject] {
+		received = append(received, subject)
+		if refused[subject] {
 			return errors.New("not wanted")
 		}
 

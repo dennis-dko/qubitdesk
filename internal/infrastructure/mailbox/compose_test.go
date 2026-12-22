@@ -1,6 +1,12 @@
 package mailbox_test
 
 import (
+	"bytes"
+	"errors"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/mail"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +15,57 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
 )
+
+// readBack is a message written here, read by the rules first: Parse reads what
+// anybody sends, and would read one of ours that broke them as well.
+func readBack(t *testing.T, raw []byte) *model.InboundMail {
+	t.Helper()
+
+	message, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("what was written is no message: %v\n%s", err, raw)
+	}
+
+	for _, field := range []string{"From", "To", "Cc"} {
+		if written := message.Header.Get(field); written != "" {
+			if _, err := message.Header.AddressList(field); err != nil {
+				t.Errorf("%s: %s is no list of addresses: %v", field, written, err)
+			}
+		}
+	}
+
+	var parts func(kind string, content io.Reader)
+
+	parts = func(kind string, content io.Reader) {
+		media, parameters, err := mime.ParseMediaType(kind)
+		if err != nil {
+			t.Fatalf("%q is no media type: %v", kind, err)
+		}
+
+		if !strings.HasPrefix(media, "multipart/") {
+			return
+		}
+
+		reader := multipart.NewReader(content, parameters["boundary"])
+
+		for {
+			part, err := reader.NextPart()
+			if errors.Is(err, io.EOF) {
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("a part of what was written cannot be read: %v\n%s", err, raw)
+			}
+
+			parts(part.Header.Get("Content-Type"), part)
+		}
+	}
+
+	parts(message.Header.Get("Content-Type"), message.Body)
+
+	return mailbox.Parse(raw)
+}
 
 // An answer put together for the mail reads back as it was written: from and to
 // the addresses it names, its words in German intact, its id and the one it
@@ -32,11 +89,7 @@ func TestAnAnswerIsPutTogetherAsItWasWritten(t *testing.T) {
 		t.Errorf("the blind copy stands in the message:\n%s", raw)
 	}
 
-	read, err := mailbox.Parse(raw)
-	if err != nil {
-		t.Fatalf("read back: %v", err)
-	}
-
+	read := readBack(t, raw)
 	if read.From.Address != "desk@example.com" || read.From.Name != "Service Desk" {
 		t.Errorf("from %+v, want the service desk's address and name", read.From)
 	}
@@ -46,8 +99,7 @@ func TestAnAnswerIsPutTogetherAsItWasWritten(t *testing.T) {
 		t.Errorf("to %+v and cc %+v, want Carl and Anna", read.To, read.Cc)
 	}
 
-	// The wire ends a line with CRLF, and a message read keeps the lines it came with.
-	if read.Subject != article.Subject || strings.ReplaceAll(read.Body, "\r\n", "\n") != article.Body {
+	if read.Subject != article.Subject || read.Body != article.Body {
 		t.Errorf("subject %q and text %q, want them as written", read.Subject, read.Body)
 	}
 
@@ -82,12 +134,7 @@ func TestAMessageNoPersonWroteSaysSo(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		read, err := mailbox.Parse(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if !read.Automatic || !strings.Contains(string(raw), "Auto-Submitted: "+want) {
+		if !readBack(t, raw).Automatic || !strings.Contains(string(raw), "Auto-Submitted: "+want) {
 			t.Errorf("a message answering %q reads:\n%s\nwant it marked %s", answered, raw, want)
 		}
 	}
@@ -109,12 +156,7 @@ func TestANotificationIsPutTogetherAsAMessageNoPersonWrote(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	read, err := mailbox.Parse(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	message := string(raw)
+	read, message := readBack(t, raw), string(raw)
 
 	if read.Subject != "New: <script>alert(1)</script>" || !read.Automatic || read.From.Address != "desk@example.com" ||
 		len(read.To) != 1 || read.To[0].Address != "bob@example.com" || !strings.Contains(read.Body, "In the desk.") {

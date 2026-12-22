@@ -24,8 +24,8 @@ type MailReader func(
 	receive func(ctx context.Context, raw []byte) error,
 ) (taken int, failed []string, err error)
 
-// MailParser takes a message apart.
-type MailParser func(raw []byte) (*model.InboundMail, error)
+// MailParser takes a message apart, whatever it is.
+type MailParser func(raw []byte) *model.InboundMail
 
 // MailboxReading is what reading one mailbox did: the tickets its messages
 // opened and answered, the messages already written, those from the
@@ -166,12 +166,7 @@ func (s *MailIntakeApplicationService) readOne(
 		reading.Err = err
 	} else {
 		_, reading.Failed, reading.Err = read(ctx, *account, password, func(ctx context.Context, raw []byte) error {
-			mail, err := s.parse(raw)
-			if err != nil {
-				return err
-			}
-
-			outcome, err := s.tickets.Receive(ctx, mail, account.QueueID, own)
+			outcome, err := s.tickets.Receive(ctx, s.parse(raw), account.QueueID, own)
 			if err != nil {
 				return err
 			}
