@@ -303,7 +303,7 @@ as the phone's browser does.
 
 | Area | What you get | Read more |
 | --- | --- | --- |
-| **Tickets** | Queues as a tree with the roles that read and work in them; states, priorities and types an installation sorts by; owner, responsible agent, watchers and locks; merge, links, files and a history of every change; searches kept under a name | [Features](doc/feature.md) |
+| **Tickets** | Queues as a tree with the roles that read and work in them; states, priorities and types an installation sorts by; owner, responsible agent, watchers and locks; articles written as they will look, with lists, tables, links and colours, and started from text modules; merge, links, files and a history of every change; searches kept under a name | [Features](doc/feature.md) |
 | **Mail** | Mailboxes read every minute over IMAP, Microsoft 365 and Google through OAuth 2; answers and forwards by mail with the queue's address and signature; receipts, rejections and loop protection; mail filters; contacts made for unknown senders | [Features](doc/feature.md) |
 | **Service levels** | The first answer, the next one and the solution owed, counted in calendars of working hours, free days and the public holidays of seventeen countries | [Features](doc/feature.md) |
 | **Customers and the portal** | Organisations with the mail domains they are known by, contacts, and a portal where a customer opens and follows their tickets | [Features](doc/feature.md) |

@@ -42,6 +42,25 @@ the answers are one release's API.
 `GET /api/v1/branding` answers anybody, signed in or not, and its `version`
 says which release that is.
 
+## Formatted texts
+
+A text somebody may format - what a ticket's article says, a text module, an
+article of the knowledge base - travels in two fields: `body` in plain words,
+and `bodyHtml` the same as it was formatted, empty where it was not. A team's
+signature is `signature` and `signatureHtml`, and so for every such text.
+
+A program that knows nothing of markup reads and writes the first and leaves
+out the second. One that formats writes the second and leaves out the first,
+because the words are read out of the markup; sent together, the two have to
+say the same, or the request is refused with the second as its `param`. Words
+sent alone take away the formatting the text had, which was another text's.
+
+What is kept is what QubitDesk shows: headings, paragraphs and their alignment,
+lists, quotes, tables, listings, dividing lines, links to a page, a mailbox or
+a telephone, and the usual marks of words, colours among them. Whatever else
+the markup holds is left out, its words kept, so an answer may read
+differently from what was sent.
+
 ## Connecting an AI assistant
 
 `/api/v1/mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io),
