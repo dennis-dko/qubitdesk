@@ -911,6 +911,7 @@
   "err.stateNameTaken": "Es gibt bereits einen Status namens „{0}“.",
   "err.stateRetired": "Der Status „{0}“ wird für Tickets nicht mehr angeboten.",
   "err.stateShipped": "Der Status „{0}“ kommt mit der Anwendung, und der Code verlässt sich auf ihn – er bleibt, wie er ist.",
+  "err.substituteBuiltIn": "Der eingebaute Administrator erfährt von keiner Benachrichtigung und kann niemanden vertreten.",
   "err.substituteIsTheAccount": "Niemand kann sich selbst vertreten.",
   "err.substituteNotStaff": "{0} arbeitet nicht auf der Seite der Agenten und kann nicht vertreten.",
   "err.syncAlreadyRunning": "Ein Verzeichnis-Abgleich läuft bereits; dieser wurde nicht gestartet.",

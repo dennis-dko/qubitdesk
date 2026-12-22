@@ -706,7 +706,7 @@
             "description": "Your account"
           },
           "400": {
-            "description": "A day is missing, the period ends before it begins or before today, or the substitute is yourself, nobody there is, or not on the staff side"
+            "description": "A day is missing, the period ends before it begins or before today, or the substitute is yourself, nobody there is, the built-in administrator, or not on the staff side"
           },
           "409": {
             "description": "The substitute is out of use"
@@ -1444,7 +1444,7 @@
             "description": "The account"
           },
           "400": {
-            "description": "A day is missing, the period ends before it begins or before today, or the substitute is the account, nobody there is, or not on the staff side"
+            "description": "A day is missing, the period ends before it begins or before today, or the substitute is the account, nobody there is, the built-in administrator, or not on the staff side"
           },
           "404": {
             "description": "No such account"

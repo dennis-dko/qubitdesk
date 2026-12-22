@@ -18,8 +18,10 @@ import (
 // would be kept and mean nothing, and a typo in the year would read as saved.
 // It may lie entirely ahead, which is how a holiday is entered before it starts.
 //
-// The substitute is an account that can stand in: one of the staff, in use, and
-// not the account itself. Nothing asks whether the substitute is away too - they
+// The substitute is an account that can stand in: one of the staff, in use, not
+// the account itself, and not the built-in administrator, which is told nothing
+// by any notification - named, it would be covering in name and hear none of
+// it. Nothing asks whether the substitute is away too - they
 // may be back sooner, and whoever chose them knows - and nothing follows a
 // substitute's own substitute, because a chain nobody chose is not a choice.
 //
@@ -100,6 +102,11 @@ func (s *UserDomainService) checkOutOfOffice(
 		return err
 	}
 
+	if substitute.IsSystem {
+		return apperror.Invalidf("the built-in administrator is told nothing and cannot cover").
+			WithCode("substituteBuiltIn")
+	}
+
 	staff, err := s.onTheStaff(ctx, substitute)
 	if err != nil {
 		return err
@@ -119,7 +126,8 @@ func (s *UserDomainService) checkOutOfOffice(
 }
 
 // Substitutes are the accounts that can cover for userID, by name: every one of
-// the staff in use but the account itself - what SetOutOfOffice accepts.
+// the staff in use but the account itself and the built-in administrator -
+// what SetOutOfOffice accepts.
 func (s *UserDomainService) Substitutes(ctx context.Context, userID uint) ([]*model.User, error) {
 	everyone, err := s.userRepository.GetAll(ctx)
 	if err != nil {
@@ -130,7 +138,7 @@ func (s *UserDomainService) Substitutes(ctx context.Context, userID uint) ([]*mo
 	substitutes := make([]*model.User, 0, len(everyone))
 
 	for _, user := range everyone {
-		if user.ID == userID || user.AccessAt(now) != model.AccessActive {
+		if user.ID == userID || user.IsSystem || user.AccessAt(now) != model.AccessActive {
 			continue
 		}
 

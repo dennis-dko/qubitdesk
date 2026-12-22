@@ -68,6 +68,7 @@ func TestAnAbsenceIsRefusedWhereItCannotHold(t *testing.T) {
 	customer := f.user(t, "customer@example.com", portal.ID, false)
 	leaver := f.user(t, "leaver@example.com", agents.ID, false)
 	colleague := f.user(t, "colleague@example.com", agents.ID, false)
+	builtIn := f.user(t, "admin@local", agents.ID, true)
 	ctx := context.Background()
 
 	if _, err := f.userDomain.SetAccess(ctx, nil, leaver.ID, model.AccessDeactivated, nil, "UTC"); err != nil {
@@ -103,6 +104,8 @@ func TestAnAbsenceIsRefusedWhereItCannotHold(t *testing.T) {
 			"substituteNotStaff", ""},
 		{"covered by somebody out of use", model.OutOfOffice{Start: today, End: today, SubstituteID: &leaver.ID},
 			"accountOutOfUse", ""},
+		{"covered by the built-in administrator", model.OutOfOffice{Start: today, End: today, SubstituteID: &builtIn.ID},
+			"substituteBuiltIn", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			period := c.period
@@ -157,7 +160,8 @@ func TestAnAbsenceIsReadInTheDaysTheAccountKeeps(t *testing.T) {
 	}
 }
 
-// Whoever covers is one of the staff in use, and never the account itself.
+// Whoever covers is one of the staff in use, never the account itself, and
+// never the built-in administrator, which is told nothing to cover for.
 func TestOnlyColleaguesInUseCanCover(t *testing.T) {
 	f := newFixture(t)
 	agents := f.role(t, "agent", model.PermTicketWrite)
@@ -173,6 +177,7 @@ func TestOnlyColleaguesInUseCanCover(t *testing.T) {
 	leaver := f.user(t, "leaver@example.com", agents.ID, false)
 	zoe := f.user(t, "zoe@example.com", agents.ID, false)
 	adam := f.user(t, "adam@example.com", agents.ID, false)
+	f.user(t, "admin@local", agents.ID, true)
 	ctx := context.Background()
 
 	if _, err := f.userDomain.SetAccess(ctx, nil, leaver.ID, model.AccessDeactivated, nil, "UTC"); err != nil {
