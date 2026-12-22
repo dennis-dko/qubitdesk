@@ -393,6 +393,31 @@ func TestOpeningATicketIsTheOpeningRoute(t *testing.T) {
 
 // A refusal is the tool's answer, in the API's words with its code and status,
 // so the assistant reads it and can put right what it asked for.
+func TestAnAssistantIsSentTheWordsOfATextAlone(t *testing.T) {
+	h, f := served(t)
+
+	type article struct {
+		ID       int    `json:"id"`
+		Subject  string `json:"subject"`
+		Body     string `json:"body"`
+		BodyHTML string `json:"bodyHtml"`
+		Author   string `json:"authorName"`
+	}
+
+	f.answer("GET /api/v1/tickets/{id}/articles", func() (any, error) {
+		return map[string]any{"items": []article{
+			{7, `About ,"bodyHtml":"this",`, `It "jams\`, `<p>It "<b>jams</b>\</p>`, "Bob"}, {8, "", "Fixed.", "", "Ada"},
+		}}, nil
+	})
+
+	const want = `{"items":[{"id":7,"subject":"About ,\"bodyHtml\":\"this\",","body":"It \"jams\\","authorName":"Bob"},` +
+		`{"id":8,"subject":"","body":"Fixed.","authorName":"Ada"}]}`
+
+	if got := callTool(t, h, "read_ticket_articles", `{"id":3}`); got.Content[0].Text != want {
+		t.Errorf("the articles were sent as\n%s\nwant\n%s", got.Content[0].Text, want)
+	}
+}
+
 func TestARefusalIsTheToolsAnswer(t *testing.T) {
 	h, f := served(t)
 	f.answer(openRoute, func() (any, error) {

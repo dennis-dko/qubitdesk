@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/gorilla/mux"
@@ -100,8 +101,12 @@ func (e *endpoint) call(outer *http.Request, c apiCall) (json.RawMessage, *refus
 		return nil, &refusal{status: http.StatusInternalServerError, message: err.Error()}
 	}
 
-	return encoded, nil
+	return formatting.ReplaceAll(encoded, nil), nil
 }
+
+// formatting is a field that holds a text as somebody formatted it. The words
+// beside it say all of it, and an assistant is sent every answer twice over.
+var formatting = regexp.MustCompile(`,"[a-zA-Z]+Html":"(?:[^"\\]|\\.)*"`)
 
 // refusalOf reads a handler's error the way GoFr's responder does: the status
 // it names, its sentence, and the code its response carries.
