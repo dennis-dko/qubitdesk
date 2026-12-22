@@ -108,6 +108,21 @@ func (p *page) typeKeys(keys string) {
 	}
 }
 
+// writeFormatted is a step that writes a text into a field as somebody formatted it.
+func writeFormatted(field, markup string) chromedp.Action {
+	return chromedp.Evaluate(fmt.Sprintf(`document.querySelector(%q).putIn(formattedText(%q))`, field, markup), nil)
+}
+
+// markupIn is the text that stands in an editor, as the elements it is made of.
+func (p *page) markupIn(editor string) string {
+	p.t.Helper()
+
+	var markup string
+	p.evalJSON(fmt.Sprintf(`JSON.stringify(markupOf(document.querySelector(%q).surface))`, editor), &markup)
+
+	return markup
+}
+
 // expectInTheEditor fails unless a text stands in the editor, with its selection.
 func (p *page) expectInTheEditor(what, marked string) {
 	p.t.Helper()

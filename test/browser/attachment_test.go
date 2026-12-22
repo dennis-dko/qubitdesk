@@ -99,7 +99,7 @@ func TestAnArticleWhoseFileIsRefusedIsNotWritten(t *testing.T) {
 	p.run("choose an empty file", chromedp.SetUploadFiles(`#form-article [name="files"]`, []string{empty}, chromedp.ByQuery))
 	p.waitForText(`[data-files-of="article-attach"]`, "empty.txt")
 	p.run("write in it",
-		chromedp.SendKeys(`#form-article [name="body"]`, "The report is attached.", chromedp.ByQuery),
+		chromedp.SendKeys(`#form-article .text-surface`, "The report is attached.", chromedp.ByQuery),
 		p.click(`#form-article button[type="submit"]`))
 	p.waitForText("#toast", "no file was uploaded")
 	p.atRest()

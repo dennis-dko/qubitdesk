@@ -158,15 +158,10 @@ func TestAnArticleIsKeptWithTheTicketItWasWrittenFor(t *testing.T) {
 
 	p.run("open the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
 	p.openTicketTitled("Alpha printer")
-	p.run("write for Alpha", chromedp.SendKeys(body, "Alpha's answer", chromedp.ByQuery))
+	p.run("write for Alpha", chromedp.SendKeys(body+" .text-surface", "Alpha's answer", chromedp.ByQuery))
 
 	written("another ticket", "Beta screen", "")
-	p.waitForNode(`#form-article [name="template"] option[value]:not([value=""])`)
-	p.run("start Beta from the template", chromedp.Evaluate(`(() => {
-		const choice = document.querySelector('#form-article [name="template"]');
-		choice.value = [...choice.options].find((option) => option.textContent === 'On it').value;
-		choice.dispatchEvent(new Event('change', { bubbles: true }));
-	})()`, nil))
+	p.startFromTheTemplate("On it")
 	written("back to the first", "Alpha printer", "Alpha's answer")
 	written("back to the template", "Beta screen", "We are on it.")
 

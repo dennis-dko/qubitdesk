@@ -101,7 +101,7 @@ func TestAnAnswerByMailIsWrittenOnTheTicket(t *testing.T) {
 	p.run("choose the report", chromedp.SetUploadFiles(`#form-article [name="files"]`, []string{report}, chromedp.ByQuery))
 	p.waitForText(`[data-files-of="article-attach"]`, "jam report.txt")
 	p.run("write the answer",
-		chromedp.SendKeys(`#form-article [name="body"]`, "It is fixed.", chromedp.ByQuery),
+		chromedp.SendKeys(`#form-article .text-surface`, "It is fixed.", chromedp.ByQuery),
 		p.click(`#form-article button[type="submit"]`))
 	p.waitForText("#ticket-articles", "It is fixed.")
 
@@ -235,9 +235,10 @@ func TestAnArticleIsForwardedOnTheTicket(t *testing.T) {
 }
 
 // An answer by mail is signed with its queue's signature as the channel is
-// chosen: filled for the ticket and the agent writing, below the place to
-// write, and once however often the channel is chosen. A forward puts it above
-// what it quotes.
+// chosen: filled for the ticket and the agent writing, as it was formatted, below
+// the place to write, and once however often the channel is chosen - which keeps the
+// focus. A text module goes above it, and a forward puts it above what it quotes,
+// which stays as it was formatted.
 func TestAnAnswerByMailIsSignedWithItsQueuesSignature(t *testing.T) {
 	t.Parallel()
 
@@ -249,9 +250,10 @@ func TestAnAnswerByMailIsSignedWithItsQueuesSignature(t *testing.T) {
 			{ host: '127.0.0.1', port: 2525, security: 'none', from: 'desk@example.com' }) });
 		me.sendsMail = (await api('/me')).sendsMail;
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
-		await api('/queues/' + desk.id, { method: 'PUT', body: JSON.stringify(
-			{ signature: 'Kind regards\n<QBD_CURRENT_UserFirstname>\n<QBD_QUEUE_Name>' }) });
-		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.' });`)
+		await api('/queues/' + desk.id, { method: 'PUT', body: JSON.stringify({ signatureHtml:
+			'<p>Kind regards<br>&lt;QBD_CURRENT_UserFirstname&gt;</p><p><strong>&lt;QBD_QUEUE_Name&gt;</strong></p>' }) });
+		await send('/response-templates', { name: 'On it', body: 'We are on it.' });
+		await send('/tickets', { title: 'Printer jams', queueId: desk.id, bodyHtml: '<p>It jams.</p><ul><li>daily</li></ul>' });`)
 
 	p.run("open the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
 	p.openTicketTitled("Printer jams")
@@ -265,35 +267,43 @@ func TestAnAnswerByMailIsSignedWithItsQueuesSignature(t *testing.T) {
 		})()`, nil)
 	}
 
-	const signature = "Kind regards\nSystem\nService Desk"
+	const signature = "<p>Kind regards<br>System</p><p><strong>Service Desk</strong></p>"
 
-	// Read whole: p.value trims, and the place to write is the space above.
-	body := func() string {
-		var raw string
+	expect := func(what, want string) {
+		t.Helper()
 
-		p.evalJSON(`JSON.stringify(document.querySelector('#form-article [name="body"]').value)`, &raw)
-
-		return raw
+		if got := p.markupIn("#form-article text-editor"); got != want {
+			t.Errorf("%s the text is\n%s\nwant\n%s", what, got, want)
+		}
 	}
 
-	p.run("answer by mail", choose("email"))
+	p.run("answer by mail", chromedp.Focus(`#form-article [name="channel"]`, chromedp.ByQuery), choose("email"))
+	expect("signed,", "<p><br></p>"+signature)
 
-	if got := body(); got != "\n\n"+signature {
-		t.Errorf("chosen, an answer by mail reads %q; want the place to write and the signature below it", got)
+	var holder string
+
+	if p.evalJSON(`JSON.stringify(document.activeElement.name)`, &holder); holder != "channel" {
+		t.Errorf("signing the answer takes the focus from the channel to %q", holder)
 	}
 
 	p.run("a note after all, and mail again", choose("note"), choose("email"))
+	expect("signed once,", "<p><br></p>"+signature)
 
-	if got := body(); strings.Count(got, signature) != 1 {
-		t.Errorf("chosen twice, an answer by mail reads %q; want the signature once", got)
-	}
+	p.startFromTheTemplate("On it")
+	expect("with the module above the signature,", "<p>We are on it.</p>"+signature)
 
 	p.run("start over", chromedp.Evaluate(`document.querySelector('#form-article').reset()`, nil))
 	p.run("forward the opening", chromedp.Evaluate(`[...document.querySelectorAll('#ticket-articles > li')]
 		.find((entry) => entry.textContent.includes('It jams.')).querySelector('.row button.link').click()`, nil))
 
-	forward := body()
-	if at := strings.Index(forward, signature); at < 0 || at > strings.Index(forward, "Forwarded message") {
-		t.Errorf("a forward reads %q; want the signature above what it quotes", forward)
+	forward := p.markupIn("#form-article text-editor")
+	above, below, quoted := strings.Cut(forward, "<p>---------- Forwarded message ----------<br>")
+
+	if !quoted || above != "<p><br></p>"+signature || !strings.HasSuffix(below, "</p><p>It jams.</p><ul><li><p>daily</p></li></ul>") {
+		t.Errorf("a forward is\n%s\nwant the place to write, the signature, and what it quotes as it was formatted", forward)
+	}
+
+	if p.evalJSON(`JSON.stringify(document.activeElement.name)`, &holder); holder != "to" {
+		t.Errorf("forwarding leaves the focus on %q, want whom it goes to", holder)
 	}
 }

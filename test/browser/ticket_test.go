@@ -12,8 +12,8 @@ import (
 )
 
 // A ticket is opened from the screen, opens itself once it is there, and is
-// worked where it is shown: written in, locked - which makes the one who locked
-// it its owner - and its history tells what happened.
+// worked where it is shown: read as it was formatted, written in, locked - which
+// makes the one who locked it its owner - and its history tells what happened.
 func TestATicketIsOpenedAndWorkedOnTheScreen(t *testing.T) {
 	t.Parallel()
 
@@ -26,12 +26,16 @@ func TestATicketIsOpenedAndWorkedOnTheScreen(t *testing.T) {
 
 	p.run("describe a ticket",
 		chromedp.SetValue(`#form-ticket [name="title"]`, "Printer jams on every page", chromedp.ByQuery),
-		chromedp.SetValue(`#form-ticket [name="body"]`, "The printer on the second floor jams.", chromedp.ByQuery),
+		writeFormatted(`#form-ticket [name="body"]`, "<p>The printer on the <strong>second</strong> floor jams.</p>"),
 		p.click("#ticket-submit"))
 
 	p.run("the ticket opens", chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
 	p.waitForText("#ticket-heading", "Printer jams on every page")
 	p.waitForText("#ticket-articles", "The printer on the second floor jams.")
+
+	if got := p.text("#ticket-articles .ticket-article-body strong"); got != "second" {
+		t.Errorf("the ticket reads %q in bold; want what was formatted so as it was opened", got)
+	}
 
 	if got := p.text("#ticket-form-title"); !strings.Contains(got, strings.Fields(p.text("#ticket-heading"))[0]) {
 		t.Errorf("the form reads %q while the ticket is open; want it holding the ticket for correction", got)

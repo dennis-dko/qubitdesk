@@ -9420,27 +9420,21 @@ function offerTemplates(templates) {
 }
 
 /**
- * Starts the article from the template chosen: its subject where the article has
- * none yet, and its text after whatever is written already, so that choosing a
- * template never takes away what somebody wrote. The choice goes back to none,
- * so that the same template can be chosen again. What it put in is written
- * down with the ticket's draft at once, because no typing announces it.
+ * Puts the template chosen into the article: its subject where the article has none
+ * yet, and its text where the cursor is or was left, so that choosing a template never
+ * takes away what somebody wrote, and goes above the signature. The choice goes back
+ * to none, so that the same template can be chosen again - before the text goes in,
+ * which is written down as a draft at once: one holding the choice would choose it
+ * again when it is put back, and the text would be there twice.
  */
 function useTemplate(article) {
   const chosen = cache.ticketTemplates.find((template) => String(template.id) === article.elements.template.value);
   if (!chosen) return;
 
+  article.elements.template.value = '';
   if (!article.elements.subject.value.trim()) article.elements.subject.value = chosen.subject;
 
-  const body = article.elements.body;
-  body.value = body.value.trim() ? `${body.value.trimEnd()}\n\n${chosen.body}` : chosen.body;
-
-  article.dataset.editing = 'yes';
-  article.elements.template.value = '';
-  // After the choice is back at none: a draft holding it would choose it again
-  // when it is put back, and the text would be there twice.
-  rememberDraft(article);
-  body.focus();
+  article.elements.body.putIn(textFrom(chosen.body, chosen.bodyHtml));
 }
 
 /** Wires the template form, and the choice of template in the article form. */
@@ -13384,8 +13378,8 @@ let replyAddress = '';
 /** The articles of the ticket that is open, which the article form may forward one of. */
 let articlesShown = [];
 
-/** What an answer by mail from the queue of the ticket that is open is signed with, filled for it. */
-let signatureShown = '';
+/** What an answer by mail from the queue of the ticket that is open is signed with, filled for it, as the server answers it. */
+let signatureShown = {};
 
 /**
  * Offers the article form its channels: a note and a call always, and an
@@ -13456,7 +13450,6 @@ function forwardArticle(article) {
   if (!form) return;
 
   const subject = article.subject || openTicketShown?.title || '';
-  const body = form.elements.body;
 
   form.elements.forwards.value = String(article.id);
   form.elements.channel.value = 'email';
@@ -13464,12 +13457,10 @@ function forwardArticle(article) {
   if (!form.elements.subject.value.trim()) {
     form.elements.subject.value = /^fwd:/i.test(subject) ? subject : `Fwd: ${subject}`;
   }
-  const signed = signatureShown && !body.value.includes(signatureShown) ? `${signatureShown}\n\n` : '';
-  const quoted = `${signed}${forwardedQuote(article)}`;
 
-  body.value = body.value.trim() ? `${body.value.trimEnd()}\n\n${quoted}` : `\n\n${quoted}`;
-
+  // Which signs it as an answer by mail, so that the quote goes below the signature.
   form.elements.channel.dispatchEvent(new Event('change', { bubbles: true }));
+  form.elements.body.putBelow(forwardedQuote(article));
   form.elements.to.focus();
 }
 
@@ -13478,23 +13469,26 @@ function forwardArticle(article) {
  * yet: below whatever is written, the place to write left above it.
  */
 function signTheAnswer(form) {
-  const body = form.elements.body;
-  if (form.elements.channel.value !== 'email' || !signatureShown || body.value.includes(signatureShown)) return;
+  const { body, channel } = form.elements;
+  const signature = textFrom(signatureShown.signature, signatureShown.signatureHtml);
+  const said = wordsOfText(signature);
 
-  body.value = body.value.trim() ? `${body.value.trimEnd()}\n\n${signatureShown}` : `\n\n${signatureShown}`;
+  if (channel.value === 'email' && said && !body.value.includes(said)) body.putBelow(signature);
 }
 
-/** An article as a forward quotes it, its header in the reader's words. */
+/** An article as a forward quotes it, as it was formatted, under a header in the reader's words. */
 function forwardedQuote(article) {
-  return [
+  const quote = plainText([
     t('article.forwardedMessage', '---------- Forwarded message ----------'),
     `${fieldName('from')}: ${article.from || article.authorName || '–'}`,
     `${t('field.date', 'Date')}: ${fmtMoment(article.createdAt)}`,
-    article.subject ? `${fieldName('subject')}: ${article.subject}` : null,
-    article.to ? `${fieldName('recipient')}: ${article.to}` : null,
-    '',
-    article.body,
-  ].filter((line) => line !== null).join('\n');
+    article.subject && `${fieldName('subject')}: ${article.subject}`,
+    article.to && `${fieldName('recipient')}: ${article.to}`,
+  ].filter(Boolean).join('\n'));
+
+  quote.append(textFrom(article.body, article.bodyHtml));
+
+  return quote;
 }
 
 /** How an article or a ticket arrived, in the reader's language. */
@@ -14878,7 +14872,7 @@ async function openTicket(id, { keepPlace = false } = {}) {
   if (!newest()) return;
 
   openTicketShown = ticket;
-  signatureShown = signed?.signature ?? '';
+  signatureShown = signed ?? {};
   drawTicketDetail(ticket, articles?.items ?? [], history?.items ?? []);
   offerTemplates(templates?.items ?? []);
 
@@ -14947,7 +14941,7 @@ function forgetTheOpenTicket() {
   ticketAsked = null;
   replyAddress = '';
   articlesShown = [];
-  signatureShown = '';
+  signatureShown = {};
 
   const card = $('#ticket-detail');
   if (!card) return;
@@ -15362,7 +15356,7 @@ function saveTicket(form) {
       priorityId: value('priorityId'),
       channel: form.elements.channel.value,
       customerVisible: form.elements.customerVisible.checked,
-      body: form.elements.body.value,
+      ...form.elements.body.written(),
       minutes: Number(form.elements.minutes.value) || 0,
       ...(can('customers:read') && value('contactId') ? { contactId: value('contactId') } : {}),
       ...(value('serviceLevelId') ? { serviceLevelId: value('serviceLevelId') } : {}),
@@ -15440,7 +15434,7 @@ function saveArticle(form) {
     channel: form.elements.channel.value,
     customerVisible: form.elements.customerVisible.checked,
     subject: form.elements.subject.value.trim(),
-    body: form.elements.body.value,
+    ...form.elements.body.written(),
     minutes: Number(form.elements.minutes.value) || 0,
     ...(mail ? {
       to: form.elements.to.value, cc: form.elements.cc.value, bcc: form.elements.bcc.value,

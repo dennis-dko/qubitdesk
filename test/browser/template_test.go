@@ -14,9 +14,10 @@ import (
 // A text module is set up on the ticket setup screen for a queue, with a
 // comment it shows again when it is opened, and whoever writes in a ticket of
 // that queue starts an article from it: its subject where the article has none,
-// its text after what is written already, the ticket's placeholders filled. It
-// is offered beside the salutations the installation ships, and neither a
-// template of another queue nor a retired one is.
+// its text on lines of its own where the cursor was left, as it was formatted, the
+// ticket's placeholders filled and the cursor behind it. It is offered beside the
+// salutations the installation ships, and neither a template of another queue nor a
+// retired one is.
 func TestAnArticleStartsFromAnAnswerTemplate(t *testing.T) {
 	t.Parallel()
 
@@ -79,16 +80,8 @@ func TestAnArticleStartsFromAnAnswerTemplate(t *testing.T) {
 		t.Fatalf("the article offers the templates %v; want %v", offered, want)
 	}
 
-	// Chosen from script rather than through SetValue, which reads the value back:
-	// choosing a template puts the choice back to none once it is used, which is
-	// the point, and SetValue takes that for a value it could not set.
-	p.run("write a greeting and start from the template",
-		chromedp.SetValue(`#form-article [name="body"]`, "Hello.", chromedp.ByQuery),
-		chromedp.Evaluate(`(() => {
-			const choice = document.querySelector('#form-article [name="template"]');
-			choice.value = [...choice.options].find((option) => option.textContent === 'Desk thanks').value;
-			choice.dispatchEvent(new Event('change', { bubbles: true }));
-		})()`, nil))
+	p.run("write a greeting", chromedp.SendKeys(`#form-article .text-surface`, "Hello.", chromedp.ByQuery))
+	p.startFromTheTemplate("Desk thanks")
 
 	if choice := p.value(`#form-article [name="template"]`); choice != "" {
 		t.Errorf("the choice of template stays at %q once used; want it back at none", choice)
@@ -98,7 +91,24 @@ func TestAnArticleStartsFromAnAnswerTemplate(t *testing.T) {
 		t.Errorf("the article's subject reads %q, want the template's, filled", subject)
 	}
 
-	if body := p.value(`#form-article [name="body"]`); body != "Hello.\n\nWe have Printer in hand." {
-		t.Errorf("the article reads %q; want the greeting and then the template's text, filled", body)
+	p.typeKeys("!")
+
+	if text := p.markupIn("#form-article text-editor"); text != "<p>Hello.</p><p>We have <em>Printer</em> in hand.!</p>" {
+		t.Errorf("the article is %q; want the greeting, the template's text, filled, and the cursor behind it", text)
 	}
+}
+
+// startFromTheTemplate chooses a template in the form of the ticket that is open.
+// From script rather than through SetValue, which reads the value back: choosing a
+// template puts the choice back to none once it is used, which is the point, and
+// SetValue takes that for a value it could not set.
+func (p *page) startFromTheTemplate(name string) {
+	p.t.Helper()
+
+	p.waitForNode(`#form-article [name="template"] option[value]:not([value=""])`)
+	p.run("start from the template "+name, chromedp.Evaluate(`(() => {
+		const choice = document.querySelector('#form-article [name="template"]');
+		choice.value = [...choice.options].find((option) => option.textContent === `+jsString(name)+`).value;
+		choice.dispatchEvent(new Event('change', { bubbles: true }));
+	})()`, nil))
 }

@@ -138,3 +138,43 @@ func TestAToolPressedBringsTheCursorBack(t *testing.T) {
 		}
 	}
 }
+
+// Where there is room for them every tool is in sight, without a button that shows
+// the rest, and a tool that has opened a menu is still there once it has closed it.
+func TestAWideEditorShowsEveryTool(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`
+		const queue = (await api('/queues')).items[0];
+		await send('/tickets', { title: 'Printer', queueId: queue.id, body: 'It jams.' });`)
+	p.run("open the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
+	p.openTicketTitled("Printer")
+
+	inSight := func(when string) {
+		t.Helper()
+
+		var hidden []string
+
+		p.evalJSON(`JSON.stringify([...document.querySelectorAll('#form-article [data-tool]')]
+			.filter((tool) => !tool.checkVisibility()).map((tool) => tool.dataset.tool))`, &hidden)
+
+		if len(hidden) > 0 {
+			t.Errorf("%s the tools %v are out of sight", when, hidden)
+		}
+	}
+
+	inSight("on a wide field")
+
+	if p.visible("#form-article [data-more]") {
+		t.Error("a wide field offers to show the rest of its tools, and has none")
+	}
+
+	const menu = "#form-article .text-menu"
+
+	p.run("open a menu", p.click(`#form-article [data-tool="kind"]`), chromedp.WaitVisible(menu, chromedp.ByQuery))
+	p.typeKeys("<Escape>")
+	p.waitGone(menu)
+	inSight("once a menu was opened,")
+}
