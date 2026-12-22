@@ -13494,6 +13494,18 @@ function channelName(channel) {
 }
 
 /**
+ * What the history says of an article, by the way it was written: the server's
+ * model.Channels. A sentence each, because the way's own name does not fit into
+ * one sentence - "Wrote a customer portal", "Hat eine Anruf geschrieben".
+ */
+const WRITTEN_SENTENCES = {
+  note: () => t('history.wroteNote', 'Wrote a note'),
+  phone: () => t('history.wroteCall', 'Took down a call'),
+  email: () => t('history.wroteEmail', 'Wrote an email'),
+  web: () => t('history.wrotePortal', 'Wrote in the customer portal'),
+};
+
+/**
  * What each kind of history line says, by the server's model.HistoryEvents. The
  * values are filled in by describeHistory, in the reader's words for each.
  */
@@ -13508,9 +13520,9 @@ const HISTORY_SENTENCES = {
   responsible: () => t('history.responsible', 'Changed who is responsible from {0} to {1}'),
   contact: () => t('history.contact', 'Changed who it is for from {0} to {1}'),
   organisation: () => t('history.organisation', 'Changed the organisation from {0} to {1}'),
-  lock: () => t('history.lock', 'Locked it: {1}'),
+  lock: (entry) => (entry.newValue === 'true' ? t('history.lock', 'Locked it') : t('history.unlock', 'Unlocked it')),
   pending: () => t('history.pending', 'Changed how long it waits from {0} to {1}'),
-  article: () => t('history.article', 'Wrote a {1}'),
+  article: (entry) => WRITTEN_SENTENCES[entry.newValue]?.() ?? entry.newValue,
   time: () => t('history.time', 'Noted {1} minutes'),
   attachment: () => t('history.attachment', 'Attached {1}'),
   sla: () => t('history.sla', 'Changed the service level from {0} to {1}'),
@@ -15150,14 +15162,12 @@ function describeHistory(entry) {
     responsible: (name) => name || t('ticket.nobody', 'nobody'),
     contact: (name) => name || t('ticket.nobody', 'nobody'),
     organisation: (name) => name || t('ticket.nobody', 'nobody'),
-    lock: (value) => (value === 'true' ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no')),
     pending: (value) => (value ? fmtMoment(value) : t('ticket.notWaiting', 'not waiting')),
-    article: (value) => channelName(value),
   }[entry.event] ?? ((value) => value);
 
   const sentence = HISTORY_SENTENCES[entry.event];
 
-  return sentence ? fillIn(sentence(), [word(entry.oldValue), word(entry.newValue)]) : entry.event;
+  return sentence ? fillIn(sentence(entry), [word(entry.oldValue), word(entry.newValue)]) : entry.event;
 }
 
 /**
