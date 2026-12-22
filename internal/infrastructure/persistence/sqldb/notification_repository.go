@@ -31,9 +31,9 @@ func (r *NotificationRepository) Add(ctx context.Context, notifications []model.
 	return r.withTx(ctx, func(tx base) error {
 		for _, n := range notifications {
 			id, err := tx.insert(ctx,
-				"INSERT INTO notifications (user_id, ticket_id, definition_id, subject, body, created_at) "+
-					"VALUES (?, ?, ?, ?, ?, ?)",
-				n.UserID, n.TicketID, n.DefinitionID, n.Subject, n.Body, n.CreatedAt.UTC())
+				"INSERT INTO notifications (user_id, ticket_id, definition_id, subject, body, body_html, created_at) "+
+					"VALUES (?, ?, ?, ?, ?, ?, ?)",
+				n.UserID, n.TicketID, n.DefinitionID, n.Subject, n.Body, nullableText(n.BodyHTML), n.CreatedAt.UTC())
 			if err != nil {
 				return apperror.Internal(err)
 			}
@@ -54,7 +54,7 @@ func (r *NotificationRepository) Add(ctx context.Context, notifications []model.
 	})
 }
 
-const notificationColumns = "id, user_id, ticket_id, definition_id, subject, body, created_at, read_at"
+const notificationColumns = "id, user_id, ticket_id, definition_id, subject, body, body_html, created_at, read_at"
 
 func scanNotification(row interface{ Scan(dest ...any) error }) (model.Notification, error) {
 	var (
@@ -63,7 +63,8 @@ func scanNotification(row interface{ Scan(dest ...any) error }) (model.Notificat
 		read    dateTime
 	)
 
-	if err := row.Scan(&n.ID, &n.UserID, &n.TicketID, &n.DefinitionID, &n.Subject, &n.Body, &created, &read); err != nil {
+	if err := row.Scan(&n.ID, &n.UserID, &n.TicketID, &n.DefinitionID, &n.Subject, &n.Body, (*optionalText)(&n.BodyHTML),
+		&created, &read); err != nil {
 		return n, err
 	}
 

@@ -33,9 +33,10 @@ type ArticleCriteriaCommand struct {
 }
 
 // NotificationMessageCommand is what a notification says in one language, as
-// it was sent.
+// it was sent: its text in words, formatted, or both.
 type NotificationMessageCommand struct {
 	Language string
 	Subject  string
 	Body     string
+	BodyHTML string
 }

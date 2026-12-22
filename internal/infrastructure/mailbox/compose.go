@@ -197,10 +197,11 @@ func (w writings) into(parts *mail.InlineWriter) error {
 
 // ComposeNotification puts a notification together as a message no person
 // wrote: from the address given to the agent's, under its subject, its text as
-// plain text and again as a page of HTML, in which nothing it says is markup -
-// a ticket's title is somebody's words, and a mail program runs what a page
-// says. Its id is made for the sender's domain rather than for the machine,
-// whose name is nobody's business outside it.
+// plain text and again as a page of HTML headed by the subject, formatted as the
+// notification is, in which nothing else it says is markup - a ticket's title is
+// somebody's words, and a mail program runs what a page says. Its id is made for
+// the sender's domain rather than for the machine, whose name is nobody's
+// business outside it.
 func ComposeNotification(notified model.NotificationMail, from string) ([]byte, error) {
 	var header mail.Header
 
@@ -225,13 +226,18 @@ func ComposeNotification(notified model.NotificationMail, from string) ([]byte, 
 		return nil, fmt.Errorf("the message cannot be given an id: %w", err)
 	}
 
-	page := "<!DOCTYPE html>\n<html><body>\n<p><strong>" + html.EscapeString(notified.Notification.Subject) +
-		"</strong></p>\n<p>" + strings.ReplaceAll(html.EscapeString(notified.Notification.Body), "\n", "<br>\n") +
-		"</p>\n</body></html>\n"
+	heading := richtext.Parse("<p><strong>" + html.EscapeString(notified.Notification.Subject) + "</strong></p>")
+
+	said := richtext.FromText(notified.Notification.Body)
+	if notified.Notification.BodyHTML != "" {
+		said = richtext.Parse(notified.Notification.BodyHTML)
+	}
 
 	var message bytes.Buffer
 
-	text := writings{{"text/plain", notified.Notification.Body}, {"text/html", page}}
+	text := writings{
+		{"text/plain", notified.Notification.Body}, {"text/html", richtext.Join(heading, said).Mail()},
+	}
 	if err := text.alone(&message, header); err != nil {
 		return nil, err
 	}

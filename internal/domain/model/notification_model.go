@@ -13,8 +13,11 @@ type Notification struct {
 	DefinitionID uint
 	Subject      string
 	Body         string
-	CreatedAt    time.Time
-	ReadAt       *time.Time
+	// BodyHTML is Body as the notification is formatted, in the markup richtext
+	// writes; empty where words are all there is to it.
+	BodyHTML  string
+	CreatedAt time.Time
+	ReadAt    *time.Time
 
 	// MailTo is the address the notification goes out to by mail as well,
 	// written with it; empty where it goes to the screen and the browsers alone.

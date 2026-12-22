@@ -109,6 +109,9 @@ type NotificationMessage struct {
 	Language string
 	Subject  string
 	Body     string
+	// BodyHTML is Body as somebody formatted it, in the markup richtext writes;
+	// empty where words are all there is to it.
+	BodyHTML string
 }
 
 // MessageFor is the message a recipient reading language is sent: theirs, or

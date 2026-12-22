@@ -24,11 +24,13 @@ func NewNotificationDefinitionHandler(
 	return &NotificationDefinitionHandler{definitions: definitions, authz: authz}
 }
 
-// NotificationMessageBody is what a notification says in one language.
+// NotificationMessageBody is what a notification says in one language. BodyHTML
+// is the text as it is formatted; empty where it is words alone.
 type NotificationMessageBody struct {
 	Language string `json:"language"`
 	Subject  string `json:"subject"`
 	Body     string `json:"body"`
+	BodyHTML string `json:"bodyHtml"`
 }
 
 // ArticleCriteriaBody is the articles a notification is about: senders and
@@ -126,7 +128,7 @@ func (r NotificationDefinitionRequest) command() command.NotificationDefinitionC
 		messages := make([]command.NotificationMessageCommand, 0, len(*r.Messages))
 		for _, message := range *r.Messages {
 			messages = append(messages, command.NotificationMessageCommand{
-				Language: message.Language, Subject: message.Subject, Body: message.Body,
+				Language: message.Language, Subject: message.Subject, Body: message.Body, BodyHTML: message.BodyHTML,
 			})
 		}
 
@@ -159,7 +161,7 @@ func newNotificationDefinitionResponse(definition *model.NotificationDefinition)
 
 	for _, message := range definition.Messages {
 		response.Messages = append(response.Messages, NotificationMessageBody{
-			Language: message.Language, Subject: message.Subject, Body: message.Body,
+			Language: message.Language, Subject: message.Subject, Body: message.Body, BodyHTML: message.BodyHTML,
 		})
 	}
 

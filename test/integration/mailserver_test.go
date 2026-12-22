@@ -456,7 +456,7 @@ func TestANotificationGoesOutByMail(t *testing.T) {
 		"byMail": true,
 		"messages": []map[string]string{
 			{"language": "en", "subject": "New: <QBD_TICKET_Title>", "body": "A ticket was opened."},
-			{"language": "de", "subject": "Neu: <QBD_TICKET_Title>", "body": "Ein Ticket wurde eröffnet."},
+			{"language": "de", "subject": "Neu: <QBD_TICKET_Title>", "bodyHtml": "<p>Ein <b>Ticket</b> wurde eröffnet.</p>"},
 		},
 	}), http.StatusCreated)
 
@@ -469,8 +469,9 @@ func TestANotificationGoesOutByMail(t *testing.T) {
 	read := mailbox.Parse(sent.Data)
 	if !slices.Equal(sent.To, []string{"agnes@example.com"}) || sent.From != "desk@example.com" ||
 		read.Subject != "Neu: Printer jams" || !strings.Contains(read.Body, "Ein Ticket wurde eröffnet.") ||
+		read.BodyHTML != "<p><strong>Neu: Printer jams</strong></p><p>Ein <strong>Ticket</strong> wurde eröffnet.</p>" ||
 		!read.Automatic {
-		t.Errorf("the notification went from %q to %v as %+v; want Agnes's, in German, from the desk, no person's",
+		t.Errorf("the notification went from %q to %v as %+v; want Agnes's, in German, formatted, from the desk, no person's",
 			sent.From, sent.To, read)
 	}
 }

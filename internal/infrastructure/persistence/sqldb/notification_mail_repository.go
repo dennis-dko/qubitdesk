@@ -24,7 +24,7 @@ var _ repository.NotificationMailRepository = (*NotificationMailRepository)(nil)
 func (r *NotificationMailRepository) Due(ctx context.Context, now time.Time, limit int) ([]model.NotificationMail, error) {
 	// The moment is compared in UTC, as it was written: SQLite compares text.
 	rows, err := r.db.QueryContext(ctx, r.rebind(
-		"SELECT n.id, n.user_id, n.ticket_id, n.definition_id, n.subject, n.body, n.created_at, "+
+		"SELECT n.id, n.user_id, n.ticket_id, n.definition_id, n.subject, n.body, n.body_html, n.created_at, "+
 			"m.to_address, m.attempts, m.next_attempt_at, m.last_error, m.sent_at "+
 			"FROM notification_mails m JOIN notifications n ON n.id = m.notification_id "+
 			"WHERE m.next_attempt_at IS NOT NULL AND m.next_attempt_at <= ? ORDER BY m.next_attempt_at, m.id LIMIT ?"),
@@ -43,8 +43,8 @@ func (r *NotificationMailRepository) Due(ctx context.Context, now time.Time, lim
 		)
 
 		n := &mail.Notification
-		if err := rows.Scan(&n.ID, &n.UserID, &n.TicketID, &n.DefinitionID, &n.Subject, &n.Body, &created,
-			&mail.To, &mail.Attempts, &next, &mail.LastError, &sent); err != nil {
+		if err := rows.Scan(&n.ID, &n.UserID, &n.TicketID, &n.DefinitionID, &n.Subject, &n.Body,
+			(*optionalText)(&n.BodyHTML), &created, &mail.To, &mail.Attempts, &next, &mail.LastError, &sent); err != nil {
 			return nil, apperror.Internal(err)
 		}
 

@@ -22,12 +22,14 @@ func NewNotificationHandler(notifications *service.NotificationService, authz *A
 }
 
 // NotificationResponse is one thing an agent was told, as it was worded for
-// them when it was sent.
+// them when it was sent, in words and as it was formatted; the latter empty where
+// it was words alone.
 type NotificationResponse struct {
 	ID        uint       `json:"id"`
 	TicketID  uint       `json:"ticketId"`
 	Subject   string     `json:"subject"`
 	Body      string     `json:"body"`
+	BodyHTML  string     `json:"bodyHtml"`
 	CreatedAt time.Time  `json:"createdAt"`
 	ReadAt    *time.Time `json:"readAt"`
 }
@@ -61,7 +63,8 @@ func (h *NotificationHandler) Mine(c *gofr.Context) (any, error) {
 
 func newNotificationResponse(n model.Notification) NotificationResponse {
 	return NotificationResponse{
-		ID: n.ID, TicketID: n.TicketID, Subject: n.Subject, Body: n.Body, CreatedAt: n.CreatedAt, ReadAt: n.ReadAt,
+		ID: n.ID, TicketID: n.TicketID, Subject: n.Subject, Body: n.Body, BodyHTML: n.BodyHTML,
+		CreatedAt: n.CreatedAt, ReadAt: n.ReadAt,
 	}
 }
 

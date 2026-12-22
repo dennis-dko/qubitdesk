@@ -87,6 +87,18 @@ func (t writtenText) into(words, markup *string) {
 	}
 }
 
+// introducedText is a text with words of the application's above it, in its
+// words and in its markup alike.
+func introducedText(introduction, words, markup string) (introducedWords, introducedMarkup string) {
+	if markup == "" {
+		return introduction + "\n\n" + words, ""
+	}
+
+	introduced := richtext.Join(richtext.FromText(introduction), richtext.Parse(markup))
+
+	return introduced.Text(), introduced.Markup()
+}
+
 // notedText is a text with a note of the application's under it, in its words
 // and in its markup alike.
 func notedText(words, markup, note string) (notedWords, notedMarkup string) {

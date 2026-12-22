@@ -213,3 +213,35 @@ func TestANotificationIsPutTogetherAsAMessageNoPersonWrote(t *testing.T) {
 		t.Errorf("the notification's page reads:\n%s\nwant its words escaped", page)
 	}
 }
+
+// A notification's page is headed by its subject and is formatted as its text
+// is, or says the words where nobody formatted them, and the words go out beside
+// it either way.
+func TestANotificationsPageIsFormattedAsItsTextIs(t *testing.T) {
+	const (
+		heading = "<p><strong>New: A &amp; B</strong></p>"
+		words   = "- Open <tray 2>."
+		list    = `<ul><li>Open <span class="tone-red">&lt;tray 2&gt;</span>.</li></ul>`
+	)
+
+	for markup, page := range map[string]string{"": "<p>- Open &lt;tray 2&gt;.</p>", list: list} {
+		raw, err := mailbox.ComposeNotification(model.NotificationMail{
+			Notification: model.Notification{
+				ID: 7, Subject: "New: A & B", Body: words, BodyHTML: markup,
+				CreatedAt: time.Date(2026, 12, 18, 9, 30, 0, 0, time.UTC),
+			},
+			To: "bob@example.com",
+		}, "desk@example.com")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if read := readBack(t, raw); read.BodyHTML != heading+page {
+			t.Errorf("formatted as %q, its page reads %q, want %q", markup, read.BodyHTML, heading+page)
+		}
+
+		if plain, _, _ := strings.Cut(string(raw), "text/html"); !strings.Contains(plain, words) {
+			t.Errorf("formatted as %q, it goes out without its words:\n%s", markup, raw)
+		}
+	}
+}

@@ -205,17 +205,19 @@ func (s *NotificationService) OnTicketEvents(
 			user := recipient.user
 			message := definition.MessageFor(user.Language)
 			words := around.words(user.Language)
-			body := fillTags(message.Body, words)
+			body, bodyHTML := filledText(message.Body, message.BodyHTML, func(text string) string {
+				return fillTags(text, words)
+			})
 
 			if recipient.coveringFor != "" {
-				body = i18n.For(user.Language).Text("substitute.coveringFor", "You are covering for {0}.",
-					recipient.coveringFor) + "\n\n" + body
+				body, bodyHTML = introducedText(i18n.For(user.Language).Text("substitute.coveringFor",
+					"You are covering for {0}.", recipient.coveringFor), body, bodyHTML)
 			}
 
 			notified := model.Notification{
 				UserID: user.ID, TicketID: ticket.ID, DefinitionID: definition.ID,
 				Subject: shortened(fillTags(message.Subject, words), model.MaxTicketTitleLength),
-				Body:    body, CreatedAt: now,
+				Body:    body, BodyHTML: bodyHTML, CreatedAt: now,
 			}
 
 			if definition.ByMail && !slices.Contains(mailOff, user.ID) {

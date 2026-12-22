@@ -420,6 +420,8 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261227030000: {UP: func(d migration.Datasource) error { return addQueueSignatureMarkup(d, dialect) }},
 		20261227040000: {UP: func(d migration.Datasource) error { return addQueueReceiptMarkup(d, dialect) }},
 		20261227050000: {UP: func(d migration.Datasource) error { return addQueueRejectionMarkup(d, dialect) }},
+		20261227060000: {UP: func(d migration.Datasource) error { return addNotificationMessageMarkup(d, dialect) }},
+		20261227070000: {UP: func(d migration.Datasource) error { return addNotificationMarkup(d, dialect) }},
 	})
 }
 
@@ -3741,4 +3743,17 @@ func addQueueReceiptMarkup(d migration.Datasource, dialect string) error {
 // does not take as somebody formatted it, as its signature is kept.
 func addQueueRejectionMarkup(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE queues ADD COLUMN follow_up_rejection_html %s`, longText(dialect)))
+}
+
+// addNotificationMessageMarkup keeps what a notification says in a language as
+// somebody formatted it, beside its words; NULL where nobody did, as a text
+// module's is.
+func addNotificationMessageMarkup(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE notification_messages ADD COLUMN body_html %s`, longText(dialect)))
+}
+
+// addNotificationMarkup keeps what an agent was told as it was formatted when
+// they were told it, as its words are kept.
+func addNotificationMarkup(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE notifications ADD COLUMN body_html %s`, longText(dialect)))
 }

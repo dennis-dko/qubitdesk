@@ -8501,6 +8501,10 @@
                         },
                         "body": {
                           "type": "string"
+                        },
+                        "bodyHtml": {
+                          "type": "string",
+                          "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same, and a `body` sent alone takes the formatting away"
                         }
                       }
                     },
@@ -8763,6 +8767,10 @@
                         },
                         "body": {
                           "type": "string"
+                        },
+                        "bodyHtml": {
+                          "type": "string",
+                          "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same, and a `body` sent alone takes the formatting away"
                         }
                       }
                     },
@@ -8886,7 +8894,7 @@
           "me"
         ],
         "summary": "List what I was told",
-        "description": "The latest notifications sent to the caller, the latest first and at most a hundred, each worded for them as it was sent, and under `unread` how many of all of theirs they have not read. Takes `tickets:read`.",
+        "description": "The latest notifications sent to the caller, the latest first and at most a hundred, each worded for them as it was sent - `body` in plain text and `bodyHtml` the same as it was formatted, empty where it was not - and under `unread` how many of all of theirs they have not read. Takes `tickets:read`.",
         "responses": {
           "200": {
             "description": "The notifications"
@@ -8937,7 +8945,7 @@
           "me"
         ],
         "summary": "Read one thing I was told",
-        "description": "One of the caller's notifications, as it was worded for them; somebody else's is not found. The service worker asks for one this way to know whether a push that arrived late still holds. Takes `tickets:read`.",
+        "description": "One of the caller's notifications, as it was worded for them, in plain text and formatted as the list has it; somebody else's is not found. The service worker asks for one this way to know whether a push that arrived late still holds. Takes `tickets:read`.",
         "responses": {
           "200": {
             "description": "The notification"

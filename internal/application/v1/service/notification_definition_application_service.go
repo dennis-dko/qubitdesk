@@ -272,18 +272,27 @@ func messagesOf(sent []command.NotificationMessageCommand) ([]model.Notification
 	messages := make([]model.NotificationMessage, 0, len(sent))
 
 	for _, message := range sent {
-		language := strings.TrimSpace(message.Language)
-		subject := strings.TrimSpace(message.Subject)
-		body := strings.TrimSpace(message.Body)
+		kept := model.NotificationMessage{
+			Language: strings.TrimSpace(message.Language), Subject: strings.TrimSpace(message.Subject),
+		}
 
-		if !model.IsSupportedLanguage(language) ||
-			slices.ContainsFunc(messages, func(m model.NotificationMessage) bool { return m.Language == language }) ||
-			subject == "" || model.TooLong(subject, model.MaxTicketTitleLength) ||
-			body == "" || model.TooLong(body, model.MaxNotificationBodyLength) {
+		// A message says its words empty where it says them only formatted.
+		words := &message.Body
+		if message.Body == "" {
+			words = nil
+		}
+
+		text, refused := readText("messages", words, &message.BodyHTML, model.MaxNotificationBodyLength)
+		text.into(&kept.Body, &kept.BodyHTML)
+
+		if !model.IsSupportedLanguage(kept.Language) ||
+			slices.ContainsFunc(messages, func(m model.NotificationMessage) bool { return m.Language == kept.Language }) ||
+			kept.Subject == "" || model.TooLong(kept.Subject, model.MaxTicketTitleLength) ||
+			kept.Body == "" || len(refused) > 0 {
 			return nil, false
 		}
 
-		messages = append(messages, model.NotificationMessage{Language: language, Subject: subject, Body: body})
+		messages = append(messages, kept)
 	}
 
 	return messages, true

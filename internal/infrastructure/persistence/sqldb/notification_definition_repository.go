@@ -279,7 +279,7 @@ func (r *NotificationDefinitionRepository) Delete(ctx context.Context, id uint) 
 // fill reads what a notification says, in the order the languages are kept.
 func (r *NotificationDefinitionRepository) fill(ctx context.Context, definition *model.NotificationDefinition) error {
 	rows, err := r.db.QueryContext(ctx, r.rebind(
-		"SELECT language, subject, body FROM notification_messages WHERE definition_id = ? ORDER BY language"),
+		"SELECT language, subject, body, body_html FROM notification_messages WHERE definition_id = ? ORDER BY language"),
 		definition.ID)
 	if err != nil {
 		return apperror.Internal(err)
@@ -290,7 +290,8 @@ func (r *NotificationDefinitionRepository) fill(ctx context.Context, definition 
 
 	for rows.Next() {
 		var message model.NotificationMessage
-		if err := rows.Scan(&message.Language, &message.Subject, &message.Body); err != nil {
+		if err := rows.Scan(&message.Language, &message.Subject, &message.Body,
+			(*optionalText)(&message.BodyHTML)); err != nil {
 			return apperror.Internal(err)
 		}
 
@@ -311,8 +312,8 @@ func replaceNotificationMessages(ctx context.Context, tx base, id uint, messages
 
 	for _, message := range messages {
 		if _, err := tx.exec(ctx,
-			"INSERT INTO notification_messages (definition_id, language, subject, body) VALUES (?, ?, ?, ?)",
-			id, message.Language, message.Subject, message.Body); err != nil {
+			"INSERT INTO notification_messages (definition_id, language, subject, body, body_html) VALUES (?, ?, ?, ?, ?)",
+			id, message.Language, message.Subject, message.Body, nullableText(message.BodyHTML)); err != nil {
 			return apperror.Internal(err)
 		}
 	}
