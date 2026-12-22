@@ -115,8 +115,13 @@ func (s *TicketApplicationService) readyToSend(
 		subject = forwardSubject(forwarded, ticket)
 	}
 
+	hook, err := s.ticketHook(ctx)
+	if err != nil {
+		return err
+	}
+
 	article.From, article.To, article.Cc = from.String(), to, cc
-	article.Subject = hooked(subject, answered, ticket)
+	article.Subject = hooked(hook, subject, answered, ticket)
 	article.MessageID = newMessageID(ticket.Number, from.Address)
 
 	if answered != nil {
@@ -256,7 +261,7 @@ func (s *TicketApplicationService) withForwardedFiles(
 // hooked is the subject an answer goes out under: the one written, or "Re:" and
 // the customer's own, or the ticket's title - and in any case the ticket's number
 // behind the hook, which is what an answer to it is found by.
-func hooked(subject string, answered *model.Article, ticket *model.Ticket) string {
+func hooked(hook, subject string, answered *model.Article, ticket *model.Ticket) string {
 	if subject == "" {
 		subject = ticket.Title
 		if answered != nil && answered.Subject != "" {
@@ -268,11 +273,11 @@ func hooked(subject string, answered *model.Article, ticket *model.Ticket) strin
 		}
 	}
 
-	if hookedNumber.MatchString(subject) {
+	if hookedNumber(subject, hook, defaultTicketHook) != "" {
 		return subject
 	}
 
-	return subject + " [" + TicketHook + ticket.Number + "]"
+	return subject + " [" + hook + ticket.Number + "]"
 }
 
 // addressList reads addresses as somebody typed them, comma separated, and

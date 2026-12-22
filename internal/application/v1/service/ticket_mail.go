@@ -15,14 +15,63 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// TicketHook is what a ticket's number stands behind in a subject:
-// "[Ticket#2026112300000001]". An answer is found by its number only behind the
-// hook, because a subject carries other long numbers - an order, an invoice -
-// and one of them must not put a stranger's message into somebody's ticket.
-const TicketHook = "Ticket#"
+// defaultTicketHook is the hook every installation starts with, Ticket::Hook's
+// default. A message coming back is found behind it as well as behind the
+// installation's own, because the answers sent before the hook was changed
+// carry it.
+const defaultTicketHook = "Ticket#"
 
-// hookedNumber finds a ticket's number behind the hook in a subject.
-var hookedNumber = regexp.MustCompile(`(?i)` + regexp.QuoteMeta(TicketHook) + `(\d{16})`)
+// ticketHook is what a ticket's number stands behind in a subject, as the
+// screen writes it: the installation's Ticket::Hook and Ticket::HookDivider -
+// "[Ticket#2026112300000001]" as an installation starts, "[Case#: ...]" where
+// it calls a ticket a case. The screen said the installation's word while the
+// mail said Ticket#, until the mail asked the option too.
+func (s *TicketApplicationService) ticketHook(ctx context.Context) (string, error) {
+	if s.config == nil {
+		hook, _ := model.ConfigOptionNamed(model.ConfigTicketHook)
+		divider, _ := model.ConfigOptionNamed(model.ConfigTicketHookDivider)
+
+		return hook.Default + divider.Default, nil
+	}
+
+	hook, err := s.config.String(ctx, model.ConfigTicketHook)
+	if err != nil {
+		return "", err
+	}
+
+	divider, err := s.config.String(ctx, model.ConfigTicketHookDivider)
+	if err != nil {
+		return "", err
+	}
+
+	return hook + divider, nil
+}
+
+// hookedNumber is a ticket's number behind one of the hooks in a subject, case
+// aside, or "". An answer is found by its number only behind a hook, because a
+// subject carries other long numbers - an order, an invoice - and one of them
+// must not put a stranger's message into somebody's ticket. A hook is the
+// installation's word, so it is quoted into the pattern and compiled here,
+// where a pattern that would not compile is passed over rather than panicked
+// on.
+func hookedNumber(subject string, hooks ...string) string {
+	for _, hook := range hooks {
+		if hook == "" {
+			continue
+		}
+
+		pattern, err := regexp.Compile(`(?i)` + regexp.QuoteMeta(hook) + `(\d{16})`)
+		if err != nil {
+			continue
+		}
+
+		if found := pattern.FindStringSubmatch(subject); found != nil {
+			return found[1]
+		}
+	}
+
+	return ""
+}
 
 // What a message that arrived did.
 const (
@@ -301,10 +350,15 @@ func (s *TicketApplicationService) answerAutomatically(
 		return false, err
 	}
 
+	hook, err := s.ticketHook(ctx)
+	if err != nil {
+		return false, err
+	}
+
 	from := sendingFrom(sender, server)
 	receipt := &model.Article{
 		TicketID: ticket.ID, Sender: model.SenderSystem, Channel: model.ChannelEmail, CustomerVisible: true,
-		Subject: hooked("", &model.Article{Subject: mail.Subject}, ticket),
+		Subject: hooked(hook, "", &model.Article{Subject: mail.Subject}, ticket),
 		Body:    fillPlaceholders(text, around.words(""), nil, queue, sender),
 		From:    from.String(), To: to, MessageID: newMessageID(ticket.Number, from.Address),
 		InReplyTo: mail.MessageID, CreatedAt: now, Sending: &model.ArticleSending{NextAttemptAt: &now},
@@ -471,8 +525,13 @@ func (s *TicketApplicationService) answeredTicket(ctx context.Context, mail *mod
 		return s.tickets.GetByID(ctx, article.TicketID)
 	}
 
-	if found := hookedNumber.FindStringSubmatch(mail.Subject); found != nil {
-		ticket, err := s.tickets.GetByNumber(ctx, found[1])
+	hook, err := s.ticketHook(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if number := hookedNumber(mail.Subject, hook, defaultTicketHook); number != "" {
+		ticket, err := s.tickets.GetByNumber(ctx, number)
 		if apperror.KindOf(err) == apperror.KindNotFound {
 			return nil, nil
 		}
