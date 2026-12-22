@@ -19,6 +19,9 @@ var (
 	tourStepPattern   = regexp.MustCompile(`(?s)const TOUR_STEPS = \[(.*?)\n\];`)
 	tourTargetPattern = regexp.MustCompile(`target:\s*'([^']+)'`)
 	tourViewPattern   = regexp.MustCompile(`view:\s*'([^']+)'`)
+	// tourStepRight is a step's target and the right it asks for. A step asking
+	// for none does not match: whether its card is shown decides it alone.
+	tourStepRight = regexp.MustCompile(`target:\s*'#([^']+)',\s*(?:(?:view|media):\s*(?:'[^']*'|null),\s*)*permission:\s*'([^']+)'`)
 )
 
 // tourSection returns the step table as written.
@@ -98,8 +101,10 @@ var (
 	markupTag     = regexp.MustCompile(`<(/?)([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>`)
 	markupID      = regexp.MustCompile(`\bid="([^"]+)"`)
 	markupClass   = regexp.MustCompile(`\bclass="([^"]+)"`)
-	markupTab     = regexp.MustCompile(`\bdata-tab="([^"]+)"`)
-	markupCardTab = regexp.MustCompile(`\bdata-card-tab="([^"]+)"`)
+	// markupPermission is the rights an element is shown for, any one of them.
+	markupPermission = regexp.MustCompile(`\bdata-perm="([^"]+)"`)
+	markupTab        = regexp.MustCompile(`\bdata-tab="([^"]+)"`)
+	markupCardTab    = regexp.MustCompile(`\bdata-card-tab="([^"]+)"`)
 )
 
 // emptyElements close themselves, so they never wait for an end tag.
@@ -243,6 +248,89 @@ func TestEveryCardIsInTheTour(t *testing.T) {
 		if !named[name] {
 			t.Errorf("notInTheTour names %s, which is no card on any screen", name)
 		}
+	}
+}
+
+// gatesInTheMarkup is the rights around every element with an id: what the
+// data-perm nearest to it names, on the element itself or on one around it. An
+// element nothing gates is not in it.
+func gatesInTheMarkup(html string) map[string][]string {
+	type open struct {
+		name string
+		gate []string
+	}
+
+	var (
+		gates = map[string][]string{}
+		stack []open
+	)
+
+	for _, tag := range markupTag.FindAllStringSubmatch(markupComment.ReplaceAllString(html, ""), -1) {
+		closing, name, attrs := tag[1] == "/", strings.ToLower(tag[2]), tag[3]
+
+		if closing {
+			for i := len(stack) - 1; i >= 0; i-- {
+				if stack[i].name == name {
+					stack = stack[:i]
+
+					break
+				}
+			}
+
+			continue
+		}
+
+		element := open{name: name}
+		if len(stack) > 0 {
+			element.gate = stack[len(stack)-1].gate
+		}
+
+		if match := markupPermission.FindStringSubmatch(attrs); match != nil {
+			element.gate = strings.Split(match[1], ",")
+		}
+
+		if match := markupID.FindStringSubmatch(attrs); match != nil && element.gate != nil {
+			gates[match[1]] = element.gate
+		}
+
+		if !emptyElements[name] && !strings.HasSuffix(attrs, "/") {
+			stack = append(stack, element)
+		}
+	}
+
+	return gates
+}
+
+// A step of the tour asks for a right its card asks for.
+//
+// The tour drops a step whose right the reader does not hold before it looks at
+// whether the card is shown. When a right was split in two, the card went under
+// the new one and its step stayed under the old: whoever held the new right
+// alone was walked past the only card it opens, and nothing said so.
+func TestATourStepAsksForARightItsCardAsks(t *testing.T) {
+	gates := gatesInTheMarkup(asset(t, "/"))
+	compared := 0
+
+	for _, step := range tourStepRight.FindAllStringSubmatch(tourSection(t), -1) {
+		target, asked := step[1], step[2]
+
+		gate, gated := gates[target]
+		if !gated {
+			continue
+		}
+
+		compared++
+
+		for _, right := range strings.Split(asked, ",") {
+			if !slices.Contains(gate, right) {
+				t.Errorf("the tour's step on #%s asks for %s and the card for %s, so an account "+
+					"that may use the card is not shown it", target, right, strings.Join(gate, " or "))
+			}
+		}
+	}
+
+	if compared < 10 {
+		t.Fatalf("compared %d steps with their cards, so this scan has stopped reading the tour", compared)
 	}
 }
 

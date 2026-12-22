@@ -20974,7 +20974,7 @@ const TOUR_STEPS = [
   {
     target: '#faq-category-card',
     view: 'faq',
-    permission: 'faq:write',
+    permission: 'faqcategories:write',
     title: () => t('tour.faqCategories.title', 'Where it is filed'),
     text: () => t('tour.faqCategories.text',
       'Categories are headings, each under one or none. One that holds articles is made invalid rather than '
@@ -21345,7 +21345,7 @@ const TOUR_STEPS = [
   {
     target: '#template-card',
     view: 'communication',
-    permission: 'communication:write',
+    permission: 'textmodules:write',
     title: () => t('tour.templates.title', 'Answers written once'),
     text: () => t('tour.templates.text',
       'An answer template is offered to whoever writes in a ticket of its team, or of every team, with the '
