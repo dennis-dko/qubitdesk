@@ -321,6 +321,12 @@ func TestEveryRejectedFieldIsNamed(t *testing.T) {
 				"name: %s", call[0])
 		}
 	}
+
+	// What formats a text is refused by the text's name with Html behind it, and
+	// the screen has one box for the two.
+	if !strings.Contains(functionSource(t, asset(t, "/app.js"), "fieldName"), "/Html$/") {
+		t.Error("fieldName leaves the Html on the name a text's formatting is refused by, which no box is labelled with")
+	}
 }
 
 // fieldNames reads FIELD_NAMES out of app.js: the English a rejected field is

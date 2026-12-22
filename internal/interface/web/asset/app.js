@@ -675,7 +675,8 @@ const FIELD_NAMES = {
  * fieldName names a refused field the way the screen names it, in the reader's
  * language. A dynamic field is refused as fields.<name>, the path the request
  * named it by, and is named by its label - which is the installation's own, in
- * whatever language it was written in.
+ * whatever language it was written in. What formats a text is refused as bodyHtml
+ * and named as the text is, because the two stand in one box.
  */
 function fieldName(field) {
   const dynamic = field.startsWith('fields.') ? field.slice('fields.'.length) : null;
@@ -685,7 +686,9 @@ function fieldName(field) {
     return known ? fieldLabel(known) : dynamic;
   }
 
-  return t(`field.${field}`, FIELD_NAMES[field] ?? field);
+  const name = field.replace(/Html$/, '');
+
+  return t(`field.${name}`, FIELD_NAMES[name] ?? name);
 }
 
 /**
