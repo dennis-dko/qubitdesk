@@ -10,7 +10,8 @@ import (
 // wrote it to whom, what it answered, what it said and the files it carried.
 //
 // Message ids are kept bare, without their angle brackets, here and in every
-// article, so that an id written here and one that arrived compare alike.
+// article, so that an id written here and one that arrived compare alike, and
+// none is longer than MaxMessageIDLength.
 type InboundMail struct {
 	From       MailAddress
 	To         []MailAddress
@@ -94,8 +95,10 @@ type InboundFile struct {
 // the size most mail servers refuse past, MaxMailText a text far longer than
 // anybody writes by hand - what is longer is a pasted log, cut with a word that
 // says so - and MaxMailFiles more files than anybody attaches by hand.
+// MaxMessageIDLength is what articles.message_id and in_reply_to hold.
 const (
-	MaxMailBytes = 25 << 20
-	MaxMailText  = 1 << 20
-	MaxMailFiles = 50
+	MaxMailBytes       = 25 << 20
+	MaxMailText        = 1 << 20
+	MaxMailFiles       = 50
+	MaxMessageIDLength = 255
 )

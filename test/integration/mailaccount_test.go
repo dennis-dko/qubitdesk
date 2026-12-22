@@ -210,6 +210,86 @@ func TestReadingAMailboxWritesWhatArrivedIntoTheTickets(t *testing.T) {
 	}
 }
 
+// A message broken in every way a database minds becomes a ticket all the same,
+// on every database: letters of no charset, a NUL in the text, a sender whose
+// name holds a comma without its quotes, an id longer than any column, and a
+// part nothing closes. The answer to it finds it by that id, and another
+// message whose id only ends differently is another message.
+func TestABrokenMessageBecomesATicketAllTheSame(t *testing.T) {
+	t.Parallel()
+
+	long := strings.Repeat("a", 300)
+	port := imapForTheApplication(t,
+		"From: M\xFCller, J\xF6rg <joerg@example.com>\r\nTo: desk@example.com\r\nSubject: Drucker kl\xE4mmt\r\n"+
+			"Message-ID: <"+long+"1@example.com>\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n"+
+			"--b\r\n\r\nEr kl\xE4mmt\x00 auf jeder Seite.\r\n--b\r\nContent-Type: text/plain; name=\"stau \xFC.log\"\r\n\r\nSeite 3",
+		"From: joerg@example.com\r\nTo: desk@example.com\r\nSubject: Noch etwas\r\n"+
+			"Message-ID: <"+long+"2@example.com>\r\n\r\nDer Ausweisleser ist tot.\r\n",
+		"From: joerg@example.com\r\nTo: desk@example.com\r\nSubject: Drucker\r\n"+
+			"Message-ID: <"+long+"3@example.com>\r\nIn-Reply-To: <"+long+"1@example.com>\r\n\r\nImmer noch.\r\n")
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	var made struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/mail-accounts", map[string]any{
+		"name": "Support", "host": "127.0.0.1", "port": port, "username": "desk@example.com",
+		"password": "desk-password", "security": "none", "queueId": theDesk(t, admin), "active": false,
+	}), http.StatusCreated).Data(t, &made)
+
+	var reading struct {
+		Opened   int      `json:"opened"`
+		Answered int      `json:"answered"`
+		Failed   []string `json:"failed"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/mail-accounts/"+strconv.FormatUint(uint64(made.ID), 10)+"/read", nil),
+		http.StatusCreated, http.StatusOK).Data(t, &reading)
+
+	if reading.Opened != 2 || reading.Answered != 1 || len(reading.Failed) != 0 {
+		t.Fatalf("the reading did %+v; want two tickets opened and the answer landed in the first", reading)
+	}
+
+	var page struct {
+		Items []struct {
+			ID          uint   `json:"id"`
+			Title       string `json:"title"`
+			ContactName string `json:"contactName"`
+		} `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/tickets?text=jeder", nil), http.StatusOK).Data(t, &page)
+
+	if len(page.Items) != 1 || page.Items[0].Title != "Drucker klämmt" || page.Items[0].ContactName != "Müller, Jörg" {
+		t.Fatalf("the tickets saying what the broken message says are %+v; want its own, for Jörg", page.Items)
+	}
+
+	ticket := "/tickets/" + strconv.FormatUint(uint64(page.Items[0].ID), 10)
+
+	var articles struct {
+		Items []struct {
+			Body        string `json:"body"`
+			Attachments []struct {
+				Filename string `json:"filename"`
+				Size     int    `json:"size"`
+			} `json:"attachments"`
+		} `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, ticket+"/articles", nil), http.StatusOK).Data(t, &articles)
+
+	if len(articles.Items) != 2 || articles.Items[0].Body != "Er klämmt auf jeder Seite." || articles.Items[1].Body != "Immer noch." {
+		t.Fatalf("the ticket says %+v; want the message whole and the answer to it", articles.Items)
+	}
+
+	if files := articles.Items[0].Attachments; len(files) != 1 || files[0].Filename != "stau ü.log" || files[0].Size != len("Seite 3") {
+		t.Errorf("the message keeps the files %+v; want the log nothing closed", files)
+	}
+}
+
 // A message a reading could not take in is read again once what refused it is
 // put right, over a real IMAP server and on every database: a mailbox whose
 // queue was retired leaves its message flagged, and with the queue offered

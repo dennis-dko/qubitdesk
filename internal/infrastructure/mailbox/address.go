@@ -1,6 +1,8 @@
 package mailbox
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"net/mail"
 	"regexp"
 	"slices"
@@ -96,8 +98,26 @@ func ids(field string) []string {
 	}
 
 	read = slices.DeleteFunc(read, func(id string) bool { return !strings.Contains(id, "@") })
+	read = read[max(0, len(read)-maxReferences):]
 
-	return read[max(0, len(read)-maxReferences):]
+	for i, id := range read {
+		read[i] = kept(id)
+	}
+
+	return read
+}
+
+// kept is an id as an article keeps it: one longer than that as its beginning
+// and a digest of all of it, so that two that begin alike stay two, and an
+// answer naming one finds it.
+func kept(id string) string {
+	if len(id) <= model.MaxMessageIDLength {
+		return id
+	}
+
+	digest := fmt.Sprintf("~%x", sha256.Sum256([]byte(id)))
+
+	return strings.ToValidUTF8(id[:model.MaxMessageIDLength-len(digest)], "") + digest
 }
 
 // maxReferences is how many ids of a message's thread are followed, each a

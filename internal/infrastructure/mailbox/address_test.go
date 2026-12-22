@@ -2,7 +2,9 @@ package mailbox_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
@@ -84,5 +86,30 @@ func TestTheIdsOfAMessageAreReadHoweverTheyAreWritten(t *testing.T) {
 	if message.MessageID != "1@example.com" || message.InReplyTo != "2@example.com" ||
 		!slices.Equal(message.References, []string{"3@example.com", "5@example.com"}) {
 		t.Errorf("it is %q and answers %q after %q", message.MessageID, message.InReplyTo, message.References)
+	}
+}
+
+// TestALongIDStaysAnIDOfItsOwn holds an id longer than an article keeps to
+// staying one: two that end differently are two messages, and an answer names the
+// same one its message is known by. Cut off, the second would be taken for the
+// first come again, and lost.
+func TestALongIDStaysAnIDOfItsOwn(t *testing.T) {
+	long := "a" + strings.Repeat("ä", 200) + "@example.com" // cut within an ä
+	fits := strings.Repeat("a", model.MaxMessageIDLength-len("@example.com")) + "@example.com"
+
+	of := func(id, answers string) *model.InboundMail {
+		return mailbox.Parse(crlf("From: a@example.com", "Message-ID: <"+id+">", "In-Reply-To: <"+answers+">",
+			"References: <"+answers+">", "", "It jams."))
+	}
+
+	first, second := of(long+"1", fits), of(long+"2", long+"1")
+
+	if first.MessageID == second.MessageID || second.InReplyTo != first.MessageID || second.References[0] != first.MessageID {
+		t.Errorf("of two long ids the first is kept as %q, the second as %q, answering %q",
+			first.MessageID, second.MessageID, second.InReplyTo)
+	}
+
+	if first.InReplyTo != fits || len(first.MessageID) > model.MaxMessageIDLength || !utf8.ValidString(first.MessageID) {
+		t.Errorf("an id that fits is kept as %q, and a long one in %d bytes", first.InReplyTo, len(first.MessageID))
 	}
 }

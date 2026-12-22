@@ -116,7 +116,7 @@ func isBase64(r rune) bool {
 // under the name of Latin-1 and the other way round, and either under none, so
 // between those two the bytes decide, and Latin-1 is read as Windows writes it,
 // as every mail program does. No letter comes back broken and none that is not
-// one, because a database refuses both.
+// one, because PostgreSQL refuses both.
 func letters(content []byte, label string, page bool) string {
 	known, name := charset.Lookup(label)
 	if known == nil && page {

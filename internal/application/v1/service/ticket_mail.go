@@ -389,8 +389,8 @@ func (s *TicketApplicationService) mailArticle(mail *model.InboundMail, contact 
 		Sender: model.SenderCustomer, Channel: model.ChannelEmail, CustomerVisible: true,
 		Subject: cut(mail.Subject, model.MaxTicketTitleLength), Body: strings.TrimSpace(body),
 		From: cut(mail.From.String(), maxArticleFrom), To: cut(model.AddressList(mail.To), maxArticleAddresses),
-		Cc: cut(model.AddressList(mail.Cc), maxArticleAddresses), MessageID: cut(mail.MessageID, maxArticleMessageID),
-		InReplyTo: cut(mail.InReplyTo, maxArticleMessageID), CreatedAt: s.now().UTC(),
+		Cc: cut(model.AddressList(mail.Cc), maxArticleAddresses), MessageID: mail.MessageID,
+		InReplyTo: mail.InReplyTo, CreatedAt: s.now().UTC(),
 	}
 
 	if contact != nil {
@@ -501,7 +501,6 @@ func (s *TicketApplicationService) senderContact(ctx context.Context, mail *mode
 const (
 	maxArticleFrom      = 500
 	maxArticleAddresses = 2000
-	maxArticleMessageID = 255
 )
 
 // answeredTicket is the ticket a message answers: the one whose article its
