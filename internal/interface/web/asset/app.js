@@ -17074,9 +17074,9 @@ function editQueue(queue) {
   form.elements.validity.value = validityOf(queue);
   form.elements.portal.checked = queue.portal;
   fillQueueSenders(form, queue.systemAddressId);
-  form.elements.signature.value = queue.signature ?? '';
-  form.elements.autoReply.value = queue.autoReply ?? '';
-  form.elements.followUpRejection.value = queue.followUpRejection ?? '';
+  form.elements.signature.write(queue.signature, queue.signatureHtml);
+  form.elements.autoReply.write(queue.autoReply, queue.autoReplyHtml);
+  form.elements.followUpRejection.write(queue.followUpRejection, queue.followUpRejectionHtml);
 
   fillFollowUps(form);
   form.elements.followUp.value = queue.followUp;
@@ -17140,9 +17140,9 @@ function saveQueue(form) {
     unlockMinutes: Number(form.elements.unlockMinutes.value),
     validity: form.elements.validity.value,
     portal: form.elements.portal.checked,
-    signature: form.elements.signature.value.trim(),
-    autoReply: form.elements.autoReply.value.trim(),
-    followUpRejection: form.elements.followUpRejection.value.trim(),
+    ...form.elements.signature.written(),
+    ...form.elements.autoReply.written(),
+    ...form.elements.followUpRejection.written(),
 
     // Said out loud when there is none: a parent sent as nothing cannot be told
     // apart from one that was not sent, and a correction would keep the old one.

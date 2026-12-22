@@ -185,8 +185,8 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 		p.chooseOption(`#queue-access-list select[data-role="`+agentRole+`"]`, "read"),
 		chromedp.Click(`#form-queue [name="portal"]`, chromedp.ByQuery),
 		p.chooseOptionByText(`#form-queue [name="systemAddressId"]`, "Second level <second@example.com>"),
-		chromedp.SetValue(`#form-queue [name="signature"]`, "Kind regards\n<QBD_QUEUE_Name>", chromedp.ByQuery),
-		chromedp.SetValue(`#form-queue [name="autoReply"]`, "Thank you - ticket <QBD_TICKET_Number>.", chromedp.ByQuery),
+		writeFormatted(`#form-queue [name="signature"]`, "<p>Kind regards<br><strong>&lt;QBD_QUEUE_Name&gt;</strong></p>"),
+		writeFormatted(`#form-queue [name="autoReply"]`, "<p>Thank you - ticket <em>&lt;QBD_TICKET_Number&gt;</em>.</p>"),
 		chromedp.SetValue(`#form-queue [name="followUpRejection"]`, "It is closed.", chromedp.ByQuery),
 		p.click("#queue-submit"))
 	p.waitForText("#table-queue tbody", "Service Desk › Second level")
@@ -301,8 +301,9 @@ func TestTheTeamCardSaysWhomAnAnswerLocksATicketFor(t *testing.T) {
 	}
 }
 
-// queueMailIs fails the case unless the queue form holds the system address
-// the queue card's case had its queue send from.
+// queueMailIs fails the case unless the queue form holds the system address the
+// queue card's case had its queue send from, and the texts of its mail as they
+// were formatted there.
 func (p *page) queueMailIs(which string) {
 	p.t.Helper()
 
@@ -317,16 +318,14 @@ func (p *page) queueMailIs(which string) {
 		p.t.Errorf("%s sends from %q", which, address)
 	}
 
-	if signature := p.value(`#form-queue [name="signature"]`); signature != "Kind regards\n<QBD_QUEUE_Name>" {
-		p.t.Errorf("%s holds %q as its signature", which, signature)
-	}
-
-	if receipt := p.value(`#form-queue [name="autoReply"]`); receipt != "Thank you - ticket <QBD_TICKET_Number>." {
-		p.t.Errorf("%s holds %q as its receipt", which, receipt)
-	}
-
-	if rejection := p.value(`#form-queue [name="followUpRejection"]`); rejection != "It is closed." {
-		p.t.Errorf("%s holds %q as its rejection", which, rejection)
+	for field, want := range map[string]string{
+		"signature":         "<p>Kind regards<br><strong>&lt;QBD_QUEUE_Name&gt;</strong></p>",
+		"autoReply":         "<p>Thank you - ticket <em>&lt;QBD_TICKET_Number&gt;</em>.</p>",
+		"followUpRejection": "<p>It is closed.</p>",
+	} {
+		if got := p.markupIn(`#form-queue [name="` + field + `"]`); got != want {
+			p.t.Errorf("%s holds %q as its %s; want %q", which, got, field, want)
+		}
 	}
 }
 

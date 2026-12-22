@@ -1871,9 +1871,9 @@
             <p class="muted" data-i18n="queue.senderHint">Answers from the team go out from the system address it sends from, and from the outgoing server's own address where it names none. Which team a message written to an address lands in is set with the address, under Communication.</p>
             <div class="grid">
               <label class="wide" data-i18n="field.systemAddressId">Sends from<select name="systemAddressId"></select></label>
-              <label class="wide" data-i18n="field.signature">Signature<textarea name="signature" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
-              <label class="wide" data-i18n="field.autoReply">Receipt<textarea name="autoReply" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
-              <label class="wide" data-i18n="field.followUpRejection">Rejection<textarea name="followUpRejection" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
+              <label class="wide" data-i18n="field.signature">Signature<text-editor name="signature" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></text-editor></label>
+              <label class="wide" data-i18n="field.autoReply">Receipt<text-editor name="autoReply" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></text-editor></label>
+              <label class="wide" data-i18n="field.followUpRejection">Rejection<text-editor name="followUpRejection" rows="4" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></text-editor></label>
             </div>
             <p class="muted" data-i18n="queue.signatureHint">The signature goes under every answer by mail from the team. &lt;QBD_CURRENT_UserFullname&gt;, &lt;QBD_CURRENT_UserFirstname&gt;, &lt;QBD_CURRENT_UserLastname&gt;, &lt;QBD_CURRENT_Email&gt;, &lt;QBD_QUEUE_Name&gt; and &lt;QBD_TICKET_Number&gt; put in who writes it, the team and the ticket. The receipt answers a customer whose message by mail opens a ticket in the team, and the rejection one who answers a finished ticket where the team takes no answer - never a message a program wrote.</p>
           </fieldset>
