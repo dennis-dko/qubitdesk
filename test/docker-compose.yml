@@ -46,6 +46,13 @@ services:
   mysql:
     image: mysql:8.4
     profiles: [mysql, all]
+    # In memory, because every case makes a database of its own and runs the
+    # whole chain of migrations in it, and MySQL commits each of those statements
+    # to the disk by itself: on Docker Desktop's disk one start took forty
+    # seconds and the suite over an hour, and in memory a start takes two.
+    # PostgreSQL, measured the same way, gains nothing by it.
+    tmpfs:
+      - /var/lib/mysql
     environment:
       MYSQL_DATABASE: qubitdesk
       MYSQL_USER: qubitdesk
