@@ -4,6 +4,7 @@ package browser
 
 import (
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -104,28 +105,34 @@ func TestTheLogViewerFollowsARealRestart(t *testing.T) {
 
 	waitForLines(p, "the log viewer never showed a line")
 
+	// Searched for rather than read off the page: a page is the newest five hundred
+	// lines, and the start that sets the database up writes one for every migration
+	// after this one, so sooner or later it is passed over.
+	p.run("look for the line a start writes once",
+		chromedp.SendKeys("#log-search", "starting (dialect=", chromedp.ByID))
+
 	const starts = `[...document.querySelectorAll('#log-output .log-line')]
-		.filter((line) => line.textContent.includes('starting (dialect=')).length`
+		.map((line) => line.textContent.includes('starting (dialect='))`
 
-	var before int
+	p.waitFor("the viewer to show the one start there has been and nothing else", func() bool {
+		var shown []bool
 
-	p.run("count the starts the viewer shows", chromedp.Evaluate(starts, &before))
+		p.run("read the lines the viewer shows", chromedp.Evaluate(starts, &shown))
 
-	if before != 1 {
-		t.Fatalf("the viewer shows %d starts of a process that has started once", before)
-	}
+		return slices.Equal(shown, []bool{true})
+	})
 
 	p.run("restart the application under the viewer",
 		chromedp.Evaluate(`api('/settings/restart', { method: 'POST' }).then(() => true)`, nil, awaitPromise))
 
 	p.waitForText("#log-warning", "started again")
 
-	var after int
+	var after []bool
 
-	p.run("count the starts again", chromedp.Evaluate(starts, &after))
+	p.run("read the lines again", chromedp.Evaluate(starts, &after))
 
-	if after != 2 {
-		t.Errorf("after a restart the viewer shows %d starts; want the old process's and the new one's\n\n%s",
-			after, p.text("#log-output"))
+	if !slices.Equal(after, []bool{true, true}) {
+		t.Errorf("after a restart the viewer shows %d lines; want the old process's start and the new one's\n\n%s",
+			len(after), p.text("#log-output"))
 	}
 }
