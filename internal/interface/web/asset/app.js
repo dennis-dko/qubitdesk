@@ -7843,7 +7843,7 @@ function stepField(parameter, value, markup) {
 
   control.dataset.parameter = parameter.name;
 
-  return fieldLabelled(parameter.name, control, parameter.kind === 'longText');
+  return fieldLabelled(parameter.name, control, parameter.kind === 'text' || parameter.kind === 'longText');
 }
 
 /** A label naming a field as FIELD_NAMES does, around its control. */
@@ -9154,7 +9154,7 @@ function notificationMessage(language, message) {
 
   return el('fieldset', { class: 'notification-message' },
     el('legend', { text: LANGUAGES[language] ?? language }),
-    el('div', { class: 'grid' }, fieldLabelled('subject', subject), fieldLabelled('body', body, true)));
+    el('div', { class: 'grid' }, fieldLabelled('subject', subject, true), fieldLabelled('body', body, true)));
 }
 
 /** What the notification form says, in each language it speaks. */
