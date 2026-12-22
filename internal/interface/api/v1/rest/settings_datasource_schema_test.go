@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // schemaChain is the chain the cases measure against: QubitDesk's first
@@ -82,7 +83,7 @@ func nothingStored(t *testing.T) {
 // Not parallel, because the stored connection is written to the working
 // directory.
 func TestADatabaseTheNextStartCouldNotUseIsNotSaved(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	sqliteWith(t, "foreign", "CREATE TABLE users (id INTEGER)")
 	sqliteWith(t, "newer",
@@ -112,7 +113,7 @@ func TestADatabaseTheNextStartCouldNotUseIsNotSaved(t *testing.T) {
 // documented password. The maintainer chose on 2026-12-03 for this to be
 // confirmed rather than only said.
 func TestAnEmptyDatabaseIsKeptOnlyOnceSomebodySaidSo(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	sqliteWith(t, "empty")
 
@@ -140,7 +141,7 @@ func TestAnEmptyDatabaseIsKeptOnlyOnceSomebodySaidSo(t *testing.T) {
 // not made by asking. A mistyped name looks exactly like a file to be made, and
 // until this the card's own probe made it.
 func TestASQLiteFileThatIsNotThereIsAskedAboutAndNotMade(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	h := schemaHandler()
 
@@ -160,7 +161,7 @@ func TestASQLiteFileThatIsNotThereIsAskedAboutAndNotMade(t *testing.T) {
 // An earlier version's database is saved and says so, because the next start
 // brings it up to this version - after which the earlier one cannot use it.
 func TestAnEarlierVersionsDatabaseIsSavedAndSaysSo(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	sqliteWith(t, "older",
 		"CREATE TABLE gofr_migrations (version BIGINT)",
@@ -181,7 +182,7 @@ func TestAnEarlierVersionsDatabaseIsSavedAndSaysSo(t *testing.T) {
 // card is saved: a database the next start could not use comes back as a failure
 // with its reason, the others as a success that names what was found.
 func TestTheTestButtonSaysWhatTheDatabaseHolds(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(tempdir.New(t))
 
 	sqliteWith(t, "empty")
 	sqliteWith(t, "foreign", "CREATE TABLE users (id INTEGER)")

@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // chainForTest is a chain of three migrations, the first and the last of which
@@ -18,7 +20,7 @@ var chainForTest = NewChain([]int64{20261001000000, 20260730120000, 202612020100
 func sqliteHolding(t *testing.T, statements ...string) Datasource {
 	t.Helper()
 
-	name := filepath.Join(t.TempDir(), "elsewhere")
+	name := filepath.Join(tempdir.New(t), "elsewhere")
 
 	db, err := sql.Open("sqlite", "file:"+name+".db")
 	if err != nil {
@@ -89,7 +91,7 @@ func TestWhatADatabaseHoldsIsReadAgainstTheChain(t *testing.T) {
 // new, empty installation in a file nobody meant to name. Measured before this:
 // the probe answered nil and the file existed afterwards.
 func TestASQLiteFileThatIsNotThereIsReportedAndNotMade(t *testing.T) {
-	name := filepath.Join(t.TempDir(), "typo")
+	name := filepath.Join(tempdir.New(t), "typo")
 
 	got, err := InspectDatasource(context.Background(), Datasource{Dialect: "sqlite", Name: name}, chainForTest)
 	if err != nil || got != ContentsMissing {
@@ -104,7 +106,7 @@ func TestASQLiteFileThatIsNotThereIsReportedAndNotMade(t *testing.T) {
 // A file in a folder that is not there cannot be made by the next start either,
 // which ends on it - so it does not answer, rather than being a file to make.
 func TestASQLiteFileInAFolderThatIsNotThereDoesNotAnswer(t *testing.T) {
-	name := filepath.Join(t.TempDir(), "no-such-folder", "qubitdesk")
+	name := filepath.Join(tempdir.New(t), "no-such-folder", "qubitdesk")
 
 	if got, err := InspectDatasource(context.Background(), Datasource{Dialect: "sqlite", Name: name}, chainForTest); err == nil {
 		t.Errorf("a file in a folder that is not there reads as %q without an error", got)

@@ -12,6 +12,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/migration"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // The migration that gives the shipped priorities their rank in front.
@@ -24,7 +25,7 @@ const prioritiesRenamed = 20261221040000
 func TestTheShippedPrioritiesTakeTheirRankInFront(t *testing.T) {
 	ctx := context.Background()
 
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "priority-test.db")+"?_pragma=foreign_keys(1)")
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(tempdir.New(t), "priority-test.db")+"?_pragma=foreign_keys(1)")
 	if err != nil {
 		t.Fatal(err)
 	}

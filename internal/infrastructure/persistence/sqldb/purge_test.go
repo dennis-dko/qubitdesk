@@ -9,6 +9,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 
 	_ "modernc.org/sqlite"
 )
@@ -35,7 +36,7 @@ func newTestDBWithKeys(t *testing.T) *sql.DB {
 func migratedTestDB(t *testing.T, options string) *sql.DB {
 	t.Helper()
 
-	path := filepath.Join(t.TempDir(), "purge-test.db")
+	path := filepath.Join(tempdir.New(t), "purge-test.db")
 
 	if err := copyMigrated(path); err != nil {
 		t.Fatalf("copy the migrated database: %v", err)

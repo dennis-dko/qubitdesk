@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	appconfig "github.com/dennis-dko/qubitdesk/internal/infrastructure/config"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // contentChain is the chain the cases measure against: QubitDesk's first
@@ -37,7 +38,7 @@ func installerOn(t *testing.T) *server {
 func sqliteHolding(t *testing.T, statements ...string) (answer, file string) {
 	t.Helper()
 
-	name := filepath.ToSlash(filepath.Join(t.TempDir(), "elsewhere"))
+	name := filepath.ToSlash(filepath.Join(tempdir.New(t), "elsewhere"))
 	answer = `{"dialect":"sqlite","name":"` + name + `"}`
 
 	if len(statements) == 0 {

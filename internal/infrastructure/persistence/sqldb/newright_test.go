@@ -11,6 +11,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/migration"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // The migration that hands the text modules' and the categories' rights to
@@ -24,7 +25,7 @@ const rightsHandedOn = 20261221160000
 func TestARoleKeepsWhatItDidWhenTheRightsAreSplit(t *testing.T) {
 	ctx := context.Background()
 
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "rights-test.db")+"?_pragma=foreign_keys(1)")
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(tempdir.New(t), "rights-test.db")+"?_pragma=foreign_keys(1)")
 	if err != nil {
 		t.Fatal(err)
 	}

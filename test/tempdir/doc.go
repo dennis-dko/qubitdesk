@@ -3,7 +3,8 @@
 //
 // A test that runs a program - an instance of the application, a downloaded
 // binary asked for its version, the updater's shell script - leaves files that
-// Windows keeps open for a while after the process has exited. t.TempDir removes
+// Windows keeps open for a while after the process has exited, and so does one
+// that opened a SQLite file, for a moment after it was closed. t.TempDir removes
 // its directory straight away and then fails a test that had passed, with "The
 // directory is not empty" or "being used by another process". The harness, the
 // self-update tests and the updater tests each met it separately, and each had

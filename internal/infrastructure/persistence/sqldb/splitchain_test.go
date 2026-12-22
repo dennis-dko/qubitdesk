@@ -11,6 +11,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/migration"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/sqldb"
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // splitChain is a fresh SQLite database and the migration chain divided at a
@@ -20,7 +21,7 @@ import (
 func splitChain(t *testing.T, version int64) (db *sql.DB, before, after func()) {
 	t.Helper()
 
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "chain-test.db")+"?_pragma=foreign_keys(1)")
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(tempdir.New(t), "chain-test.db")+"?_pragma=foreign_keys(1)")
 	if err != nil {
 		t.Fatal(err)
 	}
