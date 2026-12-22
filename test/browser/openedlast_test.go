@@ -622,10 +622,14 @@ func TestThePortalTicketOpenedLastIsTheOneShown(t *testing.T) {
 	}
 }
 
-// openTicketTitled opens the ticket of the list with the title given.
+// openTicketTitled opens the ticket of the list with the title given, and waits
+// until its card is on screen: the card is filled first and shown once what the
+// ticket is linked with has come, and a case that looked in between found
+// nothing on it to be seen.
 func (p *page) openTicketTitled(title string) {
 	p.pressRowOf("#table-tickets", title)
 	p.waitForText("#ticket-heading", title)
+	p.run("the ticket is on screen", chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
 }
 
 // pressRowOf presses the link in the row of a table that holds the words given,
