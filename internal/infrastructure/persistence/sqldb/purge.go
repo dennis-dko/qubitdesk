@@ -18,7 +18,8 @@ import (
 // is left without an owner and free for somebody else to take, and what the
 // agent wrote in it stays too - signed by an id that names nobody once the
 // account is gone. A customer's contact stays as well, without the account they
-// reached the portal with.
+// reached the portal with, and a colleague the account covered for stays away
+// with nobody covering.
 //
 // This is irreversible. It is used by directory synchronisation, where an
 // account that disappeared upstream must not linger here, and by an
@@ -60,6 +61,7 @@ func (r *UserRepository) PurgeUser(ctx context.Context, userID uint) error {
 			{"changes built", "UPDATE changes SET builder_id = NULL WHERE builder_id = ?"},
 			{"work orders assigned", "UPDATE work_orders SET agent_id = NULL WHERE agent_id = ?"},
 			{"link to a contact", "UPDATE contacts SET user_id = NULL WHERE user_id = ?"},
+			{"covering for the absent", "UPDATE users SET out_of_office_substitute = NULL WHERE out_of_office_substitute = ?"},
 			{"watched tickets", "DELETE FROM ticket_watchers WHERE user_id = ?"},
 			{"notifications by mail", "DELETE FROM notification_mails WHERE notification_id IN " +
 				"(SELECT id FROM notifications WHERE user_id = ?)"},

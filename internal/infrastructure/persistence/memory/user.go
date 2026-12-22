@@ -27,8 +27,23 @@ func NewUserRepository() *UserRepository {
 
 var _ repository.UserRepository = (*UserRepository)(nil)
 
-// withRoleName fills in the display name for the user's role.
-func (r *UserRepository) withRoleName(user *model.User) *model.User {
+// withNames fills in the display names the SQL repository joins in: the user's
+// roles', and its substitute's.
+func (r *UserRepository) withNames(user *model.User) *model.User {
+	if user != nil && user.OutOfOffice != nil {
+		// A copy, because what was read shares the period with what is kept.
+		period := *user.OutOfOffice
+		period.SubstituteName = ""
+
+		if period.SubstituteID != nil {
+			if substitute, err := r.store.get(*period.SubstituteID); err == nil {
+				period.SubstituteName = substitute.Name
+			}
+		}
+
+		user.OutOfOffice = &period
+	}
+
 	if user == nil || r.roles == nil || user.RoleID == 0 {
 		return user
 	}
@@ -66,7 +81,7 @@ func (r *UserRepository) Save(_ context.Context, user *model.User) (*model.User,
 	}
 	r.store.mu.RUnlock()
 
-	return r.withRoleName(r.store.add(user, func(u *model.User, id uint) { u.ID = id })), nil
+	return r.withNames(r.store.add(user, func(u *model.User, id uint) { u.ID = id })), nil
 }
 
 func (r *UserRepository) GetByID(_ context.Context, id uint) (*model.User, error) {
@@ -75,7 +90,7 @@ func (r *UserRepository) GetByID(_ context.Context, id uint) (*model.User, error
 		return nil, err
 	}
 
-	return r.withRoleName(user), nil
+	return r.withNames(user), nil
 }
 
 func (r *UserRepository) GetByEmail(_ context.Context, email string) (*model.User, error) {
@@ -86,7 +101,7 @@ func (r *UserRepository) GetByEmail(_ context.Context, email string) (*model.Use
 		if strings.EqualFold(user.Email, email) {
 			found := *user
 
-			return r.withRoleName(&found), nil
+			return r.withNames(&found), nil
 		}
 	}
 
@@ -105,7 +120,7 @@ func (r *UserRepository) GetByExternalID(_ context.Context, externalID string) (
 		if user.ExternalID == externalID {
 			found := *user
 
-			return r.withRoleName(&found), nil
+			return r.withNames(&found), nil
 		}
 	}
 
@@ -128,7 +143,7 @@ func (r *UserRepository) ForgetExternalIDs(_ context.Context) error {
 func (r *UserRepository) GetAll(_ context.Context) ([]*model.User, error) {
 	users := r.store.all()
 	for _, user := range users {
-		r.withRoleName(user)
+		r.withNames(user)
 	}
 
 	return users, nil
@@ -213,6 +228,19 @@ func (r *UserRepository) SetAccess(_ context.Context, user *model.User) error {
 	return r.store.change(user.ID, func(current *model.User) error {
 		current.DeactivatedAt, current.LockedUntil = copyOf(user.DeactivatedAt), copyOf(user.LockedUntil)
 		current.DeactivatedByDirectory = user.DeactivatedByDirectory
+
+		return nil
+	})
+}
+
+func (r *UserRepository) SetOutOfOffice(_ context.Context, id uint, period *model.OutOfOffice) error {
+	return r.store.change(id, func(current *model.User) error {
+		current.OutOfOffice = nil
+
+		if period != nil {
+			kept := model.OutOfOffice{Start: period.Start, End: period.End, SubstituteID: copyOf(period.SubstituteID)}
+			current.OutOfOffice = &kept
+		}
 
 		return nil
 	})

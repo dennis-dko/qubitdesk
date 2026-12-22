@@ -3033,6 +3033,29 @@
         <p class="muted" id="push-state" hidden data-i18n="push.pushed">The notifications are pushed to this browser, even while no page of it is open. On a computer the browser has to be running for that, in the background will do; one that was closed shows them when it is started again within the hour, as long as they still hold.</p>
       </div>
 
+      <!-- When the account is away and who covers for it meanwhile. Beside what
+           the account is told, because that is what an absence changes. -->
+      <form method="post" id="form-out-of-office" class="card form" data-tab="notices" data-perm="tickets:read">
+        <h2 data-i18n="away.title">Out of office</h2>
+        <p class="muted" data-i18n="away.hint">The days you are away, the first and the last included, and the colleague who covers for you meanwhile.</p>
+        <div class="grid">
+          <label data-i18n="away.start">First day
+            <input type="date" name="start" required>
+          </label>
+          <label data-i18n="away.end">Last day
+            <input type="date" name="end" required>
+          </label>
+          <label class="wide" data-i18n="away.substitute">Substitute
+            <select name="substituteId" id="away-substitute"></select>
+          </label>
+        </div>
+        <p class="muted" id="away-state"></p>
+        <div class="row">
+          <button type="submit" data-i18n="action.save">Save</button>
+          <button type="button" class="secondary" id="away-clear" hidden data-i18n="away.clear">I am not away</button>
+        </div>
+      </form>
+
       <!-- The way in, from the plainest to the most particular: the password
            everybody has, the second factor anybody can add, then passkeys and the
            organisation's sign-in, which are only offered where they work. -->

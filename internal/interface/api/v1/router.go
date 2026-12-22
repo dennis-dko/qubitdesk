@@ -47,6 +47,7 @@ type Handlers struct {
 	AdminLog     *rest.AdminLogHandler
 	Push         *rest.PushHandler
 	Pictures     *rest.PictureHandler
+	OutOfOffice  *rest.OutOfOfficeHandler
 
 	SysConfig *rest.SysConfigHandler
 	Calendars *rest.CalendarHandler
@@ -195,6 +196,11 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.PUT(base+"/me/dashboard", h.Auth.SetDashboard)
 	app.PUT(base+"/me/timezone", h.Auth.SetTimezone)
 	app.PUT(base+"/me/tour", h.Auth.SetTourSeen)
+
+	// When the caller is away, and who covers for them meanwhile.
+	app.PUT(base+"/me/out-of-office", h.OutOfOffice.SetMine)
+	app.DELETE(base+"/me/out-of-office", h.OutOfOffice.ClearMine)
+	app.GET(base+"/me/substitutes", h.OutOfOffice.Substitutes)
 
 	// The picture somebody is shown by, in place of their name on the bar.
 	app.GET(base+"/me/picture", h.Pictures.Get)

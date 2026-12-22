@@ -98,6 +98,11 @@ type User struct {
 	// by switching it on again. Taken out of use by an administrator, it stays
 	// out until an administrator puts it back. Written with the two above.
 	DeactivatedByDirectory bool
+
+	// OutOfOffice is when the account is away and who covers for it, nil where
+	// it has said nothing; see OutOfOfficeAt for what an ended one means. Written
+	// only by UserRepository.SetOutOfOffice, for the reason DeactivatedAt is.
+	OutOfOffice *OutOfOffice
 }
 
 // Supported interface languages.

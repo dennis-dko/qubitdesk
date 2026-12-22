@@ -37,8 +37,10 @@ var accountExport = []struct {
 }{
 	{"account", "SELECT u.id, u.name, u.email, COALESCE(r.name, '') AS role, u.language, u.theme, " +
 		"u.timezone, u.is_external, u.external_id, u.totp_enabled, u.must_change_password, u.tour_seen, u.dashboard, " +
-		"u.deactivated_at, u.locked_until, u.deactivated_by_directory " +
-		"FROM users u LEFT JOIN roles r ON r.id = u.role_id WHERE u.id = ?"},
+		"u.deactivated_at, u.locked_until, u.deactivated_by_directory, " +
+		"u.out_of_office_start, u.out_of_office_end, COALESCE(s.name, '') AS out_of_office_substitute " +
+		"FROM users u LEFT JOIN roles r ON r.id = u.role_id LEFT JOIN users s ON s.id = u.out_of_office_substitute " +
+		"WHERE u.id = ?"},
 	{"owned-tickets", "SELECT t.id, t.number, t.title, s.name AS state, t.created_at " +
 		"FROM tickets t LEFT JOIN ticket_states s ON s.id = t.state_id WHERE t.owner_id = ? ORDER BY t.id"},
 	{"tickets-responsible-for", "SELECT t.id, t.number, t.title, s.name AS state, t.created_at " +

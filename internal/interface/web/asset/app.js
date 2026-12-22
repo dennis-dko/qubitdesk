@@ -521,6 +521,7 @@ const FIELD_NAMES = {
   displayName: 'Display name',
   domains: 'Mail domains',
   email: 'Email',
+  end: 'Last day',
   events: 'Events',
   fax: 'Fax',
   field: 'Field',
@@ -628,10 +629,12 @@ const FIELD_NAMES = {
   solutionMinutes: 'Solution (minutes)',
   sort: 'Sorted by',
   sourceObject: 'From',
+  start: 'First day',
   state: 'State',
   stateId: 'State',
   street: 'Street',
   subject: 'Subject',
+  substituteId: 'Substitute',
   switchedOff: 'Notifications you take',
   syncSchedule: 'Schedule',
   systemAddressId: 'Sends from',
@@ -17297,6 +17300,7 @@ function fillSettingsForm() {
 
   // Each of these guards itself against somebody part way through its form.
   fillMyTimezone();
+  fillOutOfOffice();
   drawNotifyState();
   drawPushState();
 }
@@ -21035,6 +21039,14 @@ const TOUR_STEPS = [
       'What happens to your tickets is said on the screen while a page is open. Here this '
       + 'browser can say it as a notification as well, and receive it while it is closed '
       + 'where the installation allows that.'),
+  },
+  {
+    target: '#form-out-of-office',
+    view: 'settings',
+    title: () => t('tour.away.title', 'Out of office'),
+    text: () => t('tour.away.text',
+      'The days you are away and the colleague who covers for you meanwhile - entered '
+      + 'ahead of a holiday, and taken back if you are back early.'),
   },
   {
     target: '#form-password',
@@ -26454,6 +26466,94 @@ function wireTimezones() {
     '/settings/timezone', () => 'UTC');
 }
 
+// ------------------------------------------------------------ out of office
+
+/**
+ * Draws the account's absence on My account: its days, who covers, and the
+ * colleagues there are to choose from.
+ *
+ * The colleagues are asked for each time, because who is in use changes while
+ * the screen stays open. An absence whose last day is over arrives as none, so
+ * the card starts empty again without anybody clearing it. A colleague named
+ * before and out of use since is kept in the list, because the server keeps
+ * them where they were named - left out, saving the days would quietly take the
+ * substitute away.
+ */
+async function fillOutOfOffice() {
+  const form = $('#form-out-of-office');
+  if (!form || !can('tickets:read') || beingEdited(form)) return;
+
+  const people = (await api('/me/substitutes'))?.items ?? [];
+
+  // Not over somebody who started on it while the list was on its way.
+  if (beingEdited(form)) return;
+
+  const away = me.user?.outOfOffice ?? null;
+  const options = people.map((person) => new Option(person.name, String(person.id)));
+
+  if (away?.substituteId && !people.some((person) => person.id === away.substituteId)) {
+    options.push(new Option(away.substituteName, String(away.substituteId)));
+  }
+
+  const select = form.elements.substituteId;
+
+  select.replaceChildren(new Option(t('away.nobody', 'Nobody'), ''), ...options);
+  select.value = away?.substituteId ? String(away.substituteId) : '';
+
+  setDateField(form.elements.start, away?.start ?? '');
+  setDateField(form.elements.end, away?.end ?? '');
+
+  $('#away-clear').hidden = !away;
+  $('#away-state').textContent = awaySentence(away);
+}
+
+/** What My account says about an absence, as the server last answered it. */
+function awaySentence(away) {
+  if (!away) return '';
+
+  const when = away.away
+    ? fillIn(t('away.under', 'Away until {0}.'), [fmtDate(away.end)])
+    : fillIn(t('away.planned', 'Away from {0} to {1}.'), [fmtDate(away.start), fmtDate(away.end)]);
+
+  const who = away.substituteName
+    ? fillIn(t('away.covered', '{0} covers for you.'), [away.substituteName])
+    : t('away.uncovered', 'Nobody covers for you.');
+
+  return `${when} ${who}`;
+}
+
+function wireOutOfOffice() {
+  const form = $('#form-out-of-office');
+  if (!form) return;
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+
+    const substitute = form.elements.substituteId.value;
+
+    saveForm(form,
+      () => api('/me/out-of-office', {
+        method: 'PUT',
+        body: JSON.stringify({
+          start: form.elements.start.value,
+          end: form.elements.end.value,
+          ...(substitute ? { substituteId: Number(substitute) } : {}),
+        }),
+      }),
+      t('away.saved', 'Absence saved'),
+      refreshAll);
+  });
+
+  // Through saveForm as well, so that what was typed into the card goes with
+  // the absence rather than being kept as a draft of one nobody wants.
+  $('#away-clear').addEventListener('click', () => {
+    saveForm(form,
+      () => api('/me/out-of-office', { method: 'DELETE' }),
+      t('away.cleared', 'You are not away any more'),
+      refreshAll);
+  });
+}
+
 // ------------------------------------------------------------------- theme
 
 /**
@@ -28311,6 +28411,7 @@ async function init() {
     wireTokens();
     wireDirectorySync();
     wireTimezones();
+    wireOutOfOffice();
     wireOperational();
     wireTelemetry();
     wireRestart();

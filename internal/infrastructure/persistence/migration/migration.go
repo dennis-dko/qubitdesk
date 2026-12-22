@@ -407,6 +407,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261223180000: {UP: func(d migration.Datasource) error { return addInvalidForNowToTicketPriorities(d, dialect) }},
 		20261223190000: {UP: func(d migration.Datasource) error { return addInvalidForNowToTicketStates(d, dialect) }},
 		20261223200000: {UP: func(d migration.Datasource) error { return addInvalidForNowToTicketTypes(d, dialect) }},
+		20261224010000: {UP: func(d migration.Datasource) error { return addUserOutOfOfficeStart(d, dialect) }},
+		20261224020000: {UP: func(d migration.Datasource) error { return addUserOutOfOfficeEnd(d, dialect) }},
+		20261224030000: {UP: func(d migration.Datasource) error { return addUserOutOfOfficeSubstitute(d, dialect) }},
 	})
 }
 
@@ -3483,4 +3486,25 @@ func addInvalidForNowToTicketStates(d migration.Datasource, dialect string) erro
 func addInvalidForNowToTicketTypes(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE ticket_types ADD COLUMN invalid_for_now %s NOT NULL DEFAULT %s`,
 		boolean(dialect), falseLiteral(dialect)))
+}
+
+// addUserOutOfOfficeStart keeps the first day an account is away, which the help
+// desk QubitDesk follows keeps on the account; see model.OutOfOffice. A day is
+// midnight UTC of the calendar day, as every stored date is.
+func addUserOutOfOfficeStart(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE users ADD COLUMN out_of_office_start %s NULL`, timestamp(dialect)))
+}
+
+// addUserOutOfOfficeEnd keeps the last day an account is away.
+func addUserOutOfOfficeEnd(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE users ADD COLUMN out_of_office_end %s NULL`, timestamp(dialect)))
+}
+
+// addUserOutOfOfficeSubstitute keeps the account covering for one that is away.
+// A key into its own table: erasing an account clears it wherever that account
+// covers (sqldb.PurgeUser), and a restore writes it once every account is in
+// (sqldb.SelfReferences).
+func addUserOutOfOfficeSubstitute(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE users ADD COLUMN out_of_office_substitute %s REFERENCES users(id)`,
+		foreignKeyID(dialect)))
 }

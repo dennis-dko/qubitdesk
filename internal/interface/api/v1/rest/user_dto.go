@@ -95,6 +95,10 @@ type UserResponse struct {
 	// on again - where one an administrator deactivated waits for them.
 	DeactivatedByDirectory bool `json:"deactivatedByDirectory"`
 
+	// OutOfOffice is when the account is away and who covers for it, while that
+	// has not ended where the account keeps its days; null otherwise.
+	OutOfOffice *OutOfOfficeResponse `json:"outOfOffice"`
+
 	// Version is what the account form sends back to be refused, as
 	// changedMeanwhile, if the name or the address has changed since.
 	Version string `json:"version"`
@@ -234,6 +238,7 @@ func newUserResponse(r *common.UserResult, instanceTimezone string) UserResponse
 		LockedUntil: lockedUntilOf(r.Access, r.LockedUntil,
 			model.EffectiveTimezone(r.Timezone, instanceTimezone)),
 		DeactivatedByDirectory: r.DeactivatedByDirectory,
+		OutOfOffice:            outOfOfficeOf(r.OutOfOffice, r.Timezone, instanceTimezone, time.Now()),
 		Version:                r.Version,
 	}
 }
@@ -283,6 +288,7 @@ func newUserResponseFromModel(u *model.User, instanceTimezone string) UserRespon
 		LockedUntil:        lockedUntilOf(access, u.LockedUntil, u.TimezoneOf(instanceTimezone)),
 
 		DeactivatedByDirectory: u.DeactivatedByDirectory,
+		OutOfOffice:            outOfOfficeOf(u.OutOfOffice, u.Timezone, instanceTimezone, time.Now()),
 		Version:                common.AccountVersion(u),
 	}
 }

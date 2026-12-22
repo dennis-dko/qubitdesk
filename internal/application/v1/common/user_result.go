@@ -61,6 +61,10 @@ type UserResult struct {
 	LockedUntil            *time.Time
 	DeactivatedByDirectory bool
 
+	// OutOfOffice is the account's absence as it is kept; whether it still stands
+	// depends on the day it is read on, which the caller decides.
+	OutOfOffice *model.OutOfOffice
+
 	// Version is what the account form sends back; see Version.
 	Version string
 }
@@ -95,6 +99,7 @@ func NewUserResultFromModel(userModels ...*model.User) []*UserResult {
 			LockedUntil:        userModel.LockedUntil,
 
 			DeactivatedByDirectory: userModel.DeactivatedByDirectory,
+			OutOfOffice:            userModel.OutOfOffice,
 			Version:                AccountVersion(userModel),
 		})
 	}

@@ -2,6 +2,7 @@ package sqldb
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strconv"
 	"strings"
@@ -12,13 +13,14 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/security"
 )
 
-// userSelect reads a user with their role name joined in, so callers can
-// display one without a second query.
+// userSelect reads a user with their role's name and their substitute's joined
+// in, so callers can display either without a second query.
 const userSelect = `SELECT u.id, u.name, u.email, u.role_id, COALESCE(r.name, ''),
 	u.password_hash, u.must_change_password, u.is_system,
 	u.totp_secret, u.totp_enabled, u.language, u.is_external, u.external_id, u.timezone,
-	u.tour_seen, u.theme, u.dashboard, u.deactivated_at, u.locked_until, u.deactivated_by_directory
-	FROM users u LEFT JOIN roles r ON r.id = u.role_id`
+	u.tour_seen, u.theme, u.dashboard, u.deactivated_at, u.locked_until, u.deactivated_by_directory,
+	u.out_of_office_start, u.out_of_office_end, u.out_of_office_substitute, COALESCE(s.name, '')
+	FROM users u LEFT JOIN roles r ON r.id = u.role_id LEFT JOIN users s ON s.id = u.out_of_office_substitute`
 
 // UserRepository stores users in a SQL database.
 type UserRepository struct {
@@ -346,6 +348,34 @@ func (r *UserRepository) SetAccess(ctx context.Context, user *model.User) error 
 	return nil
 }
 
+func (r *UserRepository) SetOutOfOffice(ctx context.Context, id uint, period *model.OutOfOffice) error {
+	var (
+		start, end any
+		substitute any
+	)
+
+	if period != nil {
+		start, end = model.CalendarDay(period.Start), model.CalendarDay(period.End)
+
+		if period.SubstituteID != nil {
+			substitute = *period.SubstituteID
+		}
+	}
+
+	found, err := r.update(ctx, "users",
+		"UPDATE users SET out_of_office_start = ?, out_of_office_end = ?, out_of_office_substitute = ? WHERE id = ?",
+		id, start, end, substitute, id)
+	if err != nil {
+		return apperror.Internal(err)
+	}
+
+	if !found {
+		return apperror.NotFound("user", strconv.FormatUint(uint64(id), 10))
+	}
+
+	return nil
+}
+
 func (r *UserRepository) Delete(ctx context.Context, id uint) error {
 	var affected int64
 
@@ -388,15 +418,29 @@ func (r *UserRepository) scanUser(s scanner) (*model.User, error) {
 		dashboard   string
 		deactivated dateTime
 		lockedUntil dateTime
+		awayFrom    dateTime
+		awayUntil   dateTime
+		substitute  sql.NullInt64
+		covering    string
 	)
 
 	err := s.Scan(&user.ID, &user.Name, &user.Email, &user.RoleID, &user.RoleName,
 		&user.PasswordHash, &user.MustChangePassword, &user.IsSystem,
 		&user.TOTPSecret, &user.TOTPEnabled, &user.Language, &user.IsExternal, &user.ExternalID,
 		&user.Timezone, &user.TourSeen, &user.Theme, &dashboard,
-		&deactivated, &lockedUntil, &user.DeactivatedByDirectory)
+		&deactivated, &lockedUntil, &user.DeactivatedByDirectory,
+		&awayFrom, &awayUntil, &substitute, &covering)
 	if err != nil {
 		return nil, err
+	}
+
+	if awayFrom.Valid && awayUntil.Valid {
+		user.OutOfOffice = &model.OutOfOffice{
+			Start:          model.CalendarDay(awayFrom.Time.UTC()),
+			End:            model.CalendarDay(awayUntil.Time.UTC()),
+			SubstituteID:   optionalID(substitute),
+			SubstituteName: covering,
+		}
 	}
 
 	user.Dashboard = model.DashboardOf(dashboard)

@@ -80,6 +80,11 @@ type UserRepository interface {
 	// the two moments, which would be transposed without a word.
 	SetAccess(ctx context.Context, user *model.User) error
 
+	// SetOutOfOffice writes when the account is away and who covers for it, or
+	// with nil that it is not away - its three columns in one statement - and
+	// nothing else, for the reason SetAccess is the only writer of its own.
+	SetOutOfOffice(ctx context.Context, id uint, period *model.OutOfOffice) error
+
 	Delete(ctx context.Context, id uint) error
 }
 

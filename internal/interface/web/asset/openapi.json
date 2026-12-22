@@ -663,6 +663,83 @@
         }
       }
     },
+    "/me/out-of-office": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Say when you are away and who covers for you",
+        "description": "Takes `tickets:read`. Both days are included and read where your account keeps its days. The period may lie ahead, cannot end before today, and replaces whatever you said before. The substitute is a colleague in use on the staff side, never yourself - GET /me/substitutes lists them - and may be left out for nobody. Answers your account, whose outOfOffice says the absence while it stands and whether it has begun.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The first day away."
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The last day away."
+                  },
+                  "substituteId": {
+                    "type": "integer",
+                    "description": "The account covering meanwhile; left out for nobody."
+                  }
+                }
+              },
+              "example": {
+                "start": "2026-12-24",
+                "end": "2027-01-02",
+                "substituteId": 4
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Your account"
+          },
+          "400": {
+            "description": "A day is missing, the period ends before it begins or before today, or the substitute is yourself, nobody there is, or not on the staff side"
+          },
+          "409": {
+            "description": "The substitute is out of use"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Say you are not away",
+        "description": "Takes `tickets:read`. Back early, or a holiday called off: what you said before stops at once.",
+        "responses": {
+          "204": {
+            "description": "Not away"
+          }
+        }
+      }
+    },
+    "/me/substitutes": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Who can cover for you",
+        "description": "Takes `tickets:read`: the colleagues in use on the staff side, by name, yourself left out.",
+        "responses": {
+          "200": {
+            "description": "Accounts"
+          }
+        }
+      }
+    },
     "/me/passkeys": {
       "get": {
         "tags": [

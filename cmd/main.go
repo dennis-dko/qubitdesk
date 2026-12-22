@@ -1275,10 +1275,11 @@ func main() {
 			WithImageUpdater(imageupdate.New(os.Getenv("QUBITDESK_UPDATE_REQUESTS"))).
 			WithConnection(ds).
 			WithMigrationChain(chain),
-		Backups:  rest.NewBackupHandler(backups, authorizer),
-		Pictures: rest.NewPictureHandler(pictures, authorizer),
-		Holidays: rest.NewHolidayHandler(settingsService, authorizer),
-		Sheets:   rest.NewSheetHandler(userSheets, roleSheets, authorizer),
+		Backups:     rest.NewBackupHandler(backups, authorizer),
+		Pictures:    rest.NewPictureHandler(pictures, authorizer),
+		OutOfOffice: rest.NewOutOfOfficeHandler(userDomain, authorizer, instanceTimezone),
+		Holidays:    rest.NewHolidayHandler(settingsService, authorizer),
+		Sheets:      rest.NewSheetHandler(userSheets, roleSheets, authorizer),
 		Passkeys: rest.NewPasskeyHandler(passkeys, sessions, authorizer, instanceName).
 			WithMaintenance(maintenanceState).
 			WithTimezone(instanceTimezone),
