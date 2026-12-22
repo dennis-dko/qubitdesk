@@ -54,7 +54,7 @@ func (s *TicketApplicationService) openForCustomer(
 	for _, agent := range []struct{ to, chosen **uint }{
 		{&ticket.OwnerID, &chosen.OwnerID}, {&ticket.ResponsibleID, &chosen.ResponsibleID},
 	} {
-		if *agent.to, err = s.staff(ctx, *agent.chosen, now); refusedChoice(err) {
+		if *agent.to, err = s.staff(ctx, *agent.chosen, ticket.QueueID, now); refusedChoice(err) {
 			*agent.to, err = nil, nil
 		}
 

@@ -228,11 +228,13 @@ func (s *TicketApplicationService) chosenType(ctx context.Context, id *uint) (ui
 // which each caller refuses as the field that named it.
 var errNotStaff = errors.New("not an account on the staff side")
 
-// staff is the account a request newly names as owner or responsible: one that
-// exists, works on the staff side - holds a role the agents use, whatever it is
-// called - and is in use at now. A customer's account owns no ticket, and one out
-// of use is given none.
-func (s *TicketApplicationService) staff(ctx context.Context, id *uint, now time.Time) (*uint, error) {
+// staff is the account a request newly names as owner or responsible of a
+// ticket in the queue: one that exists, works on the staff side - holds a role
+// the agents use, whatever it is called - is in use at now, and may work in the
+// queue. A customer's account owns no ticket, one out of use is given none, and
+// one that cannot open the ticket is not made the person it waits for - the
+// list of whom a ticket can be given to asks the same of everyone it offers.
+func (s *TicketApplicationService) staff(ctx context.Context, id *uint, queueID uint, now time.Time) (*uint, error) {
 	if id == nil {
 		return nil, nil
 	}
@@ -259,9 +261,97 @@ func (s *TicketApplicationService) staff(ctx context.Context, id *uint, now time
 		return nil, err
 	}
 
+	works, err := s.worksIn(ctx, user, held, queueID)
+	if err != nil {
+		return nil, err
+	}
+
+	if !works {
+		return nil, fmt.Errorf("%w: may not work in queue %d", errNotStaff, queueID)
+	}
+
 	chosen := user.ID
 
 	return &chosen, nil
+}
+
+// worksIn reports whether an account, holding the roles given, may work on the
+// tickets of a queue: the right to work on tickets, from any of its roles, and
+// a reach into the queue that lets it work there, from any of them too.
+func (s *TicketApplicationService) worksIn(
+	ctx context.Context,
+	user *model.User,
+	held []*model.Role,
+	queueID uint,
+) (bool, error) {
+	queue, err := s.queues.GetByID(ctx, queueID)
+	if err != nil {
+		return false, err
+	}
+
+	worker := principalOf(user, held)
+	level, reached := Reach(worker, queue)
+
+	return worker.Can(model.PermTicketWrite) && reached && level == model.AccessWrite, nil
+}
+
+// dropWhoCannotWorkThere takes the owner and the responsible agent who may not
+// work in the queue a ticket was moved into off it - kept, the ticket would
+// wait for somebody who cannot open it - and the lock with the owner, as the
+// help desk QubitDesk follows does on every move. One the change itself names
+// was checked as it was chosen.
+func (s *TicketApplicationService) dropWhoCannotWorkThere(
+	ctx context.Context,
+	ticket *model.Ticket,
+	cmd command.UpdateTicketCommand,
+	change *history,
+) error {
+	for _, person := range []struct {
+		id    **uint
+		event model.HistoryEvent
+		named bool
+	}{
+		{&ticket.OwnerID, model.HistoryOwner, cmd.OwnerID != nil},
+		{&ticket.ResponsibleID, model.HistoryResponsible, cmd.ResponsibleID != nil},
+	} {
+		if *person.id == nil || person.named {
+			continue
+		}
+
+		works := false
+
+		user, err := s.users.GetByID(ctx, **person.id)
+
+		switch {
+		case apperror.KindOf(err) == apperror.KindNotFound:
+		case err != nil:
+			return err
+		default:
+			held, err := rolesOf(ctx, s.roles, user)
+			if err != nil {
+				return err
+			}
+
+			if works, err = s.worksIn(ctx, user, held, ticket.QueueID); err != nil {
+				return err
+			}
+		}
+
+		if works {
+			continue
+		}
+
+		change.add(person.event, s.nameOf(ctx, *person.id), "")
+		*person.id = nil
+
+		if person.event == model.HistoryOwner && ticket.Locked {
+			change.add(model.HistoryLock, strconv.FormatBool(true), strconv.FormatBool(false))
+			ticket.Locked = false
+			ticket.LockedAt = nil
+		}
+	}
+
+	return nil
 }
 
 // changeCatalog applies what a change says about the state, the priority and the
@@ -357,7 +447,7 @@ func (s *TicketApplicationService) changePeople(
 	change *history,
 	now time.Time,
 ) error {
-	owner, err := s.person(ctx, ticket.OwnerID, cmd.OwnerID, cmd.ClearOwner, now)
+	owner, err := s.person(ctx, ticket.OwnerID, cmd.OwnerID, cmd.ClearOwner, ticket.QueueID, now)
 	if errors.Is(err, errNotStaff) {
 		return apperror.InvalidFields("ownerId")
 	}
@@ -376,7 +466,7 @@ func (s *TicketApplicationService) changePeople(
 		ticket.OwnerID = owner
 	}
 
-	responsible, err := s.person(ctx, ticket.ResponsibleID, cmd.ResponsibleID, cmd.ClearResponsible, now)
+	responsible, err := s.person(ctx, ticket.ResponsibleID, cmd.ResponsibleID, cmd.ClearResponsible, ticket.QueueID, now)
 	if errors.Is(err, errNotStaff) {
 		return apperror.InvalidFields("responsibleId")
 	}
@@ -455,6 +545,7 @@ func (s *TicketApplicationService) person(
 	ctx context.Context,
 	current, given *uint,
 	clear bool,
+	queueID uint,
 	now time.Time,
 ) (*uint, error) {
 	switch {
@@ -463,7 +554,7 @@ func (s *TicketApplicationService) person(
 	case given != nil && sameID(given, current):
 		return current, nil
 	case given != nil:
-		return s.staff(ctx, given, now)
+		return s.staff(ctx, given, queueID, now)
 	default:
 		return current, nil
 	}

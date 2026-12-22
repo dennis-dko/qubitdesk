@@ -98,8 +98,10 @@ func TestAMessageOpensTheTicketItsMailFiltersChoose(t *testing.T) {
 			{Header: "From", Pattern: "billing@vendor.example", Address: true},
 		},
 		Set: &command.MailFilterSetCommand{
+			// The administrator works in the queue the filter puts the ticket in,
+			// which an owner has to: the agent only reads it.
 			QueueID: &f.readOnly.ID, StateID: &f.states["pending-reminder"].ID, PendingMinutes: 60,
-			PriorityID: &f.priority["high"].ID, OwnerID: &f.agentUser.ID, ContactID: &ann.ID,
+			PriorityID: &f.priority["high"].ID, OwnerID: &f.admin.User.ID, ContactID: &ann.ID,
 			OrganisationID: &acme.ID, ServiceLevelID: &gold.ID,
 		},
 	}); err != nil {
@@ -125,7 +127,7 @@ func TestAMessageOpensTheTicketItsMailFiltersChoose(t *testing.T) {
 		t.Errorf("the ticket waits in state %d until %v; want the filter's state for an hour", ticket.StateID, ticket.PendingUntil)
 	}
 
-	if ticket.PriorityID != f.priority["high"].ID || ticket.OwnerID == nil || *ticket.OwnerID != f.agentUser.ID ||
+	if ticket.PriorityID != f.priority["high"].ID || ticket.OwnerID == nil || *ticket.OwnerID != f.admin.User.ID ||
 		ticket.OrganisationID == nil || *ticket.OrganisationID != acme.ID ||
 		ticket.ServiceLevelID == nil || *ticket.ServiceLevelID != gold.ID || ticket.FirstResponseDue == nil {
 		t.Errorf("the ticket was opened as %+v; want the filter's priority, owner, organisation and service level", ticket)

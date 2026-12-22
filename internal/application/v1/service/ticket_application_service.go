@@ -431,13 +431,13 @@ func (s *TicketApplicationService) CreateTicket(
 		return nil, err
 	}
 
-	if ticket.OwnerID, err = s.staff(ctx, cmd.OwnerID, now); errors.Is(err, errNotStaff) {
+	if ticket.OwnerID, err = s.staff(ctx, cmd.OwnerID, ticket.QueueID, now); errors.Is(err, errNotStaff) {
 		return nil, apperror.InvalidFields("ownerId")
 	} else if err != nil {
 		return nil, err
 	}
 
-	if ticket.ResponsibleID, err = s.staff(ctx, cmd.ResponsibleID, now); errors.Is(err, errNotStaff) {
+	if ticket.ResponsibleID, err = s.staff(ctx, cmd.ResponsibleID, ticket.QueueID, now); errors.Is(err, errNotStaff) {
 		return nil, apperror.InvalidFields("responsibleId")
 	} else if err != nil {
 		return nil, err
@@ -549,6 +549,12 @@ func (s *TicketApplicationService) UpdateTicket(
 	// lock keeps the lock it asked for.
 	if moved && ticket.Locked && cmd.Locked == nil {
 		if err := s.releaseOnMove(ctx, ticket, change); err != nil {
+			return nil, err
+		}
+	}
+
+	if moved {
+		if err := s.dropWhoCannotWorkThere(ctx, ticket, cmd, change); err != nil {
 			return nil, err
 		}
 	}
