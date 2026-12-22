@@ -25,7 +25,7 @@ var written = []struct {
 }{
 	// What the page's editor writes, in the two engines it is typed in.
 	{"a line", `Hello`, `<p>Hello</p>`},
-	{"two paragraphs of Chrome's", `<div>Hello</div><div>World</div>`, `<p>Hello</p><p>World</p>`},
+	{"two lines of Chrome's", `<div>Hello</div><div>World</div>`, `<p>Hello<br>World</p>`},
 	{"two paragraphs", `<p>Hello</p><p>World</p>`, `<p>Hello</p><p>World</p>`},
 	{"an empty line between", `<p>a</p><p><br></p><p>b</p>`, `<p>a</p><p><br></p><p>b</p>`},
 	{"empty lines around", `<p><br></p><p>a</p><p>&nbsp;</p><p></p>`, `<p>a</p>`},
@@ -68,7 +68,7 @@ var written = []struct {
 	{"entries of paragraphs", `<ul><li><p>a</p></li><li><p>b</p><p>c</p></li></ul>`,
 		`<ul><li>a</li><li><p>b</p><p>c</p></li></ul>`},
 	{"entries that say nothing", `<ul><li><br></li><li>a</li><li> </li></ul><ol><li></li></ol>`, `<ul><li>a</li></ul>`},
-	{"an entry without a list", `<li>a</li><li>b</li>`, `<p>a</p><p>b</p>`},
+	{"an entry without a list", `<li>a</li><li>b</li>`, `<p>a<br>b</p>`},
 	{"a quote", `<blockquote>a</blockquote>`, `<blockquote><p>a</p></blockquote>`},
 	{"a quote in a quote", `<blockquote><p>a</p><blockquote><p>b</p></blockquote></blockquote>`,
 		`<blockquote><p>a</p><blockquote><p>b</p></blockquote></blockquote>`},
@@ -87,7 +87,7 @@ var written = []struct {
 	{"a table that only lays a page out", `<table><tr><td>a</td></tr><tr><td><p>b</p></td></tr></table>`, `<p>a</p><p>b</p>`},
 	{"tables in a table", `<table><tr><td>a</td><td><table><tr><td>b</td><td>c</td></tr></table></td></tr></table>`,
 		`<p>a</p><table><tbody><tr><td>b</td><td>c</td></tr></tbody></table>`},
-	{"a table said to lay a page out", `<table role="presentation"><tr><td>a</td><td>b</td></tr></table>`, `<p>a</p><p>b</p>`},
+	{"a table said to lay a page out", `<table role="presentation"><tr><td>a</td><td>b</td></tr></table>`, `<p>a<br>b</p>`},
 
 	// Links.
 	{"a link", `<a href="https://example.com/a?b=1&amp;c=2" onclick="x()" target="_blank">here</a>`,
@@ -114,18 +114,37 @@ var written = []struct {
 	{"characters that are none", "a\x00b\u200Bc\uFEFFd\x07", `<p>abcd</p>`},
 	{"bytes that are no characters", "a\xffb", "<p>a\uFFFDb</p>"},
 
+	// Lines, which stand under each other without a space, and what sets them off.
+	{"lines and an empty one", `<div>a</div><div><b>b</b></div><div><br></div><div>c</div>`,
+		`<p>a<br><strong>b</strong></p><p>c</p>`},
+	{"more than one empty line", `<div>a</div><div><br></div><div><br></div><div>b</div>`, `<p>a</p><p><br></p><p>b</p>`},
+	{"text beside a line", `a<div>b</div>c<br><div>d</div>`, `<p>a<br>b<br>c<br>d</p>`},
+	{"an empty line before what is no line", `<div>a</div><br><ul><li>b</li></ul><br><p>c</p>`,
+		`<p>a</p><ul><li>b</li></ul><p>c</p>`},
+	{"a line under a paragraph", `<p>a</p><div>b</div><div>c</div><p>d</p>`, `<p>a</p><p>b<br>c</p><p>d</p>`},
+	{"lines aligned otherwise", `<div align="center">a</div><div align="center">b</div><div>c</div>`,
+		`<p class="align-center">a<br>b</p><p>c</p>`},
+	{"lines in a cell and an entry", `<table><tr><td><div>a</div><div>b</div></td><td>c</td></tr></table>` +
+		`<ul><li><div>d</div><div>e</div></li></ul>`,
+		`<table><tbody><tr><td>a<br>b</td><td>c</td></tr></tbody></table><ul><li>d<br>e</li></ul>`},
+	{"paragraphs without a space between them", `<p style="margin:0">a</p><p style="margin: 0cm 0cm 0.0001pt 0cm">b</p>` +
+		`<p style="margin-top:0px;margin-bottom:0px">c</p><p style="margin:0 0 12px">d</p><p style="margin-top:0">e</p>`,
+		`<p>a<br>b<br>c</p><p>d</p><p>e</p>`},
+
 	// What mail programs write.
+	{"Outlook's address under a mail", `<p class="MsoNormal">Jo Doe<o:p></o:p></p><p class="MsoNormal">Example Ltd<o:p></o:p></p>` +
+		`<p class="MsoNormal"><o:p>&nbsp;</o:p></p><p class="MsoNormal">1 Main Street<o:p></o:p></p>`,
+		`<p>Jo Doe<br>Example Ltd</p><p>1 Main Street</p>`},
 	{"Outlook's", `<html xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><title>T</title>` +
 		`<style><!-- p.MsoNormal {margin:0cm;} --></style><!--[if gte mso 9]><xml>x</xml><![endif]--></head>` +
 		`<body lang="DE"><div class="WordSection1"><p class="MsoNormal"><span style="font-size:11.0pt;color:#1F497D">` +
 		"Guten\nTag,<o:p></o:p></span></p><p class=\"MsoNormal\"><o:p>&nbsp;</o:p></p>" +
 		`<p class="MsoNormal"><b>der Drucker</b> steht.<o:p></o:p></p></div></body></html>`,
-		`<p>Guten Tag,</p><p><br></p><p><strong>der Drucker</strong> steht.</p>`},
+		`<p>Guten Tag,</p><p><strong>der Drucker</strong> steht.</p>`},
 	{"Gmail's", `<div dir="ltr">Hi,<div><br></div><div>it <b>works</b>.</div></div><br><div class="gmail_quote">` +
 		`<div dir="ltr" class="gmail_attr">On Mon, Jo wrote:<br></div><blockquote class="gmail_quote" ` +
 		`style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204)"><div>Does it?</div></blockquote></div>`,
-		`<p>Hi,</p><p><br></p><p>it <strong>works</strong>.</p><p><br></p><p>On Mon, Jo wrote:</p>` +
-			`<blockquote><p>Does it?</p></blockquote>`},
+		`<p>Hi,</p><p>it <strong>works</strong>.</p><p>On Mon, Jo wrote:</p><blockquote><p>Does it?</p></blockquote>`},
 	{"Google Docs'", `<meta charset="utf-8"><b style="font-weight:normal;" id="docs-internal-guid-1"><p dir="ltr">` +
 		`<span style="font-weight:700;">bold</span><span style="font-weight:400;"> not</span></p></b>`,
 		`<p><strong>bold</strong> not</p>`},
@@ -206,6 +225,51 @@ func TestATextOfNothingIsEmpty(t *testing.T) {
 
 	if read(t, `<hr>`).Empty() {
 		t.Error("a rule is held to be nothing")
+	}
+}
+
+// TestPlainWordsBecomeATextOfTheirParagraphs holds what plain words are beside a
+// formatted text: their paragraphs and lines, none of what they say read as
+// markup, and the words they were again once they are read as plain text.
+func TestPlainWordsBecomeATextOfTheirParagraphs(t *testing.T) {
+	for _, tc := range []struct{ words, want string }{
+		{"", ``},
+		{" \n\n", ``},
+		{"a", `<p>a</p>`},
+		{"a\nb\n\nc", `<p>a<br>b</p><p>c</p>`},
+		{"a\r\nb\r\n\r\nc\r\n", `<p>a<br>b</p><p>c</p>`},
+		{"a\n\n\n\nb", `<p>a</p><p><br></p><p>b</p>`},
+		{"a <b>b</b> & c", `<p>a &lt;b&gt;b&lt;/b&gt; &amp; c</p>`},
+		{"- a\n- b", `<p>- a<br>- b</p>`},
+	} {
+		document := FromText(tc.words)
+		if made := document.Markup(); made != tc.want {
+			t.Errorf("%q becomes %q, want %q", tc.words, made, tc.want)
+		}
+
+		words := strings.TrimSpace(strings.ReplaceAll(tc.words, "\r\n", "\n"))
+		if said := document.Text(); said != words {
+			t.Errorf("%q says %q as a text", tc.words, said)
+		}
+
+		if !document.Plain() {
+			t.Errorf("%q is held to be formatted", tc.words)
+		}
+	}
+}
+
+// TestTextsAreJoinedOneAfterAnother holds a text put together of several to say
+// each of them, and none of them to be changed by it.
+func TestTextsAreJoinedOneAfterAnother(t *testing.T) {
+	first, second := FromText("You are covering."), read(t, `<ul><li>a</li></ul>`)
+
+	joined := Join(first, Document{}, second)
+	if want := `<p>You are covering.</p><ul><li>a</li></ul>`; joined.Markup() != want {
+		t.Errorf("the two joined read %q, want %q", joined.Markup(), want)
+	}
+
+	if first.Markup() != `<p>You are covering.</p>` || second.Markup() != `<ul><li>a</li></ul>` {
+		t.Errorf("joining changed what was joined: %q and %q", first.Markup(), second.Markup())
 	}
 }
 

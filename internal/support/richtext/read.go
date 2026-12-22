@@ -51,11 +51,13 @@ type reader struct {
 	into *block
 	open *block
 
-	// next is what the next paragraph is - a heading while one is being read -
-	// and align how it is aligned.
-	next  kind
-	align string
-	depth int
+	// next is what the next paragraph is - a heading while one is being read -,
+	// align how it is aligned, and spaced whether it stands apart from what is
+	// above it, as in a p, or is one more line under it, as everywhere else.
+	next   kind
+	align  string
+	spaced bool
+	depth  int
 }
 
 // node reads one node under the marks around it.
@@ -73,7 +75,7 @@ func (r *reader) node(node *html.Node, under marks) {
 	under = under.in(node)
 
 	if r.depth >= maxDepth && holding[node.DataAtom] {
-		r.lines(node, r.next, under)
+		r.lines(node, r.next, false, under)
 
 		return
 	}
@@ -83,9 +85,9 @@ func (r *reader) node(node *html.Node, under marks) {
 		r.breakLine(under)
 	case atom.Hr:
 		r.finish()
-		r.into.blocks = append(r.into.blocks, &block{kind: rule})
+		r.add(&block{kind: rule})
 	case atom.P, atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
-		r.lines(node, kind(node.Data), under)
+		r.lines(node, kind(node.Data), !unspaced(node), under)
 	case atom.Ul, atom.Ol:
 		r.list(node, under)
 	case atom.Blockquote:
@@ -97,7 +99,7 @@ func (r *reader) node(node *html.Node, under marks) {
 		r.table(node, under)
 	default:
 		if separate[node.DataAtom] {
-			r.lines(node, r.next, under)
+			r.lines(node, r.next, false, under)
 
 			return
 		}
@@ -113,17 +115,17 @@ func (r *reader) children(node *html.Node, under marks) {
 }
 
 // lines reads an element that stands on lines of its own, its paragraphs being
-// of the kind given.
-func (r *reader) lines(node *html.Node, as kind, under marks) {
+// of the kind given and spaced or not.
+func (r *reader) lines(node *html.Node, as kind, spaced bool, under marks) {
 	r.finish()
 
-	next, align := r.next, r.align
-	r.next, r.align = as, alignOf(node, align)
+	next, align, around := r.next, r.align, r.spaced
+	r.next, r.align, r.spaced = as, alignOf(node, align), spaced
 
 	r.children(node, under)
 	r.finish()
 
-	r.next, r.align = next, align
+	r.next, r.align, r.spaced = next, align, around
 }
 
 // text adds text to the open paragraph, its spaces and line ends as a browser
@@ -165,7 +167,7 @@ func (r *reader) breakLine(under marks) {
 // start opens the next paragraph where none is.
 func (r *reader) start() {
 	if r.open == nil {
-		r.open = &block{kind: r.next, align: r.align}
+		r.open = &block{kind: r.next, align: r.align, line: r.next == paragraph && !r.spaced}
 	}
 }
 
@@ -190,10 +192,79 @@ func (r *reader) finish() {
 	}
 
 	if !said {
-		done = &block{kind: paragraph}
+		done = &block{kind: paragraph, line: done.line}
 	}
 
-	r.into.blocks = append(r.into.blocks, done)
+	r.add(done)
+}
+
+// add puts a block under those read before it. Lines standing under each other
+// are one paragraph, and the empty line that sets two apart is the space there
+// is between two paragraphs anyway: kept, it would be twice the space.
+func (r *reader) add(made *block) {
+	if at := len(r.into.blocks) - 1; at >= 0 && r.into.blocks[at].line && (!made.line || !made.blank()) {
+		above := r.into.blocks[at]
+
+		switch {
+		case above.blank():
+			r.into.blocks = r.into.blocks[:at]
+		case made.line && made.align == above.align:
+			above.say("\n", above.runs[len(above.runs)-1].marks)
+
+			for _, each := range made.runs {
+				above.say(string(each.text), each.marks)
+			}
+
+			return
+		}
+	}
+
+	r.into.blocks = append(r.into.blocks, made)
+}
+
+// unspaced says whether a paragraph stands under the one above it without a
+// space: Outlook's do, by a stylesheet naming their class, and others' by their
+// style.
+func unspaced(node *html.Node) bool {
+	for class := range strings.FieldsSeq(attribute(node, "class")) {
+		if strings.HasPrefix(class, "Mso") {
+			return true
+		}
+	}
+
+	above, below := false, false
+
+	for declaration := range strings.SplitSeq(attribute(node, "style"), ";") {
+		property, value, _ := strings.Cut(declaration, ":")
+
+		sides := strings.Fields(value)
+		if len(sides) == 0 {
+			continue
+		}
+
+		switch strings.ToLower(strings.TrimSpace(property)) {
+		case "margin":
+			above, below = narrow(sides[0]), narrow(sides[0])
+			if len(sides) > 2 {
+				below = narrow(sides[2])
+			}
+		case "margin-top":
+			above = narrow(sides[0])
+		case "margin-bottom":
+			below = narrow(sides[0])
+		}
+	}
+
+	return above && below
+}
+
+// narrow says whether a length of a stylesheet is no space anybody sees: nothing,
+// or the ten-thousandth of a point Word writes for it.
+func narrow(length string) bool {
+	number := strings.TrimRightFunc(length, func(c rune) bool { return unicode.IsLetter(c) || c == '%' })
+	many, err := strconv.ParseFloat(number, 64)
+
+	return err == nil && many < 0.1
 }
 
 // within reads what node holds into a block of its own.
@@ -211,7 +282,7 @@ func (r *reader) apart(into *block, read func()) {
 	r.finish()
 
 	outer := *r
-	r.into, r.next, r.align, r.depth = into, paragraph, "", outer.depth+1
+	r.into, r.next, r.align, r.spaced, r.depth = into, paragraph, "", false, outer.depth+1
 
 	read()
 	r.finish()
@@ -224,7 +295,7 @@ func (r *reader) apart(into *block, read func()) {
 // keep adds a block that holds something.
 func (r *reader) keep(made *block) {
 	if len(made.blocks) > 0 {
-		r.into.blocks = append(r.into.blocks, made)
+		r.add(made)
 	}
 }
 
@@ -284,7 +355,7 @@ func (r *reader) listing(node *html.Node) {
 		return
 	}
 
-	r.into.blocks = append(r.into.blocks, &block{kind: listing, runs: []run{{text: []byte(text)}}})
+	r.add(&block{kind: listing, runs: []run{{text: []byte(text)}}})
 }
 
 // table reads a table - or, where one only lays a page out, as most in a mail
@@ -292,7 +363,7 @@ func (r *reader) listing(node *html.Node) {
 func (r *reader) table(node *html.Node, under marks) {
 	rows, tabular := rowsOf(node)
 	if !tabular {
-		r.lines(node, r.next, under)
+		r.lines(node, r.next, false, under)
 
 		return
 	}
@@ -321,7 +392,7 @@ func (r *reader) table(node *html.Node, under marks) {
 	})
 
 	if said {
-		r.into.blocks = append(r.into.blocks, made)
+		r.add(made)
 	}
 }
 

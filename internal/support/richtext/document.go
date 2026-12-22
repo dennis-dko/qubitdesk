@@ -40,6 +40,38 @@ func Parse(markup string) (Document, error) {
 	return Document{blocks: read.into.blocks}, nil
 }
 
+// FromText is plain words as a text of their own: a paragraph for each part an
+// empty line sets off, its lines as they stand, and none of it read as markup.
+func FromText(words string) Document {
+	var blocks []*block
+
+	words = strings.TrimSpace(withoutControls(strings.ReplaceAll(words, "\r\n", "\n")))
+	if words == "" {
+		return Document{}
+	}
+
+	for part := range strings.SplitSeq(words, "\n\n") {
+		made := &block{kind: paragraph}
+		if part != "" {
+			made.say(part, marks{})
+		}
+
+		blocks = append(blocks, made)
+	}
+
+	return Document{blocks: blocks}
+}
+
+// Join is several texts one after another, as one.
+func Join(texts ...Document) Document {
+	var blocks []*block
+	for _, each := range texts {
+		blocks = append(blocks, each.blocks...)
+	}
+
+	return Document{blocks: blocks}
+}
+
 // Empty says whether the text says nothing at all.
 func (d Document) Empty() bool {
 	return len(d.blocks) == 0
@@ -123,6 +155,11 @@ type block struct {
 	align  string
 	runs   []run
 	blocks []*block
+
+	// line says that the paragraph stands under the one before it without a
+	// space, as text in a div does. Only reading asks: such lines become one
+	// paragraph.
+	line bool
 
 	// columns and rows are how many of each a cell covers, where more than one.
 	columns, rows int
