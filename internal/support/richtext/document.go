@@ -191,6 +191,21 @@ func (b *block) trim() {
 	for len(b.blocks) > 0 && b.blocks[len(b.blocks)-1].blank() {
 		b.blocks = b.blocks[:len(b.blocks)-1]
 	}
+
+	b.endListing()
+}
+
+// endListing takes the empty lines off the end of the listing that is the last
+// thing the block holds.
+func (b *block) endListing() {
+	at := len(b.blocks) - 1
+	if at < 0 || b.blocks[at].kind != listing {
+		return
+	}
+
+	for said := b.blocks[at]; len(said.runs) > 0 && said.last() == '\n'; {
+		said.cut('\n')
+	}
 }
 
 // last is the last character of what the block says, and a line break where it

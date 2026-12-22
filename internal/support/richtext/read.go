@@ -17,7 +17,7 @@ import (
 // part of the one around it rather than as one more bar down the side.
 const maxDepth = 16
 
-// maxAddress bounds how long a link's address may be.
+// maxAddress bounds how long a link's address may be as it is kept.
 const maxAddress = 2000
 
 // marksRoom is how long the marks of any text may be written, however short it
@@ -191,8 +191,17 @@ func (r *reader) finish() {
 
 // add puts a block under those read before it. Lines standing under each other
 // are one paragraph, and the empty line that sets two apart is the space there
-// is between two paragraphs anyway: kept, it would be twice the space.
+// is between two paragraphs anyway: kept, it would be twice the space. One under
+// a listing is the listing's while another listing follows.
 func (r *reader) add(made *block) {
+	if at := len(r.into.blocks) - 1; at >= 0 && r.into.blocks[at].kind == listing && made.line && made.blank() {
+		r.into.blocks[at].say("\n", marks{})
+
+		return
+	}
+
+	r.into.endListing()
+
 	if at := len(r.into.blocks) - 1; at >= 0 && r.into.blocks[at].line && (!made.line || !made.blank()) {
 		above := r.into.blocks[at]
 
@@ -319,7 +328,8 @@ func (r *reader) list(one *part) {
 
 // listing reads preformatted text: its lines as they stand, and no marks. An
 // element that stands on lines of its own is one of them, as in what an editor
-// of programs copies.
+// of programs copies. Listings with nothing between them are one: Outlook writes
+// a text without formatting as one for every line, the empty ones too.
 func (r *reader) listing(one *part) {
 	var said strings.Builder
 
@@ -350,10 +360,14 @@ func (r *reader) listing(one *part) {
 
 	text := strings.TrimRight(withoutControls(strings.ReplaceAll(said.String(), "\r\n", "\n")), " \t\n")
 	if strings.TrimSpace(text) == "" {
-		return
+		text = ""
 	}
 
-	r.add(&block{kind: listing, runs: []run{{text: []byte(text)}}})
+	if at := len(r.into.blocks) - 1; at >= 0 && r.into.blocks[at].kind == listing {
+		r.into.blocks[at].say("\n"+text, marks{})
+	} else if text != "" {
+		r.add(&block{kind: listing, runs: []run{{text: []byte(text)}}})
+	}
 }
 
 // table reads a table - or, where one only lays a page out, as most in a mail
@@ -394,7 +408,9 @@ func (r *reader) table(one *part) {
 }
 
 // tabular says whether a table is one: a row of two cells at the least, no table
-// inside, and nothing saying that it is there to lay a page out.
+// inside, and nothing saying that it is there to lay a page out - its role, or
+// how close its cells are set, without a border, where no two in a row say
+// anything. One that says neither may well wait to be filled in.
 func tabular(one *part) bool {
 	switch strings.ToLower(attribute(one.attr, "role")) {
 	case "presentation", "none":
@@ -402,8 +418,31 @@ func tabular(one *part) bool {
 	}
 
 	wide := func(line *part) bool { return len(line.parts) > 1 }
+	if one.around || !slices.ContainsFunc(one.parts, wide) {
+		return false
+	}
 
-	return !one.around && slices.ContainsFunc(one.parts, wide)
+	border := strings.TrimSpace(attribute(one.attr, "border"))
+	if attribute(one.attr, "cellspacing")+attribute(one.attr, "cellpadding") == "" || border != "" && border != "0" {
+		return true
+	}
+
+	return slices.ContainsFunc(one.parts, func(line *part) bool {
+		saying := 0
+
+		for _, cell := range line.parts {
+			if says(cell) {
+				saying++
+			}
+		}
+
+		return saying > 1
+	})
+}
+
+// says tells whether there is a word anywhere in a part.
+func says(one *part) bool {
+	return strings.TrimSpace(one.text) != "" || slices.ContainsFunc(one.parts, says)
 }
 
 // covered is how many columns or rows a cell says it covers, or none where it is
@@ -471,7 +510,7 @@ func attribute(attributes []html.Attribute, name string) string {
 // would lead somewhere else in every program that shows the text.
 func addressOf(written string) string {
 	written = strings.TrimSpace(written)
-	if written == "" || len(written) > maxAddress || strings.ContainsFunc(written, unicode.IsControl) {
+	if strings.ContainsFunc(written, unicode.IsControl) {
 		return ""
 	}
 
@@ -486,12 +525,19 @@ func addressOf(written string) string {
 			return ""
 		}
 	case "mailto", "tel":
-		if address.Opaque == "" {
+		if address.Opaque = strings.TrimSpace(address.Opaque); address.Opaque == "" {
 			return ""
 		}
 	default:
 		return ""
 	}
 
-	return address.String()
+	// Written anew an address may end in the space an empty fragment stood
+	// behind, and is longer than it was wherever something had to be escaped.
+	kept := strings.TrimSpace(address.String())
+	if len(kept) > maxAddress {
+		return ""
+	}
+
+	return kept
 }

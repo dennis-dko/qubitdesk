@@ -77,6 +77,12 @@ var written = []struct {
 	{"a table that only lays a page out", `<table><tr><td>a</td></tr><tr><td><p>b</p></td></tr></table>`, `<p>a</p><p>b</p>`},
 	{"tables in a table", `<table><tr><td>a</td><td><table><tr><td>b</td><td>c</td></tr></table></td></tr></table>`,
 		`<p>a</p><table><tbody><tr><td>b</td><td>c</td></tr></tbody></table>`},
+	{"a table that sets one thing a row apart", `<table border="0" cellpadding="0" cellspacing="0"><tr><td width="48"></td><td><p>a</p></td>` +
+		`<td></td></tr><tr><td></td><td>b</td><td>&nbsp;</td></tr></table>`, `<p>a</p><p>b</p>`},
+	{"a table of two things a row, set close", `<table cellspacing="0"><tr><td></td><td>a</td><td><p>1</p></td></tr><tr><td>b</td><td></td><td></td></tr></table>`,
+		`<table><tbody><tr><td></td><td>a</td><td>1</td></tr><tr><td>b</td><td></td><td></td></tr></tbody></table>`},
+	{"a table to be filled in", `<table><tr><td>Name</td><td></td></tr></table><table border="1" cellspacing="0" cellpadding="0"><tr><td>Room</td><td></td></tr></table>`,
+		`<table><tbody><tr><td>Name</td><td></td></tr></tbody></table><table><tbody><tr><td>Room</td><td></td></tr></tbody></table>`},
 	{"a table said to lay a page out", `<table role="presentation"><tr><td>a</td><td>b</td></tr></table>`, `<p>a<br>b</p>`},
 
 	// Links.
@@ -84,6 +90,10 @@ var written = []struct {
 		`<p><a href="https://example.com/a?b=1&amp;c=2">here</a></p>`},
 	{"a mailbox and a telephone", `<a href="mailto:a@example.com">a</a> <a href="tel:+491234">b</a>`,
 		`<p><a href="mailto:a@example.com">a</a> <a href="tel:+491234">b</a></p>`},
+	{"an address with spaces round it", `<a href="mailto: a@example.com #">a</a> <a href="https://example.com/?a #">b</a> <a href="tel: #">c</a>`,
+		`<p><a href="mailto:a@example.com">a</a> <a href="https://example.com/?a">b</a> c</p>`},
+	{"an address too long to be one", `<a href="https://example.com/` + strings.Repeat("a", 2000) + `">a</a>` +
+		`<a href="https://example.com/#` + strings.Repeat("^", 900) + `">b</a>`, `<p>ab</p>`},
 	{"a link in marks", `<a href="https://example.com/"><b>a</b> b</a>`,
 		`<p><a href="https://example.com/"><strong>a</strong> b</a></p>`},
 	{"a link underlined, as every one is", `<a href="https://example.com/" style="text-decoration:underline">a</a> ` +
@@ -187,6 +197,10 @@ var written = []struct {
 		"Guten\nTag,<o:p></o:p></span></p><p class=\"MsoNormal\"><o:p>&nbsp;</o:p></p>" +
 		`<p class="MsoNormal"><b>der Drucker</b> steht.<o:p></o:p></p></div></body></html>`,
 		`<p>Guten Tag,</p><p><strong>der Drucker</strong> steht.</p>`},
+	{"Outlook's text without formatting, every line a listing", `<pre>a<o:p></o:p></pre><pre><span lang="EN-US">  b</span></pre><pre><o:p>&nbsp;</o:p></pre>` +
+		`<pre>c</pre><pre>&nbsp;</pre><p>d</p><pre>e</pre><pre><br></pre>`, "<pre>a\n  b\n\nc</pre><p>d</p><pre>e</pre>"},
+	{"listings with an empty line between them", `<pre>a</pre><br><pre>b</pre><div><br></div><div>c</div>`, "<pre>a\n\nb</pre><p>c</p>"},
+	{"listings with something between them", `<pre>a</pre><p><br></p><pre>b</pre>`, `<pre>a</pre><p><br></p><pre>b</pre>`},
 	{"Gmail's", `<div dir="ltr">Hi,<div><br></div><div>it <b>works</b>.</div></div><br><div class="gmail_quote">` +
 		`<div dir="ltr" class="gmail_attr">On Mon, Jo wrote:<br></div><blockquote class="gmail_quote" ` +
 		`style="margin:0px 0px 0px 0.8ex;border-left:1px solid rgb(204,204,204)"><div>Does it?</div></blockquote></div>`,
