@@ -328,3 +328,32 @@ func TestARowMenuFitsATelephone(t *testing.T) {
 			opened.Open, opened.Inside, opened.Seen)
 	}
 }
+
+// A row's menu stays open over its row on every table, and not only on the
+// accounts: the teams' rows named no record, so the reload a save ends with took
+// a menu opened meanwhile from under the pointer.
+func TestATableDrawnAgainKeepsItsRowsMenuOpen(t *testing.T) {
+	t.Parallel()
+
+	const row = "#table-queue tbody tr"
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.run("open the teams", p.openScreen("ticketsetup"), chromedp.WaitVisible("#table-queue", chromedp.ByID))
+	p.waitForText("#table-queue tbody", "Service Desk")
+	p.settled()
+
+	p.run("open the first team's menu", p.click(row+" .row-more"))
+
+	if opened := p.readRowMenu(row); !opened.Open {
+		t.Fatal("pressing the ⋯ of a team opened no menu")
+	}
+
+	p.run("draw the teams again", chromedp.Evaluate(`loadTicketSetup()`, nil, awaitPromise))
+
+	if redrawn := p.readRowMenu(row); !redrawn.Open || redrawn.Focused != "edit" || !redrawn.Under {
+		t.Errorf("after the teams were drawn again the menu is open %v, under its ⋯ %v, with the focus on %q",
+			redrawn.Open, redrawn.Under, redrawn.Focused)
+	}
+}

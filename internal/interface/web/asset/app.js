@@ -7272,7 +7272,7 @@ async function loadCalendars() {
 
 /** One calendar as a row of its card's table. */
 function calendarRow(calendar) {
-  return el('tr', {},
+  return el('tr', { 'data-record': String(calendar.id) },
     el('td', { class: 'text', text: calendar.name }),
     el('td', { class: 'text', text: calendar.zone || t('calendar.installation', "the installation's") }),
     el('td', { class: 'text', text: calendarHolidays(calendar.holidayPlace) }),
@@ -7465,7 +7465,7 @@ function loadSlaCard() {
   const calendarOf = (id) => cache.calendars.find((calendar) => calendar.id === id)?.name ?? `#${id}`;
   const minutes = (value) => (value ? String(value) : '–');
 
-  fillTable($('#table-sla tbody'), cache.levels.map((level) => el('tr', {},
+  fillTable($('#table-sla tbody'), cache.levels.map((level) => el('tr', { 'data-record': String(level.id) },
     el('td', { class: 'text', text: level.name }),
     el('td', { class: 'text', text: level.calendarId ? calendarOf(level.calendarId) : t('sla.aroundTheClock', 'around the clock') }),
     el('td', { text: minutes(level.firstResponseMinutes) }),
@@ -7669,7 +7669,7 @@ async function loadAutomation() {
 function macroRow(macro) {
   const steps = macro.actions.map((action) => macroStepName(action.type)).join(', ');
 
-  return el('tr', {},
+  return el('tr', { 'data-record': String(macro.id) },
     el('td', { class: 'text', text: macro.name }),
     el('td', { class: 'text', text: steps || t('macro.noSteps', 'none') }),
     el('td', { text: validityWord(macro) }),
@@ -8325,7 +8325,7 @@ function planWhen(plan) {
 
 /** One plan as a row of its card's table. */
 function planRow(plan) {
-  return el('tr', {},
+  return el('tr', { 'data-record': String(plan.id) },
     el('td', { class: 'text', text: plan.name }),
     el('td', { class: 'text', text: planWhen(plan) }),
     el('td', { text: validityWord(plan) }),
@@ -8474,7 +8474,7 @@ function macroName(id) {
 function jobRow(job) {
   const planName = (id) => cache.plans.find((plan) => plan.id === id)?.name ?? `#${id}`;
 
-  return el('tr', {},
+  return el('tr', { 'data-record': String(job.id) },
     el('td', { class: 'text', text: job.name }),
     el('td', { class: 'text', text: job.macroIds.map(macroName).join(', ') }),
     el('td', { class: 'text', text: job.planIds.map(planName).join(', ') || t('job.byHandOnly', 'by hand only') }),
@@ -9067,7 +9067,7 @@ function drawNotifications(page, lists) {
 
 /** One notification as a row of its card's table. */
 function notificationRow(definition) {
-  return el('tr', {},
+  return el('tr', { 'data-record': String(definition.id) },
     el('td', { class: 'text', text: definition.name }),
     el('td', { class: 'text', text: definition.events.map(planEventName).join(', ') }),
     el('td', { class: 'text', text: definition.recipients.map(recipientName).join(', ') }),
@@ -9291,7 +9291,7 @@ function drawTemplates(page, queues) {
     return byId.has(id) ? queuePath(byId.get(id), byId) : `#${id}`;
   };
 
-  fillTable($('#table-template tbody'), cache.templates.map((template) => el('tr', {},
+  fillTable($('#table-template tbody'), cache.templates.map((template) => el('tr', { 'data-record': String(template.id) },
     el('td', { class: 'text', text: template.name }),
     el('td', { class: 'text', text: queueName(template.queueId) }),
     el('td', { text: validityWord(template) }),
@@ -9463,7 +9463,7 @@ function drawSystemAddresses(page, queues) {
     return byId.has(id) ? queuePath(byId.get(id), byId) : `#${id}`;
   };
 
-  fillTable($('#table-sysaddress tbody'), cache.systemAddresses.map((address) => el('tr', {},
+  fillTable($('#table-sysaddress tbody'), cache.systemAddresses.map((address) => el('tr', { 'data-record': String(address.id) },
     el('td', { class: 'text', text: address.email }),
     el('td', { class: 'text', text: address.displayName || '–' }),
     el('td', { class: 'text', text: queueName(address.queueId) }),
@@ -9649,7 +9649,7 @@ async function loadFAQArticles() {
 
   cache.faqVisibilities = page?.visibilities ?? [];
 
-  fillTable($('#table-faq tbody'), (page?.items ?? []).map((article) => el('tr', {},
+  fillTable($('#table-faq tbody'), (page?.items ?? []).map((article) => el('tr', { 'data-record': String(article.id) },
     el('td', { class: 'text' },
       el('button', { class: 'link', text: article.title, onclick: () => openFAQArticle(article.id) })),
     el('td', { class: 'text', text: faqCategoryPath(article.categoryId) }),
@@ -9806,7 +9806,7 @@ function drawFAQCategories() {
   fillTable($('#table-faq-category tbody'), cache.faqCategories
     .map((category) => ({ category, path: faqCategoryPath(category.id) }))
     .sort((a, b) => a.path.localeCompare(b.path))
-    .map(({ category, path }) => el('tr', {},
+    .map(({ category, path }) => el('tr', { 'data-record': String(category.id) },
       el('td', { class: 'text', text: path }),
       el('td', { class: 'text', text: category.description }),
       el('td', { text: validityWord(category) }),
@@ -9971,7 +9971,7 @@ async function loadSysConfig() {
 function sysconfigRow(option) {
   const value = configShown(option, option.value);
 
-  return el('tr', {},
+  return el('tr', { 'data-record': option.name },
     el('td', { class: 'text' },
       el('strong', { text: configDescription(option) }),
       el('br', {}),
@@ -10171,7 +10171,7 @@ async function loadDynamicFields() {
   const tbody = $('#table-dynfield tbody');
   if (!tbody || !can('settings:manage')) return;
 
-  fillTable(tbody, cache.dynamicFields.map((field) => el('tr', {},
+  fillTable(tbody, cache.dynamicFields.map((field) => el('tr', { 'data-record': String(field.id) },
     el('td', { class: 'text', text: fieldLabel(field) }),
     el('td', { class: 'text' }, el('code', { text: field.name })),
     el('td', { class: 'text', text: fieldObjectName(field.object) }),
@@ -10752,7 +10752,7 @@ async function loadOrganisationPage() {
 
 /** One organisation as a row of its table. */
 function organisationRow(organisation) {
-  return el('tr', {},
+  return el('tr', { 'data-record': String(organisation.id) },
     el('td', { class: 'text', text: organisation.name }),
     el('td', { class: 'text', text: organisation.number || '–' }),
     el('td', { class: 'text' }, organisation.url
@@ -10796,7 +10796,7 @@ async function loadContactPage() {
 
 /** One contact as a row of its table. */
 function contactRow(contact) {
-  return el('tr', {},
+  return el('tr', { 'data-record': String(contact.id) },
     el('td', { class: 'text', text: contact.name }),
     el('td', { class: 'text', text: contact.email || '–' }),
     el('td', { class: 'text', text: contact.phone || '–' }),
@@ -11297,7 +11297,7 @@ async function loadGeneralCatalogItems() {
   const chosen = $('#form-catalog-class').elements.class.value;
   const items = chosen ? (await api(`/general-catalog?class=${encodeURIComponent(chosen)}`))?.items ?? [] : [];
 
-  fillTable($('#table-catalog tbody'), items.map((item) => el('tr', {},
+  fillTable($('#table-catalog tbody'), items.map((item) => el('tr', { 'data-record': String(item.id) },
     el('td', { class: 'text', text: catalogValueTitle(item.name) }),
     el('td', { text: functionalityTitle(item.functionality) }),
     el('td', { class: 'text', text: item.comment || '–' }),
@@ -14691,7 +14691,7 @@ function toldRow(notification) {
     }));
   }
 
-  return el('tr', unread ? { class: 'unread' } : {},
+  return el('tr', { class: unread ? 'unread' : '', 'data-record': String(notification.id) },
     el('td', { text: fmtMoment(notification.createdAt) }),
     el('td', { class: 'text' },
       el('strong', { class: 'told-subject', text: notification.subject }),
@@ -15788,7 +15788,7 @@ function drawMailboxes(page, queues) {
 
   const byId = new Map(queues.map((queue) => [queue.id, queue]));
 
-  fillTable($('#table-mailbox tbody'), cache.mailboxes.map((mailbox) => el('tr', {},
+  fillTable($('#table-mailbox tbody'), cache.mailboxes.map((mailbox) => el('tr', { 'data-record': String(mailbox.id) },
     el('td', { class: 'text', text: mailbox.name }),
     el('td', { class: 'text', text: `${mailbox.username} · ${mailbox.host}:${mailbox.port}` }),
     el('td', { class: 'text', text: byId.has(mailbox.queueId) ? queuePath(byId.get(mailbox.queueId), byId) : `#${mailbox.queueId}` }),
@@ -16104,7 +16104,7 @@ function drawMailFilters(page, lists) {
   cache.mailFilters = page?.items ?? [];
   cache.mailFilterLists = lists;
 
-  fillTable($('#table-mailfilter tbody'), cache.mailFilters.map((filter) => el('tr', {},
+  fillTable($('#table-mailfilter tbody'), cache.mailFilters.map((filter) => el('tr', { 'data-record': String(filter.id) },
     el('td', { class: 'text', text: filter.name }),
     el('td', { class: 'text', text: filter.conditions.map(conditionInWords).join(' · ') }),
     el('td', { class: 'text', text: mailFilterDoes(filter) }),
@@ -16441,7 +16441,7 @@ const MAIL_OAUTH_PRESETS = {
 function drawMailOAuth(page) {
   cache.mailOAuthProfiles = page?.items ?? [];
 
-  fillTable($('#table-mailoauth tbody'), cache.mailOAuthProfiles.map((profile) => el('tr', {},
+  fillTable($('#table-mailoauth tbody'), cache.mailOAuthProfiles.map((profile) => el('tr', { 'data-record': String(profile.id) },
     el('td', { class: 'text', text: profile.name }),
     el('td', { class: 'text', text: hostOf(profile.authUrl) }),
     el('td', {
@@ -16714,7 +16714,7 @@ function catalogRow(kind, entry) {
     }));
   }
 
-  return el('tr', {},
+  return el('tr', { 'data-record': String(entry.id) },
     el('td', { class: 'text', text: catalog.title(entry.name) }),
     ...catalog.cells(entry),
     el('td', { class: 'text', text: entry.description || '–' }),
@@ -16965,7 +16965,7 @@ function queueRow(queue, byId) {
     .map((entry) => `${roleTitle(roleNameOf(entry.roleId))}: ${accessName(entry.level)}`)
     .join(', ');
 
-  return el('tr', {},
+  return el('tr', { 'data-record': String(queue.id) },
     el('td', { class: 'text', text: queuePath(queue, byId) }),
     el('td', { class: 'text', text: followUpName(queue.followUp) }),
     el('td', {
@@ -17342,7 +17342,7 @@ async function loadTokens() {
   const shown = $('#token-secret')?.dataset.token;
   if (shown && !tokens.some((token) => String(token.id) === shown)) forgetTheTokenValue();
 
-  const rows = tokens.map((token) => el('tr', { class: token.expired ? 'empty' : '' },
+  const rows = tokens.map((token) => el('tr', { class: token.expired ? 'empty' : '', 'data-record': String(token.id) },
     el('td', { class: 'text', text: token.name }),
     el('td', {}, el('code', { text: `${token.prefix}…` })),
     el('td', { text: fmtMoment(token.createdAt) }),
@@ -23538,7 +23538,7 @@ function drawBackups() {
 
   form.elements.keep.max = String(state.maxKeep);
 
-  const rows = (state.backups ?? []).map((kept) => el('tr', {},
+  const rows = (state.backups ?? []).map((kept) => el('tr', { 'data-record': kept.name },
     el('td', { text: fmtMoment(kept.made) }),
     el('td', { class: 'num', text: fmtFileSize(kept.size) }),
     el('td', { class: 'actions' },
@@ -25698,7 +25698,7 @@ async function loadPasskeys() {
 
   const passkeys = (await api('/me/passkeys'))?.items ?? [];
 
-  const rows = passkeys.map((passkey) => el('tr', {},
+  const rows = passkeys.map((passkey) => el('tr', { 'data-record': String(passkey.id) },
     el('td', { class: 'text', text: passkey.name }),
     el('td', { text: fmtMoment(passkey.createdAt) }),
     el('td', {
