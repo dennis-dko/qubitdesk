@@ -36,6 +36,8 @@ var administrativeChanges = []struct {
 	{http.MethodPut, "/api/v1/users/{id}/password", "user.password", ""},
 	{http.MethodDelete, "/api/v1/users/{id}/second-factor", "user.secondFactor", ""},
 	{http.MethodPut, "/api/v1/users/{id}/access", "user.access", "access"},
+	{http.MethodPut, "/api/v1/users/{id}/out-of-office", "user.outOfOffice", ""},
+	{http.MethodDelete, "/api/v1/users/{id}/out-of-office", "user.outOfOfficeCleared", ""},
 	{http.MethodPost, "/api/v1/settings/backups", "installation.backup", ""},
 	{http.MethodGet, "/api/v1/settings/backups/{name}", "installation.backupDownloaded", ""},
 	{http.MethodDelete, "/api/v1/settings/backups/{name}", "installation.backupDeleted", ""},

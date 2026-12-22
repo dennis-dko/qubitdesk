@@ -1391,6 +1391,119 @@
         }
       }
     },
+    "/users/{id}/out-of-office": {
+      "put": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Say when an account is away and who covers for it",
+        "description": "Takes `users:write`, which already takes an account out of use: an agent off sick cannot say so themselves. The same rules as for your own - both days included and read where the account keeps its days, not ending before today, a substitute on the staff side, in use and not the account itself - and it replaces whatever the account said. Answers the account; the administration log records it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The first day away."
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The last day away."
+                  },
+                  "substituteId": {
+                    "type": "integer",
+                    "description": "The account covering meanwhile; left out for nobody."
+                  }
+                }
+              },
+              "example": {
+                "start": "2026-12-24",
+                "end": "2027-01-02",
+                "substituteId": 4
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The account"
+          },
+          "400": {
+            "description": "A day is missing, the period ends before it begins or before today, or the substitute is the account, nobody there is, or not on the staff side"
+          },
+          "404": {
+            "description": "No such account"
+          },
+          "409": {
+            "description": "The substitute is out of use"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Say an account is not away",
+        "description": "Takes `users:write`. What the account said before stops at once; the administration log records it.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Not away"
+          },
+          "404": {
+            "description": "No such account"
+          }
+        }
+      }
+    },
+    "/users/{id}/substitutes": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Who can cover for an account",
+        "description": "Takes `users:write`: the colleagues in use on the staff side, by name, the account itself left out.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Accounts"
+          }
+        }
+      }
+    },
     "/roles": {
       "get": {
         "tags": [
@@ -3015,7 +3128,7 @@
           "settings"
         ],
         "summary": "Who changed how the installation is run",
-        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, role.dashboardOffered, role.dashboardCleared, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset, field.created, field.updated, field.deleted), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, systemAddress.created, systemAddress.updated, systemAddress.deleted, notification.created, notification.usualSetUp, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, user.outOfOffice, user.outOfOfficeCleared, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, role.dashboardOffered, role.dashboardCleared, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset, field.created, field.updated, field.deleted), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, systemAddress.created, systemAddress.updated, systemAddress.deleted, notification.created, notification.usualSetUp, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
         "parameters": [
           {
             "name": "q",

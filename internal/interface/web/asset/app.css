@@ -2697,7 +2697,7 @@ fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
 tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 
 /* How an account out of use stands, on a line of its own under its name. */
-.access-state { color: var(--muted); display: block; font-size: 13px; }
+.access-state, .away-state { color: var(--muted); display: block; font-size: 13px; }
 
 /* --- sign-in, language and two-factor --- */
 

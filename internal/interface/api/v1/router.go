@@ -296,6 +296,9 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.PUT(base+"/users/{id}/password", h.Users.SetPassword)
 	app.DELETE(base+"/users/{id}/second-factor", h.Users.RemoveSecondFactor)
 	app.PUT(base+"/users/{id}/access", h.Users.SetAccess)
+	app.PUT(base+"/users/{id}/out-of-office", h.OutOfOffice.SetFor)
+	app.DELETE(base+"/users/{id}/out-of-office", h.OutOfOffice.ClearFor)
+	app.GET(base+"/users/{id}/substitutes", h.OutOfOffice.SubstitutesFor)
 
 	// Ahead of the {id} routes, for the same reason the others are: "export" is
 	// not an id.

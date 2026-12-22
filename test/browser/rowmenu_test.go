@@ -132,7 +132,7 @@ func TestARowsActionsWaitBehindOneMenu(t *testing.T) {
 		t.Fatalf("pressing the ⋯ left its menu open %v, aria-expanded %q", opened.Open, opened.Expanded)
 	}
 
-	if got, want := strings.Join(opened.Items, " "), "edit reset-password access delete"; got != want {
+	if got, want := strings.Join(opened.Items, " "), "edit reset-password access away delete"; got != want {
 		t.Errorf("the menu holds %q, want %q - the row's actions, the delete last", got, want)
 	}
 

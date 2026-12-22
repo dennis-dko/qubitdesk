@@ -3306,6 +3306,7 @@ const ROW_ACTION_ICONS = {
   'reset-password': 'icon-action-key',
   'remove-second-factor': 'icon-action-factor',
   access: 'icon-action-access',
+  away: 'icon-action-away',
   'portal-give': 'icon-action-portal-give',
   'portal-password': 'icon-action-key',
   'portal-take': 'icon-action-portal-take',
@@ -6387,6 +6388,18 @@ async function loadUsers() {
       }));
     }
 
+    // When the account is away and who covers for it, for an agent who cannot
+    // say so themselves. Not your own, which you say on My account, and not the
+    // built-in administrator's, which is never told anything to be covered for.
+    if (can('users:write') && !u.isSystem && u.id !== me.user?.id) {
+      actions.append(el('button', {
+        class: 'link',
+        'data-action': 'away',
+        text: t('away.action', 'absence'),
+        onclick: () => openUserAwayForm(u),
+      }));
+    }
+
     // Not your own, which the server refuses too: deleting it would end the
     // session the request arrived on and leave whoever pressed it looking at a
     // sign-in screen for an account that no longer exists.
@@ -6432,7 +6445,7 @@ async function loadUsers() {
     });
 
     return el('tr', { class: me.user && u.id === me.user.id ? 'self' : '', 'data-record': String(u.id) },
-      el('td', { class: 'text' }, u.name, ...accessNote(u)),
+      el('td', { class: 'text' }, u.name, ...accessNote(u), ...awayNote(u)),
       el('td', {}, ...foldableAddress(u.email)),
       roleCell,
       // Where the account is kept. It decides what may be done to it here, and
@@ -6468,6 +6481,11 @@ function accessNote(user) {
   if (!user.access || user.access === 'active') return [];
 
   return [el('span', { class: 'access-state', text: accessLabel(user) })];
+}
+
+/** awayNote is when an account is away, under its name as accessNote is, while that stands. */
+function awayNote(user) {
+  return user.outOfOffice ? [el('span', { class: 'away-state', text: awayWhen(user.outOfOffice) })] : [];
 }
 
 /**
@@ -18457,6 +18475,8 @@ const CHANGE_SENTENCES = {
   'user.password': () => t('change.userPassword', 'Set a new password for {0}'),
   'user.secondFactor': () => t('change.userSecondFactor', 'Removed the second factor of {0}'),
   'user.access': () => t('change.userAccess', 'Set the access of {0} to {1}'),
+  'user.outOfOffice': () => t('change.userOutOfOffice', 'Said when {0} is away'),
+  'user.outOfOfficeCleared': () => t('change.userOutOfOfficeCleared', 'Took back the absence of {0}'),
   'user.recovered': () => t('change.userRecovered', 'Recovered {0}: a new password, no second factor'),
   'users.imported': () => t('change.usersImported', 'Imported accounts from a spreadsheet'),
   'contact.portalGiven': () => t('change.contactPortalGiven', 'Gave {0} access to the customer portal'),
@@ -26498,6 +26518,19 @@ async function fillOutOfOffice() {
   if (beingEdited(form)) return;
 
   const away = me.user?.outOfOffice ?? null;
+
+  fillAbsence(form, people, away);
+  $('#away-clear').hidden = !away;
+  $('#away-state').textContent = awaySentence(away);
+}
+
+/**
+ * fillAbsence puts an absence into a form asking one - its days, and who covers
+ * among the people offered. A colleague named before and out of use since is
+ * kept in the list, because the server keeps them where they were named - left
+ * out, saving the days would quietly take the substitute away.
+ */
+function fillAbsence(form, people, away) {
   const options = people.map((person) => new Option(person.name, String(person.id)));
 
   if (away?.substituteId && !people.some((person) => person.id === away.substituteId)) {
@@ -26511,24 +26544,85 @@ async function fillOutOfOffice() {
 
   setDateField(form.elements.start, away?.start ?? '');
   setDateField(form.elements.end, away?.end ?? '');
+}
 
-  $('#away-clear').hidden = !away;
-  $('#away-state').textContent = awaySentence(away);
+/** awayBody is what a form asking an absence sends. */
+function awayBody(form) {
+  const substitute = form.elements.substituteId.value;
+
+  return JSON.stringify({
+    start: form.elements.start.value,
+    end: form.elements.end.value,
+    ...(substitute ? { substituteId: Number(substitute) } : {}),
+  });
+}
+
+/** awayWhen is when an absence is, as it stands: under way until a day, or planned from one to another. */
+function awayWhen(away) {
+  return away.away
+    ? fillIn(t('away.under', 'Away until {0}'), [fmtDate(away.end)])
+    : fillIn(t('away.planned', 'Away from {0} to {1}'), [fmtDate(away.start), fmtDate(away.end)]);
 }
 
 /** What My account says about an absence, as the server last answered it. */
 function awaySentence(away) {
   if (!away) return '';
 
-  const when = away.away
-    ? fillIn(t('away.under', 'Away until {0}.'), [fmtDate(away.end)])
-    : fillIn(t('away.planned', 'Away from {0} to {1}.'), [fmtDate(away.start), fmtDate(away.end)]);
-
   const who = away.substituteName
     ? fillIn(t('away.covered', '{0} covers for you.'), [away.substituteName])
     : t('away.uncovered', 'Nobody covers for you.');
 
-  return `${when} ${who}`;
+  return `${awayWhen(away)}. ${who}`;
+}
+
+/** Opens the window that says when an account is away and who covers for it. */
+async function openUserAwayForm(user) {
+  const form = $('#form-user-away');
+  if (!form) return;
+
+  const people = (await api(`/users/${user.id}/substitutes`))?.items ?? [];
+
+  form.reset();
+  form.dataset.user = String(user.id);
+  $('#user-away-who').textContent = user.name;
+  fillAbsence(form, people, user.outOfOffice ?? null);
+  $('#user-away-clear').hidden = !user.outOfOffice;
+  form.hidden = false;
+  openFormPopup(form, closeUserAwayForm);
+  (form.querySelector('.date-shown') ?? form.elements.start).focus();
+}
+
+/** closeUserAwayForm puts the absence window back where it stands, out of sight. */
+function closeUserAwayForm() {
+  const form = $('#form-user-away');
+  if (!form) return;
+
+  closeFormPopup(form);
+  form.hidden = true;
+}
+
+/** wireUserAwayForm saves or takes back an account's absence, and closes the window. */
+function wireUserAwayForm() {
+  const form = $('#form-user-away');
+  if (!form) return;
+
+  $('#user-away-cancel')?.addEventListener('click', closeUserAwayForm);
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+
+    mutate(
+      () => api(`/users/${form.dataset.user}/out-of-office`, { method: 'PUT', body: awayBody(form) }),
+      t('away.saved', 'Absence saved'),
+      async () => { closeUserAwayForm(); await refreshAll(); });
+  });
+
+  $('#user-away-clear')?.addEventListener('click', () => {
+    mutate(
+      () => api(`/users/${form.dataset.user}/out-of-office`, { method: 'DELETE' }),
+      t('away.takenBack', 'Absence taken back'),
+      async () => { closeUserAwayForm(); await refreshAll(); });
+  });
 }
 
 function wireOutOfOffice() {
@@ -26538,17 +26632,8 @@ function wireOutOfOffice() {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
 
-    const substitute = form.elements.substituteId.value;
-
     saveForm(form,
-      () => api('/me/out-of-office', {
-        method: 'PUT',
-        body: JSON.stringify({
-          start: form.elements.start.value,
-          end: form.elements.end.value,
-          ...(substitute ? { substituteId: Number(substitute) } : {}),
-        }),
-      }),
+      () => api('/me/out-of-office', { method: 'PUT', body: awayBody(form) }),
       t('away.saved', 'Absence saved'),
       refreshAll);
   });
@@ -28459,6 +28544,7 @@ async function init() {
     wireLogViewer();
     wireMaintenance();
     wireAccessForm();
+    wireUserAwayForm();
     wirePush();
     $('#logout').addEventListener('click', doLogout);
   } catch (err) {

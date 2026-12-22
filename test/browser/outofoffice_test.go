@@ -59,3 +59,54 @@ func TestAnAbsenceIsEnteredAndTakenBackOnMyAccount(t *testing.T) {
 		document.querySelector('#away-clear').hidden,
 	])`, `["","",true]`)
 }
+
+// Whoever keeps the accounts says when an agent is away from the agent's row,
+// in German: the window asks the days and who covers, saving writes the absence
+// under the agent's name, and "Nicht abwesend" takes it away again.
+func TestAnAbsenceIsSaidFromTheAccountsRow(t *testing.T) {
+	t.Parallel()
+
+	const email = "away@example.com"
+
+	p := open(t)
+	p.readyAdmin()
+	p.chooseLanguage("de")
+	p.createOrdinaryAccount(t, email, "aways-password-1")
+
+	p.run("open the accounts", p.openScreen("users"), chromedp.Evaluate(`refreshAll()`, nil, awaitPromise))
+	p.atRest()
+
+	var id int
+
+	p.evalJSON(fmt.Sprintf(`JSON.stringify(cache.users.find((u) => u.email === %q)?.id ?? 0)`, email), &id)
+
+	if id == 0 {
+		t.Fatal("the new account is not in the list")
+	}
+
+	row := fmt.Sprintf(`#table-users tr[data-record="%d"]`, id)
+	first := time.Now().UTC().AddDate(0, 0, 2)
+	last := time.Now().UTC().AddDate(0, 0, 6)
+
+	p.run("open its absence", p.click(row+` [data-action="away"]`))
+	p.waitShown("#form-user-away")
+	p.run("say the days", chromedp.Evaluate(fmt.Sprintf(`(() => {
+		const form = document.querySelector('#form-user-away');
+		setDateField(form.elements.start, %q);
+		setDateField(form.elements.end, %q);
+	})()`, first.Format(time.DateOnly), last.Format(time.DateOnly)), nil))
+	p.run("save", p.click(`#form-user-away button[type="submit"]`))
+	p.waitGone("#form-user-away")
+
+	p.waitEvaluates("the row saying when the agent is away", fmt.Sprintf(
+		`String(document.querySelector('%s .away-state')?.textContent ?? '')`, row),
+		"Abwesend vom "+first.Format("02.01.2006")+" bis "+last.Format("02.01.2006"))
+
+	p.run("open its absence again", p.click(row+` [data-action="away"]`))
+	p.waitShown("#user-away-clear")
+	p.run("say it is not away", p.click("#user-away-clear"))
+	p.waitGone("#form-user-away")
+
+	p.waitEvaluates("the row without an absence", fmt.Sprintf(
+		`String(document.querySelector('%s .away-state') === null)`, row), "true")
+}

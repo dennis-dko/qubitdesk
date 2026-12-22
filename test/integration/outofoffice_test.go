@@ -4,6 +4,8 @@ package integration
 
 import (
 	"net/http"
+	"slices"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -105,4 +107,97 @@ func TestAnAgentSaysWhenTheyAreAwayAndWhoCoversOverHTTP(t *testing.T) {
 	customer.must(customer.api(http.MethodPut, "/me/out-of-office",
 		map[string]any{"start": first, "end": last}), http.StatusForbidden)
 	customer.must(customer.api(http.MethodGet, "/me/substitutes", nil), http.StatusForbidden)
+}
+
+// Whoever keeps the accounts says when an agent is away and who covers, for an
+// agent who cannot say it themselves: the agent's /me reads it, the
+// administration log records it and its taking back against the account, and
+// an agent without users:write is refused saying it for somebody else.
+func TestAnAdministratorSaysWhenAnAgentIsAwayOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a, admin, wera := startWithWorker(t)
+	ben := a.signInAsAgent(admin, "Ben Cover", "ben@example.com")
+
+	idOf := func(c *client) uint {
+		t.Helper()
+
+		var me struct {
+			User struct {
+				ID uint `json:"id"`
+			} `json:"user"`
+		}
+
+		c.must(c.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &me)
+
+		return me.User.ID
+	}
+
+	weraID, benID := idOf(wera), idOf(ben)
+	path := "/users/" + strconv.FormatUint(uint64(weraID), 10)
+
+	type person struct {
+		ID uint `json:"id"`
+	}
+
+	var substitutes listOf[person]
+
+	admin.must(admin.api(http.MethodGet, path+"/substitutes", nil), http.StatusOK).Data(t, &substitutes)
+
+	offered := func(id uint) bool {
+		return slices.ContainsFunc(substitutes.Items, func(p person) bool { return p.ID == id })
+	}
+
+	if !offered(benID) || offered(weraID) {
+		t.Errorf("the substitutes for Wera are %+v; want Ben among them and Wera not", substitutes.Items)
+	}
+
+	first := time.Now().UTC().AddDate(0, 0, 3).Format(time.DateOnly)
+	last := time.Now().UTC().AddDate(0, 0, 9).Format(time.DateOnly)
+
+	admin.must(admin.api(http.MethodPut, path+"/out-of-office",
+		map[string]any{"start": first, "end": last, "substituteId": benID}), http.StatusOK)
+
+	var me struct {
+		User struct {
+			OutOfOffice *absenceOf `json:"outOfOffice"`
+		} `json:"user"`
+	}
+
+	wera.must(wera.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &me)
+
+	if got := me.User.OutOfOffice; got == nil || got.Start != first || got.End != last || got.SubstituteName != "Ben Cover" {
+		t.Fatalf("Wera's /me reads the absence an administrator said as %+v", got)
+	}
+
+	admin.must(admin.api(http.MethodDelete, path+"/out-of-office", nil), http.StatusNoContent)
+
+	var changes struct {
+		Entries []struct {
+			Action string `json:"action"`
+			Target *struct {
+				ID uint `json:"id"`
+			} `json:"target"`
+		} `json:"entries"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/admin/changes", nil), http.StatusOK).Data(t, &changes)
+
+	recorded := map[string]bool{}
+
+	for _, entry := range changes.Entries {
+		if entry.Target != nil && entry.Target.ID == weraID {
+			recorded[entry.Action] = true
+		}
+	}
+
+	if !recorded["user.outOfOffice"] || !recorded["user.outOfOfficeCleared"] {
+		t.Errorf("the administration log records %v against Wera; want the absence and its taking back", recorded)
+	}
+
+	benPath := "/users/" + strconv.FormatUint(uint64(benID), 10)
+
+	wera.must(wera.api(http.MethodPut, benPath+"/out-of-office",
+		map[string]any{"start": first, "end": last}), http.StatusForbidden)
+	wera.must(wera.api(http.MethodGet, benPath+"/substitutes", nil), http.StatusForbidden)
 }
