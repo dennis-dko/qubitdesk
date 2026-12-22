@@ -11,6 +11,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
+	"github.com/dennis-dko/qubitdesk/internal/support/richtext"
 )
 
 // fileNames are the names of the files a message carried, and what each says.
@@ -238,6 +239,7 @@ func FuzzAMessageIsReadWhateverItIs(f *testing.F) {
 		"From: \"M\xFCller, J\xF6rg\" <jo@example.com>\r\nSubject: =?utf-8?B?SsM=?= =?utf-8?Q?=B6rg?=\r\n\r\nIt jams.",
 		"From jo Mon\nTo: a@b (c), d <e@f\nContent-Type: multipart/alternative;\nboundary=\"b\"\n\n--b\n\nx\n--b\n" +
 			"Content-Type: text/html; charset=utf-16le\n\n<\x00b\x00>\x00\xE4\x00\n--b\nContent-Type: text/calendar\n\nBEGIN\n--b--",
+		"Content-Type: multipart/mixed; boundary=b\n\n--b\n\n - x\n\n--b\nContent-Type: text/html\n\n<ul><li><b>x </b><p>y<pre>z",
 		"Content-Type: multipart/mixed; boundary=b\n\n--b\nContent-Type: a/b; name*0*=iso-8859-1''%F6; name*1=\"x\\\"\"\n" +
 			"Content-Transfer-Encoding: base64\n\nQUJD=\n\nQUI=\n--b\nContent-Transfer-Encoding: quoted-printable\n\n=E4=\n=XY\n--b--",
 	} {
@@ -276,6 +278,10 @@ func FuzzAMessageIsReadWhateverItIs(f *testing.F) {
 			return unicode.IsControl(r) && r != '\n' && r != '\t'
 		}) {
 			t.Errorf("the text %q holds what is no letter", message.Body)
+		}
+
+		if said := richtext.Parse(message.BodyHTML); message.BodyHTML != "" && (said.Markup() != message.BodyHTML || said.Text() != message.Body) {
+			t.Errorf("it says %q, and formatted as %q it says %q", message.Body, message.BodyHTML, said.Text())
 		}
 	})
 }

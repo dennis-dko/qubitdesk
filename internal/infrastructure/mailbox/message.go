@@ -5,15 +5,13 @@ import (
 	"slices"
 	"strings"
 
-	"golang.org/x/net/html"
-
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
 
-// Parse takes a message apart: who wrote it to whom, its ids, what it says -
-// the plain part where there is one, the HTML part read as text where not - and
-// its files, within the bounds model sets on what one message may bring in. What
-// is larger is cut, and Cut says what.
+// Parse takes a message apart: who wrote it to whom, its ids, what it says - in
+// words, and as its sender formatted it where they sent it as a page - and its
+// files, within the bounds model sets on what one message may bring in. What is
+// larger is cut, and Cut says what.
 //
 // There is no message it cannot read, because what arrives is written by every
 // program there is. A message refused for a quote its sender's program forgot
@@ -60,57 +58,14 @@ func Parse(raw []byte) *model.InboundMail {
 		said = taken.named
 	}
 
-	message.Body, message.Files, message.Cut = said.words, taken.files, taken.lost
+	message.Body, message.BodyHTML = said.words, said.markup()
+	message.Files, message.Cut = taken.files, taken.lost
 
 	if said.cut {
 		message.Cut = slices.Insert(message.Cut, 0, "text")
 	}
 
 	return message
-}
-
-// htmlText reads the text of an HTML part: what a browser would show, a block
-// a line of its own, the scripts and styles left out.
-func htmlText(document string) string {
-	tokens := html.NewTokenizer(strings.NewReader(document))
-
-	var (
-		text    strings.Builder
-		skipped int
-	)
-
-	for {
-		switch tokens.Next() {
-		case html.ErrorToken:
-			// Each line's spaces as one, the empty lines between blocks left out.
-			var lines []string
-
-			for _, line := range strings.Split(text.String(), "\n") {
-				if line = strings.Join(strings.Fields(line), " "); line != "" {
-					lines = append(lines, line)
-				}
-			}
-
-			return strings.Join(lines, "\n")
-		case html.TextToken:
-			if skipped == 0 {
-				text.Write(tokens.Text())
-			}
-		case html.StartTagToken, html.SelfClosingTagToken:
-			name, _ := tokens.TagName()
-
-			switch string(name) {
-			case "script", "style":
-				skipped++
-			case "br", "p", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6":
-				text.WriteString("\n")
-			}
-		case html.EndTagToken:
-			if name, _ := tokens.TagName(); string(name) == "script" || string(name) == "style" {
-				skipped = max(0, skipped-1)
-			}
-		}
-	}
 }
 
 // fromAProgram says a message is not to be answered automatically, by the marks

@@ -15,8 +15,9 @@ func crlf(lines ...string) []byte {
 }
 
 // A message is taken apart into what a ticket keeps of it: the sender and the
-// addresses, a subject in another charset decoded, the ids bare, the plain text
-// rather than the HTML beside it, and the file it carried.
+// addresses, a subject in another charset decoded, the ids bare, the page as its
+// sender formatted it rather than the plain words beside it, and the file it
+// carried.
 func TestAMessageIsTakenApartIntoWhatATicketKeeps(t *testing.T) {
 	message := mailbox.Parse(crlf(
 		"From: Carl Customer <carl@example.com>",
@@ -40,7 +41,7 @@ func TestAMessageIsTakenApartIntoWhatATicketKeeps(t *testing.T) {
 		"--inner",
 		"Content-Type: text/html; charset=utf-8",
 		"",
-		"<p>The HTML beside it</p>",
+		`<p>Er klämmt auf <b>jeder</b> Seite, siehe <a href="https://example.com/stau">hier</a>.</p>`,
 		"--inner--",
 		"--outer",
 		`Content-Type: application/pdf; name="report.pdf"`,
@@ -56,12 +57,13 @@ func TestAMessageIsTakenApartIntoWhatATicketKeeps(t *testing.T) {
 		MessageID:  "a1@example.com",
 		InReplyTo:  "q0@example.com",
 		References: []string{"r1@example.com", "q0@example.com"},
-		Body:       "Er klämmt auf jeder Seite.",
+		Body:       "Er klämmt auf jeder Seite, siehe hier <https://example.com/stau>.",
+		BodyHTML:   `<p>Er klämmt auf <strong>jeder</strong> Seite, siehe <a href="https://example.com/stau">hier</a>.</p>`,
 	}
 
 	if message.From != want.From || message.Subject != want.Subject || message.MessageID != want.MessageID ||
 		message.InReplyTo != want.InReplyTo || !slices.Equal(message.References, want.References) ||
-		message.Body != want.Body || message.Automatic {
+		message.Body != want.Body || message.BodyHTML != want.BodyHTML || message.Automatic {
 		t.Errorf("the message was taken apart as %+v; want %+v", message, want)
 	}
 
@@ -75,8 +77,9 @@ func TestAMessageIsTakenApartIntoWhatATicketKeeps(t *testing.T) {
 	}
 }
 
-// A message in HTML alone is read as a browser shows it: a block a line of its
-// own, entities written out, and what a script or a style says left out.
+// A message in HTML alone is read as a browser shows it: its paragraphs apart,
+// entities written out, and what a script or a style says left out. Nobody
+// formatted anything in it, so its words are all there is to keep.
 func TestAMessageInHTMLAloneIsReadAsItIsShown(t *testing.T) {
 	message := mailbox.Parse(crlf(
 		"From: carl@example.com",
@@ -86,8 +89,8 @@ func TestAMessageInHTMLAloneIsReadAsItIsShown(t *testing.T) {
 		"<html><head><style>p { color: red }</style><script>alert('x')</script></head>",
 		"<body><p>It jams &amp; squeaks.</p><div>Every   page.</div></body></html>",
 	))
-	if message.Body != "It jams & squeaks.\nEvery page." {
-		t.Errorf("the HTML was read as %q", message.Body)
+	if message.Body != "It jams & squeaks.\n\nEvery page." || message.BodyHTML != "" {
+		t.Errorf("the HTML was read as %q, and as %q formatted", message.Body, message.BodyHTML)
 	}
 }
 

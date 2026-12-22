@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/support/richtext"
 )
 
 // What of a message is looked at, each far past any message somebody sends and
@@ -278,20 +279,53 @@ func between(content []byte, boundary string) iter.Seq[[]byte] {
 	}
 }
 
-// passage is what a part says: its words, whether they were read out of a page,
-// and whether it said more than a ticket keeps.
+// passage is what a part says: its words, the text they were read out of where it
+// is a page, and whether it said more than a ticket keeps.
 type passage struct {
-	words     string
-	page, cut bool
+	words string
+	page  bool
+	text  richtext.Document
+	cut   bool
+}
+
+// worded is a passage with the words it says, no more of them than a ticket
+// keeps.
+func (p passage) worded(words string) passage {
+	words, cut := shortened(words, model.MaxMailText)
+	if cut {
+		words += cutMark
+		p.cut = true
+	}
+
+	p.words = strings.Trim(words, "\n")
+
+	return p
+}
+
+// markup is a passage as somebody formatted it, or nothing where nobody did -
+// and where it was cut, or is longer than the markup of a text may be: then its
+// words are kept alone, because half a page may be formatted as nobody meant it.
+func (p passage) markup() string {
+	if !p.page || p.cut || p.text.Plain() {
+		return ""
+	}
+
+	markup := p.text.Markup()
+	if len(markup) > model.MaxMarkupLength {
+		return ""
+	}
+
+	return markup
 }
 
 // unpacking is a message being taken apart: the files it brought so far, what
-// was left out of it, how many parts have been looked at, and what the first
-// text says that goes by a name.
+// was left out of it, how many parts have been looked at, how much of its pages
+// has been read, and what the first text says that goes by a name.
 type unpacking struct {
 	files []model.InboundFile
 	lost  []string
 	parts int
+	pages int
 	named passage
 }
 
@@ -310,11 +344,11 @@ func (u *unpacking) read(p part, depth int) passage {
 
 	if (p.kind == "text/plain" || p.kind == "text/html") && !p.attached {
 		if p.name == "" || depth == 0 {
-			return p.said()
+			return u.said(p)
 		}
 
 		if u.named.words == "" {
-			u.named = p.said()
+			u.named = u.said(p)
 		}
 	}
 
@@ -379,9 +413,14 @@ func (p part) anotherWriting() bool {
 
 // joined is what several parts say one after the other.
 func joined(said []passage) passage {
+	if len(said) == 1 {
+		return said[0]
+	}
+
 	var (
 		all   passage
 		words = make([]string, 0, len(said))
+		texts = make([]richtext.Document, 0, len(said))
 	)
 
 	for _, one := range said {
@@ -390,23 +429,45 @@ func joined(said []passage) passage {
 		all.cut = all.cut || one.cut
 	}
 
-	text, cut := shortened(strings.Join(words, "\n\n"))
-	if cut {
-		text += cutMark
+	if !all.page || all.cut {
+		return all.worded(strings.Join(words, "\n\n"))
 	}
 
-	all.words, all.cut = text, all.cut || cut
+	for _, one := range said {
+		if !one.page {
+			one.text = richtext.FromText(one.words)
+		}
 
-	return all
+		texts = append(texts, one.text)
+	}
+
+	all.text = richtext.Join(texts...)
+
+	return all.worded(all.text.Text())
 }
 
-// best is the writing of a text a ticket keeps: plain words before those read
-// out of a page, and of two alike the later, which RFC 2046 has the better one.
+// best is the writing of a text a ticket keeps: a page before the plain words
+// beside it, which are written out of it or only say that there is one, and
+// those before a page there is no more than the beginning of. Of two alike it is
+// the later, which RFC 2046 has the better one.
 func best(said []passage) passage {
 	var chosen passage
 
+	worth := func(one passage) int {
+		switch {
+		case one.words == "":
+			return 0
+		case one.page && one.cut:
+			return 1
+		case !one.page:
+			return 2
+		default:
+			return 3
+		}
+	}
+
 	for _, one := range said {
-		if chosen.words == "" || chosen.page || !one.page {
+		if worth(one) >= worth(chosen) {
 			chosen = one
 		}
 	}
@@ -414,27 +475,37 @@ func best(said []passage) passage {
 	return chosen
 }
 
-// said is what a part that is a text says.
-func (p part) said() passage {
-	page := p.kind == "text/html"
+// said is what a part that is a text says. All the pages of a message together
+// are read no further than one text is, because reading one costs far more than
+// letting it by.
+func (u *unpacking) said(p part) passage {
+	said := passage{page: p.kind == "text/html"}
 
-	text, cut := shortened(letters(p.carried(), p.parameters["charset"], page))
-	if page {
+	room := model.MaxMailText
+	if said.page {
+		room = max(0, room-u.pages)
+	}
+
+	text, cut := shortened(letters(p.carried(), p.parameters["charset"], said.page), room)
+	if said.page {
+		u.pages += len(text)
+
 		// Cut within a tag, what there is of the tag would be read as words.
 		if open := strings.LastIndexByte(text, '<'); cut && open > strings.LastIndexByte(text, '>') {
 			text = text[:open]
 		}
 
-		text = htmlText(text)
+		said.text = richtext.Parse(text)
+		text = said.text.Text()
+	} else {
+		text = strings.TrimSpace(text)
 	}
 
-	if cut {
+	if said.cut = cut; cut {
 		text += cutMark
 	}
 
-	text = strings.TrimSpace(text)
-
-	return passage{words: text, page: page, cut: cut}
+	return said.worded(text)
 }
 
 // carried is what a part holds, the way it travelled undone.
@@ -447,14 +518,14 @@ func (p part) carried() []byte {
 // cutMark stands where a text was longer than a ticket keeps.
 const cutMark = "\n[…]"
 
-// shortened is a text no longer than an article keeps, cut between two letters,
-// and whether it was. One already cut, with its mark, is not cut again.
-func shortened(text string) (string, bool) {
-	if len(text) <= model.MaxMailText+len(cutMark) {
+// shortened is a text no longer than the limit, cut between two letters, and
+// whether it was. One already cut, with its mark, is not cut again.
+func shortened(text string, limit int) (string, bool) {
+	if len(text) <= limit+len(cutMark) {
 		return text, false
 	}
 
-	end := model.MaxMailText
+	end := limit
 	for !utf8.RuneStart(text[end]) {
 		end--
 	}

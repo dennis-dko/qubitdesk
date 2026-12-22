@@ -20,8 +20,13 @@ type InboundMail struct {
 	MessageID  string
 	InReplyTo  string
 	References []string
-	Body       string
 	Files      []InboundFile
+
+	// Body is what the message says, and BodyHTML the same as its sender
+	// formatted it, in the markup richtext writes: empty where they formatted
+	// nothing, and where what they wrote had to be cut.
+	Body     string
+	BodyHTML string
 
 	// Header is every field of the message's header, decoded, by its canonical
 	// name, for a mail filter to test any of them - the spam mark a scanner
