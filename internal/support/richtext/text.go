@@ -8,9 +8,16 @@ import (
 // Text is what the text says without its formatting, for whoever reads it as
 // plain text: a search, a mail program that shows no more, a caller of the API.
 // A paragraph is set off by an empty line; a list keeps its dashes and numbers,
-// a quote its bars, and a link the address it leads to.
+// a quote its bars, and a link the address it leads to. No line ends in a space,
+// though the formatted one may: an editor writes one it is not to lose as a hard
+// one, and so every one typed last.
 func (d Document) Text() string {
-	return strings.Join(linesOf(d.blocks, true), "\n")
+	lines := linesOf(d.blocks, true)
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(line, " \t")
+	}
+
+	return strings.Trim(strings.Join(lines, "\n"), "\n")
 }
 
 // linesOf are the lines blocks say, an empty one between two where apart.
@@ -58,7 +65,7 @@ func (b *block) lines() []string {
 				cells = append(cells, strings.Join(linesOf(held.blocks, false), " "))
 			}
 
-			lines = append(lines, strings.TrimRight(strings.Join(cells, " | "), " "))
+			lines = append(lines, strings.Join(cells, " | "))
 		}
 
 		return lines
@@ -68,7 +75,7 @@ func (b *block) lines() []string {
 }
 
 // marked is lines with first in front of the first of them and rest in front of
-// the others, an empty line carrying no space at its end.
+// the others.
 func marked(lines []string, first, rest string) []string {
 	out := make([]string, 0, len(lines))
 
@@ -78,7 +85,7 @@ func marked(lines []string, first, rest string) []string {
 			mark = first
 		}
 
-		out = append(out, strings.TrimRight(mark+line, " "))
+		out = append(out, mark+line)
 	}
 
 	return out

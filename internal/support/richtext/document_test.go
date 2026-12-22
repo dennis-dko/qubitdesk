@@ -241,6 +241,8 @@ func TestTheTextOfAFormattedOneReadsAsOne(t *testing.T) {
 				"7. a\n   b\n8. a\n   b\n9. a\n   b\n10. a\n    b"},
 		{"a quote", `<blockquote><p>a</p><p>b</p><blockquote>c</blockquote></blockquote>`, "> a\n>\n> b\n>\n> > c"},
 		{"a listing", "<pre>a\n  b</pre>", "a\n  b"},
+		{"a listing that starts further in", "<pre>\n\n  a \nb</pre>", "  a\nb"},
+		{"a space at the end of a line", `<p>a&nbsp;<br>b<b>&nbsp;</b></p><ul><li>c&nbsp;</li></ul>`, "a\nb\n\n- c"},
 		{"a rule", `a<hr>b`, "a\n\n----------\n\nb"},
 		{"a table", `<table><tr><th>a</th><th>b</th></tr><tr><td>c<br>d</td><td></td></tr></table>`, "a | b\nc d |"},
 		{"a link", `<p>See <a href="https://example.com/a">the <b>guide</b></a>.</p>`, "See the guide <https://example.com/a>."},
@@ -301,6 +303,7 @@ func TestPlainWordsBecomeATextOfTheirParagraphs(t *testing.T) {
 		{"a\n\n\n\nb", `<p>a</p><p><br></p><p>b</p>`},
 		{"a <b>b</b> & c", `<p>a &lt;b&gt;b&lt;/b&gt; &amp; c</p>`},
 		{"- a\n- b", `<p>- a<br>- b</p>`},
+		{"a\n b\n  c   d\n\n    e", "<p>a<br>\u00a0b<br>\u00a0\u00a0c \u00a0 d</p><p>\u00a0\u00a0 \u00a0e</p>"},
 	} {
 		document := FromText(tc.words)
 		if made := document.Markup(); made != tc.want {
@@ -315,6 +318,14 @@ func TestPlainWordsBecomeATextOfTheirParagraphs(t *testing.T) {
 		if !document.Plain() {
 			t.Errorf("%q is held to be formatted", tc.words)
 		}
+
+		if again := Parse(tc.want).Markup(); again != tc.want {
+			t.Errorf("%q becomes %q, which is read as %q", tc.words, tc.want, again)
+		}
+	}
+
+	if made, want := FromText("a\tb  \n \nc").Markup(), "<p>a \u00a0 \u00a0b</p><p>c</p>"; made != want {
+		t.Errorf("a tab and the spaces nobody sees become %q, want %q", made, want)
 	}
 }
 
@@ -545,8 +556,13 @@ func FuzzWhatIsKeptIsKept(f *testing.F) {
 			}
 		}
 
-		if twice := Parse(kept).Markup(); twice != kept {
-			t.Fatalf("%q is kept as\n%q and then as\n%q", markup, kept, twice)
+		if twice := Parse(kept); twice.Markup() != kept || twice.Text() != document.Text() {
+			t.Fatalf("%q is kept as\n%q and then as\n%q, saying\n%q and then\n%q", markup, kept, twice.Markup(), document.Text(), twice.Text())
+		}
+
+		plain := FromText(strings.ToValidUTF8(markup, ""))
+		if read := Parse(plain.Markup()); read.Markup() != plain.Markup() || read.Text() != plain.Text() || !plain.Plain() {
+			t.Fatalf("%q as plain words is\n%q, read as\n%q", markup, plain.Markup(), read.Markup())
 		}
 
 		if strings.ContainsAny(document.Text(), "\x00\u200B") {

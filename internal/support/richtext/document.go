@@ -30,7 +30,7 @@ func Parse(markup string) Document {
 func FromText(words string) Document {
 	var blocks []*block
 
-	words = strings.TrimSpace(withoutControls(strings.ReplaceAll(words, "\r\n", "\n")))
+	words = strings.TrimSpace(spaced(withoutControls(strings.ReplaceAll(words, "\r\n", "\n"))))
 	if words == "" {
 		return Document{}
 	}
@@ -45,6 +45,24 @@ func FromText(words string) Document {
 	}
 
 	return Document{blocks: blocks}
+}
+
+// spaced is plain words with every space in them written so that a page shows
+// it: of several beside each other it shows one, and of those a line starts with
+// none.
+func spaced(words string) string {
+	lines := strings.Split(strings.ReplaceAll(words, "\t", "    "), "\n")
+
+	for i, line := range lines {
+		line = strings.ReplaceAll(strings.TrimRight(line, " "), "  ", " \u00A0")
+		if strings.HasPrefix(line, " ") {
+			line = "\u00A0" + line[1:]
+		}
+
+		lines[i] = line
+	}
+
+	return strings.Join(lines, "\n")
 }
 
 // Join is several texts one after another, as one.
