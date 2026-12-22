@@ -3,7 +3,6 @@
 package browser
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -111,7 +111,6 @@ func profileDirectoryOf(ctx context.Context) (string, error) {
 	return "", fmt.Errorf("the browser names no profile directory among %q", arguments)
 }
 
-// leftIn lists the files still under dir, for a failure to name.
 // TestAProfileIsRemovedOnlyOnceItsLastProcessHasGone stands a process in for
 // Chrome's network service - one naming the profile on its command line, as
 // every helper of Chrome's does - which writes into the profile a moment after
@@ -123,28 +122,37 @@ func profileDirectoryOf(ctx context.Context) (string, error) {
 // tempdir had just removed, and testing.T's own removal met a directory still
 // being written to. Measured with Google Chrome on two CPUs, the profile came
 // back in six cases of 120. The order is forced here, as above.
+//
+// On Windows it failed a case that had passed the other way round: the helper
+// held its cache's journal for longer than tempdir goes on trying.
 func TestAProfileIsRemovedOnlyOnceItsLastProcessHasGone(t *testing.T) {
-	if _, err := os.Stat("/proc/self/cmdline"); err != nil {
-		t.Skip("only Linux says which processes name a profile")
+	if runtime.GOOS != "linux" && runtime.GOOS != "windows" {
+		t.Skip("nothing here says which processes name a profile")
 	}
 
 	t.Parallel()
 
 	var profile string
 
-	t.Run("a browser's helper", func(t *testing.T) {
+	ended := make(chan struct{})
+
+	started := t.Run("a browser's helper", func(t *testing.T) {
 		profile = profileFor(t)
 
-		helper := exec.Command("sh", "-c",
-			`sleep 0.3; dir="${1#--user-data-dir=}"; mkdir -p "$dir/Default"; echo late > "$dir/Default/late"`,
-			"network-service", "--user-data-dir="+profile)
+		command := writesLate(profile)
+
+		helper := exec.Command(command[0], command[1:]...)
 		if err := helper.Start(); err != nil {
 			t.Fatal(err)
 		}
 
 		// Reaped when it ends, and waited for by nothing here: whatever waits
 		// for it has to be what removes the profile.
-		go func() { _ = helper.Wait() }()
+		go func() {
+			defer close(ended)
+
+			_ = helper.Wait()
+		}()
 
 		// Seen running before the case may end, as a browser's helpers long
 		// have been by the time one does. Start returns once the child's exec
@@ -153,18 +161,20 @@ func TestAProfileIsRemovedOnlyOnceItsLastProcessHasGone(t *testing.T) {
 		// /proc/<pid>/cmdline reads empty - measured in a container, in 1,372 of
 		// 2,000 starts read at once. A removal scanning in that moment found
 		// nobody naming the profile, and this case failed on main once.
-		named := []byte("--user-data-dir=" + profile + "\x00")
-
-		for appeared := time.Now().Add(5 * time.Second); !processNames(named); {
+		for appeared := time.Now().Add(5 * time.Second); !processNames(profile); {
 			if time.Now().After(appeared) {
-				t.Fatal("the stand-in helper never appeared under /proc")
+				t.Fatal("the stand-in helper was never seen naming the profile")
 			}
 
 			time.Sleep(5 * time.Millisecond)
 		}
 	})
+	if !started {
+		return
+	}
 
-	time.Sleep(time.Second)
+	// Until it has written what it writes, there is nothing to find.
+	<-ended
 
 	if _, err := os.Stat(profile); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the profile came back after it was removed: %s holds %q", profile, leftIn(profile))
@@ -244,47 +254,7 @@ func profileFor(t *testing.T) string {
 // browserGone is how long the processes of a closed browser may take to end.
 const browserGone = 10 * time.Second
 
-// awaitTheLastProcessOf waits until no process names dir as its profile or
-// holds a file in it, for as long as browserGone. Linux answers both under
-// /proc. Elsewhere there is nothing to ask, and tempdir's retries are all there
-// is - which on Windows is the question that matters, a file still held rather
-// than one still being written.
-//
-// The command line alone was not enough: a writer the runner left behind named
-// the profile some other way, and the profile's Default directory was still
-// being written to when testing.T removed it.
-func awaitTheLastProcessOf(dir string) {
-	named := []byte("--user-data-dir=" + dir + "\x00")
-	deadline := time.Now().Add(browserGone)
-
-	for (processNames(named) || processHoldsAFileIn(dir)) && time.Now().Before(deadline) {
-		time.Sleep(20 * time.Millisecond)
-	}
-}
-
-// processNames says whether any process's command line holds argument, an
-// argument with the NUL /proc ends each with.
-func processNames(argument []byte) bool {
-	processes, err := os.ReadDir("/proc")
-	if err != nil {
-		return false
-	}
-
-	for _, process := range processes {
-		if name := process.Name(); name[0] < '0' || name[0] > '9' {
-			continue
-		}
-
-		// A process that has ended reads as nothing, a zombie included.
-		line, err := os.ReadFile(filepath.Join("/proc", process.Name(), "cmdline"))
-		if err == nil && bytes.Contains(line, argument) {
-			return true
-		}
-	}
-
-	return false
-}
-
+// leftIn lists the files still under dir, for a failure to name.
 func leftIn(dir string) []string {
 	var left []string
 
