@@ -15,7 +15,7 @@ import (
 // languages it speaks, by mail and to an agent who is away as well. A language
 // left empty is not spoken, and one half written asks for the rest rather than
 // being sent to be refused. Opened again, the form shows the notification as it
-// was saved.
+// was saved, what it says as it was formatted.
 func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 	t.Parallel()
 
@@ -36,7 +36,7 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 		p.askForQueue("#notification-filter", "Service Desk"),
 		chromedp.SetValue(`#form-notification [name="customerVisible"]`, "true", chromedp.ByQuery),
 		chromedp.SetValue(english+`[data-part="subject"]`, "New: <QBD_TICKET_Title>", chromedp.ByQuery),
-		chromedp.SetValue(english+`[data-part="body"]`, "Opened.", chromedp.ByQuery))
+		writeFormatted(english+`[data-part="body"]`, "<p>Opened <strong>just</strong> now.</p>"))
 
 	required := func(selector string) bool {
 		var asked bool
@@ -107,6 +107,10 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 	p.run("open it again", chromedp.Evaluate(`[...document.querySelectorAll('#table-notification tbody tr')]
 		.find((row) => row.textContent.includes('Opened at the desk')).querySelector('button.link:not(.danger)').click()`, nil))
 	p.waitForText("#notification-form-title", "Opened at the desk")
+
+	if got := p.markupIn(english + `[data-part="body"]`); got != "<p>Opened <strong>just</strong> now.</p>" {
+		t.Errorf("the opened notification says %q in English; want it as it was formatted", got)
+	}
 
 	var ticked bool
 

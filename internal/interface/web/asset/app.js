@@ -9135,7 +9135,7 @@ function notificationMessage(language, message) {
     type: 'text', maxlength: String(cache.notifying.subjectLimit), value: message?.subject ?? '',
     'data-language': language, 'data-part': 'subject',
   });
-  const body = el('textarea', {
+  const body = el('text-editor', {
     rows: '4', maxlength: String(cache.notifying.bodyLimit), 'data-language': language, 'data-part': 'body',
   });
   const pair = () => {
@@ -9144,7 +9144,7 @@ function notificationMessage(language, message) {
     body.required = spoken;
   };
 
-  body.value = message?.body ?? '';
+  body.write(message?.body, message?.bodyHtml);
   subject.addEventListener('input', pair);
   body.addEventListener('input', pair);
   pair();
@@ -9159,8 +9159,8 @@ function notificationMessagesOf(form) {
   return cache.notifying.languages.map((language) => ({
     language,
     subject: $(`[data-language="${language}"][data-part="subject"]`, form)?.value.trim() ?? '',
-    body: $(`[data-language="${language}"][data-part="body"]`, form)?.value.trim() ?? '',
-  })).filter((message) => message.subject || message.body);
+    ...$(`[data-language="${language}"][data-part="body"]`, form)?.written('body'),
+  })).filter((message) => message.subject || message.body || message.bodyHtml);
 }
 
 /** What the notification form's fields would send. */
