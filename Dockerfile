@@ -53,7 +53,7 @@ LABEL org.opencontainers.image.source="https://github.com/dennis-dko/qubitdesk" 
       org.opencontainers.image.url="https://github.com/dennis-dko/qubitdesk" \
       org.opencontainers.image.documentation="https://github.com/dennis-dko/qubitdesk#readme" \
       org.opencontainers.image.title="qubitdesk" \
-      org.opencontainers.image.description="Project time tracking as a single self-contained binary: REST API, embedded web interface, SQLite, PostgreSQL or MySQL." \
+      org.opencontainers.image.description="A help desk in a single self-contained binary: tickets by mail and in a portal, REST API, embedded web interface, SQLite, PostgreSQL or MySQL." \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${VERSION}"
 

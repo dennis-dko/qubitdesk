@@ -221,8 +221,8 @@ func reportIdentifiers(entries []*ldap.Entry, opts options) error {
 	if withID == 0 {
 		return fmt.Errorf(
 			"no entry has %s. Accounts would be matched by mail address instead, "+
-				"and renaming a mailbox would delete the account together with its "+
-				"recorded hours. Active Directory uses objectGUID; pass "+
+				"and renaming a mailbox would delete the account and leave its "+
+				"tickets without an owner. Active Directory uses objectGUID; pass "+
 				"--id-attribute to check that instead", opts.idAttribute)
 	}
 

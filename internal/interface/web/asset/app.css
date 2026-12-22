@@ -4241,10 +4241,10 @@ a.tab {
 
 /* The rights, as words with the identifier beside them.
 
-   The boxes used to say "timesheets:write:own", which asks somebody deciding
-   what a colleague may do to read a namespace. The words carry it now and the
-   identifier stays in small type: it is what the API takes and what a directory
-   configuration stores, so this screen is where it has to remain readable. */
+   A box saying "queues:write" alone asks somebody deciding what a colleague may
+   do to read a namespace, so the words carry it. The identifier stays in small
+   type: it is what the API takes and what a directory configuration stores, so
+   this screen is where it has to remain readable. */
 .perm-group {
   color: var(--muted);
   font-size: 12px;

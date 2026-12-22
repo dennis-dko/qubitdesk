@@ -180,9 +180,9 @@ tasks:
 
       The last two need containers, and are here rather than on the side because
       the two things they cover fail silently by nature. A directory entry that
-      cannot be keyed on produces an account the synchronisation later deletes
-      together with its recorded hours; an exporter GoFr cannot build drops every
-      span after one log line. Neither shows up in a suite that stubs them out,
+      cannot be keyed on produces an account the synchronisation later deletes,
+      leaving its tickets without an owner; an exporter GoFr cannot build drops
+      every span after one log line. Neither shows up in a suite that stubs them out,
       which is how both went unnoticed until something ran them for real.
 
       Docker is therefore required. `task test` on its own stays containerless

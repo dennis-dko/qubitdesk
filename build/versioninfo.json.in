@@ -14,7 +14,7 @@
   },
   "StringFileInfo": {
     "CompanyName": "Dennis Köhler",
-    "FileDescription": "Project time tracking: REST API and web interface in one file",
+    "FileDescription": "Help desk: REST API and web interface in one file",
     "InternalName": "qubitdesk-web",
     "LegalCopyright": "Copyright (c) 2025-2026 Dennis Köhler. MIT licence.",
     "OriginalFilename": "qubitdesk-web.exe",

@@ -221,12 +221,12 @@ synchronisation has to get right:
 | `bob` | `bob-password` | the rename case (below) |
 | `carol` | `carol-password` | no mail address; must be skipped, not guessed at |
 | `dave` | `dave-password` | outside `ou=people`; appears or not depending on the base DN |
-| `service` | `qubitdesk-test-password` | the bind account — not a person, holds no hours |
+| `service` | `qubitdesk-test-password` | the bind account — not a person, works on no ticket |
 
 `service` is not in that file: the image seeds it, along with the suffix,
 `ou=people` and `ou=services`. It makes the same case `carol` does — an entry
-with no mail attribute is skipped — and a directory bind user turning into a
-person with a timesheet is the version of that which matters.
+with no mail attribute is skipped — and a directory bind user turning into an
+agent tickets are given to is the version of that which matters.
 
 ### Reproducing the rename case
 

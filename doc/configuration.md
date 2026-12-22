@@ -335,7 +335,7 @@ writes that default out so it is at least visible — which means every start PO
 `https://gofr.dev/api/ping/up`, every shutdown to `.../ping/down`, and every
 start also sends a document — application name and version, framework and Go
 version, operating system, architecture — to
-`https://gofr.dev/telemetry/v1/metrics`. None of it carries recorded time or
+`https://gofr.dev/telemetry/v1/metrics`. None of it carries a ticket or
 anybody's data, and all of it is outbound traffic an air-gapped or
 egress-filtered deployment did not ask for. One line switches all three off:
 

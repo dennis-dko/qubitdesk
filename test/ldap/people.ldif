@@ -8,7 +8,7 @@
 #   alice    an ordinary account; the baseline
 #   bob      the rename case - change his mail address and re-run the sync. He
 #            must survive, because matching is on entryUUID, not on mail. Before
-#            that fix he would have been deleted along with his recorded hours.
+#            that fix he would have been deleted and his tickets left without him.
 #   carol    no mail address at all; no account is made for her rather than
 #            one guessed at, though her entryUUID still counts as present
 #   dave     outside the people subtree; must not appear when the base DN is
@@ -16,8 +16,8 @@
 #
 # The bind account is the fifth, and it is not here: the image seeds a
 # cn=service with no mail attribute of its own, which is the same case this file
-# used to make - a directory bind user must never turn into a person with a
-# timesheet - and duplicating it here would fail the import on the second copy.
+# used to make - a directory bind user must never turn into an agent tickets are
+# given to - and duplicating it here would fail the import on the second copy.
 #
 # entryUUID is not set on any of them: the server assigns it, which is exactly
 # why it is the right thing to match on. Passwords are plain text because this

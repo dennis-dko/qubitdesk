@@ -37,7 +37,7 @@ maxsize		1073741824
 # indexed - and, more to the point, present. slapd assigns it to every entry
 # automatically, which is exactly why it is the right thing to match on: unlike
 # a mail address, nobody can change it, so somebody who marries and changes
-# their address stays the same account with the same recorded hours.
+# their address stays the same account with the same tickets.
 index		objectClass	eq
 index		uid,mail	eq,sub
 index		entryUUID	eq

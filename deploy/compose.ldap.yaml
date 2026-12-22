@@ -91,9 +91,9 @@
 #   - Id attribute:       entryUUID
 #     Not uid and not mail. slapd assigns entryUUID and nobody can change it,
 #     so somebody who changes their surname and their address stays the same
-#     account with the same recorded hours. Keyed on mail, that person is a
-#     departure and a new arrival, and the synchronisation deletes what the
-#     first one recorded.
+#     account with the same tickets. Keyed on mail, that person is a departure
+#     and a new arrival, and the synchronisation deletes the first one and
+#     leaves the tickets it owned without an owner.
 #   - Default role:       whatever a new arrival should hold
 #
 # Press *Test connection* before saving. It binds and searches, and says which

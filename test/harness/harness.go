@@ -86,12 +86,12 @@ type App struct {
 // test that reaches around the API can pass while the application is broken. This is
 // for the one question HTTP cannot answer - whether a row is still there.
 //
-// Deleting an account has to take its recorded time with it. What must not happen is
-// a half-deletion, where the account is gone and its hours are left pointing at an id
-// that no longer exists. Nobody can see those hours through the API, because nobody
-// can read anybody else's time at all, and that is exactly why an orphan would sit
-// there unnoticed until it turned up in a total or broke a foreign key on the next
-// dialect. So the cascade is checked against the thing that cascades.
+// Deleting an account has to take what is its alone with it: its sessions, its
+// tokens, its saved searches. What must not happen is a half-deletion, where the
+// account is gone and a row is left pointing at an id that no longer exists. Nobody
+// can see such a row through the API, because it answers to nobody but its owner, and
+// that is exactly why an orphan would sit there unnoticed until it broke a foreign key
+// on the next dialect. So the cascade is checked against the thing that cascades.
 //
 // Returns nil for an instance started without a database.
 func (a *App) DB(t *testing.T) *sql.DB {
