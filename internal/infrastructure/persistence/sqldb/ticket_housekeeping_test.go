@@ -238,7 +238,8 @@ func TestALockIsFreedOnlyOnceItHasRunItsTime(t *testing.T) {
 // none, and one of no id taking nothing and none of no id everything, which is
 // how a filter asking an absence of nobody away is resolved; nothing named or
 // something; yes or no; a text found case aside, its
-// wildcard characters found as themselves; and a promise run out.
+// wildcard characters found as themselves; a promise run out; and a wait whose
+// moment has come, at it or after it, a ticket waiting for none being no such.
 func TestAJobsFilterFindsTheTicketsItTakes(t *testing.T) {
 	ctx := context.Background()
 	tables := newTicketTables(t)
@@ -254,6 +255,8 @@ func TestAJobsFilterFindsTheTicketsItTakes(t *testing.T) {
 	agent := tables.agent(t)
 	tables.set(t, "UPDATE tickets SET owner_id = ? WHERE id = ?", agent, scanner.ID)
 	tables.set(t, "UPDATE tickets SET first_response_due = ? WHERE id = ?", at.Add(time.Hour), printer.ID)
+	tables.set(t, "UPDATE tickets SET pending_until = ? WHERE id = ?", now, scanner.ID)
+	tables.set(t, "UPDATE tickets SET pending_until = ? WHERE id = ?", now.Add(time.Minute), monitor.ID)
 
 	owner := strconv.FormatUint(uint64(agent), 10)
 	text := func(operator model.ConditionOperator, value string) model.TicketCondition {
@@ -288,6 +291,8 @@ func TestAJobsFilterFindsTheTicketsItTakes(t *testing.T) {
 		"an underscore":    {asked(text(model.OperatorContains, "_")), 10, []uint{}},
 		"run out":          {asked(yesNo(model.FieldEscalated, true)), 10, []uint{printer.ID}},
 		"not run out":      {asked(yesNo(model.FieldEscalated, false)), 10, []uint{scanner.ID, monitor.ID}},
+		"a wait over":      {asked(yesNo(model.FieldPendingOver, true)), 10, []uint{scanner.ID}},
+		"no wait over":     {asked(yesNo(model.FieldPendingOver, false)), 10, []uint{printer.ID, monitor.ID}},
 		"asking nothing":   {model.TicketFilter{}, 10, []uint{printer.ID, scanner.ID, monitor.ID}},
 	} {
 		got, err := tables.tickets.Matching(ctx, tc.filter, now, tc.limit)

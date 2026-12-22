@@ -1236,6 +1236,7 @@
   "filterfield.owner": "Bearbeiter",
   "filterfield.ownerOutOfOffice": "Bearbeiter abwesend",
   "filterfield.ownerSubstitute": "Vertretung des Bearbeiters",
+  "filterfield.pendingOver": "Wartezeit abgelaufen",
   "filterfield.priority": "Priorität",
   "filterfield.queue": "Team",
   "filterfield.responsible": "Verantwortlicher",

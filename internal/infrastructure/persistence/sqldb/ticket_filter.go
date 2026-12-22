@@ -127,6 +127,10 @@ var filterColumns = map[model.TicketField]string{
 const escalatedWhere = "((first_response_due IS NOT NULL AND first_response_at IS NULL AND first_response_due < ?) OR " +
 	"(update_due IS NOT NULL AND update_due < ?) OR (solution_due IS NOT NULL AND closed_at IS NULL AND solution_due < ?))"
 
+// pendingOverWhere is a waiting ticket whose moment has come at the moment
+// given, as the scheduler asks it; never unknown either, so it may be negated.
+const pendingOverWhere = "(pending_until IS NOT NULL AND pending_until <= ?)"
+
 // filterWhere is a resolved filter as a condition of a statement on tickets,
 // with its arguments: the groups joined by OR, a group's conditions by AND,
 // and a filter asking nothing true for every ticket. It holds what Matches
@@ -172,6 +176,14 @@ func conditionWhere(condition model.TicketCondition, now time.Time) (string, []a
 		}
 
 		return escalatedWhere, []any{now, now, now}
+	}
+
+	if condition.Field == model.FieldPendingOver {
+		if len(condition.Values) == 1 && condition.Values[0] == "false" {
+			return "NOT " + pendingOverWhere, []any{now}
+		}
+
+		return pendingOverWhere, []any{now}
 	}
 
 	column, known := filterColumns[condition.Field]

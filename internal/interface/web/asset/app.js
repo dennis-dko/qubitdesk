@@ -8555,6 +8555,7 @@ const FILTER_FIELD_TITLES = {
   locked: 'Locked',
   title: 'Title',
   escalated: 'Overdue',
+  pendingOver: 'Waiting time over',
 };
 
 /** How a filter's conditions compare, in words. */

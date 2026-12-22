@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -139,5 +140,35 @@ func TestAConditionAsksADynamicFieldOfTheTicket(t *testing.T) {
 
 	if definition, ok := (DynamicField{Name: "Account", Object: FieldOnContact, Type: DynamicText}).Condition(); ok {
 		t.Errorf("a field of contacts can be asked of tickets as %+v", definition)
+	}
+}
+
+// A filter asks whether the moment a waiting ticket waits for has come, as the
+// scheduler judges it: at that moment or after it, and never for a ticket that
+// waits for none.
+func TestAFilterAsksWhetherAWaitIsOver(t *testing.T) {
+	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
+	past, coming := now.Add(-time.Minute), now.Add(time.Minute)
+
+	tickets := map[string]*Ticket{"over": {PendingUntil: &past}, "now": {PendingUntil: &now}, "coming": {PendingUntil: &coming}, "none": {}}
+
+	for value, want := range map[string][]string{"true": {"now", "over"}, "false": {"coming", "none"}} {
+		filter := TicketFilter{Groups: []TicketConditionGroup{{Conditions: []TicketCondition{
+			{Field: FieldPendingOver, Operator: OperatorIs, Values: []string{value}},
+		}}}}
+
+		var got []string
+
+		for name, ticket := range tickets {
+			if filter.Matches(ticket, now) {
+				got = append(got, name)
+			}
+		}
+
+		slices.Sort(got)
+
+		if !slices.Equal(got, want) {
+			t.Errorf("a wait over %s takes %v, want %v", value, got, want)
+		}
 	}
 }

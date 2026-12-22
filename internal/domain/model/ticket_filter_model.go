@@ -53,6 +53,10 @@ const (
 	FieldTitle        TicketField = "title"
 	FieldEscalated    TicketField = "escalated"
 
+	// FieldPendingOver asks whether the moment a waiting ticket waits for has
+	// come, as the scheduler judges it before it moves the ticket on.
+	FieldPendingOver TicketField = "pendingOver"
+
 	// Whether the owner or the responsible agent is away, and who covers for
 	// them while they are: asked as the accounts away at the moment a filter is
 	// matched, which the service resolves.
@@ -144,6 +148,7 @@ func TicketFields() []TicketFieldDefinition {
 		{Field: FieldLocked, Kind: KindBool, Operators: yesNo},
 		{Field: FieldTitle, Kind: KindText, Operators: []ConditionOperator{OperatorContains, OperatorNotContains}},
 		{Field: FieldEscalated, Kind: KindBool, Operators: yesNo},
+		{Field: FieldPendingOver, Kind: KindBool, Operators: yesNo},
 	}
 }
 
@@ -247,6 +252,8 @@ func (c TicketCondition) Matches(ticket *Ticket, now time.Time) bool {
 		return c.compareYes(ticket.Locked)
 	case FieldEscalated:
 		return c.compareYes(ticket.Escalated(now))
+	case FieldPendingOver:
+		return c.compareYes(ticket.PendingUntil != nil && !ticket.PendingUntil.After(now))
 	case FieldTitle:
 		return c.compareText(ticket.Title)
 	default:

@@ -7906,7 +7906,8 @@
                                       "channel",
                                       "locked",
                                       "title",
-                                      "escalated"
+                                      "escalated",
+                                      "pendingOver"
                                     ]
                                   },
                                   "operator": {
@@ -7926,7 +7927,7 @@
                                     "items": {
                                       "type": "string"
                                     },
-                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked, escalated, ownerOutOfOffice and responsibleOutOfOffice, one text for title; none for empty and notEmpty - the substitute fields name accounts, as owner does"
+                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked, escalated, pendingOver, ownerOutOfOffice and responsibleOutOfOffice, one text for title; none for empty and notEmpty - the substitute fields name accounts, as owner does"
                                   }
                                 }
                               }
@@ -8081,7 +8082,8 @@
                                       "channel",
                                       "locked",
                                       "title",
-                                      "escalated"
+                                      "escalated",
+                                      "pendingOver"
                                     ]
                                   },
                                   "operator": {
@@ -8101,7 +8103,7 @@
                                     "items": {
                                       "type": "string"
                                     },
-                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked, escalated, ownerOutOfOffice and responsibleOutOfOffice, one text for title; none for empty and notEmpty - the substitute fields name accounts, as owner does"
+                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked, escalated, pendingOver, ownerOutOfOffice and responsibleOutOfOffice, one text for title; none for empty and notEmpty - the substitute fields name accounts, as owner does"
                                   }
                                 }
                               }
@@ -8314,7 +8316,8 @@
                                       "channel",
                                       "locked",
                                       "title",
-                                      "escalated"
+                                      "escalated",
+                                      "pendingOver"
                                     ]
                                   },
                                   "operator": {
@@ -8334,7 +8337,7 @@
                                     "items": {
                                       "type": "string"
                                     },
-                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked, escalated, ownerOutOfOffice and responsibleOutOfOffice, one text for title; none for empty and notEmpty - the substitute fields name accounts, as owner does"
+                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked, escalated, pendingOver, ownerOutOfOffice and responsibleOutOfOffice, one text for title; none for empty and notEmpty - the substitute fields name accounts, as owner does"
                                   }
                                 }
                               }
@@ -8575,7 +8578,8 @@
                                       "channel",
                                       "locked",
                                       "title",
-                                      "escalated"
+                                      "escalated",
+                                      "pendingOver"
                                     ]
                                   },
                                   "operator": {
@@ -8595,7 +8599,7 @@
                                     "items": {
                                       "type": "string"
                                     },
-                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked, escalated, ownerOutOfOffice and responsibleOutOfOffice, one text for title; none for empty and notEmpty - the substitute fields name accounts, as owner does"
+                                    "description": "Ids of records for a field naming one, names for stateType and channel, \"true\" or \"false\" for locked, escalated, pendingOver, ownerOutOfOffice and responsibleOutOfOffice, one text for title; none for empty and notEmpty - the substitute fields name accounts, as owner does"
                                   }
                                 }
                               }
