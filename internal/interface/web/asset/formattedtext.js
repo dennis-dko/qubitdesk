@@ -76,13 +76,15 @@ function isUnread(node) {
 /**
  * An address a link may lead to - a page, a mailbox or a telephone, whole - or
  * nothing. A script is none of them, and neither is a path, which would lead
- * somewhere else in every program that shows the text.
+ * somewhere else in every program that shows the text. The angle brackets of a
+ * placeholder are escaped in it, as the server fills one there, and how long it is
+ * counts with everything escaped.
  */
 function linkAddress(written) {
-  const address = (written ?? '').trim();
+  const address = (written ?? '').trim().replaceAll('<', '%3C').replaceAll('>', '%3E');
   const whole = /^(https?:\/\/[^\s/?#]|(mailto|tel):\s*[^\s?#])/i.test(address) && !/\p{Cc}/u.test(address);
 
-  return whole && address.length <= 2000 && URL.canParse(address) ? address : '';
+  return whole && URL.canParse(address) && new URL(address).href.length <= 2000 ? address : '';
 }
 
 /** The class of the colour a value is, among those a text can have, or nothing. */

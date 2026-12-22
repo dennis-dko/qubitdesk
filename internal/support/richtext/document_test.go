@@ -182,6 +182,9 @@ func TestWhatFillsATextIsNoMarkup(t *testing.T) {
 			`<table><tbody><tr><td><br></td><td>b</td></tr></tbody></table><ul><li><br></li></ul>`},
 		{"in a link", `<a href="https://desk.example.com/tickets/<QBD_TICKET_TicketID>">#&lt;QBD_TICKET_TicketID&gt;</a>`,
 			`<p><a href="https://desk.example.com/tickets/42">#42</a></p>`},
+		{"in what a link asks a page for", `<a href="https://desk.example.com/?q=<QBD_TICKET_TicketID>">a</a>`,
+			`<p><a href="https://desk.example.com/?q=42">a</a></p>`},
+		{"in a link to a mailbox", `<a href="mailto:<QBD_TICKET_TicketID>@example.com">a</a>`, `<p><a href="mailto:42@example.com">a</a></p>`},
 		{"escaped in a link", `<a href="https://desk.example.com/?q=%3CQBD_TICKET_Address%3E&x=%3CQBD_NO_Such%3E">a</a>`,
 			`<p><a href="https://desk.example.com/?q=a%20b%26c%2Fd%40example.com&amp;x=%3CQBD_NO_Such%3E">a</a></p>`},
 	} {

@@ -505,11 +505,15 @@ func attribute(attributes []html.Attribute, name string) string {
 	return ""
 }
 
+// bracketsEscaped writes the angle brackets of an address as a browser does. They
+// are those of a placeholder, which filledAddress finds written so alone.
+var bracketsEscaped = strings.NewReplacer("<", "%3C", ">", "%3E")
+
 // addressOf is an address a link may lead to - a page, a mailbox or a telephone,
 // whole - or nothing. A script is none of them, and neither is a path, which
 // would lead somewhere else in every program that shows the text.
 func addressOf(written string) string {
-	written = strings.TrimSpace(written)
+	written = bracketsEscaped.Replace(strings.TrimSpace(written))
 	if strings.ContainsFunc(written, unicode.IsControl) {
 		return ""
 	}

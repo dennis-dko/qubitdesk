@@ -88,8 +88,10 @@ var Written = []struct {
 		`<p><a href="mailto:a@example.com">a</a> <a href="tel:+491234">b</a></p>`},
 	{"an address with spaces round it", `<a href="mailto: a@example.com #">a</a> <a href="https://example.com/?a #">b</a> <a href="tel: #">c</a>`,
 		`<p><a href="mailto:a@example.com">a</a> <a href="https://example.com/?a">b</a> c</p>`},
+	{"a placeholder in an address", `<a href="https://example.com/<QBD_TICKET_TicketID>?q=<QBD_TICKET_Number>">a</a> <a href="mailto:<QBD_TICKET_Owner>">b</a>`,
+		`<p><a href="https://example.com/%3CQBD_TICKET_TicketID%3E?q=%3CQBD_TICKET_Number%3E">a</a> <a href="mailto:%3CQBD_TICKET_Owner%3E">b</a></p>`},
 	{"an address too long to be one", `<a href="https://example.com/` + strings.Repeat("a", 2000) + `">a</a>` +
-		`<a href="https://example.com/#` + strings.Repeat("^", 900) + `">b</a>`, `<p>ab</p>`},
+		`<a href="https://example.com/` + strings.Repeat("ü", 400) + `">b</a>`, `<p>ab</p>`},
 	{"a link in marks", `<a href="https://example.com/"><b>a</b> b</a>`,
 		`<p><a href="https://example.com/"><strong>a</strong> b</a></p>`},
 	{"a link underlined, as every one is", `<a href="https://example.com/" style="text-decoration:underline">a</a> ` +
