@@ -10,14 +10,16 @@ import (
 	"github.com/emersion/go-message/mail"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/support/richtext"
 )
 
 // Compose puts an article written to go out by mail together as a message:
 // from and to the addresses it names, under its subject, with its own id and
 // the one it answers - as In-Reply-To and References both, which is what keeps
-// a conversation together in the customer's mail - its text as plain text in
-// UTF-8, and its files, where it has any, each a part of its own under its name
-// and type. Its blind copies are no part of it: the envelope carries them.
+// a conversation together in the customer's mail - its text as plain text and,
+// where somebody formatted it, as a page as well, and its files, where it has
+// any, each a part of its own under its name and type. Its blind copies are no
+// part of it: the envelope carries them.
 //
 // automatic marks a message no person wrote, a receipt or a notification, as
 // RFC 3834 has it, so that whoever receives it answers nothing automatically -
@@ -66,15 +68,10 @@ func Compose(article *model.Article, automatic bool) ([]byte, error) {
 
 	var message bytes.Buffer
 
+	text := writingsOf(article.Body, article.BodyHTML)
+
 	if len(article.Files) == 0 {
-		header.SetContentType("text/plain", map[string]string{"charset": "utf-8"})
-
-		body, err := mail.CreateSingleInlineWriter(&message, header)
-		if err != nil {
-			return nil, fmt.Errorf("the message cannot be written: %w", err)
-		}
-
-		if err := writePart(body, []byte(article.Body)); err != nil {
+		if err := text.alone(&message, header); err != nil {
 			return nil, err
 		}
 
@@ -86,15 +83,7 @@ func Compose(article *model.Article, automatic bool) ([]byte, error) {
 		return nil, fmt.Errorf("the message cannot be written: %w", err)
 	}
 
-	var text mail.InlineHeader
-	text.SetContentType("text/plain", map[string]string{"charset": "utf-8"})
-
-	body, err := parts.CreateSingleInline(text)
-	if err != nil {
-		return nil, fmt.Errorf("the message's text cannot be written: %w", err)
-	}
-
-	if err := writePart(body, []byte(article.Body)); err != nil {
+	if err := text.beside(parts); err != nil {
 		return nil, err
 	}
 
@@ -118,6 +107,92 @@ func Compose(article *model.Article, automatic bool) ([]byte, error) {
 	}
 
 	return message.Bytes(), nil
+}
+
+// writing is a text as one media type has it, in UTF-8.
+type writing struct{ kind, content string }
+
+// header is what a writing says about itself where it is a part of a message.
+func (w writing) header() mail.InlineHeader {
+	var header mail.InlineHeader
+	header.SetContentType(w.kind, map[string]string{"charset": "utf-8"})
+
+	return header
+}
+
+// writings are one text in every type it goes out in, the one that shows most of
+// it last, where RFC 2046 has a mail program look first.
+type writings []writing
+
+// writingsOf are the writings of a text: its words and, where somebody formatted
+// it, the page it is.
+func writingsOf(words, markup string) writings {
+	text := writings{{"text/plain", words}}
+	if markup != "" {
+		text = append(text, writing{"text/html", richtext.Parse(markup).Mail()})
+	}
+
+	return text
+}
+
+// alone writes the text as all there is to a message.
+func (w writings) alone(message io.Writer, header mail.Header) error {
+	if len(w) == 1 {
+		header.SetContentType(w[0].kind, map[string]string{"charset": "utf-8"})
+
+		body, err := mail.CreateSingleInlineWriter(message, header)
+		if err != nil {
+			return fmt.Errorf("the message cannot be written: %w", err)
+		}
+
+		return writePart(body, []byte(w[0].content))
+	}
+
+	parts, err := mail.CreateInlineWriter(message, header)
+	if err != nil {
+		return fmt.Errorf("the message cannot be written: %w", err)
+	}
+
+	return w.into(parts)
+}
+
+// beside writes the text as the first part of a message that holds others.
+func (w writings) beside(parts *mail.Writer) error {
+	if len(w) == 1 {
+		body, err := parts.CreateSingleInline(w[0].header())
+		if err != nil {
+			return fmt.Errorf("the message's text cannot be written: %w", err)
+		}
+
+		return writePart(body, []byte(w[0].content))
+	}
+
+	inner, err := parts.CreateInline()
+	if err != nil {
+		return fmt.Errorf("the message's text cannot be written: %w", err)
+	}
+
+	return w.into(inner)
+}
+
+// into writes each writing as a part, and finishes what holds them.
+func (w writings) into(parts *mail.InlineWriter) error {
+	for _, each := range w {
+		body, err := parts.CreatePart(each.header())
+		if err != nil {
+			return fmt.Errorf("the message's %s cannot be written: %w", each.kind, err)
+		}
+
+		if err := writePart(body, []byte(each.content)); err != nil {
+			return err
+		}
+	}
+
+	if err := parts.Close(); err != nil {
+		return fmt.Errorf("the message cannot be finished: %w", err)
+	}
+
+	return nil
 }
 
 // ComposeNotification puts a notification together as a message no person
@@ -150,35 +225,15 @@ func ComposeNotification(notified model.NotificationMail, from string) ([]byte, 
 		return nil, fmt.Errorf("the message cannot be given an id: %w", err)
 	}
 
-	var message bytes.Buffer
-
-	parts, err := mail.CreateInlineWriter(&message, header)
-	if err != nil {
-		return nil, fmt.Errorf("the message cannot be written: %w", err)
-	}
-
 	page := "<!DOCTYPE html>\n<html><body>\n<p><strong>" + html.EscapeString(notified.Notification.Subject) +
 		"</strong></p>\n<p>" + strings.ReplaceAll(html.EscapeString(notified.Notification.Body), "\n", "<br>\n") +
 		"</p>\n</body></html>\n"
 
-	for _, part := range []struct{ kind, content string }{
-		{"text/plain", notified.Notification.Body}, {"text/html", page},
-	} {
-		var inline mail.InlineHeader
-		inline.SetContentType(part.kind, map[string]string{"charset": "utf-8"})
+	var message bytes.Buffer
 
-		body, err := parts.CreatePart(inline)
-		if err != nil {
-			return nil, fmt.Errorf("the message's %s cannot be written: %w", part.kind, err)
-		}
-
-		if err := writePart(body, []byte(part.content)); err != nil {
-			return nil, err
-		}
-	}
-
-	if err := parts.Close(); err != nil {
-		return nil, fmt.Errorf("the message cannot be finished: %w", err)
+	text := writings{{"text/plain", notified.Notification.Body}, {"text/html", page}}
+	if err := text.alone(&message, header); err != nil {
+		return nil, err
 	}
 
 	return message.Bytes(), nil

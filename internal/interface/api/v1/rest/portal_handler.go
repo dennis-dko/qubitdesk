@@ -58,6 +58,7 @@ type PortalArticleResponse struct {
 	AuthorName  string               `json:"authorName"`
 	Subject     string               `json:"subject"`
 	Body        string               `json:"body"`
+	BodyHTML    string               `json:"bodyHtml"`
 	CreatedAt   time.Time            `json:"createdAt"`
 	Attachments []AttachmentResponse `json:"attachments"`
 }
@@ -70,15 +71,17 @@ type PortalQueueResponse struct {
 
 // PortalTicketRequest opens a ticket from the portal.
 type PortalTicketRequest struct {
-	Title   *string `json:"title"`
-	Body    *string `json:"body"`
-	QueueID *uint   `json:"queueId"`
+	Title    *string `json:"title"`
+	Body     *string `json:"body"`
+	BodyHTML *string `json:"bodyHtml"`
+	QueueID  *uint   `json:"queueId"`
 }
 
 // PortalAnswerRequest answers a ticket from the portal.
 type PortalAnswerRequest struct {
-	Subject *string `json:"subject"`
-	Body    *string `json:"body"`
+	Subject  *string `json:"subject"`
+	Body     *string `json:"body"`
+	BodyHTML *string `json:"bodyHtml"`
 }
 
 func newPortalTicketResponse(ticket service.PortalTicket) PortalTicketResponse {
@@ -179,7 +182,8 @@ func (h *PortalHandler) Articles(c *gofr.Context) (any, error) {
 
 		items = append(items, PortalArticleResponse{
 			ID: article.ID, TicketID: id, Sender: string(article.Sender), AuthorName: article.AuthorName,
-			Subject: article.Subject, Body: article.Body, CreatedAt: article.CreatedAt, Attachments: files,
+			Subject: article.Subject, Body: article.Body, BodyHTML: article.BodyHTML, CreatedAt: article.CreatedAt,
+			Attachments: files,
 		})
 	}
 
@@ -218,7 +222,7 @@ func (h *PortalHandler) Open(c *gofr.Context) (any, error) {
 	}
 
 	opened, err := h.portal.OpenFromPortal(c, caller, command.PortalTicketCommand{
-		Title: req.Title, Body: req.Body, QueueID: req.QueueID,
+		Title: req.Title, Body: req.Body, BodyHTML: req.BodyHTML, QueueID: req.QueueID,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -252,7 +256,7 @@ func (h *PortalHandler) Answer(c *gofr.Context) (any, error) {
 	}
 
 	article, err := h.portal.AnswerFromPortal(c, caller, id, command.PortalAnswerCommand{
-		Subject: req.Subject, Body: req.Body,
+		Subject: req.Subject, Body: req.Body, BodyHTML: req.BodyHTML,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -260,7 +264,7 @@ func (h *PortalHandler) Answer(c *gofr.Context) (any, error) {
 
 	return PortalArticleResponse{
 		ID: article.ID, TicketID: article.TicketID, Sender: string(article.Sender), Subject: article.Subject,
-		Body: article.Body, CreatedAt: article.CreatedAt, Attachments: []AttachmentResponse{},
+		Body: article.Body, BodyHTML: article.BodyHTML, CreatedAt: article.CreatedAt, Attachments: []AttachmentResponse{},
 	}, nil
 }
 

@@ -21,8 +21,7 @@ func (s *TicketApplicationService) AddArticle(
 		return nil, err
 	}
 
-	article, minutes, invalid := s.article(cmd.Channel, cmd.CustomerVisible, cmd.Subject, cmd.Body, cmd.Minutes,
-		model.ArticleChannels())
+	article, minutes, invalid := s.article(cmd.ArticleContent, model.ArticleChannels())
 	if len(invalid) > 0 {
 		return nil, apperror.InvalidFields(invalid...)
 	}

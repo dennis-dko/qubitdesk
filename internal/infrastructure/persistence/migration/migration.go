@@ -416,6 +416,7 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261225030000: {UP: func(d migration.Datasource) error { return shipTheMiscFAQCategory(d, dialect) }},
 		20261226010000: {UP: func(d migration.Datasource) error { return addQueueFollowUpLock(d, dialect) }},
 		20261227010000: {UP: func(d migration.Datasource) error { return addResponseTemplateMarkup(d, dialect) }},
+		20261227020000: {UP: func(d migration.Datasource) error { return addArticleMarkup(d, dialect) }},
 	})
 }
 
@@ -3713,4 +3714,10 @@ func addQueueFollowUpLock(d migration.Datasource, dialect string) error {
 // column no default, so a column that is never NULL could not be added to rows.
 func addResponseTemplateMarkup(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE response_templates ADD COLUMN body_html %s`, longText(dialect)))
+}
+
+// addArticleMarkup keeps an article as whoever wrote it formatted it, beside its
+// words; NULL where nobody did, as a text module's is.
+func addArticleMarkup(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE articles ADD COLUMN body_html %s`, longText(dialect)))
 }

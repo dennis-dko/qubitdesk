@@ -380,14 +380,14 @@ func (s *TicketApplicationService) answerAutomatically(
 // mailArticle is the article a message is written as: the customer's, shown to
 // them, with what its header said within the columns that keep it.
 func (s *TicketApplicationService) mailArticle(mail *model.InboundMail, contact *model.Contact) *model.Article {
-	body := mail.Body
+	body, markup := mail.Body, mail.BodyHTML
 	if len(mail.Cut) > 0 {
-		body += "\n\n" + strings.Join(mail.Cut, ", ") + ": ✂"
+		body, markup = notedText(body, markup, strings.Join(mail.Cut, ", ")+": ✂")
 	}
 
 	article := &model.Article{
 		Sender: model.SenderCustomer, Channel: model.ChannelEmail, CustomerVisible: true,
-		Subject: cut(mail.Subject, model.MaxTicketTitleLength), Body: strings.TrimSpace(body),
+		Subject: cut(mail.Subject, model.MaxTicketTitleLength), Body: body, BodyHTML: markup,
 		From: cut(mail.From.String(), maxArticleFrom), To: cut(model.AddressList(mail.To), maxArticleAddresses),
 		Cc: cut(model.AddressList(mail.Cc), maxArticleAddresses), MessageID: mail.MessageID,
 		InReplyTo: mail.InReplyTo, CreatedAt: s.now().UTC(),

@@ -88,6 +88,10 @@ const (
 	// request waits.
 	MaxMarkupLength = 500000
 
+	// MaxArticleLength bounds what an article in a ticket says. Chosen, not
+	// derived: as much as one may that arrived by mail.
+	MaxArticleLength = MaxMailText
+
 	// MaxRejectionLength bounds what a queue tells the sender of an answer it
 	// takes no more, for the same reason; VARCHAR(2000) holds it.
 	MaxRejectionLength = MaxDescriptionLength

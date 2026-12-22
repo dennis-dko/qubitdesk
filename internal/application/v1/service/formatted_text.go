@@ -87,6 +87,18 @@ func (t writtenText) into(words, markup *string) {
 	}
 }
 
+// notedText is a text with a note of the application's under it, in its words
+// and in its markup alike.
+func notedText(words, markup, note string) (notedWords, notedMarkup string) {
+	if markup == "" {
+		return strings.TrimSpace(words + "\n\n" + note), ""
+	}
+
+	noted := richtext.Join(richtext.Parse(markup), richtext.FromText(note))
+
+	return noted.Text(), noted.Markup()
+}
+
 // filledText is a text with fill applied to what it says, in its words and in
 // its markup alike, so that both go on saying the same.
 func filledText(words, markup string, fill func(string) string) (filledWords, filledMarkup string) {

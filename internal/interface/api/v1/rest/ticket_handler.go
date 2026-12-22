@@ -108,6 +108,7 @@ type CreateTicketRequest struct {
 	CustomerVisible bool       `json:"customerVisible"`
 	Subject         *string    `json:"subject"`
 	Body            *string    `json:"body"`
+	BodyHTML        *string    `json:"bodyHtml"`
 	Minutes         int        `json:"minutes"`
 
 	// Fields are the values of the ticket's dynamic fields, by field name.
@@ -148,6 +149,7 @@ type ArticleRequest struct {
 	CustomerVisible bool                 `json:"customerVisible"`
 	Subject         *string              `json:"subject"`
 	Body            *string              `json:"body"`
+	BodyHTML        *string              `json:"bodyHtml"`
 	Minutes         int                  `json:"minutes"`
 	To              *string              `json:"to"`
 	Cc              *string              `json:"cc"`
@@ -164,7 +166,8 @@ type ArticleFileRequest struct {
 	Content     []byte `json:"content"`
 }
 
-// ArticleResponse is an article as the API hands it out.
+// ArticleResponse is an article as the API hands it out: BodyHTML is its body as
+// it is formatted, empty where it is words alone.
 type ArticleResponse struct {
 	ID              uint      `json:"id"`
 	Sender          string    `json:"sender"`
@@ -172,6 +175,7 @@ type ArticleResponse struct {
 	CustomerVisible bool      `json:"customerVisible"`
 	Subject         string    `json:"subject"`
 	Body            string    `json:"body"`
+	BodyHTML        string    `json:"bodyHtml"`
 	AuthorID        *uint     `json:"authorId"`
 	AuthorName      string    `json:"authorName"`
 	CreatedAt       time.Time `json:"createdAt"`
@@ -283,7 +287,7 @@ func (h *TicketHandler) Create(c *gofr.Context) (any, error) {
 		TypeID: req.TypeID, PendingUntil: req.PendingUntil, OwnerID: req.OwnerID, ResponsibleID: req.ResponsibleID,
 		ContactID: req.ContactID, OrganisationID: req.OrganisationID, ServiceLevelID: req.ServiceLevelID,
 		Channel: req.Channel, CustomerVisible: req.CustomerVisible, Subject: req.Subject, Body: req.Body,
-		Minutes: req.Minutes, Fields: req.Fields,
+		BodyHTML: req.BodyHTML, Minutes: req.Minutes, Fields: req.Fields,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -443,7 +447,8 @@ func (h *TicketHandler) AddArticle(c *gofr.Context) (any, error) {
 
 	article, err := h.tickets.AddArticle(c, caller, id, command.AddArticleCommand{
 		Channel: req.Channel, CustomerVisible: req.CustomerVisible, Subject: req.Subject, Body: req.Body,
-		Minutes: req.Minutes, To: req.To, Cc: req.Cc, Bcc: req.Bcc, Files: files, Forwards: req.Forwards,
+		BodyHTML: req.BodyHTML, Minutes: req.Minutes, To: req.To, Cc: req.Cc, Bcc: req.Bcc, Files: files,
+		Forwards: req.Forwards,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -657,7 +662,7 @@ func newTicketResponse(ticket *model.Ticket, names ticketNames) TicketResponse {
 func newArticleResponse(article *model.Article, names map[uint]string) ArticleResponse {
 	return ArticleResponse{
 		ID: article.ID, Sender: string(article.Sender), Channel: string(article.Channel),
-		CustomerVisible: article.CustomerVisible, Subject: article.Subject, Body: article.Body,
+		CustomerVisible: article.CustomerVisible, Subject: article.Subject, Body: article.Body, BodyHTML: article.BodyHTML,
 		AuthorID: article.AuthorID, AuthorName: nameIn(names, article.AuthorID), From: article.From,
 		To: article.To, Cc: article.Cc, Sending: newArticleSendingResponse(article.Sending),
 		CreatedAt: article.CreatedAt, Attachments: []AttachmentResponse{},

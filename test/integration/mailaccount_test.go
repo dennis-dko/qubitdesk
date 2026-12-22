@@ -118,8 +118,9 @@ func TestAMailboxIsSetUpAndTriedOverHTTP(t *testing.T) {
 
 // Reading a mailbox writes what arrived into the tickets, over HTTP and on
 // every database: a message opens a ticket for the contact it came from, a
-// reply to it lands in that ticket, a sender nobody knew is made a contact at
-// the organisation their domain names, and a second reading finds nothing new.
+// reply to it lands in that ticket as it is formatted, a sender nobody knew is
+// made a contact at the organisation their domain names, and a second reading
+// finds nothing new.
 func TestReadingAMailboxWritesWhatArrivedIntoTheTickets(t *testing.T) {
 	t.Parallel()
 
@@ -127,7 +128,7 @@ func TestReadingAMailboxWritesWhatArrivedIntoTheTickets(t *testing.T) {
 		"From: Carl <carl@example.com>\r\nTo: desk@example.com\r\nSubject: Printer jams\r\n"+
 			"Message-ID: <m1@example.com>\r\n\r\nIt jams on every page.\r\n",
 		"From: Carl <CARL@example.com>\r\nTo: desk@example.com\r\nSubject: Re: Printer jams\r\n"+
-			"Message-ID: <m2@example.com>\r\nIn-Reply-To: <m1@example.com>\r\n\r\nStill jamming.\r\n",
+			"Message-ID: <m2@example.com>\r\nIn-Reply-To: <m1@example.com>\r\nContent-Type: text/html\r\n\r\n<p>Still <b>jamming</b>.</p>\r\n",
 		"From: Dora Diaz <dora@globex.example>\r\nTo: desk@example.com\r\nSubject: Badge reader\r\n"+
 			"Message-ID: <m3@globex.example>\r\n\r\nThe badge reader is dead.\r\n")
 
@@ -189,7 +190,12 @@ func TestReadingAMailboxWritesWhatArrivedIntoTheTickets(t *testing.T) {
 	admin.must(admin.api(http.MethodGet, "/tickets?text=jamming", nil), http.StatusOK).Data(t, &page)
 
 	if len(page.Items) != 1 || page.Items[0].Title != "Printer jams" || page.Items[0].ContactName != "Carl" {
-		t.Errorf("the tickets saying the reply's words are %+v; want the printer's ticket, for Carl", page.Items)
+		t.Fatalf("the tickets saying the reply's words are %+v; want the printer's ticket, for Carl", page.Items)
+	}
+
+	if got := formattedArticles(t, admin, "/tickets", page.Items[0].ID); len(got) != 2 || got[0].BodyHTML != "" ||
+		got[1].Body != "Still jamming." || got[1].BodyHTML != "<p>Still <strong>jamming</strong>.</p>" {
+		t.Errorf("the ticket holds %+v; want the message in words and the reply as it was formatted", got)
 	}
 
 	admin.must(admin.api(http.MethodPost, path+"/read", nil), http.StatusCreated, http.StatusOK).Data(t, &reading)

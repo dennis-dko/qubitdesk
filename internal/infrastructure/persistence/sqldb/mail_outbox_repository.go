@@ -2,7 +2,6 @@ package sqldb
 
 import (
 	"context"
-	"database/sql"
 	"strconv"
 	"strings"
 	"time"
@@ -55,27 +54,19 @@ func (r *MailOutboxRepository) Due(ctx context.Context, now time.Time, limit int
 
 	for rows.Next() {
 		var (
-			article                    model.Article
-			sender, channel, bcc, last string
-			author, contact            sql.NullInt64
-			created, next, sent        dateTime
-			attempts                   int
+			bcc, last  string
+			next, sent dateTime
+			attempts   int
 		)
 
-		if err := rows.Scan(&article.ID, &article.TicketID, &sender, &channel, &article.CustomerVisible,
-			&article.Subject, &article.Body, &author, &contact, &article.From, &article.To, &article.Cc,
-			&article.MessageID, &article.InReplyTo, &created, &bcc, &attempts, &next, &last, &sent); err != nil {
+		article, err := scanArticle(rows, &bcc, &attempts, &next, &last, &sent)
+		if err != nil {
 			return nil, apperror.Internal(err)
 		}
 
-		article.Sender = model.Sender(sender)
-		article.Channel = model.Channel(channel)
-		article.AuthorID = optionalID(author)
-		article.ContactID = optionalID(contact)
-		article.CreatedAt = created.Time
 		article.Sending = scanSending(bcc, attempts, next, sent, last)
 
-		due = append(due, &article)
+		due = append(due, article)
 	}
 
 	if err := rows.Err(); err != nil {

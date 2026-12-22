@@ -399,8 +399,7 @@ func (s *TicketApplicationService) CreateTicket(
 		invalid = append(invalid, "queueId")
 	}
 
-	article, minutes, articleInvalid := s.article(cmd.Channel, cmd.CustomerVisible, cmd.Subject, cmd.Body, cmd.Minutes,
-		model.AgentChannels())
+	article, minutes, articleInvalid := s.article(cmd.ArticleContent, model.AgentChannels())
 	invalid = append(invalid, articleInvalid...)
 
 	if len(invalid) > 0 {

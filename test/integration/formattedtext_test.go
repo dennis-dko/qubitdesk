@@ -18,6 +18,99 @@ const (
 	formattedWords = "Hello <QBD_TICKET_Title>,\n\n- see there <https://example.com/>"
 )
 
+// formattedArticle is an article as the API hands it out, its text only.
+type formattedArticle struct {
+	ID       uint   `json:"id"`
+	TicketID uint   `json:"ticketId"`
+	Body     string `json:"body"`
+	BodyHTML string `json:"bodyHtml"`
+}
+
+// formattedArticles are the articles of a ticket, read under tickets or the
+// portal's.
+func formattedArticles(t *testing.T, reader *client, tickets string, ticket uint) []formattedArticle {
+	t.Helper()
+
+	var listed struct {
+		Items []formattedArticle `json:"items"`
+	}
+
+	reader.must(reader.api(http.MethodGet, path(tickets+"/", ticket, "/articles"), nil), http.StatusOK).Data(t, &listed)
+
+	return listed.Items
+}
+
+// What an agent and a customer write in a ticket is kept as they formatted it,
+// on every database, and each reads what the other wrote so: the article a
+// ticket opens with, and the answers to it.
+func TestAnArticleIsReadAsItWasFormatted(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	var carl, opened, ordered struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/contacts", map[string]any{
+		"name": "Carl", "email": "carl@example.com",
+	}), http.StatusCreated).Data(t, &carl)
+
+	customer := portalCustomer(t, a, admin, carl.ID, "carl@example.com")
+
+	admin.must(admin.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "Printer", "contactId": carl.ID, "customerVisible": true, "bodyHtml": formatted,
+	}), http.StatusCreated).Data(t, &opened)
+	customer.must(customer.api(http.MethodPost, "/portal/tickets", map[string]any{
+		"title": "Printer", "bodyHtml": formatted,
+	}), http.StatusCreated).Data(t, &ordered)
+
+	for _, ticket := range []uint{opened.ID, ordered.ID} {
+		for _, answer := range []struct {
+			as     *client
+			path   string
+			fields map[string]any
+		}{
+			{admin, "/tickets/", map[string]any{"customerVisible": true, "bodyHtml": formatted}},
+			{customer, "/portal/tickets/", map[string]any{"bodyHtml": formatted}},
+		} {
+			var written formattedArticle
+
+			answer.as.must(answer.as.api(http.MethodPost, path(answer.path, ticket, "/articles"), answer.fields),
+				http.StatusCreated).Data(t, &written)
+
+			if written.Body != formattedWords || written.BodyHTML != formattedKept {
+				t.Errorf("written under %s, the answer reads %+v", answer.path, written)
+			}
+		}
+
+		for tickets, reader := range map[string]*client{"/tickets": admin, "/portal/tickets": customer} {
+			read := formattedArticles(t, reader, tickets, ticket)
+			if len(read) != 3 {
+				t.Fatalf("under %s ticket %d holds %+v; want what it opened with and two answers", tickets, ticket, read)
+			}
+
+			for _, article := range read {
+				if article.Body != formattedWords || article.BodyHTML != formattedKept {
+					t.Errorf("read under %s, article %d is %q and %q\nwant %q and %q", tickets, article.ID,
+						article.Body, article.BodyHTML, formattedWords, formattedKept)
+				}
+			}
+		}
+	}
+
+	// A text without any formatting to it needs no more than its words.
+	admin.must(admin.api(http.MethodPost, path("/tickets/", opened.ID, "/articles"), map[string]any{
+		"bodyHtml": "<p>It works.</p>",
+	}), http.StatusCreated)
+
+	if read := formattedArticles(t, admin, "/tickets", opened.ID); read[len(read)-1].Body != "It works." ||
+		read[len(read)-1].BodyHTML != "" {
+		t.Errorf("words sent as markup are read as %+v", read[len(read)-1])
+	}
+}
+
 // A formatted text module goes into the database as the API writes it down and
 // is offered for a ticket with the ticket's own title in it, in its words and
 // in its markup, where a title that looks like markup stays a title. New words

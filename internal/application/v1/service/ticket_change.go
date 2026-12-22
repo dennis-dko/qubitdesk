@@ -43,23 +43,19 @@ func (s *TicketApplicationService) workable(ctx context.Context, caller *Princip
 // article is the article a request describes, the time noted with it, and the
 // fields it cannot be stored with.
 func (s *TicketApplicationService) article(
-	channel *string,
-	customerVisible bool,
-	subject, body *string,
-	minutes int,
+	said command.ArticleContent,
 	channels []model.Channel,
 ) (*model.Article, int, []string) {
 	var invalid []string
 
 	article := &model.Article{
 		Sender:          model.SenderAgent,
-		Channel:         model.Channel(strings.TrimSpace(valueOf(channel))),
-		CustomerVisible: customerVisible,
-		Subject:         strings.TrimSpace(valueOf(subject)),
-		Body:            strings.TrimSpace(valueOf(body)),
+		Channel:         model.Channel(strings.TrimSpace(valueOf(said.Channel))),
+		CustomerVisible: said.CustomerVisible,
+		Subject:         strings.TrimSpace(valueOf(said.Subject)),
 	}
 
-	if channel == nil {
+	if said.Channel == nil {
 		article.Channel = model.ChannelNote
 	}
 
@@ -71,15 +67,27 @@ func (s *TicketApplicationService) article(
 		invalid = append(invalid, "subject")
 	}
 
-	if article.Body == "" {
-		invalid = append(invalid, "body")
-	}
+	invalid = append(invalid, articleText(article, said.Body, said.BodyHTML)...)
 
-	if minutes < 0 || minutes > model.MaxArticleMinutes {
+	if said.Minutes < 0 || said.Minutes > model.MaxArticleMinutes {
 		invalid = append(invalid, "minutes")
 	}
 
-	return article, minutes, invalid
+	return article, said.Minutes, invalid
+}
+
+// articleText reads what a request writes in an article, an agent's and a
+// customer's alike, and answers what of it cannot be kept: an article has to say
+// something.
+func articleText(article *model.Article, words, markup *string) []string {
+	said, invalid := readText("body", words, markup, model.MaxArticleLength)
+	said.into(&article.Body, &article.BodyHTML)
+
+	if invalid == nil && article.Body == "" {
+		invalid = []string{"body"}
+	}
+
+	return invalid
 }
 
 // chosenState is the state a request names, or the shipped one by name where it

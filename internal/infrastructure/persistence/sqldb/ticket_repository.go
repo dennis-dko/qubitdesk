@@ -267,10 +267,12 @@ func (r *TicketRepository) AddFollowUp(
 	return &stored, entries, nil
 }
 
-const articleColumns = "id, ticket_id, sender, channel, customer_visible, subject, body, author_id, contact_id, " +
-	"from_address, to_addresses, cc_addresses, message_id, in_reply_to, created_at"
+const articleColumns = "id, ticket_id, sender, channel, customer_visible, subject, body, body_html, author_id, " +
+	"contact_id, from_address, to_addresses, cc_addresses, message_id, in_reply_to, created_at"
 
-func scanArticle(row interface{ Scan(dest ...any) error }) (*model.Article, error) {
+// scanArticle reads an article's columns, and into more whatever the query reads
+// behind them.
+func scanArticle(row interface{ Scan(dest ...any) error }, more ...any) (*model.Article, error) {
 	var (
 		article         model.Article
 		sender, channel string
@@ -278,9 +280,11 @@ func scanArticle(row interface{ Scan(dest ...any) error }) (*model.Article, erro
 		created         dateTime
 	)
 
-	if err := row.Scan(&article.ID, &article.TicketID, &sender, &channel, &article.CustomerVisible,
-		&article.Subject, &article.Body, &author, &contact, &article.From, &article.To, &article.Cc,
-		&article.MessageID, &article.InReplyTo, &created); err != nil {
+	if err := row.Scan(append([]any{
+		&article.ID, &article.TicketID, &sender, &channel, &article.CustomerVisible, &article.Subject,
+		&article.Body, (*optionalText)(&article.BodyHTML), &author, &contact, &article.From, &article.To,
+		&article.Cc, &article.MessageID, &article.InReplyTo, &created,
+	}, more...)...); err != nil {
 		return nil, err
 	}
 
@@ -476,12 +480,12 @@ func (r *TicketRepository) Watchers(ctx context.Context, ticketID uint) ([]uint,
 // and the article's where they are.
 func insertArticle(ctx context.Context, tx base, article *model.Article, minutes int) (uint, error) {
 	id, err := tx.insert(ctx,
-		"INSERT INTO articles (ticket_id, sender, channel, customer_visible, subject, body, author_id, contact_id, "+
-			"from_address, to_addresses, cc_addresses, message_id, in_reply_to, created_at) "+
-			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"INSERT INTO articles (ticket_id, sender, channel, customer_visible, subject, body, body_html, author_id, "+
+			"contact_id, from_address, to_addresses, cc_addresses, message_id, in_reply_to, created_at) "+
+			"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		article.TicketID, string(article.Sender), string(article.Channel), article.CustomerVisible,
-		article.Subject, article.Body, article.AuthorID, article.ContactID, article.From, article.To, article.Cc,
-		article.MessageID, article.InReplyTo, article.CreatedAt)
+		article.Subject, article.Body, nullableText(article.BodyHTML), article.AuthorID, article.ContactID,
+		article.From, article.To, article.Cc, article.MessageID, article.InReplyTo, article.CreatedAt)
 	if err != nil {
 		return 0, apperror.Internal(err)
 	}

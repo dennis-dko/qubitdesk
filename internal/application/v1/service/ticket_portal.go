@@ -85,6 +85,7 @@ type PortalArticle struct {
 	AuthorName  string
 	Subject     string
 	Body        string
+	BodyHTML    string
 	CreatedAt   time.Time
 	Attachments []*model.Attachment
 }
@@ -261,7 +262,7 @@ func (s *TicketApplicationService) PortalArticles(ctx context.Context, caller *P
 
 		entry := PortalArticle{
 			ID: article.ID, Sender: article.Sender, Subject: article.Subject, Body: article.Body,
-			CreatedAt: article.CreatedAt, Attachments: []*model.Attachment{},
+			BodyHTML: article.BodyHTML, CreatedAt: article.CreatedAt, Attachments: []*model.Attachment{},
 		}
 
 		if article.AuthorID != nil {
@@ -354,7 +355,10 @@ func (s *TicketApplicationService) OpenFromPortal(
 	}
 
 	title := strings.TrimSpace(valueOf(cmd.Title))
-	body := strings.TrimSpace(valueOf(cmd.Body))
+	article := &model.Article{
+		Sender: model.SenderCustomer, Channel: model.ChannelWeb, CustomerVisible: true,
+		Subject: title, AuthorID: callerID(caller), CreatedAt: s.now().UTC(),
+	}
 
 	var invalid []string
 
@@ -362,11 +366,7 @@ func (s *TicketApplicationService) OpenFromPortal(
 		invalid = append(invalid, "title")
 	}
 
-	if body == "" {
-		invalid = append(invalid, "body")
-	}
-
-	if len(invalid) > 0 {
+	if invalid = append(invalid, articleText(article, cmd.Body, cmd.BodyHTML)...); len(invalid) > 0 {
 		return nil, apperror.InvalidFields(invalid...)
 	}
 
@@ -375,12 +375,7 @@ func (s *TicketApplicationService) OpenFromPortal(
 		return nil, err
 	}
 
-	now := s.now().UTC()
-
-	return s.openForCustomer(ctx, caller, contact, queue, &model.Article{
-		Sender: model.SenderCustomer, Channel: model.ChannelWeb, CustomerVisible: true,
-		Subject: title, Body: body, AuthorID: callerID(caller), CreatedAt: now,
-	}, title, model.MailFilterSet{})
+	return s.openForCustomer(ctx, caller, contact, queue, article, title, model.MailFilterSet{})
 }
 
 // portalQueue is the queue a ticket from the portal is opened in: the one named,
@@ -445,7 +440,10 @@ func (s *TicketApplicationService) AnswerFromPortal(
 		subject = ticket.Title
 	}
 
-	body := strings.TrimSpace(valueOf(cmd.Body))
+	article := &model.Article{
+		TicketID: ticket.ID, Sender: model.SenderCustomer, Channel: model.ChannelWeb, CustomerVisible: true,
+		Subject: subject, AuthorID: callerID(caller), CreatedAt: s.now().UTC(),
+	}
 
 	var invalid []string
 
@@ -453,18 +451,11 @@ func (s *TicketApplicationService) AnswerFromPortal(
 		invalid = append(invalid, "subject")
 	}
 
-	if body == "" {
-		invalid = append(invalid, "body")
-	}
-
-	if len(invalid) > 0 {
+	if invalid = append(invalid, articleText(article, cmd.Body, cmd.BodyHTML)...); len(invalid) > 0 {
 		return nil, apperror.InvalidFields(invalid...)
 	}
 
-	return s.answerAsCustomer(ctx, caller, ticket, contact, &model.Article{
-		TicketID: ticket.ID, Sender: model.SenderCustomer, Channel: model.ChannelWeb, CustomerVisible: true,
-		Subject: subject, Body: body, AuthorID: callerID(caller), CreatedAt: s.now().UTC(),
-	})
+	return s.answerAsCustomer(ctx, caller, ticket, contact, article)
 }
 
 // answerAsCustomer writes a customer's answer into a ticket, the portal's and

@@ -224,6 +224,9 @@ type Article struct {
 
 	Subject string
 	Body    string
+	// BodyHTML is Body as somebody formatted it, in the markup richtext writes;
+	// empty where words are all there is to it.
+	BodyHTML string
 
 	// AuthorID is the account that wrote the article, an id without a key, for
 	// the reason a ticket's creator is.

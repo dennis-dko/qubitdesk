@@ -115,7 +115,7 @@ func TestTheOutgoingServerIsSetUpAndTriedOverHTTP(t *testing.T) {
 // what the article form offers the channel by, and a ticket read on its own
 // offers its contact's address, which the form puts in where the customer has
 // not written by mail. The file the answer is written with goes in the message,
-// as the customer's mail reads it.
+// as the customer's mail reads it, and so does how the answer is formatted.
 func TestAnAnswerByMailGoesOutThroughTheOutgoingServer(t *testing.T) {
 	t.Parallel()
 
@@ -182,7 +182,7 @@ func TestAnAnswerByMailGoesOutThroughTheOutgoingServer(t *testing.T) {
 	}
 
 	admin.must(admin.api(http.MethodPost, articles, map[string]any{
-		"channel": "email", "body": "It is fixed.", "to": ticket.ContactAddress, "bcc": "boss@example.com",
+		"channel": "email", "bodyHtml": "<p>It is <b>fixed</b>.</p>", "to": ticket.ContactAddress, "bcc": "boss@example.com",
 		"attachments": []map[string]any{{"filename": "jam.log", "contentType": "text/plain", "content": []byte("page 3")}},
 	}), http.StatusCreated, http.StatusOK).Data(t, &written)
 
@@ -203,8 +203,8 @@ func TestAnAnswerByMailGoesOutThroughTheOutgoingServer(t *testing.T) {
 	}
 
 	if read := mailbox.Parse(sent.Data); len(read.Files) != 1 || read.Files[0].Name != "jam.log" ||
-		string(read.Files[0].Content) != "page 3" {
-		t.Errorf("the message taken carries %+v; want the file the answer was written with", read)
+		string(read.Files[0].Content) != "page 3" || read.Body != "It is fixed." || read.BodyHTML != "<p>It is <strong>fixed</strong>.</p>" {
+		t.Errorf("the message taken carries %+v; want the answer as it was formatted and its file", read)
 	}
 
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(100 * time.Millisecond) {

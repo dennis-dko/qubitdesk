@@ -33,11 +33,22 @@ type CreateTicketCommand struct {
 	Fields map[string][]string
 
 	// The article the ticket starts from.
+	ArticleContent
+}
+
+// ArticleContent is what an agent writes in an article: on which channel, whether
+// the customer sees it, what it says, and the minutes worked for it.
+type ArticleContent struct {
 	Channel         *string
 	CustomerVisible bool
 	Subject         *string
-	Body            *string
-	Minutes         int
+
+	// Body is what it says in words and BodyHTML the same formatted; either is
+	// enough.
+	Body     *string
+	BodyHTML *string
+
+	Minutes int
 }
 
 // MergeTicketCommand folds a ticket into another: IntoID is the ticket it goes
@@ -98,11 +109,7 @@ type AttachedFile struct {
 
 // AddArticleCommand writes an article in a ticket, with the time worked for it.
 type AddArticleCommand struct {
-	Channel         *string
-	CustomerVisible bool
-	Subject         *string
-	Body            *string
-	Minutes         int
+	ArticleContent
 
 	// To, Cc and Bcc are whom an answer by mail is for, comma separated; read
 	// only where the channel is email.

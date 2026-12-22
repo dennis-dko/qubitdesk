@@ -7,6 +7,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/mail"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -117,6 +118,48 @@ func TestAnAnswerIsPutTogetherAsItWasWritten(t *testing.T) {
 	if err != nil || !slices.Equal(recipients, []string{"carl@example.com", "anna@example.com", "boss@example.com"}) {
 		t.Errorf("handed to the server for %v (%v), want whom it is to, copied to and blind-copied to",
 			recipients, err)
+	}
+}
+
+// An answer somebody formatted goes out as its words and behind them as a page,
+// which a mail program that shows both takes first, its files beside the two; one
+// that is words alone goes out as those and nothing else.
+func TestAFormattedAnswerGoesOutInWordsAndAsAPage(t *testing.T) {
+	const page = `<ul><li>Open <span class="tone-red">tray 2</span>.</li></ul>`
+
+	for name, tc := range map[string]struct {
+		markup string
+		files  []*model.Attachment
+		types  []string
+	}{
+		"words":                {"", nil, []string{"text/plain"}},
+		"words and a file":     {"", []*model.Attachment{{Filename: "a.pdf", ContentType: "application/pdf"}}, []string{"multipart/mixed", "text/plain", "application/pdf"}},
+		"formatted":            {page, nil, []string{"multipart/alternative", "text/plain", "text/html"}},
+		"formatted and a file": {page, []*model.Attachment{{Filename: "a.pdf", ContentType: "application/pdf"}}, []string{"multipart/mixed", "multipart/alternative", "text/plain", "text/html", "application/pdf"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw, err := mailbox.Compose(&model.Article{
+				From: "desk@example.com", To: "carl@example.com", Subject: "Printer", Body: "- Open tray 2.", BodyHTML: tc.markup,
+				MessageID: "1@example.com", CreatedAt: time.Date(2026, 12, 18, 9, 30, 0, 0, time.UTC), Files: tc.files,
+			}, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			read := readBack(t, raw)
+			if read.Body != "- Open tray 2." || read.BodyHTML != tc.markup || len(read.Files) != len(tc.files) {
+				t.Errorf("it reads %q, formatted as %q, with %d files", read.Body, read.BodyHTML, len(read.Files))
+			}
+
+			types := make([]string, 0)
+			for _, said := range regexp.MustCompile(`(?m)^Content-Type: ([a-z/]+)`).FindAllStringSubmatch(string(raw), -1) {
+				types = append(types, said[1])
+			}
+
+			if !slices.Equal(types, tc.types) {
+				t.Errorf("it is put together of %v, want %v", types, tc.types)
+			}
+		})
 	}
 }
 
