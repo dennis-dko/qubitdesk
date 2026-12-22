@@ -71,10 +71,14 @@ type TicketRepository interface {
 	// state the answer found it in, because somebody may have changed it since,
 	// and then their change stands and only the answer is written. updateDue is
 	// when the next answer is owed in the state the answer leaves the ticket in,
-	// written where that state is the one it meant. It answers whether it moved
-	// the ticket.
+	// written where that state is the one it meant. lock is what the answer does
+	// to the ticket's lock, done where that state is the one it meant too, and
+	// only while the ticket is still the owner's it names and its lock still the
+	// other way; one taken runs from the answer. It answers the history it
+	// wrote, which says what came of the state and the lock.
 	AddFollowUp(ctx context.Context, article *model.Article, history []model.HistoryEntry,
-		reopen *model.Reopening, updateDue *time.Time) (*model.Article, bool, error)
+		reopen *model.Reopening, lock *model.Relocking,
+		updateDue *time.Time) (*model.Article, []model.HistoryEntry, error)
 
 	Articles(ctx context.Context, ticketID uint) ([]*model.Article, error)
 

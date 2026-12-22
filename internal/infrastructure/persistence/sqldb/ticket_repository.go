@@ -192,11 +192,12 @@ func (r *TicketRepository) AddFollowUp(
 	article *model.Article,
 	history []model.HistoryEntry,
 	reopen *model.Reopening,
+	lock *model.Relocking,
 	updateDue *time.Time,
-) (*model.Article, bool, error) {
+) (*model.Article, []model.HistoryEntry, error) {
 	var (
-		id    uint
-		moved bool
+		id      uint
+		entries []model.HistoryEntry
 	)
 
 	err := r.withTx(ctx, func(tx base) error {
@@ -210,7 +211,8 @@ func (r *TicketRepository) AddFollowUp(
 			return apperror.NotFound("ticket", strconv.FormatUint(uint64(article.TicketID), 10))
 		}
 
-		entries := history
+		entries = slices.Clone(history)
+		asMeant := reopen == nil
 
 		if reopen != nil {
 			changed, err := tx.exec(ctx,
@@ -220,17 +222,35 @@ func (r *TicketRepository) AddFollowUp(
 				return apperror.Internal(err)
 			}
 
-			if moved = changed > 0; moved {
-				entries = append(slices.Clone(history), reopen.History)
+			if asMeant = changed > 0; asMeant {
+				entries = append(entries, reopen.History)
 			}
 		}
 
 		// What is owed next is counted for the state the answer meant to leave
-		// the ticket in; a move somebody else's change prevented leaves it as
-		// their change left it.
-		if reopen == nil || moved {
+		// the ticket in, and the lock is decided for it; a move somebody else's
+		// change prevented leaves both as their change left them.
+		if asMeant {
 			if _, err := tx.exec(ctx, "UPDATE tickets SET update_due = ? WHERE id = ?", updateDue, article.TicketID); err != nil {
 				return apperror.Internal(err)
+			}
+
+			if lock != nil {
+				var since *time.Time
+				if lock.Locked {
+					since = &article.CreatedAt
+				}
+
+				changed, err := tx.exec(ctx,
+					"UPDATE tickets SET locked = ?, locked_at = ? WHERE id = ? AND owner_id = ? AND locked = ?",
+					lock.Locked, since, article.TicketID, lock.OwnerID, !lock.Locked)
+				if err != nil {
+					return apperror.Internal(err)
+				}
+
+				if changed > 0 {
+					entries = append(entries, lock.History)
+				}
 			}
 		}
 
@@ -241,13 +261,13 @@ func (r *TicketRepository) AddFollowUp(
 		return insertHistory(ctx, tx, entries)
 	})
 	if err != nil {
-		return nil, false, err
+		return nil, nil, err
 	}
 
 	stored := *article
 	stored.ID = id
 
-	return &stored, moved, nil
+	return &stored, entries, nil
 }
 
 const articleColumns = "id, ticket_id, sender, channel, customer_visible, subject, body, author_id, contact_id, " +

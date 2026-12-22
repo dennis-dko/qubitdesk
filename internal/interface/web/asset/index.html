@@ -1803,6 +1803,10 @@
             <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevelId"></select></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
+          <!-- Offered only while an answer opens a closed ticket again: with the
+               other two there is no ticket left to lock. -->
+          <label class="switch" id="queue-follow-up-lock"><input type="checkbox" name="followUpLock"><span class="switch-track"></span><span class="switch-label" data-i18n="catalog.followUpLock">Lock it for its previous owner again when an answer opens it</span></label>
+          <p class="muted" data-i18n="catalog.followUpLockHint">An answer never waits under a lock nobody is behind: where the owner is out of use, works in the team no more or is away with nobody covering, it frees the ticket, so that the team can take it up.</p>
           <!-- One line per role, each choosing how far that role reaches. Built
                from the roles, which only somebody who may read them has; without
                them the access is left as it is rather than sent empty. -->

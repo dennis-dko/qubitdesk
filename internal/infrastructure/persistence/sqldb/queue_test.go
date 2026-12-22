@@ -42,28 +42,30 @@ func TestTheQueueRepositoryKeepsAQueueAndItsAccessTogether(t *testing.T) {
 	}
 
 	desk := shipped[slices.IndexFunc(shipped, func(queue *model.Queue) bool { return queue.Name == "Service Desk" })]
-	if desk.Name != "Service Desk" || len(desk.Access) != 1 ||
+	if desk.Name != "Service Desk" || desk.FollowUpLock || len(desk.Access) != 1 ||
 		desk.Access[0] != (model.QueueAccess{RoleID: deskRole.ID, Level: model.AccessWrite}) {
 		t.Errorf("the shipped queue reads as %+v; want the Service Desk its ticket role works in", desk)
 	}
 
 	made, err := queues.Save(ctx, &model.Queue{
-		Name: "Second level", ParentID: &desk.ID, FollowUp: model.FollowUpReject, UnlockMinutes: 30, Valid: true,
+		Name: "Second level", ParentID: &desk.ID, FollowUp: model.FollowUpReject, FollowUpLock: true, UnlockMinutes: 30,
+		Valid:  true,
 		Access: []model.QueueAccess{{RoleID: agent.ID, Level: model.AccessRead}, {RoleID: admin.ID, Level: model.AccessWrite}},
 	})
 	if err != nil {
 		t.Fatalf("save a queue: %v", err)
 	}
 
-	if made.ParentID == nil || *made.ParentID != desk.ID || made.FollowUp != model.FollowUpReject ||
+	if made.ParentID == nil || *made.ParentID != desk.ID || made.FollowUp != model.FollowUpReject || !made.FollowUpLock ||
 		made.UnlockMinutes != 30 || len(made.Access) != 2 {
 		t.Errorf("the saved queue reads back as %+v", made)
 	}
 
 	made.Access = []model.QueueAccess{{RoleID: agent.ID, Level: model.AccessWrite}}
+	made.FollowUpLock = false
 
 	changed, err := queues.Update(ctx, made)
-	if err != nil || len(changed.Access) != 1 || changed.Access[0].Level != model.AccessWrite {
+	if err != nil || changed.FollowUpLock || len(changed.Access) != 1 || changed.Access[0].Level != model.AccessWrite {
 		t.Fatalf("replacing the access answered %+v, %v", changed, err)
 	}
 

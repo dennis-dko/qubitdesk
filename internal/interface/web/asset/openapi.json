@@ -4035,6 +4035,7 @@
                 "parentId": 1,
                 "description": "What the first level hands on",
                 "followUp": "reopen",
+                "followUpLock": true,
                 "unlockMinutes": 240,
                 "portal": false,
                 "access": [
@@ -12077,6 +12078,10 @@
               "new-ticket"
             ],
             "description": "What a customer's answer to a finished ticket does: opens it again, is refused, or becomes a new ticket"
+          },
+          "followUpLock": {
+            "type": "boolean",
+            "description": "true locks a finished ticket for the owner it had where an answer opens it again - unless they are out of use, work in the queue no more or are away with nobody covering, where an answer frees a lock instead. false, the default, leaves it unlocked"
           },
           "unlockMinutes": {
             "type": "integer",

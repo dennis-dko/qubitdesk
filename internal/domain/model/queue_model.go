@@ -14,6 +14,11 @@ type Queue struct {
 	Description string
 	FollowUp    FollowUp
 
+	// FollowUpLock locks a finished ticket for its owner again where a
+	// customer's answer opens it, so that whoever knows the case goes on with
+	// it. It asks nothing where FollowUp opens no finished ticket.
+	FollowUpLock bool
+
 	// UnlockMinutes is how long a ticket may stay locked to its owner before it
 	// is free for somebody else, counted from the lock or from the last answer
 	// the customer was given under it; zero never frees it.

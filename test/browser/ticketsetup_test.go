@@ -243,6 +243,64 @@ func TestTheQueueCardPlacesAQueueAndSaysWhoReachesIt(t *testing.T) {
 	t.Error("confirming the delete left the queue in the table")
 }
 
+// A team says on its card that an answer opening a closed ticket locks it for
+// its previous owner. The switch stands there only while an answer does open
+// one; ticked, it is kept, its row says so, and the form holds it again when the
+// team is corrected.
+func TestTheTeamCardSaysWhomAnAnswerLocksATicketFor(t *testing.T) {
+	t.Parallel()
+
+	const (
+		locks     = "#queue-follow-up-lock"
+		followUp  = `#form-queue [name="followUp"]`
+		saidByRow = "opens it again, locked for its previous owner"
+	)
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.run("open the ticket setup", p.openScreen("ticketsetup"), chromedp.WaitVisible("#table-queue", chromedp.ByID))
+	p.waitForText("#table-queue tbody", "Service Desk")
+
+	if row := p.queueRow("Service Desk"); !strings.Contains(row, "opens it again") || strings.Contains(row, saidByRow) {
+		t.Errorf("the desk as it ships reads %q; want it opening a ticket again and locking none", row)
+	}
+
+	p.run("start a team", p.startCreating("queue"))
+
+	if !p.visible(locks) {
+		t.Error("the lock is not offered although an answer opens the ticket again")
+	}
+
+	for _, other := range []string{"reject", "new-ticket"} {
+		p.run("answers "+other, p.chooseOption(followUp, other))
+
+		if p.visible(locks) {
+			t.Errorf("the lock is offered although the team answers with %q and opens nothing again", other)
+		}
+	}
+
+	p.run("describe the team", chromedp.SetValue(`#form-queue [name="name"]`, "Printers", chromedp.ByQuery),
+		p.chooseOption(followUp, "reopen"), p.click(locks), p.click("#queue-submit"))
+	p.waitForText("#table-queue tbody", "Printers")
+	p.settled()
+
+	if row := p.queueRow("Printers"); !strings.Contains(row, saidByRow) {
+		t.Errorf("the team's row reads %q; want it to say the ticket is locked for its previous owner", row)
+	}
+
+	p.pressInQueueRow("Printers", "button.link:not(.danger)")
+	p.run("the form holds it", chromedp.WaitVisible("#queue-cancel", chromedp.ByID))
+
+	var ticked bool
+
+	p.run("read the switch", chromedp.Evaluate(`document.querySelector('`+locks+` input').checked`, &ticked))
+
+	if !ticked || !p.visible(locks) {
+		t.Errorf("the team opened for correcting has the lock ticked %v and in sight %v; want both", ticked, p.visible(locks))
+	}
+}
+
 // queueMailIs fails the case unless the queue form holds the system address
 // the queue card's case had its queue send from.
 func (p *page) queueMailIs(which string) {

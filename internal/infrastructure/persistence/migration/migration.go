@@ -414,6 +414,7 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261225010000: {UP: addResponseTemplateComment},
 		20261225020000: {UP: func(d migration.Datasource) error { return shipTheTextModules(d, dialect) }},
 		20261225030000: {UP: func(d migration.Datasource) error { return shipTheMiscFAQCategory(d, dialect) }},
+		20261226010000: {UP: func(d migration.Datasource) error { return addQueueFollowUpLock(d, dialect) }},
 	})
 }
 
@@ -3696,4 +3697,12 @@ func shipTheMiscFAQCategory(d migration.Datasource, dialect string) error {
 	}
 
 	return nil
+}
+
+// addQueueFollowUpLock keeps whether a team's finished tickets are locked for
+// their owner again where a customer's answer opens them. Off, as the help desk
+// QubitDesk follows ships its teams.
+func addQueueFollowUpLock(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE queues ADD COLUMN follow_up_lock %s NOT NULL DEFAULT %s`,
+		boolean(dialect), falseLiteral(dialect)))
 }

@@ -490,6 +490,7 @@ func (s *TicketApplicationService) answerAsCustomer(
 	article.TicketID = ticket.ID
 
 	reopens := state.Type == model.StateTypePendingReminder || state.Type == model.StateTypePendingAuto
+	locksAgain := false
 
 	if slices.Contains(model.FinishedStateTypes(), state.Type) {
 		queue, err := s.queues.GetByID(ctx, ticket.QueueID)
@@ -516,7 +517,7 @@ func (s *TicketApplicationService) answerAsCustomer(
 
 			return s.firstArticleOf(ctx, opened.ID)
 		default:
-			reopens = true
+			reopens, locksAgain = true, queue.FollowUpLock
 		}
 	}
 
@@ -539,6 +540,11 @@ func (s *TicketApplicationService) answerAsCustomer(
 		leftIn = open.Type
 	}
 
+	lock, err := s.lockOnAnswer(ctx, caller, ticket, locksAgain, now)
+	if err != nil {
+		return nil, err
+	}
+
 	articles, err := s.tickets.Articles(ctx, ticket.ID)
 	if err != nil {
 		return nil, err
@@ -549,14 +555,9 @@ func (s *TicketApplicationService) answerAsCustomer(
 		return nil, err
 	}
 
-	written, moved, err := s.tickets.AddFollowUp(ctx, article, change.entries, reopen, updateDue)
+	written, entries, err := s.tickets.AddFollowUp(ctx, article, change.entries, reopen, lock, updateDue)
 	if err != nil {
 		return nil, err
-	}
-
-	entries := change.entries
-	if moved {
-		entries = append(entries, reopen.History)
 	}
 
 	s.raiseWritten(ctx, caller, ticket.ID, model.EventsOf(entries), written)

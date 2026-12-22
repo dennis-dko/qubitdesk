@@ -202,6 +202,15 @@ type Reopening struct {
 	History HistoryEntry
 }
 
+// Relocking is what a customer's answer does to a ticket's lock: it locks the
+// ticket for its owner again, or frees it, with the line of history saying so.
+// OwnerID is the owner the answer found the ticket with.
+type Relocking struct {
+	OwnerID uint
+	Locked  bool
+	History HistoryEntry
+}
+
 // Article is one thing written in a ticket: a note, a call, a message.
 type Article struct {
 	ID       uint

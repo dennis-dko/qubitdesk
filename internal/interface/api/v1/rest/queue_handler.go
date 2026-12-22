@@ -33,6 +33,10 @@ type QueueResponse struct {
 	Valid         bool   `json:"valid"`
 	ValidityResponse
 
+	// FollowUpLock says whether a finished ticket a customer's answer opens is
+	// locked for the owner it had.
+	FollowUpLock bool `json:"followUpLock"`
+
 	// Portal says whether customers open tickets in the queue from the portal.
 	Portal bool `json:"portal"`
 
@@ -78,6 +82,7 @@ type QueueRequest struct {
 	ClearParent   bool    `json:"clearParent"`
 	Description   *string `json:"description"`
 	FollowUp      *string `json:"followUp"`
+	FollowUpLock  *bool   `json:"followUpLock"`
 	UnlockMinutes *int    `json:"unlockMinutes"`
 	Valid         *bool   `json:"valid"`
 	ValidityRequest
@@ -118,7 +123,8 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 
 	return QueueResponse{
 		ID: queue.ID, Name: queue.Name, ParentID: queue.ParentID, Description: queue.Description,
-		FollowUp: string(queue.FollowUp), UnlockMinutes: queue.UnlockMinutes, Valid: queue.Valid, ValidityResponse: validityResponse(queue.Valid, queue.InvalidForNow), Portal: queue.Portal,
+		FollowUp: string(queue.FollowUp), FollowUpLock: queue.FollowUpLock, UnlockMinutes: queue.UnlockMinutes,
+		Valid: queue.Valid, ValidityResponse: validityResponse(queue.Valid, queue.InvalidForNow), Portal: queue.Portal,
 		ServiceLevelID: queue.ServiceLevelID, SystemAddressID: queue.SystemAddressID, Signature: queue.Signature,
 		AutoReply: queue.AutoReply, FollowUpRejection: queue.FollowUpRejection, Reach: string(reach),
 		Access: access,
@@ -128,7 +134,8 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 func (r QueueRequest) command() command.QueueCommand {
 	cmd := command.QueueCommand{
 		Name: r.Name, ParentID: r.ParentID, ClearParent: r.ClearParent, Description: r.Description,
-		FollowUp: r.FollowUp, UnlockMinutes: r.UnlockMinutes, Valid: r.Valid, Validity: r.validity(), Portal: r.Portal,
+		FollowUp: r.FollowUp, FollowUpLock: r.FollowUpLock, UnlockMinutes: r.UnlockMinutes,
+		Valid: r.Valid, Validity: r.validity(), Portal: r.Portal,
 		ServiceLevelID: r.ServiceLevelID, ClearServiceLevel: r.ClearServiceLevel,
 		SystemAddressID: r.SystemAddressID, ClearSystemAddress: r.ClearSystemAddress,
 		Signature: r.Signature, AutoReply: r.AutoReply, FollowUpRejection: r.FollowUpRejection,

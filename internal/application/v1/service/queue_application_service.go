@@ -276,6 +276,10 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 		queue.FollowUp = model.FollowUp(strings.TrimSpace(*cmd.FollowUp))
 	}
 
+	if cmd.FollowUpLock != nil {
+		queue.FollowUpLock = *cmd.FollowUpLock
+	}
+
 	if cmd.UnlockMinutes != nil {
 		queue.UnlockMinutes = *cmd.UnlockMinutes
 	}

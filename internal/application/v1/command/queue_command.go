@@ -14,6 +14,7 @@ type QueueCommand struct {
 	ClearParent   bool
 	Description   *string
 	FollowUp      *string
+	FollowUpLock  *bool
 	UnlockMinutes *int
 	Valid         *bool
 	// Validity sets the validity in all three states and wins over Valid,

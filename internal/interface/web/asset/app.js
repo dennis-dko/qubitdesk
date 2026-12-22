@@ -16806,6 +16806,13 @@ function followUpName(followUp) {
   return t(`followup.${followUp}`, FOLLOW_UP_TITLES[followUp] ?? followUp);
 }
 
+/** The same for the queue's row, which says as well that the ticket it opens is locked for its owner. */
+function followUpOf(queue) {
+  return queue.followUp === 'reopen' && queue.followUpLock
+    ? t('catalog.reopensLocked', 'opens it again, locked for its previous owner')
+    : followUpName(queue.followUp);
+}
+
 /** How far a role reaches into a queue, in the reader's language. */
 function accessName(level) {
   return t(`queueaccess.${level}`, ACCESS_TITLES[level] ?? level);
@@ -16967,7 +16974,7 @@ function queueRow(queue, byId) {
 
   return el('tr', { 'data-record': String(queue.id) },
     el('td', { class: 'text', text: queuePath(queue, byId) }),
-    el('td', { class: 'text', text: followUpName(queue.followUp) }),
+    el('td', { class: 'text', text: followUpOf(queue) }),
     el('td', {
       class: 'num',
       text: queue.unlockMinutes ? String(queue.unlockMinutes) : t('catalog.never', 'never'),
@@ -16991,6 +16998,12 @@ function fillFollowUps(form) {
   fillSelect(form.elements.followUp,
     Object.keys(FOLLOW_UP_TITLES).map((followUp) => ({ value: followUp, label: followUpName(followUp) })),
     { labelKey: 'label', valueKey: 'value' });
+  showFollowUpLock(form);
+}
+
+/** Offers the lock for the previous owner only where an answer opens the ticket it would lock. */
+function showFollowUpLock(form) {
+  $('#queue-follow-up-lock').hidden = form.elements.followUp.value !== 'reopen';
 }
 
 /**
@@ -17051,6 +17064,8 @@ function editQueue(queue) {
 
   fillFollowUps(form);
   form.elements.followUp.value = queue.followUp;
+  form.elements.followUpLock.checked = queue.followUpLock;
+  showFollowUpLock(form);
 
   fillParents(form, queue);
   form.elements.parentId.value = queue.parentId ? String(queue.parentId) : '';
@@ -17105,6 +17120,7 @@ function saveQueue(form) {
     name: form.elements.name.value.trim(),
     description: form.elements.description.value.trim(),
     followUp: form.elements.followUp.value,
+    followUpLock: form.elements.followUpLock.checked,
     unlockMinutes: Number(form.elements.unlockMinutes.value),
     validity: form.elements.validity.value,
     portal: form.elements.portal.checked,
@@ -28340,6 +28356,7 @@ function wireForms() {
   });
 
   $('#queue-cancel').addEventListener('click', resetQueueForm);
+  $('#form-queue').elements.followUp.addEventListener('change', (e) => showFollowUpLock(e.target.form));
 
   for (const kind of Object.keys(CATALOGS)) {
     $(`#form-${kind}`).addEventListener('submit', (e) => {

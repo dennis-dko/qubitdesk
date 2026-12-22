@@ -378,29 +378,42 @@ func (r *TicketRepository) AddFollowUp(
 	article *model.Article,
 	history []model.HistoryEntry,
 	reopen *model.Reopening,
+	lock *model.Relocking,
 	updateDue *time.Time,
-) (*model.Article, bool, error) {
+) (*model.Article, []model.HistoryEntry, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	ticket, ok := r.tickets[article.TicketID]
 	if !ok {
-		return nil, false, apperror.NotFound("ticket", strconv.FormatUint(uint64(article.TicketID), 10))
+		return nil, nil, apperror.NotFound("ticket", strconv.FormatUint(uint64(article.TicketID), 10))
 	}
 
 	ticket.UpdatedAt = article.CreatedAt
-	entries := history
-	moved := reopen != nil && ticket.StateID == reopen.From
+	entries := slices.Clone(history)
+	asMeant := reopen == nil
 
-	if moved {
+	if reopen != nil && ticket.StateID == reopen.From {
+		asMeant = true
 		ticket.StateID = reopen.To
 		ticket.PendingUntil = nil
 		ticket.ClosedAt = nil
-		entries = append(slices.Clone(history), reopen.History)
+		entries = append(entries, reopen.History)
 	}
 
-	if reopen == nil || moved {
+	if asMeant {
 		ticket.UpdateDue = updateDue
+	}
+
+	if asMeant && lock != nil && ticket.OwnerID != nil && *ticket.OwnerID == lock.OwnerID && ticket.Locked != lock.Locked {
+		ticket.Locked, ticket.LockedAt = lock.Locked, nil
+
+		if lock.Locked {
+			since := article.CreatedAt
+			ticket.LockedAt = &since
+		}
+
+		entries = append(entries, lock.History)
 	}
 
 	r.tickets[ticket.ID] = ticket
@@ -409,7 +422,7 @@ func (r *TicketRepository) AddFollowUp(
 	r.addArticle(&stored, 0)
 	r.addHistory(entries)
 
-	return &stored, moved, nil
+	return &stored, entries, nil
 }
 
 func (r *TicketRepository) Articles(_ context.Context, ticketID uint) ([]*model.Article, error) {
