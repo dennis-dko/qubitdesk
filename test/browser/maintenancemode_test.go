@@ -140,8 +140,8 @@ func TestTheMaintenanceCardNamesEveryoneWhoMayWork(t *testing.T) {
 		t.Errorf("the maintenance card still turns other administrators away: %q", said)
 	}
 
-	if !strings.Contains(strings.ToLower(said), "administrator role") {
-		t.Errorf("the maintenance card does not say the role may work: %q", said)
+	if !strings.Contains(said, "anyone whose roles include that right") {
+		t.Errorf("the maintenance card does not say who else may work: %q", said)
 	}
 }
 
