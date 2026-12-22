@@ -9,8 +9,6 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// visible reports whether an element is on screen, as the browser sees it -
-// not whether it exists in the markup.
 // pixels reads a layout number off an element, for the cases where what is
 // being asserted is that the page did not move.
 func (p *page) pixels(selector, property string) int {
@@ -52,6 +50,8 @@ func (p *page) disabled(selector string) bool {
 	return result
 }
 
+// visible reports whether an element is on screen, as the browser sees it -
+// not whether it exists in the markup.
 func (p *page) visible(selector string) bool {
 	p.t.Helper()
 
@@ -104,8 +104,6 @@ func (p *page) count(selector string) int {
 	return out
 }
 
-// attr reads an attribute as the browser currently has it, which is not always
-// what the markup said: the reveal button changes an input's type in place.
 // location is the address bar, which the interface writes the current screen
 // into - so it is also what a sign-out has to let go of.
 func (p *page) location() string {
@@ -118,6 +116,8 @@ func (p *page) location() string {
 	return out
 }
 
+// attr reads an attribute as the browser currently has it, which is not always
+// what the markup said: the reveal button changes an input's type in place.
 func (p *page) attr(selector, name string) string {
 	p.t.Helper()
 

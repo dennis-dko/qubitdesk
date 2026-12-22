@@ -67,8 +67,7 @@ func dictionaries(t *testing.T) map[string]map[string]string {
 	return out
 }
 
-// codeKeys collects every translation key the script looks up through t(), and
-// every one it writes into an element it builds.
+// codeKeyPattern finds a key the script looks up through t().
 //
 // The markup is only half the interface. Everything rendered from JavaScript -
 // every toast, the guided tour, the setup wizard, the status lines - names its
@@ -89,6 +88,8 @@ var codeKeyPattern = regexp.MustCompile(`(?:^|[^A-Za-z0-9_$.])t\('([^']+)'\s*,`)
 // named them in the markup was gone.
 var scriptAttributeKeyPattern = regexp.MustCompile(`'data-i18n(?:-placeholder|-aria)?':\s*'([^']+)'`)
 
+// codeKeys collects every translation key the script looks up through t(), and
+// every one it writes into an element it builds.
 func codeKeys(t *testing.T) []string {
 	t.Helper()
 

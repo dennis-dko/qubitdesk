@@ -179,7 +179,6 @@ func TestTheReleaseLookupStillGivesUp(t *testing.T) {
 	}
 }
 
-// writeSlowly sends body in pieces, pausing between them.
 // refusingAsset passes every request on but the one for the release's binary,
 // which it refuses: a lookup client that cannot carry the download.
 type refusingAsset struct{ name string }
@@ -192,6 +191,7 @@ func (r refusingAsset) RoundTrip(req *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(req)
 }
 
+// writeSlowly sends body in pieces, pausing between them.
 func writeSlowly(w http.ResponseWriter, body []byte, pieces int, pause time.Duration) {
 	w.Header().Set("Content-Length", fmt.Sprint(len(body)))
 

@@ -157,6 +157,9 @@ func (p *page) settleWelcome() {
 	// or one that landed on a remembered screen, is a perfectly ordinary state.
 }
 
+// adminPassword is what readyAdmin replaces the initial password with.
+const adminPassword = "a-much-better-password"
+
 // readyAdmin signs in, replaces the initial password and settles the wizard,
 // leaving an administrator who can actually do things.
 //
@@ -164,8 +167,6 @@ func (p *page) settleWelcome() {
 // password is replaced, and the wizard is an overlay that swallows clicks
 // until it is settled. A test that skips either spends its time discovering
 // that again.
-const adminPassword = "a-much-better-password"
-
 func (p *page) readyAdmin() {
 	p.t.Helper()
 

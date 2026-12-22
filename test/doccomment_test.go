@@ -40,9 +40,13 @@ import (
 // comment open with something that looks like *another declaration's name*?
 // Those are the two shapes that hurt - a name left behind by a rename, and a
 // comment that has drifted onto the wrong thing.
+//
+// The tests are read as well, helpers and all, since six comments were found
+// sitting on the declaration put between them and their own there - one by
+// reading a file for another reason, the other five by asking.
 func TestNoDocCommentOpensWithAnotherDeclarationsName(t *testing.T) {
-	for _, dir := range []string{"internal", "cmd"} {
-		for _, path := range goFilesUnder(t, filepath.Join("..", dir)) {
+	for _, dir := range []string{"internal", "cmd", "test", "build"} {
+		for _, path := range goFilesAndTestsUnder(t, filepath.Join("..", dir)) {
 			checkDocComments(t, path)
 		}
 	}
@@ -209,6 +213,12 @@ func checkDocComments(t *testing.T, path string) {
 		}
 
 		if !looksLikeAnotherName(first, declared) {
+			continue
+		}
+
+		// A test's comment is a sentence about what it tests, and often opens with
+		// that. There only a name this file declares is somebody else's comment.
+		if strings.HasPrefix(documented.name, "Test") && !declared[first] {
 			continue
 		}
 
@@ -387,8 +397,9 @@ func looksLikeAnotherName(word string, declared map[string]bool) bool {
 //
 // The question is narrow on purpose: a top-level comment attached to nothing
 // whose first word is a name declared in the same file. A section banner opens
-// with dashes and so never matches. Test files are read too, unlike the two cases
-// above - an editor shows a test helper's comment exactly as it shows any other.
+// with dashes and so never matches. Test files are read too, as by the first of
+// the two cases above - an editor shows a test helper's comment exactly as it
+// shows any other.
 func TestNoDocCommentIsCutLooseFromItsDeclaration(t *testing.T) {
 	for _, dir := range []string{"internal", "cmd", "test"} {
 		for _, path := range goFilesAndTestsUnder(t, filepath.Join("..", dir)) {
