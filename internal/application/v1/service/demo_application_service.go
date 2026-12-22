@@ -266,7 +266,7 @@ func (s *DemoService) seedKnowledge(
 		visibility := string(a.visibility)
 
 		if _, err := s.faq.CreateArticle(ctx, caller, command.FAQArticleCommand{
-			CategoryID: &categories[a.category].ID, Title: ptr(a.title.in(t)), Body: ptr(a.body.in(t)),
+			CategoryID: &categories[a.category].ID, Title: ptr(a.title.in(t)), BodyHTML: ptr(a.body.in(t)),
 			Keywords: ptr(a.keywords.in(t)), Visibility: &visibility, Language: &language,
 		}); err != nil {
 			return fmt.Errorf("adding the article %s: %w", a.title.key, err)
@@ -282,7 +282,7 @@ func (s *DemoService) seedKnowledge(
 func (s *DemoService) seedTemplates(ctx context.Context, t i18n.Translator, summary *DemoSummary) error {
 	for _, template := range demoTemplates {
 		if _, err := s.templates.Create(ctx, command.ResponseTemplateCommand{
-			Name: ptr(template.name.in(t)), Subject: ptr(template.subject.in(t)), Body: ptr(template.body.in(t)),
+			Name: ptr(template.name.in(t)), Subject: ptr(template.subject.in(t)), BodyHTML: ptr(template.body.in(t)),
 		}); err != nil {
 			return fmt.Errorf("adding the template %s: %w", template.name.key, err)
 		}

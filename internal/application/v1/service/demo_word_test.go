@@ -1,10 +1,13 @@
 package service
 
 import (
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/support/i18n"
+	"github.com/dennis-dko/qubitdesk/internal/support/richtext"
 )
 
 // Everything the demo writes is in every dictionary, under demo., and nothing
@@ -85,6 +88,44 @@ func TestTheDemosTimelineHasPassed(t *testing.T) {
 			}
 
 			last = step.ago
+		}
+	}
+}
+
+// What the demo formats is formatted alike in every language, with the same
+// placeholders in it. One written bare is an element nobody knows, and gone.
+func TestWhatTheDemoFormatsIsFormattedAlikeInEveryLanguage(t *testing.T) {
+	var formatted []demoText
+
+	for _, article := range demoArticles {
+		formatted = append(formatted, article.body)
+	}
+
+	for _, template := range demoTemplates {
+		formatted = append(formatted, template.body)
+	}
+
+	element, placeholder := regexp.MustCompile(`</?[a-z0-9]+`), regexp.MustCompile(`<QBD_\w+>`)
+
+	for _, text := range formatted {
+		english := richtext.Parse(text.english)
+
+		if english.Plain() {
+			t.Errorf("%s is written as markup and formats nothing", text.key)
+		}
+
+		for _, language := range i18n.Languages() {
+			written := text.in(i18n.For(language))
+			read := richtext.Parse(written)
+			named := placeholder.FindAllString(read.Text(), -1)
+
+			if got, want := element.FindAllString(read.Markup(), -1), element.FindAllString(english.Markup(), -1); !slices.Equal(got, want) {
+				t.Errorf("%s is formatted in %s as %v, and in English as %v", text.key, language, got, want)
+			}
+
+			if len(named) != strings.Count(written, "QBD_") || !slices.Equal(named, placeholder.FindAllString(english.Text(), -1)) {
+				t.Errorf("%s names %v in %s, which is written %s", text.key, named, language, written)
+			}
 		}
 	}
 }

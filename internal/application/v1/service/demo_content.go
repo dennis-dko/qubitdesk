@@ -55,7 +55,7 @@ var demoCategories = []demoCategory{
 }
 
 // demoArticle is one article of the knowledge base, in the category it names
-// by its place in demoCategories.
+// by its place in demoCategories, its body as somebody formatted it.
 type demoArticle struct {
 	category              int
 	visibility            model.FAQVisibility
@@ -65,44 +65,50 @@ type demoArticle struct {
 var demoArticles = []demoArticle{
 	{0, model.VisibilityExternal,
 		demoText{"demo.faq.blankpages.title", "The printer prints blank pages"},
-		demoText{"demo.faq.blankpages.body", "Most often the toner is empty or the protective strip of a new " +
-			"cartridge is still in place. Open the front cover, take the cartridge out and pull the strip off, then " +
-			"print a test page from the printer's menu. If the page is still blank, open a ticket and say where the " +
-			"printer stands."},
+		demoText{"demo.faq.blankpages.body", "<p>Most often the toner is empty, or the protective strip of a new " +
+			"cartridge is still in place.</p><ol><li>Open the front cover and take the cartridge out.</li><li>Pull " +
+			"the <strong>protective strip</strong> off and put the cartridge back.</li><li>Print a test page from " +
+			"the printer's menu.</li></ol><p>If the page is still blank, open a ticket and say where the printer " +
+			"stands.</p>"},
 		demoText{"demo.faq.blankpages.keywords", "printer, toner, blank"}},
 	{1, model.VisibilityPublic,
 		demoText{"demo.faq.password.title", "How do I reset my password?"},
-		demoText{"demo.faq.password.body", "Call the service desk or write to it from your work address. We " +
-			"confirm who you are and give you a password for one sign-in; choose your own straight after it."},
+		demoText{"demo.faq.password.body", "<p>Call the service desk or write to it from your work address. We " +
+			"confirm who you are and give you a password for <strong>one sign-in</strong>; choose your own straight " +
+			"after it.</p>"},
 		demoText{"demo.faq.password.keywords", "password, sign-in"}},
 	{1, model.VisibilityExternal,
 		demoText{"demo.faq.vpn.title", "Connecting to the VPN from home"},
-		demoText{"demo.faq.vpn.body", "Start the VPN client, choose the profile named after your company and " +
-			"sign in with your usual account. If the connection drops every few minutes, try a cable instead of the " +
-			"Wi-Fi or move closer to the router, and tell us if it keeps happening."},
+		demoText{"demo.faq.vpn.body", "<ol><li>Start the VPN client.</li><li>Choose the profile named after your " +
+			"company.</li><li>Sign in with your usual account.</li></ol><h3>The connection drops every few " +
+			"minutes</h3><p>Try a cable instead of the Wi-Fi or move closer to the router, and tell us if it keeps " +
+			"happening.</p>"},
 		demoText{"demo.faq.vpn.keywords", "VPN, home office"}},
 	{0, model.VisibilityInternal,
 		demoText{"demo.faq.starter.title", "Equipment for a new employee"},
-		demoText{"demo.faq.starter.body", "Order the laptop two weeks ahead, set it up with the standard image, " +
-			"create the account and the VPN profile, and hand everything over on the first morning together with a " +
-			"password for one sign-in."},
+		demoText{"demo.faq.starter.body", "<table><tr><th>When</th><th>What</th></tr><tr><td>Two weeks ahead</td>" +
+			"<td>Order the laptop</td></tr><tr><td>A week ahead</td><td>Set it up with the standard image, create " +
+			"the account and the VPN profile</td></tr><tr><td>On the first morning</td><td>Hand everything over, " +
+			"with a password for one sign-in</td></tr></table>"},
 		demoText{"demo.faq.starter.keywords", "laptop, onboarding"}},
 }
 
-// demoTemplate is one text module, offered in every queue.
+// demoTemplate is one text module, offered in every queue, its body as somebody
+// formatted it.
 type demoTemplate struct{ name, subject, body demoText }
 
 var demoTemplates = []demoTemplate{
 	{demoText{"demo.template.received.name", "Acknowledge receipt"},
 		demoText{"demo.template.received.subject", "<QBD_TICKET_Title>"},
-		demoText{"demo.template.received.body", "Hello <QBD_TICKET_Contact>,\n\nthank you for your message. We " +
-			"have recorded it as ticket <QBD_TICKET_Number> and will get back to you as soon as we know more.\n\n" +
-			"Kind regards\n<QBD_CURRENT_UserFullname>"}},
+		demoText{"demo.template.received.body", "<p>Hello &lt;QBD_TICKET_Contact&gt;,</p><p>thank you for your " +
+			"message. We have recorded it as ticket <strong>&lt;QBD_TICKET_Number&gt;</strong> and will get back to " +
+			"you as soon as we know more.</p><p>Kind regards<br>&lt;QBD_CURRENT_UserFullname&gt;</p>"}},
 	{demoText{"demo.template.details.name", "Ask for details"},
 		demoText{"demo.template.details.subject", "A question about <QBD_TICKET_Title>"},
-		demoText{"demo.template.details.body", "Hello <QBD_TICKET_Contact>,\n\nto help you further we need a " +
-			"few details: since when does it happen, on which device, and is there an error message? A screenshot " +
-			"helps as well.\n\nKind regards\n<QBD_CURRENT_UserFullname>"}},
+		demoText{"demo.template.details.body", "<p>Hello &lt;QBD_TICKET_Contact&gt;,</p><p>to help you further we " +
+			"need a few details:</p><ul><li>Since when does it happen?</li><li>On which device?</li><li>Is there an " +
+			"error message?</li></ul><p>A screenshot helps as well.</p>" +
+			"<p>Kind regards<br>&lt;QBD_CURRENT_UserFullname&gt;</p>"}},
 }
 
 // demoStep is what happened to a demo ticket a while after it was opened: an
