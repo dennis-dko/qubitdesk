@@ -11,8 +11,9 @@ import (
 
 // The knowledge base is written and found on its screen: a category made, an
 // article written into it for customers as well, found by a word of its text
-// and not by one it does not hold, opened and read, and corrected from where it
-// is read; the category holding it is refused its deletion.
+// and not by one it does not hold, opened and read as it was formatted, and
+// corrected from where it is read, which leaves the formatting; the category
+// holding it is refused its deletion.
 func TestTheKnowledgeBaseIsWrittenAndFoundOnItsScreen(t *testing.T) {
 	t.Parallel()
 
@@ -31,7 +32,7 @@ func TestTheKnowledgeBaseIsWrittenAndFoundOnItsScreen(t *testing.T) {
 		p.chooseOptionByText(`#form-faq-article [name="categoryId"]`, "Printers"),
 		p.chooseOption(`#form-faq-article [name="visibility"]`, "external"),
 		chromedp.SetValue(`#form-faq-article [name="keywords"]`, "toner", chromedp.ByQuery),
-		chromedp.SetValue(`#form-faq-article [name="body"]`, "Shake the cartridge gently.", chromedp.ByQuery),
+		writeFormatted(`#form-faq-article [name="body"]`, "<p>Shake the cartridge <strong>gently</strong>.</p>"),
 		p.click("#faq-article-submit"))
 	p.waitForText("#faq-article-title", "Toner smudges")
 
@@ -63,6 +64,10 @@ func TestTheKnowledgeBaseIsWrittenAndFoundOnItsScreen(t *testing.T) {
 		chromedp.SetValue(`#form-faq-article [name="title"]`, "Toner smudges on paper", chromedp.ByQuery),
 		p.click("#faq-article-submit"))
 	p.waitForText("#faq-article-title", "Toner smudges on paper")
+
+	if got := p.text("#faq-article-body strong"); got != "gently" {
+		t.Errorf("the article given another title reads %q in bold; want what was formatted so", got)
+	}
 
 	p.run("try to delete its category", chromedp.Evaluate(`[...document.querySelectorAll('#table-faq-category tbody tr')]
 		.find((row) => row.textContent.includes('Printers')).querySelector('button.danger').click()`, nil),

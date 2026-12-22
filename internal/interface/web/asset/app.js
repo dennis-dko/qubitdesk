@@ -9750,7 +9750,7 @@ function saveFAQArticle(form) {
     visibility: form.elements.visibility.value,
     language: form.elements.language.value,
     keywords: form.elements.keywords.value.trim(),
-    body: form.elements.body.value.trim(),
+    ...form.elements.body.written(),
     validity: form.elements.validity.value,
   });
 
@@ -9772,7 +9772,7 @@ function editFAQArticle(article) {
   form.elements.id.value = String(article.id);
   form.elements.title.value = article.title;
   form.elements.keywords.value = article.keywords;
-  form.elements.body.value = article.body;
+  form.elements.body.write(article.body, article.bodyHtml);
   form.elements.validity.value = validityOf(article);
   fillFAQArticleForm(form, article);
 
