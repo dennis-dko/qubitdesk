@@ -254,6 +254,7 @@ func (r *TicketRepository) narrowedFurther(filter repository.TicketFilter, ticke
 	case len(filter.TypeIDs) > 0 && !slices.Contains(filter.TypeIDs, ticket.TypeID):
 	case !is(filter.ResponsibleID, ticket.ResponsibleID), !is(filter.ServiceLevelID, ticket.ServiceLevelID):
 	case filter.WatcherID != nil && !r.watchers[ticket.ID][*filter.WatcherID]:
+	case filter.HeldBy != nil && !heldBy(*filter.HeldBy, ticket.OwnerID) && !heldBy(*filter.HeldBy, ticket.ResponsibleID):
 	case filter.Locked != nil && ticket.Locked != *filter.Locked:
 	case !within(filter.Created, ticket.CreatedAt), !within(filter.Changed, ticket.UpdatedAt),
 		filter.Closed != nil && (ticket.ClosedAt == nil || !within(filter.Closed, *ticket.ClosedAt)):
@@ -606,4 +607,9 @@ func withFieldChanges(fields, changes map[uint][]string) map[uint][]string {
 	}
 
 	return kept
+}
+
+// heldBy says whether an account a ticket names is one of the accounts.
+func heldBy(accounts []uint, id *uint) bool {
+	return id != nil && slices.Contains(accounts, *id)
 }

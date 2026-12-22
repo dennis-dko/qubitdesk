@@ -897,6 +897,8 @@ func main() {
 		changeRepo, generalCatalogRepo, userRepo, roleRepo)
 	links := appservice.NewLinkApplicationService(sqldb.NewLinkRepository(db, cfg.Dialect), tickets, configItems).
 		WithChanges(changes)
+	ticketSearches := appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect))
+
 	demo := appservice.NewDemoService(userRepo, auth, tickets, catalogRepos, queues, levels, customers, faq,
 		templates).WithInventory(configItems, generalCatalogRepo, links).
 		WithChanges(changes, workOrders, generalCatalogRepo, links)
@@ -963,6 +965,20 @@ func main() {
 				ctx.Logger.Warnf("the built-in administrator %q still opens with the documented initial "+
 					"password - anybody who can reach this installation can sign in as it; sign in and change it",
 					appservice.SystemUserEmail)
+			}
+		}
+
+		// The searches every agent finds shared from the first day, in the name of
+		// the built-in administrator, which nobody erases - and never a reason to
+		// stop a start, as the demo below is not.
+		if created {
+			admin, err := userRepo.GetByEmail(ctx, appservice.SystemUserEmail)
+			if err == nil {
+				err = ticketSearches.ShipShared(ctx, admin.ID)
+			}
+
+			if err != nil {
+				ctx.Logger.Errorf("the shared searches an installation ships were not kept: %v", err)
 			}
 		}
 
@@ -1318,12 +1334,11 @@ func main() {
 			authorizer),
 		MailAccounts: rest.NewMailAccountHandler(appservice.NewMailAccountApplicationService(
 			mailAccountRepo, queueRepo, secrets, mailbox.Check).WithSignInProfiles(mailOAuth), mailIntake, authorizer),
-		MailServer:  rest.NewMailServerHandler(outgoingMail, authorizer),
-		MailFilters: rest.NewMailFilterHandler(mailFilters, authorizer),
-		MailOAuth:   rest.NewMailOAuthHandler(mailOAuth, authorizer),
-		TicketSearches: rest.NewTicketSearchHandler(
-			appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect)), authorizer),
-		Fields: rest.NewDynamicFieldHandler(appservice.NewDynamicFieldApplicationService(fieldRepo), authorizer),
+		MailServer:     rest.NewMailServerHandler(outgoingMail, authorizer),
+		MailFilters:    rest.NewMailFilterHandler(mailFilters, authorizer),
+		MailOAuth:      rest.NewMailOAuthHandler(mailOAuth, authorizer),
+		TicketSearches: rest.NewTicketSearchHandler(ticketSearches, authorizer),
+		Fields:         rest.NewDynamicFieldHandler(appservice.NewDynamicFieldApplicationService(fieldRepo), authorizer),
 		Widgets: rest.NewDashboardWidgetHandler(appservice.NewDashboardWidgetApplicationService(
 			sqldb.NewDashboardWidgetRepository(db, cfg.Dialect), sqldb.NewTicketSearchRepository(db, cfg.Dialect)).
 			WithRoleDashboards(sqldb.NewRoleDashboardRepository(db, cfg.Dialect), roleRepo),

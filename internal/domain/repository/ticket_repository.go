@@ -207,6 +207,10 @@ type TicketFilter struct {
 	ResponsibleID *uint
 	WatcherID     *uint
 
+	// HeldBy narrows it to the tickets one of these accounts owns or is
+	// responsible for, when given; an empty list takes no ticket.
+	HeldBy *[]uint
+
 	// Locked narrows it to locked or to free tickets, when given.
 	Locked *bool
 

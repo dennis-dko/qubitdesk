@@ -583,6 +583,7 @@ const FIELD_NAMES = {
   organisationIds: 'Further organisations',
   otherEmails: 'Other email addresses',
   overdue: 'Only overdue tickets',
+  covering: 'Only tickets I cover for somebody away',
   ownerId: 'Owner',
   page: 'Page',
   parentId: 'Under',
@@ -14482,6 +14483,7 @@ function ticketSearchQuery(filter, query) {
   if (chosen.text.value.trim()) query.set('text', chosen.text.value.trim());
   if (chosen.watched.checked) query.set('watched', 'true');
   if (chosen.overdue.checked) query.set('overdue', 'true');
+  if (chosen.covering.checked) query.set('covering', 'true');
 
   const [sort, order] = chosen.sort.value.split('-');
   if (sort && sort !== 'changed') query.set('sort', sort);
@@ -14530,11 +14532,12 @@ function applySavedSearch(filter, query) {
   filter.elements.text.value = given.get('text') ?? '';
   filter.elements.watched.checked = given.get('watched') === 'true';
   filter.elements.overdue.checked = given.get('overdue') === 'true';
+  filter.elements.covering.checked = given.get('covering') === 'true';
   filter.elements.sort.value = [given.get('sort') ?? 'changed', given.get('order') === 'asc' ? 'asc' : '']
     .filter(Boolean).join('-');
 
   if (['state', 'priority', 'type', 'serviceLevel', 'responsible', 'locked', 'createdFrom', 'createdTo',
-    'changedFrom', 'changedTo', 'text', 'watched', 'overdue', 'sort'].some((name) => given.has(name))) {
+    'changedFrom', 'changedTo', 'text', 'watched', 'overdue', 'covering', 'sort'].some((name) => given.has(name))) {
     $('#ticket-search').open = true;
   }
 

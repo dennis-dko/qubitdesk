@@ -193,3 +193,34 @@ func (s *TicketSearchApplicationService) Delete(ctx context.Context, caller *Pri
 
 	return s.searches.Delete(ctx, id, caller.User.ID)
 }
+
+// ShippedSearches are the searches the help desk QubitDesk follows shares with
+// every agent from its first day: Ticket Substitute, the tickets whose owner or
+// responsible agent is away and names whoever runs it to cover.
+func ShippedSearches() []model.TicketSearch {
+	return []model.TicketSearch{{Name: "Ticket Substitute", Query: "covering=true", Shared: true}}
+}
+
+// ShipShared keeps the shipped searches in the name of owner, the built-in
+// administrator, which nobody erases. A search of the name owner keeps already
+// is left as it is, so asking twice keeps each once.
+func (s *TicketSearchApplicationService) ShipShared(ctx context.Context, owner uint) error {
+	kept, err := s.searches.List(ctx, owner)
+	if err != nil {
+		return err
+	}
+
+	for _, shipped := range ShippedSearches() {
+		if slices.ContainsFunc(kept, func(search *model.TicketSearch) bool { return search.Name == shipped.Name }) {
+			continue
+		}
+
+		shipped.UserID, shipped.CreatedAt = owner, s.now()
+
+		if _, err := s.searches.Save(ctx, &shipped); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}

@@ -288,6 +288,22 @@ func narrowedFurther(filter repository.TicketFilter, where []string, args []any)
 		args = append(args, *filter.WatcherID)
 	}
 
+	if filter.HeldBy != nil {
+		held := *filter.HeldBy
+
+		if len(held) == 0 {
+			where = append(where, "1 = 0")
+		} else {
+			where = append(where, "(owner_id IN "+marks(len(held))+" OR responsible_id IN "+marks(len(held))+")")
+
+			for range 2 {
+				for _, id := range held {
+					args = append(args, id)
+				}
+			}
+		}
+	}
+
 	if filter.Locked != nil {
 		where = append(where, "locked = ?")
 		args = append(args, *filter.Locked)

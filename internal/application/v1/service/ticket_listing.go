@@ -136,6 +136,15 @@ func (s *TicketApplicationService) searched(
 		return narrowed, apperror.InvalidFields("sort")
 	}
 
+	if filter.CoveringFor != 0 {
+		covered, err := s.coveredBy(ctx, filter.CoveringFor)
+		if err != nil {
+			return narrowed, err
+		}
+
+		narrowed.HeldBy = &covered
+	}
+
 	if words := strings.Fields(filter.Text); len(words) > 0 {
 		if len(words) > MaxTicketTextWords || len(filter.Text) > maxTicketText {
 			return narrowed, apperror.InvalidFields("text")
@@ -167,4 +176,25 @@ func (s *TicketApplicationService) searched(
 	}
 
 	return narrowed, nil
+}
+
+// coveredBy are the accounts away now that substitute covers for, each read
+// where it keeps its days.
+func (s *TicketApplicationService) coveredBy(ctx context.Context, substitute uint) ([]uint, error) {
+	users, err := s.users.GetAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	covered := make([]uint, 0)
+
+	for id, covering := range model.AbsencesAt(users, s.now(), s.zone(ctx)) {
+		if covering != nil && *covering == substitute {
+			covered = append(covered, id)
+		}
+	}
+
+	slices.Sort(covered)
+
+	return covered, nil
 }

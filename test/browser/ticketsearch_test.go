@@ -143,15 +143,18 @@ func TestASearchIsSavedAndRunAgainFromTheTicketList(t *testing.T) {
 		t.Errorf("the saved search put the filter at %+v; want its words, the further criteria folded out", applied)
 	}
 
+	// The administrator keeps the search an installation shares in its name from
+	// the first day as well; what is counted here is the searches this case kept.
+	kept := `String([...document.querySelectorAll('#form-ticket-saved [name="saved"] option[value]:not([value=""])')]
+		.filter((option) => option.textContent !== 'Ticket Substitute').length)`
+
 	p.run("keep another", chromedp.SendKeys(`#form-ticket-saved [name="name"]`, "Paper", chromedp.ByQuery),
 		p.click(`#form-ticket-saved button[type="submit"]`))
-	p.waitEvaluates("two searches kept",
-		`String(document.querySelectorAll('#form-ticket-saved [name="saved"] option[value]:not([value=""])').length)`, "2")
+	p.waitEvaluates("two searches kept", kept, "2")
 
 	p.run("let the chosen one go", p.click("#ticket-saved-delete"))
 	p.waitForText("#toast", "Saved search deleted.")
-	p.waitEvaluates("one search kept",
-		`String(document.querySelectorAll('#form-ticket-saved [name="saved"] option[value]:not([value=""])').length)`, "1")
+	p.waitEvaluates("one search kept", kept, "1")
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 

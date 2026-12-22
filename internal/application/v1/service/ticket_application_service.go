@@ -82,6 +82,10 @@ type TicketListFilter struct {
 	ResponsibleID uint
 	WatcherID     uint
 
+	// CoveringFor narrows it to the tickets this account covers for: those
+	// whose owner or responsible agent is away today and names it to cover.
+	CoveringFor uint
+
 	// Locked narrows it to locked or to free tickets, when given.
 	Locked *bool
 

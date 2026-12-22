@@ -124,7 +124,8 @@ func (tables searchTables) listed(t *testing.T, filter repository.TicketFilter) 
 }
 
 // Every criterion of the search takes the tickets it names and no other: a
-// priority, a type, the agent responsible, the agent watching, a lock, a
+// priority, a type, the agent responsible, the agent watching, one of the agents
+// owning a ticket or responsible for it - none of none - a lock, a
 // service level, the days a ticket was opened and changed on, words it says -
 // in an internal note for whoever reads those and not for whoever does not -
 // and a promise run out unkept, judged as model.Ticket.Escalated judges one.
@@ -140,20 +141,22 @@ func TestASearchTakesTheTicketsEachCriterionNames(t *testing.T) {
 		filter repository.TicketFilter
 		want   []string
 	}{
-		"a priority":       {repository.TicketFilter{PriorityIDs: []uint{tables.byTitle["Urgent incident"].PriorityID}}, []string{"Urgent incident"}},
-		"a type":           {repository.TicketFilter{TypeIDs: []uint{tables.byTitle["Urgent incident"].TypeID}}, []string{"Urgent incident"}},
-		"the responsible":  {repository.TicketFilter{ResponsibleID: &agent}, []string{"Held"}},
-		"the watcher":      {repository.TicketFilter{WatcherID: &agent}, []string{"Plain"}},
-		"locked":           {repository.TicketFilter{Locked: &locked}, []string{"Held"}},
-		"free":             {repository.TicketFilter{Locked: &free}, []string{"Promised", "Late", "Urgent incident", "Plain"}},
-		"a service level":  {repository.TicketFilter{ServiceLevelID: &level}, []string{"Promised", "Late"}},
-		"opened in a span": {repository.TicketFilter{Created: &repository.Span{From: day(15), Before: day(17)}}, []string{"Held", "Urgent incident"}},
-		"opened since":     {repository.TicketFilter{Created: &repository.Span{From: day(18)}}, []string{"Promised"}},
-		"changed before":   {repository.TicketFilter{Changed: &repository.Span{Before: day(15)}}, []string{"Plain"}},
-		"what it says":     {repository.TicketFilter{Text: &repository.TicketText{Words: []string{"FLOODED", "server"}}}, []string{"Urgent incident"}},
-		"words apart":      {repository.TicketFilter{Text: &repository.TicketText{Words: []string{"held", "refund"}}}, []string{"Held"}},
-		"a word not said":  {repository.TicketFilter{Text: &repository.TicketText{Words: []string{"flooded", "refund"}}}, nil},
-		"a note, to staff": {repository.TicketFilter{Text: &repository.TicketText{Words: []string{"supplier"}}}, []string{"Held"}},
+		"a priority":        {repository.TicketFilter{PriorityIDs: []uint{tables.byTitle["Urgent incident"].PriorityID}}, []string{"Urgent incident"}},
+		"a type":            {repository.TicketFilter{TypeIDs: []uint{tables.byTitle["Urgent incident"].TypeID}}, []string{"Urgent incident"}},
+		"the responsible":   {repository.TicketFilter{ResponsibleID: &agent}, []string{"Held"}},
+		"the watcher":       {repository.TicketFilter{WatcherID: &agent}, []string{"Plain"}},
+		"held by the agent": {repository.TicketFilter{HeldBy: &[]uint{agent}}, []string{"Held"}},
+		"held by no one":    {repository.TicketFilter{HeldBy: &[]uint{}}, nil},
+		"locked":            {repository.TicketFilter{Locked: &locked}, []string{"Held"}},
+		"free":              {repository.TicketFilter{Locked: &free}, []string{"Promised", "Late", "Urgent incident", "Plain"}},
+		"a service level":   {repository.TicketFilter{ServiceLevelID: &level}, []string{"Promised", "Late"}},
+		"opened in a span":  {repository.TicketFilter{Created: &repository.Span{From: day(15), Before: day(17)}}, []string{"Held", "Urgent incident"}},
+		"opened since":      {repository.TicketFilter{Created: &repository.Span{From: day(18)}}, []string{"Promised"}},
+		"changed before":    {repository.TicketFilter{Changed: &repository.Span{Before: day(15)}}, []string{"Plain"}},
+		"what it says":      {repository.TicketFilter{Text: &repository.TicketText{Words: []string{"FLOODED", "server"}}}, []string{"Urgent incident"}},
+		"words apart":       {repository.TicketFilter{Text: &repository.TicketText{Words: []string{"held", "refund"}}}, []string{"Held"}},
+		"a word not said":   {repository.TicketFilter{Text: &repository.TicketText{Words: []string{"flooded", "refund"}}}, nil},
+		"a note, to staff":  {repository.TicketFilter{Text: &repository.TicketText{Words: []string{"supplier"}}}, []string{"Held"}},
 		"a note, to customers": {repository.TicketFilter{Text: &repository.TicketText{
 			Words: []string{"supplier"}, CustomerArticlesOnly: true}}, nil},
 		"a word to customers": {repository.TicketFilter{Text: &repository.TicketText{

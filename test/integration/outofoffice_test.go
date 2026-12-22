@@ -201,3 +201,77 @@ func TestAnAdministratorSaysWhenAnAgentIsAwayOverHTTP(t *testing.T) {
 		map[string]any{"start": first, "end": last}), http.StatusForbidden)
 	wera.must(wera.api(http.MethodGet, benPath+"/substitutes", nil), http.StatusForbidden)
 }
+
+// A fresh installation shares Ticket Substitute with every agent, and both it
+// and covering=true find what an agent covers for: Ben, covering for Wera while
+// she is away, finds the ticket she holds; Wera, who covers for nobody, finds
+// nothing.
+func TestTheTicketsAnAgentCoversForAreFoundOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a, admin, wera := startWithWorker(t)
+	ben := a.signInAsAgent(admin, "Ben Cover", "ben@example.com")
+
+	var searches listOf[struct {
+		Name   string `json:"name"`
+		Query  string `json:"query"`
+		Shared bool   `json:"shared"`
+		Mine   bool   `json:"mine"`
+	}]
+
+	ben.must(ben.api(http.MethodGet, "/me/ticket-searches", nil), http.StatusOK).Data(t, &searches)
+
+	query := ""
+
+	for _, search := range searches.Items {
+		if search.Name == "Ticket Substitute" && search.Shared && !search.Mine {
+			query = search.Query
+		}
+	}
+
+	if query == "" {
+		t.Fatalf("Ben is offered the searches %+v; want Ticket Substitute shared with him", searches.Items)
+	}
+
+	var me struct {
+		User struct {
+			ID uint `json:"id"`
+		} `json:"user"`
+	}
+
+	ben.must(ben.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &me)
+
+	held := openTicket(t, admin, theDesk(t, admin), "Printer", nil)
+	wera.must(wera.api(http.MethodPut, ticketPath(held.ID), map[string]any{"locked": true}), http.StatusOK)
+
+	first := time.Now().UTC().AddDate(0, 0, -1).Format(time.DateOnly)
+	last := time.Now().UTC().AddDate(0, 0, 1).Format(time.DateOnly)
+
+	wera.must(wera.api(http.MethodPut, "/me/out-of-office",
+		map[string]any{"start": first, "end": last, "substituteId": me.User.ID}), http.StatusOK)
+
+	found := func(c *client, query string) []uint {
+		t.Helper()
+
+		var list ticketList
+
+		c.must(c.api(http.MethodGet, "/tickets?"+query, nil), http.StatusOK).Data(t, &list)
+
+		ids := make([]uint, 0, len(list.Items))
+		for _, ticket := range list.Items {
+			ids = append(ids, ticket.ID)
+		}
+
+		return ids
+	}
+
+	for _, asked := range []string{"covering=true", query} {
+		if got := found(ben, asked); !slices.Equal(got, []uint{held.ID}) {
+			t.Errorf("Ben asking %q finds %v; want the ticket Wera holds", asked, got)
+		}
+	}
+
+	if got := found(wera, "covering=true"); len(got) != 0 {
+		t.Errorf("Wera, who covers for nobody, finds %v", got)
+	}
+}
