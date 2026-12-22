@@ -20,9 +20,12 @@ import (
 // passkeys table took the add form's "Name for this device", which German renders
 // as "Name für dieses Gerät" above every device's name.
 //
-// The English is read where it is written: an element's own text for data-i18n,
-// the fallback of a t('key', '...') lookup, and the text of an element the script
-// builds with a data-i18n of its own.
+// The English is read where it is written: an element's own text for data-i18n, the
+// text of an element the script builds with a data-i18n of its own, and the text
+// beside a key wherever the script writes the two together - a t('key', '...')
+// lookup, a swapTheLabel, a table t() is asked from later. Read from the lookups
+// alone, the team form went on offering "Add a queue" and the reports "Queue" when
+// the markup had long said "team".
 func TestOneKeySaysOneThing(t *testing.T) {
 	said := map[string]map[string]bool{}
 
@@ -46,11 +49,14 @@ func TestOneKeySaysOneThing(t *testing.T) {
 	code := withoutScriptComments(asset(t, "/app.js"))
 
 	for _, pattern := range []string{
-		`\bt\(\s*'([^']+)'\s*,\s*'((?:[^'\\]|\\.)*)'`,
+		`'([a-z]\w*(?:\.[\w-]+)+)'\s*,\s*'((?:[^'\\]|\\.)*)'`,
 		`'data-i18n':\s*'([^']+)'[^}]*?\btext:\s*'((?:[^'\\]|\\.)*)'`,
 	} {
 		for _, m := range regexp.MustCompile(pattern).FindAllStringSubmatch(code, -1) {
-			note(m[1], strings.ReplaceAll(m[2], `\'`, `'`))
+			// What follows a key among an element's attributes is the next one's name.
+			if !strings.HasPrefix(m[2], "data-i18n") {
+				note(m[1], strings.ReplaceAll(m[2], `\'`, `'`))
+			}
 		}
 	}
 

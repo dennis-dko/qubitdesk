@@ -14327,7 +14327,7 @@ let reportShown = null;
 
 /** What the statistics count by, as its column is headed: the key and the English. */
 const REPORT_BY = {
-  queue: ['field.queue', 'Queue'],
+  queue: ['field.queue', 'Team'],
   priority: ['field.priority', 'Priority'],
   type: ['field.type', 'Type'],
   owner: ['ticket.owner', 'Owner'],
@@ -17103,7 +17103,7 @@ function resetQueueForm() {
   drawQueueAccess([]);
 
   stopRedrawing('queueFormTitle');
-  swapTheLabel($('#queue-form-title'), 'catalog.queueCreate', 'Add a queue');
+  swapTheLabel($('#queue-form-title'), 'catalog.queueCreate', 'Add a team');
   swapTheLabel($('#queue-submit'), 'action.create', 'Create');
   $('#queue-cancel').hidden = true;
   closeFormPopup(form);
