@@ -6207,7 +6207,7 @@
           "customers"
         ],
         "summary": "Read a contact",
-        "description": "`hasPortalAccount` says whether the contact signs in to the portal, not which account; `seesOrganisation` whether the portal shows them their organisation's tickets as well as their own.",
+        "description": "`hasAccount` says an account hangs on the contact, as every account hangs on one, and `hasPortalAccount` that it is the contact's alone and signs in to the portal - neither says which account; `seesOrganisation` whether the portal shows them the tickets of their organisations as well as their own.",
         "responses": {
           "200": {
             "description": "Contact"
@@ -6222,7 +6222,7 @@
           "customers"
         ],
         "summary": "Change a contact",
-        "description": "A field left out stays as it was; `clearOrganisation` takes the organisation off, because an id sent as null cannot be told apart from one not sent. The account a contact signs in to the portal with follows their name and address, where it is theirs alone.",
+        "description": "A field left out stays as it was; `clearOrganisation` takes the organisations off, because an id sent as null cannot be told apart from one not sent. The account a contact signs in to the portal with follows their name and address, where it is theirs alone; the contact of an account of the staff's or the directory's follows that account instead, and a new name or address for it is refused (`contactFollowsItsAccount`).",
         "responses": {
           "200": {
             "description": "Changed"
@@ -6234,7 +6234,7 @@
             "description": "Not found"
           },
           "409": {
-            "description": "Another contact or another account already has the address, the address of a contact with portal access was taken away, or the organisation is no longer offered"
+            "description": "Another contact or another account already has the address, the address of a contact with portal access was taken away, the contact follows an account of the staff's or the directory's, or the organisation is no longer offered"
           }
         },
         "requestBody": {
@@ -6262,7 +6262,7 @@
           "customers"
         ],
         "summary": "Delete a contact",
-        "description": "The tickets for the contact stay and keep no contact, as an account's stay when it goes. While tickets are for it, deleting needs `?confirm=true`, and the refusal says how many. The account the contact signed in to the portal with goes too, where it was theirs alone.",
+        "description": "The tickets for the contact stay and keep no contact, as an account's stay when it goes. While tickets are for it, deleting needs `?confirm=true`, and the refusal says how many. The account the contact signed in to the portal with goes too, where it was theirs alone; the contact of an account of the staff's or the directory's goes with that account and is refused here (`contactHangsOnAnAccount`).",
         "responses": {
           "204": {
             "description": "Deleted"
@@ -6271,7 +6271,7 @@
             "description": "Not found"
           },
           "409": {
-            "description": "Tickets are for the contact and nobody confirmed"
+            "description": "Tickets are for the contact and nobody confirmed, or an account of the staff's or the directory's hangs on it"
           }
         }
       }

@@ -241,6 +241,16 @@ func (r *ContactRepository) GetByUserID(_ context.Context, userID uint) (*model.
 	return nil, apperror.NotFound("contact", strconv.FormatUint(uint64(userID), 10))
 }
 
+func (r *ContactRepository) GetByAccountID(_ context.Context, accountID uint) (*model.Contact, error) {
+	for _, contact := range r.items.all() {
+		if contact.AccountID != nil && *contact.AccountID == accountID {
+			return contact, nil
+		}
+	}
+
+	return nil, apperror.NotFound("contact", strconv.FormatUint(uint64(accountID), 10))
+}
+
 func (r *ContactRepository) GetByEmail(_ context.Context, email string) (*model.Contact, error) {
 	for _, contact := range r.items.all() {
 		if slices.ContainsFunc(contact.Addresses(), func(address string) bool { return strings.EqualFold(address, email) }) {

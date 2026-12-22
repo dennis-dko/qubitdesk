@@ -378,6 +378,12 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261222170000: {UP: func(d migration.Datasource) error { return addOrganisationCity(d) }},
 		20261222180000: {UP: func(d migration.Datasource) error { return addOrganisationCountry(d) }},
 		20261222190000: {UP: func(d migration.Datasource) error { return keepTheOrganisationsAddressAsItsStreet(d) }},
+
+		// The contact every account hangs on, as every account made from now on
+		// does; then every account an installation has, hung on one.
+		20261222200000: {UP: func(d migration.Datasource) error { return addUserContact(d, dialect) }},
+		20261222210000: {UP: func(d migration.Datasource) error { return indexUserContact(d) }},
+		20261222220000: {UP: func(d migration.Datasource) error { return giveEveryAccountItsContact(d, dialect) }},
 	})
 }
 
@@ -3169,4 +3175,149 @@ func addOrganisationCountry(d migration.Datasource) error {
 // the release that brings the parts would break the release before it.
 func keepTheOrganisationsAddressAsItsStreet(d migration.Datasource) error {
 	return exec(d, `UPDATE organisations SET street = SUBSTR(address, 1, 255) WHERE address <> ''`)
+}
+
+// addUserContact keeps the contact an account hangs on: the person's record,
+// which keeps their name and address as the account has them, and their
+// telephones, address and organisations besides. It is not contacts.user_id,
+// which is the account a contact signs in to the portal with and stays the one
+// whose password whoever keeps the contacts sets - every rule keeping the
+// installation's rights from such an account asks that column, and an account
+// of the staff hangs on a contact without becoming one.
+//
+// No key: contacts.user_id points the other way, and a key both ways would
+// leave a restore no order to write the two tables in, as queues and system
+// addresses would. Deleting a contact an account hangs on is refused by the
+// code instead.
+func addUserContact(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE users ADD COLUMN contact_id %s`, foreignKeyID(dialect)))
+}
+
+// indexUserContact keeps a contact to one account: two accounts hanging on one
+// person would be one person signing in twice.
+func indexUserContact(d migration.Datasource) error {
+	return exec(d, `CREATE UNIQUE INDEX users_contact_id ON users (contact_id)`)
+}
+
+// giveEveryAccountItsContact hangs every account on a contact, as every account
+// made from now on is hung on one: the contact it signs in to the portal as,
+// where it has one; else the contact no account hangs on yet that has its
+// address among its own - the same person, written down before they had an
+// account; else a new one under its name and address, the name divided at its
+// last space. An address another contact has is left off a new one, as no two
+// contacts share an address. A contact found keeps its own name until the
+// account's next change of name or address, which it follows from then on.
+//
+// The rule is written out here rather than taken from the repository, for the
+// reason splitTheContactsNames gives.
+func giveEveryAccountItsContact(d migration.Datasource, dialect string) error {
+	query := func(statement string) string { return sqldb.Rebind(dialect, statement) }
+
+	if err := exec(d, `UPDATE users SET contact_id = (SELECT c.id FROM contacts c WHERE c.user_id = users.id)
+		WHERE id IN (SELECT user_id FROM contacts WHERE user_id IS NOT NULL)`); err != nil {
+		return err
+	}
+
+	rows, err := d.SQL.Query(`SELECT id, name, email FROM users WHERE contact_id IS NULL`)
+	if err != nil {
+		return err
+	}
+
+	type account struct {
+		id          int64
+		name, email string
+	}
+
+	var accounts []account
+
+	for rows.Next() {
+		var each account
+		if err := rows.Scan(&each.id, &each.name, &each.email); err != nil {
+			_ = rows.Close()
+
+			return err
+		}
+
+		accounts = append(accounts, each)
+	}
+
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return err
+	}
+
+	hang := func(account, contact int64) error {
+		_, err := d.SQL.Exec(query("UPDATE users SET contact_id = ? WHERE id = ?"), contact, account)
+
+		return err
+	}
+
+	for _, each := range accounts {
+		email := strings.ToLower(strings.TrimSpace(each.email))
+
+		if email != "" {
+			var unclaimed, claimed int64
+
+			if err := d.SQL.QueryRow(query("SELECT COALESCE(MIN(e.contact_id), 0) FROM contact_emails e "+
+				"WHERE e.email = ? AND e.contact_id NOT IN (SELECT contact_id FROM users WHERE contact_id IS NOT NULL)"),
+				email).Scan(&unclaimed); err != nil {
+				return err
+			}
+
+			if unclaimed != 0 {
+				if err := hang(each.id, unclaimed); err != nil {
+					return fmt.Errorf("hanging account %d on contact %d: %w", each.id, unclaimed, err)
+				}
+
+				continue
+			}
+
+			if err := d.SQL.QueryRow(query("SELECT COUNT(*) FROM contact_emails WHERE email = ?"), email).
+				Scan(&claimed); err != nil {
+				return err
+			}
+
+			if claimed != 0 {
+				email = ""
+			}
+		}
+
+		whole := strings.Join(strings.Fields(each.name), " ")
+		first, last := "", whole
+
+		if at := strings.LastIndexByte(whole, ' '); at >= 0 {
+			first, last = whole[:at], whole[at+1:]
+		}
+
+		var address any
+		if email != "" {
+			address = email
+		}
+
+		if _, err := d.SQL.Exec(query("INSERT INTO contacts (first_name, last_name, name, email, valid, created_at) "+
+			"VALUES (?, ?, ?, ?, ?, ?)"), first, last, whole, address, true, time.Now().UTC()); err != nil {
+			return fmt.Errorf("making account %d its contact: %w", each.id, err)
+		}
+
+		// The migration runs alone, inside its transaction, so the contact just
+		// written is the newest there is.
+		var made int64
+		if err := d.SQL.QueryRow(`SELECT MAX(id) FROM contacts`).Scan(&made); err != nil {
+			return err
+		}
+
+		if err := hang(each.id, made); err != nil {
+			return fmt.Errorf("hanging account %d on its contact: %w", each.id, err)
+		}
+
+		if email == "" {
+			continue
+		}
+
+		if _, err := d.SQL.Exec(query("INSERT INTO contact_emails (contact_id, position, email) VALUES (?, 0, ?)"),
+			made, email); err != nil {
+			return fmt.Errorf("keeping the address of account %d: %w", each.id, err)
+		}
+	}
+
+	return nil
 }

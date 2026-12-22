@@ -6,6 +6,8 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -25,7 +27,8 @@ func NewContactRepository(db DB, dialect string) *ContactRepository {
 var _ repository.ContactRepository = (*ContactRepository)(nil)
 
 const contactColumns = "id, organisation_id, title, first_name, last_name, name, email, phone, mobile, fax, " +
-	"street, postal_code, city, country, note, valid, user_id, sees_organisation, created_at"
+	"street, postal_code, city, country, note, valid, user_id, sees_organisation, created_at, " +
+	"(SELECT MIN(u.id) FROM users u WHERE u.contact_id = contacts.id)"
 
 func (r *ContactRepository) List(ctx context.Context, filter repository.CustomerFilter) ([]*model.Contact, uint, error) {
 	where, args := customerConditions(filter, "(LOWER(name) LIKE ? ESCAPE '!' OR "+
@@ -109,6 +112,28 @@ func (r *ContactRepository) GetByUserID(ctx context.Context, userID uint) (*mode
 		r.rebind("SELECT "+contactColumns+" FROM contacts WHERE user_id = ?"), userID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, apperror.NotFound("contact", strconv.FormatUint(uint64(userID), 10))
+	}
+
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	if err := r.readEmails(ctx, contact); err != nil {
+		return nil, err
+	}
+
+	if err := r.readOrganisations(ctx, contact); err != nil {
+		return nil, err
+	}
+
+	return contact, nil
+}
+
+func (r *ContactRepository) GetByAccountID(ctx context.Context, accountID uint) (*model.Contact, error) {
+	contact, err := scanContact(r.db.QueryRowContext(ctx, r.rebind("SELECT "+contactColumns+" FROM contacts "+
+		"WHERE id = (SELECT contact_id FROM users WHERE id = ?)"), accountID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apperror.NotFound("contact", strconv.FormatUint(uint64(accountID), 10))
 	}
 
 	if err != nil {
@@ -259,6 +284,12 @@ func (r *ContactRepository) Delete(ctx context.Context, id uint) error {
 		}
 
 		if _, err := tx.exec(ctx, "DELETE FROM contact_organisations WHERE contact_id = ?", id); err != nil {
+			return apperror.Internal(err)
+		}
+
+		// No key holds an account to the contact it hangs on, so the deletion
+		// lets go of it here; the account is hung on another at its next change.
+		if _, err := tx.exec(ctx, "UPDATE users SET contact_id = NULL WHERE contact_id = ?", id); err != nil {
 			return apperror.Internal(err)
 		}
 
@@ -427,16 +458,16 @@ func writeOrganisations(ctx context.Context, tx base, id uint, contact *model.Co
 
 func scanContact(row scanner) (*model.Contact, error) {
 	var (
-		contact              model.Contact
-		organisation, userID sql.NullInt64
-		email                sql.NullString
-		created              dateTime
+		contact                       model.Contact
+		organisation, userID, account sql.NullInt64
+		email                         sql.NullString
+		created                       dateTime
 	)
 
 	err := row.Scan(&contact.ID, &organisation, &contact.Title, &contact.FirstName, &contact.LastName,
 		&contact.Name, &email, &contact.Phone, &contact.Mobile, &contact.Fax,
 		&contact.Street, &contact.PostalCode, &contact.City, &contact.Country, &contact.Note,
-		&contact.Valid, &userID, &contact.SeesOrganisation, &created)
+		&contact.Valid, &userID, &contact.SeesOrganisation, &created, &account)
 	if err != nil {
 		return nil, err
 	}
@@ -444,6 +475,7 @@ func scanContact(row scanner) (*model.Contact, error) {
 	contact.OrganisationID = optionalID(organisation)
 	contact.Email = email.String
 	contact.UserID = optionalID(userID)
+	contact.AccountID = optionalID(account)
 	contact.CreatedAt = created.Time
 
 	return &contact, nil
@@ -456,4 +488,108 @@ func translateContactErr(err error, email string) error {
 	}
 
 	return apperror.Internal(err)
+}
+
+// hangOnAContact gives an account the contact it hangs on, in tx: the contact
+// no account hangs on yet that has the account's address among its own - the
+// same person, written down before they had an account - or else a new one
+// under the account's name and address. Either way the contact follows the
+// account. An address another contact has is left off a new one, as no two
+// contacts share an address.
+func hangOnAContact(ctx context.Context, tx base, account *model.User) error {
+	email := strings.ToLower(strings.TrimSpace(account.Email))
+
+	if email != "" {
+		unclaimed, err := tx.ids(ctx, "SELECT contact_id FROM contact_emails WHERE email = ? "+
+			"AND contact_id NOT IN (SELECT contact_id FROM users WHERE contact_id IS NOT NULL)", email)
+		if err != nil {
+			return err
+		}
+
+		if len(unclaimed) > 0 {
+			if _, err := tx.exec(ctx, "UPDATE users SET contact_id = ? WHERE id = ?", unclaimed[0], account.ID); err != nil {
+				return apperror.Internal(err)
+			}
+
+			return followTheAccount(ctx, tx, account)
+		}
+
+		claimed, err := tx.ids(ctx, "SELECT contact_id FROM contact_emails WHERE email = ?", email)
+		if err != nil {
+			return err
+		}
+
+		if len(claimed) > 0 {
+			email = ""
+		}
+	}
+
+	contact := &model.Contact{Email: email, Valid: true, CreatedAt: time.Now().UTC()}
+	contact.Rename(account.Name)
+
+	id, err := tx.insert(ctx,
+		"INSERT INTO contacts (first_name, last_name, name, email, valid, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+		contact.FirstName, contact.LastName, contact.Name, nullableText(contact.Email), true, contact.CreatedAt)
+	if err != nil {
+		return translateContactErr(err, contact.Email)
+	}
+
+	if err := writeEmails(ctx, tx, id, contact); err != nil {
+		return err
+	}
+
+	if _, err := tx.exec(ctx, "UPDATE users SET contact_id = ? WHERE id = ?", id, account.ID); err != nil {
+		return apperror.Internal(err)
+	}
+
+	return nil
+}
+
+// followTheAccount writes an account's name and address onto the contact it
+// hangs on, in tx, and hangs it on one where it hangs on none: the account is
+// the person as they sign in, and their contact keeps that as its own. The
+// name is divided afresh only where it is another name - a contact whose parts
+// somebody gave, Ana Maria and da Silva, keeps them while it is still called
+// what the account is - and the address the account takes is no longer one of
+// the contact's others.
+func followTheAccount(ctx context.Context, tx base, account *model.User) error {
+	hanging, err := tx.ids(ctx, "SELECT contact_id FROM users WHERE id = ? AND contact_id IS NOT NULL", account.ID)
+	if err != nil {
+		return err
+	}
+
+	if len(hanging) == 0 {
+		return hangOnAContact(ctx, tx, account)
+	}
+
+	email := strings.ToLower(strings.TrimSpace(account.Email))
+
+	var contact model.Contact
+
+	contact.Rename(account.Name)
+
+	if _, err := tx.exec(ctx, "UPDATE contacts SET first_name = ?, last_name = ?, name = ? WHERE id = ? AND name <> ?",
+		contact.FirstName, contact.LastName, contact.Name, hanging[0], contact.Name); err != nil {
+		return apperror.Internal(err)
+	}
+
+	if _, err := tx.exec(ctx, "UPDATE contacts SET email = ? WHERE id = ?", nullableText(email), hanging[0]); err != nil {
+		return translateContactErr(err, email)
+	}
+
+	if _, err := tx.exec(ctx, "DELETE FROM contact_emails WHERE contact_id = ? AND (position = 0 OR email = ?)",
+		hanging[0], email); err != nil {
+		return apperror.Internal(err)
+	}
+
+	if email == "" {
+		return nil
+	}
+
+	if _, err := tx.exec(ctx, "INSERT INTO contact_emails (contact_id, position, email) VALUES (?, 0, ?)",
+		hanging[0], email); err != nil {
+		return translateContactErr(err, email)
+	}
+
+	return nil
 }

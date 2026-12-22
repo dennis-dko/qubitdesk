@@ -247,8 +247,9 @@ func TestDeletingAContactErasesTheirPortalAccount(t *testing.T) {
 
 // An account linked to a contact that works on the staff side as well is the
 // administrators' and not the contact keeper's: it is given no password and not
-// erased from the customers' side, it keeps its own name and address, and it
-// stays when the contact goes.
+// erased from the customers' side, and the contact follows it - neither renamed
+// nor deleted from there, while the rest of what the contact says stays the
+// contact keeper's to change.
 func TestAContactsAccountOnTheStaffSideIsLeftToWhoeverAdministersAccounts(t *testing.T) {
 	ctx := context.Background()
 	f := newPortalFixture(t)
@@ -268,20 +269,45 @@ func TestAContactsAccountOnTheStaffSideIsLeftToWhoeverAdministersAccounts(t *tes
 
 	refusedWith(t, f.customers.TakePortalAccess(ctx, ada.ID), "portalAccountOnTheStaffSide")
 
-	if _, err := f.customers.UpdateContact(ctx, ada.ID, command.ContactCommand{Name: ptr("Ada King")}); err != nil {
-		t.Fatalf("rename the contact: %v", err)
-	}
+	_, err = f.customers.UpdateContact(ctx, ada.ID, command.ContactCommand{Name: ptr("Ada King")})
+	refusedWith(t, err, "contactFollowsItsAccount")
 
 	if kept := f.account(t, ada.ID); kept.Name != "Ada" {
 		t.Errorf("the agent's account was renamed %q from the customers' side", kept.Name)
 	}
 
-	if err := f.customers.DeleteContact(ctx, ada.ID, false); err != nil {
-		t.Fatalf("delete the contact: %v", err)
+	if _, err := f.customers.UpdateContact(ctx, ada.ID, command.ContactCommand{Phone: ptr("+49 30 1")}); err != nil {
+		t.Errorf("giving the agent's contact a phone: %v", err)
 	}
+
+	refusedWith(t, f.customers.DeleteContact(ctx, ada.ID, false), "contactHangsOnAnAccount")
 
 	if _, err := f.userRepo.GetByID(ctx, account.ID); err != nil {
 		t.Errorf("the agent's account went with the contact: %v", err)
+	}
+}
+
+// An account holding Agent User alone is one of the staff although Agent User
+// grants nothing: whoever keeps the contacts gives it no password and does not
+// erase it.
+func TestAnAccountHoldingAgentUserAloneIsOneOfTheStaff(t *testing.T) {
+	ctx := context.Background()
+	f := newPortalFixture(t)
+	ada := f.contact(t, "Ada", "ada@example.com")
+
+	if _, err := f.customers.GivePortalAccess(ctx, ada.ID, "a-good-password"); err != nil {
+		t.Fatalf("give the portal: %v", err)
+	}
+
+	account := f.account(t, ada.ID)
+	if _, err := f.userDomain.AssignRoleToUser(ctx, account.ID, model.RoleAgentUser); err != nil {
+		t.Fatalf("make the account one of the staff: %v", err)
+	}
+
+	refusedWith(t, f.customers.TakePortalAccess(ctx, ada.ID), "portalAccountOnTheStaffSide")
+
+	if _, err := f.userRepo.GetByID(ctx, account.ID); err != nil {
+		t.Errorf("the account went from the customers' side: %v", err)
 	}
 }
 

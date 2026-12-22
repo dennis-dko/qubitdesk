@@ -10756,14 +10756,14 @@ function contactRow(contact) {
     el('td', { class: 'text', text: contact.email || '–' }),
     el('td', { class: 'text', text: contact.phone || '–' }),
     el('td', { class: 'text', text: contact.organisationName || '–' }),
-    el('td', { text: contact.hasPortalAccount ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
+    el('td', { text: portalColumn(contact) }),
     el('td', { text: contact.valid ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no') }),
     el('td', { class: 'actions' },
       el('button', {
         class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'),
         onclick: () => editCustomer('contact', contact).catch((err) => toastFailure(err)),
       }),
-      ...(can('customers:write') ? portalActions(contact) : []),
+      ...(can('customers:write') && !followsItsAccount(contact) ? portalActions(contact) : []),
       deleteButton({
         label: `${t('field.contactId', 'Contact')} "${contact.name}"`,
         path: `/contacts/${contact.id}`,
@@ -10773,6 +10773,23 @@ function contactRow(contact) {
         things: THINGS.contacts,
       })),
   );
+}
+
+/**
+ * Whether a contact follows the account it hangs on: one of the staff's or the
+ * directory's, which only whoever administers accounts changes - so the contact
+ * keeper renames it not, deletes it not and gives it no portal.
+ */
+function followsItsAccount(contact) {
+  return Boolean(contact.hasAccount && !contact.hasPortalAccount);
+}
+
+/** What a contact's row says about the account it hangs on, if any. */
+function portalColumn(contact) {
+  if (contact.hasPortalAccount) return t('catalog.validYes', 'yes');
+  if (contact.hasAccount) return t('customer.staffAccount', 'staff');
+
+  return t('catalog.validNo', 'no');
 }
 
 /**
@@ -13143,6 +13160,7 @@ async function editCustomer(kind, entry) {
   form.elements.valid.checked = entry.valid;
 
   if (kind === 'contact') {
+    showWhetherItFollowsItsAccount(form, followsItsAccount(entry));
     form.elements.otherEmails.value = (read?.otherEmails ?? entry.otherEmails ?? []).join('\n');
     form.elements.seesOrganisation.checked = entry.seesOrganisation;
     offerFound('contactOrganisation', keptEntry(entry.organisationId, entry.organisationName));
@@ -13168,6 +13186,16 @@ async function editCustomer(kind, entry) {
   form.elements[card.focus].focus();
 }
 
+/**
+ * Has the contact form say, and hold to it, that the contact being corrected
+ * follows its account: its name and its address are the account's, and the
+ * server refuses changing them here.
+ */
+function showWhetherItFollowsItsAccount(form, follows) {
+  for (const name of ['firstName', 'lastName', 'email']) form.elements[name].readOnly = follows;
+  $('#contact-follows-account', form).hidden = !follows;
+}
+
 /** Puts a customer card's form back to making a new entry. */
 function resetCustomerForm(kind) {
   const form = $(`#form-${kind}`);
@@ -13180,6 +13208,7 @@ function resetCustomerForm(kind) {
   if (kind === 'contact') {
     offerFound('contactOrganisation', null);
     offerFound('contactMoreOrganisations', []);
+    showWhetherItFollowsItsAccount(form, false);
   }
 
   stopRedrawing(`${kind}FormTitle`);

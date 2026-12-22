@@ -83,7 +83,14 @@ func (r *UserRepository) Save(ctx context.Context, user *model.User) (*model.Use
 			return err
 		}
 
-		return writeRoles(ctx, tx, id, user.Roles())
+		if err := writeRoles(ctx, tx, id, user.Roles()); err != nil {
+			return err
+		}
+
+		hung := *user
+		hung.ID = id
+
+		return hangOnAContact(ctx, tx, &hung)
 	})
 	if err != nil {
 		return nil, translateUserErr(err, user.Email)
@@ -165,9 +172,10 @@ func (r *UserRepository) GetAll(ctx context.Context) ([]*model.User, error) {
 	return users, r.withRoles(ctx, users...)
 }
 
+// SetIdentity writes an account's name and address, and its contact's with
+// them, in one transaction.
 func (r *UserRepository) SetIdentity(ctx context.Context, user *model.User) error {
-	return r.set(ctx, user.Email, user.ID,
-		"UPDATE users SET name = ?, email = ? WHERE id = ?", user.Name, user.Email)
+	return r.setWithContact(ctx, user, "UPDATE users SET name = ?, email = ? WHERE id = ?", user.Name, user.Email)
 }
 
 // SetRole writes the roles an account holds, its main one into users.role_id
@@ -273,11 +281,33 @@ func (r *UserRepository) SetPassword(ctx context.Context, id uint, hash string, 
 		"UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?", hash, mustChange)
 }
 
+// SetDirectoryEntry writes what the directory says about an account, its name
+// and address onto its contact as well, in one transaction.
 func (r *UserRepository) SetDirectoryEntry(ctx context.Context, user *model.User) error {
-	return r.set(ctx, user.Email, user.ID,
+	return r.setWithContact(ctx, user,
 		"UPDATE users SET name = ?, email = ?, is_external = ?, external_id = ?, "+
 			"password_hash = ?, must_change_password = ? WHERE id = ?",
 		user.Name, user.Email, user.IsExternal, user.ExternalID, user.PasswordHash, user.MustChangePassword)
+}
+
+// setWithContact runs a writer's statement that writes the account's name and
+// address, whose last placeholder is the account's id, and has the contact the
+// account hangs on follow them, in one transaction.
+func (r *UserRepository) setWithContact(ctx context.Context, user *model.User, query string, args ...any) error {
+	err := r.withTx(ctx, func(tx base) error {
+		found, err := tx.update(ctx, "users", query, user.ID, append(args, user.ID)...)
+		if err != nil {
+			return translateUserErr(err, user.Email)
+		}
+
+		if !found {
+			return apperror.NotFound("user", strconv.FormatUint(uint64(user.ID), 10))
+		}
+
+		return followTheAccount(ctx, tx, user)
+	})
+
+	return err
 }
 
 func (r *UserRepository) RestoreSystemUser(ctx context.Context, id uint) error {

@@ -39,6 +39,9 @@ type ContactRepository interface {
 	// GetByUserID is the contact that signs in to the portal with the account,
 	// not found where none does.
 	GetByUserID(ctx context.Context, userID uint) (*model.Contact, error)
+	// GetByAccountID is the contact the account hangs on, as every account
+	// hangs on one; not found where it hangs on none yet.
+	GetByAccountID(ctx context.Context, accountID uint) (*model.Contact, error)
 
 	// GetByEmail finds the contact an address belongs to, case aside - who a
 	// message that arrived came from; not found where nobody has it.

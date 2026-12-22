@@ -152,9 +152,10 @@ func TestPurgeUserRemovesWhatIsTheAccountsAndReleasesWhatIsNot(t *testing.T) {
 		t.Fatalf("subscribe to a queue: %v", err)
 	}
 
-	if _, err := db.Exec("INSERT INTO contacts (name, email, user_id, created_at) "+
-		"VALUES ('Leaving', 'leaving@example.com', ?, CURRENT_TIMESTAMP)", leaving.ID); err != nil {
-		t.Fatalf("create the contact: %v", err)
+	// The contact the account hangs on was made with it, as every account's is.
+	if n := count(t, db, "SELECT COUNT(*) FROM contacts WHERE email = 'leaving@example.com' "+
+		"AND id = (SELECT contact_id FROM users WHERE id = ?)", leaving.ID); n != 1 {
+		t.Fatalf("the leaving account hangs on %d contacts with its address, want one", n)
 	}
 
 	if _, err := sqldb.NewAPITokenRepository(db, sqldb.DialectSQLite).Save(ctx, &model.APIToken{

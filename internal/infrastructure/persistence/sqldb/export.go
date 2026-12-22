@@ -45,14 +45,14 @@ var accountExport = []struct {
 		"FROM tickets t LEFT JOIN ticket_states s ON s.id = t.state_id WHERE t.responsible_id = ? ORDER BY t.id"},
 	{"tickets-opened", "SELECT id, number, title, created_at FROM tickets WHERE created_by = ? ORDER BY id"},
 	{"contact", "SELECT id, organisation_id, title, first_name, last_name, name, email, phone, mobile, fax, " +
-		"street, postal_code, city, country, created_at FROM contacts WHERE user_id = ?"},
+		"street, postal_code, city, country, created_at FROM contacts WHERE id IN (SELECT contact_id FROM users WHERE id = ?)"},
 	{"contact-emails", "SELECT email FROM contact_emails WHERE position > 0 " +
-		"AND contact_id IN (SELECT id FROM contacts WHERE user_id = ?) ORDER BY position"},
+		"AND contact_id IN (SELECT contact_id FROM users WHERE id = ?) ORDER BY position"},
 	{"contact-organisations", "SELECT organisation_id FROM contact_organisations WHERE " +
-		"contact_id IN (SELECT id FROM contacts WHERE user_id = ?) ORDER BY organisation_id"},
+		"contact_id IN (SELECT contact_id FROM users WHERE id = ?) ORDER BY organisation_id"},
 	{"contact-fields", "SELECT f.name AS field, v.value " +
 		"FROM dynamic_field_values v LEFT JOIN dynamic_fields f ON f.id = v.field_id WHERE f.object = 'contact' " +
-		"AND v.object_id IN (SELECT id FROM contacts WHERE user_id = ?) ORDER BY f.name, v.position"},
+		"AND v.object_id IN (SELECT contact_id FROM users WHERE id = ?) ORDER BY f.name, v.position"},
 	{"roles", "SELECT r.name FROM user_roles u LEFT JOIN roles r ON r.id = u.role_id WHERE u.user_id = ? ORDER BY r.name"},
 	{"watched-tickets", "SELECT ticket_id FROM ticket_watchers WHERE user_id = ? ORDER BY ticket_id"},
 	{"notifications", "SELECT ticket_id, definition_id, created_at, read_at " +

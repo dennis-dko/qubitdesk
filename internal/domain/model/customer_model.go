@@ -135,6 +135,12 @@ type Contact struct {
 	// erasure of that account takes it off.
 	UserID *uint
 
+	// AccountID is the account that hangs on the contact, as every account
+	// hangs on one: the person's record, which follows the name and the address
+	// the account has. A portal account hangs on the contact it signs in as; an
+	// account of the staff hangs on one without signing in to the portal as it.
+	AccountID *uint
+
 	// SeesOrganisation lets the contact follow their organisation's tickets in
 	// the portal as well as their own. Off unless somebody says otherwise: a
 	// colleague's ticket is not news to everybody at the same company.

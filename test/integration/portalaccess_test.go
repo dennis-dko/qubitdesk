@@ -71,8 +71,10 @@ func TestAContactIsGivenThePortalOverHTTP(t *testing.T) {
 		ID uint `json:"id"`
 	}
 
+	// A role used by the customers: one the agents use makes an account one of
+	// the staff whatever it grants, and its contact is then the account's.
 	admin.must(admin.api(http.MethodPost, "/roles", map[string]any{
-		"name": "customer plus", "permissions": []string{"portal:use"},
+		"name": "customer plus", "permissions": []string{"portal:use"}, "usageContext": "customer",
 	}), http.StatusCreated, http.StatusOK).Data(t, &plus)
 	admin.must(admin.api(http.MethodPut, path("/users/", account.ID, "/role"), map[string]any{"role": "customer plus"}),
 		http.StatusOK)

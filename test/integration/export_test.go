@@ -34,13 +34,18 @@ func TestAnAccountIsHandedOverWholeAndWithoutItsSecrets(t *testing.T) {
 
 	parts, whole := exportOf(t, worker)
 
-	for _, part := range []string{"account", "api-tokens", "sessions"} {
+	for _, part := range []string{"account", "api-tokens", "sessions", "contact"} {
 		if len(parts[part]) == 0 {
 			t.Errorf("%s holds nothing, though the account has some", part)
 		}
 	}
 
-	for _, part := range []string{"owned-tickets", "tickets-responsible-for", "contact", "watched-tickets",
+	// The contact the account hangs on is the person's record, and theirs.
+	if contact := parts["contact"]; len(contact) != 1 || contact[0]["email"] != "wera@example.com" {
+		t.Errorf("the contact reads %v, want the one the account hangs on, at its address", contact)
+	}
+
+	for _, part := range []string{"owned-tickets", "tickets-responsible-for", "watched-tickets",
 		"notifications", "queues-told-about", "passkeys", "push-subscriptions", "openid-links",
 		"written-articles", "config-item-versions-written", "links-made", "changes-managed", "changes-built",
 		"tickets-opened", "ticket-history-made", "administration-log", "config-items-made", "config-items-last-changed",

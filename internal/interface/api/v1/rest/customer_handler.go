@@ -81,9 +81,12 @@ type ContactOrganisation struct {
 
 // ContactResponse is a contact as the API hands it out, naming its organisations
 // as well as numbering them - the primary as organisationId and
-// organisationName, and every one, the primary first, as organisations. HasPortalAccount says whether the contact signs in to
-// the portal, without saying which account that is, which is the account's own
-// business.
+// organisationName, and every one, the primary first, as organisations.
+// HasAccount says an account hangs on the contact, as every account hangs on
+// one; HasPortalAccount that it is the contact's alone, signing in to the
+// portal and nowhere else - an account of the staff's or the directory's is
+// administered where accounts are. Neither says which account it is, which is
+// the account's own business.
 type ContactResponse struct {
 	ID               uint                  `json:"id"`
 	OrganisationID   *uint                 `json:"organisationId"`
@@ -104,6 +107,7 @@ type ContactResponse struct {
 	Country          string                `json:"country"`
 	Note             string                `json:"note"`
 	Valid            bool                  `json:"valid"`
+	HasAccount       bool                  `json:"hasAccount"`
 	HasPortalAccount bool                  `json:"hasPortalAccount"`
 	SeesOrganisation bool                  `json:"seesOrganisation"`
 	CreatedAt        time.Time             `json:"createdAt"`
@@ -156,7 +160,7 @@ func newOrganisationResponse(o *model.Organisation) OrganisationResponse {
 	}
 }
 
-func newContactResponse(c *model.Contact, organisations map[uint]string) ContactResponse {
+func newContactResponse(c *model.Contact, organisations map[uint]string, portal map[uint]bool) ContactResponse {
 	named := make([]ContactOrganisation, 0, len(c.OrganisationIDs))
 	for _, id := range c.OrganisationIDs {
 		named = append(named, ContactOrganisation{ID: id, Name: organisations[id]})
@@ -168,7 +172,8 @@ func newContactResponse(c *model.Contact, organisations map[uint]string) Contact
 		Title:         c.Title, FirstName: c.FirstName, LastName: c.LastName, Name: c.Name, Email: c.Email,
 		OtherEmails: append([]string{}, c.OtherEmails...), Phone: c.Phone, Mobile: c.Mobile, Fax: c.Fax,
 		Street: c.Street, PostalCode: c.PostalCode, City: c.City, Country: c.Country, Note: c.Note,
-		Valid: c.Valid, HasPortalAccount: c.UserID != nil, SeesOrganisation: c.SeesOrganisation, CreatedAt: c.CreatedAt,
+		Valid: c.Valid, HasAccount: c.AccountID != nil || c.UserID != nil, HasPortalAccount: portal[c.ID],
+		SeesOrganisation: c.SeesOrganisation, CreatedAt: c.CreatedAt,
 	}
 }
 
@@ -180,12 +185,17 @@ func (h *CustomerHandler) contactResponse(c *gofr.Context, contact *model.Contac
 		return nil, toHTTPError(err)
 	}
 
+	portal, err := h.customers.PortalAccounts(c, []*model.Contact{contact})
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	fields, err := h.customers.ContactFields(c, contact)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	answer := newContactResponse(contact, names)
+	answer := newContactResponse(contact, names, portal)
 	answer.Fields = fields
 
 	return answer, nil
@@ -327,7 +337,14 @@ func (h *CustomerHandler) ListContacts(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	page := listOf(contacts, func(contact *model.Contact) ContactResponse { return newContactResponse(contact, names) })
+	portal, err := h.customers.PortalAccounts(c, contacts)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	page := listOf(contacts, func(contact *model.Contact) ContactResponse {
+		return newContactResponse(contact, names, portal)
+	})
 	page.TotalCount = total
 
 	return page, nil

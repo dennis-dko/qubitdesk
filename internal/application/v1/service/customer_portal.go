@@ -143,6 +143,42 @@ func (s *CustomerApplicationService) TakePortalAccess(ctx context.Context, id ui
 	return s.accounts.Purger.PurgeUser(ctx, account.ID)
 }
 
+// PortalAccounts says, of every contact an account signs in to the portal as,
+// whether that account is the contact's alone - it reaches the portal at most
+// - rather than one of the staff's or the directory's, which only whoever
+// administers accounts changes.
+func (s *CustomerApplicationService) PortalAccounts(ctx context.Context, contacts []*model.Contact) (map[uint]bool, error) {
+	alone := map[uint]bool{}
+
+	if s.accounts == nil {
+		return alone, nil
+	}
+
+	for _, contact := range contacts {
+		if contact.UserID == nil {
+			continue
+		}
+
+		account, err := s.accounts.Users.GetByID(ctx, *contact.UserID)
+		if apperror.KindOf(err) == apperror.KindNotFound {
+			continue
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		held, err := rolesOf(ctx, s.accounts.Roles, account)
+		if err != nil {
+			return nil, err
+		}
+
+		alone[contact.ID] = onlyThePortal(held) && !account.IsExternal
+	}
+
+	return alone, nil
+}
+
 // portalAccount is the account the contact signs in with, refused where it is
 // more than the contact's: one whose role reaches anything of the staff side is
 // changed where accounts are administered, and one the directory owns is
@@ -157,12 +193,12 @@ func (s *CustomerApplicationService) portalAccount(
 		return nil, err
 	}
 
-	role, err := accountRole(ctx, s.accounts.Roles, account)
+	held, err := rolesOf(ctx, s.accounts.Roles, account)
 	if err != nil {
 		return nil, err
 	}
 
-	if !onlyThePortal(role) {
+	if !onlyThePortal(held) {
 		return nil, apperror.Conflictf("%q works on the staff side as well and is changed where accounts are",
 			account.Email).WithCode("portalAccountOnTheStaffSide", account.Email)
 	}
@@ -182,28 +218,34 @@ func (s *CustomerApplicationService) portalAccount(
 // an address another account already signs in with - asked before anything is
 // written, so that neither table is changed without the other.
 //
-// An account that works on the staff side as well keeps its own name and
-// address: it is administered where accounts are, by somebody who may.
+// A contact whose account works on the staff side as well, or comes from the
+// directory, is refused the change instead: the contact follows that account,
+// which is administered where accounts are, by somebody who may.
 func (s *CustomerApplicationService) accountInStep(
 	ctx context.Context,
 	was, contact *model.Contact,
 ) (*model.User, error) {
-	if s.accounts == nil || contact.UserID == nil || (was.Name == contact.Name && was.Email == contact.Email) {
+	owner := ownerOf(contact)
+	if s.accounts == nil || owner == nil || (was.Name == contact.Name && was.Email == contact.Email) {
 		return nil, nil
 	}
 
-	account, err := s.accounts.Users.GetByID(ctx, *contact.UserID)
+	account, err := s.accounts.Users.GetByID(ctx, *owner)
 	if err != nil {
 		return nil, err
 	}
 
-	role, err := accountRole(ctx, s.accounts.Roles, account)
+	held, err := rolesOf(ctx, s.accounts.Roles, account)
 	if err != nil {
 		return nil, err
 	}
 
-	if !onlyThePortal(role) || account.IsExternal {
-		return nil, nil
+	// A contact whose account works on the staff side, or comes from the
+	// directory, follows the account; changing who it is would change who signs
+	// in, which is somebody else's to do.
+	if !onlyThePortal(held) || account.IsExternal {
+		return nil, apperror.Conflictf("%q is the contact of an account and is renamed with it", was.Name).
+			WithCode("contactFollowsItsAccount", was.Name)
 	}
 
 	if contact.Email == "" {
@@ -231,14 +273,16 @@ func (s *CustomerApplicationService) accountInStep(
 // eraseWithContact erases the account a contact being deleted signs in with,
 // where the account is the contact's alone: without the contact it would reach
 // nothing, and an account nobody can find to remove is one that is never
-// removed. One that works on the staff side as well stays, and so does one the
-// directory owns, which the next synchronisation would make again.
+// removed. A contact an account of the staff side or of the directory hangs on
+// is refused its deletion: every account hangs on a contact, and that one goes
+// with its account.
 func (s *CustomerApplicationService) eraseWithContact(ctx context.Context, contact *model.Contact) error {
-	if s.accounts == nil || contact.UserID == nil {
+	owner := ownerOf(contact)
+	if s.accounts == nil || owner == nil {
 		return nil
 	}
 
-	account, err := s.accounts.Users.GetByID(ctx, *contact.UserID)
+	account, err := s.accounts.Users.GetByID(ctx, *owner)
 	if apperror.KindOf(err) == apperror.KindNotFound {
 		return nil
 	}
@@ -247,27 +291,41 @@ func (s *CustomerApplicationService) eraseWithContact(ctx context.Context, conta
 		return err
 	}
 
-	role, err := accountRole(ctx, s.accounts.Roles, account)
+	held, err := rolesOf(ctx, s.accounts.Roles, account)
 	if err != nil {
 		return err
 	}
 
-	if !onlyThePortal(role) || account.IsExternal {
-		return nil
+	if !onlyThePortal(held) || account.IsExternal {
+		return apperror.Conflictf("%q is the contact of an account, which goes with the account", contact.Name).
+			WithCode("contactHangsOnAnAccount", contact.Name)
 	}
 
 	return s.accounts.Purger.PurgeUser(ctx, account.ID)
 }
 
-// onlyThePortal reports whether a role reaches nothing of the staff side - the
-// portal at most. An account holding one is its contact's alone, and whoever
-// keeps the contacts keeps it.
-func onlyThePortal(role *model.Role) bool {
-	if role == nil {
-		return true
+// ownerOf is the account a contact is the record of: the one that hangs on it,
+// or else the one it signs in to the portal with - an account given the portal
+// before every account hung on a contact hangs on none until its next change.
+func ownerOf(contact *model.Contact) *uint {
+	if contact.AccountID != nil {
+		return contact.AccountID
 	}
 
-	return !slices.ContainsFunc(role.Permissions, func(right string) bool { return right != model.PermPortalUse })
+	return contact.UserID
+}
+
+// onlyThePortal reports whether the roles an account holds reach nothing of
+// the staff side: none of them is one the agents use, and together they grant
+// the portal at most. Agent User grants nothing and makes an account one of the
+// staff all the same, which is why the rights alone cannot say it. An account
+// holding such roles is its contact's alone, and whoever keeps the contacts
+// keeps it.
+func onlyThePortal(held []*model.Role) bool {
+	return !slices.ContainsFunc(held, func(role *model.Role) bool {
+		return role.ForAgents() ||
+			slices.ContainsFunc(role.Permissions, func(right string) bool { return right != model.PermPortalUse })
+	})
 }
 
 func portalNeedsAnAddress(contact *model.Contact) error {

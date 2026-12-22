@@ -26,6 +26,7 @@ type CustomerService interface {
 
 	ListContacts(ctx context.Context, filter CustomerListFilter) ([]*model.Contact, uint, error)
 	OrganisationNames(ctx context.Context, contacts []*model.Contact) (map[uint]string, error)
+	PortalAccounts(ctx context.Context, contacts []*model.Contact) (map[uint]bool, error)
 	GetContact(ctx context.Context, id uint) (*model.Contact, error)
 	CreateContact(ctx context.Context, cmd command.ContactCommand) (*model.Contact, error)
 	UpdateContact(ctx context.Context, id uint, cmd command.ContactCommand) (*model.Contact, error)
