@@ -9877,7 +9877,7 @@
           "tickets"
         ],
         "summary": "Search the knowledge base",
-        "description": "The articles whose title, keywords or text hold `q`, in the `category` given, the latest written first and at most two hundred; retired ones only for whoever writes the knowledge base. Under `visibilities` who an article can be for. Takes `faq:read`.",
+        "description": "The articles whose title, keywords or text hold `q`, in the `category` given, the latest written first and at most two hundred; retired ones only for whoever writes the knowledge base. Under `visibilities` who an article can be for. An article says its text in plain words as `body` and as it was formatted as `bodyHtml`, which is empty where it was not. Takes `faq:read`.",
         "parameters": [
           {
             "name": "q",
@@ -9908,7 +9908,7 @@
           "tickets"
         ],
         "summary": "Write an article into the knowledge base",
-        "description": "Needs a `categoryId`, a `title` and a `body`; it is for the staff alone unless told otherwise. Takes `faq:write`.",
+        "description": "Needs a `categoryId`, a `title` and a text, as `body` or as `bodyHtml`; it is for the staff alone unless told otherwise. Takes `faq:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9924,6 +9924,10 @@
                   },
                   "body": {
                     "type": "string"
+                  },
+                  "bodyHtml": {
+                    "type": "string",
+                    "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same, and a `body` sent alone takes the formatting away"
                   },
                   "keywords": {
                     "type": "string"
@@ -9983,7 +9987,7 @@
           "tickets"
         ],
         "summary": "Read an article of the knowledge base",
-        "description": "A retired one is not found for anybody who does not write the knowledge base. Takes `faq:read`.",
+        "description": "A retired one is not found for anybody who does not write the knowledge base. An article says its text in plain words as `body` and as it was formatted as `bodyHtml`, which is empty where it was not. Takes `faq:read`.",
         "responses": {
           "200": {
             "description": "The article"
@@ -10014,6 +10018,10 @@
                   },
                   "body": {
                     "type": "string"
+                  },
+                  "bodyHtml": {
+                    "type": "string",
+                    "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same, and a `body` sent alone takes the formatting away"
                   },
                   "keywords": {
                     "type": "string"
@@ -10422,7 +10430,7 @@
         ],
         "summary": "Search the published knowledge base",
         "security": [],
-        "description": "Anybody may ask, signed in or not: a customer signed in to the portal reads what is meant for customers and what is public, and everybody else what is public alone. Never a retired article, and never one for the staff alone - the staff read those under `/faq`. By the words in the title, the keywords or the text with `q`, and by `category`, the latest written first. An article names its category, and nothing of who wrote it.",
+        "description": "Anybody may ask, signed in or not: a customer signed in to the portal reads what is meant for customers and what is public, and everybody else what is public alone. Never a retired article, and never one for the staff alone - the staff read those under `/faq`. By the words in the title, the keywords or the text with `q`, and by `category`, the latest written first. An article names its category, and nothing of who wrote it. An article says its text in plain words as `body` and as it was formatted as `bodyHtml`, which is empty where it was not.",
         "parameters": [
           {
             "name": "q",
@@ -10458,7 +10466,7 @@
         ],
         "summary": "Read a published article",
         "security": [],
-        "description": "Anybody may ask, signed in or not: a customer signed in to the portal reads what is meant for customers and what is public, and everybody else what is public alone. Never a retired article, and never one for the staff alone - the staff read those under `/faq`.",
+        "description": "Anybody may ask, signed in or not: a customer signed in to the portal reads what is meant for customers and what is public, and everybody else what is public alone. Never a retired article, and never one for the staff alone - the staff read those under `/faq`. An article says its text in plain words as `body` and as it was formatted as `bodyHtml`, which is empty where it was not.",
         "parameters": [
           {
             "name": "id",

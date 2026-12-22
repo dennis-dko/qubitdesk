@@ -422,6 +422,7 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261227050000: {UP: func(d migration.Datasource) error { return addQueueRejectionMarkup(d, dialect) }},
 		20261227060000: {UP: func(d migration.Datasource) error { return addNotificationMessageMarkup(d, dialect) }},
 		20261227070000: {UP: func(d migration.Datasource) error { return addNotificationMarkup(d, dialect) }},
+		20261227080000: {UP: func(d migration.Datasource) error { return addFAQArticleMarkup(d, dialect) }},
 	})
 }
 
@@ -3756,4 +3757,10 @@ func addNotificationMessageMarkup(d migration.Datasource, dialect string) error 
 // they were told it, as its words are kept.
 func addNotificationMarkup(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE notifications ADD COLUMN body_html %s`, longText(dialect)))
+}
+
+// addFAQArticleMarkup keeps what an article of the knowledge base says as
+// somebody formatted it, beside its words; NULL where nobody did.
+func addFAQArticleMarkup(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE faq_articles ADD COLUMN body_html %s`, longText(dialect)))
 }

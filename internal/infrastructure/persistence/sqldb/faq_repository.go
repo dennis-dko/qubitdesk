@@ -156,8 +156,8 @@ func NewFAQArticleRepository(db DB, dialect string) *FAQArticleRepository {
 
 var _ repository.FAQArticleRepository = (*FAQArticleRepository)(nil)
 
-const faqArticleColumns = "id, category_id, title, body, keywords, visibility, language, valid, invalid_for_now, created_at, " +
-	"updated_at, updated_by"
+const faqArticleColumns = "id, category_id, title, body, body_html, keywords, visibility, language, valid, invalid_for_now, " +
+	"created_at, updated_at, updated_by"
 
 func scanFAQArticle(row interface{ Scan(dest ...any) error }) (*model.FAQArticle, error) {
 	var (
@@ -168,8 +168,9 @@ func scanFAQArticle(row interface{ Scan(dest ...any) error }) (*model.FAQArticle
 		updatedBy  sql.NullInt64
 	)
 
-	if err := row.Scan(&article.ID, &article.CategoryID, &article.Title, &article.Body, &article.Keywords,
-		&visibility, &article.Language, &article.Valid, &article.InvalidForNow, &created, &updated, &updatedBy); err != nil {
+	if err := row.Scan(&article.ID, &article.CategoryID, &article.Title, &article.Body, (*optionalText)(&article.BodyHTML),
+		&article.Keywords, &visibility, &article.Language, &article.Valid, &article.InvalidForNow, &created, &updated,
+		&updatedBy); err != nil {
 		return nil, err
 	}
 
@@ -257,10 +258,11 @@ func (r *FAQArticleRepository) GetByID(ctx context.Context, id uint) (*model.FAQ
 
 func (r *FAQArticleRepository) Save(ctx context.Context, article *model.FAQArticle) (*model.FAQArticle, error) {
 	id, err := r.insert(ctx,
-		"INSERT INTO faq_articles (category_id, title, body, keywords, visibility, language, valid, invalid_for_now, created_at, "+
-			"updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		article.CategoryID, article.Title, article.Body, article.Keywords, string(article.Visibility), article.Language,
-		article.Valid, article.InvalidForNow, article.CreatedAt.UTC(), article.UpdatedAt.UTC(), article.UpdatedBy)
+		"INSERT INTO faq_articles (category_id, title, body, body_html, keywords, visibility, language, valid, "+
+			"invalid_for_now, created_at, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		article.CategoryID, article.Title, article.Body, nullableText(article.BodyHTML), article.Keywords,
+		string(article.Visibility), article.Language, article.Valid, article.InvalidForNow, article.CreatedAt.UTC(),
+		article.UpdatedAt.UTC(), article.UpdatedBy)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
@@ -270,10 +272,11 @@ func (r *FAQArticleRepository) Save(ctx context.Context, article *model.FAQArtic
 
 func (r *FAQArticleRepository) Update(ctx context.Context, article *model.FAQArticle) (*model.FAQArticle, error) {
 	found, err := r.update(ctx, "faq_articles",
-		"UPDATE faq_articles SET category_id = ?, title = ?, body = ?, keywords = ?, visibility = ?, language = ?, "+
-			"valid = ?, invalid_for_now = ?, updated_at = ?, updated_by = ? WHERE id = ?",
-		article.ID, article.CategoryID, article.Title, article.Body, article.Keywords, string(article.Visibility),
-		article.Language, article.Valid, article.InvalidForNow, article.UpdatedAt.UTC(), article.UpdatedBy, article.ID)
+		"UPDATE faq_articles SET category_id = ?, title = ?, body = ?, body_html = ?, keywords = ?, visibility = ?, "+
+			"language = ?, valid = ?, invalid_for_now = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+		article.ID, article.CategoryID, article.Title, article.Body, nullableText(article.BodyHTML), article.Keywords,
+		string(article.Visibility), article.Language, article.Valid, article.InvalidForNow, article.UpdatedAt.UTC(),
+		article.UpdatedBy, article.ID)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}

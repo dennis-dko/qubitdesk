@@ -44,12 +44,14 @@ type FAQCategoryRequest struct {
 }
 
 // FAQArticleResponse is an article as the API hands it out, with the name of
-// whoever last wrote it.
+// whoever last wrote it: its text in words and as it was formatted, the latter
+// empty where it is words alone.
 type FAQArticleResponse struct {
 	ID         uint   `json:"id"`
 	CategoryID uint   `json:"categoryId"`
 	Title      string `json:"title"`
 	Body       string `json:"body"`
+	BodyHTML   string `json:"bodyHtml"`
 	Keywords   string `json:"keywords"`
 	Visibility string `json:"visibility"`
 	Language   string `json:"language"`
@@ -75,6 +77,7 @@ type FAQArticleRequest struct {
 	CategoryID *uint   `json:"categoryId"`
 	Title      *string `json:"title"`
 	Body       *string `json:"body"`
+	BodyHTML   *string `json:"bodyHtml"`
 	Keywords   *string `json:"keywords"`
 	Visibility *string `json:"visibility"`
 	Language   *string `json:"language"`
@@ -92,8 +95,10 @@ func newFAQCategoryResponse(category *model.FAQCategory) FAQCategoryResponse {
 func newFAQArticleResponse(article *model.FAQArticle, names map[uint]string) FAQArticleResponse {
 	response := FAQArticleResponse{
 		ID: article.ID, CategoryID: article.CategoryID, Title: article.Title, Body: article.Body,
-		Keywords: article.Keywords, Visibility: string(article.Visibility), Language: article.Language,
-		Valid: article.Valid, ValidityResponse: validityResponse(article.Valid, article.InvalidForNow), CreatedAt: article.CreatedAt, UpdatedAt: article.UpdatedAt, UpdatedBy: article.UpdatedBy,
+		BodyHTML: article.BodyHTML, Keywords: article.Keywords, Visibility: string(article.Visibility),
+		Language: article.Language, Valid: article.Valid,
+		ValidityResponse: validityResponse(article.Valid, article.InvalidForNow),
+		CreatedAt:        article.CreatedAt, UpdatedAt: article.UpdatedAt, UpdatedBy: article.UpdatedBy,
 	}
 
 	if article.UpdatedBy != nil {
@@ -316,7 +321,7 @@ func (r FAQCategoryRequest) command() command.FAQCategoryCommand {
 
 func (r FAQArticleRequest) command() command.FAQArticleCommand {
 	return command.FAQArticleCommand{
-		CategoryID: r.CategoryID, Title: r.Title, Body: r.Body, Keywords: r.Keywords, Visibility: r.Visibility,
+		CategoryID: r.CategoryID, Title: r.Title, Body: r.Body, BodyHTML: r.BodyHTML, Keywords: r.Keywords, Visibility: r.Visibility,
 		Language: r.Language, Valid: r.Valid, Validity: r.validity(),
 	}
 }

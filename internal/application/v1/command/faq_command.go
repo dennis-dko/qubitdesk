@@ -16,12 +16,13 @@ type FAQCategoryCommand struct {
 	Validity *model.Validity
 }
 
-// FAQArticleCommand creates or changes an article of the knowledge base. On a
-// change an absent field stays as it was.
+// FAQArticleCommand creates or changes an article of the knowledge base, its
+// text in words, formatted, or both. On a change an absent field stays as it was.
 type FAQArticleCommand struct {
 	CategoryID *uint
 	Title      *string
 	Body       *string
+	BodyHTML   *string
 	Keywords   *string
 	Visibility *string
 	Language   *string

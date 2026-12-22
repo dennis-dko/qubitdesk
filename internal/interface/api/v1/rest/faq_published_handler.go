@@ -18,6 +18,7 @@ type PublishedArticleResponse struct {
 	CategoryID uint      `json:"categoryId"`
 	Title      string    `json:"title"`
 	Body       string    `json:"body"`
+	BodyHTML   string    `json:"bodyHtml"`
 	Keywords   string    `json:"keywords"`
 	Language   string    `json:"language"`
 	UpdatedAt  time.Time `json:"updatedAt"`
@@ -32,7 +33,7 @@ type PublishedCategoryResponse struct {
 
 func newPublishedArticleResponse(article *model.FAQArticle) PublishedArticleResponse {
 	return PublishedArticleResponse{
-		ID: article.ID, CategoryID: article.CategoryID, Title: article.Title, Body: article.Body,
+		ID: article.ID, CategoryID: article.CategoryID, Title: article.Title, Body: article.Body, BodyHTML: article.BodyHTML,
 		Keywords: article.Keywords, Language: article.Language, UpdatedAt: article.UpdatedAt,
 	}
 }

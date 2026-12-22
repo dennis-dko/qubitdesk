@@ -178,6 +178,59 @@ func TestTheTextsOfAQueueAreKeptAsTheyWereFormatted(t *testing.T) {
 	}
 }
 
+// An article of the knowledge base is read as it was formatted, on every
+// database: by the staff, and by somebody signed in to nothing where it is
+// public. A search reads its words and not the markup beside them, and new words
+// take the formatting away.
+func TestAnArticleOfTheKnowledgeBaseIsReadAsItWasFormatted(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	var printers, made, changed formattedArticle
+
+	admin.must(admin.api(http.MethodPost, "/faq/categories", map[string]any{"name": "Printers"}),
+		http.StatusCreated).Data(t, &printers)
+	admin.must(admin.api(http.MethodPost, "/faq/articles", map[string]any{
+		"categoryId": printers.ID, "title": "Toner", "visibility": "public", "bodyHtml": formatted,
+	}), http.StatusCreated).Data(t, &made)
+
+	for articles, reader := range map[string]*client{"/faq/articles": admin, "/portal/faq/articles": a.newClient()} {
+		var listed struct {
+			Items []formattedArticle `json:"items"`
+		}
+
+		var one formattedArticle
+
+		reader.must(reader.api(http.MethodGet, articles+"?q=see+there", nil), http.StatusOK).Data(t, &listed)
+		reader.must(reader.api(http.MethodGet, path(articles+"/", made.ID), nil), http.StatusOK).Data(t, &one)
+
+		for _, read := range append(listed.Items, one) {
+			if read.Body != formattedWords || read.BodyHTML != formattedKept {
+				t.Errorf("%s reads %q and %q\nwant %q and %q", articles, read.Body, read.BodyHTML, formattedWords, formattedKept)
+			}
+		}
+
+		if len(listed.Items) != 1 {
+			t.Errorf("searching %s for what the article says found %d", articles, len(listed.Items))
+		}
+
+		reader.must(reader.api(http.MethodGet, articles+"?q=strong", nil), http.StatusOK).Data(t, &listed)
+
+		if len(listed.Items) != 0 {
+			t.Errorf("searching %s for the name of a tag found %+v", articles, listed.Items)
+		}
+	}
+
+	admin.must(admin.api(http.MethodPut, path("/faq/articles/", made.ID), map[string]any{"body": "Hello."}),
+		http.StatusOK).Data(t, &changed)
+
+	if changed.Body != "Hello." || changed.BodyHTML != "" {
+		t.Errorf("given new words, the article is kept as %q and %q", changed.Body, changed.BodyHTML)
+	}
+}
+
 // What a notification says goes into the database as the API writes it down, on
 // every database, and whoever is told reads it formatted with the ticket's own
 // title in it, in the list and on its own.

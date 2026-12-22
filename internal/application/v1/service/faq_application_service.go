@@ -224,7 +224,7 @@ func (s *FAQApplicationService) CreateArticle(
 	for _, field := range []struct {
 		name string
 		sent bool
-	}{{"categoryId", cmd.CategoryID != nil}, {"title", cmd.Title != nil}, {"body", cmd.Body != nil}} {
+	}{{"categoryId", cmd.CategoryID != nil}, {"title", cmd.Title != nil}, {"body", cmd.Body != nil || cmd.BodyHTML != nil}} {
 		if !field.sent {
 			missing = append(missing, field.name)
 		}
@@ -317,10 +317,14 @@ func (s *FAQApplicationService) applyArticle(
 		invalid = append(invalid, "title")
 	}
 
-	body := strings.TrimSpace(valueOf(cmd.Body))
-	if cmd.Body != nil && (body == "" || model.TooLong(body, model.MaxFAQBodyLength)) {
-		invalid = append(invalid, "body")
+	body, refused := readText("body", cmd.Body, cmd.BodyHTML, model.MaxFAQBodyLength)
+	body.into(&article.Body, &article.BodyHTML)
+
+	if refused == nil && article.Body == "" {
+		refused = []string{"body"}
 	}
+
+	invalid = append(invalid, refused...)
 
 	keywords := strings.TrimSpace(valueOf(cmd.Keywords))
 	if model.TooLong(keywords, model.MaxNameLength) {
@@ -347,10 +351,6 @@ func (s *FAQApplicationService) applyArticle(
 
 	if cmd.Title != nil {
 		article.Title = title
-	}
-
-	if cmd.Body != nil {
-		article.Body = body
 	}
 
 	if cmd.Keywords != nil {
