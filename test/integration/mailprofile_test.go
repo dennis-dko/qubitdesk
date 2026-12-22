@@ -64,6 +64,7 @@ func TestAMailboxSignsInThroughAProfileOverHTTP(t *testing.T) {
 	mailbox := map[string]any{
 		"name": "Provider mail", "host": "127.0.0.1", "port": port, "username": "desk@example.com",
 		"security": "none", "queueId": desk, "oauthProfileId": profile,
+		"active": false,
 	}
 
 	var found struct {

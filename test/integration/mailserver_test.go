@@ -375,6 +375,7 @@ func TestAMessageOpeningATicketIsAnsweredWithAReceiptOverMail(t *testing.T) {
 	admin.must(admin.api(http.MethodPost, "/mail-accounts", map[string]any{
 		"name": "Support", "host": "127.0.0.1", "port": port, "username": "desk@example.com",
 		"password": "desk-password", "security": "none", "queueId": desk,
+		"active": false,
 	}), http.StatusCreated).Data(t, &mailbox)
 
 	var reading struct {

@@ -150,6 +150,7 @@ func TestReadingAMailboxWritesWhatArrivedIntoTheTickets(t *testing.T) {
 	admin.must(admin.api(http.MethodPost, "/mail-accounts", map[string]any{
 		"name": "Support", "host": "127.0.0.1", "port": port, "username": "desk@example.com",
 		"password": "desk-password", "security": "none", "queueId": desk,
+		"active": false,
 	}), http.StatusCreated).Data(t, &made)
 
 	path := "/mail-accounts/" + strconv.FormatUint(uint64(made.ID), 10)
@@ -237,6 +238,7 @@ func TestReadingAgainTakesInWhatAReadingRefused(t *testing.T) {
 	admin.must(admin.api(http.MethodPost, "/mail-accounts", map[string]any{
 		"name": "Printers", "host": "127.0.0.1", "port": port, "username": "desk@example.com",
 		"password": "desk-password", "security": "none", "queueId": queue.ID,
+		"active": false,
 	}), http.StatusCreated).Data(t, &made)
 
 	queuePath := "/queues/" + strconv.FormatUint(uint64(queue.ID), 10)

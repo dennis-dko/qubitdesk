@@ -30,6 +30,10 @@ func mailboxOnLoopback(t *testing.T) int {
 // and read at once: its message opens a ticket, whose article names who wrote
 // it. Corrected without a password it keeps the one it has; corrected with a
 // wrong one, its reading fails, and its row says so at once.
+//
+// It is kept out of the minute's reading until its message is in, or the turn
+// of a minute between the save and the press takes the message in first and
+// leaves the press nothing to say.
 func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 	t.Parallel()
 
@@ -48,6 +52,7 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 		chromedp.SendKeys(`#form-mailbox [name="username"]`, "desk@example.com", chromedp.ByQuery),
 		chromedp.SendKeys(`#form-mailbox [name="password"]`, "desk-password", chromedp.ByQuery))
 	p.run("choose the desk", p.chooseOptionByText(`#form-mailbox [name="queueId"]`, "Service Desk"))
+	p.run("leave it out of the minute's reading", p.click(`#form-mailbox label:has(> [name="active"])`))
 
 	p.run("check it", p.click("#mailbox-check"))
 	p.waitForText("#toast", "Signed in: 1 messages in the folder.")
@@ -70,8 +75,9 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 
 	p.run("go back to the mailboxes", p.openScreen("communication"),
 		chromedp.WaitVisible("#mailbox-card", chromedp.ByID))
-	p.run("rename it", p.click(`#table-mailbox tbody button[data-action="edit"]`),
+	p.run("rename it, and have it read every minute", p.click(`#table-mailbox tbody button[data-action="edit"]`),
 		chromedp.SetValue(`#form-mailbox [name="name"]`, "Support desk", chromedp.ByQuery),
+		p.click(`#form-mailbox label:has(> [name="active"])`),
 		p.click("#mailbox-submit"))
 	p.waitForText("#toast", "Mailbox saved")
 	p.waitForText("#table-mailbox tbody", "Support desk")
