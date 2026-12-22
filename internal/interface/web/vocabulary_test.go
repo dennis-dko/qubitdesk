@@ -682,6 +682,20 @@ func TestEveryPermissionIsNamedAndExplained(t *testing.T) {
 	}
 }
 
+// A changed password ends the account's other sessions and keeps the one it was
+// changed in, and the German says that as the English does. It asked whoever had
+// just changed theirs to sign in again, where there was nothing to sign in to.
+func TestAChangedPasswordSaysWhichDevicesAreSignedOut(t *testing.T) {
+	dict, ok := dictionaries(t)["de"]
+	if !ok {
+		t.Fatal("there is no German dictionary")
+	}
+
+	if said := dict["msg.passwordChanged"]; !strings.Contains(said, "anderen Geräte wurden abgemeldet") {
+		t.Errorf("after a change of password the German says %q", said)
+	}
+}
+
 // permissionRights is every right the model declares.
 func permissionRights(t *testing.T) map[string]struct{} {
 	t.Helper()

@@ -1715,7 +1715,7 @@
   "msg.organisationCreated": "Organisation angelegt",
   "msg.organisationDeleted": "Organisation gelöscht",
   "msg.organisationSaved": "Organisation gespeichert",
-  "msg.passwordChanged": "Passwort geändert. Bitte neu anmelden.",
+  "msg.passwordChanged": "Passwort geändert. Deine anderen Geräte wurden abgemeldet.",
   "msg.passwordReset": "Passwort von {0} zurückgesetzt",
   "msg.planCreated": "Ausführungsplan angelegt",
   "msg.planDeleted": "Ausführungsplan gelöscht",
