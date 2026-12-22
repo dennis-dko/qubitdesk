@@ -181,6 +181,32 @@ function isTabular(table) {
   return rows.some((cells) => cells.filter(saysAnything).length > 1);
 }
 
+/** Has a cell cover some more places in one direction, colspan or rowspan, or fewer. */
+function widenCell(cell, span, by) {
+  const covered = Number(cell.getAttribute(span) ?? 1) + by;
+
+  if (covered > 1) cell.setAttribute(span, String(covered));
+  else cell.removeAttribute(span);
+}
+
+/**
+ * Has the cells of a table cover the rows there are: one with no cell of its own,
+ * because all that stand in it reach in from above, goes, and no cell goes on below
+ * the last.
+ */
+function fitRows(body) {
+  const rows = [...body.rows];
+
+  for (const cell of body.querySelectorAll('[rowspan]')) {
+    const y = rows.indexOf(cell.parentElement);
+    const covered = rows.slice(y, y + cell.rowSpan).filter(({ cells }) => cells.length).length;
+
+    widenCell(cell, 'rowspan', covered - cell.rowSpan);
+  }
+
+  for (const row of rows) if (!row.cells.length) row.remove();
+}
+
 /** Whether a line is an empty one, which is written with the line break that holds it open. */
 function isBlank(line) {
   return line?.localName === 'p' && !line.textContent.replace(ZERO_WIDTH, '').trim();
@@ -488,9 +514,10 @@ class TextReader {
         line.append(this.within(holder, cell, marksIn(cell, marksIn(cell.parentElement, marks)), this.depth + 2));
       }
 
-      if (line.hasChildNodes()) body.append(line);
+      body.append(line);
     }
 
+    fitRows(body);
     if (body.querySelector(':is(td, th) > *')) this.block(el('table', {}, body));
   }
 }

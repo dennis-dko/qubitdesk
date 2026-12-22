@@ -396,15 +396,41 @@ func (r *reader) table(one *part) {
 				cells.blocks = append(cells.blocks, made)
 			}
 
-			if len(cells.blocks) > 0 {
-				made.blocks = append(made.blocks, cells)
-			}
+			made.blocks = append(made.blocks, cells)
 		}
 	})
 
 	if said {
+		fitRows(made)
 		r.add(made)
 	}
+}
+
+// fitRows has the cells of a table cover the rows there are: one with no cell of
+// its own, because all that stand in it reach in from above, goes, and no cell
+// goes on below the last.
+func fitRows(one *block) {
+	bare := func(line *block) bool { return len(line.blocks) == 0 }
+
+	for y, line := range one.blocks {
+		for _, cell := range line.blocks {
+			covered := 0
+
+			for _, below := range one.blocks[y:min(y+cell.rows, len(one.blocks))] {
+				if !bare(below) {
+					covered++
+				}
+			}
+
+			if covered < 2 {
+				covered = 0
+			}
+
+			cell.rows = covered
+		}
+	}
+
+	one.blocks = slices.DeleteFunc(one.blocks, bare)
 }
 
 // tabular says whether a table is one: a row of two cells at the least, no table
