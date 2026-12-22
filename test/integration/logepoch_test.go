@@ -95,19 +95,14 @@ func TestFollowingTheLogAcrossARestartStartsAtTheNewBeginning(t *testing.T) {
 	}
 
 	// Every request is a line but a poll of the log itself, which is kept out of
-	// what the viewer shows - so a request beside each poll is what moves the new
-	// log on.
-	var fresh logPage
-
-	for range 200 {
+	// what the viewer shows, so as many requests as the old process had written
+	// lines take the new log past them. A number of its own would not for long:
+	// the first start sets the database up, a line for every migration there is.
+	for range held.LastSeq {
 		admin.must(admin.api(http.MethodGet, "/roles", nil), http.StatusOK)
-
-		fresh = admin.follow(t, 0, "")
-		if fresh.LastSeq > held.LastSeq {
-			break
-		}
 	}
 
+	fresh := admin.follow(t, 0, "")
 	if fresh.LastSeq <= held.LastSeq {
 		t.Fatalf("the new process is at line %d and never passed the %d held from the old one",
 			fresh.LastSeq, held.LastSeq)
