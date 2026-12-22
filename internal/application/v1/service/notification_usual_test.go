@@ -13,7 +13,9 @@ import (
 // The usual notifications are set up through the checks every notification
 // meets, named in the language of whoever asked and saying each subject and
 // text in every language there are words for, switched off by any agent for
-// themselves - and asking again, in that language or another, sets up nothing.
+// themselves and told to an agent who is away, as the help desk QubitDesk
+// follows ships them - and asking again, in that language or another, sets up
+// nothing.
 func TestTheUsualNotificationsAreSetUpOnceInTheCallersLanguage(t *testing.T) {
 	ctx := context.Background()
 	definitions := NewNotificationDefinitionApplicationService(memory.NewNotificationDefinitionRepository(),
@@ -32,6 +34,10 @@ func TestTheUsualNotificationsAreSetUpOnceInTheCallersLanguage(t *testing.T) {
 		if !definition.Valid || !definition.Optional || len(definition.Messages) != len(model.SupportedLanguages()) {
 			t.Errorf("%s was set up sent %v, optional %v, in %d languages; want sent, optional, in every one",
 				definition.Name, definition.Valid, definition.Optional, len(definition.Messages))
+		}
+
+		if !definition.DespiteOutOfOffice {
+			t.Errorf("%s was set up passing over an agent who is away; want them told", definition.Name)
 		}
 	}
 

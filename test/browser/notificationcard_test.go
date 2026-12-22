@@ -12,9 +12,10 @@ import (
 
 // A notification is set up on the ticket setup screen: the events and the
 // recipients it names, the tickets it is about, and what it says in the
-// languages it speaks. A language left empty is not spoken, and one half
-// written asks for the rest rather than being sent to be refused. Opened again,
-// the form shows the notification as it was saved.
+// languages it speaks, by mail and to an agent who is away as well. A language
+// left empty is not spoken, and one half written asks for the rest rather than
+// being sent to be refused. Opened again, the form shows the notification as it
+// was saved.
 func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 	t.Parallel()
 
@@ -64,6 +65,7 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 			subject.dispatchEvent(new Event('input', { bubbles: true }));
 		})()`, nil),
 		chromedp.Click(`#form-notification [name="byMail"]`, chromedp.ByQuery),
+		chromedp.Click(`#form-notification [name="despiteOutOfOffice"]`, chromedp.ByQuery),
 		p.click("#notification-submit"))
 	p.waitForText("#table-notification tbody", "Opened at the desk")
 
@@ -77,6 +79,7 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 		Queues    []uint   `json:"queues"`
 		Desk      uint     `json:"desk"`
 		ByMail    bool     `json:"byMail"`
+		Despite   bool     `json:"despite"`
 		Senders   []string `json:"senders"`
 		Visible   *bool    `json:"visible"`
 	}
@@ -85,12 +88,15 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 		const made = (await api('/notification-definitions')).items.find((n) => n.name === 'Opened at the desk');
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		return { languages: made.messages.map((m) => m.language), queues: made.filter.groups[0].conditions[0].values.map(Number), desk: desk.id,
-			byMail: made.byMail, senders: made.articles.senders, visible: made.articles.customerVisible };
+			byMail: made.byMail, despite: made.despiteOutOfOffice, senders: made.articles.senders,
+			visible: made.articles.customerVisible };
 	})()`, &saved)
 
-	if !slices.Equal(saved.Languages, []string{"en"}) || !slices.Equal(saved.Queues, []uint{saved.Desk}) || !saved.ByMail {
-		t.Errorf("the server keeps the notification speaking %v about the queues %v, by mail %v; want English "+
-			"about the desk, by mail", saved.Languages, saved.Queues, saved.ByMail)
+	if !slices.Equal(saved.Languages, []string{"en"}) || !slices.Equal(saved.Queues, []uint{saved.Desk}) ||
+		!saved.ByMail || !saved.Despite {
+		t.Errorf("the server keeps the notification speaking %v about the queues %v, by mail %v, to the absent %v; "+
+			"want English about the desk, by mail, to the absent too", saved.Languages, saved.Queues, saved.ByMail,
+			saved.Despite)
 	}
 
 	if !slices.Equal(saved.Senders, []string{"customer"}) || saved.Visible == nil || !*saved.Visible {
@@ -110,6 +116,11 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 
 	p.evalJSON(`JSON.stringify(document.querySelector('#form-notification [name="byMail"]').checked)`, &byMail)
 
+	var despite bool
+
+	p.evalJSON(`JSON.stringify(document.querySelector('#form-notification [name="despiteOutOfOffice"]').checked)`,
+		&despite)
+
 	var customer bool
 
 	p.evalJSON(`JSON.stringify(document.querySelector('#notification-senders [data-sender="customer"]').checked)`,
@@ -120,9 +131,9 @@ func TestANotificationIsSetUpOnTheTicketSetupScreen(t *testing.T) {
 			p.value(`#form-notification [name="customerVisible"]`))
 	}
 
-	if !ticked || !byMail || p.value(english+`[data-part="subject"]`) != "New: <QBD_TICKET_Title>" {
-		t.Errorf("the opened notification shows its event %v, by mail %v and its subject %q", ticked, byMail,
-			p.value(english+`[data-part="subject"]`))
+	if !ticked || !byMail || !despite || p.value(english+`[data-part="subject"]`) != "New: <QBD_TICKET_Title>" {
+		t.Errorf("the opened notification shows its event %v, by mail %v, to the absent %v and its subject %q",
+			ticked, byMail, despite, p.value(english+`[data-part="subject"]`))
 	}
 }
 

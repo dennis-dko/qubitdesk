@@ -8369,6 +8369,10 @@
                     "type": "boolean",
                     "description": "Send it to each recipient's address as well, beside the screen and the browsers; it waits for the outgoing server as an answer by mail does"
                   },
+                  "despiteOutOfOffice": {
+                    "type": "boolean",
+                    "description": "Tell a recipient who is away today as well; without it they are passed over until they are back. The colleague covering for them is told either way, saying for whom"
+                  },
                   "articles": {
                     "type": "object",
                     "description": "The articles it is about: naming any, it is told only of a change that wrote an article by one of these senders, on one of these channels, seen by the customer or not as customerVisible says; naming nothing is every change",
@@ -8621,6 +8625,10 @@
                   "byMail": {
                     "type": "boolean",
                     "description": "Send it to each recipient's address as well, beside the screen and the browsers; it waits for the outgoing server as an answer by mail does"
+                  },
+                  "despiteOutOfOffice": {
+                    "type": "boolean",
+                    "description": "Tell a recipient who is away today as well; without it they are passed over until they are back. The colleague covering for them is told either way, saying for whom"
                   },
                   "articles": {
                     "type": "object",

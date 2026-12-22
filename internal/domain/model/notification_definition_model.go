@@ -41,6 +41,10 @@ type NotificationDefinition struct {
 	// and the browsers.
 	ByMail bool
 
+	// DespiteOutOfOffice tells a recipient who is away as well. Without it they
+	// are passed over until they are back; their substitute is told either way.
+	DespiteOutOfOffice bool
+
 	Messages []NotificationMessage
 }
 

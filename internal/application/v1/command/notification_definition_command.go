@@ -20,6 +20,8 @@ type NotificationDefinitionCommand struct {
 	Optional   *bool
 	ByMail     *bool
 	Messages   *[]NotificationMessageCommand
+
+	DespiteOutOfOffice *bool
 }
 
 // ArticleCriteriaCommand is the articles a notification is about, as they were

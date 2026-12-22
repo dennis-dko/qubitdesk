@@ -193,6 +193,10 @@ func (s *NotificationDefinitionApplicationService) apply(
 		definition.ByMail = *cmd.ByMail
 	}
 
+	if cmd.DespiteOutOfOffice != nil {
+		definition.DespiteOutOfOffice = *cmd.DespiteOutOfOffice
+	}
+
 	definition.Events, definition.Filter, definition.Recipients, definition.Messages = events, filter, recipients,
 		messages
 	definition.Articles = articles

@@ -38,6 +38,8 @@ type notificationData struct {
 	OncePerDay bool                 `json:"oncePerDay,omitempty"`
 	Optional   bool                 `json:"optional,omitempty"`
 	ByMail     bool                 `json:"byMail,omitempty"`
+
+	DespiteOutOfOffice bool `json:"despiteOutOfOffice,omitempty"`
 }
 
 // articleCriteriaData is how the articles a notification is about are kept,
@@ -94,6 +96,7 @@ func scanNotificationDefinition(row interface{ Scan(dest ...any) error }) (*mode
 	}
 
 	definition.OncePerDay, definition.Optional, definition.ByMail = kept.OncePerDay, kept.Optional, kept.ByMail
+	definition.DespiteOutOfOffice = kept.DespiteOutOfOffice
 
 	return &definition, nil
 }
@@ -106,6 +109,8 @@ func encodeNotificationData(definition *model.NotificationDefinition) (string, e
 		OncePerDay: definition.OncePerDay,
 		Optional:   definition.Optional,
 		ByMail:     definition.ByMail,
+
+		DespiteOutOfOffice: definition.DespiteOutOfOffice,
 	}
 
 	for _, event := range definition.Events {

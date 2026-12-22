@@ -67,6 +67,8 @@ type NotificationDefinitionResponse struct {
 	Optional   bool                      `json:"optional"`
 	ByMail     bool                      `json:"byMail"`
 	Messages   []NotificationMessageBody `json:"messages"`
+
+	DespiteOutOfOffice bool `json:"despiteOutOfOffice"`
 }
 
 // NotificationDefinitionListResponse is every notification, with the events
@@ -100,12 +102,14 @@ type NotificationDefinitionRequest struct {
 	Optional   *bool                      `json:"optional"`
 	ByMail     *bool                      `json:"byMail"`
 	Messages   *[]NotificationMessageBody `json:"messages"`
+
+	DespiteOutOfOffice *bool `json:"despiteOutOfOffice"`
 }
 
 func (r NotificationDefinitionRequest) command() command.NotificationDefinitionCommand {
 	cmd := command.NotificationDefinitionCommand{
 		Name: r.Name, Description: r.Description, Valid: r.Valid, Validity: r.validity(), Events: r.Events, Recipients: r.Recipients,
-		OncePerDay: r.OncePerDay, Optional: r.Optional, ByMail: r.ByMail,
+		OncePerDay: r.OncePerDay, Optional: r.Optional, ByMail: r.ByMail, DespiteOutOfOffice: r.DespiteOutOfOffice,
 	}
 
 	if r.Filter != nil {
@@ -141,7 +145,7 @@ func newNotificationDefinitionResponse(definition *model.NotificationDefinition)
 			CustomerVisible: definition.Articles.CustomerVisible,
 		},
 		Recipients: make([]string, 0, len(definition.Recipients)), OncePerDay: definition.OncePerDay,
-		Optional: definition.Optional, ByMail: definition.ByMail,
+		Optional: definition.Optional, ByMail: definition.ByMail, DespiteOutOfOffice: definition.DespiteOutOfOffice,
 		Messages: make([]NotificationMessageBody, 0, len(definition.Messages)),
 	}
 

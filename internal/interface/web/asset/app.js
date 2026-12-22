@@ -9149,6 +9149,7 @@ function notificationBodyOf(form) {
     oncePerDay: form.elements.oncePerDay.checked,
     optional: form.elements.optional.checked,
     byMail: form.elements.byMail.checked,
+    despiteOutOfOffice: form.elements.despiteOutOfOffice.checked,
     messages: notificationMessagesOf(form),
     validity: form.elements.validity.value,
   };
@@ -9173,6 +9174,7 @@ function fillNotificationFields(form, definition) {
   form.elements.oncePerDay.checked = given.oncePerDay ?? false;
   form.elements.optional.checked = given.optional ?? false;
   form.elements.byMail.checked = given.byMail ?? false;
+  form.elements.despiteOutOfOffice.checked = given.despiteOutOfOffice ?? false;
   form.elements.validity.value = validityOf(given);
   fillNotificationForm(form, given);
 }

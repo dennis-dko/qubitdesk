@@ -154,10 +154,13 @@ func (s *NotificationDefinitionApplicationService) SetUpUsual(
 			}
 		}
 
-		optional := true
+		// Told despite an absence, as the help desk QubitDesk follows ships every
+		// notification its agents are told: an agent back from a holiday finds
+		// what happened meanwhile, and their substitute is told as well.
+		optional, despite := true, true
 		cmd := command.NotificationDefinitionCommand{
 			Name: &name, Events: &events, Recipients: &recipients, Optional: &optional, Messages: &messages,
-			Articles: usual.articles,
+			Articles: usual.articles, DespiteOutOfOffice: &despite,
 		}
 
 		if usual.locked != nil {
