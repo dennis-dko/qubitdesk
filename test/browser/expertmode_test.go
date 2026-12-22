@@ -48,13 +48,13 @@ func TestAMacroIsWrittenAsJSONInItsFormsExpertMode(t *testing.T) {
 	p.run("open the JSON", p.click(`#form-macro [data-expert]`))
 
 	var written struct {
-		Name  string `json:"name"`
-		Valid bool   `json:"valid"`
+		Name     string `json:"name"`
+		Validity string `json:"validity"`
 	}
 
 	p.evalJSON(`document.querySelector('`+area+`').value`, &written)
 
-	if !expert() || written.Name != "Retitle" || !written.Valid {
+	if !expert() || written.Name != "Retitle" || written.Validity != "valid" {
 		t.Fatalf("the expert mode opened %v with %+v; want the name the fields hold", expert(), written)
 	}
 
