@@ -357,8 +357,9 @@ func fieldNames(t *testing.T) map[string]string {
 // validations with several fields do, the one a macro's step is refused with
 // through refusedStep, and the ones handed to a reader that refuses with the name
 // it was given - parseUint, which an export's ids went through once CodeQL asked
-// for them to be read at the width of a uint, and the readers of a path or a query
-// parameter beside it in the rest package.
+// for them to be read at the width of a uint, the readers of a path or a query
+// parameter beside it in the rest package, and readText, which reads every text
+// that can be formatted.
 func rejectedFields(t *testing.T) map[string]struct{} {
 	t.Helper()
 
@@ -371,6 +372,7 @@ func rejectedFields(t *testing.T) map[string]struct{} {
 		regexp.MustCompile(`refusedStep\(([^)]*)\)`),
 		regexp.MustCompile(`refusedCondition\(([^)]*)\)`),
 		regexp.MustCompile(`(?:parseUint|pathDate|queryUint)\([^,]+,\s*([^)]*)\)`),
+		regexp.MustCompile(`readText\(([^)]*)\)`),
 	}
 	literal := regexp.MustCompile(`"([a-zA-Z][a-zA-Z0-9]*)"`)
 

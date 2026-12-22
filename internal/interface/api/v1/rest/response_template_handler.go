@@ -166,9 +166,11 @@ func (h *ResponseTemplateHandler) Delete(c *gofr.Context) (any, error) {
 }
 
 // SignatureResponse is what an answer by mail from a ticket's queue is signed
-// with, its placeholders filled.
+// with, its placeholders filled, in words and as it is formatted; the latter
+// empty where it is words alone.
 type SignatureResponse struct {
-	Signature string `json:"signature"`
+	Signature     string `json:"signature"`
+	SignatureHTML string `json:"signatureHtml"`
 }
 
 // Signature handles GET /api/v1/tickets/{id}/signature: what an answer by mail
@@ -184,12 +186,12 @@ func (h *ResponseTemplateHandler) Signature(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	signature, err := h.templates.Signature(c, caller, id)
+	words, markup, err := h.templates.Signature(c, caller, id)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	return SignatureResponse{Signature: signature}, nil
+	return SignatureResponse{Signature: words, SignatureHTML: markup}, nil
 }
 
 // ForTicket handles GET /api/v1/tickets/{id}/templates: the templates offered for

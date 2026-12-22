@@ -111,6 +111,72 @@ func TestAnArticleIsReadAsItWasFormatted(t *testing.T) {
 	}
 }
 
+// Every text of a queue goes into the database as the API writes it down, on
+// every database, and one changed to new words is those words alone. An answer
+// is signed with the signature's formatting and the ticket's own title in it,
+// where a title that looks like markup stays a title.
+func TestTheTextsOfAQueueAreKeptAsTheyWereFormatted(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	fields := []string{"signature", "autoReply", "followUpRejection"}
+
+	var made, queue map[string]any
+
+	sent := map[string]any{"name": "Second level"}
+	for i, field := range fields {
+		sent[field+"Html"] = formatted + "<p>" + strconv.Itoa(i) + "</p>"
+	}
+
+	admin.must(admin.api(http.MethodPost, "/queues", sent), http.StatusCreated).Data(t, &made)
+
+	id := uint(made["id"].(float64))
+	admin.must(admin.api(http.MethodGet, path("/queues/", id), nil), http.StatusOK).Data(t, &queue)
+
+	for i, field := range fields {
+		words, markup := formattedWords+"\n\n"+strconv.Itoa(i), formattedKept+"<p>"+strconv.Itoa(i)+"</p>"
+		if queue[field] != words || queue[field+"Html"] != markup {
+			t.Errorf("the queue keeps its %s as %q and %q\nwant %q and %q", field, queue[field], queue[field+"Html"], words, markup)
+		}
+	}
+
+	var ticket struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "<i>Printer</i>", "queueId": id, "body": "It jams.",
+	}), http.StatusCreated).Data(t, &ticket)
+
+	var signed struct {
+		Signature     string `json:"signature"`
+		SignatureHTML string `json:"signatureHtml"`
+	}
+
+	admin.must(admin.api(http.MethodGet, path("/tickets/", ticket.ID, "/signature"), nil), http.StatusOK).Data(t, &signed)
+
+	const words, markup = "Hello <i>Printer</i>,\n\n- see there <https://example.com/>\n\n0",
+		`<p>Hello <strong>&lt;i&gt;Printer&lt;/i&gt;</strong>,</p>` +
+			`<ul><li>see <a href="https://example.com/">there</a></li></ul><p>0</p>`
+
+	if signed.Signature != words || signed.SignatureHTML != markup {
+		t.Errorf("an answer is signed %q and %q\nwant %q and %q", signed.Signature, signed.SignatureHTML, words, markup)
+	}
+
+	for _, field := range fields {
+		admin.must(admin.api(http.MethodPut, path("/queues/", id), map[string]any{field: "Bye."}), http.StatusOK)
+	}
+
+	admin.must(admin.api(http.MethodGet, path("/queues/", id), nil), http.StatusOK).Data(t, &queue)
+
+	for _, field := range fields {
+		if queue[field] != "Bye." || queue[field+"Html"] != "" {
+			t.Errorf("given new words, the queue keeps its %s as %q and %q", field, queue[field], queue[field+"Html"])
+		}
+	}
+}
+
 // A formatted text module goes into the database as the API writes it down and
 // is offered for a ticket with the ticket's own title in it, in its words and
 // in its markup, where a title that looks like markup stays a title. New words

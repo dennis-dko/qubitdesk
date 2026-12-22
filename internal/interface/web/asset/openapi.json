@@ -11677,7 +11677,7 @@
           "tickets"
         ],
         "summary": "What an answer by mail is signed with",
-        "description": "The signature of the ticket's queue, its placeholders filled for the ticket, the caller writing and the queue in the caller's language; empty where the queue has none. A ticket the caller may not read is not found. Takes `tickets:write`.",
+        "description": "The signature of the ticket's queue, its placeholders filled for the ticket, the caller writing and the queue in the caller's language; empty where the queue has none. `signature` is what it says in plain text and `signatureHtml` the same as it was formatted, empty where it was not. A ticket the caller may not read is not found. Takes `tickets:write`.",
         "responses": {
           "200": {
             "description": "The signature, filled"
@@ -12177,15 +12177,27 @@
             "maxLength": 2000,
             "description": "What an answer by mail from the queue is signed with, with QubitDesk's placeholders - <QBD_TICKET_...>, <QBD_CURRENT_UserFullname>, <QBD_CURRENT_UserFirstname>, <QBD_CURRENT_UserLastname>, <QBD_CURRENT_Email>, <QBD_QUEUE_Name>, <QBD_QUEUE_SystemAddress> and the like; sent empty, it signs nothing"
           },
+          "signatureHtml": {
+            "type": "string",
+            "description": "The `signature` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `signature`; sent beside one it has to say the same, and a `signature` sent alone takes the formatting away"
+          },
           "autoReply": {
             "type": "string",
             "maxLength": 2000,
             "description": "What a customer is answered with when their message by mail opens a ticket in the queue - a receipt, with the placeholders <QBD_TICKET_...> and <QBD_QUEUE_...> filled; sent empty, it answers nothing. Never sent to a message a program wrote, and at most 40 automatic messages a day go to one address"
           },
+          "autoReplyHtml": {
+            "type": "string",
+            "description": "The `autoReply` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `autoReply`; sent beside one it has to say the same, and a `autoReply` sent alone takes the formatting away"
+          },
           "followUpRejection": {
             "type": "string",
             "maxLength": 2000,
             "description": "What the sender of an answer by mail to a finished ticket is told where the queue's followUp is reject, the placeholders filled; sent empty, it tells nothing and the answer is left for somebody to look at. Never sent to a message a program wrote"
+          },
+          "followUpRejectionHtml": {
+            "type": "string",
+            "description": "The `followUpRejection` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `followUpRejection`; sent beside one it has to say the same, and a `followUpRejection` sent alone takes the formatting away"
           }
         }
       },

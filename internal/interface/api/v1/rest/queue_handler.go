@@ -48,16 +48,20 @@ type QueueResponse struct {
 	SystemAddressID *uint `json:"systemAddressId"`
 
 	// Signature is what an answer by mail from the queue is signed with, its
-	// placeholders as they were written.
-	Signature string `json:"signature"`
+	// placeholders as they were written. SignatureHTML is the same as it is
+	// formatted; empty where it is words alone, as the other two texts' are.
+	Signature     string `json:"signature"`
+	SignatureHTML string `json:"signatureHtml"`
 
 	// AutoReply is what a customer is answered with when their message by mail
 	// opens a ticket in the queue, its placeholders as they were written.
-	AutoReply string `json:"autoReply"`
+	AutoReply     string `json:"autoReply"`
+	AutoReplyHTML string `json:"autoReplyHtml"`
 
 	// FollowUpRejection is what the sender of an answer to a finished ticket is
 	// told where the queue takes none, its placeholders as they were written.
-	FollowUpRejection string `json:"followUpRejection"`
+	FollowUpRejection     string `json:"followUpRejection"`
+	FollowUpRejectionHTML string `json:"followUpRejectionHtml"`
 
 	// Reach is how far the caller reaches into the queue: read or write.
 	Reach string `json:"reach"`
@@ -98,13 +102,16 @@ type QueueRequest struct {
 	ClearSystemAddress bool  `json:"clearSystemAddress"`
 
 	// Signature sent empty signs nothing.
-	Signature *string `json:"signature"`
+	Signature     *string `json:"signature"`
+	SignatureHTML *string `json:"signatureHtml"`
 
 	// AutoReply sent empty answers nothing.
-	AutoReply *string `json:"autoReply"`
+	AutoReply     *string `json:"autoReply"`
+	AutoReplyHTML *string `json:"autoReplyHtml"`
 
 	// FollowUpRejection sent empty tells nothing.
-	FollowUpRejection *string `json:"followUpRejection"`
+	FollowUpRejection     *string `json:"followUpRejection"`
+	FollowUpRejectionHTML *string `json:"followUpRejectionHtml"`
 }
 
 // QueueAccessRequest gives one role a level of access to a queue.
@@ -125,9 +132,11 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 		ID: queue.ID, Name: queue.Name, ParentID: queue.ParentID, Description: queue.Description,
 		FollowUp: string(queue.FollowUp), FollowUpLock: queue.FollowUpLock, UnlockMinutes: queue.UnlockMinutes,
 		Valid: queue.Valid, ValidityResponse: validityResponse(queue.Valid, queue.InvalidForNow), Portal: queue.Portal,
-		ServiceLevelID: queue.ServiceLevelID, SystemAddressID: queue.SystemAddressID, Signature: queue.Signature,
-		AutoReply: queue.AutoReply, FollowUpRejection: queue.FollowUpRejection, Reach: string(reach),
-		Access: access,
+		ServiceLevelID: queue.ServiceLevelID, SystemAddressID: queue.SystemAddressID,
+		Signature: queue.Signature, SignatureHTML: queue.SignatureHTML,
+		AutoReply: queue.AutoReply, AutoReplyHTML: queue.AutoReplyHTML,
+		FollowUpRejection: queue.FollowUpRejection, FollowUpRejectionHTML: queue.FollowUpRejectionHTML,
+		Reach: string(reach), Access: access,
 	}
 }
 
@@ -138,7 +147,8 @@ func (r QueueRequest) command() command.QueueCommand {
 		Valid: r.Valid, Validity: r.validity(), Portal: r.Portal,
 		ServiceLevelID: r.ServiceLevelID, ClearServiceLevel: r.ClearServiceLevel,
 		SystemAddressID: r.SystemAddressID, ClearSystemAddress: r.ClearSystemAddress,
-		Signature: r.Signature, AutoReply: r.AutoReply, FollowUpRejection: r.FollowUpRejection,
+		Signature: r.Signature, SignatureHTML: r.SignatureHTML, AutoReply: r.AutoReply, AutoReplyHTML: r.AutoReplyHTML,
+		FollowUpRejection: r.FollowUpRejection, FollowUpRejectionHTML: r.FollowUpRejectionHTML,
 	}
 
 	if r.Access != nil {

@@ -28,14 +28,20 @@ type QueueCommand struct {
 	SystemAddressID    *uint
 	ClearSystemAddress bool
 
-	// Signature is left as it is where nil; an empty one signs nothing.
-	Signature *string
+	// Signature is left as it is where nil, in its words and as it is formatted;
+	// an empty one signs nothing.
+	Signature     *string
+	SignatureHTML *string
 
-	// AutoReply is left as it is where nil; an empty one answers nothing.
-	AutoReply *string
+	// AutoReply is left as it is where nil, as the signature is; an empty one
+	// answers nothing.
+	AutoReply     *string
+	AutoReplyHTML *string
 
-	// FollowUpRejection is left as it is where nil; an empty one tells nothing.
-	FollowUpRejection *string
+	// FollowUpRejection is left as it is where nil, as the signature is; an
+	// empty one tells nothing.
+	FollowUpRejection     *string
+	FollowUpRejectionHTML *string
 
 	// ServiceLevelID names the service level a new ticket in the queue starts
 	// with; ClearServiceLevel takes it off, for the reason ClearParent is said.

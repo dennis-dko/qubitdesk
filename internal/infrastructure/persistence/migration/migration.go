@@ -417,6 +417,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261226010000: {UP: func(d migration.Datasource) error { return addQueueFollowUpLock(d, dialect) }},
 		20261227010000: {UP: func(d migration.Datasource) error { return addResponseTemplateMarkup(d, dialect) }},
 		20261227020000: {UP: func(d migration.Datasource) error { return addArticleMarkup(d, dialect) }},
+		20261227030000: {UP: func(d migration.Datasource) error { return addQueueSignatureMarkup(d, dialect) }},
+		20261227040000: {UP: func(d migration.Datasource) error { return addQueueReceiptMarkup(d, dialect) }},
+		20261227050000: {UP: func(d migration.Datasource) error { return addQueueRejectionMarkup(d, dialect) }},
 	})
 }
 
@@ -3720,4 +3723,22 @@ func addResponseTemplateMarkup(d migration.Datasource, dialect string) error {
 // words; NULL where nobody did, as a text module's is.
 func addArticleMarkup(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE articles ADD COLUMN body_html %s`, longText(dialect)))
+}
+
+// addQueueSignatureMarkup keeps a queue's signature as somebody formatted it,
+// beside its words; NULL where nobody did, as a text module's is.
+func addQueueSignatureMarkup(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE queues ADD COLUMN signature_html %s`, longText(dialect)))
+}
+
+// addQueueReceiptMarkup keeps a queue's receipt as somebody formatted it, as its
+// signature is kept.
+func addQueueReceiptMarkup(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE queues ADD COLUMN auto_reply_html %s`, longText(dialect)))
+}
+
+// addQueueRejectionMarkup keeps what a queue tells the sender of an answer it
+// does not take as somebody formatted it, as its signature is kept.
+func addQueueRejectionMarkup(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE queues ADD COLUMN follow_up_rejection_html %s`, longText(dialect)))
 }

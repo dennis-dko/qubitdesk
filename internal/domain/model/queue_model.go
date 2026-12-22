@@ -40,19 +40,24 @@ type Queue struct {
 
 	// Signature is what an answer by mail from the queue is signed with, its
 	// placeholders filled for the ticket, the agent writing and the queue;
-	// empty signs nothing.
-	Signature string
+	// empty signs nothing. SignatureHTML is the same as somebody formatted it,
+	// in the markup richtext writes: empty where words are all there is to it,
+	// as AutoReplyHTML and FollowUpRejectionHTML are beside theirs.
+	Signature     string
+	SignatureHTML string
 
 	// AutoReply is what a customer is answered with when their message by mail
 	// opens a ticket in the queue - a receipt naming the ticket's number, its
 	// placeholders filled for the ticket and the queue. Empty answers nothing.
-	AutoReply string
+	AutoReply     string
+	AutoReplyHTML string
 
 	// FollowUpRejection is what the sender of an answer by mail to a finished
 	// ticket is told where the queue takes no answer to it, its placeholders
 	// filled for the ticket and the queue. Empty tells nothing, and the answer
 	// is left for somebody to look at.
-	FollowUpRejection string
+	FollowUpRejection     string
+	FollowUpRejectionHTML string
 
 	// Valid says whether a ticket may still be put into the queue. One that is
 	// not keeps the tickets already in it.

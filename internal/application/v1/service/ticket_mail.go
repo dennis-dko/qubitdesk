@@ -279,7 +279,7 @@ func (s *TicketApplicationService) answerWithReceipt(ctx context.Context, ticket
 		return err
 	}
 
-	_, err = s.answerAutomatically(ctx, ticket, queue, mail, queue.AutoReply)
+	_, err = s.answerAutomatically(ctx, ticket, queue, mail, queue.AutoReply, queue.AutoReplyHTML)
 
 	return err
 }
@@ -297,13 +297,14 @@ func (s *TicketApplicationService) tellTheRejection(
 		return false, err
 	}
 
-	return s.answerAutomatically(ctx, ticket, queue, mail, queue.FollowUpRejection)
+	return s.answerAutomatically(ctx, ticket, queue, mail, queue.FollowUpRejection, queue.FollowUpRejectionHTML)
 }
 
 // answerAutomatically answers a message with a text of the queue's, as the
 // application: by mail to the sender's address alone, under "Re:" and their
 // subject behind the ticket's hook, as the answer to their message, the text's
-// placeholders filled for the ticket and the queue. It answers the ticket for
+// placeholders filled for the ticket and the queue, and formatted where somebody
+// formatted it, which markup then holds. It answers the ticket for
 // nothing - neither its first answer nor the next one owed - because nobody
 // wrote it. Nothing goes where the text is empty, no server sends, the sender
 // gave no address, or the address has been sent MaxAutomaticMailsPerDay
@@ -314,9 +315,9 @@ func (s *TicketApplicationService) answerAutomatically(
 	ticket *model.Ticket,
 	queue *model.Queue,
 	mail *model.InboundMail,
-	text string,
+	words, markup string,
 ) (bool, error) {
-	if text == "" || s.outgoing == nil {
+	if words == "" || s.outgoing == nil {
 		return false, nil
 	}
 
@@ -358,12 +359,17 @@ func (s *TicketApplicationService) answerAutomatically(
 		return false, err
 	}
 
+	ticketWords := around.words("")
+	body, bodyHTML := filledText(words, markup, func(text string) string {
+		return fillPlaceholders(text, ticketWords, writing{}, queue, sender)
+	})
+
 	from := sendingFrom(sender, server)
 	receipt := &model.Article{
 		TicketID: ticket.ID, Sender: model.SenderSystem, Channel: model.ChannelEmail, CustomerVisible: true,
 		Subject: hooked(hook, "", &model.Article{Subject: mail.Subject}, ticket),
-		Body:    fillPlaceholders(text, around.words(""), writing{}, queue, sender),
-		From:    from.String(), To: to, MessageID: newMessageID(ticket.Number, from.Address),
+		Body:    body, BodyHTML: bodyHTML,
+		From: from.String(), To: to, MessageID: newMessageID(ticket.Number, from.Address),
 		InReplyTo: mail.MessageID, CreatedAt: now, Sending: &model.ArticleSending{NextAttemptAt: &now},
 	}
 

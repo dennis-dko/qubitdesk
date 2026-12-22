@@ -292,18 +292,6 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 		queue.Portal = *cmd.Portal
 	}
 
-	if cmd.Signature != nil {
-		queue.Signature = strings.TrimSpace(*cmd.Signature)
-	}
-
-	if cmd.AutoReply != nil {
-		queue.AutoReply = strings.TrimSpace(*cmd.AutoReply)
-	}
-
-	if cmd.FollowUpRejection != nil {
-		queue.FollowUpRejection = strings.TrimSpace(*cmd.FollowUpRejection)
-	}
-
 	switch {
 	case cmd.ClearServiceLevel && cmd.ServiceLevelID != nil:
 		invalid = append(invalid, "serviceLevelId")
@@ -360,17 +348,18 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 		invalid = append(invalid, "description")
 	}
 
-	if model.TooLong(queue.Signature, model.MaxSignatureLength) {
-		invalid = append(invalid, "signature")
-	}
+	signature, refused := readText("signature", cmd.Signature, cmd.SignatureHTML, model.MaxSignatureLength)
+	signature.into(&queue.Signature, &queue.SignatureHTML)
+	invalid = append(invalid, refused...)
 
-	if model.TooLong(queue.AutoReply, model.MaxAutoReplyLength) {
-		invalid = append(invalid, "autoReply")
-	}
+	receipt, refused := readText("autoReply", cmd.AutoReply, cmd.AutoReplyHTML, model.MaxAutoReplyLength)
+	receipt.into(&queue.AutoReply, &queue.AutoReplyHTML)
+	invalid = append(invalid, refused...)
 
-	if model.TooLong(queue.FollowUpRejection, model.MaxRejectionLength) {
-		invalid = append(invalid, "followUpRejection")
-	}
+	rejection, refused := readText("followUpRejection", cmd.FollowUpRejection, cmd.FollowUpRejectionHTML,
+		model.MaxRejectionLength)
+	rejection.into(&queue.FollowUpRejection, &queue.FollowUpRejectionHTML)
+	invalid = append(invalid, refused...)
 
 	if !slices.Contains(model.FollowUps(), queue.FollowUp) {
 		invalid = append(invalid, "followUp")

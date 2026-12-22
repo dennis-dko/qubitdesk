@@ -138,38 +138,44 @@ func (s *ResponseTemplateApplicationService) ForTicket(
 
 // Signature is what an answer by mail from a ticket's queue is signed with: the
 // queue's signature, its placeholders filled for the ticket, the caller writing
-// and the queue, in the caller's language; nothing where the queue has none. A
-// ticket the caller may not read is not found, as everywhere else.
+// and the queue, in the caller's language; nothing where the queue has none, and
+// no markup where nobody formatted it. A ticket the caller may not read is not
+// found, as everywhere else.
 func (s *ResponseTemplateApplicationService) Signature(
 	ctx context.Context,
 	caller *Principal,
 	ticketID uint,
-) (string, error) {
+) (words, markup string, err error) {
 	ticket, err := s.tickets.GetTicket(ctx, caller, ticketID)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	around, queue, err := surroundingsOf(ctx, s.refs, ticket)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	if queue.Signature == "" {
-		return "", nil
+		return "", "", nil
 	}
 
 	sender, err := queueSender(ctx, s.refs.Addresses, queue)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
 	writer, err := writingOf(ctx, s.refs.Customers.Contacts, caller)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 
-	return fillPlaceholders(queue.Signature, around.words(languageOf(caller)), writer, queue, sender), nil
+	ticketWords := around.words(languageOf(caller))
+	words, markup = filledText(queue.Signature, queue.SignatureHTML, func(text string) string {
+		return fillPlaceholders(text, ticketWords, writer, queue, sender)
+	})
+
+	return words, markup, nil
 }
 
 // languageOf is the language the caller reads in; none for a caller who is no

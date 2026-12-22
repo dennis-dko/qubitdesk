@@ -24,24 +24,24 @@ func TestAnAnswerIsSignedWithItsQueuesSignature(t *testing.T) {
 
 	printer := f.open(t, f.agent, f.desk, "Printer")
 
-	signed, err := f.templates.Signature(ctx, f.agent, printer.ID)
+	signed, markup, err := f.templates.Signature(ctx, f.agent, printer.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	want := "Kind regards\nAgnes Agent, agent@example.com\n" +
 		"Service Desk Service Desk <desk@example.com> - " + printer.Number + " -"
-	if signed != want {
-		t.Errorf("the answer is signed\n%q\nwant\n%q", signed, want)
+	if signed != want || markup != "" {
+		t.Errorf("the answer is signed\n%q and %q\nwant\n%q, which nobody formatted", signed, markup, want)
 	}
 
 	unsigned := f.open(t, f.admin, f.readOnly, "Invoice")
-	if signed, err := f.templates.Signature(ctx, f.agent, unsigned.ID); err != nil || signed != "" {
+	if signed, markup, err := f.templates.Signature(ctx, f.agent, unsigned.ID); err != nil || signed+markup != "" {
 		t.Errorf("a queue without a signature signs %q (%v), want nothing", signed, err)
 	}
 
 	board := f.open(t, f.admin, f.hidden, "Board meeting")
-	if _, err := f.templates.Signature(ctx, f.agent, board.ID); apperror.KindOf(err) != apperror.KindNotFound {
+	if _, _, err := f.templates.Signature(ctx, f.agent, board.ID); apperror.KindOf(err) != apperror.KindNotFound {
 		t.Errorf("the signature of a ticket the agent does not reach was answered %v", err)
 	}
 

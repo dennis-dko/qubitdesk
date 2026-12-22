@@ -342,8 +342,9 @@ func TestAQueuesReceiptIsKeptOverHTTP(t *testing.T) {
 // A customer whose message opens a ticket is answered with the queue's receipt
 // over mail, end to end: the mailbox is read, the ticket opened, and within the
 // minute the local server takes the receipt for the customer alone, marked as
-// no person's answer to their message, its placeholders filled. An absence
-// reply arriving beside it opens a ticket and is answered with nothing.
+// no person's answer to their message, its placeholders filled and formatted as
+// the queue's text is. An absence reply arriving beside it opens a ticket and is
+// answered with nothing.
 func TestAMessageOpeningATicketIsAnsweredWithAReceiptOverMail(t *testing.T) {
 	t.Parallel()
 
@@ -365,10 +366,10 @@ func TestAMessageOpeningATicketIsAnsweredWithAReceiptOverMail(t *testing.T) {
 
 	systemAddress(t, admin, desk, "desk@example.com")
 	admin.must(admin.api(http.MethodPut, "/queues/"+strconv.FormatUint(uint64(desk), 10), map[string]any{
-		"autoReply": "Thank you - your message is ticket <QBD_TICKET_Number>.",
+		"autoReplyHtml": "<p>Thank you - your message is <b>ticket &lt;QBD_TICKET_Number&gt;</b>.</p>",
 	}), http.StatusOK)
 
-	var mailbox struct {
+	var mailAccount struct {
 		ID uint `json:"id"`
 	}
 
@@ -376,13 +377,13 @@ func TestAMessageOpeningATicketIsAnsweredWithAReceiptOverMail(t *testing.T) {
 		"name": "Support", "host": "127.0.0.1", "port": port, "username": "desk@example.com",
 		"password": "desk-password", "security": "none", "queueId": desk,
 		"active": false,
-	}), http.StatusCreated).Data(t, &mailbox)
+	}), http.StatusCreated).Data(t, &mailAccount)
 
 	var reading struct {
 		Opened int `json:"opened"`
 	}
 
-	admin.must(admin.api(http.MethodPost, "/mail-accounts/"+strconv.FormatUint(uint64(mailbox.ID), 10)+"/read", nil),
+	admin.must(admin.api(http.MethodPost, "/mail-accounts/"+strconv.FormatUint(uint64(mailAccount.ID), 10)+"/read", nil),
 		http.StatusCreated, http.StatusOK).Data(t, &reading)
 
 	if reading.Opened != 2 {
@@ -396,6 +397,10 @@ func TestAMessageOpeningATicketIsAnsweredWithAReceiptOverMail(t *testing.T) {
 		!strings.Contains(message, "In-Reply-To: <m1@example.com>") || !strings.Contains(message, "Re: Printer jams") ||
 		!strings.Contains(message, "Thank you - your message is ticket ") || strings.Contains(message, "<QBD_") {
 		t.Errorf("the receipt went to %v and reads:\n%s\nwant it to Carl alone, answering his message, filled", receipt.To, message)
+	}
+
+	if read := mailbox.Parse(receipt.Data); !strings.HasPrefix(read.BodyHTML, "<p>Thank you - your message is <strong>ticket 2") {
+		t.Errorf("the receipt is formatted as %q; want it as the queue's text is", read.BodyHTML)
 	}
 
 	var away struct {
