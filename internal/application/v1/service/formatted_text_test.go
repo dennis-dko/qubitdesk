@@ -90,10 +90,11 @@ func TestAFormattedTextThatCouldNotBeKeptIsRefused(t *testing.T) {
 		sent  command.ResponseTemplateCommand
 		field string
 	}{
-		"nothing in it":     {command.ResponseTemplateCommand{BodyHTML: ptr(`<p><br></p>`)}, "body"},
-		"neither":           {command.ResponseTemplateCommand{BodyHTML: ptr("")}, "body"},
-		"nested too deeply": {command.ResponseTemplateCommand{BodyHTML: ptr(strings.Repeat("<div>", 1000) + "a")}, "bodyHtml"},
-		"longer than any":   {command.ResponseTemplateCommand{BodyHTML: ptr("a" + strings.Repeat("<b></b>", model.MaxMarkupLength/7+1))}, "bodyHtml"},
+		"nothing in it": {command.ResponseTemplateCommand{BodyHTML: ptr(`<p><br></p>`)}, "body"},
+		"neither":       {command.ResponseTemplateCommand{BodyHTML: ptr("")}, "body"},
+		"longer than any once it is written": {command.ResponseTemplateCommand{BodyHTML: ptr(strings.Repeat(
+			`<p><a href="https://example.com/?`+strings.Repeat("&", 1900)+`">a</a></p>`, 100))}, "bodyHtml"},
+		"longer than any": {command.ResponseTemplateCommand{BodyHTML: ptr("a" + strings.Repeat("<b></b>", model.MaxMarkupLength/7+1))}, "bodyHtml"},
 		"too many words": {command.ResponseTemplateCommand{
 			BodyHTML: ptr("<b>" + strings.Repeat("a", model.MaxTemplateBodyLength+1) + "</b>")}, "body"},
 		"words of another": {command.ResponseTemplateCommand{Body: ptr("Bye"), BodyHTML: ptr("<b>Hello</b>")}, "bodyHtml"},

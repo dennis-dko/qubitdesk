@@ -47,11 +47,7 @@ func readText(field string, words, markup *string, longest int) (writtenText, []
 			return text, []string{field + "Html"}
 		}
 
-		document, err := richtext.Parse(*markup)
-		if err != nil {
-			return text, []string{field + "Html"}
-		}
-
+		document := richtext.Parse(*markup)
 		said = strings.TrimSpace(document.Text())
 
 		if words != nil && strings.Join(strings.Fields(*words), " ") != strings.Join(strings.Fields(said), " ") {
@@ -62,6 +58,12 @@ func readText(field string, words, markup *string, longest int) (writtenText, []
 
 		if !document.Plain() {
 			*text.markup = document.Markup()
+		}
+
+		// Written anew it may be longer than it came, and what is kept has to be
+		// a text that can be sent back.
+		if len(*text.markup) > model.MaxMarkupLength {
+			return writtenText{}, []string{field + "Html"}
 		}
 	}
 
@@ -92,14 +94,7 @@ func filledText(words, markup string, fill func(string) string) (filledWords, fi
 		return fill(words), ""
 	}
 
-	// What is kept was written by richtext, which reads all it writes. A text
-	// somebody else put into the database is worth its words all the same.
-	document, err := richtext.Parse(markup)
-	if err != nil {
-		return fill(words), ""
-	}
-
-	filled := document.Fill(fill)
+	filled := richtext.Parse(markup).Fill(fill)
 
 	return filled.Text(), filled.Markup()
 }

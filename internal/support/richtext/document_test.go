@@ -1,23 +1,13 @@
 package richtext
 
 import (
+	"fmt"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 )
-
-// read is markup read, for a case that is not about markup nobody can read.
-func read(t testing.TB, markup string) Document {
-	t.Helper()
-
-	document, err := Parse(markup)
-	if err != nil {
-		t.Fatalf("reading %q: %v", markup, err)
-	}
-
-	return document
-}
 
 // written are texts as somebody hands them over, and how each is kept.
 var written = []struct {
@@ -96,8 +86,9 @@ var written = []struct {
 		`<p><a href="mailto:a@example.com">a</a> <a href="tel:+491234">b</a></p>`},
 	{"a link in marks", `<a href="https://example.com/"><b>a</b> b</a>`,
 		`<p><a href="https://example.com/"><strong>a</strong> b</a></p>`},
-	{"a link underlined by its style", `<a href="https://example.com/" style="text-decoration:underline">a</a>`,
-		`<p><a href="https://example.com/">a</a></p>`},
+	{"a link underlined, as every one is", `<a href="https://example.com/" style="text-decoration:underline">a</a> ` +
+		`<u>b<a href="https://example.com/">c</a>d</u>`,
+		`<p><a href="https://example.com/">a</a> <u>b</u><a href="https://example.com/">c</a><u>d</u></p>`},
 
 	// What must not come through.
 	{"a script", `a<script>alert(1)</script>b`, `<p>ab</p>`},
@@ -131,6 +122,61 @@ var written = []struct {
 		`<p style="margin-top:0px;margin-bottom:0px">c</p><p style="margin:0 0 12px">d</p><p style="margin-top:0">e</p>`,
 		`<p>a<br>b<br>c</p><p>d</p><p>e</p>`},
 
+	// What nobody closed, or in the wrong order, as a browser shows it.
+	{"formatting left open", `<p><b>a</p><p>b</p><p>c</b>d</p>`,
+		`<p><strong>a</strong></p><p><strong>b</strong></p><p><strong>c</strong>d</p>`},
+	{"formatting left open in a cell", `<table><tr><td><b>a</td><td>b</td></tr></table>c`,
+		`<table><tbody><tr><td><strong>a</strong></td><td>b</td></tr></tbody></table><p>c</p>`},
+	{"formatting between a table's cells", `<table><b><tr><td>a</td><td>b</td></tr>c</table>d`,
+		`<p><strong>c</strong></p><table><tbody><tr><td>a</td><td>b</td></tr></tbody></table><p><strong>d</strong></p>`},
+	{"formatting left open in formatting", `<p><font color="#b42318"><font color="#175cd3">a</p><p>b</font>c`,
+		`<p><span class="tone-blue">a</span></p><p><span class="tone-blue">b</span><span class="tone-red">c</span></p>`},
+	{"the same formatting left open again and again", `<p><b>a<b>b<b>c<b>d<b>e</p><p>f</b>g</b></b></b>h</b>i`,
+		`<p><strong>abcde</strong></p><p><strong>fgh</strong>i</p>`},
+	{"the same formatting where it was taken away", `<b><b><b><span style="font-weight:normal">a<b>b</b>c</span></b></b></b>`,
+		`<p>a<strong>b</strong>c</p>`},
+	{"what stands in the last of the same formatting", `<b>a<b>b<sub>c</b>d</b>e`,
+		`<p><strong>ab<sub>c</sub>d</strong>e</p>`},
+	{"formatting around a table", `<i>a<table><tr><td>b</td><td>c</td></tr></table>d</i>`,
+		`<p><em>a</em></p><table><tbody><tr><td><em>b</em></td><td><em>c</em></td></tr></tbody></table><p><em>d</em></p>`},
+	{"what stands in formatting that ends", `<b><span class="tone-red">a<i>b</b>c</span>d</i>`,
+		`<p><strong><span class="tone-red">a</span><em><span class="tone-red">b</span></em></strong><em>cd</em></p>`},
+	{"a font set for every line", strings.Repeat(`<font size="2">a<br>`, 40) + `<b>b</b>`,
+		`<p>` + strings.Repeat(`a<br>`, 40) + `<strong>b</strong></p>`},
+	{"the same formatting again inside itself", `<font color="#b42318">a` + strings.Repeat(`<font size="2">`, 6) + `b` +
+		strings.Repeat(`</font>`, 6) + `c</font>d`, `<p><span class="tone-red">abc</span>d</p>`},
+	{"a link in a link", `<a href="https://example.com/1">a<a href="https://example.com/2">b</a>c</a>`,
+		`<p><a href="https://example.com/1">a</a><a href="https://example.com/2">b</a>c</p>`},
+	{"a paragraph, and what it says about its text", `<p align="center" style="font-weight:bold">a<p>b`,
+		`<p class="align-center"><strong>a</strong></p><p>b</p>`},
+	{"paragraphs and entries", `<p>a<p>b<ul><li>c<li>d<ul><li>e</ul></ul>`,
+		`<p>a</p><p>b</p><ul><li>c</li><li>d<ul><li>e</li></ul></li></ul>`},
+	{"headings", `<h1>a<h2>b</h1>c`, `<h1>a</h1><h2>b</h2><p>c</p>`},
+	{"an end of an entry in none", `<ul><li>a<ul></li><li>b</li></ul></li><li>c</li></ul>`,
+		`<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>`},
+	{"terms and what they mean", `<dl><dt>a<dd style="font-weight:bold">b<dt>c<dd>d</dl>`,
+		`<p>a<br><strong>b<br></strong>c<br>d</p>`},
+	{"cells and rows", `<table><tr><td>a<td>b<tr><td>c<td>d</table>e`,
+		`<table><tbody><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></tbody></table><p>e</p>`},
+	{"cells in no row", `<table><td>a<td>b</table>`, `<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>`},
+	{"cells in no table", `<tr><td>a</td><td>b</td></tr>`, `<p>a<br>b</p>`},
+	{"a table straight in another", `<table><tr><td>a<td>b</tr><table><tr><td>c<td>d</table>`,
+		`<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table><table><tbody><tr><td>c</td><td>d</td></tr></tbody></table>`},
+	{"an end that reaches out of a cell", `<div align="center"><table><tr><td>a</div></td><td>b</td></tr></table>c</div>`,
+		`<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table><p class="align-center">c</p>`},
+	{"an end nobody started", `a</p>b</div>c</b>d</td>e`, `<p>a<br>bcde</p>`},
+	{"a table's title", `a<table><caption>b</caption><tr><td>c</td><td>d</td></tr></table>`,
+		`<p>a<br>b</p><table><tbody><tr><td>c</td><td>d</td></tr></tbody></table>`},
+	{"what stands loose in a list", `<ul>a<b>b</b><li>c</li>d</ul>`,
+		`<ul><li>a<strong>b</strong></li><li>c</li><li>d</li></ul>`},
+	{"lines in a listing", "<pre>\n<div>a</div><div>  b</div>c</pre>", "<pre>a\n  b\nc</pre>"},
+
+	// What a page does not show.
+	{"what is hidden", `a<span style="display: none !important">b</span><div hidden>c<b>d</b></div>e<p style="DISPLAY:NONE">f</p>g`,
+		`<p>aeg</p>`},
+	{"what stands for what cannot be embedded", `<p>a<object data="x"><p>b</p>c</object>d</p>`, `<p>ad</p>`},
+	{"drawings", `a<svg/>b<svg><title>c</title><path d="M0"/><text>d</text></svg>e`, `<p>abe</p>`},
+
 	// What mail programs write.
 	{"Outlook's address under a mail", `<p class="MsoNormal">Jo Doe<o:p></o:p></p><p class="MsoNormal">Example Ltd<o:p></o:p></p>` +
 		`<p class="MsoNormal"><o:p>&nbsp;</o:p></p><p class="MsoNormal">1 Main Street<o:p></o:p></p>`,
@@ -155,12 +201,12 @@ var written = []struct {
 func TestATextIsKeptAsWhatItSays(t *testing.T) {
 	for _, tc := range written {
 		t.Run(tc.name, func(t *testing.T) {
-			kept := read(t, tc.markup).Markup()
+			kept := Parse(tc.markup).Markup()
 			if kept != tc.kept {
 				t.Fatalf("read %q\nkept %q\nwant %q", tc.markup, kept, tc.kept)
 			}
 
-			if again := read(t, kept).Markup(); again != kept {
+			if again := Parse(kept).Markup(); again != kept {
 				t.Errorf("saved again without a change it becomes\n%q\nand was\n%q", again, kept)
 			}
 		})
@@ -190,7 +236,7 @@ func TestTheTextOfAFormattedOneReadsAsOne(t *testing.T) {
 			"a <https://example.com/1>b <https://example.com/2>"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if text := read(t, tc.markup).Text(); text != tc.text {
+			if text := Parse(tc.markup).Text(); text != tc.text {
 				t.Errorf("read %q\nsays %q\nwant %q", tc.markup, text, tc.text)
 			}
 		})
@@ -200,7 +246,7 @@ func TestTheTextOfAFormattedOneReadsAsOne(t *testing.T) {
 // TestATextWithoutFormattingIsPlain holds which texts need no markup beside them.
 func TestATextWithoutFormattingIsPlain(t *testing.T) {
 	for _, plain := range []string{``, `a`, `<p>a</p><p><br></p><p>b<br>c</p>`, `<div>a</div>`, `<span style="color:#010203">a</span>`} {
-		if !read(t, plain).Plain() {
+		if !Parse(plain).Plain() {
 			t.Errorf("%q is held to be formatted", plain)
 		}
 	}
@@ -209,7 +255,7 @@ func TestATextWithoutFormattingIsPlain(t *testing.T) {
 		`<b>a</b>`, `<h2>a</h2>`, `<ul><li>a</li></ul>`, `<p align="center">a</p>`, `a<hr>`, `<pre>a</pre>`,
 		`<a href="https://example.com/">a</a>`, `<blockquote>a</blockquote>`, `<font color="#b42318">a</font>`,
 	} {
-		if read(t, formatted).Plain() {
+		if Parse(formatted).Plain() {
 			t.Errorf("%q is held to be plain", formatted)
 		}
 	}
@@ -218,12 +264,12 @@ func TestATextWithoutFormattingIsPlain(t *testing.T) {
 // TestATextOfNothingIsEmpty holds what nobody wrote anything into.
 func TestATextOfNothingIsEmpty(t *testing.T) {
 	for _, nothing := range []string{``, ` `, `<p></p>`, `<p><br></p>`, `<div><b>&nbsp;</b></div>`, `<ul><li></li></ul>`, `<script>a</script>`} {
-		if document := read(t, nothing); !document.Empty() || document.Markup() != "" || document.Text() != "" {
+		if document := Parse(nothing); !document.Empty() || document.Markup() != "" || document.Text() != "" {
 			t.Errorf("%q is kept as %q", nothing, document.Markup())
 		}
 	}
 
-	if read(t, `<hr>`).Empty() {
+	if Parse(`<hr>`).Empty() {
 		t.Error("a rule is held to be nothing")
 	}
 }
@@ -261,7 +307,7 @@ func TestPlainWordsBecomeATextOfTheirParagraphs(t *testing.T) {
 // TestTextsAreJoinedOneAfterAnother holds a text put together of several to say
 // each of them, and none of them to be changed by it.
 func TestTextsAreJoinedOneAfterAnother(t *testing.T) {
-	first, second := FromText("You are covering."), read(t, `<ul><li>a</li></ul>`)
+	first, second := FromText("You are covering."), Parse(`<ul><li>a</li></ul>`)
 
 	joined := Join(first, Document{}, second)
 	if want := `<p>You are covering.</p><ul><li>a</li></ul>`; joined.Markup() != want {
@@ -302,7 +348,7 @@ func TestWhatFillsATextIsNoMarkup(t *testing.T) {
 			`<p><a href="https://desk.example.com/?q=a%20b%26c%2Fd%40example.com&amp;x=%3CQBD_NO_Such%3E">a</a></p>`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			document := read(t, tc.markup)
+			document := Parse(tc.markup)
 			before := document.Markup()
 
 			if filled := document.Fill(fill).Markup(); filled != tc.want {
@@ -325,8 +371,8 @@ func TestWhatFillsATextIsNoMarkup(t *testing.T) {
 // show: no class it has no stylesheet for, no mark element Outlook does not
 // know, and nothing fetched from anywhere.
 func TestAMailSaysEveryLookOnItsElement(t *testing.T) {
-	page := read(t, `<h1>a</h1><p align="center"><span class="tone-red">b</span><mark>c</mark></p>`+
-		`<table><tr><th>d</th><td align="right">e</td></tr></table><ul><li>f</li></ul><blockquote>g</blockquote>`+
+	page := Parse(`<h1>a</h1><p align="center"><span class="tone-red">b</span><mark>c</mark></p>` +
+		`<table><tr><th>d</th><td align="right">e</td></tr></table><ul><li>f</li></ul><blockquote>g</blockquote>` +
 		`<pre>h</pre><hr><p><code>i</code> <a href="https://example.com/">j</a></p>`).Mail()
 
 	for _, want := range []string{
@@ -355,11 +401,11 @@ func TestAMailSaysEveryLookOnItsElement(t *testing.T) {
 }
 
 // TestATextNestedTooDeeplyIsReadFlatter reads a correspondence quoted more often
-// than it is shown, whose words are all kept, and refuses markup nobody wrote.
+// than it is shown, and markup nobody wrote, and holds every word to be kept.
 func TestATextNestedTooDeeplyIsReadFlatter(t *testing.T) {
 	const turns = 40
 
-	document := read(t, strings.Repeat(`<blockquote><p>said</p>`, turns)+strings.Repeat(`</blockquote>`, turns))
+	document := Parse(strings.Repeat(`<blockquote><p>said</p>`, turns) + strings.Repeat(`</blockquote>`, turns))
 
 	if said := strings.Count(document.Text(), "said"); said != turns {
 		t.Errorf("%d of %d turns are kept", said, turns)
@@ -369,34 +415,96 @@ func TestATextNestedTooDeeplyIsReadFlatter(t *testing.T) {
 		t.Errorf("the quotes are kept %d deep, want %d", deep, maxDepth)
 	}
 
-	if again := read(t, document.Markup()).Markup(); again != document.Markup() {
+	if again := Parse(document.Markup()).Markup(); again != document.Markup() {
 		t.Error("saved again without a change it is another text")
 	}
 
-	if _, err := Parse(strings.Repeat(`<div>`, 5000)); err == nil {
-		t.Error("markup five thousand elements deep was read")
+	// Nobody nests five thousand elements, and somebody who does loses no word.
+	for _, piece := range []string{`<div>said `, `<b title="%d"><span>said `, `<table><tr><td>said<td>`, `<ul><li>said `} {
+		markup := strings.Repeat(piece, 5000) + strings.Repeat(`</div>`, 5000)
+
+		if said := strings.Count(Parse(markup).Text(), "said"); said != 5000 {
+			t.Errorf("%d of 5000 words are kept in %s five thousand deep", said, piece)
+		}
 	}
 }
 
-// TestALongTextIsReadAsFastAsItIsLong reads three hundred kilobytes of what a mail
-// is made of. Each takes a few hundredths of a second, and took over twenty
-// while a run was put together as a string, copied whole for every piece added
-// to it - which is what somebody writing a mail could have held the server with.
+// TestALongTextIsReadAsFastAsItIsLong reads a megabyte of what a mail is made of,
+// each in a few tenths of a second at the most. A third of it took over twenty
+// seconds while a run was put together as a string, copied whole for every piece
+// added to it - which is what somebody writing a mail could have held the server
+// with. The last goes ever deeper, and looks for what is open all the way up.
 func TestALongTextIsReadAsFastAsItIsLong(t *testing.T) {
 	const patience = 5 * time.Second
 
 	for _, piece := range []string{
 		`a<br>`, `a<b></b>`, `a <i> </i>`, `<p>a</p>`, `<li>a`, `<span style="color:red;;;">a</span>`,
-		`<table><tr><td>a<td>b</table>`,
+		`<table><tr><td>a<td>b</table>`, `<q></b>`,
 	} {
 		started := time.Now()
 
-		document := read(t, strings.Repeat(piece, 300_000/len(piece)))
+		document := Parse(strings.Repeat(piece, 1_000_000/len(piece)))
 		_, _ = document.Markup(), document.Text()
 
 		if took := time.Since(started); took > patience {
-			t.Errorf("three hundred kilobytes of %s took %v", piece, took)
+			t.Errorf("a megabyte of %s took %v", piece, took)
 		}
+	}
+}
+
+// TestMarkupTakesNoMoreRoomThanItIsLong reads formatting that is opened and never
+// closed over thousands of paragraphs. A browser opens it again in every one of
+// them, an element for each, and so did this package while it read as one:
+// twenty-two kilobytes took 155 megabytes, and what a mail may bring in would
+// have ended the process. What is written has to stay in proportion as well: a
+// link goes over every paragraph it holds, its address with it.
+func TestMarkupTakesNoMoreRoomThanItIsLong(t *testing.T) {
+	const (
+		length = 200_000
+		read   = 1000 // bytes taken for each byte of markup
+		write  = 40   // bytes written for each byte of markup
+	)
+
+	opened := new(strings.Builder)
+	opened.WriteString(`<p>`)
+
+	for i := range 200 {
+		fmt.Fprintf(opened, `<b title="%d">`, i)
+	}
+
+	for _, tc := range []struct{ name, before, piece string }{
+		{"formatting left open", opened.String(), `<p>x`},
+		{"formatting that takes away what the last one gave", `<p>` + strings.Repeat(`<b><i style="font-weight:normal">`, 100), `<p>x`},
+		{"a link around a list", `<a href="https://example.com/` + strings.Repeat("a", 1900) + `"><ul>`, `<li>x`},
+		{"a link left open", `<p><a href="https://example.com/` + strings.Repeat("a", 1900) + `">`, `<p>x`},
+		{"every mark there is", `<p><a href="https://example.com/"><b><i><u><s><sub><code><font color="#b42318"><mark>`, `<p>x`},
+		{"cells", ``, `<table><tr><td>x<td>y</table>`},
+		{"tables left open", ``, `<table><tr><td>x<td>y`},
+		{"lists", strings.Repeat(`<ul><li>`, 16), `<br>x`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			markup := tc.before + strings.Repeat(tc.piece, length/len(tc.piece))
+
+			var before, after runtime.MemStats
+
+			runtime.ReadMemStats(&before)
+
+			document := Parse(markup)
+
+			runtime.ReadMemStats(&after)
+
+			if took := after.TotalAlloc - before.TotalAlloc; took > uint64(read*len(markup)) {
+				t.Errorf("%d bytes of markup took %d to read, %d for each", len(markup), took, took/uint64(len(markup)))
+			}
+
+			for form, long := range map[string]int{
+				"markup": len(document.Markup()), "a mail": len(document.Mail()), "text": len(document.Text()),
+			} {
+				if long > write*len(markup) {
+					t.Errorf("%d bytes of markup are %d bytes of %s, %d for each", len(markup), long, form, long/len(markup))
+				}
+			}
+		})
 	}
 }
 
@@ -414,11 +522,7 @@ func FuzzWhatIsKeptIsKept(f *testing.F) {
 		`|<(?:span|mark) class="tone-[a-z]+">|<a href="(?:https?://|mailto:|tel:)[^"<>]+">)$`)
 
 	f.Fuzz(func(t *testing.T, markup string) {
-		document, err := Parse(markup)
-		if err != nil {
-			return
-		}
-
+		document := Parse(markup)
 		kept := document.Markup()
 
 		for _, tag := range tags.FindAllString(kept, -1) {
@@ -427,12 +531,7 @@ func FuzzWhatIsKeptIsKept(f *testing.F) {
 			}
 		}
 
-		again, err := Parse(kept)
-		if err != nil {
-			t.Fatalf("%q is kept as %q, which cannot be read: %v", markup, kept, err)
-		}
-
-		if twice := again.Markup(); twice != kept {
+		if twice := Parse(kept).Markup(); twice != kept {
 			t.Fatalf("%q is kept as\n%q and then as\n%q", markup, kept, twice)
 		}
 
@@ -442,9 +541,7 @@ func FuzzWhatIsKeptIsKept(f *testing.F) {
 
 		for _, said := range []string{"", "\n", "a\nb"} {
 			filled := document.Fill(func(string) string { return said })
-			if _, err := Parse(filled.Markup() + filled.Mail() + filled.Text()); err != nil {
-				t.Fatalf("%q filled with %q cannot be read: %v", markup, said, err)
-			}
+			_, _, _ = filled.Markup(), filled.Mail(), filled.Text()
 		}
 	})
 }

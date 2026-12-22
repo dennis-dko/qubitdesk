@@ -3,6 +3,7 @@ package richtext
 import (
 	"bytes"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -19,32 +20,15 @@ const maxDepth = 16
 // maxAddress bounds how long a link's address may be.
 const maxAddress = 2000
 
-// unread are the elements whose content is no part of a text: what a page runs,
-// what it is drawn with, what it asks for, and what it embeds.
-var unread = map[atom.Atom]bool{
-	atom.Script: true, atom.Style: true, atom.Head: true, atom.Title: true, atom.Meta: true, atom.Link: true,
-	atom.Base: true, atom.Template: true, atom.Noscript: true, atom.Iframe: true, atom.Frame: true,
-	atom.Frameset: true, atom.Noframes: true, atom.Object: true, atom.Embed: true, atom.Applet: true,
-	atom.Svg: true, atom.Math: true, atom.Canvas: true, atom.Audio: true, atom.Video: true, atom.Map: true,
-	atom.Select: true, atom.Datalist: true, atom.Textarea: true, atom.Input: true, atom.Progress: true,
-	atom.Meter: true, atom.Img: true,
-}
+// marksRoom is how long the marks of any text may be written, however short it
+// is, and marksRatio how much longer they may be for each character it was read
+// from. No text somebody wrote comes near either.
+const (
+	marksRoom  = 100_000
+	marksRatio = 8
+)
 
-// separate are the elements that stand on lines of their own without being
-// anything a text keeps: what they hold is paragraphs of what is around them.
-var separate = map[atom.Atom]bool{
-	atom.Html: true, atom.Body: true, atom.Div: true, atom.Section: true, atom.Article: true, atom.Header: true,
-	atom.Footer: true, atom.Main: true, atom.Nav: true, atom.Aside: true, atom.Address: true, atom.Center: true,
-	atom.Figure: true, atom.Figcaption: true, atom.Dl: true, atom.Dt: true, atom.Dd: true, atom.Fieldset: true,
-	atom.Legend: true, atom.Form: true, atom.Details: true, atom.Summary: true, atom.Hgroup: true, atom.Li: true,
-	atom.Table: true, atom.Thead: true, atom.Tbody: true, atom.Tfoot: true, atom.Tr: true, atom.Td: true,
-	atom.Th: true, atom.Caption: true,
-}
-
-// holding are the elements read into a block that holds others.
-var holding = map[atom.Atom]bool{atom.Ul: true, atom.Ol: true, atom.Blockquote: true, atom.Table: true}
-
-// reader walks markup and writes down what it says.
+// reader walks the parts of a text and writes down what they say.
 type reader struct {
 	// into is the block that what is read is added to, and open its paragraph
 	// text goes on in - none until there is text for one.
@@ -58,71 +42,57 @@ type reader struct {
 	align  string
 	spaced bool
 	depth  int
+
+	// room is how much longer the marks may still make what is written.
+	room int
 }
 
-// node reads one node under the marks around it.
-func (r *reader) node(node *html.Node, under marks) {
-	if node.Type == html.TextNode {
-		r.text(node.Data, under)
-
-		return
-	}
-
-	if node.Type != html.ElementNode || node.Namespace != "" || unread[node.DataAtom] {
-		return
-	}
-
-	under = under.in(node)
-
-	if r.depth >= maxDepth && holding[node.DataAtom] {
-		r.lines(node, r.next, false, under)
-
-		return
-	}
-
-	switch node.DataAtom {
+// part reads one part of a text.
+func (r *reader) part(one *part) {
+	switch one.element {
+	case 0:
+		r.text(one.text, *one.under)
 	case atom.Br:
-		r.breakLine(under)
+		r.breakLine(*one.under)
 	case atom.Hr:
 		r.finish()
 		r.add(&block{kind: rule})
 	case atom.P, atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
-		r.lines(node, kind(node.Data), !unspaced(node), under)
-	case atom.Ul, atom.Ol:
-		r.list(node, under)
-	case atom.Blockquote:
-		r.keep(r.within(&block{kind: quote}, node, under))
-	case atom.Pre:
+		r.lines(one, kind(one.element.String()), !unspaced(one))
+	case atom.Pre, atom.Listing, atom.Xmp, atom.Plaintext:
 		r.finish()
-		r.listing(node)
-	case atom.Table:
-		r.table(node, under)
-	default:
-		if separate[node.DataAtom] {
-			r.lines(node, r.next, false, under)
-
-			return
+		r.listing(one)
+	case atom.Ul, atom.Ol, atom.Blockquote, atom.Table:
+		switch {
+		case r.depth >= maxDepth:
+			r.lines(one, r.next, false)
+		case one.element == atom.Blockquote:
+			r.keep(r.within(&block{kind: quote}, one))
+		case one.element == atom.Table:
+			r.table(one)
+		default:
+			r.list(one)
 		}
-
-		r.children(node, under)
+	default:
+		r.lines(one, r.next, false)
 	}
 }
 
-func (r *reader) children(node *html.Node, under marks) {
-	for child := node.FirstChild; child != nil; child = child.NextSibling {
-		r.node(child, under)
+func (r *reader) parts(of *part) {
+	for _, each := range of.parts {
+		r.part(each)
 	}
 }
 
 // lines reads an element that stands on lines of its own, its paragraphs being
 // of the kind given and spaced or not.
-func (r *reader) lines(node *html.Node, as kind, spaced bool, under marks) {
+func (r *reader) lines(one *part, as kind, spaced bool) {
 	r.finish()
 
 	next, align, around := r.next, r.align, r.spaced
-	r.next, r.align, r.spaced = as, alignOf(node, align), spaced
+	r.next, r.align, r.spaced = as, alignOf(one, align), spaced
 
-	r.children(node, under)
+	r.parts(one)
 	r.finish()
 
 	r.next, r.align, r.spaced = next, align, around
@@ -154,14 +124,35 @@ func (r *reader) text(text string, under marks) {
 	}
 
 	r.start()
-	r.open.say(shown.String(), under)
+	r.open.say(shown.String(), r.afford(under))
 }
 
 // breakLine ends a line of the open paragraph.
 func (r *reader) breakLine(under marks) {
 	r.start()
 	r.open.cut(' ')
-	r.open.say("\n", under)
+	r.open.say("\n", r.afford(under))
+}
+
+// afford is under while there is room for it, and no marks afterwards. Every
+// paragraph says its marks again, an address of two thousand characters among
+// them, and what is written has to stay in proportion to what was read.
+func (r *reader) afford(under marks) marks {
+	if last := len(r.open.runs) - 1; last >= 0 && r.open.runs[last].marks == under {
+		return under
+	}
+
+	if r.room > 0 {
+		for _, each := range new(writer).tags(under) {
+			r.room -= len(each.opening) + len("</"+each.element+">")
+		}
+	}
+
+	if r.room <= 0 {
+		return marks{}
+	}
+
+	return under
 }
 
 // start opens the next paragraph where none is.
@@ -225,8 +216,8 @@ func (r *reader) add(made *block) {
 // unspaced says whether a paragraph stands under the one above it without a
 // space: Outlook's do, by a stylesheet naming their class, and others' by their
 // style.
-func unspaced(node *html.Node) bool {
-	for class := range strings.FieldsSeq(attribute(node, "class")) {
+func unspaced(one *part) bool {
+	for class := range strings.FieldsSeq(attribute(one.attr, "class")) {
 		if strings.HasPrefix(class, "Mso") {
 			return true
 		}
@@ -234,15 +225,13 @@ func unspaced(node *html.Node) bool {
 
 	above, below := false, false
 
-	for declaration := range strings.SplitSeq(attribute(node, "style"), ";") {
-		property, value, _ := strings.Cut(declaration, ":")
-
+	for property, value := range declarations(attribute(one.attr, "style")) {
 		sides := strings.Fields(value)
 		if len(sides) == 0 {
 			continue
 		}
 
-		switch strings.ToLower(strings.TrimSpace(property)) {
+		switch property {
 		case "margin":
 			above, below = narrow(sides[0]), narrow(sides[0])
 			if len(sides) > 2 {
@@ -267,11 +256,11 @@ func narrow(length string) bool {
 	return err == nil && many < 0.1
 }
 
-// within reads what node holds into a block of its own.
-func (r *reader) within(into *block, node *html.Node, under marks) *block {
+// within reads what a part holds into a block of its own.
+func (r *reader) within(into *block, one *part) *block {
 	r.apart(into, func() {
-		r.align = alignOf(node, "")
-		r.children(node, under)
+		r.align = alignOf(one, "")
+		r.parts(one)
 	})
 
 	return into
@@ -287,6 +276,7 @@ func (r *reader) apart(into *block, read func()) {
 	read()
 	r.finish()
 
+	outer.room = r.room
 	*r = outer
 
 	into.trim()
@@ -301,23 +291,21 @@ func (r *reader) keep(made *block) {
 
 // list reads a list. One standing directly in another, as a browser's editor
 // writes an entry moved in, belongs to the entry above it.
-func (r *reader) list(node *html.Node, under marks) {
-	made := &block{kind: kind(node.Data)}
+func (r *reader) list(one *part) {
+	made := &block{kind: kind(one.element.String())}
 
 	r.apart(made, func() {
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
+		for _, each := range one.parts {
 			entry := &block{kind: item}
 
-			switch at := len(made.blocks) - 1; {
-			case child.DataAtom == atom.Li:
-				r.within(entry, child, under.in(child))
-			case at >= 0 && (child.DataAtom == atom.Ul || child.DataAtom == atom.Ol):
-				entry = made.blocks[at]
-				made.blocks = made.blocks[:at]
+			if at := len(made.blocks) - 1; each.element == atom.Li {
+				r.within(entry, each)
+			} else {
+				if at >= 0 {
+					entry, made.blocks = made.blocks[at], made.blocks[:at]
+				}
 
-				fallthrough
-			default:
-				r.apart(entry, func() { r.node(child, under) })
+				r.apart(entry, func() { r.part(each) })
 			}
 
 			if len(entry.blocks) > 0 {
@@ -329,26 +317,36 @@ func (r *reader) list(node *html.Node, under marks) {
 	r.keep(made)
 }
 
-// listing reads preformatted text: its lines as they stand, and no marks.
-func (r *reader) listing(node *html.Node) {
+// listing reads preformatted text: its lines as they stand, and no marks. An
+// element that stands on lines of its own is one of them, as in what an editor
+// of programs copies.
+func (r *reader) listing(one *part) {
 	var said strings.Builder
 
-	var walk func(*html.Node)
-
-	walk = func(node *html.Node) {
-		switch {
-		case node.Type == html.TextNode:
-			said.WriteString(node.Data)
-		case node.DataAtom == atom.Br:
+	endLine := func() {
+		if said.Len() > 0 && !strings.HasSuffix(said.String(), "\n") {
 			said.WriteString("\n")
-		case !unread[node.DataAtom]:
-			for child := node.FirstChild; child != nil; child = child.NextSibling {
-				walk(child)
+		}
+	}
+
+	var read func(*part)
+
+	read = func(one *part) {
+		for _, each := range one.parts {
+			switch each.element {
+			case 0:
+				said.WriteString(each.text)
+			case atom.Br:
+				said.WriteString("\n")
+			default:
+				endLine()
+				read(each)
+				endLine()
 			}
 		}
 	}
 
-	walk(node)
+	read(one)
 
 	text := strings.TrimRight(withoutControls(strings.ReplaceAll(said.String(), "\r\n", "\n")), " \t\n")
 	if strings.TrimSpace(text) == "" {
@@ -360,10 +358,9 @@ func (r *reader) listing(node *html.Node) {
 
 // table reads a table - or, where one only lays a page out, as most in a mail
 // do, what it holds.
-func (r *reader) table(node *html.Node, under marks) {
-	rows, tabular := rowsOf(node)
-	if !tabular {
-		r.lines(node, r.next, false, under)
+func (r *reader) table(one *part) {
+	if !tabular(one) {
+		r.lines(one, r.next, false)
 
 		return
 	}
@@ -372,21 +369,21 @@ func (r *reader) table(node *html.Node, under marks) {
 	said := false
 
 	r.apart(made, func() {
-		for _, cells := range rows {
-			line := &block{kind: row}
+		for _, line := range one.parts {
+			cells := &block{kind: row}
 
-			for _, held := range cells {
-				one := r.within(&block{
-					kind:    kind(held.Data),
+			for _, held := range line.parts {
+				made := r.within(&block{
+					kind:    kind(held.element.String()),
 					columns: covered(held, "colspan"), rows: covered(held, "rowspan"),
-				}, held, under.in(held))
+				}, held)
 
-				said = said || len(one.blocks) > 0
-				line.blocks = append(line.blocks, one)
+				said = said || len(made.blocks) > 0
+				cells.blocks = append(cells.blocks, made)
 			}
 
-			if len(cells) > 0 {
-				made.blocks = append(made.blocks, line)
+			if len(cells.blocks) > 0 {
+				made.blocks = append(made.blocks, cells)
 			}
 		}
 	})
@@ -396,46 +393,23 @@ func (r *reader) table(node *html.Node, under marks) {
 	}
 }
 
-// rowsOf are the cells of a table row by row, and whether they are a table's: a
-// row of two cells at the least, no table inside, and nothing saying that it is
-// there to lay a page out.
-func rowsOf(node *html.Node) (rows [][]*html.Node, tabular bool) {
-	switch strings.ToLower(attribute(node, "role")) {
+// tabular says whether a table is one: a row of two cells at the least, no table
+// inside, and nothing saying that it is there to lay a page out.
+func tabular(one *part) bool {
+	switch strings.ToLower(attribute(one.attr, "role")) {
 	case "presentation", "none":
-		return nil, false
+		return false
 	}
 
-	nested, wide := false, false
+	wide := func(line *part) bool { return len(line.parts) > 1 }
 
-	var walk func(*html.Node)
-
-	walk = func(node *html.Node) {
-		for child := node.FirstChild; child != nil; child = child.NextSibling {
-			switch child.DataAtom {
-			case atom.Table:
-				nested = true
-			case atom.Tr:
-				rows = append(rows, nil)
-			case atom.Td, atom.Th:
-				if len(rows) > 0 {
-					rows[len(rows)-1] = append(rows[len(rows)-1], child)
-					wide = wide || len(rows[len(rows)-1]) > 1
-				}
-			}
-
-			walk(child)
-		}
-	}
-
-	walk(node)
-
-	return rows, wide && !nested
+	return !one.around && slices.ContainsFunc(one.parts, wide)
 }
 
 // covered is how many columns or rows a cell says it covers, or none where it is
 // one, or more than a table somebody reads has.
-func covered(node *html.Node, name string) int {
-	many, err := strconv.Atoi(strings.TrimSpace(attribute(node, name)))
+func covered(cell *part, name string) int {
+	many, err := strconv.Atoi(strings.TrimSpace(attribute(cell.attr, name)))
 	if err != nil || many < 2 || many > 50 {
 		return 0
 	}
@@ -443,87 +417,26 @@ func covered(node *html.Node, name string) int {
 	return many
 }
 
-// in are the marks for what node holds: those around it and its own.
-func (m marks) in(node *html.Node) marks {
-	switch node.DataAtom {
-	case atom.B, atom.Strong:
-		m.strong = true
-	case atom.I, atom.Em, atom.Cite, atom.Dfn, atom.Var:
-		m.emphasis = true
-	case atom.U, atom.Ins:
-		m.underline = true
-	case atom.S, atom.Strike, atom.Del:
-		m.strike = true
-	case atom.Code, atom.Kbd, atom.Samp, atom.Tt:
-		m.code = true
-	case atom.Sub, atom.Sup:
-		m.script = node.Data
-	case atom.Mark:
-		m.highlight = named(node, highlights, highlights[0].name)
-	case atom.Span:
-		m.tone = named(node, tones, m.tone)
-	case atom.Font:
-		m.tone = nameOf(tones, attribute(node, "color"), m.tone)
-	case atom.A:
-		if address := addressOf(attribute(node, "href")); address != "" {
-			m.link = address
-		}
-	}
-
-	return m.styled(attribute(node, "style"))
-}
-
-// styled are the marks a style adds or takes away, which is how one browser's
-// editor writes what another's writes as an element.
-func (m marks) styled(style string) marks {
-	for declaration := range strings.SplitSeq(style, ";") {
-		property, value, _ := strings.Cut(declaration, ":")
-		value = strings.ToLower(strings.TrimSpace(value))
-
-		switch strings.ToLower(strings.TrimSpace(property)) {
-		case "font-weight":
-			weight, err := strconv.Atoi(value)
-			if err == nil || value == "bold" || value == "normal" {
-				m.strong = value == "bold" || weight >= 600
-			}
-		case "font-style":
-			if value == "italic" || value == "normal" {
-				m.emphasis = value == "italic"
-			}
-		case "text-decoration", "text-decoration-line":
-			// A mail program underlines a link by its style, and a link is
-			// underlined anyway.
-			m.underline = m.underline || m.link == "" && strings.Contains(value, "underline")
-			m.strike = m.strike || strings.Contains(value, "line-through")
-		case "color":
-			m.tone = nameOf(tones, value, m.tone)
-		case "background-color":
-			m.highlight = nameOf(highlights, value, m.highlight)
-		}
-	}
-
-	return m
-}
-
 // alignments are how a paragraph can be aligned but to the left, which is said
 // by saying nothing.
 var alignments = []string{"center", "right", "justify"}
 
-// alignOf is how what node holds is aligned: as it says, or as what is around it.
-func alignOf(node *html.Node, around string) string {
-	said := attribute(node, "align")
-	if node.DataAtom == atom.Center {
+// alignOf is how what a part holds is aligned: as it says, or as what is around
+// it.
+func alignOf(one *part, around string) string {
+	said := attribute(one.attr, "align")
+	if one.element == atom.Center {
 		said = "center"
 	}
 
-	for class := range strings.FieldsSeq(attribute(node, "class")) {
+	for class := range strings.FieldsSeq(attribute(one.attr, "class")) {
 		if name, ok := strings.CutPrefix(class, "align-"); ok {
 			said = name
 		}
 	}
 
-	for declaration := range strings.SplitSeq(attribute(node, "style"), ";") {
-		if property, value, _ := strings.Cut(declaration, ":"); strings.EqualFold(strings.TrimSpace(property), "text-align") {
+	for property, value := range declarations(attribute(one.attr, "style")) {
+		if property == "text-align" {
 			said = value
 		}
 	}
@@ -543,9 +456,9 @@ func alignOf(node *html.Node, around string) string {
 	return around
 }
 
-func attribute(node *html.Node, name string) string {
-	for _, each := range node.Attr {
-		if each.Namespace == "" && each.Key == name {
+func attribute(attributes []html.Attribute, name string) string {
+	for _, each := range attributes {
+		if each.Key == name {
 			return each.Val
 		}
 	}

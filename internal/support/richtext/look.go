@@ -1,10 +1,14 @@
 package richtext
 
 import (
+	"cmp"
 	"fmt"
+	"iter"
+	"strconv"
 	"strings"
 
 	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 // swatch is a colour a text can be given: the name it is kept under, and the
@@ -31,10 +35,133 @@ var highlights = []swatch{
 // tonePrefix is what the class naming a tone or a highlight starts with.
 const tonePrefix = "tone-"
 
-// named is the colour a node's class names, or otherwise where it names none of
+// look is what an element changes about the marks around it: what it adds, a
+// colour none where it names none, and what its style takes away.
+type look struct {
+	marks
+
+	light, upright bool
+}
+
+// lookOf is the look of the element a tag opens.
+func lookOf(tag html.Token) look {
+	var made look
+
+	switch tag.DataAtom {
+	case atom.B, atom.Strong:
+		made.strong = true
+	case atom.I, atom.Em, atom.Cite, atom.Dfn, atom.Var:
+		made.emphasis = true
+	case atom.U, atom.Ins:
+		made.underline = true
+	case atom.S, atom.Strike, atom.Del:
+		made.strike = true
+	case atom.Code, atom.Kbd, atom.Samp, atom.Tt:
+		made.code = true
+	case atom.Sub, atom.Sup:
+		made.script = tag.Data
+	case atom.Mark:
+		made.highlight = named(attribute(tag.Attr, "class"), highlights, highlights[0].name)
+	case atom.Span:
+		made.tone = named(attribute(tag.Attr, "class"), tones, "")
+	case atom.Font:
+		made.tone = nameOf(tones, attribute(tag.Attr, "color"), "")
+	case atom.A:
+		made.link = addressOf(attribute(tag.Attr, "href"))
+	}
+
+	return made.styled(attribute(tag.Attr, "style"))
+}
+
+// styled is a look with what a style says, which is how one browser's editor
+// writes what another's writes as an element.
+func (l look) styled(style string) look {
+	for property, value := range declarations(style) {
+		switch property {
+		case "font-weight":
+			weight, err := strconv.Atoi(value)
+			if err == nil || value == "bold" || value == "normal" {
+				l.strong = value == "bold" || weight >= 600
+				l.light = !l.strong
+			}
+		case "font-style":
+			if value == "italic" || value == "normal" {
+				l.emphasis = value == "italic"
+				l.upright = !l.emphasis
+			}
+		case "text-decoration", "text-decoration-line":
+			l.underline = l.underline || strings.Contains(value, "underline")
+			l.strike = l.strike || strings.Contains(value, "line-through")
+		case "color":
+			l.tone = nameOf(tones, value, l.tone)
+		case "background-color":
+			l.highlight = nameOf(highlights, value, l.highlight)
+		}
+	}
+
+	return l
+}
+
+// with are the marks of what an element of a look holds, and the same ones where
+// it changes nothing about them.
+func (m *marks) with(look look) *marks {
+	made := *m
+
+	made.strong = look.strong || m.strong && !look.light
+	made.emphasis = look.emphasis || m.emphasis && !look.upright
+	made.strike = look.strike || m.strike
+	made.code = look.code || m.code
+	made.link = cmp.Or(look.link, m.link)
+	made.script = cmp.Or(look.script, m.script)
+	made.tone = cmp.Or(look.tone, m.tone)
+	made.highlight = cmp.Or(look.highlight, m.highlight)
+
+	// A link is underlined anyway, and a mail program says so on many of them.
+	made.underline = (look.underline || m.underline) && made.link == ""
+
+	if made == *m {
+		return m
+	}
+
+	return &made
+}
+
+// declarations are what a style says, each property by its value, both in small
+// letters.
+func declarations(style string) iter.Seq2[string, string] {
+	return func(yield func(property, value string) bool) {
+		for declaration := range strings.SplitSeq(style, ";") {
+			property, value, _ := strings.Cut(strings.ToLower(declaration), ":")
+
+			if !yield(strings.TrimSpace(property), strings.TrimSpace(value)) {
+				return
+			}
+		}
+	}
+}
+
+// hidden says whether a page shows nothing of the element a tag opens, as of the
+// line many a newsletter carries for the list of mails alone.
+func hidden(tag html.Token) bool {
+	for _, each := range tag.Attr {
+		if each.Key == "hidden" {
+			return true
+		}
+	}
+
+	for property, value := range declarations(attribute(tag.Attr, "style")) {
+		if property == "display" && strings.HasPrefix(value, "none") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// named is the colour a class names, or otherwise where it names none of
 // swatches.
-func named(node *html.Node, swatches []swatch, otherwise string) string {
-	for class := range strings.FieldsSeq(attribute(node, "class")) {
+func named(classes string, swatches []swatch, otherwise string) string {
+	for class := range strings.FieldsSeq(classes) {
 		for _, each := range swatches {
 			if class == tonePrefix+each.name {
 				return each.name

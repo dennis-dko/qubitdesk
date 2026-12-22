@@ -1,13 +1,9 @@
 package richtext
 
 import (
-	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"golang.org/x/net/html"
-	"golang.org/x/net/html/atom"
 )
 
 // Document is a formatted text taken apart: the blocks it says one after
@@ -16,28 +12,17 @@ type Document struct {
 	blocks []*block
 }
 
-// Parse reads markup somebody wrote, in a page's editor or in a mail program. It
-// fails only on markup nested deeper than anybody nests a text, which is refused
-// before it is walked.
-func Parse(markup string) (Document, error) {
-	nodes, err := html.ParseFragment(
-		strings.NewReader(strings.ToValidUTF8(markup, "\uFFFD")),
-		&html.Node{Type: html.ElementNode, Data: "body", DataAtom: atom.Body},
-	)
-	if err != nil {
-		return Document{}, fmt.Errorf("the formatted text cannot be read: %w", err)
-	}
+// Parse reads markup somebody wrote, in a page's editor or in a mail program.
+// There is none it cannot read: what is broken is read as a browser shows it,
+// and what no text needs is left out.
+func Parse(markup string) Document {
+	read := &reader{into: &block{}, next: paragraph, room: marksRoom + marksRatio*len(markup)}
 
-	read := &reader{into: &block{}, next: paragraph}
-
-	for _, node := range nodes {
-		read.node(node, marks{})
-	}
-
+	read.parts(treeOf(strings.ToValidUTF8(markup, "\uFFFD")))
 	read.finish()
 	read.into.trim()
 
-	return Document{blocks: read.into.blocks}, nil
+	return Document{blocks: read.into.blocks}
 }
 
 // FromText is plain words as a text of their own: a paragraph for each part an
