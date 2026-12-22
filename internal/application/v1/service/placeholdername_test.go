@@ -15,11 +15,13 @@ import (
 var namedPlaceholder = regexp.MustCompile(`(?:<|&lt;|\\u003c)QBD_([A-Z]+)(?:_([A-Za-z0-9_]+))?(?:>|&gt;|\\u003e)`)
 
 // TestEveryPlaceholderTheDocumentsNameIsFilled reads every placeholder the
-// interface, the API's description and the dictionaries name, and asks the
-// family it belongs to for its word. A word the family does not know is written
-// as a dash, and a family the code does not know leaves the placeholder in the
-// text as it stands, to be sent to a customer - so an example naming either
-// teaches somebody a placeholder that does not work.
+// interface, the API's description and the dictionaries name, and those of
+// what an installation is given - the shipped answer templates, the usual
+// notifications and the demo - and asks the family it belongs to for its word.
+// A word the family does not know is written as a dash, and a family the code
+// does not know leaves the placeholder in the text as it stands, to be sent to
+// a customer - so an example naming either teaches somebody a placeholder that
+// does not work, and a shipped text naming either sends it.
 func TestEveryPlaceholderTheDocumentsNameIsFilled(t *testing.T) {
 	families := map[string]map[string]string{
 		"TICKET":  ticketSurroundings{ticket: &model.Ticket{}}.words(""),
@@ -30,6 +32,8 @@ func TestEveryPlaceholderTheDocumentsNameIsFilled(t *testing.T) {
 	asset := filepath.Join("..", "..", "..", "interface", "web", "asset")
 	documents := []string{
 		filepath.Join(asset, "openapi.json"), filepath.Join(asset, "index.html"), filepath.Join(asset, "app.js"),
+		filepath.Join("..", "..", "..", "infrastructure", "persistence", "migration", "migration.go"),
+		"notification_usual.go", "demo_content.go",
 	}
 
 	dictionaries, err := filepath.Glob(filepath.Join("..", "..", "..", "support", "i18n", "locale", "*.json"))

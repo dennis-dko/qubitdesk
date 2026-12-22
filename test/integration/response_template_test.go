@@ -11,6 +11,97 @@ import (
 	"testing"
 )
 
+// offeredTemplate is an answer template as the ticket it is offered for reads it.
+type offeredTemplate struct {
+	Name    string `json:"name"`
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
+}
+
+// templatesOffered is what c is offered for a ticket, by name: an installation
+// ships templates of its own beside those a case makes.
+func templatesOffered(t *testing.T, c *client, ticketID uint) map[string]offeredTemplate {
+	t.Helper()
+
+	var offered struct {
+		Items []offeredTemplate `json:"items"`
+	}
+
+	c.must(c.api(http.MethodGet, "/tickets/"+strconv.FormatUint(uint64(ticketID), 10)+"/templates", nil),
+		http.StatusOK).Data(t, &offered)
+
+	named := map[string]offeredTemplate{}
+	for _, template := range offered.Items {
+		named[template.Name] = template
+	}
+
+	return named
+}
+
+// A fresh installation has the answer templates a help desk ships: a salutation
+// in English and one in German, offered in every queue and greeting the
+// ticket's contact by their full name, and an example that is retired, its
+// comment saying what it is there for.
+func TestAFreshInstallationShipsItsAnswerTemplates(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+
+	var shipped struct {
+		Items []struct {
+			Name     string `json:"name"`
+			Comment  string `json:"comment"`
+			QueueID  *uint  `json:"queueId"`
+			Validity string `json:"validity"`
+		} `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/response-templates", nil), http.StatusOK).Data(t, &shipped)
+
+	var names []string
+
+	for _, template := range shipped.Items {
+		names = append(names, template.Name+"/"+template.Validity+"/"+template.Comment)
+
+		if template.QueueID != nil {
+			t.Errorf("the shipped template %s is offered in queue %d alone, want every queue", template.Name, *template.QueueID)
+		}
+	}
+
+	if want := []string{
+		"Anrede/valid/", "Example/invalid/Just for demonstration purpose.", "Salutation/valid/",
+	}; !slices.Equal(names, want) {
+		t.Errorf("the shipped templates are %q, want %q", names, want)
+	}
+
+	var contact, ticket struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/contacts", map[string]any{
+		"firstName": "Jana", "lastName": "Krüger", "email": "jana@example.com",
+	}), http.StatusCreated).Data(t, &contact)
+	admin.must(admin.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "Printer", "contactId": contact.ID, "body": "It jams.",
+	}), http.StatusCreated).Data(t, &ticket)
+
+	offered := templatesOffered(t, admin, ticket.ID)
+
+	for name, want := range map[string]string{
+		"Salutation": "Dear Jana Krüger,\n\nthank you for your message.",
+		"Anrede":     "Sehr geehrte/r Jana Krüger,\n\nvielen Dank für Ihre Nachricht.",
+	} {
+		if offered[name].Body != want {
+			t.Errorf("%s is offered as %q, want %q", name, offered[name].Body, want)
+		}
+	}
+
+	if _, retired := offered["Example"]; retired || len(offered) != 2 {
+		t.Errorf("a ticket is offered %v; want the two salutations and not the retired example", offered)
+	}
+}
+
 // An answer template is made for a queue over HTTP and through the database,
 // handed to an agent for a ticket in that queue with the ticket's placeholders
 // filled, offered in every queue once its queue is cleared, and deleted; the
@@ -61,20 +152,9 @@ func TestAnAnswerTemplateIsUsedOverHTTP(t *testing.T) {
 		"title": "Printer", "queueId": queue.ID, "body": "It jams.",
 	}), http.StatusCreated).Data(t, &ticket)
 
-	var offered struct {
-		Items []struct {
-			Name    string `json:"name"`
-			Subject string `json:"subject"`
-			Body    string `json:"body"`
-		} `json:"items"`
-	}
-
-	agnes.must(agnes.api(http.MethodGet, "/tickets/"+strconv.FormatUint(uint64(ticket.ID), 10)+"/templates", nil),
-		http.StatusOK).Data(t, &offered)
-
-	if len(offered.Items) != 1 || offered.Items[0].Subject != "Re: Printer" ||
-		offered.Items[0].Body != "We have Printer in hand." {
-		t.Fatalf("Agnes was offered %+v; want the desk's template, filled", offered.Items)
+	thanks := templatesOffered(t, agnes, ticket.ID)["Desk thanks"]
+	if thanks.Subject != "Re: Printer" || thanks.Body != "We have Printer in hand." {
+		t.Fatalf("Agnes was offered %+v; want the desk's template, filled", thanks)
 	}
 
 	path := "/response-templates/" + strconv.FormatUint(uint64(made.ID), 10)
@@ -142,15 +222,15 @@ func TestAnAnswerTemplateKeepsItsCommentOverHTTP(t *testing.T) {
 	}
 
 	admin.must(admin.api(http.MethodPost, "/response-templates", map[string]any{
-		"name": "Example", "body": "Lorem ipsum.", "comment": "Just for demonstration purpose.",
+		"name": "Printers", "body": "We are on it.", "comment": "Only for the ones on the third floor.",
 	}), http.StatusCreated).Data(t, &made)
 
 	path := "/response-templates/" + strconv.FormatUint(uint64(made.ID), 10)
 
-	admin.must(admin.api(http.MethodPut, path, map[string]any{"name": "Sample"}), http.StatusOK)
+	admin.must(admin.api(http.MethodPut, path, map[string]any{"name": "Copiers"}), http.StatusOK)
 	admin.must(admin.api(http.MethodGet, path, nil), http.StatusOK).Data(t, &made)
 
-	if made.Comment != "Just for demonstration purpose." {
+	if made.Comment != "Only for the ones on the third floor." {
 		t.Errorf("the template's comment reads %q after a change saying nothing of it", made.Comment)
 	}
 

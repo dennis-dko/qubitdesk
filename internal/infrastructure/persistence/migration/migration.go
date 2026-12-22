@@ -412,6 +412,8 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261224030000: {UP: func(d migration.Datasource) error { return addUserOutOfOfficeSubstitute(d, dialect) }},
 		20261224040000: {UP: func(d migration.Datasource) error { return shipTheOwnerAwayJob(d, dialect) }},
 		20261225010000: {UP: addResponseTemplateComment},
+		20261225020000: {UP: func(d migration.Datasource) error { return shipTheTextModules(d, dialect) }},
+		20261225030000: {UP: func(d migration.Datasource) error { return shipTheMiscFAQCategory(d, dialect) }},
 	})
 }
 
@@ -3631,4 +3633,67 @@ func shipTheOwnerAwayJob(d migration.Datasource, dialect string) error {
 // keeps them, as the other entries of the administration carry one.
 func addResponseTemplateComment(d migration.Datasource) error {
 	return exec(d, `ALTER TABLE response_templates ADD COLUMN comment VARCHAR(2000) NOT NULL DEFAULT ''`)
+}
+
+// shipTheTextModules gives an installation the answer templates the help desk
+// QubitDesk follows ships: a salutation in English and one in German, offered
+// in every queue, and an example kept retired, its comment saying what it is
+// for. Each greets the ticket's contact by name, which is the contact's first
+// and last name together. A name an installation has taken already is left to
+// it.
+func shipTheTextModules(d migration.Datasource, dialect string) error {
+	named := sqldb.Rebind(dialect, "SELECT COUNT(*) FROM response_templates WHERE name = ?")
+	insert := sqldb.Rebind(dialect, "INSERT INTO response_templates (name, subject, body, comment, valid) "+
+		"VALUES (?, '', ?, ?, ?)")
+
+	for _, template := range []struct {
+		name, body, comment string
+		valid               bool
+	}{
+		{"Salutation", "Dear <QBD_TICKET_Contact>,\n\nthank you for your message.", "", true},
+		{"Anrede", "Sehr geehrte/r <QBD_TICKET_Contact>,\n\nvielen Dank für Ihre Nachricht.", "", true},
+		{"Example", "Lorem ipsum dolor sit amet, vis an tibique adversarium, est error commodo atomorum ne, " +
+			"veniam utamur iudicabit qui cu. Cu insolens tincidunt mea, sensibus repudiare eu per. Decore vivendum " +
+			"reprimique mel cu, nemore vocibus cum ne. Ad invenire consequat nam. Mea vidit labores id, quando " +
+			"consetetur mei eu.", "Just for demonstration purpose.", false},
+	} {
+		var count int64
+
+		if err := d.SQL.QueryRow(named, template.name).Scan(&count); err != nil {
+			return fmt.Errorf("asking whether the answer template %q is there: %w", template.name, err)
+		}
+
+		if count > 0 {
+			continue
+		}
+
+		if _, err := d.SQL.Exec(insert, template.name, template.body, template.comment, template.valid); err != nil {
+			return fmt.Errorf("shipping the answer template %q: %w", template.name, err)
+		}
+	}
+
+	return nil
+}
+
+// shipTheMiscFAQCategory gives the knowledge base the category the help desk
+// QubitDesk follows ships for whatever has no heading of its own. A name an
+// installation has taken already is left to it.
+func shipTheMiscFAQCategory(d migration.Datasource, dialect string) error {
+	var count int64
+
+	if err := d.SQL.QueryRow(sqldb.Rebind(dialect, "SELECT COUNT(*) FROM faq_categories WHERE name = ?"), "Misc").
+		Scan(&count); err != nil {
+		return fmt.Errorf("asking whether the category Misc is there: %w", err)
+	}
+
+	if count > 0 {
+		return nil
+	}
+
+	if _, err := d.SQL.Exec(sqldb.Rebind(dialect, "INSERT INTO faq_categories (name, description, valid) VALUES (?, ?, ?)"),
+		"Misc", "Misc articles", true); err != nil {
+		return fmt.Errorf("shipping the category Misc: %w", err)
+	}
+
+	return nil
 }

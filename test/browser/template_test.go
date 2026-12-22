@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,8 +13,9 @@ import (
 // An answer template is set up on the ticket setup screen for a queue, with a
 // comment it shows again when it is opened, and whoever writes in a ticket of
 // that queue starts an article from it: its subject where the article has none,
-// its text after what is written already, the ticket's placeholders filled. A
-// template of another queue is not offered.
+// its text after what is written already, the ticket's placeholders filled. It
+// is offered beside the salutations the installation ships, and neither a
+// template of another queue nor a retired one is.
 func TestAnArticleStartsFromAnAnswerTemplate(t *testing.T) {
 	t.Parallel()
 
@@ -72,8 +74,8 @@ func TestAnArticleStartsFromAnAnswerTemplate(t *testing.T) {
 	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#form-article [name="template"] option')]
 		.filter((option) => option.value).map((option) => option.textContent))`, &offered)
 
-	if len(offered) != 1 || offered[0] != "Desk thanks" {
-		t.Fatalf("the article offers the templates %v; want the desk's alone", offered)
+	if want := []string{"Anrede", "Desk thanks", "Salutation"}; !slices.Equal(offered, want) {
+		t.Fatalf("the article offers the templates %v; want %v", offered, want)
 	}
 
 	// Chosen from script rather than through SetValue, which reads the value back:
