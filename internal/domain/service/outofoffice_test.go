@@ -75,7 +75,9 @@ func TestAnAbsenceIsRefusedWhereItCannotHold(t *testing.T) {
 		t.Fatalf("take the leaver out of use: %v", err)
 	}
 
-	today := model.CalendarDay(time.Now())
+	// The day in the zone the accounts keep here: for an hour or two after midnight
+	// in Berlin it is not the machine's, and yesterday's was not over yet.
+	today := model.CalendarDay(time.Now().UTC())
 	standing := &model.OutOfOffice{Start: today, End: today.AddDate(0, 0, 2), SubstituteID: &colleague.ID}
 
 	if _, err := f.userDomain.SetOutOfOffice(ctx, away.ID, standing, "UTC"); err != nil {
