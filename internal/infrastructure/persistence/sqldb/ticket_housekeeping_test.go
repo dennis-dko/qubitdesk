@@ -312,12 +312,18 @@ func TestAJobKeptWithCriteriaIsReadAsAFilter(t *testing.T) {
 		"Kept", "", true, `{"queueIds":[3],"locked":true}`)
 
 	jobs, err := sqldb.NewJobRepository(tables.db, sqldb.DialectSQLite).GetAll(ctx)
-	if err != nil || len(jobs) != 1 {
-		t.Fatalf("read %d jobs, %v", len(jobs), err)
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	if want := asked(idsIn(model.FieldQueue, 3), yesNo(model.FieldLocked, true)); !reflect.DeepEqual(jobs[0].Filter, want) {
-		t.Errorf("the kept job reads %+v; want %+v", jobs[0].Filter, want)
+	// Beside the job an installation ships for an owner who is away.
+	at := slices.IndexFunc(jobs, func(job *model.Job) bool { return job.Name == "Kept" })
+	if at < 0 {
+		t.Fatalf("the kept job is not among %d read", len(jobs))
+	}
+
+	if want := asked(idsIn(model.FieldQueue, 3), yesNo(model.FieldLocked, true)); !reflect.DeepEqual(jobs[at].Filter, want) {
+		t.Errorf("the kept job reads %+v; want %+v", jobs[at].Filter, want)
 	}
 }
 

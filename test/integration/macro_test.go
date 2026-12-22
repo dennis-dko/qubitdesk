@@ -5,6 +5,7 @@ package integration
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
 )
@@ -68,7 +69,10 @@ func TestAMacroIsSetUpOverHTTP(t *testing.T) {
 
 	admin.must(admin.api(http.MethodGet, "/macros", nil), http.StatusOK).Data(t, &list)
 
-	if len(list.Items) != 1 || len(list.Steps) == 0 || list.Steps[0].Type != "StateSet" ||
+	// Beside the macro an installation ships for an owner who is away.
+	listed := slices.ContainsFunc(list.Items, func(macro macroResponse) bool { return macro.ID == made.ID })
+
+	if !listed || len(list.Steps) == 0 || list.Steps[0].Type != "StateSet" ||
 		list.Steps[0].Parameters[0].Name != "stateId" || list.Steps[0].Parameters[0].Kind != "state" ||
 		!list.Steps[0].Parameters[0].Required {
 		t.Errorf("the list reads %+v; want the macro and every step with what it reads", list)

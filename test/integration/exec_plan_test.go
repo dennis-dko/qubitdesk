@@ -54,7 +54,10 @@ func TestAnExecutionPlanIsSetUpOverHTTP(t *testing.T) {
 
 	admin.must(admin.api(http.MethodGet, "/exec-plans", nil), http.StatusOK).Data(t, &list)
 
-	if len(list.Items) != 1 || !slices.Contains(list.Events, "TicketCreate") || !slices.Contains(list.Events, "ArticleCreate") {
+	// Beside the two plans an installation ships for an owner who is away.
+	listed := slices.ContainsFunc(list.Items, func(plan execPlanResponse) bool { return plan.ID == made.ID })
+
+	if !listed || !slices.Contains(list.Events, "TicketCreate") || !slices.Contains(list.Events, "ArticleCreate") {
 		t.Errorf("the list reads %+v; want the plan and the events there are", list)
 	}
 

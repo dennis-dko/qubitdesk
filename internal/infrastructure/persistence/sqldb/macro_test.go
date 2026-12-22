@@ -58,7 +58,7 @@ func TestAMacroKeepsItsStepsInOrder(t *testing.T) {
 	}
 
 	var left int
-	if err := db.QueryRow("SELECT COUNT(*) FROM macro_actions").Scan(&left); err != nil || left != 0 {
+	if err := db.QueryRow("SELECT COUNT(*) FROM macro_actions WHERE macro_id = ?", made.ID).Scan(&left); err != nil || left != 0 {
 		t.Errorf("deleting the macro left %d of its steps, %v", left, err)
 	}
 

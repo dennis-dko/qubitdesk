@@ -410,6 +410,7 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261224010000: {UP: func(d migration.Datasource) error { return addUserOutOfOfficeStart(d, dialect) }},
 		20261224020000: {UP: func(d migration.Datasource) error { return addUserOutOfOfficeEnd(d, dialect) }},
 		20261224030000: {UP: func(d migration.Datasource) error { return addUserOutOfOfficeSubstitute(d, dialect) }},
+		20261224040000: {UP: func(d migration.Datasource) error { return shipTheOwnerAwayJob(d, dialect) }},
 	})
 }
 
@@ -3507,4 +3508,120 @@ func addUserOutOfOfficeEnd(d migration.Datasource, dialect string) error {
 func addUserOutOfOfficeSubstitute(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE users ADD COLUMN out_of_office_substitute %s REFERENCES users(id)`,
 		foreignKeyID(dialect)))
+}
+
+// The job the help desk QubitDesk follows ships for an owner who is away with
+// nobody covering, under its names, with its macro and its two plans.
+const (
+	ownerAwayJob       = "Owner Out Of Office - unlock ticket"
+	ownerAwayMacro     = `Macro for Job "Owner Out Of Office - unlock ticket"`
+	ownerAwayEventPlan = `Event based Execution Plan for Job "Owner Out Of Office - unlock ticket"`
+	ownerAwayTimePlan  = `Time based Execution Plan for Job "Owner Out Of Office - unlock ticket"`
+)
+
+// shipTheOwnerAwayJob ships the job that frees what an owner who is away with
+// nobody covering holds locked: a ticket new or open, or waiting for a reminder
+// whose moment has come, is unlocked and its owner taken off it, so that the
+// team can take it - when something is written to it, and four times a day for
+// the rest. Shipped switched on, as the reference ships it: it does nothing
+// until somebody is away with nobody named to cover.
+//
+// It is written as the repositories keep it, frozen as this version kept it,
+// and only where none of its four names is taken: a macro, a plan or a job an
+// installation named so is its own, and shipping beside it would fail on the
+// name or run somebody else's steps.
+func shipTheOwnerAwayJob(d migration.Datasource, dialect string) error {
+	query := func(statement string) string { return sqldb.Rebind(dialect, statement) }
+
+	idOf := func(table, name string) (int64, error) {
+		var count, id int64
+
+		err := d.SQL.QueryRow(query("SELECT COUNT(*), COALESCE(MAX(id), 0) FROM "+table+" WHERE name = ?"), name).
+			Scan(&count, &id)
+
+		return id, err
+	}
+
+	records := [][2]string{
+		{"jobs", ownerAwayJob}, {"macros", ownerAwayMacro},
+		{"exec_plans", ownerAwayEventPlan}, {"exec_plans", ownerAwayTimePlan},
+	}
+
+	for _, record := range records {
+		if taken, err := idOf(record[0], record[1]); err != nil || taken != 0 {
+			return err
+		}
+	}
+
+	held := func(values ...string) map[string]any {
+		return map[string]any{"field": values[0], "operator": values[1], "values": values[2:]}
+	}
+
+	awayAndHeld := []map[string]any{
+		held("ownerOutOfOffice", "is", "true"), {"field": "ownerSubstitute", "operator": "empty"},
+		held("locked", "is", "true"),
+	}
+
+	filter, err := json.Marshal(map[string]any{"groups": []map[string]any{
+		{"conditions": append(slices.Clone(awayAndHeld),
+			held("stateType", "in", "pending-reminder"), held("pendingOver", "is", "true"))},
+		{"conditions": append(slices.Clone(awayAndHeld), held("stateType", "in", "new", "open"))},
+	}})
+	if err != nil {
+		return err
+	}
+
+	statements := []struct {
+		statement string
+		args      []any
+	}{
+		{"INSERT INTO macros (name, description, valid) VALUES (?, ?, ?)",
+			[]any{ownerAwayMacro, "Unlocks the ticket and takes its owner off it.", true}},
+		{"INSERT INTO exec_plans (name, description, valid, type, parameters) VALUES (?, ?, ?, ?, ?)",
+			[]any{ownerAwayEventPlan, "When something is written to the ticket.", true, "EventBased",
+				`{"events":["ArticleCreate"]}`}},
+		{"INSERT INTO exec_plans (name, description, valid, type, parameters) VALUES (?, ?, ?, ?, ?)",
+			[]any{ownerAwayTimePlan, "Every day at midnight, six, noon and six in the evening.", true, "TimeBased",
+				`{"weekdays":[0,1,2,3,4,5,6],"times":[0,360,720,1080]}`}},
+		{"INSERT INTO jobs (name, description, valid, criteria) VALUES (?, ?, ?, ?)",
+			[]any{ownerAwayJob, "Frees what an owner who is away with nobody covering holds locked - new or open, or " +
+				"waiting for a reminder that has come - so that the team can take it.", true, string(filter)}},
+	}
+
+	for _, each := range statements {
+		if _, err := d.SQL.Exec(query(each.statement), each.args...); err != nil {
+			return fmt.Errorf("shipping %v: %w", each.args[0], err)
+		}
+	}
+
+	ids := map[string]int64{}
+
+	for _, record := range records {
+		id, err := idOf(record[0], record[1])
+		if err != nil {
+			return err
+		}
+
+		ids[record[1]] = id
+	}
+
+	for _, each := range []struct {
+		statement string
+		args      []any
+	}{
+		{"INSERT INTO macro_actions (macro_id, position, type, parameters) VALUES (?, ?, ?, ?)",
+			[]any{ids[ownerAwayMacro], 0, "LockSet", `{"locked":"false"}`}},
+		{"INSERT INTO macro_actions (macro_id, position, type, parameters) VALUES (?, ?, ?, ?)",
+			[]any{ids[ownerAwayMacro], 1, "OwnerSet", `{}`}},
+		{"INSERT INTO job_macros (job_id, macro_id, position) VALUES (?, ?, ?)",
+			[]any{ids[ownerAwayJob], ids[ownerAwayMacro], 0}},
+		{"INSERT INTO job_plans (job_id, plan_id) VALUES (?, ?)", []any{ids[ownerAwayJob], ids[ownerAwayEventPlan]}},
+		{"INSERT INTO job_plans (job_id, plan_id) VALUES (?, ?)", []any{ids[ownerAwayJob], ids[ownerAwayTimePlan]}},
+	} {
+		if _, err := d.SQL.Exec(query(each.statement), each.args...); err != nil {
+			return fmt.Errorf("joining the job for an owner away: %w", err)
+		}
+	}
+
+	return nil
 }
