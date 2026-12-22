@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // callTimeout bounds one command. A cold browser start lands inside it.
@@ -81,7 +83,7 @@ func openBrowser(t *testing.T) *browser {
 	// Its own profile, thrown away with the test: a shared one carries cookies,
 	// a remembered window size and a session store, and this suite is about what
 	// a browser does with a fresh page.
-	profile := filepath.Join(t.TempDir(), "profile")
+	profile := filepath.Join(tempdir.New(t), "profile")
 	if err := os.MkdirAll(profile, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -102,10 +104,7 @@ func openBrowser(t *testing.T) *browser {
 		t.Fatalf("starting Firefox: %v", err)
 	}
 
-	t.Cleanup(func() {
-		_ = cmd.Process.Kill()
-		_, _ = cmd.Process.Wait()
-	})
+	t.Cleanup(func() { b.end(cmd.Process) })
 
 	// Firefox opens the port a moment after the process exists.
 	deadline := time.Now().Add(45 * time.Second)
@@ -125,12 +124,47 @@ func openBrowser(t *testing.T) *browser {
 		time.Sleep(250 * time.Millisecond)
 	}
 
-	t.Cleanup(func() { _ = b.conn.Close() })
-
 	b.call("session.new", map[string]any{"capabilities": map[string]any{}})
 	b.context = b.firstContext()
 
 	return b
+}
+
+// end closes Firefox and waits until it is gone.
+//
+// Asked to close rather than killed, because on Windows the process started above
+// is Firefox's launcher, which ends with its browser where that is closed and ahead
+// of it where it is killed itself. The browser then held its profile open for longer
+// than the profile's removal waits, and every case of a run on a busy machine failed
+// after it had passed. One that never opened its port cannot be asked, and one that
+// does not answer is not waited for without end.
+func (b *browser) end(started *os.Process) {
+	gone := make(chan struct{})
+
+	go func() {
+		defer close(gone)
+
+		_, _ = started.Wait()
+	}()
+
+	if b.conn != nil {
+		defer func() { _ = b.conn.Close() }()
+
+		b.next++
+
+		if b.conn.WriteJSON(map[string]any{
+			"id": b.next, "method": "browser.close", "params": map[string]any{},
+		}) == nil {
+			select {
+			case <-gone:
+				return
+			case <-time.After(callTimeout):
+			}
+		}
+	}
+
+	_ = started.Kill()
+	<-gone
 }
 
 // freePort asks the operating system for one nobody is using, so two packages
