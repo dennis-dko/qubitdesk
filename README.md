@@ -77,12 +77,22 @@ first — `task readme:pictures` takes them again.
   </tr>
   <tr>
     <td valign="top">
+      <img src="doc/image/answer.png" alt="An answer being written in a ticket: started from a text module with the customer's name filled in, a list of questions in it, and over it the tools for bold, colours, lists, links and tables">
+      <p><b>Written as it will look.</b> An answer starts from a text module with the ticket's values filled in, and goes out by mail with its lists, tables, links and colours. The same editor writes signatures, notifications, macros and the knowledge base.</p>
+    </td>
+    <td valign="top">
       <img src="doc/image/portal.png" alt="The customer portal: the customer's own ticket, the knowledge base articles meant for customers, and a form to open a ticket">
       <p><b>A portal for customers.</b> Their tickets and their organisation's where allowed, answered with files of their own; never an internal note, a queue or an owner. A ticket opened there lands in the queue the portal offers.</p>
     </td>
+  </tr>
+  <tr>
     <td valign="top">
       <img src="doc/image/faq.png" alt="The knowledge base: four articles in two categories, each saying who may read it - the staff alone, customers signed in as well, or anybody">
       <p><b>A knowledge base that knows its readers.</b> Each article for the staff, for customers signed in, or for anybody — and found by customers in the portal and by anybody from the sign-in screen.</p>
+    </td>
+    <td valign="top">
+      <img src="doc/image/article.png" alt="An article of the knowledge base about connecting to the VPN from home: its category, who may read it, three numbered steps and a heading over what to do when the connection drops">
+      <p><b>Steps that read as steps.</b> Headings, numbered lists, tables and links; what is copied from another program keeps its formatting when it is pasted.</p>
     </td>
   </tr>
   <tr>

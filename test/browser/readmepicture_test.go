@@ -33,10 +33,10 @@ const readmePictures = "QUBITDESK_README_PICTURES"
 // moves on. So none of them is edited by hand. This installs QubitDesk the way
 // somebody trying it out does - no database, the installer answered with the
 // demo - and photographs the screens that show the help desk the demo fills in:
-// tickets in conversation with their customers, configuration items, a change
-// carried out in work orders, the knowledge base, and the portal a customer
-// signs in to. A changed screen is one command away from a new picture: task
-// readme:pictures.
+// tickets in conversation with their customers, an answer as it is written,
+// configuration items, a change carried out in work orders, the knowledge base,
+// and the portal a customer signs in to. A changed screen is one command away from
+// a new picture: task readme:pictures.
 //
 // It is a camera rather than a check, so it runs only when asked and skips
 // everywhere else, CI included. What it would assert is asserted screen by
@@ -92,6 +92,8 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 	p.waitShown("#ticket-articles")
 	p.shootCard(into, "ticket", "#ticket-detail",
 		"#form-article", "#ticket-history", "#ticket-links", "#form-ticket-merge")
+	p.startFromTheTemplate("Ask for details")
+	p.shootCard(into, "answer", "#form-article")
 
 	p.showView("assets")
 	p.shootCard(into, "inventory", "#configitem-card")
@@ -104,6 +106,9 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 
 	p.showView("faq")
 	p.shootCard(into, "faq", "#faq-card")
+	p.pressRowOf("#table-faq", "Connecting to the VPN")
+	p.waitShown("#faq-article")
+	p.shootCard(into, "article", "#faq-article")
 
 	p.showView("admin")
 	p.showTabOf("#log-card")
