@@ -359,7 +359,7 @@ func (s *TicketApplicationService) answerAutomatically(
 	receipt := &model.Article{
 		TicketID: ticket.ID, Sender: model.SenderSystem, Channel: model.ChannelEmail, CustomerVisible: true,
 		Subject: hooked(hook, "", &model.Article{Subject: mail.Subject}, ticket),
-		Body:    fillPlaceholders(text, around.words(""), nil, queue, sender),
+		Body:    fillPlaceholders(text, around.words(""), writing{}, queue, sender),
 		From:    from.String(), To: to, MessageID: newMessageID(ticket.Number, from.Address),
 		InReplyTo: mail.MessageID, CreatedAt: now, Sending: &model.ArticleSending{NextAttemptAt: &now},
 	}

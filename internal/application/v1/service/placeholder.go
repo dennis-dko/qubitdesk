@@ -1,11 +1,14 @@
 package service
 
 import (
+	"context"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // writerTag is one of the placeholders for the agent writing,
@@ -23,9 +26,9 @@ var (
 // dash; one they have and leave empty - an agent with no last name - as
 // nothing.
 func fillPlaceholders(
-	text string, ticket map[string]string, writer *Principal, queue *model.Queue, sender model.MailAddress,
+	text string, ticket map[string]string, writer writing, queue *model.Queue, sender model.MailAddress,
 ) string {
-	text = fillFamily(text, writerTag, writerWords(writer))
+	text = fillFamily(text, writerTag, writer.words())
 	text = fillFamily(text, queueTag, queueWords(queue, sender))
 
 	return fillTags(text, ticket)
@@ -43,20 +46,47 @@ func fillFamily(text string, tag *regexp.Regexp, words map[string]string) string
 	})
 }
 
-// writerWords are what <QBD_CURRENT_...> is filled with. An account has one
-// name, so its first name is the name's first word and its last name the
-// rest; UserFirstname and UserLastname say the same as Firstname and Lastname.
-func writerWords(writer *Principal) map[string]string {
-	if writer == nil || writer.User == nil {
+// writing is the agent a text is filled for: the account writing and the
+// contact it hangs on, whose parts name it. The application, which writes for
+// nobody, is the writing with no account.
+type writing struct {
+	account *model.User
+	contact *model.Contact
+}
+
+// writingOf is caller as a text names them: their account and the contact it
+// hangs on, where it hangs on one.
+func writingOf(ctx context.Context, contacts repository.ContactRepository, caller *Principal) (writing, error) {
+	if caller == nil || caller.User == nil {
+		return writing{}, nil
+	}
+
+	contact, err := contacts.GetByAccountID(ctx, caller.User.ID)
+	if err != nil && apperror.KindOf(err) != apperror.KindNotFound {
+		return writing{}, err
+	}
+
+	return writing{account: caller.User, contact: contact}, nil
+}
+
+// words are what <QBD_CURRENT_...> is filled with. The first and last name are
+// the parts the account's contact divides its name into - a contact whose
+// parts somebody gave, Ana Maria and da Silva, keeps them - and, for an account
+// hanging on none, the parts a contact would divide the name into, so that a
+// text never names its agent otherwise than the agent's contact does.
+// UserFirstname and UserLastname say the same as Firstname and Lastname.
+func (w writing) words() map[string]string {
+	if w.account == nil {
 		return map[string]string{}
 	}
 
-	user := writer.User
-	first, last, _ := strings.Cut(strings.TrimSpace(user.Name), " ")
-	last = strings.TrimSpace(last)
+	first, last := model.SplitName(w.account.Name)
+	if w.contact != nil {
+		first, last = w.contact.FirstName, w.contact.LastName
+	}
 
 	return map[string]string{
-		"id": strconv.FormatUint(uint64(user.ID), 10), "login": user.Email, "email": user.Email,
+		"id": strconv.FormatUint(uint64(w.account.ID), 10), "login": w.account.Email, "email": w.account.Email,
 		"firstname": first, "userfirstname": first, "lastname": last, "userlastname": last,
 	}
 }

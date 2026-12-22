@@ -123,6 +123,11 @@ func (s *ResponseTemplateApplicationService) ForTicket(
 		return nil, err
 	}
 
+	writer, err := writingOf(ctx, s.refs.Customers.Contacts, caller)
+	if err != nil {
+		return nil, err
+	}
+
 	words := around.words(languageOf(caller))
 	offered := make([]model.ResponseTemplate, 0, len(templates))
 
@@ -132,9 +137,9 @@ func (s *ResponseTemplateApplicationService) ForTicket(
 		}
 
 		filled := *template
-		filled.Subject = shortened(fillPlaceholders(template.Subject, words, caller, queue, sender),
+		filled.Subject = shortened(fillPlaceholders(template.Subject, words, writer, queue, sender),
 			model.MaxTicketTitleLength)
-		filled.Body = fillPlaceholders(template.Body, words, caller, queue, sender)
+		filled.Body = fillPlaceholders(template.Body, words, writer, queue, sender)
 		offered = append(offered, filled)
 	}
 
@@ -169,7 +174,12 @@ func (s *ResponseTemplateApplicationService) Signature(
 		return "", err
 	}
 
-	return fillPlaceholders(queue.Signature, around.words(languageOf(caller)), caller, queue, sender), nil
+	writer, err := writingOf(ctx, s.refs.Customers.Contacts, caller)
+	if err != nil {
+		return "", err
+	}
+
+	return fillPlaceholders(queue.Signature, around.words(languageOf(caller)), writer, queue, sender), nil
 }
 
 // languageOf is the language the caller reads in; none for a caller who is no

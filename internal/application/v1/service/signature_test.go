@@ -5,13 +5,13 @@ import (
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // An answer by mail is signed with its queue's signature: its placeholders
-// filled for the ticket, for the agent writing - their first and last name, the
-// first word of their name and the rest - and for the queue, one naming nothing
-// written as a dash. A queue without a signature signs nothing, and a ticket
+// filled for the ticket, for the agent writing - their first and last name -
+// and for the queue, one naming nothing written as a dash. A queue without a signature signs nothing, and a ticket
 // the caller may not read is not found. An answer template fills the same
 // placeholders.
 func TestAnAnswerIsSignedWithItsQueuesSignature(t *testing.T) {
@@ -50,5 +50,45 @@ func TestAnAnswerIsSignedWithItsQueuesSignature(t *testing.T) {
 	if offered, err := f.templates.ForTicket(ctx, f.agent, printer.ID); err != nil || len(offered) != 1 ||
 		offered[0].Body != "Thanks, Agnes." {
 		t.Errorf("the template reads %+v (%v); want the agent's first name filled", offered, err)
+	}
+}
+
+// The agent writing is named as the contact their account hangs on divides
+// their name - Ana Maria and da Silva, parts somebody gave - and, where the
+// account hangs on none, as a contact divides a name that arrives whole, at its
+// last space: a text signed for a customer never names its agent otherwise
+// than the agent's own contact does.
+func TestTheAgentWritingIsNamedAsTheirContactDividesTheName(t *testing.T) {
+	ctx := context.Background()
+	f := newTemplating(t)
+	f.agent.User.Name = "Ana Maria da Silva"
+
+	f.make(t, command.ResponseTemplateCommand{Name: ptr("Signed"),
+		Body: ptr("<QBD_CURRENT_UserFirstname>|<QBD_CURRENT_UserLastname>")})
+
+	printer := f.open(t, f.agent, f.desk, "Printer")
+
+	named := func() string {
+		t.Helper()
+
+		offered, err := f.templates.ForTicket(ctx, f.agent, printer.ID)
+		if err != nil || len(offered) != 1 {
+			t.Fatalf("the agent is offered %+v (%v); want the one template", offered, err)
+		}
+
+		return offered[0].Body
+	}
+
+	if got := named(); got != "Ana Maria da|Silva" {
+		t.Errorf("an agent on no contact is named %q; want the name divided at its last space", got)
+	}
+
+	if _, err := f.customers.Contacts.Save(ctx, &model.Contact{FirstName: "Ana Maria", LastName: "da Silva",
+		Name: "Ana Maria da Silva", AccountID: &f.agent.User.ID, Valid: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := named(); got != "Ana Maria|da Silva" {
+		t.Errorf("an agent whose contact divides the name is named %q; want the contact's parts", got)
 	}
 }
