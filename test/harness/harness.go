@@ -594,8 +594,8 @@ func driverDSN(dialect, user, password, host, port, name string) string {
 	return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", user, password, host, port, name)
 }
 
-// databaseCounter numbers the throwaway databases. Tests can run in parallel,
-// so it is incremented atomically.
+// databaseCounter numbers the throwaway databases of this process. Tests can
+// run in parallel, so it is incremented atomically.
 var databaseCounter atomic.Int64
 
 // createTestDatabase creates an empty database and drops it when the test ends.
@@ -611,7 +611,12 @@ func createTestDatabase(t *testing.T, dialect, adminDSN string) string {
 
 	// Lower case and no punctuation: an identifier that would need quoting
 	// everywhere it appears is a poor choice for a name generated in a test.
-	name := fmt.Sprintf("qubitdesk_it_%d_%d", time.Now().UnixNano()%1e9, databaseCounter.Add(1))
+	//
+	// The process as well as the moment and the number, because a suite dealt
+	// out to several processes asks one server from all of them: the clock here
+	// moves in steps, so two that started together took the same name fourteen
+	// times in one run.
+	name := fmt.Sprintf("qubitdesk_it_%d_%d_%d", os.Getpid(), time.Now().UnixNano()%1e9, databaseCounter.Add(1))
 
 	if _, err := db.Exec("CREATE DATABASE " + name); err != nil {
 		t.Fatalf("cannot create the test database %s: %v", name, err)
