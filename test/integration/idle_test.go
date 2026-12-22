@@ -43,21 +43,27 @@ func TestASessionThatNobodyUsesEnds(t *testing.T) {
 // is using is not an idle timeout, it is a shorter lifetime with a confusing
 // name.
 //
-// Four seconds against two-second steps. The last use is written down once its
-// record is half the timeout old, so here at every step, and a runner stalling
-// for most of two seconds still finds the session in use - three seconds left
-// one second, and a stall on CI once took it. One step's last use going
-// unwritten is still caught: two steps are the whole timeout.
+// Six seconds against steps of 3.6. The last use is written down once its record
+// is half the timeout old, so here at every step, and a runner stalling for most
+// of two seconds still finds the session in use - three seconds left one second,
+// and a stall on CI once took it. One step's last use going unwritten is still
+// caught: two steps are past the whole timeout.
+//
+// The steps stand clear of the half and of the whole, because MySQL keeps a
+// moment to the second and rounds it. At two-second steps against four, a use
+// written down half a second late was not yet half the timeout old at one step
+// and past the whole of it at the next, which ended a session in use - two of
+// sixteen, measured with sessions opened just before a second was up.
 func TestASessionInConstantUseSurvivesTheIdleTimeout(t *testing.T) {
 	t.Parallel()
 
-	a := start(t, "SESSION_IDLE=4s")
+	a := start(t, "SESSION_IDLE=6s")
 	admin := a.signInAsAdmin("a-much-better-password")
 	answered := time.Now()
 
-	// Eight seconds of work: twice the timeout, never idle for it.
-	for step := range 4 {
-		time.Sleep(2 * time.Second)
+	// Close to eleven seconds of work, never idle for the timeout.
+	for step := range 3 {
+		time.Sleep(3600 * time.Millisecond)
 
 		sent := time.Now()
 		r := admin.api(http.MethodGet, "/me", nil)
