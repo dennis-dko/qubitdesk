@@ -28138,7 +28138,11 @@ async function refreshAll() {
   // screen from the first paint and hold nothing until their request lands.
   //
   // Cleared here rather than only set at the end, so a second pass says
-  // "loading" again while it runs.
+  // "loading" again while it runs - and set by the newest pass alone. Every save
+  // reloads the screens, so a second save made while the first one's reload is on
+  // its way has two of them running, and the older one ending first said the page
+  // was loaded with the rows the second save changed still to be drawn.
+  const newest = beginLoad(document.documentElement);
   document.documentElement.dataset.loaded = 'no';
 
   await loadMe();
@@ -28184,7 +28188,7 @@ async function refreshAll() {
     // rest until the password is replaced, so there is nothing else coming.
     // Saying "still loading" here would be waiting for requests that are never
     // going to be made.
-    document.documentElement.dataset.loaded = 'yes';
+    if (newest()) document.documentElement.dataset.loaded = 'yes';
 
     return;
   }
@@ -28214,7 +28218,7 @@ async function refreshAll() {
   await loadOpenIDLink();
   fillSettingsForm();
 
-  document.documentElement.dataset.loaded = 'yes';
+  if (newest()) document.documentElement.dataset.loaded = 'yes';
 }
 
 function wireForms() {
