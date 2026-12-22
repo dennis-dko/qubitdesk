@@ -27,6 +27,8 @@ func TestAMacroIsPutTogetherStepByStep(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
+	const escalated = "<p>Escalated by the <strong>desk</strong>.</p>"
+
 	p.run("open the automation", p.openScreen("automation"), p.startCreating("macro"))
 
 	p.run("name it", chromedp.SetValue(`#form-macro [name="name"]`, "Escalate", chromedp.ByQuery))
@@ -35,8 +37,7 @@ func TestAMacroIsPutTogetherStepByStep(t *testing.T) {
 		p.chooseOptionByText(`#macro-steps > li:nth-child(1) [data-parameter="priorityId"]`, "1 very high"))
 	p.run("say so",
 		p.chooseOptionByText("#macro-step-kind", "Add an article"), p.click("#macro-add-step"),
-		chromedp.SetValue(`#macro-steps > li:nth-child(2) [data-parameter="body"]`, "Escalated by the desk.",
-			chromedp.ByQuery))
+		writeFormatted(`#macro-steps > li:nth-child(2) [data-parameter="body"]`, escalated))
 	p.run("and delete it",
 		p.chooseOptionByText("#macro-step-kind", "Delete the ticket"), p.click("#macro-add-step"))
 
@@ -69,7 +70,7 @@ func TestAMacroIsPutTogetherStepByStep(t *testing.T) {
 
 	want := []macroStep{
 		{Type: "ArticleCreate", Parameters: map[string]string{
-			"channel": "note", "body": "Escalated by the desk.", "customerVisible": "false",
+			"channel": "note", "body": "Escalated by the desk.", "bodyHtml": escalated, "customerVisible": "false",
 		}},
 		{Type: "PrioritySet", Parameters: map[string]string{"priorityId": saved.VeryHigh}},
 	}
@@ -86,8 +87,8 @@ func TestAMacroIsPutTogetherStepByStep(t *testing.T) {
 		t.Errorf("the opened macro's priority step names %q, want %q", got, saved.VeryHigh)
 	}
 
-	if got := p.value(`#macro-steps > li:nth-child(1) [data-parameter="body"]`); got != "Escalated by the desk." {
-		t.Errorf("the opened macro's article says %q", got)
+	if got := p.markupIn(`#macro-steps > li:nth-child(1) [data-parameter="body"]`); got != escalated {
+		t.Errorf("the opened macro's article says %q; want it as it was formatted", got)
 	}
 
 	p.run("rename it",

@@ -285,6 +285,44 @@ func TestANotificationIsToldAsItWasFormatted(t *testing.T) {
 	}
 }
 
+// What a macro's step writes is kept as the API formats it, and the ticket its job
+// takes gets an article formatted the same.
+func TestAJobWritesWhatItsMacroSaysAsItWasFormatted(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+	printer := openTicket(t, admin, desk, "Printer", nil)
+
+	var made, read macroResponse
+
+	admin.must(admin.api(http.MethodPost, "/macros", map[string]any{"name": "Greet", "actions": []map[string]any{
+		{"type": "ArticleCreate", "parameters": map[string]string{"channel": "note", "bodyHtml": formatted}},
+	}}), http.StatusCreated).Data(t, &made)
+	admin.must(admin.api(http.MethodGet, path("/macros/", made.ID, ""), nil), http.StatusOK).Data(t, &read)
+
+	if kept := read.Actions[0].Parameters; kept["body"] != formattedWords || kept["bodyHtml"] != formattedKept {
+		t.Errorf("the step is kept as %q and %q\nwant                %q and %q",
+			kept["body"], kept["bodyHtml"], formattedWords, formattedKept)
+	}
+
+	var job struct {
+		ID uint `json:"id"`
+	}
+
+	admin.must(admin.api(http.MethodPost, "/jobs", map[string]any{
+		"name": "Greet the desk", "filter": queueFilter(desk), "macroIds": []uint{made.ID},
+	}), http.StatusCreated).Data(t, &job)
+	admin.must(admin.api(http.MethodPost, path("/jobs/", job.ID, "/run"), nil), http.StatusOK, http.StatusCreated)
+
+	articles := formattedArticles(t, admin, "/tickets", printer.ID)
+
+	if last := articles[len(articles)-1]; last.Body != formattedWords || last.BodyHTML != formattedKept {
+		t.Errorf("the job wrote %q and %q\nwant      %q and %q", last.Body, last.BodyHTML, formattedWords, formattedKept)
+	}
+}
+
 // A formatted text module goes into the database as the API writes it down and
 // is offered for a ticket with the ticket's own title in it, in its words and
 // in its markup, where a title that looks like markup stays a title. New words

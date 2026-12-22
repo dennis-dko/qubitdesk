@@ -167,9 +167,9 @@ func (s *MacroApplicationService) apply(ctx context.Context, macro *model.Macro,
 }
 
 // step is a step as it is kept: of a type there is, with the parameters its
-// type defines and no other, each holding what its kind allows. A value left
-// empty is left out, which for a person, a contact or an organisation is what
-// clears the ticket's.
+// type defines and no other, each holding what its kind allows, and a long text
+// as it was formatted. A value left empty is left out, which for a person, a
+// contact or an organisation is what clears the ticket's.
 func (s *MacroApplicationService) step(
 	ctx context.Context,
 	position int,
@@ -181,7 +181,7 @@ func (s *MacroApplicationService) step(
 	}
 
 	for name := range sent.Parameters {
-		if !slices.ContainsFunc(definition.Parameters, func(p model.MacroParameter) bool { return p.Name == name }) {
+		if !slices.ContainsFunc(definition.Parameters, func(p model.MacroParameter) bool { return p.Reads(name) }) {
 			return model.MacroAction{}, refusedStep(position, name)
 		}
 	}
@@ -189,7 +189,17 @@ func (s *MacroApplicationService) step(
 	parameters := map[string]string{}
 
 	for _, parameter := range definition.Parameters {
-		value := strings.TrimSpace(sent.Parameters[parameter.Name])
+		value, markup := strings.TrimSpace(sent.Parameters[parameter.Name]), ""
+
+		if parameter.Kind == model.ParameterLongText {
+			var refused []string
+
+			value, markup, refused = readWhole(parameter.Name, value, sent.Parameters[parameter.MarkupName()], parameter.Max)
+			if len(refused) > 0 {
+				return model.MacroAction{}, refusedStep(position, refused[0])
+			}
+		}
+
 		if value == "" {
 			if parameter.Required {
 				return model.MacroAction{}, refusedStep(position, parameter.Name)
@@ -208,6 +218,10 @@ func (s *MacroApplicationService) step(
 		}
 
 		parameters[parameter.Name] = value
+
+		if markup != "" {
+			parameters[parameter.MarkupName()] = markup
+		}
 	}
 
 	if definition.Type == model.ActionStateSet {

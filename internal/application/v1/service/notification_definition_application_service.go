@@ -276,14 +276,9 @@ func messagesOf(sent []command.NotificationMessageCommand) ([]model.Notification
 			Language: strings.TrimSpace(message.Language), Subject: strings.TrimSpace(message.Subject),
 		}
 
-		// A message says its words empty where it says them only formatted.
-		words := &message.Body
-		if message.Body == "" {
-			words = nil
-		}
+		var refused []string
 
-		text, refused := readText("messages", words, &message.BodyHTML, model.MaxNotificationBodyLength)
-		text.into(&kept.Body, &kept.BodyHTML)
+		kept.Body, kept.BodyHTML, refused = readWhole("messages", message.Body, message.BodyHTML, model.MaxNotificationBodyLength)
 
 		if !model.IsSupportedLanguage(kept.Language) ||
 			slices.ContainsFunc(messages, func(m model.NotificationMessage) bool { return m.Language == kept.Language }) ||

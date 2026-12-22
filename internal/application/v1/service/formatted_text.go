@@ -76,6 +76,19 @@ func readText(field string, words, markup *string, longest int) (writtenText, []
 	return text, nil
 }
 
+// readWhole reads a text sent whole rather than as a change of one: what is left out
+// of it is sent empty, so that no words beside markup are not other words than its.
+func readWhole(field, words, markup string, longest int) (readWords, readMarkup string, refused []string) {
+	said := &words
+	if strings.TrimSpace(words) == "" {
+		said = nil
+	}
+
+	text, refused := readText(field, said, &markup, longest)
+
+	return valueOf(text.words), valueOf(text.markup), refused
+}
+
 // into writes the text over the one kept in words and markup.
 func (t writtenText) into(words, markup *string) {
 	if t.words != nil {

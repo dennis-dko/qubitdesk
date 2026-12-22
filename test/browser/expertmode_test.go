@@ -4,6 +4,7 @@ package browser
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
@@ -108,6 +109,48 @@ func TestAMacroIsWrittenAsJSONInItsFormsExpertMode(t *testing.T) {
 
 	if made {
 		t.Error("a macro with a step the server does not know was kept")
+	}
+}
+
+// A text somebody formats is written in the JSON as it is sent, its markup under its
+// name and Html: what the fields hold stands there so, and what is written there is
+// what they show once it is closed - a macro's step and a notification's message
+// alike.
+func TestAFormattedTextIsWrittenInTheExpertMode(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	for _, form := range []struct{ view, kind, field, json string }{
+		{"automation", "macro", `#macro-steps [data-parameter="body"]`,
+			`written.actions = [{ type: 'ArticleCreate', parameters: { channel: 'note', bodyHtml: markup } }]`},
+		{"communication", "notification", `#notification-messages [data-language="de"][data-part="body"]`,
+			`written.messages = [{ language: 'de', subject: 'Neu', bodyHtml: markup }]`},
+	} {
+		area, button := `#form-`+form.kind+` [data-expert-json]`, `#form-`+form.kind+` [data-expert]`
+
+		p.run("open the form's JSON", p.openScreen(form.view), p.startCreating(form.kind), p.click(button))
+		p.run("write a formatted text", chromedp.Evaluate(`(() => {
+			const area = document.querySelector('`+area+`');
+			const markup = '<p>From <b>here</b></p>';
+			const written = JSON.parse(area.value);
+			`+form.json+`;
+			area.value = JSON.stringify(written);
+		})()`, nil), p.click(button))
+
+		if got := p.markupIn(form.field); got != "<p>From <strong>here</strong></p>" {
+			t.Errorf("the %s's field shows %q; want what the JSON said, as it was formatted", form.kind, got)
+		}
+
+		p.run("go on writing it, and open the JSON", writeFormatted(form.field, "<p><em>and on</em></p>"), p.click(button))
+
+		if got := p.value(area); !strings.Contains(got, `"bodyHtml": "<p>`) || !strings.Contains(got, `<em>and on</em>`) {
+			t.Errorf("the %s's JSON reads\n%s\nwant the text as the field holds it", form.kind, got)
+		}
+
+		p.run("leave the form", p.click(`#`+form.kind+`-cancel`))
+		p.waitGone(`#form-` + form.kind)
 	}
 }
 

@@ -7747,7 +7747,7 @@ function macroStepRow(type, parameters = {}) {
   row.append(
     orderedHead(row, name, '#macro-step-kind'),
     el('div', { class: 'grid' },
-      ...(definition?.parameters ?? []).map((parameter) => stepField(parameter, parameters[parameter.name] ?? ''))),
+      ...(definition?.parameters ?? []).map((parameter) => stepField(parameter, parameters[parameter.name] ?? '', parameters[`${parameter.name}Html`]))),
   );
 
   if (type === 'StateSet') showWaiting(row);
@@ -7807,15 +7807,16 @@ function moveRow(row, button, by) {
 /**
  * A step's field for one value it reads, as the value's kind asks: a record
  * chosen by its id, a channel, a switch, a number of minutes or a text, bounded
- * as the server bounds it. A person, a contact or an organisation can be left
- * empty, which is how a step takes the ticket's away; a record a step needs is
- * chosen rather than defaulted to whichever comes first.
+ * as the server bounds it, one of several lines with the markup it was formatted
+ * with. A person, a contact or an organisation can be left empty, which is how a
+ * step takes the ticket's away; a record a step needs is chosen rather than
+ * defaulted to whichever comes first.
  *
  * The fields carry no name, so that a draft of the form leaves them alone: a
  * step is a row the script makes, and a draft can only put values back into
  * fields that are there.
  */
-function stepField(parameter, value) {
+function stepField(parameter, value, markup) {
   if (parameter.kind === 'switch') return stepSwitch(parameter, value);
   if (parameter.kind === 'fieldValue') return stepFieldValue(parameter, value);
   if (parameter.kind === 'contact' || parameter.kind === 'organisation') return searchedStep(parameter, value);
@@ -7825,8 +7826,8 @@ function stepField(parameter, value) {
   if (parameter.kind === 'text') {
     control = el('input', { type: 'text', maxlength: String(parameter.max), required: parameter.required, value });
   } else if (parameter.kind === 'longText') {
-    control = el('textarea', { rows: '4', maxlength: String(parameter.max), required: parameter.required });
-    control.value = value;
+    control = el('text-editor', { rows: '4', maxlength: String(parameter.max), required: parameter.required });
+    control.write(value, markup);
   } else if (parameter.kind === 'minutes') {
     control = el('input', {
       type: 'number', min: '0', max: String(parameter.max), step: '1', required: parameter.required, value,
@@ -8113,8 +8114,10 @@ function macroStepsOf() {
     const parameters = {};
 
     for (const field of $$('[data-parameter]', row)) {
+      const name = field.dataset.parameter;
       const value = field.type === 'checkbox' ? String(field.checked) : field.value.trim();
-      if (value) parameters[field.dataset.parameter] = value;
+
+      if (value) Object.assign(parameters, field.written?.(name) ?? { [name]: value });
     }
 
     return { type: row.dataset.step, parameters };

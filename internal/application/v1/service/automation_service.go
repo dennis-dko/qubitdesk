@@ -312,12 +312,19 @@ func (s *AutomationService) take(ctx context.Context, ticketID uint, step model.
 		return true, s.tickets.DeleteTicket(ctx, caller, ticketID)
 	case model.ActionArticleCreate:
 		minutes, _ := strconv.Atoi(given["minutes"])
-		channel, subject, body := given["channel"], given["subject"], given["body"]
-
-		_, err := s.tickets.AddArticle(ctx, caller, ticketID, command.AddArticleCommand{
+		channel, subject, body, markup := given["channel"], given["subject"], given["body"], given["bodyHtml"]
+		article := command.AddArticleCommand{
 			Channel: &channel, CustomerVisible: given["customerVisible"] == "true", Subject: &subject, Body: &body,
 			Minutes: minutes,
-		})
+		}
+
+		// The words are read out of the markup again: kept by an older version, they
+		// may not be the ones this one reads there, and would be refused beside it.
+		if markup != "" {
+			article.Body, article.BodyHTML = nil, &markup
+		}
+
+		_, err := s.tickets.AddArticle(ctx, caller, ticketID, article)
 
 		return false, err
 	}

@@ -62,9 +62,12 @@ const (
 	ParameterOrganisation MacroParameterKind = "organisation"
 	ParameterChannel      MacroParameterKind = "channel"
 	ParameterText         MacroParameterKind = "text"
-	ParameterLongText     MacroParameterKind = "longText"
 	ParameterSwitch       MacroParameterKind = "switch"
 	ParameterMinutes      MacroParameterKind = "minutes"
+
+	// ParameterLongText is a text of several lines, which somebody may format; see
+	// MarkupName.
+	ParameterLongText MacroParameterKind = "longText"
 
 	// ParameterField names a dynamic field of tickets by its name, which never
 	// changes, and ParameterFieldValue is what it is set to, as the field takes
@@ -82,6 +85,21 @@ type MacroParameter struct {
 	Kind     MacroParameterKind
 	Required bool
 	Max      int
+}
+
+// MarkupName is the name the markup of a long text goes under, beside its words under
+// the parameter's own, and none for any other kind.
+func (p MacroParameter) MarkupName() string {
+	if p.Kind != ParameterLongText {
+		return ""
+	}
+
+	return p.Name + "Html"
+}
+
+// Reads says whether what is sent under a name is the parameter's.
+func (p MacroParameter) Reads(name string) bool {
+	return name == p.Name || (name != "" && name == p.MarkupName())
 }
 
 // MacroActionDefinition is a step a macro can take, with the parameters it

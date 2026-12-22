@@ -7478,7 +7478,7 @@
                           "additionalProperties": {
                             "type": "string"
                           },
-                          "description": "The values the step reads, by the names its type defines: a record by its id, a switch as true or false, minutes as a number"
+                          "description": "The values the step reads, by the names its type defines: a record by its id, a switch as true or false, minutes as a number, and a long text in words or, under its name and `Html`, as somebody formatted it, in the HTML every other text is kept in"
                         }
                       }
                     },
@@ -7501,7 +7501,7 @@
                     "type": "ArticleCreate",
                     "parameters": {
                       "channel": "note",
-                      "body": "Handed on: needs an administrator."
+                      "bodyHtml": "<p>Handed on: needs an <strong>administrator</strong>.</p>"
                     }
                   }
                 ]
@@ -7583,7 +7583,7 @@
                           "additionalProperties": {
                             "type": "string"
                           },
-                          "description": "The values the step reads, by the names its type defines: a record by its id, a switch as true or false, minutes as a number"
+                          "description": "The values the step reads, by the names its type defines: a record by its id, a switch as true or false, minutes as a number, and a long text in words or, under its name and `Html`, as somebody formatted it, in the HTML every other text is kept in"
                         }
                       }
                     },
