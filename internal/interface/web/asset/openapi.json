@@ -1004,6 +1004,7 @@
           "users"
         ],
         "summary": "List users",
+        "description": "Takes `users:read`.",
         "parameters": [
           {
             "name": "page",
@@ -1031,6 +1032,7 @@
           "users"
         ],
         "summary": "Create a user",
+        "description": "Takes `users:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1097,6 +1099,7 @@
           "users"
         ],
         "summary": "Read a user; your own account needs no permission",
+        "description": "An account reads its own; anybody else's takes `users:read`.",
         "responses": {
           "200": {
             "description": "User"
@@ -1108,7 +1111,7 @@
           "users"
         ],
         "summary": "Update a user",
-        "description": "Sent with the `version` the account was read with, a change of its name or address is made only if neither has changed since; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the account says now.",
+        "description": "Sent with the `version` the account was read with, a change of its name or address is made only if neither has changed since; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the account says now. Takes `users:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1192,6 +1195,7 @@
           "users"
         ],
         "summary": "Assign a role",
+        "description": "Takes `users:write`.",
         "parameters": [
           {
             "name": "id",
@@ -1248,7 +1252,7 @@
           "users"
         ],
         "summary": "Reset an account password",
-        "description": "Gives an account a password chosen by whoever holds users:write, for letting somebody back in who has forgotten theirs. The account is flagged to replace it before it can use anything, and every session it has open ends. Refused for the caller’s own account, which is changed through /me/password with the current password, and for a directory account, whose password lives in the directory.",
+        "description": "Gives an account a password chosen by whoever holds `users:write`, for letting somebody back in who has forgotten theirs. The account is flagged to replace it before it can use anything, and every session it has open ends. Refused for the caller’s own account, which is changed through /me/password with the current password, and for a directory account, whose password lives in the directory.",
         "parameters": [
           {
             "name": "id",
@@ -1302,7 +1306,7 @@
           "users"
         ],
         "summary": "Remove an account’s second factor",
-        "description": "For somebody who has lost the phone their second factor was on: turns off the code from the authenticator app, deletes every passkey the account holds and ends every session it has open, so its password alone signs it in again. Needs users:write. Refused for the caller’s own account, whose second factor is turned off under /me/totp with a code from it, and for an account that has no second factor to remove. Recorded in the administration log.",
+        "description": "For somebody who has lost the phone their second factor was on: turns off the code from the authenticator app, deletes every passkey the account holds and ends every session it has open, so its password alone signs it in again. Needs `users:write`. Refused for the caller’s own account, whose second factor is turned off under /me/totp with a code from it, and for an account that has no second factor to remove. Recorded in the administration log.",
         "parameters": [
           {
             "name": "id",
@@ -1332,7 +1336,7 @@
           "users"
         ],
         "summary": "Take an account out of use, or put it back",
-        "description": "Whether the account may be used: active, deactivated until somebody activates it again, or locked to the end of a day – read where the account keeps its days – after which it is active again by itself. An account out of use keeps everything it wrote and every ticket it owns, which is how somebody is kept out without erasing their account: none of its sessions or personal tokens opens anything, the directory synchronisation never removes it, and a sign-in with its password is answered accountDeactivated or accountLocked. Needs users:write. Refused for the built-in administrator and for the caller’s own account. Recorded in the administration log.",
+        "description": "Whether the account may be used: active, deactivated until somebody activates it again, or locked to the end of a day – read where the account keeps its days – after which it is active again by itself. An account out of use keeps everything it wrote and every ticket it owns, which is how somebody is kept out without erasing their account: none of its sessions or personal tokens opens anything, the directory synchronisation never removes it, and a sign-in with its password is answered accountDeactivated or accountLocked. Needs `users:write`. Refused for the built-in administrator and for the caller’s own account. Recorded in the administration log.",
         "parameters": [
           {
             "name": "id",
@@ -1510,6 +1514,7 @@
           "roles"
         ],
         "summary": "List roles",
+        "description": "Takes `roles:read`.",
         "responses": {
           "200": {
             "description": "Roles"
@@ -1549,7 +1554,7 @@
             "description": "Unknown permission"
           }
         },
-        "description": "A role has to grant at least one permission: one that grants nothing can be assigned, and whoever holds it signs in to an interface with nothing on it."
+        "description": "A role has to grant at least one permission: one that grants nothing can be assigned, and whoever holds it signs in to an interface with nothing on it. Takes `roles:write`."
       }
     },
     "/roles/{id}": {
@@ -1558,6 +1563,7 @@
           "roles"
         ],
         "summary": "Read a role",
+        "description": "Takes `roles:read`.",
         "responses": {
           "200": {
             "description": "Role"
@@ -1597,13 +1603,14 @@
             "description": "Superuser, System Admin, Agent User and Customer cannot be renamed, described differently or given other permissions, and a role accounts of contacts hold is given no right that administers; or the role changed since the `version` sent was read (changedMeanwhile)"
           }
         },
-        "description": "Four of the roles the application ships with are not changed in any part - Superuser, System Admin, Agent User and Customer: not renamed, not described differently, and neither their permissions nor how far they reach changed in either direction. Each is the answer to a question asked elsewhere - the built-in administrator's role, the one that sets the installation up, the one that makes an account one of the staff, the one a contact signs in to the portal with - and an installation that could weaken the administrator's could lock itself out of its own administration. Every other shipped role is the installation's to change. Sent with the `version` the role was read with, the change is made only if the role still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the role says now."
+        "description": "Four of the roles the application ships with are not changed in any part - Superuser, System Admin, Agent User and Customer: not renamed, not described differently, and neither their permissions nor how far they reach changed in either direction. Each is the answer to a question asked elsewhere - the built-in administrator's role, the one that sets the installation up, the one that makes an account one of the staff, the one a contact signs in to the portal with - and an installation that could weaken the administrator's could lock itself out of its own administration. Every other shipped role is the installation's to change. Sent with the `version` the role was read with, the change is made only if the role still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the role says now. Takes `roles:write`."
       },
       "delete": {
         "tags": [
           "roles"
         ],
         "summary": "Delete a role",
+        "description": "Takes `roles:write`.",
         "responses": {
           "204": {
             "description": "Deleted"
@@ -1620,6 +1627,7 @@
           "roles"
         ],
         "summary": "Every permission the application enforces",
+        "description": "Takes `roles:read`.",
         "responses": {
           "200": {
             "description": "Permissions"
@@ -3128,7 +3136,7 @@
           "settings"
         ],
         "summary": "Who changed how the installation is run",
-        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, user.outOfOffice, user.outOfOfficeCleared, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, role.dashboardOffered, role.dashboardCleared, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset, field.created, field.updated, field.deleted), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, systemAddress.created, systemAddress.updated, systemAddress.deleted, notification.created, notification.usualSetUp, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs settings:manage.",
+        "description": "Answers {\"entries\": [{\"id\", \"at\", \"actor\": {\"id\", \"name\"}, \"action\": \"user.role\", \"target\": {\"id\", \"name\"}, \"detail\": \"agent\"}], \"more\", \"totalCount\"}, newest first, a page at a time: `offset` and `limit`, or `before`, the id of the oldest entry already shown, which reads the page before it. `totalCount` is how many changes match altogether, wherever the page starts, so a page shorter than it means there is another one; `q` and `area` narrow what matches. Every change that went through is recorded under its action, with the account that made it, and `area` takes the part of the installation it was made to: accounts (user.created, user.updated, user.deleted, user.role, user.password, user.secondFactor, user.access, user.outOfOffice, user.outOfOfficeCleared, users.imported, contact.portalGiven, contact.portalTaken, and user.recovered, which the recover command writes on the server with no account as its author), roles (role.created, role.updated, role.deleted, role.dashboardOffered, role.dashboardCleared, roles.imported), settings (settings.maintenance with detail true or false, settings.branding, settings.ldap, settings.openid, settings.operational, settings.timezone, settings.holidays, settings.datasource, settings.telemetry, settings.push, settings.backup, sysconfig.set, sysconfig.reset, field.created, field.updated, field.deleted), installation (installation.setup, installation.restart, installation.update, installation.backup, installation.backupDownloaded, installation.backupDeleted), directory (directory.synchronised), ticketsetup (queue.created, queue.updated, queue.deleted, state.created, state.updated, state.deleted, priority.created, priority.updated, priority.deleted, type.created, type.updated, type.deleted, calendar.created, calendar.updated, calendar.deleted, serviceLevel.created, serviceLevel.updated, serviceLevel.deleted, unlockStateTypes.changed), catalog (catalog.created, catalog.updated, classDefinition.created), communication (template.created, template.updated, template.deleted, systemAddress.created, systemAddress.updated, systemAddress.deleted, notification.created, notification.usualSetUp, notification.updated, notification.deleted, mailbox.created, mailbox.updated, mailbox.deleted, mailServer.saved, mailFilter.created, mailFilter.updated, mailFilter.deleted, mailOAuth.created, mailOAuth.updated, mailOAuth.deleted, mailOAuth.authorized) and automation (macro.created, macro.updated, macro.deleted, execPlan.created, execPlan.updated, execPlan.deleted, job.created, job.updated, job.deleted, job.run). Ids are kept and names read now: an account erased since has an empty name, and target is left out for a change to the installation as a whole. Needs `settings:manage`.",
         "parameters": [
           {
             "name": "q",
@@ -6094,7 +6102,7 @@
             }
           }
         ],
-        "description": "The ticket's articles, the time noted on it, its watchers and its links go to the ticket the request names, the two are linked as parent and child, and the ticket is left merged and unlocked, naming the one it went into. Takes tickets:write and working in both tickets' queues; neither may be merged already.",
+        "description": "The ticket's articles, the time noted on it, its watchers and its links go to the ticket the request names, the two are linked as parent and child, and the ticket is left merged and unlocked, naming the one it went into. Takes `tickets:write` and working in both tickets' queues; neither may be merged already.",
         "requestBody": {
           "required": true,
           "content": {
@@ -6230,7 +6238,7 @@
           "customers"
         ],
         "summary": "List organisations",
-        "description": "One page of them by name and `totalCount` saying how many there are altogether: `q` narrows to a name or a number holding the words, `valid=true` to what is still offered; `limit` is 50 unless given and at most 200, more refused rather than quietly lowered, and `page` counts from 1.",
+        "description": "One page of them by name and `totalCount` saying how many there are altogether: `q` narrows to a name or a number holding the words, `valid=true` to what is still offered; `limit` is 50 unless given and at most 200, more refused rather than quietly lowered, and `page` counts from 1. Takes `customers:read`.",
         "responses": {
           "200": {
             "description": "A page of organisations"
@@ -6245,7 +6253,7 @@
           "customers"
         ],
         "summary": "Create an organisation",
-        "description": "Needs a `name`. The `number` - its customer number - is unique where given; the `url` is shown as a link and is therefore only an http or https address.",
+        "description": "Needs a `name`. The `number` - its customer number - is unique where given; the `url` is shown as a link and is therefore only an http or https address. Takes `customers:write`.",
         "responses": {
           "201": {
             "description": "Created"
@@ -6290,6 +6298,7 @@
           "customers"
         ],
         "summary": "Read an organisation",
+        "description": "Takes `customers:read`.",
         "responses": {
           "200": {
             "description": "Organisation"
@@ -6304,7 +6313,7 @@
           "customers"
         ],
         "summary": "Change an organisation",
-        "description": "A field left out stays as it was; an empty one empties it. Making it invalid stops it being offered while what it has keeps it.",
+        "description": "A field left out stays as it was; an empty one empties it. Making it invalid stops it being offered while what it has keeps it. Takes `customers:write`.",
         "responses": {
           "200": {
             "description": "Changed"
@@ -6347,7 +6356,7 @@
           "customers"
         ],
         "summary": "Delete an organisation",
-        "description": "Refused, with how many, while contacts or tickets belong to it: make it invalid instead.",
+        "description": "Refused, with how many, while contacts or tickets belong to it: make it invalid instead. Takes `customers:write`.",
         "responses": {
           "204": {
             "description": "Deleted"
@@ -6367,7 +6376,7 @@
           "customers"
         ],
         "summary": "List contacts",
-        "description": "One page of them by name, each naming its organisation in `organisationName`, and `totalCount` saying how many there are altogether: `q` narrows to a name or an address holding the words, `valid=true` to what is still offered, `organisation` to one organisation's; `limit` is 50 unless given and at most 200, more refused rather than quietly lowered, and `page` counts from 1.",
+        "description": "One page of them by name, each naming its organisation in `organisationName`, and `totalCount` saying how many there are altogether: `q` narrows to a name or an address holding the words, `valid=true` to what is still offered, `organisation` to one organisation's; `limit` is 50 unless given and at most 200, more refused rather than quietly lowered, and `page` counts from 1. Takes `customers:read`.",
         "responses": {
           "200": {
             "description": "A page of contacts"
@@ -6382,7 +6391,7 @@
           "customers"
         ],
         "summary": "Create a contact",
-        "description": "Needs a `name`. The `email` is unique where given, because an arriving message finds its sender by it; `organisationId` names an organisation still offered.",
+        "description": "Needs a `name`. The `email` is unique where given, because an arriving message finds its sender by it; `organisationId` names an organisation still offered. Takes `customers:write`.",
         "responses": {
           "201": {
             "description": "Created"
@@ -6434,7 +6443,7 @@
           "customers"
         ],
         "summary": "Read a contact",
-        "description": "`hasAccount` says an account hangs on the contact, as every account hangs on one, and `hasPortalAccount` that it is the contact's alone and signs in to the portal - neither says which account; `seesOrganisation` whether the portal shows them the tickets of their organisations as well as their own.",
+        "description": "`hasAccount` says an account hangs on the contact, as every account hangs on one, and `hasPortalAccount` that it is the contact's alone and signs in to the portal - neither says which account; `seesOrganisation` whether the portal shows them the tickets of their organisations as well as their own. Takes `customers:read`.",
         "responses": {
           "200": {
             "description": "Contact"
@@ -6449,7 +6458,7 @@
           "customers"
         ],
         "summary": "Change a contact",
-        "description": "A field left out stays as it was; `clearOrganisation` takes the organisations off, because an id sent as null cannot be told apart from one not sent. The account a contact signs in to the portal with follows their name and address, where it is theirs alone; the contact of an account of the staff's or the directory's follows that account instead, and a new name or address for it is refused (`contactFollowsItsAccount`).",
+        "description": "A field left out stays as it was; `clearOrganisation` takes the organisations off, because an id sent as null cannot be told apart from one not sent. The account a contact signs in to the portal with follows their name and address, where it is theirs alone; the contact of an account of the staff's or the directory's follows that account instead, and a new name or address for it is refused (`contactFollowsItsAccount`). Takes `customers:write`.",
         "responses": {
           "200": {
             "description": "Changed"
@@ -6489,7 +6498,7 @@
           "customers"
         ],
         "summary": "Delete a contact",
-        "description": "The tickets for the contact stay and keep no contact, as an account's stay when it goes. While tickets are for it, deleting needs `?confirm=true`, and the refusal says how many. The account the contact signed in to the portal with goes too, where it was theirs alone; the contact of an account of the staff's or the directory's goes with that account and is refused here (`contactHangsOnAnAccount`).",
+        "description": "The tickets for the contact stay and keep no contact, as an account's stay when it goes. While tickets are for it, deleting needs `?confirm=true`, and the refusal says how many. The account the contact signed in to the portal with goes too, where it was theirs alone; the contact of an account of the staff's or the directory's goes with that account and is refused here (`contactHangsOnAnAccount`). Takes `customers:write`.",
         "responses": {
           "204": {
             "description": "Deleted"
@@ -6555,7 +6564,7 @@
           "customers"
         ],
         "summary": "Take the portal away from a contact",
-        "description": "Erases the account the contact signs in with, together with everything that is the account's own; the tickets stay the contact's. A contact without one is left as it is.",
+        "description": "Erases the account the contact signs in with, together with everything that is the account's own; the tickets stay the contact's. A contact without one is left as it is. Takes `customers:write`.",
         "responses": {
           "204": {
             "description": "Taken away"
@@ -7309,7 +7318,7 @@
           "automation"
         ],
         "summary": "What a step and a job's criteria can name",
-        "description": "Every queue, state, priority and type, and the accounts whose role may work on tickets, each by id and name and whether it is still offered - what choosing takes and no more. Takes automation:write or communication:write alone - the two set up the rules that name tickets - so that neither needs a right to the tickets, the accounts or the customers themselves.",
+        "description": "Every queue, state, priority and type, and the accounts whose role may work on tickets, each by id and name and whether it is still offered - what choosing takes and no more. Any one of `automation:write`, `communication:write` and `textmodules:write` is enough - they set up the rules and the texts that name tickets - so that none of them needs a right to the tickets, the accounts or the customers themselves.",
         "responses": {
           "200": {
             "description": "OK"
@@ -7353,7 +7362,7 @@
             }
           }
         ],
-        "description": "A page of contacts by name and address, narrowed by q and valid; with id, the one a step or a mail filter names. Takes automation:write or communication:write, as the choices do.",
+        "description": "A page of contacts by name and address, narrowed by q and valid; with id, the one a step or a mail filter names. Takes `automation:write` or `communication:write`, as the choices do.",
         "responses": {
           "200": {
             "description": "OK"
@@ -7397,7 +7406,7 @@
             }
           }
         ],
-        "description": "A page of organisations by name and number, narrowed by q and valid; with id, the one a step or a mail filter names. Takes automation:write or communication:write, as the choices do.",
+        "description": "A page of organisations by name and number, narrowed by q and valid; with id, the one a step or a mail filter names. Takes `automation:write` or `communication:write`, as the choices do.",
         "responses": {
           "200": {
             "description": "OK"
@@ -9474,7 +9483,7 @@
           "tickets"
         ],
         "summary": "List the text modules",
-        "description": "Answers written once and sent often. Takes `communication:write`.",
+        "description": "Answers written once and sent often. Takes `textmodules:write`.",
         "responses": {
           "200": {
             "description": "The templates"
@@ -9489,7 +9498,7 @@
           "tickets"
         ],
         "summary": "Create a text module",
-        "description": "Needs a `name` and a `body`; both it and the `subject` may carry QubitDesk's ticket placeholders. Takes `communication:write`.",
+        "description": "Needs a `name` and a `body`; both it and the `subject` may carry QubitDesk's ticket placeholders. Takes `textmodules:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9561,7 +9570,7 @@
           "tickets"
         ],
         "summary": "Read a text module",
-        "description": "Takes `communication:write`.",
+        "description": "Takes `textmodules:write`.",
         "responses": {
           "200": {
             "description": "The template"
@@ -9576,7 +9585,7 @@
           "tickets"
         ],
         "summary": "Change a text module",
-        "description": "A field left out stays as it was. Takes `communication:write`.",
+        "description": "A field left out stays as it was. Takes `textmodules:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9649,7 +9658,7 @@
           "tickets"
         ],
         "summary": "Delete a text module",
-        "description": "Takes `communication:write`.",
+        "description": "Takes `textmodules:write`.",
         "responses": {
           "204": {
             "description": "Deleted"
@@ -9698,7 +9707,7 @@
           "tickets"
         ],
         "summary": "Create a category of the knowledge base",
-        "description": "Needs a `name`. Takes `faq:write`.",
+        "description": "Needs a `name`. Takes `faqcategories:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9762,7 +9771,7 @@
           "tickets"
         ],
         "summary": "Change a category of the knowledge base",
-        "description": "A field left out stays as it was; a category cannot sit under itself. Takes `faq:write`.",
+        "description": "A field left out stays as it was; a category cannot sit under itself. Takes `faqcategories:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -9827,7 +9836,7 @@
           "tickets"
         ],
         "summary": "Delete a category of the knowledge base",
-        "description": "One with articles or categories under it is refused with how many. Takes `faq:write`.",
+        "description": "One with articles or categories under it is refused with how many. Takes `faqcategories:write`.",
         "responses": {
           "204": {
             "description": "Deleted"
@@ -10061,7 +10070,7 @@
           "portal"
         ],
         "summary": "List my tickets",
-        "description": "The tickets the caller follows, the most recently changed first, a page at a time: those still being worked on, or the finished ones with `?finished=true`. Each names its state as stored, with its type, and who it is for - somebody else on a ticket of the organisation. An account that signs in as no contact follows none.",
+        "description": "The tickets the caller follows, the most recently changed first, a page at a time: those still being worked on, or the finished ones with `?finished=true`. Each names its state as stored, with its type, and who it is for - somebody else on a ticket of the organisation. An account that signs in as no contact follows none. Takes `portal:use`.",
         "parameters": [
           {
             "name": "finished",
@@ -10102,7 +10111,7 @@
           "portal"
         ],
         "summary": "Open a ticket",
-        "description": "Opens a ticket for the contact the caller signs in as: `title` and `body`, and `queueId` where the portal offers more than one queue - new, normal and unclassified, as any ticket starts, and owed what its queue promises. The body is its first article, from the customer and shown to them.",
+        "description": "Opens a ticket for the contact the caller signs in as: `title` and `body`, and `queueId` where the portal offers more than one queue - new, normal and unclassified, as any ticket starts, and owed what its queue promises. The body is its first article, from the customer and shown to them. Takes `portal:use`.",
         "responses": {
           "201": {
             "description": "The ticket, as the customer is shown it"
@@ -10155,6 +10164,7 @@
           "portal"
         ],
         "summary": "Read one of my tickets",
+        "description": "Takes `portal:use`.",
         "parameters": [
           {
             "name": "id",
@@ -10182,7 +10192,7 @@
           "portal"
         ],
         "summary": "Read what I am shown of a ticket",
-        "description": "The articles a customer is shown, the oldest first, each with who wrote it and its files.",
+        "description": "The articles a customer is shown, the oldest first, each with who wrote it and its files. Takes `portal:use`.",
         "parameters": [
           {
             "name": "id",
@@ -10208,7 +10218,7 @@
           "portal"
         ],
         "summary": "Answer a ticket",
-        "description": "The customer's answer: `body`, and a `subject` that is the ticket's title unless given. A ticket that waits is open again; a finished one follows its queue - opened again, refused, or left as it is while the answer opens a new ticket. `ticketId` in the answer says which ticket it landed in.",
+        "description": "The customer's answer: `body`, and a `subject` that is the ticket's title unless given. A ticket that waits is open again; a finished one follows its queue - opened again, refused, or left as it is while the answer opens a new ticket. `ticketId` in the answer says which ticket it landed in. Takes `portal:use`.",
         "parameters": [
           {
             "name": "id",
@@ -10268,7 +10278,7 @@
           "portal"
         ],
         "summary": "Attach a file to my answer",
-        "description": "A multipart upload of one `file`, kept with an article the caller wrote - never with an agent's - and bounded as every file is.",
+        "description": "A multipart upload of one `file`, kept with an article the caller wrote - never with an agent's - and bounded as every file is. Takes `portal:use`.",
         "parameters": [
           {
             "name": "id",
@@ -10331,7 +10341,7 @@
           "portal"
         ],
         "summary": "Download a file",
-        "description": "Always as application/octet-stream, for the reason the staff's download is. Only a file of an article the customer is shown; any other is not found.",
+        "description": "Always as application/octet-stream, for the reason the staff's download is. Only a file of an article the customer is shown; any other is not found. Takes `portal:use`.",
         "parameters": [
           {
             "name": "id",
@@ -10368,7 +10378,7 @@
           "portal"
         ],
         "summary": "List the queues a ticket is opened in",
-        "description": "The queues the portal offers that still take tickets, by name.",
+        "description": "The queues the portal offers that still take tickets, by name. Takes `portal:use`.",
         "responses": {
           "200": {
             "description": "The queues"
@@ -10490,7 +10500,7 @@
           "catalog"
         ],
         "summary": "Add a value to the general catalog",
-        "description": "`class` and `name`, and the `functionality` the class asks for where it asks for one - none in a class whose values mean nothing to the code. A class holding no value yet is made by adding its first.",
+        "description": "`class` and `name`, and the `functionality` the class asks for where it asks for one - none in a class whose values mean nothing to the code. A class holding no value yet is made by adding its first. Takes `catalog:write`.",
         "responses": {
           "201": {
             "description": "The value"
@@ -10527,7 +10537,7 @@
           "catalog"
         ],
         "summary": "Change a value of the general catalog",
-        "description": "A field left out stays as it was; a value stays in the class it was added to, and `valid` false retires it.",
+        "description": "A field left out stays as it was; a value stays in the class it was added to, and `valid` false retires it. Takes `catalog:write`.",
         "parameters": [
           {
             "name": "id",
@@ -10624,7 +10634,7 @@
           "catalog"
         ],
         "summary": "Write a class's next definition",
-        "description": "Needs catalog:write. `attributes` is the whole definition, kept as the class's next version: a version is never changed, because an item is read under the one it was written with. Refused whole where an item could not be written under it - a key used twice among its siblings, a type nobody knows, counts out of order, a GeneralCatalog attribute naming no list of the catalog in `catalog`, a CIClassReference naming no class in `classes` - and where it says what the version standing now says.",
+        "description": "Needs `catalog:write`. `attributes` is the whole definition, kept as the class's next version: a version is never changed, because an item is read under the one it was written with. Refused whole where an item could not be written under it - a key used twice among its siblings, a type nobody knows, counts out of order, a GeneralCatalog attribute naming no list of the catalog in `catalog`, a CIClassReference naming no class in `classes` - and where it says what the version standing now says.",
         "parameters": [
           {
             "name": "id",
@@ -10714,7 +10724,7 @@
           "assets"
         ],
         "summary": "List the configuration items",
-        "description": "Needs assets:read. A page of the items by name, narrowed to a class with `class` and to those whose name or number holds `q`; `totalCount` is how many the filter allows.",
+        "description": "Needs `assets:read`. A page of the items by name, narrowed to a class with `class` and to those whose name or number holds `q`; `totalCount` is how many the filter allows.",
         "parameters": [
           {
             "name": "class",
@@ -10766,7 +10776,7 @@
           "assets"
         ],
         "summary": "Make a configuration item",
-        "description": "Needs assets:write. `classId`, a class that is still offered and has a definition, and its first version: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id.",
+        "description": "Needs `assets:write`. `classId`, a class that is still offered and has a definition, and its first version: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id.",
         "responses": {
           "201": {
             "description": "The item with its first version"
@@ -10821,7 +10831,7 @@
           "assets"
         ],
         "summary": "Read a configuration item",
-        "description": "Needs assets:read. The item with the version it stands at.",
+        "description": "Needs `assets:read`. The item with the version it stands at.",
         "parameters": [
           {
             "name": "id",
@@ -10850,7 +10860,7 @@
           "assets"
         ],
         "summary": "Delete a configuration item",
-        "description": "Needs assets:write. The item and every version of it.",
+        "description": "Needs `assets:write`. The item and every version of it.",
         "parameters": [
           {
             "name": "id",
@@ -10881,7 +10891,7 @@
           "assets"
         ],
         "summary": "Read the versions of a configuration item",
-        "description": "Needs assets:read. Every version, the newest first, each with the definition it was written under.",
+        "description": "Needs `assets:read`. Every version, the newest first, each with the definition it was written under.",
         "parameters": [
           {
             "name": "id",
@@ -10910,7 +10920,7 @@
           "assets"
         ],
         "summary": "Write a configuration item's next version",
-        "description": "Needs assets:write. Written under the definition the item's class has now: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id. Refused where it says what the item says now, under the same definition.",
+        "description": "Needs `assets:write`. Written under the definition the item's class has now: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id. Refused where it says what the item says now, under the same definition.",
         "parameters": [
           {
             "name": "id",
@@ -11134,7 +11144,7 @@
           "changes"
         ],
         "summary": "A page of the changes",
-        "description": "The most recently changed first, narrowed by state - one or several, comma-separated - and by words in the title or the number. Takes changes:read.",
+        "description": "The most recently changed first, narrowed by state - one or several, comma-separated - and by words in the title or the number. Takes `changes:read`.",
         "parameters": [
           {
             "name": "state",
@@ -11180,7 +11190,7 @@
           "changes"
         ],
         "summary": "Make a change",
-        "description": "In the state the state machine starts with; category and impact are 3 normal unless given, and the priority follows their matrix unless given. Takes changes:write.",
+        "description": "In the state the state machine starts with; category and impact are 3 normal unless given, and the priority follows their matrix unless given. Takes `changes:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11257,7 +11267,7 @@
           "changes"
         ],
         "summary": "Who a change and its work orders can name",
-        "description": "The accounts whose role may see changes, by name, each saying whether it may work on them: those that may are whom a change can be managed and built by, and any of them is whom a work order can be given to. Takes changes:read.",
+        "description": "The accounts whose role may see changes, by name, each saying whether it may work on them: those that may are whom a change can be managed and built by, and any of them is whom a work order can be given to. Takes `changes:read`.",
         "responses": {
           "200": {
             "description": "OK"
@@ -11281,7 +11291,7 @@
             }
           }
         ],
-        "description": "With the states the machine lets it move to, and what its work orders say of it: when it is planned and when it ran, the effort planned and the time accounted. Takes changes:read.",
+        "description": "With the states the machine lets it move to, and what its work orders say of it: when it is planned and when it ran, the effort planned and the time accounted. Takes `changes:read`.",
         "responses": {
           "200": {
             "description": "OK"
@@ -11303,7 +11313,7 @@
             }
           }
         ],
-        "description": "What the request names; the state only as the machine allows. Takes changes:write.",
+        "description": "What the request names; the state only as the machine allows. Takes `changes:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11383,7 +11393,7 @@
             }
           }
         ],
-        "description": "With its work orders and its links. Takes changes:write.",
+        "description": "With its work orders and its links. Takes `changes:write`.",
         "responses": {
           "204": {
             "description": "Deleted"
@@ -11407,7 +11417,7 @@
             }
           }
         ],
-        "description": "In the order of its plan, each numbered by its place in it. Takes changes:read.",
+        "description": "In the order of its plan, each numbered by its place in it. Takes `changes:read`.",
         "responses": {
           "200": {
             "description": "OK"
@@ -11429,7 +11439,7 @@
             }
           }
         ],
-        "description": "Created, and a plain work order where no type is given. Planned moments are both given or neither, the start before the end. Takes changes:write.",
+        "description": "Created, and a plain work order where no type is given. Planned moments are both given or neither, the start before the end. Takes `changes:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11524,7 +11534,7 @@
             }
           }
         ],
-        "description": "With the states the machine lets it move to. Takes changes:read.",
+        "description": "With the states the machine lets it move to. Takes `changes:read`.",
         "responses": {
           "200": {
             "description": "OK"
@@ -11546,7 +11556,7 @@
             }
           }
         ],
-        "description": "What the request names; the state only as the machine allows, giving the moment it began once it is in progress and the moment it ended once its state ends it, unless they are given. Minutes are accounted on top of what is. Takes changes:write, or changes:read for the work order's agent reporting on it: the report, the state, the actual moments and minutes.",
+        "description": "What the request names; the state only as the machine allows, giving the moment it began once it is in progress and the moment it ended once its state ends it, unless they are given. Minutes are accounted on top of what is. Takes `changes:write`, or `changes:read` for the work order's agent reporting on it: the report, the state, the actual moments and minutes.",
         "requestBody": {
           "required": true,
           "content": {
@@ -11635,7 +11645,7 @@
             }
           }
         ],
-        "description": "Takes changes:write.",
+        "description": "Takes `changes:write`.",
         "responses": {
           "204": {
             "description": "Deleted"

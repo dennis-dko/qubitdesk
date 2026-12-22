@@ -2,8 +2,10 @@ package web_test
 
 import (
 	"encoding/json"
+	"go/ast"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -71,5 +73,71 @@ func TestEveryRightADescriptionRequiresExists(t *testing.T) {
 
 	if required == 0 {
 		t.Fatal("no description says what it needs; this case is reading nothing")
+	}
+}
+
+// Every operation names the right its handler asks for, and requires no other.
+//
+// A description is written by hand beside code that moves. The text modules had
+// a right of their own for a day before anybody read their description again,
+// and it went on sending whoever set up a token for them to communication:write
+// - a right that opens the mailboxes and not one text module.
+//
+// The right is read from the handler, where it asks for one by name; a handler
+// that leaves it to a function of its own is not read here.
+func TestAnOperationNamesTheRightItsHandlerAsksFor(t *testing.T) {
+	var (
+		reader       = newBodyReader(t)
+		handlers     = reader.pkg(reader.rest).functions
+		rights       = rightsByConstant(t)
+		descriptions = operationDescriptions(t)
+		takes        = regexp.MustCompile("[Tt]akes `([a-z]+:[a-z]+(?::[a-z]+)?)`")
+		held         = 0
+	)
+
+	for route, handler := range handlerOfEveryRoute(t) {
+		method, path, _ := strings.Cut(route, " ")
+		description := descriptions[strings.ToLower(method)+" "+path]
+
+		var asked []string
+
+		ast.Inspect(handlers[handler].function, func(node ast.Node) bool {
+			call, isCall := node.(*ast.CallExpr)
+			if !isCall {
+				return true
+			}
+
+			if ask, isMethod := call.Fun.(*ast.SelectorExpr); isMethod && strings.HasPrefix(ask.Sel.Name, "Require") {
+				for _, argument := range call.Args {
+					if named, isNamed := argument.(*ast.SelectorExpr); isNamed && rights[named.Sel.Name] != "" {
+						asked = append(asked, rights[named.Sel.Name])
+					}
+				}
+			}
+
+			return true
+		})
+
+		if len(asked) == 0 {
+			continue
+		}
+
+		held++
+
+		for _, right := range asked {
+			if !strings.Contains(description, "`"+right+"`") {
+				t.Errorf("%s asks for %s, which its description does not say: %s", route, right, description)
+			}
+		}
+
+		for _, said := range takes.FindAllStringSubmatch(description, -1) {
+			if !slices.Contains(asked, said[1]) {
+				t.Errorf("%s is said to take %s, and %s asks for %s", route, said[1], handler, strings.Join(asked, ", "))
+			}
+		}
+	}
+
+	if held < 100 {
+		t.Fatalf("the rights of %d operations were read; the handlers ask in a way this case does not see", held)
 	}
 }
