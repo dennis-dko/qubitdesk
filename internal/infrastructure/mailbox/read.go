@@ -27,9 +27,9 @@ type Report struct {
 
 // Read signs in to a mailbox and hands its unseen messages, oldest first and no
 // more than limits allow, to receive. A message receive keeps is marked seen.
-// One receive refuses, or one too large to take, is marked seen and flagged:
-// not read again every minute, and still in the mailbox for somebody to look
-// at. Each is fetched with BODY.PEEK, so that nothing is seen before receive
+// One receive refuses, one too large to take, or one the server sends nothing
+// of, is marked seen and flagged: not read again every minute, and still in the
+// mailbox for somebody to look at. Each is fetched with BODY.PEEK, so that nothing is seen before receive
 // has kept it.
 func Read(
 	ctx context.Context,
@@ -143,7 +143,9 @@ func readAs(
 				continue
 			}
 
-			if err := receive(ctx, fetched[0].FindBodySection(whole)); err != nil {
+			if raw := fetched[0].FindBodySection(whole); len(raw) == 0 {
+				failure = fmt.Sprintf("message %d: the server sent nothing of it", uid)
+			} else if err := receive(ctx, raw); err != nil {
 				failure = fmt.Sprintf("message %d: %v", uid, err)
 			}
 		}

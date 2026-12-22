@@ -204,6 +204,28 @@ func TestAMailboxIsReadAndWhatWasTakenIsMarked(t *testing.T) {
 	}
 }
 
+// A message the server sends nothing of is flagged and not handed over: read, it
+// would be a ticket that says nothing for nobody, and the message seen. The
+// tests' server sends nothing of one whose header it cannot read.
+func TestAMessageTheServerSendsNothingOfIsNotTaken(t *testing.T) {
+	port := imapOnLoopback(t, crlf("From: a@example.com", "this line is no field", "", "One."))
+	account := model.MailAccount{
+		Host: "127.0.0.1", Port: port, Username: "desk@example.com", Security: model.MailSecurityNone, Folder: "INBOX",
+	}
+
+	receive := func(_ context.Context, raw []byte) error {
+		t.Errorf("%q was handed over", raw)
+
+		return nil
+	}
+
+	report, err := mailbox.Read(context.Background(), account, "desk-password",
+		mailbox.Limits{Messages: 10, Bytes: model.MaxMailBytes}, receive)
+	if err != nil || report.Taken != 0 || len(report.Failed) != 1 || !slices.Contains(flagsOf(t, port)[0], imap.FlagFlagged) {
+		t.Errorf("the reading took %d and failed %v (%v); want the message left flagged", report.Taken, report.Failed, err)
+	}
+}
+
 // A reading takes no more messages than it is allowed, and a message larger
 // than it may take is flagged without being handed over.
 func TestAReadingTakesNoMoreThanItIsAllowed(t *testing.T) {

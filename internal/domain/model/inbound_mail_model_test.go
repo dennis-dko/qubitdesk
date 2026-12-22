@@ -37,4 +37,8 @@ func TestAnAddressIsWrittenAsItReads(t *testing.T) {
 	if back, err := mail.ParseAddress(folded); err != nil || back.Name != "Carl Customer" {
 		t.Errorf("a name with a line break is written %q, which parses back as %+v (%v)", folded, back, err)
 	}
+
+	if none := (MailAddress{}).String(); none != "" {
+		t.Errorf("a message that names no sender is written as from %q", none)
+	}
 }

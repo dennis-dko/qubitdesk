@@ -52,8 +52,13 @@ type MailAddress struct {
 // Müller, and quotes every other one.
 //
 // A name is one line, as a header's unfolding makes it, so a line break an
-// encoded word carried is written as a space.
+// encoded word carried is written as a space. No address is nothing, where
+// net/mail writes "@".
 func (a MailAddress) String() string {
+	if a.Address == "" {
+		return ""
+	}
+
 	angle := (&mail.Address{Address: a.Address}).String()
 	if a.Name == "" {
 		return strings.TrimSuffix(strings.TrimPrefix(angle, "<"), ">")
