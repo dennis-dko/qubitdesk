@@ -85,7 +85,11 @@ func TestAMessageOpensTheTicketItsMailFiltersChoose(t *testing.T) {
 	filters := withMailFilters(f)
 
 	acme, _ := f.organisations.Save(ctx, &model.Organisation{Name: "Acme", Valid: true})
-	ann, _ := f.contacts.Save(ctx, &model.Contact{Name: "Ann", Email: "ann@acme.example", Valid: true})
+	// The filter names Ann and Acme, where she works: a ticket for a contact is
+	// for one of the contact's organisations.
+	ann, _ := f.contacts.Save(ctx, &model.Contact{
+		Name: "Ann", Email: "ann@acme.example", Valid: true, OrganisationID: &acme.ID,
+	})
 	gold, _ := f.levels.Save(ctx, &model.ServiceLevel{Name: "Gold", Valid: true, FirstResponseMinutes: 60})
 
 	if _, err := filters.Create(ctx, command.MailFilterCommand{

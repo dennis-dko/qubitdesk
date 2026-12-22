@@ -469,7 +469,11 @@ func TestATicketIsForAContactAndTheirOrganisation(t *testing.T) {
 
 	acme, _ := f.organisations.Save(ctx, &model.Organisation{Name: "Acme", Valid: true})
 	bolt, _ := f.organisations.Save(ctx, &model.Organisation{Name: "Bolt", Valid: true})
-	ann, _ := f.contacts.Save(ctx, &model.Contact{Name: "Ann", OrganisationID: &acme.ID, Valid: true})
+	// Ann works for Acme, her primary, and for Bolt: a ticket for a contact is for
+	// one of the contact's organisations.
+	ann, _ := f.contacts.Save(ctx, &model.Contact{
+		Name: "Ann", OrganisationID: &acme.ID, OrganisationIDs: []uint{acme.ID, bolt.ID}, Valid: true,
+	})
 	gone, _ := f.contacts.Save(ctx, &model.Contact{Name: "Gone", Valid: false})
 
 	ticket, err := f.tickets.CreateTicket(ctx, f.agent, command.CreateTicketCommand{

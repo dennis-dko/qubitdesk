@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strconv"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -94,6 +95,13 @@ func (s *TicketApplicationService) chooseCustomer(
 		organisation = &chosen.ID
 	}
 
+	if contact != nil && organisation != nil &&
+		(!sameID(contact, ticket.ContactID) || !sameID(organisation, ticket.OrganisationID)) {
+		if err := s.organisationOfContact(ctx, *contact, *organisation); err != nil {
+			return err
+		}
+	}
+
 	if change != nil {
 		change.add(model.HistoryContact, s.contactName(ctx, ticket.ContactID), s.contactName(ctx, contact))
 		change.add(model.HistoryOrganisation, s.organisationName(ctx, ticket.OrganisationID),
@@ -104,6 +112,28 @@ func (s *TicketApplicationService) chooseCustomer(
 	ticket.OrganisationID = organisation
 
 	return nil
+}
+
+// organisationOfContact refuses an organisation the contact does not belong to.
+// A ticket for a contact is for one of the contact's organisations, as the help
+// desk QubitDesk follows keeps them together, so that no contact's ticket lands
+// with a company the contact has nothing to do with. Asked only when either
+// changes: a ticket that stood otherwise before the rule keeps what it names.
+func (s *TicketApplicationService) organisationOfContact(ctx context.Context, contactID, organisationID uint) error {
+	contact, err := s.contacts.GetByID(ctx, contactID)
+	if err != nil {
+		return err
+	}
+
+	if slices.Contains(contact.OrganisationIDs, organisationID) ||
+		(contact.OrganisationID != nil && *contact.OrganisationID == organisationID) {
+		return nil
+	}
+
+	name := s.organisationName(ctx, &organisationID)
+
+	return apperror.Conflictf("%q does not belong to %q", contact.Name, name).
+		WithCode("organisationNotTheContacts", contact.Name, name)
 }
 
 // ContactAddress is the address of the contact a ticket is for, as a header

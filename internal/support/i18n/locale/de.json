@@ -831,6 +831,7 @@
   "err.openidUnreachable": "Der Anmeldeanbieter war nicht erreichbar.",
   "err.organisationDomainTaken": "Die Domain „{0}“ gehört bereits zur Organisation „{1}“.",
   "err.organisationInUse": "Zu „{0}“ gehören {1} Kontakt(e) und {2} Ticket(s). Setz die Organisation auf ungültig, statt sie zu löschen.",
+  "err.organisationNotTheContacts": "„{0}“ gehört nicht zu „{1}“: Ein Ticket für einen Kontakt ist für eine seiner Organisationen.",
   "err.organisationNumberTaken": "Es gibt bereits eine Organisation mit der Nummer „{0}“.",
   "err.organisationRetired": "Die Organisation „{0}“ wird nicht mehr angeboten.",
   "err.pageSizeTooLarge": "Eine Seite darf höchstens {0} Einträge enthalten.",
