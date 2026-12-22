@@ -441,8 +441,6 @@ func TestNoTranslationIsUnused(t *testing.T) {
 	}
 }
 
-// The fallbacks handed to t() are what shows when a key is absent, so they must
-// be the English text rather than another language's.
 // swappedLabelKeys returns the keys handed to swapTheLabel, which declares a key
 // on an element as well as translating it. Matched on the call rather than on
 // "some quoted word in the middle of a call", so a key that only appears as an
@@ -465,6 +463,8 @@ func swappedLabelKeys(t *testing.T) map[string]bool {
 	return keys
 }
 
+// The fallbacks handed to t() are what shows when a key is absent, so they must
+// be the English text rather than another language's.
 func TestCodeFallbacksAreEnglish(t *testing.T) {
 	// The whole script: the other languages' words are in the files the binary
 	// hands it, so nothing in here may be anything but English.
