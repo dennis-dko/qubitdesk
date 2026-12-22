@@ -281,17 +281,21 @@ func TestAPlaceholderWritesATicketsFieldOverHTTP(t *testing.T) {
 		"fields": map[string][]string{"Rooms": {"b2", "a1"}, "Due": {"2026-12-24"}},
 	})
 
+	type module struct {
+		Name string `json:"name"`
+		Body string `json:"body"`
+	}
+
 	var offered struct {
-		Items []struct {
-			Body string `json:"body"`
-		} `json:"items"`
+		Items []module `json:"items"`
 	}
 
 	admin.must(admin.api(http.MethodGet, ticketPath(ticket.ID)+"/templates", nil), http.StatusOK).Data(t, &offered)
 
-	if want := "Rooms Hall B2, Hall A1, due 2026-12-24, serial -, colour -."; len(offered.Items) != 1 ||
-		offered.Items[0].Body != want {
-		t.Errorf("the template reads %+v; want %q", offered.Items, want)
+	// By its name, because an installation offers the text modules it ships too.
+	want := module{Name: "Rooms", Body: "Rooms Hall B2, Hall A1, due 2026-12-24, serial -, colour -."}
+	if !slices.Contains(offered.Items, want) {
+		t.Errorf("the text modules offered are %+v; want %+v among them", offered.Items, want)
 	}
 }
 

@@ -7,11 +7,13 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/test/harness"
 )
 
@@ -157,10 +159,11 @@ func TestADirectoryAccountCanSignInAndIsCreatedLocally(t *testing.T) {
 
 	var me struct {
 		User struct {
-			Name       string `json:"name"`
-			Email      string `json:"email"`
-			Role       string `json:"role"`
-			IsExternal bool   `json:"isExternal"`
+			Name       string   `json:"name"`
+			Email      string   `json:"email"`
+			Role       string   `json:"role"`
+			Roles      []string `json:"roles"`
+			IsExternal bool     `json:"isExternal"`
 		} `json:"user"`
 	}
 
@@ -176,8 +179,18 @@ func TestADirectoryAccountCanSignInAndIsCreatedLocally(t *testing.T) {
 		t.Errorf("the address came back as %q", me.User.Email)
 	}
 
-	if me.User.Role != "agent" {
-		t.Errorf("the account got the role %q, want the configured default", me.User.Role)
+	// The settings name no role, so it starts as any account nobody chose roles
+	// for: the agent's day, Ticket Agent leading.
+	want := model.NewAccountRoles()
+	if me.User.Role != want[0] {
+		t.Errorf("the account's main role is %q, want %q", me.User.Role, want[0])
+	}
+
+	slices.Sort(want)
+	slices.Sort(me.User.Roles)
+
+	if !slices.Equal(me.User.Roles, want) {
+		t.Errorf("the account got the roles %q, want %q", me.User.Roles, want)
 	}
 
 	// Marked as the directory's, which is what stops the interface offering to
@@ -189,10 +202,9 @@ func TestADirectoryAccountCanSignInAndIsCreatedLocally(t *testing.T) {
 
 // A directory account starts with the role the directory settings name.
 //
-// The case above configures "user" and checks for "user", which is the one value
-// that cannot tell the setting from the everyday role both sign-in paths were
-// handed at start-up - and that is what they did, whatever the settings said, for
-// as long as the setting existed. A role of the installation's own is the value
+// The case above names none, which cannot tell the setting from the roles both
+// sign-in paths were handed at start-up - and those are what they gave, whatever
+// the settings said, for as long as the setting existed. A role of the installation's own is the value
 // that tells them apart, and it is saved on the running instance rather than
 // before it starts, so what is checked is that a saved setting reaches the next
 // arrival rather than the next start.
