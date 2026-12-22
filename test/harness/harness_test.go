@@ -335,3 +335,36 @@ func TestAWalkIntoAlreadyUsedPortsStillFindsOne(t *testing.T) {
 		t.Fatalf("port %d was handed out from the block marked as already used", port)
 	}
 }
+
+// A server that takes the connection and never greets fails the case that asks
+// it instead of holding the suite, whichever driver asks.
+func TestAServerThatNeverAnswersIsGivenUp(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = listener.Close() }()
+
+	host, port, err := net.SplitHostPort(listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, dialect := range []string{"postgres", "mysql"} {
+		answered := make(chan error, 1)
+
+		go func() {
+			answered <- askServer(dialect, driverDSN(dialect, "qubitdesk", "secret", host, port, "any"), "SELECT 1", time.Second)
+		}()
+
+		select {
+		case err := <-answered:
+			if err == nil {
+				t.Errorf("a %s server that never greeted answered", dialect)
+			}
+		case <-time.After(15 * time.Second):
+			t.Errorf("a %s server that never greets is waited for past the time given", dialect)
+		}
+	}
+}

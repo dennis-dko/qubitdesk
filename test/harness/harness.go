@@ -602,13 +602,6 @@ var databaseCounter atomic.Int64
 func createTestDatabase(t *testing.T, dialect, adminDSN string) string {
 	t.Helper()
 
-	db, err := sql.Open(dialect, adminDSN)
-	if err != nil {
-		t.Fatalf("cannot reach the %s server: %v", dialect, err)
-	}
-
-	defer func() { _ = db.Close() }()
-
 	// Lower case and no punctuation: an identifier that would need quoting
 	// everywhere it appears is a poor choice for a name generated in a test.
 	//
@@ -618,18 +611,11 @@ func createTestDatabase(t *testing.T, dialect, adminDSN string) string {
 	// times in one run.
 	name := fmt.Sprintf("qubitdesk_it_%d_%d_%d", os.Getpid(), time.Now().UnixNano()%1e9, databaseCounter.Add(1))
 
-	if _, err := db.Exec("CREATE DATABASE " + name); err != nil {
-		t.Fatalf("cannot create the test database %s: %v", name, err)
+	if err := askServer(dialect, adminDSN, "CREATE DATABASE "+name, time.Minute); err != nil {
+		t.Fatalf("cannot create the test database %s on the %s server: %v", name, dialect, err)
 	}
 
 	t.Cleanup(func() {
-		cleanup, err := sql.Open(dialect, adminDSN)
-		if err != nil {
-			return
-		}
-
-		defer func() { _ = cleanup.Close() }()
-
 		drop := "DROP DATABASE IF EXISTS " + name
 
 		// PostgreSQL refuses to drop a database something is still connected
@@ -639,10 +625,40 @@ func createTestDatabase(t *testing.T, dialect, adminDSN string) string {
 			drop += " WITH (FORCE)"
 		}
 
-		_, _ = cleanup.Exec(drop)
+		_ = askServer(dialect, adminDSN, drop, time.Minute)
 	})
 
 	return name
+}
+
+// askServer runs a statement on the server the suite is pointed at, and gives up
+// after patience. Something in front of a server can take the connection and pass
+// nothing on - on Windows the relay for [::1] did, while 127.0.0.1 went through -
+// and a case waiting for the greeting holds the whole suite until its time limit.
+// The wait is ended here rather than by a context, because lib/pq asks its
+// context for the connection only, not for the greeting after it.
+func askServer(dialect, adminDSN, statement string, patience time.Duration) error {
+	db, err := sql.Open(dialect, adminDSN)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = db.Close() }()
+
+	answered := make(chan error, 1)
+
+	go func() {
+		_, err := db.Exec(statement)
+		answered <- err
+	}()
+
+	select {
+	case err := <-answered:
+		return err
+	case <-time.After(patience):
+		return fmt.Errorf("the connection was taken and nothing answered on it within %s; "+
+			"where %s says localhost, 127.0.0.1 may go through", patience, DSNEnv)
+	}
 }
 
 // handedOut is every port this process has already given to an instance.
