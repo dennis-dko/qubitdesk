@@ -318,18 +318,10 @@ func TestTheBrowserTabCanBeNamedSeparately(t *testing.T) {
 	p.waitForText("#toast", "saved")
 
 	// The two names, in the two places. The header keeps the long one - that is
-	// the one place there is room for it.
-	var title string
-
-	p.run("read the tab", chromedp.Evaluate(`document.title`, &title))
-
-	if title != tab {
-		t.Errorf("the tab is called %q, want %q", title, tab)
-	}
-
-	if got := strings.TrimSpace(p.text("#app-title")); got != header {
-		t.Errorf("the header says %q, want %q", got, header)
-	}
+	// the one place there is room for it. Waited for, because the word that it is
+	// saved comes before the page has read what was.
+	p.waitEvaluates("the tab's name", `document.title`, tab)
+	p.waitEvaluates("the header's name", `document.querySelector('#app-title').textContent.trim()`, header)
 
 	// And in the document the server writes, which is what the tab reads before
 	// any of this application has run. Getting it from the interface alone would
