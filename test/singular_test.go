@@ -143,13 +143,14 @@ func TestEveryFileIsNamedInTheSingular(t *testing.T) {
 	}
 }
 
-// stemOf is a file's name without its extensions and without _test or _windows,
-// keeping the dot a hidden file's name starts with.
+// stemOf is a file's name without its extensions and without _test and
+// _windows, keeping the dot a hidden file's name starts with. In that order, as
+// Go reads them from the end: a test for Windows alone ends in _windows_test.
 func stemOf(name string) string {
 	stem := name
 	if dot := strings.Index(name[1:], "."); dot >= 0 {
 		stem = name[:dot+1]
 	}
 
-	return strings.TrimSuffix(strings.TrimSuffix(stem, "_windows"), "_test")
+	return strings.TrimSuffix(strings.TrimSuffix(stem, "_test"), "_windows")
 }
