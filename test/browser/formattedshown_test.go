@@ -82,7 +82,7 @@ type shownText struct {
 	Words     string `json:"words"`
 	Formatted bool   `json:"formatted"`
 	Strong    string `json:"strong"`
-	Bullets   int    `json:"bullets"`
+	Bullets   string `json:"bullets"`
 	Link      string `json:"link"`
 	Spaces    string `json:"spaces"`
 }
@@ -95,15 +95,14 @@ func (p *page) shown(selector string) shownText {
 
 	p.evalJSON(`JSON.stringify(((text) => {
 		const heavy = [...text.querySelectorAll('strong')].filter((node) => getComputedStyle(node).fontWeight >= 600);
-		const bullets = [...text.querySelectorAll('ul > li')].filter((node) => getComputedStyle(node).display === 'list-item'
-			&& getComputedStyle(node).listStyleType !== 'none');
+		const bullets = [...text.querySelectorAll('ul > li')].filter((node) => getComputedStyle(node).display === 'list-item');
 		const link = text.querySelector('a');
 
 		return {
 			words: text.textContent,
 			formatted: text.classList.contains('prose'),
 			strong: heavy.map((node) => node.textContent).join(),
-			bullets: bullets.length,
+			bullets: bullets.map((node) => getComputedStyle(node).listStyleType).join(' '),
 			link: link ? [link.getAttribute('href'), link.target, link.rel].join(' ') : '',
 			spaces: getComputedStyle(text).whiteSpace,
 		};
@@ -113,12 +112,13 @@ func (p *page) shown(selector string) shownText {
 }
 
 // expectFormatted fails unless an element shows the text the case formatted
-// around a word: the word in bold, two bullets and a link.
+// around a word: the word in bold, two bullets and a link. The bullets are those of
+// a list that stands in no other, although a ticket's articles are a list too.
 func (p *page) expectFormatted(selector, word string) {
 	p.t.Helper()
 
 	want := shownText{
-		Words: "Try the " + word + ":open itsee the guide", Formatted: true, Strong: word, Bullets: 2,
+		Words: "Try the " + word + ":open itsee the guide", Formatted: true, Strong: word, Bullets: "disc disc",
 		Link: "https://example.com/guide _blank noopener noreferrer", Spaces: "normal",
 	}
 

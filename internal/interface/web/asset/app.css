@@ -2137,6 +2137,12 @@ tr.unread .told-subject { font-weight: 700; }
 /* An entry of one paragraph is a line of its list, and one of several a small
    text: the paragraphs in an entry and in a cell stand closer than the others. */
 .prose :is(ul, ol) { padding-left: 24px; }
+
+/* Counted from the text on: what is shown often stands in a list of the page, as a
+   ticket's articles do, and a browser counts that one as well. */
+.prose ul { list-style-type: disc; }
+.prose :is(ul, ol) ul { list-style-type: circle; }
+.prose :is(ul, ol) :is(ul, ol) ul { list-style-type: square; }
 .prose li + li { margin-top: 2px; }
 .prose :is(li, td, th) > :not(:last-child) { margin-bottom: 5px; }
 
