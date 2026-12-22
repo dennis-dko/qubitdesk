@@ -117,7 +117,7 @@ something they cannot do.
 The walk itself covers the accounts and the roles, the ways of signing in -
 passkeys, a provider, the second factor and personal tokens - notifications,
 everything about you, and appearance and language, and for whoever administers
-every card on the *Settings* screen. Steps are dropped for anything your role
+every card on the *Settings* screen. Steps are dropped for anything your roles
 cannot reach, so nobody is shown a tab they do not
 have, and the highlight points at the real control rather than a picture of one.
 

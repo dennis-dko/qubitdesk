@@ -100,3 +100,40 @@ func TestOneWordForATextModule(t *testing.T) {
 		t.Errorf("the choice in a ticket is called %q in German, which is not what the card calls it", choice)
 	}
 }
+
+// TestNothingSaysAnAccountHoldsOneRole holds what is said of the reader's
+// rights, and of an account's, to an account that holds several roles. It held
+// one until 2026-12-21, and the sentences written then stayed: the tour told an
+// administrator to change the role beside a name in the table, which chooses
+// none any more, and an agent that a team is reached by "your role" where any of
+// them may reach it. The dashboard's sentences are the exception, because a
+// dashboard is one role's - the main one's.
+func TestNothingSaysAnAccountHoldsOneRole(t *testing.T) {
+	inEnglish := regexp.MustCompile(`(?i)\b(?:your|their|its|caller's) (?:current )?role\b|\brole (?:beside )?each\b|\bgive it a role\b`)
+	inGerman := regexp.MustCompile(`\b(?:[dsm]einer?|ihrer?) (?:aktuellen )?Rolle\b|\bRolle (?:neben )?jede[sm]\b`)
+
+	for key, sentence := range englishOfTheKeys(t) {
+		if !strings.HasPrefix(key, "widget.") && inEnglish.MatchString(sentence) {
+			t.Errorf("%s speaks of one role in English, where an account holds several: %s", key, sentence)
+		}
+	}
+
+	for right, sentence := range scriptWords(t, "PERMISSION_DETAILS") {
+		if inEnglish.MatchString(sentence) {
+			t.Errorf("%s speaks of one role in English, where an account holds several: %s", right, sentence)
+		}
+	}
+
+	for key, sentence := range i18n.Dictionary("de") {
+		if !strings.HasPrefix(key, "widget.") && inGerman.MatchString(sentence) {
+			t.Errorf("%s speaks of one role in German, where an account holds several: %s", key, sentence)
+		}
+	}
+
+	for n, line := range strings.Split(asset(t, "/openapi.json"), "\n") {
+		if said := inEnglish.FindString(line); said != "" && !strings.Contains(line, "dashboard") && !strings.Contains(line, "widget") {
+			t.Errorf("openapi.json:%d says %q, where an account holds several roles: %s",
+				n+1, said, strings.TrimSpace(line))
+		}
+	}
+}

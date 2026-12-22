@@ -3999,7 +3999,7 @@
           "tickets"
         ],
         "summary": "List the queues",
-        "description": "Open to `tickets:read` and to `queues:write`. Whoever holds `queues:write` reaches every queue and is shown every role's access; anybody else is shown only the queues their role reaches, with their own line of the access - a queue they do not reach is not found rather than refused.",
+        "description": "Open to `tickets:read` and to `queues:write`. Whoever holds `queues:write` reaches every queue and is shown every role's access; anybody else is shown only the queues their roles reach, with their own line of the access - a queue they do not reach is not found rather than refused.",
         "responses": {
           "200": {
             "description": "Queues"
@@ -4058,7 +4058,7 @@
           "tickets"
         ],
         "summary": "Read a queue",
-        "description": "Open to `tickets:read` and to `queues:write`. Whoever holds `queues:write` reaches every queue and is shown every role's access; anybody else is shown only the queues their role reaches, with their own line of the access - a queue they do not reach is not found rather than refused.",
+        "description": "Open to `tickets:read` and to `queues:write`. Whoever holds `queues:write` reaches every queue and is shown every role's access; anybody else is shown only the queues their roles reach, with their own line of the access - a queue they do not reach is not found rather than refused.",
         "responses": {
           "200": {
             "description": "Queue"
@@ -4156,7 +4156,7 @@
           "tickets"
         ],
         "summary": "Open a ticket",
-        "description": "Takes `tickets:create` and a queue the caller's role works in and that still takes tickets. Needs a `title`, a `queueId` and the `body` of the article it starts from, written as a `note` or a `phone` call (`channel`, a note unless said) and shown to the customer only when `customerVisible`; `minutes` notes the time worked for it. `stateId`, `priorityId` and `typeId` default to new, normal and unclassified; a pending state needs `pendingUntil` in the future, and merged is reached by merging and never chosen. The number is the day in the installation's zone and the id. `contactId` names who the ticket is for, a contact still offered, and brings the contact's organisation along unless `organisationId` is given. `serviceLevelId` puts it under a service level other than the one its queue starts tickets with; what it is owed is counted from its opening.",
+        "description": "Takes `tickets:create` and a queue the caller's roles work in and that still takes tickets. Needs a `title`, a `queueId` and the `body` of the article it starts from, written as a `note` or a `phone` call (`channel`, a note unless said) and shown to the customer only when `customerVisible`; `minutes` notes the time worked for it. `stateId`, `priorityId` and `typeId` default to new, normal and unclassified; a pending state needs `pendingUntil` in the future, and merged is reached by merging and never chosen. The number is the day in the installation's zone and the id. `contactId` names who the ticket is for, a contact still offered, and brings the contact's organisation along unless `organisationId` is given. `serviceLevelId` puts it under a service level other than the one its queue starts tickets with; what it is owed is counted from its opening.",
         "responses": {
           "201": {
             "description": "Opened"
@@ -5939,7 +5939,7 @@
           "tickets"
         ],
         "summary": "Read a ticket",
-        "description": "Takes `tickets:read`. With the minutes noted on it, whether the caller watches it, and contactAddress: the address of the contact it is for, which an answer by mail is offered to where the customer has not written by mail - left out where the ticket is for nobody, or for somebody without an address. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused.",
+        "description": "Takes `tickets:read`. With the minutes noted on it, whether the caller watches it, and contactAddress: the address of the contact it is for, which an answer by mail is offered to where the customer has not written by mail - left out where the ticket is for nobody, or for somebody without an address. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
         "responses": {
           "200": {
             "description": "Ticket"
@@ -5954,7 +5954,7 @@
           "tickets"
         ],
         "summary": "Change a ticket",
-        "description": "Takes `tickets:write`; a field left out stays as it was, and every change is written to the ticket's history by the names things had then. Moving it takes working in the queue it goes to. `clearOwner`, `clearResponsible`, `clearContact` and `clearOrganisation` take the person or the company off, because an id sent as null cannot be told apart from one not sent. `locked` keeps it to its owner, and locking a ticket nobody owns makes the caller its owner. A pending state needs `pendingUntil` in the future unless the ticket already waits for one; leaving it drops the moment. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. `serviceLevelId` puts it under another service level, counting what it is owed afresh from its opening, and `clearServiceLevel` under none.",
+        "description": "Takes `tickets:write`; a field left out stays as it was, and every change is written to the ticket's history by the names things had then. Moving it takes working in the queue it goes to. `clearOwner`, `clearResponsible`, `clearContact` and `clearOrganisation` take the person or the company off, because an id sent as null cannot be told apart from one not sent. `locked` keeps it to its owner, and locking a ticket nobody owns makes the caller its owner. A pending state needs `pendingUntil` in the future unless the ticket already waits for one; leaving it drops the moment. Changing it takes one of the caller's roles working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused. `serviceLevelId` puts it under another service level, counting what it is owed afresh from its opening, and `clearServiceLevel` under none.",
         "responses": {
           "200": {
             "description": "Changed"
@@ -6066,7 +6066,7 @@
           "tickets"
         ],
         "summary": "Delete a ticket",
-        "description": "Takes `tickets:delete`, for what should never have been a ticket - a finished one is closed. Takes everything written in it along. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused.",
+        "description": "Takes `tickets:delete`, for what should never have been a ticket - a finished one is closed. Takes everything written in it along. Changing it takes one of the caller's roles working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
         "responses": {
           "204": {
             "description": "Deleted"
@@ -6128,7 +6128,7 @@
           "tickets"
         ],
         "summary": "Read a ticket's articles",
-        "description": "Takes `tickets:read`, oldest first. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused.",
+        "description": "Takes `tickets:read`, oldest first. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
         "responses": {
           "200": {
             "description": "Articles"
@@ -6143,7 +6143,7 @@
           "tickets"
         ],
         "summary": "Write in a ticket",
-        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes the caller's role working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up. With `forwards` it forwards an article of the ticket instead: under \"Fwd:\" and that article's subject, with its files, answering nothing, and shown to the customer only with `customerVisible`. Files go with any article in `attachments`, in base64, and are written with it or not at all: a file refused refuses the article.",
+        "description": "Takes `tickets:write`. A `note` or a `phone` call with a `body`, shown to the customer only when `customerVisible`, with `minutes` for the time worked. Changing it takes one of the caller's roles working in its queue, or `queues:write`. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused. With the channel `email` the article is an answer by mail: it goes out from the address of the ticket's queue, or the outgoing server's where the queue has none, under its subject with the ticket's number behind the hook, as an answer to the customer's last message, and is shown to the customer; it waits in the outbox, which sends what is due every minute, and its `sending` says how far it has come. It is refused (mailServerMissing) while no outgoing server is set up. With `forwards` it forwards an article of the ticket instead: under \"Fwd:\" and that article's subject, with its files, answering nothing, and shown to the customer only with `customerVisible`. Files go with any article in `attachments`, in base64, and are written with it or not at all: a file refused refuses the article.",
         "responses": {
           "201": {
             "description": "Written"
@@ -6180,7 +6180,7 @@
           "tickets"
         ],
         "summary": "Read a ticket's history",
-        "description": "Takes `tickets:read`: who did what to the ticket, oldest first, with what it was and what it became, by the names things had then. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused.",
+        "description": "Takes `tickets:read`: who did what to the ticket, oldest first, with what it was and what it became, by the names things had then. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
         "responses": {
           "200": {
             "description": "History"
@@ -6197,7 +6197,7 @@
           "tickets"
         ],
         "summary": "Watch a ticket",
-        "description": "Takes `tickets:read`; watching twice is watching once. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused.",
+        "description": "Takes `tickets:read`; watching twice is watching once. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
         "responses": {
           "200": {
             "description": "Watching"
@@ -6212,7 +6212,7 @@
           "tickets"
         ],
         "summary": "Stop watching a ticket",
-        "description": "Takes `tickets:read`. A ticket is reached through its queue, and one in a queue the caller's role does not reach is not found rather than refused.",
+        "description": "Takes `tickets:read`. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
         "responses": {
           "204": {
             "description": "No longer watching"

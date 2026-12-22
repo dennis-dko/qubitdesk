@@ -25,7 +25,7 @@ var protocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
 // instructions is what a client is told about the server as a whole, which an
 // assistant reads before it reads any one tool.
 const instructions = "QubitDesk is a help desk. Tickets sit in queues, and you reach only the tickets " +
-	"of the queues your role reaches: any other is not found, as if it were not there. A ticket is " +
+	"of the queues your roles reach: any other is not found, as if it were not there. A ticket is " +
 	"named by its id from list_tickets, not by its number, and its state, priority, type, owner and " +
 	"customer by the ids the tools listing them give. What you write in a ticket is a note for " +
 	"the agents unless customerVisible is given, which makes it an answer the customer reads, so ask " +

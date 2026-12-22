@@ -56,7 +56,7 @@ be corrected after any of these, and after that one it cannot.
 
 | Tool | What it does | Route it calls |
 | --- | --- | --- |
-| `list_queues` | the queues your role reaches, and whether you work in each or only read it | `GET /queues` |
+| `list_queues` | the queues your roles reach, and whether you work in each or only read it | `GET /queues` |
 | `list_tickets` | the tickets in the queues you reach, a page at a time, narrowed by words, queue, state or owner | `GET /tickets` |
 | `get_overview` | the tickets open, new, yours, without an owner, overdue and recently finished, in all and per queue | `GET /tickets/overview` |
 | `get_ticket` | one ticket by its id | `GET /tickets/{id}` |
@@ -148,7 +148,7 @@ running instance.
 | `PUT` | `/api/v1/users/{id}/role` | Role |
 | `GET/POST/PUT/DELETE` | `/api/v1/roles`, `/roles/{id}` | Roles |
 | `GET` | `/api/v1/permissions` | Every enforced permission |
-| `GET/POST/PUT/DELETE` | `/api/v1/tickets`, `/tickets/{id}` | The tickets, reached through their queues: reading takes `tickets:read` and a queue the caller's role reaches, opening and changing take `tickets:create` or `tickets:write` and a queue it works in, deleting `tickets:delete`; a ticket out of reach is not found. Listing is paged - `limit` at most 200, refused above - and filters by `queue`, `state`, `unfinished`, `owner` (an id or `me`) and `q`. A ticket names its `serviceLevelId` and when it is owed its first answer and its solution, and `escalated` says a promise has run out unkept |
+| `GET/POST/PUT/DELETE` | `/api/v1/tickets`, `/tickets/{id}` | The tickets, reached through their queues: reading takes `tickets:read` and a queue the caller's roles reach, opening and changing take `tickets:create` or `tickets:write` and a queue it works in, deleting `tickets:delete`; a ticket out of reach is not found. Listing is paged - `limit` at most 200, refused above - and filters by `queue`, `state`, `unfinished`, `owner` (an id or `me`) and `q`. A ticket names its `serviceLevelId` and when it is owed its first answer and its solution, and `escalated` says a promise has run out unkept |
 | `GET/POST` | `/api/v1/tickets/{id}/articles` | What is written in a ticket - a note or a call, with the minutes worked, each article listing its files |
 | `POST` | `/api/v1/tickets/{id}/articles/{article}/attachments` | A file for an article, as multipart/form-data in `file`, at most 20 MB |
 | `GET` | `/api/v1/tickets/{id}/attachments/{attachment}` | A file's bytes, always as application/octet-stream, and only through its own ticket |
@@ -157,7 +157,7 @@ running instance.
 | `GET` | `/api/v1/tickets/assignees?queue=` | Who a ticket in a queue can be given to |
 | `GET/POST/PUT/DELETE` | `/api/v1/organisations`, `/organisations/{id}` | The companies tickets come from, by `customers:read` and `customers:write`; one that contacts or tickets belong to is made invalid rather than deleted |
 | `GET/POST/PUT/DELETE` | `/api/v1/contacts`, `/contacts/{id}` | The people tickets come from; deleting one that tickets are for needs `?confirm=true`, and the tickets stay without it |
-| `GET/POST/PUT/DELETE` | `/api/v1/queues`, `/queues/{id}` | Where tickets are sorted to, which role reaches each and the service level a new ticket in it starts with; anybody without `queues:write` is shown only the queues their role reaches, and one it does not reach is not found |
+| `GET/POST/PUT/DELETE` | `/api/v1/queues`, `/queues/{id}` | Where tickets are sorted to, which role reaches each and the service level a new ticket in it starts with; anybody without `queues:write` is shown only the queues their roles reach, and one they do not reach is not found |
 | `GET/POST/PUT/DELETE` | `/api/v1/ticket-states`, `/ticket-priorities`, `/ticket-types` and each `/{id}` | What tickets are sorted by; reading takes `tickets:read` or `queues:write`, changing takes `queues:write`, and what the code relies on stays as it shipped |
 | `GET/POST/PUT/DELETE` | `/api/v1/calendars`, `/calendars/{id}` | When a service is given - the hours of each weekday, less public holidays and free days of its own - which a service level's minutes are counted in; takes `queues:write`, and an empty zone or place follows the installation's |
 | `GET/POST/PUT/DELETE` | `/api/v1/service-levels`, `/service-levels/{id}` | What a ticket is owed - minutes of service time until the first answer, between answers and until it is solved, counted in a calendar or around the clock; read with `tickets:read` or `queues:write`, changed with `queues:write`; one in use is retired rather than deleted, and so is a calendar a level counts in |

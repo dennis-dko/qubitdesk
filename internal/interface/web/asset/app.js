@@ -3621,7 +3621,7 @@ const PERMISSION_TITLES = {
  * is trying to answer.
  */
 const PERMISSION_DETAILS = {
-  'users:read': 'The list of accounts, their addresses and which role each holds.',
+  'users:read': 'The list of accounts, their addresses and the roles each holds.',
   'users:write': 'Add an account, change its name, address and roles, give somebody else a new password or take their second factor away, and take an account out of use.',
   'users:delete': 'Remove an account. The tickets it owned stay and lose their owner, and what it wrote in them stays without its name.',
   'roles:read': 'The roles on this screen and what each grants.',
@@ -3646,7 +3646,7 @@ const PERMISSION_DETAILS = {
   'assets:write': 'Create a configuration item, write its next version and delete it - in the asset classes this role may maintain.',
   'changes:read': 'Every change and its work orders, whatever it is about and whoever manages it - and report on a work order given to the account: what was done, its state, when it ran and how long it took.',
   'changes:write': 'Create a change, correct it, move it on as its states allow, and delete it - and plan, hand out and correct its work orders.',
-  'portal:use': 'As a customer: open tickets, read and answer one’s own, and read the public knowledge base. Nothing of anybody else’s.',
+  'portal:use': 'As a customer: open tickets, read and answer one’s own - and those of the organisation where the contact is set to see them - and read the knowledge base articles meant for customers.',
 };
 
 /** The areas rights are grouped under, in the order they are shown. */
@@ -20759,7 +20759,7 @@ const TOUR_STEPS = [
     title: () => t('tour.dock.title', 'Everything lives down here'),
     text: () => t('tour.dock.text',
       'The places you use most are one press away, and More holds every other place. '
-      + 'You only see the ones your role allows.'),
+      + 'You only see the ones your roles allow.'),
   },
   {
     target: '#tabs',
@@ -20767,7 +20767,7 @@ const TOUR_STEPS = [
     media: '(min-width: 901px)',
     title: () => t('tour.nav.title', 'Everything lives up here'),
     text: () => t('tour.nav.text',
-      'These are the places the work is done in. You only see the ones your role allows, '
+      'These are the places the work is done in. You only see the ones your roles allow, '
       + 'so this bar is shorter for some people than for others.'),
   },
   {
@@ -20778,7 +20778,7 @@ const TOUR_STEPS = [
     text: () => t('tour.settingsAreas.text',
       "Settings, in your account's menu, holds everything that sets the installation up - the "
       + 'system, the people and their roles, how tickets are sorted, the mail and the automation - '
-      + 'each an area of its own. You only see the areas your role allows.'),
+      + 'each an area of its own. You only see the areas your roles allow.'),
   },
   {
     target: '#user-new',
@@ -20786,8 +20786,8 @@ const TOUR_STEPS = [
     permission: 'users:write',
     title: () => t('tour.users.title', 'The people who work here'),
     text: () => t('tour.users.text',
-      'Add an account and give it a role, in the window "+ New user" opens: an agent works on '
-      + 'tickets, a customer reaches the portal and nothing else.'),
+      'Add an account and tick the roles it holds, in the window "+ New user" opens; what they allow '
+      + 'adds up. An agent works on tickets, a customer reaches the portal and nothing else.'),
   },
   {
     target: '#table-users',
@@ -20795,9 +20795,10 @@ const TOUR_STEPS = [
     permission: 'users:read',
     title: () => t('tour.userTable.title', 'Who is here, and what they may do'),
     text: () => t('tour.userTable.text',
-      'The role beside each name can be changed from here, a forgotten password reset and a '
-      + 'second factor lost with a phone removed. The built-in administrator is the exception: '
-      + 'it cannot be deleted and its role cannot be moved, because it is the way back in.'),
+      'The menu beside a name holds what can be done with an account: change it and the roles it '
+      + 'holds, reset a forgotten password, remove a second factor lost with a phone, and take it '
+      + 'out of use. The built-in administrator is the exception: it cannot be deleted and keeps a '
+      + 'role that administers, because it is the way back in.'),
   },
   {
     target: '#role-new',
@@ -20886,7 +20887,7 @@ const TOUR_STEPS = [
     permission: 'tickets:read',
     title: () => t('tour.tickets.title', 'The tickets of your teams'),
     text: () => t('tour.tickets.text',
-      'Every ticket in a team your role reaches, what is still to do first. Open one by its number '
+      'Every ticket in a team your roles reach, what is still to do first. Open one by its number '
       + 'to read what was written in it, write in it, and see what happened to it.'),
   },
   {
@@ -21129,7 +21130,7 @@ const TOUR_STEPS = [
     text: () => t('tour.tokens.text',
       'A personal token lets a script use the API as you, connects the Android app that scans '
       + 'its code, and an AI assistant at the address the card names under the list. It carries '
-      + 'exactly the rights your role has when it is used, and is shown once, when it is created.'),
+      + 'exactly the rights your roles have when it is used, and is shown once, when it is created.'),
   },
   {
     target: '#shortcuts-card',
@@ -21477,7 +21478,7 @@ const TOUR_STEPS = [
     media: '(min-width: 901px)',
     title: () => t('tour.menu.title', 'Your menu'),
     text: () => t('tour.menu.text',
-      'Behind your picture: My account, Settings where your role allows them, and signing out. '
+      'Behind your picture: My account, Settings where your roles allow them, and signing out. '
       + 'That is everything; enjoy.'),
   },
   // The same on a telephone, where the picture stands in More's place and these
@@ -21488,7 +21489,7 @@ const TOUR_STEPS = [
     media: '(max-width: 900px)',
     title: () => t('tour.menu.title', 'Your menu'),
     text: () => t('tour.menu.text',
-      'Behind your picture: My account, Settings where your role allows them, and signing out. '
+      'Behind your picture: My account, Settings where your roles allow them, and signing out. '
       + 'That is everything; enjoy.'),
   },
 ];
@@ -25056,8 +25057,8 @@ const SHEET_TEXTS = {
     + 'Agent User and Customer are not changed: a row giving one of them other rights or '
     + 'another description is refused. A row that would change nothing is shown and not '
     + 'imported, and one naming a role an earlier row names is refused.',
-  users: 'Exports every account: name, email, role, and whether its password lives in '
-    + 'the directory. An import changes the name and the role, matched on the email '
+  users: 'Exports every account: name, email, roles, and whether its password lives in '
+    + 'the directory. An import changes the name and the roles, matched on the email '
     + 'address, and does not create accounts - a new one needs a password, which does '
     + 'not belong in a spreadsheet. Time zones are not here: they belong to whoever '
     + 'they are about, who sets theirs under My account. A row that would change nothing '

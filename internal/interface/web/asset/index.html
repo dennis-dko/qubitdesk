@@ -3233,7 +3233,7 @@
                itself, rather than loading the application a second time. -->
           <a class="tab" href="/api-docs" target="_blank" rel="opener" data-i18n="token.docs">API documentation ↗</a>
         </div>
-        <p class="muted" data-i18n="token.hint">A token replaces your password for API calls and always carries exactly the permissions of your current role. The value is shown only once.</p>
+        <p class="muted" data-i18n="token.hint">A token replaces your password for API calls and always carries exactly the rights your roles give you at that moment. The value is shown only once.</p>
         <form method="post" id="form-token" class="form">
           <div class="grid">
             <label data-i18n="token.name">Label<input type="text" name="name" required maxlength="120"></label>
@@ -3427,7 +3427,7 @@
         <input type="hidden" name="version">
         <h2 data-i18n="maint.title">Maintenance mode</h2>
         <p class="muted" data-i18n="maint.hint">Turns everyone else away with a notice while the installation stays running. Use it before restoring or moving the database: what is written during that window is lost when the snapshot goes back, and whoever wrote it has no way to know.</p>
-        <p class="muted minus" data-i18n="maint.who">While it is on, only people who may administer this installation can work: this built-in account and anyone holding the administrator role. Everyone else is turned away — that is the point.</p>
+        <p class="muted minus" data-i18n="maint.who">While it is on, only people who may administer this installation can work: this built-in account and anyone whose roles include that right. Everyone else is turned away — that is the point.</p>
         <div class="grid">
           <label class="switch"><input type="checkbox" name="enabled"><span class="switch-track"></span><span class="switch-label" data-i18n="maint.enabled">Out of service</span></label>
           <label class="wide" data-i18n="maint.message">Notice shown to everyone else<input type="text" name="message" maxlength="300" data-i18n-placeholder="maint.messagePlaceholder" placeholder="Back at 14:00">

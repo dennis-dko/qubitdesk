@@ -49,7 +49,7 @@ func tools() []tool {
 		{
 			name:  "list_queues",
 			title: "List queues",
-			description: "Lists the queues your role reaches: id, name, the queue it sits under, and whether " +
+			description: "Lists the queues your roles reach: id, name, the queue it sits under, and whether " +
 				"you only read its tickets or also work on them. A ticket is opened in a queue you work in.",
 			input:    object(nil, map[string]any{}),
 			readOnly: true,

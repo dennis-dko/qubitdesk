@@ -155,7 +155,7 @@ func RefuseRolesFor(
 		role := roles[0]
 
 		return apperror.Conflictf(
-			"the built-in administrator cannot be moved to role %q, none of whose roles holds %q",
+			"the built-in administrator keeps a role that grants %[2]q, and %[1]q does not grant it",
 			role.Name, model.PermRoleWrite).
 			WithCode("adminRoleMustAdminister", role.Name, model.PermRoleWrite)
 	}
