@@ -70,7 +70,7 @@ func TestEveryWordForAScreenReaderIsTranslated(t *testing.T) {
 // The log viewer gave each line a title of "trace " and the trace's id, English
 // on a German screen, beside lines whose every other word was looked up.
 func TestNoScriptWritesWordsPastTheDictionary(t *testing.T) {
-	js := withoutScriptComments(asset(t, "/app.js"))
+	js := withoutScriptComments(pageScript(t))
 
 	written := regexp.MustCompile(
 		`\.(?:title|textContent|innerText|placeholder)\s*=\s*['` + "`" + `]([A-Za-z]{3,}[^'` + "`" + `]*)` +

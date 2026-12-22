@@ -13,13 +13,13 @@ import (
 // tells the next reader something about the page that is no longer true.
 // deadcode does this for the Go side; nothing did it for the scripts.
 //
-// A declaration counts as used when its name appears anywhere else in the four
+// A declaration counts as used when its name appears anywhere else in the
 // scripts with their comments taken out. Strings are kept, so a name handed over
 // as a string is a use; a name mentioned only in prose is not. Only declarations
 // at the start of a line are asked about - the top level of each file, which is
 // where everything a page calls from elsewhere lives.
 func TestEveryDeclarationInTheScriptsIsUsed(t *testing.T) {
-	scripts := []string{"app.js", "theme.js", "sw.js", "api-docs.js"}
+	scripts := everyScript(t)
 	identifier := regexp.MustCompile(`[A-Za-z_$][\w$]*`)
 	declared := regexp.MustCompile(
 		`(?m)^(?:async\s+)?(?:function\*?\s+|class\s+|(?:const|let|var)\s+)([A-Za-z_$][\w$]*)`)

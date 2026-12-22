@@ -68,7 +68,7 @@ func TestTheButtonsThatKeepTheirOwnSizeAreNamedAlike(t *testing.T) {
 	// of those or one that acts.
 	acting := map[string]bool{".secondary": true, ".danger": true, ".row-apart": true, ".login-submit": true,
 		".bulk-assign": true, ".bulk-clear": true, ".import-close": true}
-	markup := asset(t, "/") + asset(t, "/app.js")
+	markup := asset(t, "/") + pageScript(t)
 
 	for _, m := range regexp.MustCompile(`(?:<button[^>]*\sclass="|el\('button', \{[^}]*class: ')([^"']+)`).
 		FindAllStringSubmatch(markup, -1) {

@@ -46,7 +46,7 @@ func TestOneKeySaysOneThing(t *testing.T) {
 		note(m[1], m[2])
 	}
 
-	code := withoutScriptComments(asset(t, "/app.js"))
+	code := withoutScriptComments(pageScript(t))
 
 	for _, pattern := range []string{
 		`'([a-z]\w*(?:\.[\w-]+)+)'\s*,\s*'((?:[^'\\]|\\.)*)'`,

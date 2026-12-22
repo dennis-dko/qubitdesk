@@ -27,7 +27,7 @@ import (
 // Checked in both directions. A limit the server sends and the form has no box
 // for is the same disagreement seen from the other side.
 func TestEveryOperationalLimitTravelsBothWays(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 	source := readSource(t, filepath.Join("..", "api", "v1", "rest", "settings_operational.go"))
 
 	list := regexp.MustCompile(`(?s)const OPERATIONAL_FIELDS = \[(.*?)\];`).
@@ -245,7 +245,7 @@ func TestTheFormLimitsAreTheOnesTheServerEnforces(t *testing.T) {
 // needs it before it has asked the server anything, and this holds the constant
 // to the model.
 func TestTheRowsAFormAddsStopWhereTheServerDoes(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	for name, limit := range map[string]int{
 		"MAX_MACRO_STEPS": model.MaxMacroActions,
@@ -289,7 +289,7 @@ func TestThePasswordFormsAskForTheLengthTheServerDoes(t *testing.T) {
 		}
 	}
 
-	match := regexp.MustCompile(`const MIN_PASSWORD_LENGTH = (\d+);`).FindStringSubmatch(asset(t, "/app.js"))
+	match := regexp.MustCompile(`const MIN_PASSWORD_LENGTH = (\d+);`).FindStringSubmatch(pageScript(t))
 	if match == nil {
 		t.Fatal("app.js no longer declares MIN_PASSWORD_LENGTH, so this test reads nothing there")
 	}

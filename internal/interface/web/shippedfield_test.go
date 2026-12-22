@@ -60,7 +60,7 @@ func shippedFieldWord(key string, labels, options map[string]string) bool {
 func scriptWords(t *testing.T, table string) map[string]string {
 	t.Helper()
 
-	body := regexp.MustCompile(`(?s)const ` + table + ` = \{(.*?)\n\};`).FindStringSubmatch(asset(t, "/app.js"))
+	body := regexp.MustCompile(`(?s)const ` + table + ` = \{(.*?)\n\};`).FindStringSubmatch(pageScript(t))
 	if body == nil {
 		t.Fatalf("app.js has no %s", table)
 	}

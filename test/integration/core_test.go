@@ -25,7 +25,7 @@ func TestFreshInstallServesTheInterfaceAndTheAPI(t *testing.T) {
 
 	// The embedded assets, not a directory on disk - which is what makes the
 	// single-binary claim true.
-	for _, asset := range []string{"/app.css", "/app.js", "/theme.js", "/openapi.json"} {
+	for _, asset := range []string{"/app.css", "/theme.js", "/formattedtext.js", "/app.js", "/openapi.json"} {
 		if r := a.newClient().do(http.MethodGet, asset, nil); r.Status != http.StatusOK {
 			t.Errorf("%s must be served from the binary, got %d", asset, r.Status)
 		}

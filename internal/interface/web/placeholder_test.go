@@ -38,7 +38,7 @@ var (
 // heading is what says which one is open. The name reached German readers and
 // not English ones for as long as both existed.
 func TestEveryTranslationCarriesTheSameValuesAsItsEnglish(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	english := map[string]string{}
 

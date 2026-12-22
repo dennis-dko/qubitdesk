@@ -44,7 +44,7 @@ func TestEveryImportPickerSaysItImports(t *testing.T) {
 	}
 
 	// The tables' own cards build theirs in the script, from one file input.
-	script := asset(t, "/app.js")
+	script := pageScript(t)
 
 	accepts := regexp.MustCompile(`const file = el\('input', \{[^}]*accept: '([^']*)'`).FindStringSubmatch(script)
 	built := regexp.MustCompile(`const picker = el\('button', \{[^}]*'data-i18n': '([^']+)', text: '([^']+)'`).

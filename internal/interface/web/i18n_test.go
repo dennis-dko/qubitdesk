@@ -93,7 +93,7 @@ var scriptAttributeKeyPattern = regexp.MustCompile(`'data-i18n(?:-placeholder|-a
 func codeKeys(t *testing.T) []string {
 	t.Helper()
 
-	code := asset(t, "/app.js")
+	code := pageScript(t)
 
 	seen := map[string]bool{}
 	for _, pattern := range []*regexp.Regexp{codeKeyPattern, scriptAttributeKeyPattern} {
@@ -146,7 +146,7 @@ func TestEnglishIsTheSourceNotATranslation(t *testing.T) {
 		t.Error("there is an English dictionary; English is the source and lives in the markup")
 	}
 
-	if js := asset(t, "/app.js"); strings.Contains(js, "const TRANSLATIONS") {
+	if js := pageScript(t); strings.Contains(js, "const TRANSLATIONS") {
 		t.Error("app.js carries a dictionary of its own again; the words belong in the i18n files")
 	}
 }
@@ -235,7 +235,7 @@ func anyWithPrefix(keys []string, prefix string) bool {
 // once translated.
 func TestNoTranslationIsUnused(t *testing.T) {
 	dicts := dictionaries(t)
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 	html := asset(t, "/")
 	looked := codeKeys(t)
 
@@ -449,7 +449,7 @@ func TestNoTranslationIsUnused(t *testing.T) {
 func swappedLabelKeys(t *testing.T) map[string]bool {
 	t.Helper()
 
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 	keys := map[string]bool{}
 
 	for _, match := range regexp.MustCompile(`swapTheLabel\([^,]+,\s*'([^']+)'`).
@@ -469,7 +469,7 @@ func swappedLabelKeys(t *testing.T) map[string]bool {
 func TestCodeFallbacksAreEnglish(t *testing.T) {
 	// The whole script: the other languages' words are in the files the binary
 	// hands it, so nothing in here may be anything but English.
-	code := asset(t, "/app.js")
+	code := pageScript(t)
 
 	// Accented Latin, Greek or Cyrillic letters mean another language leaked
 	// into the source. Typographic punctuation is not included: an ellipsis or
@@ -541,7 +541,7 @@ func readSource(t *testing.T, path string) string {
 // they get mixed up again. This pins each Intl constructor to the locale and the
 // dictionary lookup to the language.
 func TestFormattingFollowsTheLocaleAndWordsFollowTheLanguage(t *testing.T) {
-	js := withoutScriptComments(asset(t, "/app.js"))
+	js := withoutScriptComments(pageScript(t))
 
 	// Every Intl constructor and every toLocale* call decides how something is
 	// written, so every one of them takes the locale.
@@ -626,7 +626,7 @@ func TestOneWordForAnHour(t *testing.T) {
 	// exactly this - "max./Tag 10.5 h" beside every other "Std." on the screen.
 	inCode := regexp.MustCompile("\\$\\{[^{}`]*\\}\\s+h\\b")
 
-	for n, line := range strings.Split(withoutScriptComments(asset(t, "/app.js")), "\n") {
+	for n, line := range strings.Split(withoutScriptComments(pageScript(t)), "\n") {
 		if inCode.MatchString(line) {
 			t.Errorf("app.js:%d writes the hour unit as a bare \"h\" after a figure; "+
 				"fmtHours says it the way unit.hours does: %s", n+1, strings.TrimSpace(line))

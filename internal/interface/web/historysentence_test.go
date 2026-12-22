@@ -15,7 +15,7 @@ import (
 // an event the table does not know is shown as the event, which is how a code
 // would come to stand in the middle of a German screen.
 func TestEveryTicketHistoryEventHasItsSentence(t *testing.T) {
-	sentences := regexp.MustCompile(`(?s)const HISTORY_SENTENCES = \{(.*?)\n\};`).FindStringSubmatch(asset(t, "/app.js"))
+	sentences := regexp.MustCompile(`(?s)const HISTORY_SENTENCES = \{(.*?)\n\};`).FindStringSubmatch(pageScript(t))
 	if sentences == nil {
 		t.Fatal("app.js has no HISTORY_SENTENCES; this test is reading nothing")
 	}

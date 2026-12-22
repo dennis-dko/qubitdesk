@@ -23,7 +23,7 @@ import (
 // this checks the card that holds one rather than demanding a stop for every
 // key.
 func TestAFileCardForgetsThePreviewItNoLongerDescribes(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	const (
 		what    = "the import addExportsAndImport adds for accounts and roles"

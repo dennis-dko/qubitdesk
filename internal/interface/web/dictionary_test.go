@@ -80,7 +80,7 @@ func TestTheDocumentNamesTheLanguagesItMaySpeak(t *testing.T) {
 func TestTheValuesOfARefusalAreReadAsThePageWritesThem(t *testing.T) {
 	named := web.RefusalValues()
 
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	start := strings.Index(js, "const REFUSAL_VALUES = {")
 	if start < 0 {

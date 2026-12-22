@@ -20,7 +20,7 @@ func TestTheContainerRestartSentenceNamesThePolicies(t *testing.T) {
 	// The fallback is several literals joined across lines.
 	english := regexp.MustCompile(
 		`t\('restart\.modeContainer',\s*('(?:[^'\\]|\\.)*'(?:\s*\+\s*'(?:[^'\\]|\\.)*')*)`).
-		FindStringSubmatch(asset(t, "/app.js"))
+		FindStringSubmatch(pageScript(t))
 	if english == nil {
 		t.Fatal("app.js no longer words the container restart through restart.modeContainer")
 	}

@@ -315,7 +315,7 @@ func TestEveryRejectedFieldIsNamed(t *testing.T) {
 	// table only one of them read would have left the other saying the column name.
 	lookup := regexp.MustCompile("t\\(`field\\.\\$\\{[^`]*`,\\s*([^)]*)\\)")
 
-	for _, call := range lookup.FindAllStringSubmatch(asset(t, "/app.js"), -1) {
+	for _, call := range lookup.FindAllStringSubmatch(pageScript(t), -1) {
 		if !strings.Contains(call[1], "FIELD_NAMES") {
 			t.Errorf("a field is named past FIELD_NAMES, so in English it is its column "+
 				"name: %s", call[0])
@@ -324,7 +324,7 @@ func TestEveryRejectedFieldIsNamed(t *testing.T) {
 
 	// What formats a text is refused by the text's name with Html behind it, and
 	// the screen has one box for the two.
-	if !strings.Contains(functionSource(t, asset(t, "/app.js"), "fieldName"), "/Html$/") {
+	if !strings.Contains(functionSource(t, pageScript(t), "fieldName"), "/Html$/") {
 		t.Error("fieldName leaves the Html on the name a text's formatting is refused by, which no box is labelled with")
 	}
 }
@@ -337,7 +337,7 @@ func fieldNames(t *testing.T) map[string]string {
 
 	names := map[string]string{}
 
-	block := regexp.MustCompile(`(?s)const FIELD_NAMES = \{(.*?)\n\};`).FindStringSubmatch(asset(t, "/app.js"))
+	block := regexp.MustCompile(`(?s)const FIELD_NAMES = \{(.*?)\n\};`).FindStringSubmatch(pageScript(t))
 	if block == nil {
 		return names
 	}
@@ -529,7 +529,7 @@ func restartRefusalCodes(t *testing.T) map[string]struct{} {
 func sheetCards(t *testing.T) map[string]bool {
 	t.Helper()
 
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	start := strings.Index(js, "const SHEET_CARDS = [")
 	if start < 0 {

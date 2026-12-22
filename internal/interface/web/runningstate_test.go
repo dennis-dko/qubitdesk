@@ -25,7 +25,7 @@ import (
 // the loader can return. A guard after it is fine and there is one - the
 // telemetry placeholders are the form's, and wait for it.
 func TestWhatIsRunningIsWrittenBeforeAnyFormGuard(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	for _, line := range []struct {
 		id   string

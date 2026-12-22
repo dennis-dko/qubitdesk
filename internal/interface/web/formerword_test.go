@@ -40,7 +40,7 @@ func TestNoEnglishSentenceSpeaksOfTheTimeRecording(t *testing.T) {
 
 	for name, text := range map[string]string{
 		"the document": asset(t, "/"),
-		"the script":   withoutScriptComments(asset(t, "/app.js")),
+		"the script":   withoutScriptComments(pageScript(t)),
 	} {
 		for n, line := range strings.Split(text, "\n") {
 			if word := former.FindString(line); word != "" {

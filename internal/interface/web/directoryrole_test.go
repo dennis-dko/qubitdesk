@@ -16,7 +16,7 @@ import (
 // is a role offered and then refused on save, which is how users:write was left
 // out on the page as it was on the server.
 func TestTheDirectorysRoleChoicesLeaveOutWhatTheServerRefuses(t *testing.T) {
-	script := asset(t, "/app.js")
+	script := pageScript(t)
 
 	found := regexp.MustCompile(`function directoryRoleChoices\(\) \{\s*const administering = \[([^\]]*)\]`).
 		FindStringSubmatch(script)

@@ -29,7 +29,7 @@ import (
 // does not have. What is checkable is that the two failures have two sentences,
 // which is the whole of the fix.
 func TestASuccessfulWriteIsNotReportedAsAFailedOne(t *testing.T) {
-	body := functionSource(t, asset(t, "/app.js"), "mutate")
+	body := functionSource(t, pageScript(t), "mutate")
 
 	if !strings.Contains(body, "msg.loadFailed") {
 		t.Error("mutate reports a failed reload with the same wording as a failed " +

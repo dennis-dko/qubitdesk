@@ -27,7 +27,7 @@ import (
 // that is navigation on a page which is already loaded and stays loaded, so there
 // is no mark to take back. Arriving is the case this is about.
 func TestEverySignInArrivesTheSameWay(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	if !strings.Contains(enclosing(t, js, "async function arriveAfterSignIn("), "openTheStartingView(") {
 		t.Error("arriveAfterSignIn does not go through openTheStartingView, so the page calls " +

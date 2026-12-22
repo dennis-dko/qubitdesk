@@ -9698,7 +9698,7 @@ async function openFAQArticle(id) {
     ...fact(t('faq.updated', 'Written'),
       `${fmtMoment(article.updatedAt)}${article.updatedByName ? ` – ${article.updatedByName}` : ''}`),
   );
-  $('#faq-article-body').textContent = article.body;
+  showText($('#faq-article-body'), article.body, article.bodyHtml);
   $('#faq-article').hidden = false;
   $('#faq-article').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
@@ -11046,7 +11046,7 @@ async function openPublishedFAQ(place, id) {
     article.keywords,
     fillIn(t('faq.writtenOn', 'written {0}'), [fmtMoment(article.updatedAt)]),
   ].filter(Boolean).join(' · ');
-  $(`#${place}-faq-article-body`).textContent = article.body;
+  showText($(`#${place}-faq-article-body`), article.body, article.bodyHtml);
   $(`#${place}-faq-article`).hidden = false;
 }
 
@@ -13104,7 +13104,7 @@ async function openPortalTicket(id) {
       fmtMoment(article.createdAt),
     ].join(' · ') }),
     article.subject ? el('strong', { text: article.subject }) : null,
-    el('div', { class: 'ticket-article-body', text: article.body }),
+    showText(el('div', { class: 'ticket-article-body' }), article.body, article.bodyHtml),
     article.attachments.length ? el('ul', { class: 'ticket-attachments' }, ...article.attachments.map((file) => el('li', {},
       el('button', {
         type: 'button',
@@ -14698,7 +14698,7 @@ function toldRow(notification) {
     el('td', { text: fmtMoment(notification.createdAt) }),
     el('td', { class: 'text' },
       el('strong', { class: 'told-subject', text: notification.subject }),
-      el('div', { class: 'muted told-body', text: notification.body })),
+      showText(el('div', { class: 'muted told-body' }), notification.body, notification.bodyHtml)),
     actions);
 }
 
@@ -15102,7 +15102,7 @@ function drawTicketDetail(ticket, articles, history) {
     ].join(' · ') }),
     article.sending ? el('p', { class: 'muted', text: mailSentLine(article) }) : null,
     article.subject ? el('strong', { text: article.subject }) : null,
-    el('div', { class: 'ticket-article-body', text: article.body }),
+    showText(el('div', { class: 'ticket-article-body' }), article.body, article.bodyHtml),
     article.attachments?.length ? el('ul', { class: 'ticket-attachments' }, ...article.attachments.map((file) => el('li', {},
       el('button', {
         type: 'button',

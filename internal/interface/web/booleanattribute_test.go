@@ -13,7 +13,7 @@ import (
 // way, and a job corrected in its form kept one of the queues its condition
 // named.
 func TestNoBooleanAttributeIsHandedAnEmptyString(t *testing.T) {
-	script := asset(t, "/app.js")
+	script := pageScript(t)
 
 	declared := regexp.MustCompile(`(?s)const BOOLEAN_ATTRIBUTES = new Set\(\[(.*?)\]\)`).FindStringSubmatch(script)
 	if declared == nil {

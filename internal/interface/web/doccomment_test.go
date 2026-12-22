@@ -18,8 +18,8 @@ import (
 // So: a line opening a doc comment may not follow directly on a line that
 // closes one.
 func TestNoDocCommentInTheScriptsIsCutLooseFromItsDeclaration(t *testing.T) {
-	for _, script := range []string{"/app.js", "/api-docs.js", "/theme.js"} {
-		lines := strings.Split(asset(t, script), "\n")
+	for _, script := range everyScript(t) {
+		lines := strings.Split(readAsset(t, script), "\n")
 
 		for i := 1; i < len(lines); i++ {
 			if !strings.HasPrefix(strings.TrimSpace(lines[i]), "/**") {

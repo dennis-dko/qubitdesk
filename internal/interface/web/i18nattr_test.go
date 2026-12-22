@@ -25,7 +25,7 @@ import (
 // source, rather than naming the four that exist today.
 func TestEveryTranslatedAttributeKeepsItsEnglishSource(t *testing.T) {
 	html := asset(t, "/")
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	kinds := map[string]bool{}
 	for _, match := range regexp.MustCompile(`data-i18n(-[a-z]+)?=`).
@@ -81,7 +81,7 @@ func TestEveryTranslatedAttributeKeepsItsEnglishSource(t *testing.T) {
 // element made with a key and a translated value therefore carries the source
 // attribute applyLanguage reads before it takes a copy of its own.
 func TestEveryKeyedElementTheScriptMakesNamesItsEnglish(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	// The value each kind of key translates, as the element is made with it.
 	translated := map[string]string{

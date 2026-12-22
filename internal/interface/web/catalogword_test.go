@@ -99,7 +99,7 @@ func seedList(t *testing.T, function string) []byte {
 func scriptTitles(t *testing.T, table string) map[string]struct{} {
 	t.Helper()
 
-	body := regexp.MustCompile(`(?s)const ` + table + ` = \{(.*?)\n\};`).FindStringSubmatch(asset(t, "/app.js"))
+	body := regexp.MustCompile(`(?s)const ` + table + ` = \{(.*?)\n\};`).FindStringSubmatch(pageScript(t))
 	if body == nil {
 		t.Fatalf("app.js has no %s", table)
 	}

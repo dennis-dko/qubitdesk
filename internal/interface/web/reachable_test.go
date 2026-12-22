@@ -97,7 +97,7 @@ func TestEveryGatedElementIsReachableBySomeSeededRole(t *testing.T) {
 // Checked by constant name rather than by the string, because that is how the Go
 // source refers to them: the string itself appears only in the declaration.
 func TestEveryPermissionIsCheckedSomewhere(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 	html := asset(t, "/")
 
 	declarations := permissionConstants(t)
@@ -202,7 +202,7 @@ func goSourceOutside(t *testing.T, except string) string {
 // that right was withdrawn, so the step was dropped for everybody and the walk simply
 // got shorter, with nothing to say it had.
 func TestEveryPermissionTheInterfaceNamesExists(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 	html := asset(t, "/")
 
 	enforced := map[string]bool{}
@@ -296,7 +296,7 @@ func TestEverySeededRoleSaysWhatItIsFor(t *testing.T) {
 		}
 	}
 
-	if strings.Contains(asset(t, "/app.js"), "SHIPPED_ROLE_TITLES") {
+	if strings.Contains(pageScript(t), "SHIPPED_ROLE_TITLES") {
 		t.Error("app.js keeps titles for the shipped roles, whose names are shown as they are")
 	}
 }
@@ -351,7 +351,7 @@ func TestNothingOnScreenAsksWhichPerson(t *testing.T) {
 // Read out of the two files rather than restated here, so a table added later is
 // checked without anybody remembering to add it.
 func TestAnEmptyTableSpansItsOwnColumns(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 	html := asset(t, "/")
 
 	calls := regexp.MustCompile(`fillTable\(\$\('#(table-[a-z-]+) tbody'\), [^,]+, (\d+)`).

@@ -62,7 +62,7 @@ func TestARefusalWritesItsValuesTheWayTheScreenDoes(t *testing.T) {
 	}
 
 	block := regexp.MustCompile(`(?s)const REFUSAL_VALUES = \{(.*?)\n\};`).
-		FindStringSubmatch(asset(t, "/app.js"))
+		FindStringSubmatch(pageScript(t))
 	if block == nil {
 		t.Fatal("app.js no longer declares REFUSAL_VALUES")
 	}
@@ -94,7 +94,7 @@ func TestARefusalWritesItsValuesTheWayTheScreenDoes(t *testing.T) {
 	// are two - a notice, and a row of an import preview - and they carry the same
 	// refusals: a day over its ceiling is refused the same way one entry at a time
 	// or eighty at once.
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	for _, direct := range regexp.MustCompile(`fillIn\([^;]*?\.(?:values|problemValues)\)`).
 		FindAllString(js, -1) {

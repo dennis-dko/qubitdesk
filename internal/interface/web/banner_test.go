@@ -26,7 +26,7 @@ import (
 func TestNoBannerOffersAWayToDismissIt(t *testing.T) {
 	css := asset(t, "/app.css")
 	html := asset(t, "/")
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	// The stylesheet first: a selector is the part that outlives the control.
 	dismissal := regexp.MustCompile(`\.banner[\w-]*dismiss[\w-]*`)

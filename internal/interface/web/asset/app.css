@@ -100,6 +100,20 @@
   --log-debug: #6a737d;
   --log-notice: #0b6bcb;
 
+  /* The colours a word of a formatted text can have, and those there can be
+     behind one: in the light theme what a mail program is told for them, and in
+     the dark one lighter words and deeper grounds of the same names. */
+  --tone-red: light-dark(#b42318, #f97066);
+  --tone-orange: light-dark(#b54708, #fdb022);
+  --tone-green: light-dark(#067647, #47cd89);
+  --tone-blue: light-dark(#175cd3, #84adff);
+  --tone-violet: light-dark(#6941c6, #bdb4fe);
+  --tone-grey: light-dark(#475467, #98a2b3);
+  --ground-yellow: light-dark(#fdf0a8, #4d3f06);
+  --ground-green: light-dark(#c8f0d5, #0b3f2b);
+  --ground-blue: light-dark(#cfe2ff, #13366b);
+  --ground-red: light-dark(#fbd8d3, #5a1c15);
+
   /* Tells form controls and scrollbars which palette they are sitting on. */
   color-scheme: light;
 }
@@ -2098,6 +2112,73 @@ td.actions > .row-more:active,
 .told-subject { font-weight: 400; }
 tr.unread .told-subject { font-weight: 700; }
 .told-body { overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* A formatted text - an answer, a text module, an article of the knowledge base -
+   drawn alike where it is read and where it is written, and a mail is told the
+   same sizes (look.go). It is made of the elements internal/support/richtext
+   writes, so what the page's own tables look like is undone in its tables. */
+.prose { overflow-wrap: anywhere; white-space: normal; }
+.prose :is(p, h1, h2, h3, h4, h5, h6, pre, ul, ol, blockquote, table) { margin: 0 0 10px; }
+.prose > :last-child, .prose :is(li, td, th, blockquote) > :last-child { margin-bottom: 0; }
+
+.prose :is(h1, h2, h3, h4, h5, h6) { font-weight: 650; line-height: 1.3; }
+.prose * + :is(h1, h2, h3, h4, h5, h6) { margin-top: 16px; }
+.prose h1 { font-size: 1.57em; }
+.prose h2 { font-size: 1.29em; }
+.prose h3 { font-size: 1.14em; }
+.prose h4 { font-size: 1em; }
+.prose h5 { font-size: 0.93em; }
+.prose h6 { color: var(--muted); font-size: 0.86em; }
+
+.prose .align-center { text-align: center; }
+.prose .align-right { text-align: right; }
+.prose .align-justify { text-align: justify; }
+
+/* An entry of one paragraph is a line of its list, and one of several a small
+   text: the paragraphs in an entry and in a cell stand closer than the others. */
+.prose :is(ul, ol) { padding-left: 24px; }
+.prose li + li { margin-top: 2px; }
+.prose :is(li, td, th) > :not(:last-child) { margin-bottom: 5px; }
+
+.prose blockquote { border-left: 3px solid var(--border); color: var(--muted); padding-left: 12px; }
+.prose hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
+.prose a { color: var(--accent); text-underline-offset: 2px; }
+.prose :is(sub, sup) { line-height: 0; }
+
+.prose :is(code, pre) {
+  background: var(--quiet);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.93em;
+}
+.prose code { border-radius: 5px; padding: 1px 5px; }
+.prose pre { border-radius: 10px; padding: 9px 13px; white-space: pre-wrap; }
+
+.prose table { width: auto; }
+.prose-table { margin-bottom: 10px; overflow-x: auto; }
+.prose-table > table { margin: 0; }
+.prose table tr > :is(td, th) {
+  border: 1px solid var(--border);
+  color: inherit;
+  font-size: inherit;
+  min-width: 3em;
+  padding: 5px 9px;
+  text-align: start;
+  text-transform: none;
+  vertical-align: top;
+  white-space: normal;
+}
+.prose table tr > th { background: var(--quiet); }
+
+.prose mark { background: var(--ground-yellow); border-radius: 3px; color: inherit; padding: 0 2px; }
+.prose mark.tone-green { background: var(--ground-green); }
+.prose mark.tone-blue { background: var(--ground-blue); }
+.prose mark.tone-red { background: var(--ground-red); }
+.prose span.tone-red { color: var(--tone-red); }
+.prose span.tone-orange { color: var(--tone-orange); }
+.prose span.tone-green { color: var(--tone-green); }
+.prose span.tone-blue { color: var(--tone-blue); }
+.prose span.tone-violet { color: var(--tone-violet); }
+.prose span.tone-grey { color: var(--tone-grey); }
 .escalated { background: var(--danger); border-radius: 4px; color: #fff; font-size: 0.8em; margin-right: 6px; padding: 1px 6px; }
 .ticket-history ol { margin: 8px 0 0; padding-left: 20px; }
 

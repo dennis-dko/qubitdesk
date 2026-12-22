@@ -151,7 +151,7 @@ func TestTheTraceExportersOfferedAreTheOnesTheServerAccepts(t *testing.T) {
 // as a holiday since the calendar went, and the service hours leave them out
 // without saying which they are.
 func TestEveryPlaceHasAName(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	for _, country := range model.HolidayCountries() {
 		if !strings.Contains(js, "t('country."+country.Code+"', ") {

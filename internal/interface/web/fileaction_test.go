@@ -142,7 +142,7 @@ func TestEveryExportAndImportStandsInItsCardsLastRow(t *testing.T) {
 
 	// The users' and the roles' cards get theirs from the script, which adds the
 	// same row to the table's own card, last.
-	built := functionSource(t, asset(t, "/app.js"), "addExportsAndImport")
+	built := functionSource(t, pageScript(t), "addExportsAndImport")
 
 	if !strings.Contains(built, "$(spec.table)?.closest('.card')") {
 		t.Error("addExportsAndImport does not put the exports and the import in the table's own card")

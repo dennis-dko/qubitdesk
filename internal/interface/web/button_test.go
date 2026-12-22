@@ -34,7 +34,7 @@ func TestTheSolidDangerButtonSparesTextButtons(t *testing.T) {
 // that table would quietly be the one without bulk deletion - and nobody would
 // notice until they went looking for it.
 func TestEveryRowDeletionGoesThroughTheSharedButton(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	const built = "class: 'link danger'"
 

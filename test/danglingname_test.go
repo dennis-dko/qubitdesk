@@ -4,7 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -27,8 +26,8 @@ import (
 //
 // The words asked about are camelCase ones - a lowercase start and an inner
 // capital - because those are identifiers rather than prose. A word no Go file,
-// no part of app.js and no key of a dictionary declares or uses fails, unless it
-// is named below.
+// no script of the interface and no key of a dictionary declares or uses fails,
+// unless it is named below.
 func TestEveryNameACommentPointsAtExists(t *testing.T) {
 	names, mentions := commentMentions(t)
 
@@ -106,9 +105,9 @@ type commentMention struct {
 
 var camelCase = regexp.MustCompile(`\b[a-z]+(?:[A-Z][a-z0-9]+)+\b`)
 
-// commentMentions returns every identifier in the tree, with the words app.js
-// uses and the keys the dictionaries translate, and every camelCase word a Go
-// comment carries.
+// commentMentions returns every identifier in the tree, with the words the
+// interface's scripts use and the keys the dictionaries translate, and every
+// camelCase word a Go comment carries.
 func commentMentions(t *testing.T) (map[string]bool, []commentMention) {
 	t.Helper()
 
@@ -148,14 +147,19 @@ func commentMentions(t *testing.T) (map[string]bool, []commentMention) {
 		}
 	}
 
-	// Go comments point at the interface's functions too, which live in app.js.
-	js, err := os.ReadFile(filepath.Join("..", "internal", "interface", "web", "asset", "app.js"))
-	if err != nil {
-		t.Fatalf("reading app.js: %v", err)
+	// Go comments point at the interface's functions too, which live in the
+	// scripts its page loads.
+	asset := filepath.Join("..", "internal", "interface", "web", "asset")
+
+	loaded := regexp.MustCompile(`<script src="/([^"]+)">`).FindAllStringSubmatch(read(t, filepath.Join(asset, "index.html")), -1)
+	if len(loaded) == 0 {
+		t.Fatal("the page loads no script, so this scan has stopped reading")
 	}
 
-	for _, word := range regexp.MustCompile(`\b[A-Za-z_]\w*\b`).FindAllString(string(js), -1) {
-		names[word] = true
+	for _, script := range loaded {
+		for _, word := range regexp.MustCompile(`\b[A-Za-z_]\w*\b`).FindAllString(read(t, filepath.Join(asset, script[1])), -1) {
+			names[word] = true
+		}
 	}
 
 	// And at the codes a refusal carries and the keys the markup is translated

@@ -135,7 +135,7 @@ func TestEveryControlOutsideAFormIsOneThatNeedsNone(t *testing.T) {
 // Every pattern a field is held to says in the screen's language what it asks
 // for: the browser can only call it "the requested format", in its own language.
 func TestEveryPatternSaysWhatItAsksFor(t *testing.T) {
-	block := regexp.MustCompile(`(?s)const PATTERN_MESSAGES = \{(.*?)\n\};`).FindStringSubmatch(asset(t, "/app.js"))
+	block := regexp.MustCompile(`(?s)const PATTERN_MESSAGES = \{(.*?)\n\};`).FindStringSubmatch(pageScript(t))
 	if block == nil {
 		t.Fatal("app.js has no PATTERN_MESSAGES, so no pattern a field is held to is put into words")
 	}

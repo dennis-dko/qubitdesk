@@ -28,7 +28,7 @@ var (
 func tourSection(t *testing.T) string {
 	t.Helper()
 
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	match := tourStepPattern.FindStringSubmatch(js)
 	if match == nil {
@@ -493,7 +493,7 @@ func TestEveryTourViewExists(t *testing.T) {
 // afterwards - otherwise the only way to see it twice is a database edit.
 func TestTheTourCanBeRestarted(t *testing.T) {
 	html := asset(t, "/")
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	if !strings.Contains(html, `id="tour-restart"`) {
 		t.Error("expected a control to start the tour again")
@@ -508,7 +508,7 @@ func TestTheTourCanBeRestarted(t *testing.T) {
 // greeted with it again on the next sign-in - overriding a decision they
 // already made.
 func TestSkippingTheTourCountsAsSeen(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	if !strings.Contains(functionSource(t, js, "endTour"), "recordTourSeen") {
 		t.Error("ending the tour must record it as seen")
@@ -532,7 +532,7 @@ func TestSkippingTheTourCountsAsSeen(t *testing.T) {
 // somebody else's job; an administrator works on tickets like an agent does, so
 // the walk is through its own work now.
 func TestTheGreetingYieldsToTheWizard(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	start := strings.Index(js, "async function maybeWelcome()")
 	if start < 0 {
@@ -576,7 +576,7 @@ func TestTheGreetingYieldsToTheWizard(t *testing.T) {
 // Checked in the asset rather than in a browser because the browser suite runs on
 // Linux, where restarting is supported and this branch is never taken.
 func TestTheRestartNoticeAppearsOnlyWhenSomethingIsWaiting(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	if !strings.Contains(js, "banner.hidden = pending.length === 0;") {
 		t.Error("the restart notice is shown on an empty pending list, which makes a " +
@@ -623,7 +623,7 @@ func TestTheRestartNoticeAppearsOnlyWhenSomethingIsWaiting(t *testing.T) {
 // The staleness is answered directly instead, below: one function fills both
 // from one answer, so there is nothing to drift.
 func TestTheRestartNoticeIsABannerAndTheControlIsACard(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 	html := asset(t, "/")
 
 	if !strings.Contains(html, `id="restart-banner"`) {
@@ -694,7 +694,7 @@ func TestTheRestartNoticeIsABannerAndTheControlIsACard(t *testing.T) {
 // maintainer asked on 2026-11-30. The branding answer no longer carries the
 // platform either; this holds the page to not looking for it.
 func TestTheFooterLeavesTheOperatingSystemOut(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	if strings.Contains(js, "branding.os") || strings.Contains(js, "${version} (${platform})") {
 		t.Error("the footer reads the platform the server reports and shows it beside the version")
@@ -714,7 +714,7 @@ func TestTheFooterLeavesTheOperatingSystemOut(t *testing.T) {
 // the image, and then the button is the whole update: a new image, a container
 // recreated from it, the old image removed.
 func TestAContainerIsOfferedTheImageOrToldToUpdateByHand(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	if !strings.Contains(js, "if (state.byImage) {") {
 		t.Error("the card does not offer a container with an updater the image")
@@ -742,7 +742,7 @@ func TestAContainerIsOfferedTheImageOrToldToUpdateByHand(t *testing.T) {
 // Whichever won came back, which was usually the version that was already
 // there.
 func TestTheImageUpdateDoesNotAlsoAskForARestart(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	press := js[strings.Index(js, "function wireUpdate()"):]
 	press = press[:strings.Index(press, "\n}\n")]

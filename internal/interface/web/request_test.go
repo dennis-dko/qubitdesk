@@ -16,7 +16,7 @@ import (
 // from reading the call: a later hand tidying "why is this only for safe methods"
 // would take the guard rails off a lorry.
 func TestOnlyReadRequestsAreGivenUpOn(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	const gate = "SAFE_METHODS.has(method) && !options.signal ? new AbortController() : null"
 

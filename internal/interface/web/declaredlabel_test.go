@@ -26,7 +26,7 @@ import (
 // those two things, and both are worth being told about.
 func TestNoDeclaredLabelIsWrittenOverWithPlainText(t *testing.T) {
 	html := asset(t, "/")
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	declared := map[string]string{}
 

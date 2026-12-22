@@ -16,7 +16,7 @@ import (
 // event.key against a quoted key, and a space, which a row answers as a button
 // does, is no shortcut. A handler written another way passes it unread.
 func TestNoKeyOfItsOwnIsAnsweredOutsideTheShortcuts(t *testing.T) {
-	js := asset(t, "/app.js")
+	js := pageScript(t)
 
 	compared := regexp.MustCompile(`\.key\s*[!=]==?\s*'((?:[^'\\]|\\.)+)'`)
 

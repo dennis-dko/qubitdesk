@@ -56,7 +56,12 @@ func TestServesEmbeddedIndex(t *testing.T) {
 }
 
 func TestServesEmbeddedAssets(t *testing.T) {
-	for _, path := range []string{"/app.css", "/app.js", "/theme.js"} {
+	paths := []string{"/app.css"}
+	for _, script := range everyScript(t) {
+		paths = append(paths, "/"+script)
+	}
+
+	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {
 			rec := get(t, http.MethodGet, path)
 

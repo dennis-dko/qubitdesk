@@ -34,8 +34,9 @@ var overBudget = map[string]string{
 	"internal/infrastructure/selfupdate/selfupdate_test.go": "three subjects in one - the feed, the " +
 		"download and the swap, which the code keeps in three files; the split along them is owed and " +
 		"nobody has made it yet",
-	"internal/interface/web/asset/app.js": "one script with no build step to split it; read by its " +
-		"section banners instead, on the rotation CLAUDE.md keeps",
+	"internal/interface/web/asset/app.js": "the interface's own script, with no build step to put parts " +
+		"together again; read by its section banners instead, on the rotation CLAUDE.md keeps, and a " +
+		"subject that stands on its own goes into a script of its own, as formattedtext.js did",
 	"internal/interface/web/asset/app.css": "one stylesheet for one page, kept in the order of the " +
 		"script's sections",
 	"internal/interface/web/asset/index.html": "the one document of a single-page application; every " +

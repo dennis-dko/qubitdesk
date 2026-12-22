@@ -125,7 +125,7 @@ func englishOfTheKeys(t *testing.T) map[string]string {
 		}
 	}
 
-	script := withoutScriptComments(asset(t, "/app.js"))
+	script := withoutScriptComments(pageScript(t))
 
 	for _, m := range regexp.MustCompile(`\bt\(\s*'([^']+)',\s*`+joined).FindAllStringSubmatch(script, -1) {
 		keep(m[1], text(m[2]))

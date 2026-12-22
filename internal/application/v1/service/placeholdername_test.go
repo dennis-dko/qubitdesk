@@ -31,17 +31,23 @@ func TestEveryPlaceholderTheDocumentsNameIsFilled(t *testing.T) {
 
 	asset := filepath.Join("..", "..", "..", "interface", "web", "asset")
 	documents := []string{
-		filepath.Join(asset, "openapi.json"), filepath.Join(asset, "index.html"), filepath.Join(asset, "app.js"),
+		filepath.Join(asset, "openapi.json"), filepath.Join(asset, "index.html"),
 		filepath.Join("..", "..", "..", "infrastructure", "persistence", "migration", "migration.go"),
 		"notification_usual.go", "demo_content.go",
 	}
 
-	dictionaries, err := filepath.Glob(filepath.Join("..", "..", "..", "support", "i18n", "locale", "*.json"))
-	if err != nil || len(dictionaries) == 0 {
-		t.Fatalf("found the dictionaries %v (%v)", dictionaries, err)
+	for _, pattern := range []string{
+		filepath.Join(asset, "*.js"), filepath.Join("..", "..", "..", "support", "i18n", "locale", "*.json"),
+	} {
+		found, err := filepath.Glob(pattern)
+		if err != nil || len(found) == 0 {
+			t.Fatalf("found %v as %s (%v)", found, pattern, err)
+		}
+
+		documents = append(documents, found...)
 	}
 
-	for _, document := range append(documents, dictionaries...) {
+	for _, document := range documents {
 		text, err := os.ReadFile(document)
 		if err != nil {
 			t.Fatal(err)
