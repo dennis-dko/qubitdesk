@@ -1674,7 +1674,7 @@
         <div class="grid">
           <label data-i18n="away.start">First day<input type="date" name="start" required></label>
           <label data-i18n="away.end">Last day<input type="date" name="end" required></label>
-          <label class="wide" data-i18n="away.substitute">Substitute<select name="substituteId"></select></label>
+          <label class="wide" data-i18n="away.substitute">Substitute<select name="substituteId"><option value="" data-i18n="away.nobody">Nobody</option></select></label>
         </div>
         <div class="form-actions">
           <button type="submit" data-i18n="action.save">Save</button>
@@ -3069,7 +3069,7 @@
             <input type="date" name="end" required>
           </label>
           <label class="wide" data-i18n="away.substitute">Substitute
-            <select name="substituteId" id="away-substitute"></select>
+            <select name="substituteId" id="away-substitute"><option value="" data-i18n="away.nobody">Nobody</option></select>
           </label>
         </div>
         <p class="muted" id="away-state"></p>

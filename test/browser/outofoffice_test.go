@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/chromedp/chromedp"
+
+	"github.com/dennis-dko/qubitdesk/test/harness"
 )
 
 // An agent enters an absence on My account's notices, in German: the colleague
@@ -109,4 +111,28 @@ func TestAnAbsenceIsSaidFromTheAccountsRow(t *testing.T) {
 
 	p.waitEvaluates("the row without an absence", fmt.Sprintf(
 		`String(document.querySelector('%s .away-state') === null)`, row), "true")
+}
+
+// The built-in administrator replacing the initial password in the setup
+// wizard finds the absence card on My account offering somebody to choose -
+// nobody, at the least. The card is held back until the password is replaced
+// and filled only by a full reload, which the wizard does not do so as not to
+// start again at its first step, and it used to come back with an empty choice.
+func TestTheAbsenceCardOffersNobodyOnceTheWizardReplacesThePassword(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.signIn(harness.AdminEmail, harness.AdminPassword)
+	p.waitGone("#login-screen")
+	p.run("wait for the wizard", chromedp.WaitVisible("#setup-wizard", chromedp.ByID))
+
+	p.run("replace the initial password in the wizard",
+		chromedp.SendKeys(`#setup-step-fields input[name="currentPassword"]`, harness.AdminPassword, chromedp.ByQuery),
+		chromedp.SendKeys(`#setup-step-fields input[name="newPassword"]`, adminPassword, chromedp.ByQuery),
+		p.click("#setup-next"))
+	p.waitGone("#password-banner")
+
+	p.waitEvaluates("the absence card's choice of who covers", `String([...document.querySelectorAll(
+		'#form-out-of-office [name="substituteId"] option')].map((option) => option.value + ':' + option.textContent))`,
+		":Nobody")
 }
