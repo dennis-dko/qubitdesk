@@ -73,8 +73,11 @@ func writingOf(ctx context.Context, contacts repository.ContactRepository, calle
 // the parts the account's contact divides its name into - a contact whose
 // parts somebody gave, Ana Maria and da Silva, keeps them - and, for an account
 // hanging on none, the parts a contact would divide the name into, so that a
-// text never names its agent otherwise than the agent's contact does.
-// UserFirstname and UserLastname say the same as Firstname and Lastname.
+// text never names its agent otherwise than the agent's contact does. The full
+// name is the account's, whole: put together from its parts, a name of one word
+// would begin with the gap of the first name it has none of. UserFirstname,
+// UserLastname and UserFullname say the same as Firstname, Lastname and
+// Fullname.
 func (w writing) words() map[string]string {
 	if w.account == nil {
 		return map[string]string{}
@@ -88,6 +91,7 @@ func (w writing) words() map[string]string {
 	return map[string]string{
 		"id": strconv.FormatUint(uint64(w.account.ID), 10), "login": w.account.Email, "email": w.account.Email,
 		"firstname": first, "userfirstname": first, "lastname": last, "userlastname": last,
+		"fullname": w.account.Name, "userfullname": w.account.Name,
 	}
 }
 

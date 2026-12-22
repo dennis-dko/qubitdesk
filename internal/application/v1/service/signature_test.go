@@ -92,3 +92,20 @@ func TestTheAgentWritingIsNamedAsTheirContactDividesTheName(t *testing.T) {
 		t.Errorf("an agent whose contact divides the name is named %q; want the contact's parts", got)
 	}
 }
+
+// The agent writing can be named whole, which is how a text is signed for
+// somebody with a name of one word: put together from a first and a last name,
+// the line began with the gap the first name they do not have would fill.
+func TestTheAgentWritingCanBeNamedWhole(t *testing.T) {
+	ctx := context.Background()
+	f := newTemplating(t)
+	f.agent.User.Name = "Administrator"
+
+	f.make(t, command.ResponseTemplateCommand{Name: ptr("Signed"),
+		Body: ptr("<QBD_CURRENT_UserFullname>|<QBD_CURRENT_Fullname>")})
+
+	offered, err := f.templates.ForTicket(ctx, f.agent, f.open(t, f.agent, f.desk, "Printer").ID)
+	if err != nil || len(offered) != 1 || offered[0].Body != "Administrator|Administrator" {
+		t.Errorf("the text reads %+v (%v); want the agent's whole name, twice", offered, err)
+	}
+}

@@ -12142,7 +12142,7 @@
           "signature": {
             "type": "string",
             "maxLength": 2000,
-            "description": "What an answer by mail from the queue is signed with, with QubitDesk's placeholders - <QBD_TICKET_...>, <QBD_CURRENT_UserFirstname>, <QBD_CURRENT_UserLastname>, <QBD_CURRENT_Email>, <QBD_QUEUE_Name>, <QBD_QUEUE_SystemAddress> and the like; sent empty, it signs nothing"
+            "description": "What an answer by mail from the queue is signed with, with QubitDesk's placeholders - <QBD_TICKET_...>, <QBD_CURRENT_UserFullname>, <QBD_CURRENT_UserFirstname>, <QBD_CURRENT_UserLastname>, <QBD_CURRENT_Email>, <QBD_QUEUE_Name>, <QBD_QUEUE_SystemAddress> and the like; sent empty, it signs nothing"
           },
           "autoReply": {
             "type": "string",

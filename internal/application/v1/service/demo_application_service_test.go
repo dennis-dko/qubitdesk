@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -192,6 +193,50 @@ func TestTheDemoFillsAnEmptyInstallationInTheLanguageAsked(t *testing.T) {
 	if templates, err := w.templates.List(ctx); err != nil || len(templates) != 2 ||
 		templates[0].Name != "Eingang bestätigen" && templates[1].Name != "Eingang bestätigen" {
 		t.Errorf("the templates are %v (%v), want the demo's two in German", templates, err)
+	}
+}
+
+// The demo's text modules are signed by whoever sends one. They ended with the
+// ticket's owner, who is nobody on a ticket just opened - the one a receipt is
+// written for - so the greeting stood over a dash; and on a colleague's ticket
+// the answer went out under the colleague's name.
+func TestTheDemosTextModulesAreSignedByWhoeverSendsOne(t *testing.T) {
+	ctx := context.Background()
+	w := newDemoWorld(t)
+
+	if _, err := w.demo.Seed(ctx, "en"); err != nil {
+		t.Fatalf("seeding the demo: %v", err)
+	}
+
+	listed, _, err := w.tickets.ListTickets(ctx, w.admin, service.TicketListFilter{Limit: 50})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	unowned := 0
+
+	for _, ticket := range listed {
+		if ticket.OwnerID != nil {
+			continue
+		}
+
+		unowned++
+
+		offered, err := w.templates.ForTicket(ctx, w.admin, ticket.ID)
+		if err != nil || len(offered) != 2 {
+			t.Fatalf("%q is offered %d text modules (%v), want the demo's two", ticket.Title, len(offered), err)
+		}
+
+		for _, module := range offered {
+			if !strings.HasSuffix(strings.TrimSpace(module.Body), "Kind regards\nAdministrator") {
+				t.Errorf("%q in the ticket %q is not signed by the administrator sending it:\n%s",
+					module.Name, ticket.Title, module.Body)
+			}
+		}
+	}
+
+	if unowned == 0 {
+		t.Fatal("every ticket of the demo has an owner, so nothing here was asked of one without")
 	}
 }
 

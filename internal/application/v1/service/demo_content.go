@@ -97,12 +97,12 @@ var demoTemplates = []demoTemplate{
 		demoText{"demo.template.received.subject", "<QBD_TICKET_Title>"},
 		demoText{"demo.template.received.body", "Hello <QBD_TICKET_Contact>,\n\nthank you for your message. We " +
 			"have recorded it as ticket <QBD_TICKET_Number> and will get back to you as soon as we know more.\n\n" +
-			"Kind regards\n<QBD_TICKET_Owner>"}},
+			"Kind regards\n<QBD_CURRENT_UserFullname>"}},
 	{demoText{"demo.template.details.name", "Ask for details"},
 		demoText{"demo.template.details.subject", "A question about <QBD_TICKET_Title>"},
 		demoText{"demo.template.details.body", "Hello <QBD_TICKET_Contact>,\n\nto help you further we need a " +
 			"few details: since when does it happen, on which device, and is there an error message? A screenshot " +
-			"helps as well.\n\nKind regards\n<QBD_TICKET_Owner>"}},
+			"helps as well.\n\nKind regards\n<QBD_CURRENT_UserFullname>"}},
 }
 
 // demoStep is what happened to a demo ticket a while after it was opened: an
