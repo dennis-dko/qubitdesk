@@ -125,12 +125,15 @@ func (s *AutomationService) OnEvents(ctx context.Context, ticketID uint, events 
 			}
 		}
 
-		filter, err := resolvedFilter(ctx, s.tickets.states, s.tickets.fields, job.Filter)
+		now := s.now().UTC()
+
+		filter, err := resolvedFilter(ctx, s.tickets.states, s.tickets.fields, s.tickets.users, s.zone(ctx), now,
+			job.Filter)
 		if err != nil {
 			return err
 		}
 
-		if filter.Matches(ticket, s.now().UTC()) {
+		if filter.Matches(ticket, now) {
 			if _, err := s.run(ctx, job, model.RunEvent, []uint{ticketID}); err != nil {
 				return err
 			}
@@ -237,7 +240,8 @@ func (s *AutomationService) run(
 
 	ids := only
 	if ids == nil {
-		filter, err := resolvedFilter(ctx, s.tickets.states, s.tickets.fields, job.Filter)
+		filter, err := resolvedFilter(ctx, s.tickets.states, s.tickets.fields, s.tickets.users, s.zone(ctx), started,
+			job.Filter)
 		if err != nil {
 			return nil, err
 		}

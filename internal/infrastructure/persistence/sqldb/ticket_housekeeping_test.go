@@ -235,7 +235,9 @@ func TestALockIsFreedOnlyOnceItHasRunItsTime(t *testing.T) {
 // A job's filter finds, in SQL, the tickets Matches takes - any group's, a
 // group's where each of its conditions holds - the oldest first and no more
 // than the limit: one of the ids and none of them, a ticket naming nobody being
-// none; nothing named or something; yes or no; a text found case aside, its
+// none, and one of no id taking nothing and none of no id everything, which is
+// how a filter asking an absence of nobody away is resolved; nothing named or
+// something; yes or no; a text found case aside, its
 // wildcard characters found as themselves; and a promise run out.
 func TestAJobsFilterFindsTheTicketsItTakes(t *testing.T) {
 	ctx := context.Background()
@@ -275,6 +277,9 @@ func TestAJobsFilterFindsTheTicketsItTakes(t *testing.T) {
 		}}, 10, []uint{scanner.ID, monitor.ID}},
 		"not that owner, nobody's too": {asked(model.TicketCondition{Field: model.FieldOwner, Operator: model.OperatorNotIn,
 			Values: []string{owner}}), 10, []uint{printer.ID, monitor.ID}},
+		"one of no owner": {asked(model.TicketCondition{Field: model.FieldOwner, Operator: model.OperatorIn}), 10, []uint{}},
+		"none of no owner, nobody's too": {asked(model.TicketCondition{Field: model.FieldOwner, Operator: model.OperatorNotIn}),
+			10, []uint{printer.ID, scanner.ID, monitor.ID}},
 		"owned by nobody":  {asked(model.TicketCondition{Field: model.FieldOwner, Operator: model.OperatorEmpty}), 10, []uint{printer.ID, monitor.ID}},
 		"owned":            {asked(model.TicketCondition{Field: model.FieldOwner, Operator: model.OperatorNotEmpty}), 10, []uint{scanner.ID}},
 		"the title":        {asked(text(model.OperatorContains, "SCAN")), 10, []uint{scanner.ID}},

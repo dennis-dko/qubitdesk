@@ -52,6 +52,14 @@ const (
 	FieldLocked       TicketField = "locked"
 	FieldTitle        TicketField = "title"
 	FieldEscalated    TicketField = "escalated"
+
+	// Whether the owner or the responsible agent is away, and who covers for
+	// them while they are: asked as the accounts away at the moment a filter is
+	// matched, which the service resolves.
+	FieldOwnerOutOfOffice       TicketField = "ownerOutOfOffice"
+	FieldOwnerSubstitute        TicketField = "ownerSubstitute"
+	FieldResponsibleOutOfOffice TicketField = "responsibleOutOfOffice"
+	FieldResponsibleSubstitute  TicketField = "responsibleSubstitute"
 )
 
 // ConditionOperator is how a condition compares a field with its values.
@@ -127,6 +135,10 @@ func TicketFields() []TicketFieldDefinition {
 		{Field: FieldType, Kind: KindReference, Operators: required},
 		{Field: FieldOwner, Kind: KindReference, Operators: optional},
 		{Field: FieldResponsible, Kind: KindReference, Operators: optional},
+		{Field: FieldOwnerOutOfOffice, Kind: KindBool, Operators: yesNo},
+		{Field: FieldOwnerSubstitute, Kind: KindReference, Operators: optional},
+		{Field: FieldResponsibleOutOfOffice, Kind: KindBool, Operators: yesNo},
+		{Field: FieldResponsibleSubstitute, Kind: KindReference, Operators: optional},
 		{Field: FieldServiceLevel, Kind: KindReference, Operators: optional},
 		{Field: FieldChannel, Kind: KindEnum, Operators: required, Names: channels},
 		{Field: FieldLocked, Kind: KindBool, Operators: yesNo},
@@ -195,7 +207,7 @@ func (f TicketFilter) Resolved(states []*TicketState) TicketFilter {
 
 // Matches says whether a ticket is one the filter takes, a promise judged run
 // out at now. A filter is resolved before it is matched; a condition on a
-// state's type left in it takes nothing.
+// state's type or on an absence left in it takes nothing.
 func (f TicketFilter) Matches(ticket *Ticket, now time.Time) bool {
 	if f.Empty() {
 		return true

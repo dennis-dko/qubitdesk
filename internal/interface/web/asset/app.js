@@ -8546,6 +8546,10 @@ const FILTER_FIELD_TITLES = {
   type: 'Ticket type',
   owner: 'Owner',
   responsible: 'Responsible agent',
+  ownerOutOfOffice: 'Owner away',
+  ownerSubstitute: 'Owner\'s substitute',
+  responsibleOutOfOffice: 'Responsible agent away',
+  responsibleSubstitute: 'Responsible agent\'s substitute',
   serviceLevel: 'Service level',
   channel: 'Way in',
   locked: 'Locked',
@@ -8589,7 +8593,9 @@ function filterOptions(field, choices) {
     case 'priority': return named(choices.priorities, (priority) => priorityName(priority.name));
     case 'type': return named(choices.types, (type) => ticketTypeName(type.name));
     case 'owner':
-    case 'responsible': return named(choices.accounts, (account) => account.name);
+    case 'responsible':
+    case 'ownerSubstitute':
+    case 'responsibleSubstitute': return named(choices.accounts, (account) => account.name);
     case 'serviceLevel': return named(choices.serviceLevels, (level) => level.name);
     case 'stateType': return (definition?.names ?? []).map((name) => ({ value: name, label: stateTypeName(name) }));
     case 'channel': return (definition?.names ?? []).map((name) => ({ value: name, label: channelName(name) }));

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -154,7 +155,7 @@ func recordThere(ctx context.Context, refs MacroReferences, field model.TicketFi
 		_, err = refs.Catalog.Priorities.GetByID(ctx, id)
 	case model.FieldType:
 		_, err = refs.Catalog.Types.GetByID(ctx, id)
-	case model.FieldOwner, model.FieldResponsible:
+	case model.FieldOwner, model.FieldResponsible, model.FieldOwnerSubstitute, model.FieldResponsibleSubstitute:
 		_, err = refs.Users.GetByID(ctx, id)
 	case model.FieldServiceLevel:
 		if refs.Levels == nil {
@@ -178,14 +179,24 @@ type stateLister interface {
 	GetAll(ctx context.Context) ([]*model.TicketState, error)
 }
 
-// resolvedFilter is a filter as it is matched: every condition on a state's
-// type asked as the states of that type there are now, and every condition on
-// a dynamic field given the field - none where fields is nil, so that such a
-// condition takes no ticket.
+// accountLister is where the accounts a filter's absences are read from.
+type accountLister interface {
+	GetAll(ctx context.Context) ([]*model.User, error)
+}
+
+// resolvedFilter is a filter as it is matched at now: every condition on a
+// state's type asked as the states of that type there are now, every condition
+// on a dynamic field given the field - none where fields is nil, so that such a
+// condition takes no ticket - and every condition on an absence asked as the
+// accounts away at now, each where it keeps its days, zone being the
+// installation's. The accounts are read only for a filter that asks.
 func resolvedFilter(
 	ctx context.Context,
 	states stateLister,
 	fields repository.DynamicFieldRepository,
+	accounts accountLister,
+	zone string,
+	now time.Time,
 	filter model.TicketFilter,
 ) (model.TicketFilter, error) {
 	all, err := states.GetAll(ctx)
@@ -200,5 +211,15 @@ func resolvedFilter(
 		}
 	}
 
-	return filter.Resolved(all).WithFields(known), nil
+	resolved := filter.Resolved(all).WithFields(known)
+	if !resolved.AsksAbsence() {
+		return resolved, nil
+	}
+
+	users, err := accounts.GetAll(ctx)
+	if err != nil {
+		return model.TicketFilter{}, err
+	}
+
+	return resolved.WithAbsences(model.AbsencesAt(users, now, zone)), nil
 }
