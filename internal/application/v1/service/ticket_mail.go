@@ -182,6 +182,8 @@ func (s *TicketApplicationService) Receive(
 	}
 
 	article := s.mailArticle(mail, contact)
+	article.Files = filesOf(mail)
+
 	caller := aCustomerByMail()
 
 	answered, err := s.answeredTicket(ctx, mail)
@@ -189,12 +191,14 @@ func (s *TicketApplicationService) Receive(
 		return "", err
 	}
 
-	var written *model.Article
+	// The ticket the message landed in.
+	var ticketID uint
 
 	outcome := MailAnswered
 
 	if answered != nil {
-		if written, err = s.answerAsCustomer(ctx, caller, answered, contact, article); err != nil {
+		written, err := s.answerAsCustomer(ctx, caller, answered, contact, article)
+		if err != nil {
 			if detail, coded := apperror.Detail(err); coded && detail.Code == "followUpRejected" && !mail.Automatic {
 				told, tellErr := s.tellTheRejection(ctx, answered, mail)
 				if tellErr != nil {
@@ -209,7 +213,7 @@ func (s *TicketApplicationService) Receive(
 			return "", err
 		}
 
-		if written.TicketID != answered.ID {
+		if ticketID = written.TicketID; ticketID != answered.ID {
 			outcome = MailOpened
 		}
 	} else {
@@ -225,35 +229,34 @@ func (s *TicketApplicationService) Receive(
 			return "", err
 		}
 
-		if written, err = s.firstArticleOf(ctx, opened.ID); err != nil {
-			return "", err
-		}
-
-		outcome = MailOpened
-	}
-
-	for _, file := range mail.Files {
-		attachment, err := boundedAttachment(written.TicketID, written.ID,
-			command.AttachedFile{Name: file.Name, Type: file.ContentType, Content: file.Content})
-		if err != nil {
-			continue
-		}
-
-		change := historyByCustomer(written.TicketID, written.CreatedAt, caller)
-		change.add(model.HistoryAttachment, "", attachment.Filename)
-
-		if _, err := s.tickets.AddAttachment(ctx, attachment, written.CreatedAt, change.entries); err != nil {
-			return "", err
-		}
+		ticketID, outcome = opened.ID, MailOpened
 	}
 
 	if outcome == MailOpened && !mail.Automatic {
-		if err := s.answerWithReceipt(ctx, written.TicketID, mail); err != nil {
+		if err := s.answerWithReceipt(ctx, ticketID, mail); err != nil {
 			return "", fmt.Errorf("the receipt for the ticket the message opened: %w", err)
 		}
 	}
 
 	return outcome, nil
+}
+
+// filesOf are the files a message carried, as its article keeps them: written
+// with it, so that a message is taken in whole or not at all - one read again
+// is known by its article, whatever became of its files. One with nothing in
+// it is left out.
+func filesOf(mail *model.InboundMail) []*model.Attachment {
+	files := make([]*model.Attachment, 0, len(mail.Files))
+
+	for _, file := range mail.Files {
+		attachment, err := boundedAttachment(0, 0,
+			command.AttachedFile{Name: file.Name, Type: file.ContentType, Content: file.Content})
+		if err == nil {
+			files = append(files, attachment)
+		}
+	}
+
+	return files
 }
 
 // answerWithReceipt answers a customer whose message by mail opened a ticket

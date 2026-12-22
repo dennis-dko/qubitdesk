@@ -62,10 +62,7 @@ func (r *TicketRepository) Create(
 	article.TicketID = stored.ID
 	r.addArticle(&article, minutes)
 
-	r.addHistory([]model.HistoryEntry{{
-		TicketID: stored.ID, At: stored.CreatedAt, Actor: first.Sender, ActorID: stored.CreatedBy,
-		Event: model.HistoryCreated, NewValue: stored.Title,
-	}})
+	r.addHistory(model.OpeningHistory(stored.ID, ticket, first))
 
 	out := stored
 

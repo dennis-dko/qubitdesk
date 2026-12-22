@@ -71,10 +71,7 @@ func (r *TicketRepository) Create(
 			return err
 		}
 
-		return insertHistory(ctx, tx, []model.HistoryEntry{{
-			TicketID: newID, At: ticket.CreatedAt, Actor: first.Sender, ActorID: ticket.CreatedBy,
-			Event: model.HistoryCreated, NewValue: ticket.Title,
-		}})
+		return insertHistory(ctx, tx, model.OpeningHistory(newID, ticket, first))
 	})
 	if err != nil {
 		return nil, err

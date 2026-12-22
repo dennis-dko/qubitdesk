@@ -524,6 +524,10 @@ func (s *TicketApplicationService) answerAsCustomer(
 	change := historyByCustomer(ticket.ID, now, caller)
 	change.add(model.HistoryArticle, "", string(article.Channel))
 
+	for _, file := range article.Files {
+		change.add(model.HistoryAttachment, "", file.Filename)
+	}
+
 	var reopen *model.Reopening
 
 	leftIn := state.Type

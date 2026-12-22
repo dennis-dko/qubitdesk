@@ -326,6 +326,24 @@ func HistoryEvents() []HistoryEvent {
 	}
 }
 
+// OpeningHistory is what the history says of a ticket opened with its first
+// article: that it was opened, and each file the article came with.
+func OpeningHistory(ticketID uint, ticket *Ticket, first *Article) []HistoryEntry {
+	opened := HistoryEntry{
+		TicketID: ticketID, At: ticket.CreatedAt, Actor: first.Sender, ActorID: ticket.CreatedBy,
+		Event: HistoryCreated, NewValue: ticket.Title,
+	}
+
+	entries := []HistoryEntry{opened}
+
+	for _, file := range first.Files {
+		opened.Event, opened.NewValue = HistoryAttachment, file.Filename
+		entries = append(entries, opened)
+	}
+
+	return entries
+}
+
 // MaxTicketTitleLength covers tickets.title, VARCHAR(255).
 const MaxTicketTitleLength = 255
 

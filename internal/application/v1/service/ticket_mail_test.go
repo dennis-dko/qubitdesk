@@ -2,6 +2,8 @@ package service_test
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -76,6 +78,65 @@ func TestAMessageOpensATicketForTheContactItCameFrom(t *testing.T) {
 	if outcome, err := f.tickets.Receive(ctx, mailFrom("stranger@example.com", "m2@example.com", "Hello"),
 		f.desk.ID, nil); err != nil || outcome != service.MailOpened {
 		t.Errorf("a message from nobody known answered %q, %v; want a ticket opened all the same", outcome, err)
+	}
+}
+
+// fragile is a ticket repository whose connection goes as soon as a file is
+// written by itself.
+type fragile struct{ repository.TicketRepository }
+
+func (fragile) AddAttachment(
+	context.Context, *model.Attachment, time.Time, []model.HistoryEntry,
+) (*model.Attachment, error) {
+	return nil, errors.New("the connection is gone")
+}
+
+// A message's files are written with its article, whether it opens a ticket or
+// answers one, and the history names them. Written after it one by one, a
+// failure on the way left the article behind, and the message read again was
+// known by then: its files were lost, and nobody was told.
+func TestAMessagesFilesAreWrittenWithItsArticle(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	tickets := f.serviceOver(fragile{f.repo})
+
+	opening := mailFrom("carl@example.com", "m1@example.com", "Printer jams")
+	opening.Files = []model.InboundFile{
+		{Name: "photo.jpg", ContentType: "image/jpeg", Content: []byte("jpeg")}, {Name: "empty.txt", ContentType: "text/plain"},
+	}
+
+	answer := mailFrom("carl@example.com", "m2@example.com", "Re: Printer jams")
+	answer.InReplyTo = opening.MessageID
+	answer.Files = []model.InboundFile{{Name: "jam.log", ContentType: "text/plain", Content: []byte("page 3")}}
+
+	for _, mail := range []*model.InboundMail{opening, answer} {
+		if outcome, err := tickets.Receive(ctx, mail, f.desk.ID, nil); err != nil {
+			t.Fatalf("the message %q answered %q, %v; want it written with its file", mail.Subject, outcome, err)
+		}
+	}
+
+	ticket := onlyTicket(t, f)
+	articles, _ := f.repo.Articles(ctx, ticket.ID)
+	files, _ := f.repo.Attachments(ctx, ticket.ID)
+
+	if len(articles) != 2 || len(files) != 2 || files[0].Filename != "photo.jpg" || files[0].ArticleID != articles[0].ID ||
+		files[1].Filename != "jam.log" || files[1].ArticleID != articles[1].ID {
+		t.Fatalf("%d articles were written and the files %+v; want the photo with the first and the log with the answer",
+			len(articles), files)
+	}
+
+	history, _ := f.repo.History(ctx, ticket.ID)
+
+	var named []string
+
+	for _, entry := range history {
+		if entry.Event == model.HistoryAttachment && entry.Actor == model.SenderCustomer && entry.TicketID == ticket.ID {
+			named = append(named, entry.NewValue)
+		}
+	}
+
+	if !slices.Contains(named, "photo.jpg") || !slices.Contains(named, "jam.log") || len(named) != 2 {
+		t.Errorf("the history names the files %q; want each the customer sent, once", named)
 	}
 }
 
