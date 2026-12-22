@@ -70,7 +70,15 @@ func lookOf(tag html.Token) look {
 		made.link = addressOf(attribute(tag.Attr, "href"))
 	}
 
-	return made.styled(attribute(tag.Attr, "style"))
+	made = made.styled(attribute(tag.Attr, "style"))
+
+	// A heading is heavy by itself, a table's as well, and a browser says so on
+	// one it copies.
+	if headings[tag.DataAtom] || tag.DataAtom == atom.Th {
+		made.strong, made.light = false, false
+	}
+
+	return made
 }
 
 // styled is a look with what a style says, which is how one browser's editor
@@ -211,8 +219,8 @@ var mailLook = map[string]string{
 	"h2":         "margin:0 0 12px;font-size:18px;line-height:1.3",
 	"h3":         "margin:0 0 12px;font-size:16px;line-height:1.3",
 	"h4":         "margin:0 0 12px;font-size:14px;line-height:1.3",
-	"h5":         "margin:0 0 12px;font-size:14px;line-height:1.3",
-	"h6":         "margin:0 0 12px;font-size:14px;line-height:1.3",
+	"h5":         "margin:0 0 12px;font-size:13px;line-height:1.3",
+	"h6":         "margin:0 0 12px;font-size:12px;line-height:1.3;color:#475467",
 	"ul":         "margin:0 0 12px;padding-left:24px",
 	"ol":         "margin:0 0 12px;padding-left:24px",
 	"blockquote": "margin:0 0 12px;padding-left:12px;border-left:3px solid #d0d5dd;color:#475467",

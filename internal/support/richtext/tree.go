@@ -376,12 +376,14 @@ func (t *tree) push(each opened) {
 }
 
 // close closes the element at a place and all that was opened in it, its
-// formatting going on - but not out of a table's cell.
+// formatting going on - but not out of a table's cell, and no more than three of
+// a kind, however often it was opened.
 func (t *tree) close(at int) {
 	for i := len(t.open) - 1; i >= at; i-- {
 		switch each := &t.open[i]; {
 		case formats[each.element]:
 			t.formats--
+			each.times = 0
 			t.loose = slices.Insert(t.loose, 0, *each)
 		case isCell(each):
 			t.loose, t.formats = each.outside, each.formats
@@ -519,7 +521,9 @@ func (t *tree) row(made *part, each opened) {
 	}
 
 	table := t.innermost()
-	table.part.parts = append(table.part.parts, made)
+	if !each.hidden {
+		table.part.parts = append(table.part.parts, made)
+	}
 
 	each.part, each.into, each.between = made, table.into, true
 	t.push(each)
@@ -537,7 +541,10 @@ func (t *tree) cell(made *part, each opened) {
 	}
 
 	if row := t.innermost(); isRow(row) {
-		row.part.parts = append(row.part.parts, made)
+		if !each.hidden {
+			row.part.parts = append(row.part.parts, made)
+		}
+
 		each.part = made
 		t.push(each)
 	}
