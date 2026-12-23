@@ -27,11 +27,11 @@ import (
 // the space, and the cards' is the same line.
 //
 // Left out, each for its reason: a screen's tabs and the bar's controls, which
-// are navigation; a table's buttons, which are a row's; a pager's arrows and a
-// chart's legend, which are one control of small parts each; the icons inside
-// fields, on tiles and in toasts; and the tour. A link at a tile's foot stands
-// there to line up with the tiles beside it, so it is held to at least the
-// space rather than to the space.
+// are navigation; a table's buttons, which are a row's; a pager's arrows, a
+// chart's legend and the tools over a formatted text, which are one control of
+// small parts each; the icons inside fields, on tiles and in toasts; and the
+// tour. A link at a tile's foot stands there to line up with the tiles beside
+// it, so it is held to at least the space rather than to the space.
 const measureButtonSpace = `JSON.stringify((() => {
 	const space = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--button-space'));
 	const line = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--line-space'));
@@ -48,7 +48,7 @@ const measureButtonSpace = `JSON.stringify((() => {
 		return shown(el) && box.width > 0 && box.height > 0;
 	};
 	const skip = '.screen-tab, .tab, .topbar *, .nav-toggle, .password-toggle, .date-open, .tile-grip, .tile-hide, '
-		+ '.toast-close, .sort-toggle, .pager *, td *, th *, #tour *, .tour-bubble *, .chart-legend *';
+		+ '.toast-close, .sort-toggle, .pager *, .text-tools *, td *, th *, #tour *, .tour-bubble *, .chart-legend *';
 	const holders = '.card, form, .tile, .login-fields';
 	const problems = [];
 
