@@ -15,6 +15,9 @@
 /** What is still to do, which is what a team's list is asked for and what its numbers count. */
 const TO_DO = 'unfinished=true';
 
+/** The types of state a ticket is in once nobody has to do anything about it any more. */
+const FINISHED_STATES = ['closed', 'removed', 'merged'];
+
 /** The lists over the teams: what is still to do in the reader's own, and in every one they reach. */
 const TEAM_LISTS = [
   {
@@ -350,9 +353,15 @@ function namedOrNobody(name) {
   return el('td', { class: name ? 'text' : 'text nobody', text: name || '–' });
 }
 
-/** One ticket as a row of the list, a cell under each heading, opened by a press anywhere on it. */
+/**
+ * One ticket as a row of the list, a cell under each heading, opened by a press
+ * anywhere on it. One nobody has to do anything about any more stands paler.
+ */
 function ticketRow(ticket, headings, queues) {
-  return el('tr', { class: ticket.unread ? 'opens unread' : 'opens', onclick: (e) => openFromTheRow(e, ticket.id) },
+  const state = cache.states.find((candidate) => candidate.id === ticket.stateId);
+  const kinds = [ticket.unread && 'unread', FINISHED_STATES.includes(state?.type) && 'finished'].filter(Boolean);
+
+  return el('tr', { class: ['opens', ...kinds].join(' '), onclick: (e) => openFromTheRow(e, ticket.id) },
     ...headings.map((heading) => {
       const column = heading.dataset.sort ?? heading.dataset.column;
       const cell = TICKET_CELLS[column](ticket, queues);

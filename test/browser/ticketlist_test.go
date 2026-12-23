@@ -52,6 +52,35 @@ func TestTheListsFilterNarrowsWhatItShows(t *testing.T) {
 	}
 }
 
+// A ticket nobody has to do anything about any more stands paler in the list than
+// one somebody has, where a search finds both: read across, and read down as a
+// telephone shows it.
+func TestAFinishedTicketStandsPalerInTheList(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		const closed = (await api('/ticket-states')).items.find((state) => state.name === 'closed');
+		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.' });
+		const gone = await send('/tickets', { title: 'Printer gone', queueId: desk.id, body: 'It is gone.' });
+		await api('/tickets/' + gone.id, { method: 'PUT', body: JSON.stringify({ stateId: closed.id }) });`)
+
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.submitSearch(ticketWords, "printer")
+
+	const titles = `(() => {
+		const pale = getComputedStyle(document.querySelector('#ticket-list-said')).color;
+		return [...document.querySelectorAll('#table-tickets td[data-column="title"]')]
+			.map((title) => title.textContent + (getComputedStyle(title).color === pale ? ', paler' : '')).join('|');
+	})()`
+
+	p.waitEvaluates("the finished one paler", titles, "Printer gone, paler|Printer jams")
+	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.waitEvaluates("the finished one paler on a telephone", titles, "Printer gone, paler|Printer jams")
+}
+
 // A ticket's line opens it wherever it is pressed, and leaves words marked in it
 // to be copied: marking them ends with a press as well.
 func TestATicketsLineOpensItWhereverItIsPressed(t *testing.T) {

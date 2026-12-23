@@ -2379,6 +2379,7 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
 /* A row that opens its ticket wherever it is pressed. */
 tr.opens { cursor: pointer; }
 tr.unread > [data-column="title"] { font-weight: 600; }
+tr.finished { color: var(--muted); }
 
 @media (hover: hover) {
   tr.opens:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }

@@ -229,6 +229,25 @@ func TestEveryConfigOptionIsDescribedInGerman(t *testing.T) {
 	}
 }
 
+// The page tells a ticket that is finished from one that is not by its state's
+// type, and names the types itself: the ones the model does, or the ticket list
+// would show a ticket somebody still has to work on as done with.
+func TestThePageKnowsWhichTypesOfStateFinishATicket(t *testing.T) {
+	named := regexp.MustCompile(`const FINISHED_STATES = \[(.*?)\];`).FindStringSubmatch(pageScript(t))
+	if named == nil {
+		t.Fatal("the page no longer names the types of a finished ticket's state in FINISHED_STATES")
+	}
+
+	var want []string
+	for _, kind := range model.FinishedStateTypes() {
+		want = append(want, "'"+string(kind)+"'")
+	}
+
+	if got := named[1]; got != strings.Join(want, ", ") {
+		t.Errorf("the page takes a ticket for finished in a state of type %s; the model in %s", got, strings.Join(want, ", "))
+	}
+}
+
 // tableWords are the words of each family the script names from a table of its
 // own, by the prefix their keys share: the types a state can have, what an answer
 // to a closed ticket does, how far a role reaches into a queue, the channels an
