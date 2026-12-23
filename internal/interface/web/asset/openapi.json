@@ -6826,7 +6826,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "At most 10 MB"
+                    "description": "At most 20 MB"
                   }
                 }
               },
@@ -10522,7 +10522,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "At most 10 MB"
+                    "description": "At most 20 MB"
                   }
                 }
               },

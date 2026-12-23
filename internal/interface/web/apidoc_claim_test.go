@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"regexp"
 	"slices"
@@ -139,5 +140,40 @@ func TestAnOperationNamesTheRightItsHandlerAsksFor(t *testing.T) {
 
 	if held < 100 {
 		t.Fatalf("the rights of %d operations were read; the handlers ask in a way this case does not see", held)
+	}
+}
+
+// TestTheDescriptionOfAnAttachedFileNamesItsBound holds what the upload of a
+// file to an article says it takes at most, the staff's and the customer's, to
+// what is taken: both said ten megabytes long after the bound was twenty, so
+// whoever wrote against the description turned away files that would have gone.
+func TestTheDescriptionOfAnAttachedFileNamesItsBound(t *testing.T) {
+	var document struct {
+		Paths map[string]struct {
+			Post struct {
+				RequestBody struct {
+					Content map[string]struct {
+						Schema struct {
+							Properties map[string]struct {
+								Description string `json:"description"`
+							} `json:"properties"`
+						} `json:"schema"`
+					} `json:"content"`
+				} `json:"requestBody"`
+			} `json:"post"`
+		} `json:"paths"`
+	}
+
+	if err := json.Unmarshal([]byte(asset(t, "/openapi.json")), &document); err != nil {
+		t.Fatal(err)
+	}
+
+	want := fmt.Sprintf("At most %d MB", model.MaxAttachmentBytes>>20)
+
+	for _, area := range []string{"/tickets", "/portal/tickets"} {
+		upload := document.Paths[area+"/{id}/articles/{article}/attachments"].Post
+		if said := upload.RequestBody.Content["multipart/form-data"].Schema.Properties["file"].Description; said != want {
+			t.Errorf("the upload under %s says a file is %q, want %q", area, said, want)
+		}
 	}
 }
