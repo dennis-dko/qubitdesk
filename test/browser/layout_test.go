@@ -370,7 +370,10 @@ func (p *page) showANotice(view string) {
 //
 // Measured once whatever is coming in has arrived: a notice comes in from 98 per
 // cent of its size, and its 44-pixel cross measured on the way is 43 - a size no
-// finger ever meets.
+// finger ever meets. One on its way out keeps its size and moves by part of a
+// pixel, and Chrome then answers 43.99997 for the same cross where its top and
+// its bottom lie on either side of a power of two, which is why a hundredth of a
+// pixel is not a size too small.
 func (p *page) tooSmallToPress(within string) []string {
 	p.t.Helper()
 
@@ -399,7 +402,7 @@ func (p *page) tooSmallToPress(within string) []string {
 
 				return { el, height: box.height, reach };
 			})
-			.filter(({ height, reach }) => height > 0 && reach < 44)
+			.filter(({ height, reach }) => height > 0 && reach < 43.99)
 			.map(({ el, reach }) => (el.id || el.className || el.tagName) + ':' + Math.round(reach))
 			.filter((v, i, a) => a.indexOf(v) === i)
 			.slice(0, 8);
