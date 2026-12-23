@@ -114,6 +114,20 @@
   --ground-blue: light-dark(#cfe2ff, #13366b);
   --ground-red: light-dark(#fbd8d3, #5a1c15);
 
+  /* The colours an icon is drawn in, and the pill round a ticket's state. Fuller
+     than a word's, because a shape is seen from 3 to 1 on where a word is read from
+     4.5, and computed rather than picked: every one of them reaches that on a card
+     and on the page, and no two that stand for how urgent a ticket is come close
+     to each other. */
+  --icon-red: light-dark(#c8261d, #f7655b);
+  --icon-orange: light-dark(#e06200, #fba14a);
+  --icon-yellow: light-dark(#a67c00, #f2d045);
+  --icon-green: light-dark(#1a9150, #4bd07f);
+  --icon-teal: light-dark(#0b8aa0, #35cfe0);
+  --icon-blue: light-dark(#2a62e8, #6f9bff);
+  --icon-violet: light-dark(#8a45e0, #b99bff);
+  --icon-grey: light-dark(#5f6b7c, #98a2b3);
+
   /* Tells form controls and scrollbars which palette they are sitting on. */
   color-scheme: light;
 }
@@ -1554,8 +1568,9 @@ th.actions {
 /* Text keeps a width of its own while the table around it scrolls. Folded to its
    longest word, a long name stood as a column of single words - beside actions
    that were out of sight anyway. 9em rather than 10: in the CI runner's wider
-   face 10em made the accounts table four pixels wider than a desktop's card. */
-td.text { min-width: 9em; }
+   face 10em made the accounts table four pixels wider than a desktop's card. A
+   column of short values never folds, and needs no more than they take. */
+td.text:not(.short) { min-width: 9em; }
 
 /* Where tables scroll beneath the pinned actions, their edge is drawn. Without
    it a name passing underneath ended mid-letter - "Alexandra vo" - and read as a
@@ -2069,15 +2084,44 @@ td.actions > .row-more:active,
 
 .empty { color: var(--muted); font-style: italic; }
 
-/* A ticket's state, worn by statusBadge, coloured by the state's type: an
-   installation names its own states, and a rule written for a name would know
-   none of them. */
-.status { border-radius: 999px; font-size: 12px; padding: 2px 9px; border: 1px solid var(--border); }
-.status-new { border-color: var(--log-notice); color: var(--log-notice); }
-.status-open { border-color: var(--accent); color: var(--accent); }
-.status-pending-reminder, .status-pending-auto { border-color: var(--log-warn); color: var(--log-warn); }
-.status-closed, .status-merged { color: var(--muted); }
-.status-removed { border-color: var(--danger); color: var(--danger); }
+/* A colour an icon can have, for whatever says it is in it. */
+[data-tone="red"] { --tone: var(--icon-red); }
+[data-tone="orange"] { --tone: var(--icon-orange); }
+[data-tone="yellow"] { --tone: var(--icon-yellow); }
+[data-tone="green"] { --tone: var(--icon-green); }
+[data-tone="teal"] { --tone: var(--icon-teal); }
+[data-tone="blue"] { --tone: var(--icon-blue); }
+[data-tone="violet"] { --tone: var(--icon-violet); }
+[data-tone="grey"] { --tone: var(--icon-grey); }
+
+/* An icon before a name, in its own colour or in the name's; see iconOf. */
+.sign {
+  color: var(--tone, currentColor);
+  flex: none;
+  height: 1.3em;
+  margin-inline-end: 0.4em;
+  object-fit: contain;
+  vertical-align: -0.3em;
+  width: 1.3em;
+}
+/* A name that folds goes on under itself rather than under its icon. */
+td:has(> .sign) { padding-inline-start: calc(8px + 1.7em); text-indent: -1.7em; }
+dd:has(> .sign) { padding-inline-start: 1.7em; text-indent: -1.7em; }
+
+/* A ticket's state, worn by statusBadge: its words and its icon in one colour, on
+   a tint of it. On one line in a table, where "pending reminder" stood in two. */
+.status {
+  align-items: center;
+  background: color-mix(in srgb, var(--tone) 15%, transparent);
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--tone) 62%, var(--text));
+  display: inline-flex;
+  font-size: 12px;
+  gap: 5px;
+  padding: 3px 10px;
+}
+td > .status { white-space: nowrap; }
+.status > .sign { color: inherit; height: 14px; margin: 0; width: 14px; }
 
 /* One ticket: what it is as pairs of a word and its value, and what was written
    in it as it was written - its own line breaks kept, and a long word broken

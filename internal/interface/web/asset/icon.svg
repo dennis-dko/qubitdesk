@@ -1,8 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <!-- The drawings an installation chooses from for what its tickets and assets are sorted by, each
        under the name it is kept by after "sign-", which sets it apart from the page's own. The page puts
-       this whole file into its document before it draws one, because a browser that follows a link into
-       another file leaves out what a shape is masked with.
+       this whole file into its document; see loadDrawings in icon.js.
 
        Drawn as the places on the bar are: filled, with what is inside cut out of the shape, so that one
        of them reads at the size of a letter, in the colour of the words beside it or in its own. -->

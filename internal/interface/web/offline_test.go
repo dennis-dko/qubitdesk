@@ -38,6 +38,16 @@ func TestThePageOpensOfflineWithEverythingItLoads(t *testing.T) {
 		needed = append(needed, sheet[1])
 	}
 
+	// And what a script fetches as a file of its own, as the drawings of the icons.
+	fetched := regexp.MustCompile(`fetch\('(/[^'?]+\.[a-z]+)'`).FindAllStringSubmatch(pageScript(t), -1)
+	if len(fetched) == 0 {
+		t.Fatal("no script fetches a file, so this test looks for them where there are none")
+	}
+
+	for _, file := range fetched {
+		needed = append(needed, file[1])
+	}
+
 	for _, path := range needed {
 		if !slices.Contains(essentials, path) {
 			t.Errorf("the page loads %s, and sw.js keeps no copy of it to open with offline", path)

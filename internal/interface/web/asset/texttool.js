@@ -28,6 +28,7 @@ const TONE_NAMES = {
   orange: () => t('editor.orange', 'Orange'),
   yellow: () => t('editor.yellow', 'Yellow'),
   green: () => t('editor.green', 'Green'),
+  teal: () => t('editor.teal', 'Teal'),
   blue: () => t('editor.blue', 'Blue'),
   violet: () => t('editor.violet', 'Violet'),
   grey: () => t('editor.grey', 'Grey'),

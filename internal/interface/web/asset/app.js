@@ -2015,13 +2015,20 @@ function entityName(entity) {
   return t(`entity.${entity}`, entity);
 }
 
-/**
- * A ticket's state as a badge: named in the reader's language, coloured by its
- * type - an installation names its own states, and a colour rule written for a
- * name would know none of them.
- */
-function statusBadge(name, type) {
-  return el('span', { class: `status status-${type}`, text: statusName(name) });
+/** The colour of a state whose icon has none, by its type: an installation names its own states, and a colour chosen for a name would know none of them. */
+const STATE_TONES = {
+  new: 'green',
+  open: 'blue',
+  'pending-reminder': 'violet',
+  'pending-auto': 'violet',
+  closed: 'grey',
+  removed: 'red',
+  merged: 'grey',
+};
+
+/** A ticket's state as a badge: its icon, and its name in the reader's language, in the icon's colour. The portal is told no type. */
+function statusBadge({ name, type, icon }) {
+  return el('span', { class: 'status', 'data-tone': icon?.tone ?? STATE_TONES[type] ?? 'grey' }, iconOf(icon), statusName(name));
 }
 
 /**
@@ -2689,10 +2696,12 @@ function fillTable(tbody, rows, columnCount, emptyText) {
 /**
  * The length up to which a value is short - a date, a figure, a status, a yes -
  * and the most a column of text claims: a readable line for a cell, which keeps a
- * column of descriptions from taking the whole card.
+ * column of descriptions from taking the whole card. An icon before a value takes
+ * the room of so many characters more.
  */
 const SHORT_VALUE = 14;
 const TEXT_MEASURE = 32;
+const ICON_MEASURE = 3;
 
 /**
  * sizeColumnsToTheirValues works out the room each column of a table asks for, as
@@ -2707,14 +2716,16 @@ function sizeColumnsToTheirValues(table, rows) {
   if (!columns) return;
 
   const whole = rows.filter((row) => row.cells.length === columns);
-  const longest = Array.from({ length: columns }, () => '');
+  const longest = Array.from({ length: columns }, () => ({ value: '', room: 0 }));
 
   for (const row of whole) {
     [...row.cells].forEach((cell, i) => {
       if (cell.matches('.actions, .pick') || (cell.querySelector('input, select, textarea, button') && !opensItsRecord(cell))) return;
 
       const value = cell.textContent.trim();
-      if (value.length > longest[i].length) longest[i] = value;
+      const room = value.length + (cell.querySelector('.sign') ? ICON_MEASURE : 0);
+
+      if (room > longest[i].room) longest[i] = { value, room };
     });
   }
 
@@ -2722,11 +2733,11 @@ function sizeColumnsToTheirValues(table, rows) {
   // width of a character in the face it is measured in.
   for (const row of whole) {
     [...row.cells].forEach((cell, i) => {
-      const value = longest[i];
+      const { value, room } = longest[i];
       const text = value.length > SHORT_VALUE && /\s/.test(value);
 
       cell.classList.toggle('claims', text);
-      if (text) cell.style.setProperty('--claim', `${Math.min(value.length, TEXT_MEASURE)}ch`);
+      if (text) cell.style.setProperty('--claim', `${Math.min(room, TEXT_MEASURE)}ch`);
       cell.classList.toggle('short', value.length > 0 && value.length <= SHORT_VALUE);
     });
   }
@@ -9617,6 +9628,11 @@ function faqCategoryPath(id) {
   return category ? queuePath(category, byId) : `#${id}`;
 }
 
+/** A category as it is shown: its icon before its path. */
+function faqCategoryShown(id) {
+  return [iconOf(cache.faqCategories.find((category) => category.id === id)?.icon), faqCategoryPath(id)];
+}
+
 /**
  * Fills the knowledge base's screen, for whoever reads it: the categories, the
  * search's choices and what it finds, and - for whoever writes it - the forms
@@ -9662,7 +9678,7 @@ async function loadFAQArticles() {
   fillTable($('#table-faq tbody'), (page?.items ?? []).map((article) => el('tr', { 'data-record': String(article.id) },
     el('td', { class: 'text' },
       el('button', { class: 'link', text: article.title, onclick: () => openFAQArticle(article.id) })),
-    el('td', { class: 'text', text: faqCategoryPath(article.categoryId) }),
+    el('td', { class: 'text' }, ...faqCategoryShown(article.categoryId)),
     el('td', { class: 'text', text: faqVisibilityName(article.visibility) }),
     el('td', { text: fmtMoment(article.updatedAt) }),
     el('td', { class: 'actions' }, ...(can('faq:write')
@@ -9694,11 +9710,11 @@ async function openFAQArticle(id) {
 
   faqArticleShown = article;
 
-  const fact = (term, value) => [el('dt', { text: term }), el('dd', { text: value })];
+  const fact = (term, ...value) => [el('dt', { text: term }), el('dd', {}, ...value)];
 
   $('#faq-article-title').textContent = article.title;
   $('#faq-article-facts').replaceChildren(
-    ...fact(t('field.categoryId', 'Category'), faqCategoryPath(article.categoryId)),
+    ...fact(t('field.categoryId', 'Category'), ...faqCategoryShown(article.categoryId)),
     ...fact(t('field.visibility', 'Who may read it'), faqVisibilityName(article.visibility)),
     ...(article.language ? fact(t('field.language', 'Language'), LANGUAGES[article.language] ?? article.language) : []),
     ...(article.keywords ? fact(t('field.keywords', 'Keywords'), article.keywords) : []),
@@ -9817,7 +9833,7 @@ function drawFAQCategories() {
     .map((category) => ({ category, path: faqCategoryPath(category.id) }))
     .sort((a, b) => a.path.localeCompare(b.path))
     .map(({ category, path }) => el('tr', { 'data-record': String(category.id) },
-      el('td', { class: 'text', text: path }),
+      el('td', { class: 'text' }, iconOf(category.icon), path),
       el('td', { class: 'text', text: category.description }),
       el('td', { text: validityWord(category) }),
       el('td', { class: 'actions' },
@@ -11019,6 +11035,11 @@ function publishedCategoryPath(place, id) {
   return category ? queuePath(category, byId) : '';
 }
 
+/** A published category as it is shown: its icon before its path. */
+function publishedCategoryShown(place, id) {
+  return [iconOf(publishedCategories[place].find((category) => category.id === id)?.icon), publishedCategoryPath(place, id)];
+}
+
 /** Draws what the place's search finds, a line each. */
 async function findPublishedFAQ(place) {
   const form = $(`#form-${place}-faq`);
@@ -11037,7 +11058,7 @@ async function findPublishedFAQ(place) {
       el('button', {
         type: 'button', class: 'link', text: article.title, onclick: () => openPublishedFAQ(place, article.id),
       }),
-      el('span', { class: 'muted', text: ` · ${publishedCategoryPath(place, article.categoryId)}` })))
+      el('span', { class: 'muted' }, ' · ', ...publishedCategoryShown(place, article.categoryId))))
     : [el('li', { class: 'muted', text: t('faq.empty', 'Nothing found.') })]));
 }
 
@@ -11308,7 +11329,7 @@ async function loadGeneralCatalogItems() {
   const items = chosen ? (await api(`/general-catalog?class=${encodeURIComponent(chosen)}`))?.items ?? [] : [];
 
   fillTable($('#table-catalog tbody'), items.map((item) => el('tr', { 'data-record': String(item.id) },
-    el('td', { class: 'text', text: catalogValueTitle(item.name) }),
+    el('td', { class: 'text' }, iconOf(item.icon), catalogValueTitle(item.name)),
     el('td', { text: functionalityTitle(item.functionality) }),
     el('td', { class: 'text', text: item.comment || '–' }),
     el('td', { text: validityWord(item) }),
@@ -11611,6 +11632,11 @@ function catalogEntryTitle(entries, id) {
   return entry ? catalogValueTitle(entry.name) : `#${id}`;
 }
 
+/** A catalog value as it is shown: its icon before its title. */
+function catalogEntryShown(entries, id) {
+  return [iconOf(entries.find((candidate) => candidate.id === id)?.icon), catalogEntryTitle(entries, id)];
+}
+
 /** One item as a row of the list. */
 function configItemRow(item) {
   const changed = item.changedByName
@@ -11621,9 +11647,9 @@ function configItemRow(item) {
     el('td', { class: 'text' },
       el('button', { class: 'link', text: item.number, onclick: () => openConfigItem(item.id) })),
     el('td', { class: 'text', text: item.name }),
-    el('td', { class: 'text', text: catalogEntryTitle(assetLists.classes, item.classId) }),
-    el('td', { class: 'text', text: catalogEntryTitle(assetLists.deployment, item.deploymentStateId) }),
-    el('td', { class: 'text', text: catalogEntryTitle(assetLists.incident, item.incidentStateId) }),
+    el('td', { class: 'text' }, ...catalogEntryShown(assetLists.classes, item.classId)),
+    el('td', { class: 'text' }, ...catalogEntryShown(assetLists.deployment, item.deploymentStateId)),
+    el('td', { class: 'text' }, ...catalogEntryShown(assetLists.incident, item.incidentStateId)),
     el('td', { class: 'num', text: String(item.versionCount) }),
     el('td', { text: changed }),
   );
@@ -12526,8 +12552,8 @@ function itsmChangeRow(change) {
     el('td', { class: 'text' },
       el('button', { class: 'link', text: change.number, onclick: () => openItsmChange(change.id) })),
     el('td', { class: 'text', text: change.title }),
-    el('td', { class: 'text', text: catalogEntryTitle(itsmChangeLists.states, change.stateId) }),
-    el('td', { class: 'text', text: catalogEntryTitle(itsmChangeLists.priorities, change.priorityId) }),
+    el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.states, change.stateId)),
+    el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.priorities, change.priorityId)),
     el('td', { class: 'text', text: change.managerName || '–' }),
     el('td', { text: momentSpan(change.plannedStartAt, change.plannedEndAt) }),
     el('td', { class: 'num', text: String(change.workOrders) }),
@@ -12781,8 +12807,8 @@ function workOrderRow(order) {
     el('td', { class: 'num', text: String(order.number) }),
     el('td', { class: 'text' },
       el('button', { type: 'button', class: 'link', text: order.title, onclick: () => openWorkOrder(order) })),
-    el('td', { class: 'text', text: catalogEntryTitle(itsmChangeLists.orderStates, order.stateId) }),
-    el('td', { class: 'text', text: catalogEntryTitle(itsmChangeLists.orderTypes, order.workOrderTypeId) }),
+    el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.orderStates, order.stateId)),
+    el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.orderTypes, order.workOrderTypeId)),
     el('td', { class: 'text', text: order.agentName || '–' }),
     el('td', { text: momentSpan(order.plannedStartAt, order.plannedEndAt) }),
     el('td', { text: momentSpan(order.actualStartAt, order.actualEndAt) }),
@@ -13061,7 +13087,7 @@ async function loadPortalTickets() {
       type: 'button', class: 'link', text: ticket.title, onclick: () => openPortalTicket(ticket.id),
     })),
     el('td', { text: ticketName(ticket.number) }),
-    el('td', { text: statusName(ticket.state) }),
+    el('td', {}, statusBadge({ name: ticket.state, icon: ticket.stateIcon })),
     el('td', { class: 'text', text: ticket.contactName || '–' }),
     el('td', { text: fmtMoment(ticket.updatedAt) }),
   )), 5, finished
@@ -13090,11 +13116,11 @@ async function openPortalTicket(id) {
   portalTicketShown = ticket;
 
   $('#portal-ticket-title').textContent = ticket.title;
-  $('#portal-ticket-facts').textContent = [
-    ticketName(ticket.number),
-    statusName(ticket.state),
-    fillIn(t('portal.opened', 'opened {0}'), [fmtMoment(ticket.createdAt)]),
-  ].join(' · ');
+  $('#portal-ticket-facts').replaceChildren(
+    `${ticketName(ticket.number)} · `,
+    statusBadge({ name: ticket.state, icon: ticket.stateIcon }),
+    ` · ${fillIn(t('portal.opened', 'opened {0}'), [fmtMoment(ticket.createdAt)])}`,
+  );
 
   const fields = ticket.fields ?? [];
   $('#portal-ticket-fields').replaceChildren(...fields.flatMap((field) => [
@@ -13850,28 +13876,31 @@ function widgetChart(widget, counted) {
       type: 'button', class: 'widget-bar', 'aria-label': `${label}: ${fmtCount(item.count)}`,
       onclick: () => showSavedSearch(widget.search.query, breakdownSearch(widget.breakdown, item.id)),
     },
-    el('span', { class: 'widget-bar-label', text: label }),
+    el('span', { class: 'widget-bar-label' }, iconOf(breakdownEntry(widget.breakdown, item)?.icon), label),
     el('span', { class: 'widget-bar-track' }, fill),
     el('span', { class: 'widget-bar-count', text: fmtCount(item.count) }));
   }));
+}
+
+/** The team, state, priority or type a value a chart counts by is, where it counts by one of them. */
+function breakdownEntry(by, item) {
+  const lists = { queue: cache.ticketQueues, state: cache.states, priority: cache.priorities, type: cache.types };
+
+  return lists[by]?.find((entry) => entry.id === item.id);
 }
 
 /** The words a value a chart counts by is shown with, in the reader's language. */
 function breakdownLabel(by, item) {
   if (item.id == null) return t('widget.nobody', 'nobody');
 
-  const found = (list) => list.find((entry) => entry.id === item.id);
+  const entry = breakdownEntry(by, item);
+  if (!entry) return item.name || `#${item.id}`;
 
   switch (by) {
-    case 'queue': {
-      const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
-
-      return byId.has(item.id) ? queuePath(byId.get(item.id), byId) : `#${item.id}`;
-    }
-    case 'state': return found(cache.states) ? statusName(found(cache.states).name) : `#${item.id}`;
-    case 'priority': return found(cache.priorities) ? priorityName(found(cache.priorities).name) : `#${item.id}`;
-    case 'type': return found(cache.types) ? ticketTypeName(found(cache.types).name) : `#${item.id}`;
-    default: return item.name || `#${item.id}`;
+    case 'queue': return queuePath(entry, new Map(cache.ticketQueues.map((queue) => [queue.id, queue])));
+    case 'state': return statusName(entry.name);
+    case 'priority': return priorityName(entry.name);
+    default: return ticketTypeName(entry.name);
   }
 }
 
@@ -14081,9 +14110,8 @@ function drawQueueLoads(loads) {
       el('td', { class: 'text' }, el('button', {
         type: 'button',
         class: 'link',
-        text: queue ? queuePath(queue, byId) : `#${load.queueId}`,
         onclick: () => showSearchedTickets((filter) => { filter.elements.queue.value = String(load.queueId); }),
-      })),
+      }, iconOf(queue?.icon), queue ? queuePath(queue, byId) : `#${load.queueId}`)),
       el('td', { class: 'num', text: fmtCount(load.new) }),
       el('td', { class: 'num', text: fmtCount(load.open) }),
       el('td', { class: 'num', text: fmtCount(load.waiting) }),
@@ -14820,9 +14848,9 @@ function ticketRow(ticket, byId) {
       ticket.escalated ? el('span', { class: 'escalated', text: t('sla.overdue', 'overdue') }) : null,
       ticket.title),
     el('td', { class: 'text', text: ticket.contactName || ticket.organisationName || '–' }),
-    el('td', { class: 'text', text: queue ? queuePath(queue, byId) : `#${ticket.queueId}` }),
-    el('td', {}, state ? statusBadge(state.name, state.type) : el('span', { text: `#${ticket.stateId}` })),
-    el('td', { class: 'text', text: priority ? priorityName(priority.name) : '' }),
+    el('td', { class: 'text' }, iconOf(queue?.icon), queue ? queuePath(queue, byId) : `#${ticket.queueId}`),
+    el('td', {}, state ? statusBadge(state) : el('span', { text: `#${ticket.stateId}` })),
+    el('td', { class: 'text' }, iconOf(priority?.icon), priority ? priorityName(priority.name) : ''),
     el('td', { class: 'text', text: ticket.ownerName || '–' }),
     el('td', { text: fmtMoment(ticket.updatedAt) }),
   );
@@ -15042,10 +15070,10 @@ function drawTicketDetail(ticket, articles, history) {
 
   const fact = (term, ...description) => [el('dt', { text: term }), el('dd', {}, ...description)];
   const facts = [
-    ...fact(t('field.queue', 'Team'), queue ? queuePath(queue, byId) : `#${ticket.queueId}`),
-    ...fact(t('field.state', 'State'), state ? statusBadge(state.name, state.type) : `#${ticket.stateId}`),
-    ...fact(t('field.priority', 'Priority'), priority ? priorityName(priority.name) : ''),
-    ...fact(t('field.type', 'Type'), type ? ticketTypeName(type.name) : ''),
+    ...fact(t('field.queue', 'Team'), iconOf(queue?.icon), queue ? queuePath(queue, byId) : `#${ticket.queueId}`),
+    ...fact(t('field.state', 'State'), state ? statusBadge(state) : `#${ticket.stateId}`),
+    ...fact(t('field.priority', 'Priority'), iconOf(priority?.icon), priority ? priorityName(priority.name) : ''),
+    ...fact(t('field.type', 'Type'), iconOf(type?.icon), type ? ticketTypeName(type.name) : ''),
     ...fact(t('field.serviceLevelId', 'Service level'), levelName(ticket.serviceLevelId),
       ticket.escalated ? el('span', { class: 'escalated', text: t('sla.overdue', 'overdue') }) : null),
     ...(ticket.firstResponseDue ? fact(t('sla.firstResponseDue', 'First answer owed by'),
@@ -16735,7 +16763,7 @@ function catalogRow(kind, entry) {
   }
 
   return el('tr', { 'data-record': String(entry.id) },
-    el('td', { class: 'text', text: catalog.title(entry.name) }),
+    el('td', { class: 'text' }, iconOf(entry.icon), catalog.title(entry.name)),
     ...catalog.cells(entry),
     el('td', { class: 'text', text: entry.description || '–' }),
     el('td', { text: validityWord(entry) }),
@@ -16993,7 +17021,7 @@ function queueRow(queue, byId) {
     .join(', ');
 
   return el('tr', { 'data-record': String(queue.id) },
-    el('td', { class: 'text', text: queuePath(queue, byId) }),
+    el('td', { class: 'text' }, iconOf(queue.icon), queuePath(queue, byId)),
     el('td', { class: 'text', text: followUpOf(queue) }),
     el('td', {
       class: 'num',
@@ -28482,6 +28510,9 @@ async function init() {
   // covered without anybody remembering to come back here.
   enhanceDateFields();
   wireTextEditors();
+
+  // An entry keeps its name where the drawings do not arrive.
+  loadDrawings().catch(() => {});
 
   // Before anything is shown or loaded: the cards of the two long screens into
   // their tabs, so every loader below fills a card where it will stay.

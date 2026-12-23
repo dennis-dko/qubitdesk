@@ -34,6 +34,28 @@ func TestEveryDrawingAnIconNamesIsInTheFile(t *testing.T) {
 	}
 }
 
+// The page shows every colour the server keeps: an icon in one the stylesheet does
+// not know would look like one in no colour.
+func TestThePageKnowsEveryColourAnIconCanHave(t *testing.T) {
+	js, css := pageScript(t), asset(t, "/app.css")
+
+	names := regexp.MustCompile(`(?s)const TONE_NAMES = \{.*?\n\};`).FindString(js)
+
+	for _, tone := range model.IconTones() {
+		if !strings.Contains(names, "\n  "+tone+": () => t('editor."+tone+"', ") {
+			t.Errorf("TONE_NAMES has no name for %s, so choosing it is an error", tone)
+		}
+
+		if !strings.Contains(css, "\n  --icon-"+tone+": light-dark(#") {
+			t.Errorf("app.css has no colour --icon-%s for the light and the dark theme", tone)
+		}
+
+		if !strings.Contains(css, "\n[data-tone=\""+tone+"\"] { --tone: var(--icon-"+tone+"); }") {
+			t.Errorf("app.css draws nothing in %s, so an icon in it looks like one in no colour", tone)
+		}
+	}
+}
+
 // What a shape of a drawing is masked with or takes from elsewhere has to be in
 // the file, or the browser leaves the shape out.
 func TestADrawingRefersToWhatIsThere(t *testing.T) {
