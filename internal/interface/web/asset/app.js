@@ -15,8 +15,8 @@ const API = '/api/v1';
 /** Cached lookups so tables can show names instead of raw ids. */
 const cache = {
   users: [], roles: [], permissions: [], queues: [],
-  ticketQueues: [], states: [], priorities: [], types: [],
-  found: {}, sysconfig: [], calendars: [], levels: [],
+  ticketQueues: [], states: [], priorities: [], types: [], savedSearches: [],
+  found: {}, sysconfig: [], calendars: [], levels: [], ticketStates: [], overviewDays: [],
   macros: [], macroSteps: [], stepChoices: filterChoicesOf(null),
   plans: [], planEvents: [], jobs: [],
   notifying: notifyingNothing(),
@@ -14632,7 +14632,7 @@ async function loadSavedSearches(chosen = '') {
  * theirs to change.
  */
 function showSavedSearchActions(form) {
-  const chosen = (cache.savedSearches ?? []).find((search) => String(search.id) === form.elements.saved.value);
+  const chosen = cache.savedSearches.find((search) => String(search.id) === form.elements.saved.value);
   const share = $('#ticket-saved-share');
 
   $('#ticket-saved-delete').hidden = !chosen?.mine;
@@ -14651,7 +14651,7 @@ function wireSavedSearches(filter) {
   if (!form) return;
 
   form.elements.saved.addEventListener('change', () => {
-    const chosen = (cache.savedSearches ?? []).find((search) => String(search.id) === form.elements.saved.value);
+    const chosen = cache.savedSearches.find((search) => String(search.id) === form.elements.saved.value);
     showSavedSearchActions(form);
 
     if (chosen) applySavedSearch(filter, chosen.query);
@@ -14659,7 +14659,7 @@ function wireSavedSearches(filter) {
 
   $('#ticket-saved-share').addEventListener('click', () => {
     const id = form.elements.saved.value;
-    const chosen = (cache.savedSearches ?? []).find((search) => String(search.id) === id);
+    const chosen = cache.savedSearches.find((search) => String(search.id) === id);
     if (!chosen?.mine) return;
 
     mutate(() => api(`/me/ticket-searches/${id}`, { method: 'PUT', body: JSON.stringify({ shared: !chosen.shared }) }),
@@ -16743,7 +16743,7 @@ function showNextState(form) {
 
 /** A state's type, and for a waiting state the state it moves a ticket on to. */
 function stateTypeAndNext(entry) {
-  const next = (cache.ticketStates ?? []).find((state) => state.id === entry.nextStateId);
+  const next = cache.ticketStates.find((state) => state.id === entry.nextStateId);
 
   return next ? `${stateTypeName(entry.type)} → ${statusName(next.name)}` : stateTypeName(entry.type);
 }
@@ -20321,6 +20321,7 @@ function forgetTheLastAccount() {
   cache.queues = [];
   cache.ticketQueues = [];
   cache.states = [];
+  cache.ticketStates = [];
   cache.priorities = [];
   cache.types = [];
   cache.dynamicFields = [];
