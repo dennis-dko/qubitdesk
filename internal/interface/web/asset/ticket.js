@@ -259,7 +259,7 @@ function drawTicketDetail(ticket, articles, history) {
       el('button', {
         type: 'button',
         class: 'link',
-        text: `${file.filename} (${fileSize(file.size)})`,
+        text: `${file.filename} (${fmtFileSize(file.size)})`,
         onclick: () => downloadAttachment(ticket.id, file).catch((err) => toastFailure(err)),
       })))) : null,
     forwards ? el('div', { class: 'row' }, el('button', {

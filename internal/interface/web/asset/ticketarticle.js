@@ -248,15 +248,3 @@ async function uploadAttachment(ticketID, articleID, file, area = 'tickets') {
 function downloadAttachment(ticketID, file, area = 'tickets') {
   return saveDownload(`${API}/${area}/${ticketID}/attachments/${file.id}`, file.filename);
 }
-
-/**
- * A file's size the way the reader writes a number: in kilobytes, and in
- * megabytes from one upwards.
- */
-function fileSize(bytes) {
-  const mega = bytes >= 1024 * 1024;
-
-  return new Intl.NumberFormat(activeLocale(), {
-    style: 'unit', unit: mega ? 'megabyte' : 'kilobyte', maximumFractionDigits: 1,
-  }).format(bytes / (mega ? 1024 * 1024 : 1024));
-}

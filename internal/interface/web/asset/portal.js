@@ -270,7 +270,7 @@ async function openPortalTicket(id) {
       el('button', {
         type: 'button',
         class: 'link',
-        text: `${file.filename} (${fileSize(file.size)})`,
+        text: `${file.filename} (${fmtFileSize(file.size)})`,
         onclick: () => downloadAttachment(ticket.id, file, 'portal/tickets').catch((err) => toastFailure(err)),
       })))) : null,
   )));

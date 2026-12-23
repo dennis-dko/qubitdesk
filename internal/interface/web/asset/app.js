@@ -22374,7 +22374,7 @@ function downloadBackup(name) {
   return saveDownload(`${API}/settings/backups/${encodeURIComponent(name)}`, name);
 }
 
-/** A file's size in the unit it is read in, written the reader's way. */
+/** A file's size in the unit it is read in, written the reader's way: a kilobyte at the least, because a file of a few words is not empty. */
 function fmtFileSize(bytes) {
   const megabytes = bytes >= 1024 * 1024;
 

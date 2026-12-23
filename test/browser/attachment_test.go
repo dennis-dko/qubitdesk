@@ -15,7 +15,8 @@ import (
 )
 
 // A file chosen with an article is named beside the chooser, attached once the
-// article is written, listed under it, and saved under the name it came with -
+// article is written, listed under it with its size, which for a file of a few
+// words is a kilobyte rather than none, and saved under the name it came with -
 // not the dated name an export gets.
 func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 	t.Parallel()
@@ -47,6 +48,10 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 		chromedp.SetValue(`#form-article [name="body"]`, "The report is attached.", chromedp.ByQuery),
 		p.click(`#form-article button[type="submit"]`))
 	p.waitForText("#ticket-articles", "jam report.txt")
+
+	if listed := p.text(".ticket-attachments"); listed != "jam report.txt (1 kB)" {
+		t.Errorf("the report is listed as %q, want its name and a kilobyte", listed)
+	}
 
 	if left := p.text(`[data-files-of="article-attach"]`); left != "" {
 		t.Errorf("after the article was written the form still names %q", left)
