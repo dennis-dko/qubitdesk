@@ -42,7 +42,8 @@ type TicketCatalogService interface {
 // A value the code moves tickets into by itself (IsSystem) stays exactly as it
 // shipped - neither renamed, retyped, retired nor deleted - because the code
 // finds it by its name; without that rule, decided by Dennis on 2026-11-13,
-// an installation could break its own defaults.
+// an installation could break its own defaults. Its icon alone is the
+// installation's, because nothing is found by that.
 //
 // A value a ticket uses is retired rather than deleted: made invalid, it is no
 // longer offered, and the tickets already carrying it keep it. A ticket in no
@@ -104,7 +105,7 @@ func (s *TicketCatalogApplicationService) UpdateState(
 		return nil, err
 	}
 
-	if state.IsSystem {
+	if state.IsSystem && cmd != (command.TicketStateCommand{Icon: cmd.Icon}) {
 		return nil, shipped("state", state.Name).WithCode("stateShipped", state.Name)
 	}
 
@@ -247,7 +248,7 @@ func (s *TicketCatalogApplicationService) UpdatePriority(
 		return nil, err
 	}
 
-	if priority.IsSystem {
+	if priority.IsSystem && cmd != (command.TicketPriorityCommand{Icon: cmd.Icon}) {
 		return nil, shipped("priority", priority.Name).WithCode("priorityShipped", priority.Name)
 	}
 
@@ -318,7 +319,7 @@ func (s *TicketCatalogApplicationService) UpdateType(
 		return nil, err
 	}
 
-	if kind.IsSystem {
+	if kind.IsSystem && cmd != (command.TicketTypeCommand{Icon: cmd.Icon}) {
 		return nil, shipped("type", kind.Name).WithCode("typeShipped", kind.Name)
 	}
 
@@ -387,7 +388,7 @@ func (s *TicketCatalogApplicationService) applyState(
 		return apperror.InvalidFields(invalid...)
 	}
 
-	return nil
+	return applyIcon(&state.Icon, cmd.Icon)
 }
 
 // nextStateOf writes the state a waiting state moves a ticket on to, and says
@@ -449,7 +450,7 @@ func applyPriority(priority *model.TicketPriority, cmd command.TicketPriorityCom
 		return apperror.InvalidFields(invalid...)
 	}
 
-	return nil
+	return applyIcon(&priority.Icon, cmd.Icon)
 }
 
 // applyType is applyState for a type, which is a name and nothing that behaves.
@@ -465,7 +466,7 @@ func applyType(kind *model.TicketType, cmd command.TicketTypeCommand) error {
 		return apperror.InvalidFields(invalid...)
 	}
 
-	return nil
+	return applyIcon(&kind.Icon, cmd.Icon)
 }
 
 // applyCatalogEntry writes the name and the description every value has,

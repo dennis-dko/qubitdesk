@@ -13,10 +13,17 @@ type Icon struct {
 	// of the text beside it.
 	Tone string
 
-	// Picture is a picture in place of a drawing, a data URI of a PNG or a JPEG.
-	// It brings its own colours, so it has no Tone.
+	// Picture is a picture in place of a drawing, a data URI of a PNG or a JPEG
+	// no larger than IconSize either way. It brings its own colours, so it has
+	// no Tone.
 	Picture string
 }
+
+// IconSize is the longest side of a picture kept as an icon, in pixels: an icon
+// is drawn 20 pixels high at the most, on a screen of up to three device pixels
+// to one. It is small on purpose, because it comes with every list its entry is
+// in.
+const IconSize = 64
 
 // Kept reports whether the icon is one an entry can have: none, a drawing there
 // is in a colour there is, or a picture with nothing beside it.

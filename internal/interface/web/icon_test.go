@@ -1,6 +1,7 @@
 package web_test
 
 import (
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"io"
@@ -48,6 +49,34 @@ func TestADrawingRefersToWhatIsThere(t *testing.T) {
 		if id := reference[1] + reference[2]; !slices.Contains(ids, id) {
 			t.Errorf("a drawing refers to %q, which the file does not hold", id)
 		}
+	}
+}
+
+// The description of the API lists the drawings and the colours one by one, so
+// a caller reads there what a name may be.
+func TestTheAPIListsTheDrawingsThereAre(t *testing.T) {
+	var document struct {
+		Components struct {
+			Schemas map[string]struct {
+				Properties map[string]struct {
+					Enum []string `json:"enum"`
+				} `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+
+	if err := json.Unmarshal([]byte(asset(t, "/openapi.json")), &document); err != nil {
+		t.Fatalf("the served openapi.json is not valid JSON: %v", err)
+	}
+
+	icon := document.Components.Schemas["Icon"].Properties
+
+	if got, want := icon["name"].Enum, model.IconNames(); !slices.Equal(got, want) {
+		t.Errorf("openapi.json lists the drawings %v\nwant %v", got, want)
+	}
+
+	if got, want := icon["tone"].Enum, model.IconTones(); !slices.Equal(got, want) {
+		t.Errorf("openapi.json lists the colours %v, want %v", got, want)
 	}
 }
 

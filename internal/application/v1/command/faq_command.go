@@ -10,7 +10,9 @@ type FAQCategoryCommand struct {
 	Description *string
 	ParentID    *uint
 	ClearParent bool
-	Valid       *bool
+	// Icon is what the category is drawn with; the zero icon takes it away.
+	Icon  *model.Icon
+	Valid *bool
 	// Validity sets the validity in all three states and wins over Valid,
 	// which knows two.
 	Validity *model.Validity

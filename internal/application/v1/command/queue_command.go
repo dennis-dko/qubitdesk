@@ -9,10 +9,12 @@ import "github.com/dennis-dko/qubitdesk/internal/domain/model"
 // said out loud: ClearParent moves the queue to the top, and a nil ParentID
 // means only that the request said nothing about it.
 type QueueCommand struct {
-	Name          *string
-	ParentID      *uint
-	ClearParent   bool
-	Description   *string
+	Name        *string
+	ParentID    *uint
+	ClearParent bool
+	Description *string
+	// Icon is what the queue is drawn with; the zero icon takes it away.
+	Icon          *model.Icon
 	FollowUp      *string
 	FollowUpLock  *bool
 	UnlockMinutes *int

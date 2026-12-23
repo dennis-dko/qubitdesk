@@ -3711,7 +3711,7 @@
           "tickets"
         ],
         "summary": "Change a state",
-        "description": "Takes `queues:write`; a field left out stays as it was. A value the code moves tickets into by itself (`isSystem`) ships with the application and stays as it is. Making a state invalid takes it out of what is offered while the tickets carrying it keep it. The type is the code's to act on, so it is one of the seven listed under creating one. A state some waiting state moves a ticket on to is not made invalid or given a type that waits or merges; a state that stops waiting lets go of its `nextStateId`.",
+        "description": "Takes `queues:write`; a field left out stays as it was. A value the code moves tickets into by itself (`isSystem`) ships with the application and stays as it is, all but its `icon`. Making a state invalid takes it out of what is offered while the tickets carrying it keep it. The type is the code's to act on, so it is one of the seven listed under creating one. A state some waiting state moves a ticket on to is not made invalid or given a type that waits or merges; a state that stops waiting lets go of its `nextStateId`.",
         "responses": {
           "200": {
             "description": "Updated"
@@ -3832,7 +3832,7 @@
           "tickets"
         ],
         "summary": "Change a priority",
-        "description": "Takes `queues:write`; a field left out stays as it was. A value the code moves tickets into by itself (`isSystem`) ships with the application and stays as it is. Making a priority invalid takes it out of what is offered while the tickets carrying it keep it.",
+        "description": "Takes `queues:write`; a field left out stays as it was. A value the code moves tickets into by itself (`isSystem`) ships with the application and stays as it is, all but its `icon`. Making a priority invalid takes it out of what is offered while the tickets carrying it keep it.",
         "responses": {
           "200": {
             "description": "Updated"
@@ -3951,7 +3951,7 @@
           "tickets"
         ],
         "summary": "Change a type",
-        "description": "Takes `queues:write`; a field left out stays as it was. A value the code moves tickets into by itself (`isSystem`) ships with the application and stays as it is. Making a type invalid takes it out of what is offered while the tickets carrying it keep it.",
+        "description": "Takes `queues:write`; a field left out stays as it was. A value the code moves tickets into by itself (`isSystem`) ships with the application and stays as it is, all but its `icon`. Making a type invalid takes it out of what is offered while the tickets carrying it keep it.",
         "responses": {
           "200": {
             "description": "Updated"
@@ -4042,6 +4042,10 @@
                 "name": "Second level",
                 "parentId": 1,
                 "description": "What the first level hands on",
+                "icon": {
+                  "name": "people",
+                  "tone": "violet"
+                },
                 "followUp": "reopen",
                 "followUpLock": true,
                 "unlockMinutes": 240,
@@ -4108,6 +4112,7 @@
                 "name": "Second level",
                 "clearParent": true,
                 "description": "What the first level hands on",
+                "icon": {},
                 "followUp": "new-ticket",
                 "unlockMinutes": 0,
                 "portal": false,
@@ -9742,6 +9747,9 @@
                   "description": {
                     "type": "string"
                   },
+                  "icon": {
+                    "$ref": "#/components/schemas/Icon"
+                  },
                   "parentId": {
                     "type": "integer",
                     "description": "The category it sits under; without one, at the top"
@@ -9767,6 +9775,10 @@
               "example": {
                 "name": "Working remotely",
                 "description": "VPN, video calls and the like",
+                "icon": {
+                  "name": "wireless",
+                  "tone": "blue"
+                },
                 "parentId": 1,
                 "valid": true
               }
@@ -9806,6 +9818,9 @@
                   "description": {
                     "type": "string"
                   },
+                  "icon": {
+                    "$ref": "#/components/schemas/Icon"
+                  },
                   "parentId": {
                     "type": "integer",
                     "description": "The category it sits under; without one, at the top"
@@ -9831,6 +9846,10 @@
               "example": {
                 "name": "Working remotely",
                 "description": "VPN, video calls and the like",
+                "icon": {
+                  "name": "wireless",
+                  "tone": "blue"
+                },
                 "clearParent": true,
                 "valid": true
               }
@@ -10099,7 +10118,7 @@
           "portal"
         ],
         "summary": "List my tickets",
-        "description": "The tickets the caller follows, the most recently changed first, a page at a time: those still being worked on, or the finished ones with `?finished=true`. Each names its state as stored, with its type, and who it is for - somebody else on a ticket of the organisation. An account that signs in as no contact follows none. Takes `portal:use`.",
+        "description": "The tickets the caller follows, the most recently changed first, a page at a time: those still being worked on, or the finished ones with `?finished=true`. Each names its state as stored, with its type and its icon, and who it is for - somebody else on a ticket of the organisation. An account that signs in as no contact follows none. Takes `portal:use`.",
         "parameters": [
           {
             "name": "finished",
@@ -12095,6 +12114,121 @@
           }
         }
       },
+      "Icon": {
+        "type": "object",
+        "nullable": true,
+        "description": "What is drawn before the name: a drawing by its `name`, in the colour its `tone` names, or a `picture` of the installation's own, which has neither. Sent as {}, it takes the icon away; left out, or null, it leaves the icon as it was. Answers carry it, null where there is none",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "dot",
+              "square",
+              "diamond",
+              "star",
+              "flag",
+              "bookmark",
+              "tag",
+              "highest",
+              "high",
+              "even",
+              "low",
+              "lowest",
+              "inbox",
+              "letter",
+              "letter-open",
+              "clock",
+              "hourglass",
+              "bell",
+              "play",
+              "pause",
+              "check",
+              "cross",
+              "forbidden",
+              "trash",
+              "merge",
+              "lock",
+              "unlock",
+              "archive",
+              "eye",
+              "pencil",
+              "cycle",
+              "back",
+              "question",
+              "exclamation",
+              "info",
+              "warning",
+              "fire",
+              "bug",
+              "wrench",
+              "gear",
+              "phone",
+              "chat",
+              "headset",
+              "cart",
+              "exchange",
+              "bolt",
+              "shield",
+              "key",
+              "coin",
+              "calendar",
+              "bulb",
+              "book",
+              "document",
+              "folder",
+              "person",
+              "people",
+              "pulse",
+              "briefcase",
+              "truck",
+              "globe",
+              "tower",
+              "screen",
+              "laptop",
+              "mobile",
+              "server",
+              "database",
+              "drive",
+              "printer",
+              "chip",
+              "router",
+              "wireless",
+              "network",
+              "cloud",
+              "disc",
+              "window",
+              "keyboard",
+              "mouse",
+              "camera",
+              "box",
+              "pin",
+              "building",
+              "door",
+              "gauge",
+              "plug"
+            ],
+            "description": "One of the drawings QubitDesk brings"
+          },
+          "tone": {
+            "type": "string",
+            "enum": [
+              "red",
+              "orange",
+              "yellow",
+              "green",
+              "teal",
+              "blue",
+              "violet",
+              "grey"
+            ],
+            "description": "The drawing's colour; without one it has the colour of the text beside it"
+          },
+          "picture": {
+            "type": "string",
+            "description": "A PNG or a JPEG as a data URI, up to a megabyte, kept at most 64 pixels either way"
+          }
+        }
+      },
       "QueueInput": {
         "type": "object",
         "properties": {
@@ -12113,6 +12247,9 @@
           "description": {
             "type": "string",
             "maxLength": 2000
+          },
+          "icon": {
+            "$ref": "#/components/schemas/Icon"
           },
           "followUp": {
             "type": "string",
@@ -12228,6 +12365,9 @@
             "type": "string",
             "maxLength": 2000
           },
+          "icon": {
+            "$ref": "#/components/schemas/Icon"
+          },
           "type": {
             "type": "string",
             "enum": [
@@ -12270,6 +12410,9 @@
             "type": "string",
             "maxLength": 2000
           },
+          "icon": {
+            "$ref": "#/components/schemas/Icon"
+          },
           "level": {
             "type": "integer",
             "minimum": 1,
@@ -12302,6 +12445,9 @@
             "type": "string",
             "maxLength": 2000
           },
+          "icon": {
+            "$ref": "#/components/schemas/Icon"
+          },
           "valid": {
             "type": "boolean",
             "description": "false retires it: kept where it is used, offered nowhere new"
@@ -12331,6 +12477,9 @@
           "comment": {
             "type": "string",
             "maxLength": 2000
+          },
+          "icon": {
+            "$ref": "#/components/schemas/Icon"
           },
           "functionality": {
             "type": "string",

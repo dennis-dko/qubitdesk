@@ -10,7 +10,9 @@ type CatalogItemCommand struct {
 	Name          *string
 	Functionality *string
 	Comment       *string
-	Valid         *bool
+	// Icon is what the value is drawn with; the zero icon takes it away.
+	Icon  *model.Icon
+	Valid *bool
 	// Validity sets the validity in all three states and wins over Valid,
 	// which knows two.
 	Validity *model.Validity

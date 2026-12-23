@@ -542,6 +542,7 @@ const FIELD_NAMES = {
   holidayPlace: 'Public holidays',
   host: 'Host',
   hours: 'Working hours',
+  icon: 'Icon',
   id: 'ID',
   ids: 'Records on the page',
   impactId: 'Impact',

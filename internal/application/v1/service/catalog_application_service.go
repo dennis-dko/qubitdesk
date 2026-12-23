@@ -119,5 +119,5 @@ func applyCatalogItem(item *model.CatalogItem, cmd command.CatalogItemCommand) e
 		return apperror.InvalidFields(invalid...)
 	}
 
-	return nil
+	return applyIcon(&item.Icon, cmd.Icon)
 }

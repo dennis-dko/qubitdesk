@@ -47,36 +47,46 @@ func (s *PictureService) Version(ctx context.Context, userID uint) (int64, error
 
 // Keep makes the copy of a picture the interface draws, from the part its owner
 // chose, and keeps it in place of the one before - with the picture itself,
-// written out again, which is what another part is chosen from later. Held to
-// what a logo is held to - a PNG or a JPEG, no larger than the bound, and no
-// more pixels than imaging will scale - because it is decoded here, from bytes
-// somebody chose.
+// written out again, which is what another part is chosen from later.
 func (s *PictureService) Keep(ctx context.Context, userID uint, dataURI string, crop model.Crop) (*model.Picture, error) {
+	source, err := recodedPicture(dataURI, model.PictureSourceSize)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.cut(ctx, userID, source, crop)
+}
+
+// recodedPicture writes a picture somebody sent out again, no larger than side
+// either way. Held to what a logo is held to - a PNG or a JPEG, no larger than
+// the bound, and no more pixels than imaging will scale - because it is decoded
+// here, from bytes somebody chose.
+func recodedPicture(dataURI string, side int) (string, error) {
 	if !isRasterImage(dataURI) {
-		return nil, apperror.Invalidf("a picture must be a PNG or a JPEG").WithCode("pictureNotRaster")
+		return "", apperror.Invalidf("a picture must be a PNG or a JPEG").WithCode("pictureNotRaster")
 	}
 
 	if len(dataURI) > maxPictureBytes {
-		return nil, apperror.Invalidf("a picture must be smaller than %d KB", maxPictureBytes/1024).
+		return "", apperror.Invalidf("a picture must be smaller than %d KB", maxPictureBytes/1024).
 			WithCode("pictureTooLarge", maxPictureBytes/1024)
 	}
 
 	pixels, err := imaging.PixelsIn(dataURI)
 	if err != nil {
-		return nil, apperror.Invalidf("a picture must be a PNG or a JPEG").WithCode("pictureNotRaster")
+		return "", apperror.Invalidf("a picture must be a PNG or a JPEG").WithCode("pictureNotRaster")
 	}
 
 	if pixels > imaging.MaxPixels {
-		return nil, apperror.Invalidf("a picture must be at most %d megapixels", imaging.MaxPixels>>20).
+		return "", apperror.Invalidf("a picture must be at most %d megapixels", imaging.MaxPixels>>20).
 			WithCode("pictureTooManyPixels", imaging.MaxPixels>>20)
 	}
 
-	source, err := imaging.Recode(dataURI, model.PictureSourceSize)
+	recoded, err := imaging.Recode(dataURI, side)
 	if err != nil {
-		return nil, apperror.Invalidf("a picture must be a PNG or a JPEG").WithCode("pictureNotRaster")
+		return "", apperror.Invalidf("a picture must be a PNG or a JPEG").WithCode("pictureNotRaster")
 	}
 
-	return s.cut(ctx, userID, source, crop)
+	return recoded, nil
 }
 
 // Recrop shows another part of the picture somebody has, cut from what the part

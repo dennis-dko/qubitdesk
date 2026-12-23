@@ -28,6 +28,7 @@ type CatalogItemResponse struct {
 	Name          string `json:"name"`
 	Functionality string `json:"functionality"`
 	Comment       string `json:"comment"`
+	Icon          *Icon  `json:"icon"`
 	Valid         bool   `json:"valid"`
 	ValidityResponse
 }
@@ -46,6 +47,7 @@ type CatalogItemRequest struct {
 	Name          *string `json:"name"`
 	Functionality *string `json:"functionality"`
 	Comment       *string `json:"comment"`
+	Icon          *Icon   `json:"icon"`
 	Valid         *bool   `json:"valid"`
 	ValidityRequest
 }
@@ -53,13 +55,15 @@ type CatalogItemRequest struct {
 func newCatalogItemResponse(item *model.CatalogItem) CatalogItemResponse {
 	return CatalogItemResponse{
 		ID: item.ID, Class: item.Class, Name: item.Name, Functionality: item.Functionality,
-		Comment: item.Comment, Valid: item.Valid, ValidityResponse: validityResponse(item.Valid, item.InvalidForNow),
+		Comment: item.Comment, Icon: iconResponse(item.Icon),
+		Valid: item.Valid, ValidityResponse: validityResponse(item.Valid, item.InvalidForNow),
 	}
 }
 
 func (r CatalogItemRequest) command() command.CatalogItemCommand {
 	return command.CatalogItemCommand{
-		Class: r.Class, Name: r.Name, Functionality: r.Functionality, Comment: r.Comment, Valid: r.Valid, Validity: r.validity(),
+		Class: r.Class, Name: r.Name, Functionality: r.Functionality, Comment: r.Comment, Icon: r.Icon.sent(),
+		Valid: r.Valid, Validity: r.validity(),
 	}
 }
 

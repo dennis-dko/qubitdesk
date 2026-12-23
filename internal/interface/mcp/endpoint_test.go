@@ -391,8 +391,9 @@ func TestOpeningATicketIsTheOpeningRoute(t *testing.T) {
 	}
 }
 
-// A refusal is the tool's answer, in the API's words with its code and status,
-// so the assistant reads it and can put right what it asked for.
+// An answer holds a formatted text twice, in words and as markup, and an
+// assistant is sent the words: whatever stands in them, nothing else goes with
+// the markup.
 func TestAnAssistantIsSentTheWordsOfATextAlone(t *testing.T) {
 	h, f := served(t)
 
@@ -418,6 +419,44 @@ func TestAnAssistantIsSentTheWordsOfATextAlone(t *testing.T) {
 	}
 }
 
+// An assistant reads a name and has nothing to draw, so an entry's icon - a
+// picture of several kilobytes where the installation chose its own - is not sent
+// to it: not a drawing, not a picture, and not that there is none.
+func TestAnAssistantIsSentNoIcons(t *testing.T) {
+	h, f := served(t)
+
+	type icon struct {
+		Name    string `json:"name,omitempty"`
+		Tone    string `json:"tone,omitempty"`
+		Picture string `json:"picture,omitempty"`
+	}
+
+	type queue struct {
+		ID          int    `json:"id"`
+		Name        string `json:"name"`
+		Description string `json:"description"`
+		Icon        *icon  `json:"icon"`
+		Valid       bool   `json:"valid"`
+	}
+
+	f.answer("GET /api/v1/queues", func() (any, error) {
+		return map[string]any{"items": []queue{
+			{1, "Service Desk", `Not ,"icon":null, but {"this"}`, &icon{Name: "headset", Tone: "blue"}, true},
+			{2, "Second level", "", &icon{Picture: "data:image/png;base64,iVBORw0KGgo+/A=="}, true},
+			{3, "Junk", "", nil, false},
+		}}, nil
+	})
+
+	const want = `{"items":[{"id":1,"name":"Service Desk","description":"Not ,\"icon\":null, but {\"this\"}","valid":true},` +
+		`{"id":2,"name":"Second level","description":"","valid":true},{"id":3,"name":"Junk","description":"","valid":false}]}`
+
+	if got := callTool(t, h, "list_queues", `{}`); got.Content[0].Text != want {
+		t.Errorf("the queues were sent as\n%s\nwant\n%s", got.Content[0].Text, want)
+	}
+}
+
+// A refusal is the tool's answer, in the API's words with its code and status,
+// so the assistant reads it and can put right what it asked for.
 func TestARefusalIsTheToolsAnswer(t *testing.T) {
 	h, f := served(t)
 	f.answer(openRoute, func() (any, error) {

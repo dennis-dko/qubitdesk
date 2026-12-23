@@ -1132,6 +1132,7 @@
   "field.holidayPlace": "Feiertage",
   "field.host": "Host",
   "field.hours": "Arbeitszeiten",
+  "field.icon": "Icon",
   "field.id": "Kennung",
   "field.ids": "Einträge der Seite",
   "field.impactId": "Auswirkung",

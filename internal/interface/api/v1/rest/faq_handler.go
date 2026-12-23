@@ -28,6 +28,7 @@ type FAQCategoryResponse struct {
 	ParentID    *uint  `json:"parentId"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	Icon        *Icon  `json:"icon"`
 	Valid       bool   `json:"valid"`
 	ValidityResponse
 }
@@ -39,6 +40,7 @@ type FAQCategoryRequest struct {
 	Description *string `json:"description"`
 	ParentID    *uint   `json:"parentId"`
 	ClearParent bool    `json:"clearParent"`
+	Icon        *Icon   `json:"icon"`
 	Valid       *bool   `json:"valid"`
 	ValidityRequest
 }
@@ -88,7 +90,7 @@ type FAQArticleRequest struct {
 func newFAQCategoryResponse(category *model.FAQCategory) FAQCategoryResponse {
 	return FAQCategoryResponse{
 		ID: category.ID, ParentID: category.ParentID, Name: category.Name, Description: category.Description,
-		Valid: category.Valid, ValidityResponse: validityResponse(category.Valid, category.InvalidForNow),
+		Icon: iconResponse(category.Icon), Valid: category.Valid, ValidityResponse: validityResponse(category.Valid, category.InvalidForNow),
 	}
 }
 
@@ -315,7 +317,8 @@ func (h *FAQHandler) respond(c *gofr.Context, article *model.FAQArticle) (any, e
 
 func (r FAQCategoryRequest) command() command.FAQCategoryCommand {
 	return command.FAQCategoryCommand{
-		Name: r.Name, Description: r.Description, ParentID: r.ParentID, ClearParent: r.ClearParent, Valid: r.Valid, Validity: r.validity(),
+		Name: r.Name, Description: r.Description, ParentID: r.ParentID, ClearParent: r.ClearParent, Icon: r.Icon.sent(),
+		Valid: r.Valid, Validity: r.validity(),
 	}
 }
 

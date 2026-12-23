@@ -101,12 +101,13 @@ func (e *endpoint) call(outer *http.Request, c apiCall) (json.RawMessage, *refus
 		return nil, &refusal{status: http.StatusInternalServerError, message: err.Error()}
 	}
 
-	return formatting.ReplaceAll(encoded, nil), nil
+	return forTheEye.ReplaceAll(encoded, nil), nil
 }
 
-// formatting is a field that holds a text as somebody formatted it. The words
-// beside it say all of it, and an assistant is sent every answer twice over.
-var formatting = regexp.MustCompile(`,"[a-zA-Z]+Html":"(?:[^"\\]|\\.)*"`)
+// forTheEye is a field a screen draws and an assistant has no use for: a text as
+// somebody formatted it, whose words stand beside it and say all of it, and what
+// an entry is drawn with. An assistant is sent every answer twice over.
+var forTheEye = regexp.MustCompile(`,"[a-zA-Z]+Html":"(?:[^"\\]|\\.)*"|,"icon":(?:null|\{[^{}]*\})`)
 
 // refusalOf reads a handler's error the way GoFr's responder does: the status
 // it names, its sentence, and the code its response carries.

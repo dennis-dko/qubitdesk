@@ -53,6 +53,7 @@ type PortalTicket struct {
 	Title     string
 	State     string
 	StateType model.StateType
+	StateIcon model.Icon
 
 	// ContactName is who the ticket is for, which is somebody else on a ticket
 	// of the contact's organisation.
@@ -712,7 +713,7 @@ func (s *TicketApplicationService) asPortalTickets(
 
 		for _, state := range states {
 			if state.ID == ticket.StateID {
-				entry.State, entry.StateType = state.Name, state.Type
+				entry.State, entry.StateType, entry.StateIcon = state.Name, state.Type, state.Icon
 			}
 		}
 

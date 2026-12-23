@@ -386,6 +386,10 @@ func (s *QueueApplicationService) apply(ctx context.Context, queue *model.Queue,
 		return apperror.InvalidFields(invalid...)
 	}
 
+	if err := applyIcon(&queue.Icon, cmd.Icon); err != nil {
+		return err
+	}
+
 	return s.placeable(ctx, queue)
 }
 

@@ -29,6 +29,7 @@ type PublishedCategoryResponse struct {
 	ID       uint   `json:"id"`
 	ParentID *uint  `json:"parentId"`
 	Name     string `json:"name"`
+	Icon     *Icon  `json:"icon"`
 }
 
 func newPublishedArticleResponse(article *model.FAQArticle) PublishedArticleResponse {
@@ -118,6 +119,8 @@ func (h *FAQHandler) PublishedCategories(c *gofr.Context) (any, error) {
 	}
 
 	return listOf(categories, func(category *model.FAQCategory) PublishedCategoryResponse {
-		return PublishedCategoryResponse{ID: category.ID, ParentID: category.ParentID, Name: category.Name}
+		return PublishedCategoryResponse{
+			ID: category.ID, ParentID: category.ParentID, Name: category.Name, Icon: iconResponse(category.Icon),
+		}
 	}), nil
 }

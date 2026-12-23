@@ -36,6 +36,7 @@ type TicketStateResponse struct {
 	Name        string `json:"name"`
 	Type        string `json:"type"`
 	Description string `json:"description"`
+	Icon        *Icon  `json:"icon"`
 	Valid       bool   `json:"valid"`
 	ValidityResponse
 	IsSystem    bool  `json:"isSystem"`
@@ -48,6 +49,7 @@ type TicketStateRequest struct {
 	Name        *string `json:"name"`
 	Type        *string `json:"type"`
 	Description *string `json:"description"`
+	Icon        *Icon   `json:"icon"`
 	Valid       *bool   `json:"valid"`
 	ValidityRequest
 	NextStateID *uint `json:"nextStateId"`
@@ -59,6 +61,7 @@ type TicketPriorityResponse struct {
 	Name        string `json:"name"`
 	Level       int    `json:"level"`
 	Description string `json:"description"`
+	Icon        *Icon  `json:"icon"`
 	Valid       bool   `json:"valid"`
 	ValidityResponse
 	IsSystem bool `json:"isSystem"`
@@ -70,6 +73,7 @@ type TicketPriorityRequest struct {
 	Name        *string `json:"name"`
 	Level       *int    `json:"level"`
 	Description *string `json:"description"`
+	Icon        *Icon   `json:"icon"`
 	Valid       *bool   `json:"valid"`
 	ValidityRequest
 }
@@ -79,6 +83,7 @@ type TicketTypeResponse struct {
 	ID          uint   `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
+	Icon        *Icon  `json:"icon"`
 	Valid       bool   `json:"valid"`
 	ValidityResponse
 	IsSystem bool `json:"isSystem"`
@@ -89,27 +94,29 @@ type TicketTypeResponse struct {
 type TicketTypeRequest struct {
 	Name        *string `json:"name"`
 	Description *string `json:"description"`
+	Icon        *Icon   `json:"icon"`
 	Valid       *bool   `json:"valid"`
 	ValidityRequest
 }
 
 func newTicketStateResponse(s *model.TicketState) TicketStateResponse {
 	return TicketStateResponse{
-		ID: s.ID, Name: s.Name, Type: string(s.Type), Description: s.Description,
+		ID: s.ID, Name: s.Name, Type: string(s.Type), Description: s.Description, Icon: iconResponse(s.Icon),
 		Valid: s.Valid, ValidityResponse: validityResponse(s.Valid, s.InvalidForNow), IsSystem: s.IsSystem, NextStateID: s.NextStateID,
 	}
 }
 
 func newTicketPriorityResponse(p *model.TicketPriority) TicketPriorityResponse {
 	return TicketPriorityResponse{
-		ID: p.ID, Name: p.Name, Level: p.Level, Description: p.Description,
+		ID: p.ID, Name: p.Name, Level: p.Level, Description: p.Description, Icon: iconResponse(p.Icon),
 		Valid: p.Valid, ValidityResponse: validityResponse(p.Valid, p.InvalidForNow), IsSystem: p.IsSystem,
 	}
 }
 
 func newTicketTypeResponse(k *model.TicketType) TicketTypeResponse {
 	return TicketTypeResponse{
-		ID: k.ID, Name: k.Name, Description: k.Description, Valid: k.Valid, ValidityResponse: validityResponse(k.Valid, k.InvalidForNow), IsSystem: k.IsSystem,
+		ID: k.ID, Name: k.Name, Description: k.Description, Icon: iconResponse(k.Icon),
+		Valid: k.Valid, ValidityResponse: validityResponse(k.Valid, k.InvalidForNow), IsSystem: k.IsSystem,
 	}
 }
 
@@ -377,16 +384,21 @@ func (h *TicketCatalogHandler) deleteOne(c *gofr.Context, remove func(context.Co
 
 func (r TicketStateRequest) command() command.TicketStateCommand {
 	return command.TicketStateCommand{
-		Name: r.Name, Type: r.Type, Description: r.Description, Valid: r.Valid, Validity: r.validity(), NextStateID: r.NextStateID,
+		Name: r.Name, Type: r.Type, Description: r.Description, Icon: r.Icon.sent(),
+		Valid: r.Valid, Validity: r.validity(), NextStateID: r.NextStateID,
 	}
 }
 
 func (r TicketPriorityRequest) command() command.TicketPriorityCommand {
-	return command.TicketPriorityCommand{Name: r.Name, Level: r.Level, Description: r.Description, Valid: r.Valid, Validity: r.validity()}
+	return command.TicketPriorityCommand{
+		Name: r.Name, Level: r.Level, Description: r.Description, Icon: r.Icon.sent(), Valid: r.Valid, Validity: r.validity(),
+	}
 }
 
 func (r TicketTypeRequest) command() command.TicketTypeCommand {
-	return command.TicketTypeCommand{Name: r.Name, Description: r.Description, Valid: r.Valid, Validity: r.validity()}
+	return command.TicketTypeCommand{
+		Name: r.Name, Description: r.Description, Icon: r.Icon.sent(), Valid: r.Valid, Validity: r.validity(),
+	}
 }
 
 // listOf turns what a service listed into the list the API hands out.

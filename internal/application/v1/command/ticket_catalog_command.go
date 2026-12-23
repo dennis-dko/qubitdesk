@@ -8,7 +8,9 @@ type TicketStateCommand struct {
 	Name        *string
 	Type        *string
 	Description *string
-	Valid       *bool
+	// Icon is what the state is drawn with; the zero icon takes it away.
+	Icon  *model.Icon
+	Valid *bool
 	// Validity sets the validity in all three states and wins over Valid,
 	// which knows two.
 	Validity *model.Validity
@@ -24,7 +26,9 @@ type TicketPriorityCommand struct {
 	Name        *string
 	Level       *int
 	Description *string
-	Valid       *bool
+	// Icon is what the priority is drawn with, as a state's is.
+	Icon  *model.Icon
+	Valid *bool
 	// Validity sets the validity in all three states and wins over Valid,
 	// which knows two.
 	Validity *model.Validity
@@ -35,7 +39,9 @@ type TicketPriorityCommand struct {
 type TicketTypeCommand struct {
 	Name        *string
 	Description *string
-	Valid       *bool
+	// Icon is what the type is drawn with, as a state's is.
+	Icon  *model.Icon
+	Valid *bool
 	// Validity sets the validity in all three states and wins over Valid,
 	// which knows two.
 	Validity *model.Validity

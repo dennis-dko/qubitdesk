@@ -25,14 +25,15 @@ func NewPortalHandler(portal service.PortalService, authz *Authorizer) *PortalHa
 }
 
 // PortalTicketResponse is a ticket as its customer is shown it: what it is about
-// and where it stands. The state is named as it is stored, with its type, so
-// that the screen writes a shipped one in the reader's words.
+// and where it stands. The state is named as it is stored, with its type and its
+// icon, so that the screen writes a shipped one in the reader's words.
 type PortalTicketResponse struct {
 	ID          uint       `json:"id"`
 	Number      string     `json:"number"`
 	Title       string     `json:"title"`
 	State       string     `json:"state"`
 	StateType   string     `json:"stateType"`
+	StateIcon   *Icon      `json:"stateIcon"`
 	ContactName string     `json:"contactName"`
 	CreatedAt   time.Time  `json:"createdAt"`
 	UpdatedAt   time.Time  `json:"updatedAt"`
@@ -87,7 +88,7 @@ type PortalAnswerRequest struct {
 func newPortalTicketResponse(ticket service.PortalTicket) PortalTicketResponse {
 	answer := PortalTicketResponse{
 		ID: ticket.ID, Number: ticket.Number, Title: ticket.Title, State: ticket.State,
-		StateType: string(ticket.StateType), ContactName: ticket.ContactName,
+		StateType: string(ticket.StateType), StateIcon: iconResponse(ticket.StateIcon), ContactName: ticket.ContactName,
 		CreatedAt: ticket.CreatedAt, UpdatedAt: ticket.UpdatedAt, ClosedAt: ticket.ClosedAt,
 	}
 

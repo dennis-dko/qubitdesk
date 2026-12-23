@@ -143,6 +143,10 @@ func (s *FAQApplicationService) applyCategory(
 		return apperror.InvalidFields("validity")
 	}
 
+	if err := applyIcon(&category.Icon, cmd.Icon); err != nil {
+		return err
+	}
+
 	switch {
 	case cmd.ClearParent:
 		category.ParentID = nil

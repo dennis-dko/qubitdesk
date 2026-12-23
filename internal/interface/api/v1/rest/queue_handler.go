@@ -28,6 +28,7 @@ type QueueResponse struct {
 	Name          string `json:"name"`
 	ParentID      *uint  `json:"parentId"`
 	Description   string `json:"description"`
+	Icon          *Icon  `json:"icon"`
 	FollowUp      string `json:"followUp"`
 	UnlockMinutes int    `json:"unlockMinutes"`
 	Valid         bool   `json:"valid"`
@@ -85,6 +86,7 @@ type QueueRequest struct {
 	ParentID      *uint   `json:"parentId"`
 	ClearParent   bool    `json:"clearParent"`
 	Description   *string `json:"description"`
+	Icon          *Icon   `json:"icon"`
 	FollowUp      *string `json:"followUp"`
 	FollowUpLock  *bool   `json:"followUpLock"`
 	UnlockMinutes *int    `json:"unlockMinutes"`
@@ -129,7 +131,7 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 	}
 
 	return QueueResponse{
-		ID: queue.ID, Name: queue.Name, ParentID: queue.ParentID, Description: queue.Description,
+		ID: queue.ID, Name: queue.Name, ParentID: queue.ParentID, Description: queue.Description, Icon: iconResponse(queue.Icon),
 		FollowUp: string(queue.FollowUp), FollowUpLock: queue.FollowUpLock, UnlockMinutes: queue.UnlockMinutes,
 		Valid: queue.Valid, ValidityResponse: validityResponse(queue.Valid, queue.InvalidForNow), Portal: queue.Portal,
 		ServiceLevelID: queue.ServiceLevelID, SystemAddressID: queue.SystemAddressID,
@@ -142,7 +144,7 @@ func newQueueResponse(caller *service.Principal, queue *model.Queue) QueueRespon
 
 func (r QueueRequest) command() command.QueueCommand {
 	cmd := command.QueueCommand{
-		Name: r.Name, ParentID: r.ParentID, ClearParent: r.ClearParent, Description: r.Description,
+		Name: r.Name, ParentID: r.ParentID, ClearParent: r.ClearParent, Description: r.Description, Icon: r.Icon.sent(),
 		FollowUp: r.FollowUp, FollowUpLock: r.FollowUpLock, UnlockMinutes: r.UnlockMinutes,
 		Valid: r.Valid, Validity: r.validity(), Portal: r.Portal,
 		ServiceLevelID: r.ServiceLevelID, ClearServiceLevel: r.ClearServiceLevel,
