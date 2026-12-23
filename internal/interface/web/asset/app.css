@@ -5163,8 +5163,10 @@ a.tab {
   .create-link > svg { height: 20px; width: 20px; }
   .create-link > span { clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; width: 1px; }
 
-  /* Clear of the dock: the end of a screen scrolls up from under it, and a
-     notice stands above it rather than on it. */
+  /* Clear of the dock: the end of a screen scrolls up from under it, what the
+     page scrolls to by itself - the next control the keyboard reaches - comes to
+     rest above it, and a notice stands above it rather than on it. */
+  html { scroll-padding-bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
   body { padding-bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
   .toast-stack { bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
   .bulk-bar { bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }

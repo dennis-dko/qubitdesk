@@ -207,3 +207,46 @@ func TestTheDockWritesEveryPlaceInItsOwnRoom(t *testing.T) {
 		}
 	}
 }
+
+// TestWhatThePageScrollsToIsClearOfTheDock holds what comes into view by itself -
+// the control a keyboard reaches next, a card that is asked for - to where it can
+// be seen. A browser scrolls no further than until something is inside the
+// window, and on a telephone the window's foot is under the dock.
+func TestWhatThePageScrollsToIsClearOfTheDock(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.run("My account on a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch),
+		chromedp.Evaluate(`switchView('settings')`, nil))
+	p.showTabOf("#language-picker")
+	p.settled()
+
+	var reading struct{ Behind, Left []string }
+
+	// The focus goes to every control the page can put behind the dock.
+	p.evalJSON(`JSON.stringify((() => {
+		const dock = document.querySelector('#dock').getBoundingClientRect();
+		const covered = (control) => control.getBoundingClientRect().bottom > dock.top;
+		const Behind = [], Left = [];
+		for (const control of document.querySelectorAll('#view-settings :is(button, select, input:not([type="hidden"]))')) {
+			if (!control.checkVisibility() || control.disabled) continue;
+			window.scrollBy(0, control.getBoundingClientRect().bottom - innerHeight + 4);
+			if (!covered(control)) continue;
+			const name = control.name || control.textContent.trim();
+			control.focus();
+			Behind.push(name);
+			if (covered(control)) Left.push(name);
+		}
+		return { Behind, Left };
+	})())`, &reading)
+
+	if len(reading.Behind) < 3 {
+		t.Fatalf("the page puts %q behind the dock, too few to tell anything by", reading.Behind)
+	}
+
+	if len(reading.Left) > 0 {
+		t.Errorf("the focus went to %q behind the dock, and %q were left there", reading.Behind, reading.Left)
+	}
+}
