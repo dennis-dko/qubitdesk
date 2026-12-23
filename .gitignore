@@ -55,6 +55,11 @@ test/browser/*.png
 # tests; the running notes behind them are not something the repository needs.
 AUDIT_REPORT.md
 
+# The progress list of the work in hand: what is built, what is missing and what
+# waits for a decision. It is kept in the language of the conversation, which the
+# repository is not written in, and it is out of date with every commit.
+FORTSCHRITT.md
+
 # The workspace's GOTMPDIR; .vscode/settings.json says why it is not bin/gotmp.
 # Local, like bin/: Go refuses to start without the directory, so the workspace
 # makes it where it is used - a task in .vscode/tasks.json - rather than the
