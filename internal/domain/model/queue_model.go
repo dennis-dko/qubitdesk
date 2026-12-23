@@ -12,6 +12,7 @@ type Queue struct {
 	ParentID *uint
 
 	Description string
+	Icon        Icon
 	FollowUp    FollowUp
 
 	// FollowUpLock locks a finished ticket for its owner again where a

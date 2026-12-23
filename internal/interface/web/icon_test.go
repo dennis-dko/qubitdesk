@@ -1,0 +1,88 @@
+package web_test
+
+import (
+	"encoding/xml"
+	"errors"
+	"io"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+)
+
+// An entry keeps the name of a drawing and the page draws the symbol of that
+// name, so the two lists are one: a name without a symbol would be an entry with
+// a hole before its name, and a symbol without a name one nobody can choose. In
+// one order as well, because the drawings are offered as they stand in the file.
+func TestEveryDrawingAnIconNamesIsInTheFile(t *testing.T) {
+	var drawings []string
+
+	for _, id := range idsOf(t, asset(t, "/icon.svg"), "symbol") {
+		drawing, isOne := strings.CutPrefix(id, "sign-")
+		if !isOne {
+			t.Errorf("the symbol %q does not begin with sign-, so it could take the place of one of the page's own", id)
+		}
+
+		drawings = append(drawings, drawing)
+	}
+
+	if want := model.IconNames(); !slices.Equal(drawings, want) {
+		t.Errorf("icon.svg holds %v\nwant %v", drawings, want)
+	}
+}
+
+// What a shape of a drawing is masked with or takes from elsewhere has to be in
+// the file, or the browser leaves the shape out.
+func TestADrawingRefersToWhatIsThere(t *testing.T) {
+	file := asset(t, "/icon.svg")
+	ids := idsOf(t, file, "")
+
+	named := regexp.MustCompile(`url\(#([^)]+)\)|href="#([^"]+)"`).FindAllStringSubmatch(file, -1)
+	if len(named) == 0 {
+		t.Fatal("no drawing refers to anything, so this test is reading nothing")
+	}
+
+	for _, reference := range named {
+		if id := reference[1] + reference[2]; !slices.Contains(ids, id) {
+			t.Errorf("a drawing refers to %q, which the file does not hold", id)
+		}
+	}
+}
+
+// idsOf reads the ids in an SVG file, of the elements called element or, where
+// that is empty, of all of them.
+func idsOf(t *testing.T, file, element string) []string {
+	t.Helper()
+
+	var ids []string
+
+	for decoder := xml.NewDecoder(strings.NewReader(file)); ; {
+		token, err := decoder.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+
+		if err != nil {
+			t.Fatalf("the drawings are no XML: %v", err)
+		}
+
+		start, isStart := token.(xml.StartElement)
+		if !isStart || element != "" && start.Name.Local != element {
+			continue
+		}
+
+		for _, attribute := range start.Attr {
+			if attribute.Name.Local == "id" {
+				ids = append(ids, attribute.Value)
+			}
+		}
+	}
+
+	if len(ids) == 0 {
+		t.Fatal("no id was found in the drawings, so this test is reading nothing")
+	}
+
+	return ids
+}

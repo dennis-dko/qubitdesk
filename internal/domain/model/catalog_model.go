@@ -19,6 +19,7 @@ type CatalogItem struct {
 	Functionality string
 
 	Comment string
+	Icon    Icon
 	Valid   bool
 	// InvalidForNow tells an entry that is not Valid withdrawn for a while from one
 	// withdrawn for good; see Validity.

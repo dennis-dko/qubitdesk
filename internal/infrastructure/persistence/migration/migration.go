@@ -423,6 +423,13 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261227060000: {UP: func(d migration.Datasource) error { return addNotificationMessageMarkup(d, dialect) }},
 		20261227070000: {UP: func(d migration.Datasource) error { return addNotificationMarkup(d, dialect) }},
 		20261227080000: {UP: func(d migration.Datasource) error { return addFAQArticleMarkup(d, dialect) }},
+		20261228010000: {UP: func(d migration.Datasource) error { return addTicketStateIcon(d, dialect) }},
+		20261228020000: {UP: func(d migration.Datasource) error { return addTicketPriorityIcon(d, dialect) }},
+		20261228030000: {UP: func(d migration.Datasource) error { return addTicketTypeIcon(d, dialect) }},
+		20261228040000: {UP: func(d migration.Datasource) error { return addQueueIcon(d, dialect) }},
+		20261228050000: {UP: func(d migration.Datasource) error { return addFAQCategoryIcon(d, dialect) }},
+		20261228060000: {UP: func(d migration.Datasource) error { return addCatalogItemIcon(d, dialect) }},
+		20261228070000: {UP: func(d migration.Datasource) error { return shipTheIcons(d, dialect) }},
 	})
 }
 
@@ -3763,4 +3770,153 @@ func addNotificationMarkup(d migration.Datasource, dialect string) error {
 // somebody formatted it, beside its words; NULL where nobody did.
 func addFAQArticleMarkup(d migration.Datasource, dialect string) error {
 	return exec(d, fmt.Sprintf(`ALTER TABLE faq_articles ADD COLUMN body_html %s`, longText(dialect)))
+}
+
+// addTicketStateIcon keeps what a ticket state is drawn with before its name, a
+// JSON object as sqldb writes it; NULL where it has none. See model.Icon.
+func addTicketStateIcon(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE ticket_states ADD COLUMN icon %s`, longText(dialect)))
+}
+
+// addTicketPriorityIcon keeps a priority's icon, as a ticket state's is kept.
+func addTicketPriorityIcon(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE ticket_priorities ADD COLUMN icon %s`, longText(dialect)))
+}
+
+// addTicketTypeIcon keeps a ticket type's icon, as a ticket state's is kept.
+func addTicketTypeIcon(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE ticket_types ADD COLUMN icon %s`, longText(dialect)))
+}
+
+// addQueueIcon keeps a team's icon, as a ticket state's is kept.
+func addQueueIcon(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE queues ADD COLUMN icon %s`, longText(dialect)))
+}
+
+// addFAQCategoryIcon keeps the icon of a category of the knowledge base, as a
+// ticket state's is kept.
+func addFAQCategoryIcon(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE faq_categories ADD COLUMN icon %s`, longText(dialect)))
+}
+
+// addCatalogItemIcon keeps the icon of a value of the general catalog, as a
+// ticket state's is kept.
+func addCatalogItemIcon(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`ALTER TABLE general_catalog ADD COLUMN icon %s`, longText(dialect)))
+}
+
+// shipTheIcons draws what an installation ships with: what tickets are sorted
+// by, the teams, the knowledge base's category and what the general catalog's
+// lists are read for. An entry is found by the name it ships under, so one an
+// installation has renamed is its own and goes without.
+//
+// Two of the lists carry a meaning in their colours. The priorities run from
+// red over grey to blue, warm above the middle and cold below it, and the scale
+// of the changes does the same the other way round, because its numbers do. A
+// deployment state is green where the item is in use, yellow before and grey
+// after, which is what its functionality says.
+func shipTheIcons(d migration.Datasource, dialect string) error {
+	const inTheCatalog = "UPDATE general_catalog SET icon = ? WHERE name = ? AND catalog_class = ?"
+
+	entries := []struct {
+		statement string
+		within    []any
+		drawn     [][3]string
+	}{
+		{"UPDATE ticket_states SET icon = ? WHERE name = ?", nil, [][3]string{
+			{"new", "letter", "green"}, {"open", "letter-open", "blue"}, {"pending-reminder", "clock", "violet"},
+			{"pending-auto-close", "hourglass", "violet"}, {"closed", "check", "grey"}, {"removed", "trash", "red"},
+			{"merged", "merge", "grey"},
+		}},
+		{"UPDATE ticket_priorities SET icon = ? WHERE name = ?", nil, [][3]string{
+			{"1-very-high", "dot", "red"}, {"2-high", "dot", "orange"}, {"3-normal", "dot", "grey"},
+			{"4-low", "dot", "teal"}, {"5-very-low", "dot", "blue"},
+		}},
+		{"UPDATE ticket_types SET icon = ? WHERE name = ?", nil, [][3]string{
+			{"unclassified", "question", "grey"}, {"incident", "exclamation", "orange"}, {"service-request", "phone", "blue"},
+		}},
+		{"UPDATE queues SET icon = ? WHERE name = ?", nil, [][3]string{
+			{"Service Desk", "headset", "blue"}, {"Monitoring", "pulse", "teal"}, {"Junk", "trash", "grey"},
+		}},
+		{"UPDATE faq_categories SET icon = ? WHERE name = ?", nil, [][3]string{
+			{"Misc", "bulb", "yellow"},
+		}},
+		{inTheCatalog, []any{"ITSM::Core::IncidentState"}, [][3]string{
+			{"operational", "check", "green"}, {"warning", "warning", "orange"}, {"incident", "exclamation", "red"},
+		}},
+		{inTheCatalog, []any{"ITSM::ConfigItem::DeploymentState"}, [][3]string{
+			{"planned", "calendar", "yellow"}, {"test-qa", "bug", "yellow"}, {"pilot", "flag", "green"},
+			{"production", "play", "green"}, {"maintenance", "gear", "green"}, {"repair", "wrench", "green"},
+			{"review", "eye", "green"}, {"expired", "hourglass", "green"}, {"inactive", "pause", "grey"},
+			{"retired", "archive", "grey"},
+		}},
+		{inTheCatalog, []any{"ITSM::ConfigItem::Class"}, [][3]string{
+			{"computer", "tower", ""}, {"hardware", "chip", ""}, {"location", "pin", ""}, {"building", "building", ""},
+			{"room", "door", ""}, {"network", "network", ""}, {"software", "disc", ""},
+		}},
+		{inTheCatalog, []any{"ITSM::ConfigItem::YesNo"}, [][3]string{
+			{"yes", "check", "green"}, {"no", "cross", "grey"},
+		}},
+		{inTheCatalog, []any{"ITSM::ConfigItem::Computer::Type"}, [][3]string{
+			{"desktop", "screen", ""}, {"laptop", "laptop", ""}, {"phone", "mobile", ""}, {"server", "server", ""},
+		}},
+		{inTheCatalog, []any{"ITSM::ConfigItem::Hardware::Type"}, [][3]string{
+			{"monitor", "screen", ""}, {"printer", "printer", ""}, {"switch", "exchange", ""}, {"router", "router", ""},
+			{"wlan-access-point", "wireless", ""}, {"security-device", "shield", ""}, {"backup-device", "drive", ""},
+			{"mouse", "mouse", ""}, {"keyboard", "keyboard", ""}, {"camera", "camera", ""}, {"modem", "router", ""},
+			{"usb-device", "plug", ""}, {"scanner", "document", ""},
+		}},
+		{inTheCatalog, []any{"ITSM::ConfigItem::Location::Type"}, [][3]string{
+			{"building", "building", ""}, {"office", "briefcase", ""}, {"room", "door", ""}, {"rack", "server", ""},
+			{"workplace", "person", ""},
+		}},
+		{inTheCatalog, []any{"ITSM::ConfigItem::Network::Type"}, [][3]string{
+			{"lan", "network", ""}, {"wlan", "wireless", ""}, {"telco", "phone", ""}, {"gsm", "mobile", ""},
+		}},
+		{inTheCatalog, []any{"ITSM::ConfigItem::Software::Type"}, [][3]string{
+			{"client-application", "window", ""}, {"middleware", "exchange", ""}, {"server-application", "server", ""},
+			{"client-os", "laptop", ""}, {"server-os", "tower", ""}, {"admin-tool", "wrench", ""},
+			{"user-tool", "pencil", ""}, {"embedded", "chip", ""},
+		}},
+		{inTheCatalog, []any{"ITSM::ChangeManagement::Priority"}, [][3]string{
+			{"1-very-low", "dot", "blue"}, {"2-low", "dot", "teal"}, {"3-normal", "dot", "grey"},
+			{"4-high", "dot", "orange"}, {"5-very-high", "dot", "red"},
+		}},
+		{inTheCatalog, []any{"ITSM::ChangeManagement::Change::State"}, [][3]string{
+			{"requested", "letter", "green"}, {"pending-approval", "clock", "violet"}, {"rejected", "forbidden", "red"},
+			{"approved", "check", "blue"}, {"in-progress", "play", "blue"}, {"pending-pir", "eye", "violet"},
+			{"successful", "check", "green"}, {"failed", "cross", "red"}, {"canceled", "forbidden", "grey"},
+			{"retracted", "back", "grey"},
+		}},
+		{inTheCatalog, []any{"ITSM::ChangeManagement::WorkOrder::State"}, [][3]string{
+			{"created", "letter", "green"}, {"accepted", "check", "blue"}, {"ready", "flag", "blue"},
+			{"in-progress", "play", "blue"}, {"closed", "check", "grey"}, {"canceled", "forbidden", "grey"},
+		}},
+		{inTheCatalog, []any{"ITSM::ChangeManagement::WorkOrder::Type"}, [][3]string{
+			{"approval", "check", ""}, {"workorder", "wrench", ""}, {"backout", "back", ""}, {"decision", "question", ""},
+			{"pir", "eye", ""},
+		}},
+	}
+
+	for _, list := range entries {
+		statement := sqldb.Rebind(dialect, list.statement)
+
+		for _, entry := range list.drawn {
+			icon := map[string]string{"name": entry[1]}
+			if entry[2] != "" {
+				icon["tone"] = entry[2]
+			}
+
+			text, err := json.Marshal(icon)
+			if err != nil {
+				return err
+			}
+
+			if _, err := d.SQL.Exec(statement, append([]any{string(text), entry[0]}, list.within...)...); err != nil {
+				return fmt.Errorf("drawing the shipped %q: %w", entry[0], err)
+			}
+		}
+	}
+
+	return nil
 }

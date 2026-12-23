@@ -23,7 +23,7 @@ func NewFAQCategoryRepository(db DB, dialect string) *FAQCategoryRepository {
 
 var _ repository.FAQCategoryRepository = (*FAQCategoryRepository)(nil)
 
-const faqCategoryColumns = "id, parent_id, name, description, valid, invalid_for_now"
+const faqCategoryColumns = "id, parent_id, name, description, valid, invalid_for_now, icon"
 
 func scanFAQCategory(row interface{ Scan(dest ...any) error }) (*model.FAQCategory, error) {
 	var (
@@ -31,7 +31,8 @@ func scanFAQCategory(row interface{ Scan(dest ...any) error }) (*model.FAQCatego
 		parentID sql.NullInt64
 	)
 
-	if err := row.Scan(&category.ID, &parentID, &category.Name, &category.Description, &category.Valid, &category.InvalidForNow); err != nil {
+	if err := row.Scan(&category.ID, &parentID, &category.Name, &category.Description, &category.Valid, &category.InvalidForNow,
+		iconColumn{&category.Icon}); err != nil {
 		return nil, err
 	}
 
@@ -83,8 +84,9 @@ func (r *FAQCategoryRepository) GetByID(ctx context.Context, id uint) (*model.FA
 }
 
 func (r *FAQCategoryRepository) Save(ctx context.Context, category *model.FAQCategory) (*model.FAQCategory, error) {
-	id, err := r.insert(ctx, "INSERT INTO faq_categories (parent_id, name, description, valid, invalid_for_now) VALUES (?, ?, ?, ?, ?)",
-		category.ParentID, category.Name, category.Description, category.Valid, category.InvalidForNow)
+	id, err := r.insert(ctx,
+		"INSERT INTO faq_categories (parent_id, name, description, valid, invalid_for_now, icon) VALUES (?, ?, ?, ?, ?, ?)",
+		category.ParentID, category.Name, category.Description, category.Valid, category.InvalidForNow, iconColumn{&category.Icon})
 	if err != nil {
 		return nil, translateFAQCategoryErr(err, category.Name)
 	}
@@ -94,8 +96,9 @@ func (r *FAQCategoryRepository) Save(ctx context.Context, category *model.FAQCat
 
 func (r *FAQCategoryRepository) Update(ctx context.Context, category *model.FAQCategory) (*model.FAQCategory, error) {
 	found, err := r.update(ctx, "faq_categories",
-		"UPDATE faq_categories SET parent_id = ?, name = ?, description = ?, valid = ?, invalid_for_now = ? WHERE id = ?",
-		category.ID, category.ParentID, category.Name, category.Description, category.Valid, category.InvalidForNow, category.ID)
+		"UPDATE faq_categories SET parent_id = ?, name = ?, description = ?, valid = ?, invalid_for_now = ?, icon = ? WHERE id = ?",
+		category.ID, category.ParentID, category.Name, category.Description, category.Valid, category.InvalidForNow,
+		iconColumn{&category.Icon}, category.ID)
 	if err != nil {
 		return nil, translateFAQCategoryErr(err, category.Name)
 	}

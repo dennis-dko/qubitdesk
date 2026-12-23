@@ -67,6 +67,7 @@ type TicketState struct {
 	Name        string
 	Type        StateType
 	Description string
+	Icon        Icon
 
 	// Valid says whether the state is offered for a ticket from now on. One that
 	// is not stays on the tickets already in it, which is why a state in use is
@@ -77,7 +78,8 @@ type TicketState struct {
 	InvalidForNow bool
 
 	// IsSystem marks a state the code moves tickets into by itself. It stays as
-	// it shipped: not renamed, retyped, retired or deleted.
+	// it shipped - not renamed, retyped, retired or deleted - but for its icon,
+	// which the code finds nothing by.
 	IsSystem bool
 
 	// NextStateID is, for a state that waits to move a ticket on by itself, the

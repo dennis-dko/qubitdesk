@@ -25,7 +25,7 @@ var _ repository.QueueRepository = (*QueueRepository)(nil)
 
 const queueColumns = "id, name, parent_id, description, follow_up, unlock_minutes, valid, invalid_for_now, service_level_id, portal, " +
 	"system_address_id, signature, signature_html, auto_reply, auto_reply_html, follow_up_rejection, " +
-	"follow_up_rejection_html, follow_up_lock"
+	"follow_up_rejection_html, follow_up_lock, icon"
 
 func (r *QueueRepository) GetAll(ctx context.Context) ([]*model.Queue, error) {
 	rows, err := r.db.QueryContext(ctx, "SELECT "+queueColumns+" FROM queues ORDER BY name")
@@ -100,13 +100,13 @@ func (r *QueueRepository) Save(ctx context.Context, queue *model.Queue) (*model.
 		newID, err := tx.insert(ctx,
 			"INSERT INTO queues (name, parent_id, description, system_address_id, signature, signature_html, auto_reply, "+
 				"auto_reply_html, follow_up_rejection, follow_up_rejection_html, follow_up, follow_up_lock, unlock_minutes, "+
-				"valid, invalid_for_now, service_level_id, portal) "+
-				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				"valid, invalid_for_now, service_level_id, portal, icon) "+
+				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			queue.Name, queue.ParentID, queue.Description, queue.SystemAddressID,
 			queue.Signature, nullableText(queue.SignatureHTML), queue.AutoReply, nullableText(queue.AutoReplyHTML),
 			queue.FollowUpRejection, nullableText(queue.FollowUpRejectionHTML),
 			string(queue.FollowUp), queue.FollowUpLock, queue.UnlockMinutes, queue.Valid, queue.InvalidForNow,
-			queue.ServiceLevelID, queue.Portal)
+			queue.ServiceLevelID, queue.Portal, iconColumn{&queue.Icon})
 		if err != nil {
 			return translateQueueErr(err, queue)
 		}
@@ -130,13 +130,13 @@ func (r *QueueRepository) Update(ctx context.Context, queue *model.Queue) (*mode
 			"UPDATE queues SET name = ?, parent_id = ?, description = ?, system_address_id = ?, signature = ?, "+
 				"signature_html = ?, auto_reply = ?, auto_reply_html = ?, follow_up_rejection = ?, follow_up_rejection_html = ?, "+
 				"follow_up = ?, follow_up_lock = ?, unlock_minutes = ?, valid = ?, invalid_for_now = ?, service_level_id = ?, "+
-				"portal = ? WHERE id = ?",
+				"portal = ?, icon = ? WHERE id = ?",
 			queue.ID,
 			queue.Name, queue.ParentID, queue.Description, queue.SystemAddressID,
 			queue.Signature, nullableText(queue.SignatureHTML), queue.AutoReply, nullableText(queue.AutoReplyHTML),
 			queue.FollowUpRejection, nullableText(queue.FollowUpRejectionHTML),
 			string(queue.FollowUp), queue.FollowUpLock, queue.UnlockMinutes, queue.Valid, queue.InvalidForNow,
-			queue.ServiceLevelID, queue.Portal, queue.ID)
+			queue.ServiceLevelID, queue.Portal, iconColumn{&queue.Icon}, queue.ID)
 		if err != nil {
 			return translateQueueErr(err, queue)
 		}
@@ -263,7 +263,7 @@ func scanQueue(row scanner) (*model.Queue, error) {
 	err := row.Scan(&queue.ID, &queue.Name, &parent, &queue.Description, &followUp, &queue.UnlockMinutes, &queue.Valid, &queue.InvalidForNow,
 		&level, &queue.Portal, &address, &queue.Signature, (*optionalText)(&queue.SignatureHTML),
 		&queue.AutoReply, (*optionalText)(&queue.AutoReplyHTML), &queue.FollowUpRejection,
-		(*optionalText)(&queue.FollowUpRejectionHTML), &queue.FollowUpLock)
+		(*optionalText)(&queue.FollowUpRejectionHTML), &queue.FollowUpLock, iconColumn{&queue.Icon})
 	if err != nil {
 		return nil, err
 	}
