@@ -70,6 +70,56 @@ func TestAListingLooksInTheQueuesItNamesAndTheOnesItsAgentFollows(t *testing.T) 
 	finds("the followed ones of nobody", nobody, mine)
 }
 
+// The tickets nobody owns, and those nobody is responsible for, are listed by
+// asking for nobody, together with whatever else a listing asks for.
+func TestAListingFindsTheTicketsNobodyHolds(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+
+	for title, held := range map[string]struct{ owner, responsible *uint }{
+		"owned":       {owner: &f.agentUser.ID},
+		"answered":    {responsible: &f.agentUser.ID},
+		"both":        {owner: &f.agentUser.ID, responsible: &f.agentUser.ID},
+		"nobody's":    {},
+		"nobody's #2": {},
+	} {
+		ticket := f.open(t, f.admin, f.desk, title)
+		ticket.OwnerID, ticket.ResponsibleID = held.owner, held.responsible
+
+		if _, err := f.repo.Update(ctx, ticket, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for what, tc := range map[string]struct {
+		filter service.TicketListFilter
+		want   []string
+	}{
+		"without an owner":             {service.TicketListFilter{WithoutOwner: true}, []string{"answered", "nobody's", "nobody's #2"}},
+		"without a responsible agent":  {service.TicketListFilter{WithoutResponsible: true}, []string{"nobody's", "nobody's #2", "owned"}},
+		"without either":               {service.TicketListFilter{WithoutOwner: true, WithoutResponsible: true}, []string{"nobody's", "nobody's #2"}},
+		"without an owner, by words":   {service.TicketListFilter{WithoutOwner: true, Search: "#2"}, []string{"nobody's #2"}},
+		"owned by an agent as before":  {service.TicketListFilter{OwnerID: f.agentUser.ID}, []string{"both", "owned"}},
+		"asking nothing of who has it": {service.TicketListFilter{}, []string{"answered", "both", "nobody's", "nobody's #2", "owned"}},
+	} {
+		tickets, _, err := f.tickets.ListTickets(ctx, f.agent, tc.filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		titles := make([]string, 0, len(tickets))
+		for _, ticket := range tickets {
+			titles = append(titles, ticket.Title)
+		}
+
+		slices.Sort(titles)
+
+		if !slices.Equal(titles, tc.want) {
+			t.Errorf("the tickets %s are %q, want %q", what, titles, tc.want)
+		}
+	}
+}
+
 // A listing by state, by type or by queue runs as the page writes them: a
 // shipped word in the caller's language, capitals and accents aside, a number
 // by its value, and a queue right behind the one it sits under.

@@ -170,6 +170,7 @@ func (s *TicketApplicationService) searched(
 		OrganisationID: given(filter.OrganisationID), Search: filter.Search,
 		PriorityIDs: filter.PriorityIDs, TypeIDs: filter.TypeIDs,
 		ResponsibleID: given(filter.ResponsibleID), WatcherID: given(filter.WatcherID),
+		WithoutOwner: filter.WithoutOwner, WithoutResponsible: filter.WithoutResponsible,
 		Locked: filter.Locked, ServiceLevelID: given(filter.ServiceLevelID),
 		Limit: filter.Limit, Page: filter.Page,
 	}

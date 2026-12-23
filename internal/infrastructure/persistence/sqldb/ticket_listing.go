@@ -220,6 +220,14 @@ func ticketConditions(filter repository.TicketFilter) (string, []any) {
 		args = append(args, *filter.OwnerID)
 	}
 
+	if filter.WithoutOwner {
+		where = append(where, "owner_id IS NULL")
+	}
+
+	if filter.WithoutResponsible {
+		where = append(where, "responsible_id IS NULL")
+	}
+
 	if filter.ContactID != nil {
 		where = append(where, "contact_id = ?")
 		args = append(args, *filter.ContactID)

@@ -61,14 +61,14 @@ func tools() []tool {
 			title: "List tickets",
 			description: "Lists the tickets in the queues you reach, the most recently changed first, a page at a " +
 				"time; totalCount says how many there are in all. Narrowed by words in the title or the number, " +
-				"by words in what the tickets say, by queue, by state, by owner - an id or \"me\" - and to those " +
-				"somebody still has to do something about.",
+				"by words in what the tickets say, by queue, by state, by owner - an id, \"me\" or \"none\" for those " +
+				"nobody owns - and to those somebody still has to do something about.",
 			input: object(nil, map[string]any{
 				"search":     textProperty("Only the tickets whose title or number holds these words."),
 				"text":       textProperty("Only the tickets whose articles say these words."),
 				"queueId":    idProperty("Only the tickets in this queue, by its id from list_queues."),
 				"state":      textProperty("Only the tickets in these states: ids from list_ticket_states, separated by commas."),
-				"owner":      textProperty("Only the tickets this agent owns: an id from list_assignees, or \"me\"."),
+				"owner":      textProperty("Only the tickets this agent owns: an id from list_assignees, \"me\", or \"none\" for those nobody owns."),
 				"unfinished": map[string]any{"type": "boolean", "description": "Only the tickets not finished."},
 				"limit":      countProperty("How many to list, at most 200; 50 if not given.", 1, 200),
 				"page":       countProperty("Which page, counting from 1.", 1, 0),

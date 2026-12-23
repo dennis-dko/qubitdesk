@@ -202,6 +202,11 @@ type TicketFilter struct {
 	// OwnerID narrows it to one agent's tickets, when given.
 	OwnerID *uint
 
+	// WithoutOwner narrows it to the tickets nobody owns, and
+	// WithoutResponsible to those nobody is responsible for.
+	WithoutOwner       bool
+	WithoutResponsible bool
+
 	// ContactID and OrganisationID narrow it to one customer's tickets, when
 	// given.
 	ContactID      *uint

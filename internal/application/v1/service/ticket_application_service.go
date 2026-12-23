@@ -82,6 +82,11 @@ type TicketListFilter struct {
 	OrganisationID uint
 	Search         string
 
+	// WithoutOwner narrows it to the tickets nobody owns, and
+	// WithoutResponsible to those nobody is responsible for.
+	WithoutOwner       bool
+	WithoutResponsible bool
+
 	// PriorityIDs and TypeIDs narrow the listing to tickets of these priorities
 	// and of these types.
 	PriorityIDs []uint

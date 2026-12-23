@@ -34,7 +34,7 @@ func listingFilter(param func(string) string, caller *service.Principal) (servic
 		return service.TicketListFilter{}, err
 	}
 
-	owner, err := queryAgent(param, caller, "owner")
+	owner, unowned, err := queryAgent(param, caller, "owner")
 	if err != nil {
 		return service.TicketListFilter{}, err
 	}
@@ -65,7 +65,8 @@ func listingFilter(param func(string) string, caller *service.Principal) (servic
 	}
 
 	searched.QueueIDs, searched.Followed = queues, followed
-	searched.StateIDs, searched.Unfinished, searched.OwnerID = states, param("unfinished") == "true", owner
+	searched.StateIDs, searched.Unfinished = states, param("unfinished") == "true"
+	searched.OwnerID, searched.WithoutOwner = owner, unowned
 	searched.ContactID, searched.OrganisationID, searched.Search = contact, organisation, param("q")
 	searched.Limit, searched.Page = limit, page
 
@@ -90,7 +91,7 @@ func ticketSearch(param func(string) string, caller *service.Principal) (service
 		return filter, err
 	}
 
-	if filter.ResponsibleID, err = queryAgent(param, caller, "responsible"); err != nil {
+	if filter.ResponsibleID, filter.WithoutResponsible, err = queryAgent(param, caller, "responsible"); err != nil {
 		return filter, err
 	}
 
@@ -232,20 +233,25 @@ func uintsIn(named []string, name string) ([]uint, error) {
 	return ids, nil
 }
 
-// queryAgent reads a query parameter naming an account: by id, or "me" for
-// the caller - which names nobody where the caller is no account.
-func queryAgent(param func(string) string, caller *service.Principal, name string) (uint, error) {
+// queryAgent reads a query parameter naming an account: by id, as "me" for the
+// caller - which asks nothing where the caller is no account - or as "none" for
+// the tickets that name nobody there.
+func queryAgent(param func(string) string, caller *service.Principal, name string) (id uint, nobody bool, err error) {
 	switch raw := strings.TrimSpace(param(name)); raw {
 	case "":
-		return 0, nil
+		return 0, false, nil
+	case "none":
+		return 0, true, nil
 	case "me":
 		if caller.User != nil {
-			return caller.User.ID, nil
+			return caller.User.ID, false, nil
 		}
 
-		return 0, nil
+		return 0, false, nil
 	default:
-		return parseUint(raw, name)
+		id, err = parseUint(raw, name)
+
+		return id, false, err
 	}
 }
 

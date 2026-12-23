@@ -156,6 +156,7 @@ func (r *TicketRepository) matching(filter repository.TicketFilter) []*model.Tic
 		case !slices.Contains(filter.QueueIDs, ticket.QueueID):
 		case len(filter.StateIDs) > 0 && !slices.Contains(filter.StateIDs, ticket.StateID):
 		case filter.OwnerID != nil && (ticket.OwnerID == nil || *ticket.OwnerID != *filter.OwnerID):
+		case filter.WithoutOwner && ticket.OwnerID != nil, filter.WithoutResponsible && ticket.ResponsibleID != nil:
 		case filter.ContactID != nil && (ticket.ContactID == nil || *ticket.ContactID != *filter.ContactID):
 		case filter.OrganisationID != nil &&
 			(ticket.OrganisationID == nil || *ticket.OrganisationID != *filter.OrganisationID):

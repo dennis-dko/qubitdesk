@@ -92,6 +92,63 @@ func TestTheListingLooksInSeveralQueuesAndInOnesOwn(t *testing.T) {
 	}
 }
 
+// The tickets nobody owns, and those nobody is responsible for, are asked for as
+// "none": by the listing, by a count of what it finds and in a saved search. The
+// owned one has a responsible agent as well, because whoever is made a ticket's
+// owner is made that too while it has none.
+func TestTheListingFindsTheTicketsNobodyHasOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	var me struct {
+		User userResponse `json:"user"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/me", nil), http.StatusOK).Data(t, &me)
+
+	openTicket(t, admin, desk, "Owned", map[string]any{"ownerId": me.User.ID})
+	openTicket(t, admin, desk, "Answered for", map[string]any{"responsibleId": me.User.ID})
+	openTicket(t, admin, desk, "Nobody's", nil)
+
+	lists := func(query url.Values, want ...string) {
+		t.Helper()
+
+		got := searched(t, admin, query)
+		slices.Sort(got)
+
+		if !slices.Equal(got, want) {
+			t.Errorf("%s lists %q, want %q", query.Encode(), got, want)
+		}
+	}
+
+	lists(url.Values{"owner": {"none"}}, "Answered for", "Nobody's")
+	lists(url.Values{"responsible": {"none"}}, "Nobody's")
+	lists(url.Values{"owner": {"none"}, "responsible": {"none"}, "unfinished": {"true"}}, "Nobody's")
+
+	var counted struct {
+		Items []struct {
+			Count uint `json:"count"`
+		} `json:"items"`
+	}
+
+	admin.must(admin.api(http.MethodGet, "/tickets/breakdown?by=queue&owner=none", nil), http.StatusOK).Data(t, &counted)
+
+	if len(counted.Items) != 1 || counted.Items[0].Count != 2 {
+		t.Errorf("the tickets nobody owns are counted as %+v, want two in one queue", counted.Items)
+	}
+
+	admin.must(admin.api(http.MethodPost, "/me/ticket-searches", map[string]any{
+		"name": "To be taken", "query": "owner=none&unfinished=true",
+	}), http.StatusCreated)
+
+	if got := admin.api(http.MethodGet, "/tickets?owner=nobody", nil); got.Status != http.StatusBadRequest {
+		t.Errorf("an owner that is no id answered %d, want 400: %s", got.Status, got.Body)
+	}
+}
+
 // The listing runs by every word the API is asked for, on every database: what
 // somebody reads in a column is what puts the tickets in order, and a ticket
 // that has nothing there comes last, whichever way the rest runs.
