@@ -137,3 +137,17 @@ func TestNothingSaysAnAccountHoldsOneRole(t *testing.T) {
 		}
 	}
 }
+
+// TestOneWordForMerging holds German to one word for folding a ticket into
+// another. The state such a ticket stands in is called zusammengefasst, as the
+// help desk QubitDesk follows calls it, and the button, its question and the
+// history said zusammenführen.
+func TestOneWordForMerging(t *testing.T) {
+	other := regexp.MustCompile(`(?i)zusammen(?:ge|zu)?führ\w*`)
+
+	for key, sentence := range i18n.Dictionary("de") {
+		if said := other.FindString(sentence); said != "" {
+			t.Errorf("%s says %s, where the state is called zusammengefasst: %s", key, said, sentence)
+		}
+	}
+}
