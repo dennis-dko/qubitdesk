@@ -26794,7 +26794,7 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
 
   writeTheAddress(address, { instead });
   rememberView(place);
-  if (view !== 'ticket') giveUpTheTicketOnItsWay();
+  Object.keys(RECORD_SCREENS).filter((each) => RECORD_SCREENS[each].screen !== view).forEach(giveUpTheRecord);
   Object.keys(ASKED_PLACES).forEach((asked) => dropLoads($(`#view-${asked}`)));
   nameTheTab();
 

@@ -8,12 +8,6 @@
 /** The ticket that is open, as the server last answered it, or nobody. */
 let openTicketShown = null;
 
-/**
- * The ticket the newest open asked for, or nobody: the one shown, or the one
- * about to be while its open is on its way - see readTheTicketAgain.
- */
-let ticketAsked = null;
-
 /** The link that opens a ticket, in the words given. */
 function ticketLink(id, words) {
   return el('a', { class: 'link', href: `#tickets/${id}`, 'data-ticket': String(id), text: words });
@@ -34,41 +28,21 @@ async function showTicketAt(record, how) {
 
 /**
  * Opens a ticket on its own screen: what it is, what was written in it and what
- * happened to it. `keepPlace` reads the one on screen again under the reader's
- * eyes, and `instead` is writeTheAddress's.
- *
- * The ticket opened last is the one shown. An open overtaken by a later one, by
- * the reader going to another screen or by a sign-out draws nothing, or the
- * ticket pressed first came back over the one pressed after it. Its links are
- * asked for once it is on screen and given up with it: left under the heading of
- * the next one, a link made went to a ticket nobody was looking at.
+ * happened to it; see readRecord and showRecord for how. Its links are asked for
+ * once it is on screen and given up with it: left under the heading of the next
+ * one, a link made went to a ticket nobody was looking at.
  */
-async function openTicket(id, { keepPlace = false, instead = false } = {}) {
-  const newest = beginLoad($('#ticket-detail'));
-  ticketAsked = Number(id);
-  let ticket;
-  let articles;
-  let history;
+async function openTicket(id, how) {
+  const answered = await readRecord('tickets', Number(id), () => Promise.all([
+    api(`/tickets/${id}`), api(`/tickets/${id}/articles`), api(`/tickets/${id}/history`),
+    // Asked only of whoever may write in tickets, the right the server hands
+    // them out to; anybody else would turn the whole ticket into a refusal.
+    can('tickets:write') ? api(`/tickets/${id}/templates`) : { items: [] },
+    can('tickets:write') ? api(`/tickets/${id}/signature`) : { signature: '' },
+  ]), how);
+  if (!answered) return;
 
-  let templates;
-  let signed;
-
-  try {
-    [ticket, articles, history, templates, signed] = await Promise.all([
-      api(`/tickets/${id}`), api(`/tickets/${id}/articles`), api(`/tickets/${id}/history`),
-      // Asked only of whoever may write in tickets, the right the server hands
-      // them out to; anybody else would turn the whole ticket into a refusal.
-      can('tickets:write') ? api(`/tickets/${id}/templates`) : { items: [] },
-      can('tickets:write') ? api(`/tickets/${id}/signature`) : { signature: '' },
-    ]);
-  } catch (err) {
-    if (newest()) await ticketNotOpened(err, keepPlace && [403, 404].includes(err.status));
-
-    return;
-  }
-
-  if (!newest()) return;
-
+  const [ticket, articles, history, templates, signed] = answered;
   const works = worksIn(ticket.queueId) && can('tickets:write');
   const linked = $('#ticket-links');
   if (openTicketShown?.id !== ticket.id) forgetLinks(linked);
@@ -83,9 +57,7 @@ async function openTicket(id, { keepPlace = false, instead = false } = {}) {
   forgetMergeChoice();
 
   $('#ticket-detail').hidden = false;
-  if (!keepPlace) switchView('tickets', { screen: 'ticket', record: String(ticket.id), instead });
-
-  $('#ticket-close').href = `#${addressOfTheList('tickets')}`;
+  showRecord('tickets', ticket.id, how);
 
   await Promise.all([readWhatIsShown(ticket, articles?.items ?? []), drawTicketLinks(linked, ticket, works)]);
 }
@@ -100,27 +72,6 @@ async function drawTicketLinks(section, ticket, works) {
 
   offerLinkKinds($('#form-ticket-link'));
   await drawLinks(section, 'ticket', ticket.id, works);
-}
-
-/**
- * Says why a ticket did not open, and leaves on screen what was there: the list,
- * read again because the ticket may be gone from it, the ticket a link in it did
- * not open, or the one that could not be read again for want of a connection.
- * The list takes the screen where there is nothing to stay on: the ticket shown
- * is `gone`, or the address bar leads to one this reader cannot read.
- */
-async function ticketNotOpened(err, gone = false) {
-  toastFailure(err);
-
-  if (gone || currentAddress() !== addressShown) {
-    forgetTheOpenTicket();
-    switchView('tickets', { instead: true });
-
-    return;
-  }
-
-  ticketAsked = $('#view-ticket').hidden ? null : openTicketShown?.id ?? null;
-  if (!$('#view-tickets').hidden) await loadTicketPage();
 }
 
 /**
@@ -151,12 +102,6 @@ function showWhereWorked(node, works) {
   node.hidden = !works || (node.dataset.perm ? !can(...node.dataset.perm.split(',')) : false);
 }
 
-/** Gives up the ticket on its way to a screen the reader has gone on from, or it comes over the one they went to. */
-function giveUpTheTicketOnItsWay() {
-  dropLoads($('#ticket-detail'));
-  ticketAsked = null;
-}
-
 /**
  * Forgets which ticket is open and empties its card - what was written in it
  * and what happened to it - rather than only hiding the card. The card is not a
@@ -169,7 +114,7 @@ function giveUpTheTicketOnItsWay() {
  */
 function forgetTheOpenTicket() {
   openTicketShown = null;
-  giveUpTheTicketOnItsWay();
+  giveUpTheRecord('tickets');
   replyAddress = '';
   articlesShown = [];
   signatureShown = {};
@@ -196,7 +141,7 @@ function forgetTheOpenTicket() {
  * and opened it again once it had been put away.
  */
 async function readTheTicketAgain(id) {
-  if (ticketAsked === Number(id)) await openTicket(Number(id), { keepPlace: true });
+  if (recordAsked.get('tickets') === Number(id)) await openTicket(id, { keepPlace: true });
 }
 
 /** Changes what the request says about the ticket that is open, and reads it again. */
@@ -220,7 +165,7 @@ function deleteOpenTicket() {
 
   removeAfterConfirm(ticketName(number), `/tickets/${id}`, t('msg.ticketDeleted', 'Ticket deleted'), async () => {
     // Unless the reader has gone on from it before the answer came.
-    if (ticketAsked === id) {
+    if (recordAsked.get('tickets') === id) {
       forgetTheOpenTicket();
       switchView('tickets', { instead: true });
     }

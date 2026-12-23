@@ -26,12 +26,24 @@ let goingBack = false;
 let tabName = document.title;
 
 /**
- * The places whose records have screens of their own, each with what shows the
- * record an address names after the place.
+ * The places whose records have screens of their own: the screen a record is on, what
+ * shows the one an address names after the place, what empties the screen again, and
+ * what reads the place's list.
  */
 const RECORD_SCREENS = {
-  tickets: (record, how) => showTicketAt(record, how),
+  tickets: {
+    screen: 'ticket',
+    show: (record, how) => showTicketAt(record, how),
+    forget: () => forgetTheOpenTicket(),
+    list: () => loadTicketPage(),
+  },
 };
+
+/**
+ * Which record of a place the newest open asked for, by the place's name: the one on
+ * show, or the one about to be while its open is on its way.
+ */
+const recordAsked = new Map();
 
 /**
  * The places that can be asked for something, each with what its address says it
@@ -85,9 +97,73 @@ async function goTo(address, how) {
   const [place, ...record] = path.split('/');
   const offered = viewIsOffered(place);
 
-  if (offered && record.length && RECORD_SCREENS[place]) await RECORD_SCREENS[place](record.join('/'), how);
+  if (offered && record.length && RECORD_SCREENS[place]) await RECORD_SCREENS[place].show(record.join('/'), how);
   else if (offered && !record.length && ASKED_PLACES[place]) await ASKED_PLACES[place].show(address.slice(path.length + 1), how);
   else switchView(startingView(place), how);
+}
+
+/**
+ * Asks for what a record is opened with, and answers what came, or nothing where the
+ * open came to nothing. `id` is the record's, and null for a form about one, which no
+ * save asks to be read again.
+ *
+ * The record opened last is the one shown. An open overtaken by a later one, by the
+ * reader going to another screen or by a sign-out draws nothing, or the record pressed
+ * first came back over the one pressed after it.
+ */
+async function readRecord(place, id, read, { keepPlace = false } = {}) {
+  const newest = beginLoad($(`#view-${RECORD_SCREENS[place].screen}`));
+  recordAsked.set(place, id);
+
+  try {
+    const answered = await read();
+
+    return newest() ? answered : null;
+  } catch (err) {
+    if (newest()) await recordNotOpened(place, err, keepPlace && [403, 404].includes(err.status));
+
+    return null;
+  }
+}
+
+/**
+ * Shows the record just drawn on its screen, with the way back to the list it belongs
+ * to. `keepPlace` is for one read again under the reader's eyes, and `instead` is
+ * writeTheAddress's.
+ */
+function showRecord(place, id, { keepPlace = false, instead = false } = {}) {
+  const { screen } = RECORD_SCREENS[place];
+
+  if (!keepPlace) switchView(place, { screen, record: String(id), instead });
+  $(`#${screen}-close`).href = `#${addressOfTheList(place)}`;
+}
+
+/**
+ * Says why a record did not open, and leaves on screen what was there: the list, read
+ * again because the record may be gone from it, the record a link in it did not open,
+ * or the one that could not be read again for want of a connection. The list takes the
+ * screen where there is nothing to stay on: the record shown is `gone`, or the address
+ * bar leads to one this reader cannot read.
+ */
+async function recordNotOpened(place, err, gone) {
+  const { screen, forget, list } = RECORD_SCREENS[place];
+  toastFailure(err);
+
+  if (gone || currentAddress() !== addressShown) {
+    forget();
+    switchView(place, { instead: true });
+
+    return;
+  }
+
+  recordAsked.set(place, $(`#view-${screen}`).hidden ? null : Number(addressShown.split('/')[1]));
+  if (!$(`#view-${place}`).hidden) await list();
+}
+
+/** Gives up a place's record on its way to its screen, for a reader who has gone on to another, or it comes over that one. */
+function giveUpTheRecord(place) {
+  dropLoads($(`#view-${RECORD_SCREENS[place].screen}`));
+  recordAsked.delete(place);
 }
 
 /** Goes back to where the record on show was opened from, or where nothing says, to what it is a part of. */

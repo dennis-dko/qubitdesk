@@ -39,23 +39,15 @@ function beginATicket(how) {
  * screen is broken.
  */
 async function correctTicket(id, { instead = false } = {}) {
-  const newest = beginLoad($('#ticket-detail'));
-  ticketAsked = null;
-  let ticket;
-  let assignees;
+  const answered = await readRecord('tickets', null, async () => {
+    const ticket = await api(`/tickets/${id}`);
+    const works = can('tickets:write') && worksIn(ticket.queueId);
 
-  try {
-    ticket = await api(`/tickets/${id}`);
-    if (can('tickets:write') && worksIn(ticket.queueId)) {
-      assignees = (await api(`/tickets/assignees?queue=${ticket.queueId}`))?.items ?? [];
-    }
-  } catch (err) {
-    if (newest()) await ticketNotOpened(err);
+    return [ticket, works ? (await api(`/tickets/assignees?queue=${ticket.queueId}`))?.items ?? [] : null];
+  });
+  if (!answered) return;
 
-    return;
-  }
-
-  if (!newest()) return;
+  const [ticket, assignees] = answered;
 
   if (!assignees) {
     await openTicket(ticket.id, { instead: true });
