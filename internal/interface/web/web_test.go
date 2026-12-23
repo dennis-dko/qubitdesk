@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/interface/web"
@@ -14,18 +15,23 @@ import (
 // answers with.
 const nextMarker = "API REACHED"
 
-func newServer() http.Handler {
+// unbrandedServer serves the page of an installation that has not named itself,
+// for the cases about caching, routing, what is shadowed and what the files say,
+// none of which depends on it.
+//
+// One for all of them, because making one draws the icons an installation is
+// given. Made for every file a case reads, that was most of what the package
+// took: each script the page was split into added to it, until the race detector
+// ran into its ten minutes.
+var unbrandedServer = sync.OnceValue(func() http.Handler {
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(nextMarker))
 	})
 
-	// nil branding: these cases are about caching, routing and what is shadowed,
-	// none of which depends on what the instance calls itself. The cases that do
-	// pass one.
 	return web.Handler(nil)(next)
-}
+})
 
-// brandedServer is newServer with an installation that has named itself.
+// brandedServer is unbrandedServer with an installation that has named itself.
 func brandedServer(branding web.Branding) http.Handler {
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(nextMarker))
@@ -38,7 +44,7 @@ func get(t *testing.T, method, path string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	rec := httptest.NewRecorder()
-	newServer().ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+	unbrandedServer().ServeHTTP(rec, httptest.NewRequest(method, path, nil))
 
 	return rec
 }

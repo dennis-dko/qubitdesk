@@ -15,7 +15,7 @@ func getWithHeader(t *testing.T, path, name, value string) *httptest.ResponseRec
 	req.Header.Set(name, value)
 
 	rec := httptest.NewRecorder()
-	newServer().ServeHTTP(rec, req)
+	unbrandedServer().ServeHTTP(rec, req)
 
 	return rec
 }
