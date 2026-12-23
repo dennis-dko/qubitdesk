@@ -26,11 +26,11 @@ func (r *TicketRepository) List(ctx context.Context, filter repository.TicketFil
 	}
 
 	page := max(filter.Page, 1)
-	args = append(args, filter.Limit, (page-1)*filter.Limit)
+	order, orderArgs := ticketOrder(filter.Sort)
+	args = append(append(args, orderArgs...), filter.Limit, (page-1)*filter.Limit)
 
 	rows, err := r.db.QueryContext(ctx, r.rebind(
-		"SELECT "+ticketColumns+" FROM tickets WHERE "+condition+" ORDER BY "+ticketOrder(filter.Sort)+" LIMIT ? OFFSET ?"),
-		args...)
+		"SELECT "+ticketColumns+" FROM tickets WHERE "+condition+" ORDER BY "+order+" LIMIT ? OFFSET ?"), args...)
 	if err != nil {
 		return nil, 0, apperror.Internal(err)
 	}
@@ -368,29 +368,4 @@ func narrowedFurther(filter repository.TicketFilter, where []string, args []any)
 	}
 
 	return where, args
-}
-
-// ticketOrder is the ORDER BY a sort asks for, chosen from a fixed set rather
-// than written from it.
-func ticketOrder(sort repository.TicketSort) string {
-	direction := "DESC"
-	if sort.Ascending {
-		direction = "ASC"
-	}
-
-	switch sort.By {
-	case repository.SortByCreated:
-		return "created_at " + direction + ", id " + direction
-	case repository.SortByPriority:
-		// Level 1 is the most urgent, so urgency runs against the level.
-		urgency := "ASC"
-		if sort.Ascending {
-			urgency = "DESC"
-		}
-
-		return "(SELECT p.level FROM ticket_priorities p WHERE p.id = tickets.priority_id) " + urgency +
-			", created_at ASC, id ASC"
-	default:
-		return "updated_at " + direction + ", id " + direction
-	}
 }

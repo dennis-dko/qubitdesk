@@ -9,6 +9,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
@@ -148,25 +149,36 @@ func ticketSearch(param func(string) string, caller *service.Principal) (service
 
 	filter.Text = param("text")
 
-	switch param("sort") {
-	case "", "changed":
-	case "created":
-		filter.Sort.By = service.TicketsByCreated
-	case "priority":
-		filter.Sort.By = service.TicketsByPriority
-	default:
-		return filter, apperror.InvalidFields("sort")
-	}
+	filter.Sort, err = querySort(param)
+
+	return filter, err
+}
+
+// querySort reads what a listing is ordered by, in the repository's words and
+// two of its own: "changed" for the order it has where none is asked for, and
+// "age", which runs against the moment a ticket was opened.
+func querySort(param func(string) string) (repository.TicketSort, error) {
+	var sort repository.TicketSort
 
 	switch param("order") {
 	case "", "desc":
 	case "asc":
-		filter.Sort.Ascending = true
+		sort.Ascending = true
 	default:
-		return filter, apperror.InvalidFields("order")
+		return sort, apperror.InvalidFields("order")
 	}
 
-	return filter, nil
+	switch by := repository.TicketSortKey(param("sort")); {
+	case by == "changed":
+	case by == "age":
+		sort.By, sort.Ascending = repository.SortByCreated, !sort.Ascending
+	case slices.Contains(repository.TicketSortKeys(), by):
+		sort.By = by
+	default:
+		return sort, apperror.InvalidFields("sort")
+	}
+
+	return sort, nil
 }
 
 // paramUint reads an optional id, 0 where it is absent.

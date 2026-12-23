@@ -294,25 +294,56 @@ type TicketText struct {
 }
 
 // TicketSort orders a listing of tickets; the zero value is the ticket changed
-// last first. Ascending runs from the earliest moment, or from the least urgent
-// ticket, and its absence the other way.
+// last first. Ascending runs from the earliest moment, the lowest number, the
+// first letter, the free tickets or the least urgent one, and its absence the
+// other way.
 type TicketSort struct {
 	By        TicketSortKey
 	Ascending bool
+
+	// Order are the ids of every state, type or queue in the order what is
+	// written for them reads, for a listing ordered by one of these. A state's
+	// word is the reader's language's, so the tickets cannot be ordered by it
+	// where they are kept.
+	Order []uint
 }
 
 // TicketSortKey is what a listing of tickets is ordered by.
 type TicketSortKey string
 
-// What a listing of tickets can be ordered by: when each was last changed,
-// when it was opened, and how urgent it is by its priority's level - the most
-// urgent first unless ascending, level 1 being the most urgent. A tie in
-// either moment is broken by the ticket's id in the same direction, so that a
-// page never shuffles between two reads; of two tickets equally urgent the one
-// opened first comes first whichever way the levels run, because it has waited
-// longer.
+// What a listing of tickets can be ordered by. A priority is ordered by its
+// level - the most urgent first unless ascending, level 1 being the most
+// urgent - a state, a type and a queue by TicketSort.Order, and a person, a
+// contact and an organisation by the name shown for them. A ticket that names
+// none, waits for nothing or is not finished comes last whichever way the rest
+// runs.
+//
+// No page shuffles between two reads: a tie in when a ticket was changed or
+// opened is broken by its id in the same direction, one in anything else by the
+// ticket changed last first - but of two tickets equally urgent the one opened
+// first comes first whichever way the levels run, because it has waited longer.
 const (
-	SortByChanged  TicketSortKey = ""
-	SortByCreated  TicketSortKey = "created"
-	SortByPriority TicketSortKey = "priority"
+	SortByChanged      TicketSortKey = ""
+	SortByCreated      TicketSortKey = "created"
+	SortByPriority     TicketSortKey = "priority"
+	SortByNumber       TicketSortKey = "number"
+	SortByTitle        TicketSortKey = "title"
+	SortByState        TicketSortKey = "state"
+	SortByType         TicketSortKey = "type"
+	SortByQueue        TicketSortKey = "queue"
+	SortByLocked       TicketSortKey = "locked"
+	SortByOwner        TicketSortKey = "owner"
+	SortByResponsible  TicketSortKey = "responsible"
+	SortByContact      TicketSortKey = "contact"
+	SortByOrganisation TicketSortKey = "organisation"
+	SortByClosed       TicketSortKey = "closed"
+	SortByPending      TicketSortKey = "pending"
 )
+
+// TicketSortKeys are what a listing can be ordered by.
+func TicketSortKeys() []TicketSortKey {
+	return []TicketSortKey{
+		SortByChanged, SortByCreated, SortByPriority, SortByNumber, SortByTitle, SortByState, SortByType, SortByQueue,
+		SortByLocked, SortByOwner, SortByResponsible, SortByContact, SortByOrganisation, SortByClosed, SortByPending,
+	}
+}

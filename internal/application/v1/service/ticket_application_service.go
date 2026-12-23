@@ -135,14 +135,6 @@ type Days struct {
 	Last  *time.Time
 }
 
-// What a listing of tickets can be ordered by besides when each was changed,
-// in the repository's words, so that a handler says it without reaching past
-// this package.
-const (
-	TicketsByCreated  = repository.SortByCreated
-	TicketsByPriority = repository.SortByPriority
-)
-
 // MaxTicketTextWords bounds the words one search of what tickets say looks
 // for. Chosen rather than derived: every word is a search of every article the
 // caller reaches, and a dozen words is a sentence rather than a search.

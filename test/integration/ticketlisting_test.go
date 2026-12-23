@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"testing"
+	"time"
 )
 
 // The listing looks in every queue it is given and, for "mine", in those whoever
@@ -88,5 +89,102 @@ func TestTheListingLooksInSeveralQueuesAndInOnesOwn(t *testing.T) {
 
 	if got := admin.api(http.MethodGet, "/tickets?queue=mine,desk", nil); got.Status != http.StatusBadRequest {
 		t.Errorf("a queue that is no id answered %d, want 400: %s", got.Status, got.Body)
+	}
+}
+
+// The listing runs by every word the API is asked for, on every database: what
+// somebody reads in a column is what puts the tickets in order, and a ticket
+// that has nothing there comes last, whichever way the rest runs.
+func TestTheListingRunsByEveryColumnOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	made := func(path string, body map[string]any) uint {
+		t.Helper()
+
+		var created struct {
+			ID uint `json:"id"`
+		}
+
+		admin.must(admin.api(http.MethodPost, path, body), http.StatusCreated).Data(t, &created)
+
+		return created.ID
+	}
+
+	person := func(name string) uint {
+		return made("/users", map[string]any{
+			"name": name, "email": name + "@example.com", "roles": agentRoles, "password": "another-password-1",
+		})
+	}
+
+	anna, bernd := person("Anna"), person("bernd")
+	acme, zeta := made("/organisations", map[string]any{"name": "acme"}), made("/organisations", map[string]any{"name": "Zeta"})
+	adam := made("/contacts", map[string]any{"lastName": "adam", "email": "adam@example.com", "organisationId": zeta})
+	zoe := made("/contacts", map[string]any{"lastName": "Zoe", "email": "zoe@example.com", "organisationId": acme})
+	soon, later := time.Now().Add(24*time.Hour).UTC(), time.Now().Add(48*time.Hour).UTC()
+	waiting := catalogID(t, admin, "/ticket-states", "pending-reminder")
+
+	// Opened in this order, so that the one with nothing is also the oldest and
+	// the list's own order ends with it.
+	openTicket(t, admin, desk, "nothing", nil)
+	openTicket(t, admin, desk, "Beta", map[string]any{
+		"typeId": catalogID(t, admin, "/ticket-types", "service-request"), "stateId": waiting, "pendingUntil": later,
+		"ownerId": anna, "responsibleId": bernd, "contactId": zoe,
+	})
+	openTicket(t, admin, desk, "alpha", map[string]any{
+		"typeId": catalogID(t, admin, "/ticket-types", "incident"), "stateId": waiting, "pendingUntil": soon,
+		"ownerId": bernd, "responsibleId": anna, "contactId": adam,
+	})
+
+	for word, first := range map[string]string{
+		"number": "nothing", "created": "nothing", "changed": "nothing", "age": "alpha", "title": "alpha",
+		"owner": "Beta", "responsible": "alpha", "contact": "alpha", "organisation": "Beta", "pending": "alpha",
+		"type": "alpha",
+	} {
+		second := map[string]string{"alpha": "Beta", "Beta": "alpha", "nothing": "Beta"}[first]
+		third := map[string]string{"alpha": "nothing", "Beta": "nothing", "nothing": "alpha"}[first]
+		up, down := []string{first, second, third}, []string{third, second, first}
+
+		// What a ticket may have none of keeps the one without it at the end.
+		if slices.Contains([]string{"owner", "responsible", "contact", "organisation", "pending"}, word) {
+			down = []string{second, first, third}
+		}
+
+		for order, want := range map[string][]string{"asc": up, "desc": down} {
+			if got := searched(t, admin, url.Values{"sort": {word}, "order": {order}}); !slices.Equal(got, want) {
+				t.Errorf("sort=%s, order=%s lists %q, want %q", word, order, got, want)
+			}
+		}
+	}
+
+	// More queues than one digit counts, or a place compared as a text would
+	// still pass on the database that takes it for one.
+	for number := 11; number > 0; number-- {
+		name := "Team " + strconv.Itoa(number)
+		openTicket(t, admin, made("/queues", map[string]any{"name": name}), name, nil)
+	}
+
+	teams := searched(t, admin, url.Values{"sort": {"queue"}, "order": {"asc"}, "text": {"Team"}})
+	want := make([]string, 0, 11)
+
+	for number := range 11 {
+		want = append(want, "Team "+strconv.Itoa(number+1))
+	}
+
+	if !slices.Equal(teams, want) {
+		t.Errorf("by queue the listing is %q, want %q", teams, want)
+	}
+
+	// The words that put nothing in question here are asked all the same: each
+	// is a statement of its own to every database.
+	for _, word := range []string{"state", "locked", "closed", "priority"} {
+		for _, order := range []string{"asc", "desc"} {
+			if got := searched(t, admin, url.Values{"sort": {word}, "order": {order}}); len(got) != 14 {
+				t.Errorf("sort=%s, order=%s lists %d tickets, want all 14", word, order, len(got))
+			}
+		}
 	}
 }

@@ -3,7 +3,7 @@ package memory
 import (
 	"cmp"
 	"context"
-	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -101,25 +101,15 @@ func (r *TicketRepository) List(_ context.Context, filter repository.TicketFilte
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	// The priorities' levels live in another repository, which this one does
-	// not hold; answering in some other order would pass for the right one.
-	if filter.Sort.By == repository.SortByPriority {
-		return nil, 0, apperror.Internal(errors.New("the in-memory tickets cannot be ordered by priority"))
+	compare, known := ticketOrders[filter.Sort.By]
+	if !known {
+		return nil, 0, apperror.Internal(fmt.Errorf("the in-memory tickets cannot be ordered by %q", filter.Sort.By))
 	}
 
 	matching := r.matching(filter)
 
 	slices.SortFunc(matching, func(a, b *model.Ticket) int {
-		at, bt := a.UpdatedAt, b.UpdatedAt
-		if filter.Sort.By == repository.SortByCreated {
-			at, bt = a.CreatedAt, b.CreatedAt
-		}
-
-		c := at.Compare(bt)
-		if c == 0 {
-			c = cmp.Compare(a.ID, b.ID)
-		}
-
+		c := cmp.Or(compare(filter.Sort, a, b), cmp.Compare(a.ID, b.ID))
 		if filter.Sort.Ascending {
 			return c
 		}
@@ -135,6 +125,24 @@ func (r *TicketRepository) List(_ context.Context, filter repository.TicketFilte
 	}
 
 	return matching[start:min(start+filter.Limit, len(matching))], total, nil
+}
+
+// ticketOrders compare two tickets by what a listing can be ordered by here. The
+// others are ordered by what another repository holds - a priority's level, a
+// person's name - which this one does not, and answering in some other order
+// would pass for the right one.
+var ticketOrders = map[repository.TicketSortKey]func(sort repository.TicketSort, a, b *model.Ticket) int{
+	repository.SortByChanged: func(_ repository.TicketSort, a, b *model.Ticket) int { return a.UpdatedAt.Compare(b.UpdatedAt) },
+	repository.SortByCreated: func(_ repository.TicketSort, a, b *model.Ticket) int { return a.CreatedAt.Compare(b.CreatedAt) },
+	repository.SortByState: func(sort repository.TicketSort, a, b *model.Ticket) int {
+		return cmp.Compare(slices.Index(sort.Order, a.StateID), slices.Index(sort.Order, b.StateID))
+	},
+	repository.SortByType: func(sort repository.TicketSort, a, b *model.Ticket) int {
+		return cmp.Compare(slices.Index(sort.Order, a.TypeID), slices.Index(sort.Order, b.TypeID))
+	},
+	repository.SortByQueue: func(sort repository.TicketSort, a, b *model.Ticket) int {
+		return cmp.Compare(slices.Index(sort.Order, a.QueueID), slices.Index(sort.Order, b.QueueID))
+	},
 }
 
 // matching is every ticket a filter allows, in no order. The caller holds the

@@ -3,10 +3,12 @@ package service_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 )
 
 // A listing looks in the queues it names, in those its agent follows, or in
@@ -66,4 +68,83 @@ func TestAListingLooksInTheQueuesItNamesAndTheOnesItsAgentFollows(t *testing.T) 
 		service.TicketListFilter{QueueIDs: []uint{f.desk.ID}, Followed: true}, "below", "desk")
 	finds("the followed ones of a colleague", f.admin, mine)
 	finds("the followed ones of nobody", nobody, mine)
+}
+
+// A listing by state, by type or by queue runs as the page writes them: a
+// shipped word in the caller's language, capitals and accents aside, a number
+// by its value, and a queue right behind the one it sits under.
+func TestAListingIsOrderedByWhatItsCallerReads(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+
+	opened := func(title string, shape func(*model.Ticket)) {
+		t.Helper()
+
+		ticket := f.open(t, f.admin, f.desk, title)
+		shape(ticket)
+
+		if _, err := f.repo.Update(ctx, ticket, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	runs := func(what, language string, by repository.TicketSortKey, want ...string) {
+		t.Helper()
+
+		reader := *f.admin.User
+		reader.Language = language
+
+		tickets, _, err := f.tickets.ListTickets(ctx,
+			&service.Principal{User: &reader, Role: f.admin.Role, Permissions: f.admin.Permissions},
+			service.TicketListFilter{Sort: repository.TicketSort{By: by, Ascending: true}, Search: what})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		titles := make([]string, 0, len(tickets))
+		for _, ticket := range tickets {
+			titles = append(titles, strings.TrimPrefix(ticket.Title, what+" "))
+		}
+
+		if !slices.Equal(titles, want) {
+			t.Errorf("by %s in %q the listing is %q, want %q", by, language, titles, want)
+		}
+	}
+
+	for _, name := range []string{"open", "merged", "new", "closed", "pending-reminder"} {
+		opened("state "+name, func(ticket *model.Ticket) { ticket.StateID = f.states[name].ID })
+	}
+
+	runs("state", model.LanguageEnglish, repository.SortByState, "closed", "merged", "new", "open", "pending-reminder")
+	runs("state", model.LanguageGerman, repository.SortByState, "closed", "new", "open", "pending-reminder", "merged")
+
+	for _, name := range []string{"Zubehör", "team 10", "Änderung", "Team 2", "incident", "Aktion", "Probe"} {
+		kind, err := f.catalog.Types.Save(ctx, &model.TicketType{Name: name, Valid: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		opened("type "+name, func(ticket *model.Ticket) { ticket.TypeID = kind.ID })
+	}
+
+	runs("type", model.LanguageEnglish, repository.SortByType,
+		"Aktion", "Änderung", "incident", "Probe", "Team 2", "team 10", "Zubehör")
+	runs("type", model.LanguageGerman, repository.SortByType,
+		"Aktion", "Änderung", "Probe", "incident", "Team 2", "team 10", "Zubehör")
+
+	parents := map[string]*uint{"Service Desk 2": nil, "Monitoring": &f.desk.ID, "Accounts": nil}
+	for _, name := range []string{"Service Desk 2", "Monitoring", "Accounts"} {
+		queue, err := f.queues.Save(ctx, &model.Queue{
+			Name: name, ParentID: parents[name], Valid: true, FollowUp: model.FollowUpReopen,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		opened("queue "+name, func(ticket *model.Ticket) { ticket.QueueID = queue.ID })
+	}
+
+	opened("queue Service Desk", func(*model.Ticket) {})
+
+	runs("queue", model.LanguageEnglish, repository.SortByQueue, "Accounts", "Service Desk", "Monitoring", "Service Desk 2")
 }

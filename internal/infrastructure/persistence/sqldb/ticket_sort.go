@@ -1,0 +1,90 @@
+package sqldb
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
+)
+
+// tieOrder is the order of tickets that are alike in what a listing is ordered
+// by: the list's own.
+const tieOrder = "updated_at DESC, id DESC"
+
+// emptiableOrders are what a ticket may have none of, by what a listing is
+// ordered by: the column that is empty then, and what is compared otherwise.
+var emptiableOrders = map[repository.TicketSortKey]struct{ column, compared string }{
+	repository.SortByOwner:       {"owner_id", "(SELECT LOWER(u.name) FROM users u WHERE u.id = tickets.owner_id)"},
+	repository.SortByResponsible: {"responsible_id", "(SELECT LOWER(u.name) FROM users u WHERE u.id = tickets.responsible_id)"},
+	repository.SortByContact:     {"contact_id", "(SELECT LOWER(c.name) FROM contacts c WHERE c.id = tickets.contact_id)"},
+	repository.SortByOrganisation: {
+		"organisation_id", "(SELECT LOWER(o.name) FROM organisations o WHERE o.id = tickets.organisation_id)",
+	},
+	repository.SortByClosed:  {"closed_at", "closed_at"},
+	repository.SortByPending: {"pending_until", "pending_until"},
+}
+
+// ticketOrder is the ORDER BY a sort asks for with its arguments, chosen from a
+// fixed set rather than written from it.
+func ticketOrder(sort repository.TicketSort) (string, []any) {
+	direction := "DESC"
+	if sort.Ascending {
+		direction = "ASC"
+	}
+
+	switch sort.By {
+	case repository.SortByNumber:
+		return "id " + direction, nil
+	case repository.SortByCreated:
+		return "created_at " + direction + ", id " + direction, nil
+	case repository.SortByPriority:
+		// Level 1 is the most urgent, so urgency runs against the level.
+		urgency := "ASC"
+		if sort.Ascending {
+			urgency = "DESC"
+		}
+
+		return "(SELECT p.level FROM ticket_priorities p WHERE p.id = tickets.priority_id) " + urgency +
+			", created_at ASC, id ASC", nil
+	case repository.SortByTitle:
+		return "LOWER(title) " + direction + ", " + tieOrder, nil
+	case repository.SortByLocked:
+		return "locked " + direction + ", " + tieOrder, nil
+	case repository.SortByState:
+		return placedOrder("state_id", sort.Order, direction)
+	case repository.SortByType:
+		return placedOrder("type_id", sort.Order, direction)
+	case repository.SortByQueue:
+		return placedOrder("queue_id", sort.Order, direction)
+	}
+
+	if may, known := emptiableOrders[sort.By]; known {
+		return "CASE WHEN " + may.column + " IS NULL THEN 1 ELSE 0 END, " + may.compared + " " + direction + ", " +
+			tieOrder, nil
+	}
+
+	return "updated_at " + direction + ", id " + direction, nil
+}
+
+// placedOrder orders tickets by the place the id in column has among ids, one
+// not among them having the last. The places are written out: handed over as
+// arguments PostgreSQL takes them for texts, in which the tenth comes before the
+// second.
+func placedOrder(column string, ids []uint, direction string) (string, []any) {
+	if len(ids) == 0 {
+		return tieOrder, nil
+	}
+
+	var places strings.Builder
+
+	args := make([]any, 0, len(ids))
+
+	for place, id := range ids {
+		places.WriteString(" WHEN ? THEN " + strconv.Itoa(place))
+
+		args = append(args, id)
+	}
+
+	return "CASE " + column + places.String() + " ELSE " + strconv.Itoa(len(ids)) + " END " + direction + ", " +
+		tieOrder, args
+}

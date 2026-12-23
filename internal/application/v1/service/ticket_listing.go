@@ -171,13 +171,13 @@ func (s *TicketApplicationService) searched(
 		PriorityIDs: filter.PriorityIDs, TypeIDs: filter.TypeIDs,
 		ResponsibleID: given(filter.ResponsibleID), WatcherID: given(filter.WatcherID),
 		Locked: filter.Locked, ServiceLevelID: given(filter.ServiceLevelID),
-		Sort: filter.Sort, Limit: filter.Limit, Page: filter.Page,
+		Limit: filter.Limit, Page: filter.Page,
 	}
 
-	switch filter.Sort.By {
-	case repository.SortByChanged, repository.SortByCreated, repository.SortByPriority:
-	default:
-		return narrowed, apperror.InvalidFields("sort")
+	var err error
+
+	if narrowed.Sort, err = s.sorted(ctx, caller, filter.Sort); err != nil {
+		return narrowed, err
 	}
 
 	if filter.CoveringFor != 0 {
