@@ -26890,14 +26890,14 @@ function isSettingsArea(name) {
 /**
  * Shows a screen: a place, or a record of one on a screen of its own, which is
  * then the one named, `record` being what the address calls it after the place.
- * The first of all is filled already and is not read again on arrival, and
- * `instead` is writeTheAddress's.
+ * One that is `filled` has been read for this arrival already, and `instead` is
+ * writeTheAddress's.
  */
-function switchView(name, { first = false, instead = false, screen = name, record = '' } = {}) {
+function switchView(name, { filled = false, instead = false, screen = name, record = '' } = {}) {
   const place = viewTheReaderMayHave(name);
   const own = Boolean(record) && place === name;
   const view = own ? screen : place;
-  const address = own ? `${place}/${record}` : place;
+  const address = own ? `${place}/${record}` : addressOf(place);
   const from = addressShown;
 
   // Settings in the account's menu stands for every area of it, so it is the
@@ -26940,6 +26940,7 @@ function switchView(name, { first = false, instead = false, screen = name, recor
   writeTheAddress(address, { instead });
   rememberView(place);
   if (view !== 'ticket') giveUpTheTicketOnItsWay();
+  dropLoads($('#view-tickets'));
   nameTheTab();
 
   // Filled on arrival rather than once, because who it greets and what it
@@ -26950,7 +26951,7 @@ function switchView(name, { first = false, instead = false, screen = name, recor
   // change while nothing on this page moves.
   if (view === 'tickets') {
     loadTold().catch((err) => toastFailure(err));
-    if (arriving && !first) readTicketList().catch((err) => toastFailure(err));
+    if (arriving && !filled) readTicketList().catch((err) => toastFailure(err));
   }
 
   // The log viewer polls, so it follows the screen it lives on rather than
@@ -27033,7 +27034,7 @@ function rememberView(name) {
 async function openTheStartingView() {
   document.documentElement.dataset.loaded = 'no';
 
-  await goTo(currentAddress(), { first: true, instead: true });
+  await goTo(currentAddress(), { filled: true, instead: true });
 
   document.documentElement.dataset.loaded = 'yes';
 }

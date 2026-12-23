@@ -15,6 +15,12 @@
 /** What is still to do, which is what a team's list is asked for and what its numbers count. */
 const TO_DO = 'unfinished=true';
 
+/**
+ * What the list can be asked for besides what its search has fields for: the
+ * tickets of a customer, words in a title, and the order.
+ */
+const ASKED_WITHOUT_A_FIELD = ['contact', 'organisation', 'q', 'sort', 'order'];
+
 /** The types of state a ticket is in once nobody has to do anything about it any more. */
 const FINISHED_STATES = ['closed', 'removed', 'merged'];
 
@@ -162,6 +168,31 @@ function askForTickets(query, { refined = false } = {}) {
   markWhatIsAsked();
 }
 
+/**
+ * Shows the list on what its address says, as ticketsInTheAddress writes it. One
+ * that shows it already is left as it stands, on the page it was on, because this
+ * is how the list is come back to from a ticket. An address is whatever somebody
+ * typed or kept, so what the list cannot be asked for is left out of it.
+ */
+async function showTicketsAt(said, how) {
+  if (said === ticketsInTheAddress()) {
+    switchView('tickets', how);
+    return;
+  }
+
+  const asked = new URLSearchParams(said);
+  const known = [...$('#form-ticket-filter').elements].map((field) => field.name).concat(ASKED_WITHOUT_A_FIELD);
+  const query = new URLSearchParams([...asked].filter(([name, value]) => name && value && known.includes(name)));
+  const { only } = $('#form-ticket-narrow').elements;
+
+  askForTickets(query.toString() || null);
+  if ([...only.options].some((option) => option.value === asked.get('only'))) only.value = asked.get('only');
+
+  const newest = beginLoad($('#view-tickets'));
+  await readTicketList();
+  if (newest()) switchView('tickets', { ...how, filled: true });
+}
+
 /** Asks the list for other tickets and draws them; see askForTickets. */
 function showTickets(query, how) {
   askForTickets(query, how);
@@ -217,6 +248,22 @@ function orderLike(table, asked) {
   }
 }
 
+/** What the list is asked for with the words in its own filter, in the order its headings stand for. */
+function askedInOrder() {
+  const query = askedTickets();
+  const words = $('#form-ticket-narrow').elements.q.value.trim();
+  const order = serverSort($('#table-tickets'));
+
+  if (words) query.set('q', words);
+
+  if (order) {
+    query.set('sort', order.sort);
+    query.set('order', order.order);
+  }
+
+  return query;
+}
+
 /**
  * What the list is asked with - its filter and its order in it, its page not -
  * which is what a search kept from it finds; or null where the filter asks for
@@ -224,14 +271,11 @@ function orderLike(table, asked) {
  * ticket can be both.
  */
 function ticketListQuery() {
-  const query = askedTickets();
-  const narrow = $('#form-ticket-narrow').elements;
-  const words = narrow.q.value.trim();
+  const query = askedInOrder();
+  const only = $('#form-ticket-narrow').elements.only.value;
 
-  if (words) query.set('q', words);
-
-  if (narrow.only.value) {
-    const [name, value] = narrow.only.value.split('=');
+  if (only) {
+    const [name, value] = only.split('=');
     const asked = query.get(name);
     const mine = value === 'me' && asked === String(me.user?.id);
 
@@ -240,24 +284,50 @@ function ticketListQuery() {
     query.set(name, value);
   }
 
-  const order = serverSort($('#table-tickets'));
-
-  if (order) {
-    query.set('sort', order.sort);
-    query.set('order', order.order);
-  }
-
   return inListOrder(query);
+}
+
+/**
+ * What the list shows, as its address says it: what it is asked for with its own
+ * filter, whose choice stays a choice of the filter, and its order. Nothing for
+ * the list as it opens, whoever opens it - so that every ticket there is, which
+ * is asked for with nothing either, is named by its order.
+ */
+function ticketsInTheAddress() {
+  const query = askedInOrder();
+  const only = $('#form-ticket-narrow').elements.only.value;
+
+  if (only) query.set('only', only);
+  if (ticketsAsked === null && query.toString() === usualTickets()) return '';
+
+  return (query.toString() ? query : inListOrder(query)).toString();
 }
 
 // ------------------------------------------------------------------ the rows
 
-/** Reads the page of tickets the list is on, and draws it. */
+/**
+ * Reads the page of tickets the list is on, and draws it. What the server refuses
+ * to look for, which an address can ask, is not asked again with every change:
+ * the list is as it opens then.
+ */
 async function loadTicketPage() {
   const table = $('#table-tickets');
   const newest = beginLoad(table);
   const query = ticketListQuery();
-  const page = query && await api(`/tickets?${serverPageQuery(table, query)}`);
+  let page;
+
+  try {
+    page = query && await api(`/tickets?${serverPageQuery(table, query)}`);
+  } catch (err) {
+    if (err.status !== 400 || ticketsAsked === null || !newest()) throw err;
+
+    toastFailure(err);
+    askForTickets(null);
+    await loadTicketPage();
+
+    return;
+  }
+
   if (!newest()) return;
 
   const queues = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
@@ -278,6 +348,7 @@ async function loadTicketPage() {
   pagedOnServer(table, total);
   backToTheRow();
   sayWhatIsListed(total);
+  sayWhatIsAskedOf('tickets');
 }
 
 /** Why the list is empty, in words. */

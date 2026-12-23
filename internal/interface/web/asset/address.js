@@ -1,16 +1,19 @@
 'use strict';
 
 /*
- * The page's address: the screen on show and the record that is open on it, so
- * that a reload comes back to the same ticket, a link to one can be sent to
- * somebody or opened in a tab of its own, and Back leads to where it was opened
- * from.
+ * The page's address: the screen on show, with the record that is open on it or
+ * what it is asked for, so that a reload comes back to the same ticket and to the
+ * same list, a link to either can be sent to somebody or opened in a tab of its
+ * own, and Back leads to where a ticket was opened from.
  */
 
-/** The address of the screen on show: a place, or a record of one - "tickets/12". */
+/**
+ * The address of the screen on show: a place, with what it is asked for behind a
+ * question mark - "tickets?text=printer" - or a record of one, "tickets/12".
+ */
 let addressShown = '';
 
-/** How far down each place was scrolled when it was last left, by its name. */
+/** How far down each place was scrolled when it was last left, by its address. */
 const leftAt = new Map();
 
 /** Whether the browser is on a way back the page itself asked for; see writeTheAddress. */
@@ -30,21 +33,59 @@ const RECORD_SCREENS = {
   tickets: (record, how) => showTicketAt(record, how),
 };
 
+/**
+ * The places that can be asked for something, each with what its address says it
+ * is asked for and what shows it on what an address says.
+ */
+const ASKED_PLACES = {
+  tickets: { says: () => ticketsInTheAddress(), show: (query, how) => showTicketsAt(query, how) },
+};
+
 /** What the address bar names, or nothing. */
 function currentAddress() {
   return window.location.hash.replace(/^#/, '');
 }
 
+/** The part of an address that names a place or a record of one, without what the place is asked for. */
+function pathOf(address) {
+  return address.split('?', 1)[0];
+}
+
+/** Whether an address names a record rather than a place. */
+function namesARecord(address) {
+  return pathOf(address).includes('/');
+}
+
+/** A place's address: its name, with what it is asked for behind it. */
+function addressOf(place) {
+  const query = ASKED_PLACES[place]?.says();
+
+  return query ? `${place}?${query}` : place;
+}
+
 /**
- * Goes to what an address names: a record, where its place is offered to the
- * reader, and otherwise the place - or the screen this reader starts on, where
- * the address names none of theirs.
+ * The address of the list the record on show belongs to: the one it was opened
+ * from, which the history alone knows once the page was loaded again, or the list
+ * as it was left.
+ */
+function addressOfTheList(place) {
+  const from = history.state?.from ?? '';
+
+  return pathOf(from) === place ? from : addressOf(place);
+}
+
+/**
+ * Goes to what an address names: a record, or a place on what it is asked for,
+ * where the place is offered to the reader - and otherwise the screen this reader
+ * starts on.
  */
 async function goTo(address, how) {
-  const [place, ...record] = address.split('/');
-  const show = record.length && viewIsOffered(place) ? RECORD_SCREENS[place] : null;
+  const path = pathOf(address);
+  const [place, ...record] = path.split('/');
+  const offered = viewIsOffered(place);
 
-  if (show) await show(record.join('/'), how);
+  if (offered && record.length && RECORD_SCREENS[place]) await RECORD_SCREENS[place](record.join('/'), how);
+  else if (offered && !record.length && ASKED_PLACES[place]) await ASKED_PLACES[place].show(address.slice(path.length + 1), how);
   else switchView(startingView(place), how);
 }
 
@@ -57,17 +98,18 @@ function goBackFromTheRecord() {
  * Writes the address of the screen now on show into the address bar.
  *
  * Going from one place to another replaces the entry in the browser's history,
- * or Back would walk through every screen that was looked at instead of leaving
- * the page. A record gets an entry of its own, which remembers what it was
- * opened from: that is where Back leads, and going there any other way goes back
- * as well rather than on, or a ticket put away would open again on the next
- * Back. A place remembers nothing, because somebody going to a record from it a
- * second time wants to come back to it. `instead` gives a record's entry to what
- * follows it - the form a ticket was opened with is no place to come back to.
+ * and so does asking a place for something else, or Back would walk through
+ * everything that was looked at instead of leaving the page. A record gets an
+ * entry of its own, which remembers what it was opened from: that is where Back
+ * leads, and going there any other way goes back as well rather than on, or a
+ * ticket put away would open again on the next Back. A place remembers nothing,
+ * because somebody going to a record from it a second time wants to come back to
+ * it. `instead` gives a record's entry to what follows it - the form a ticket was
+ * opened with is no place to come back to.
  */
 function writeTheAddress(address, { instead = false } = {}) {
   const left = currentAddress();
-  const record = address.includes('/');
+  const record = namesARecord(address);
   addressShown = address;
 
   if (left === address) return;
@@ -75,14 +117,27 @@ function writeTheAddress(address, { instead = false } = {}) {
   if (history.state?.from === address) {
     goingBack = true;
     history.back();
-  } else if (instead || !(record || left.includes('/'))) {
+  } else if (instead || !(record || namesARecord(left))) {
     history.replaceState(record ? history.state : null, '', `#${address}`);
   } else {
     history.pushState(record ? { from: left } : null, '', `#${address}`);
   }
 }
 
-/** Takes the address bar back to naming nothing, for a session that has ended. */
+/** Says in its address, and in what the tab is called, what a place on show is asked for by now. */
+function sayWhatIsAskedOf(place) {
+  if ($(`#view-${place}`).hidden) return;
+
+  const address = addressOf(place);
+  if (address !== addressShown) writeTheAddress(address, { instead: true });
+
+  nameTheTab();
+}
+
+/**
+ * Takes the address bar back to naming nothing, for a session that has ended. The
+ * tab follows as the sign-in screen's language is applied, which names it anew.
+ */
 function forgetTheAddress() {
   addressShown = '';
   leftAt.clear();
@@ -99,11 +154,11 @@ function forgetTheAddress() {
  * link; any other place begins at its top.
  */
 function bringTheReader(view, address, from) {
-  const back = from.startsWith(`${address}/`);
+  const back = from.startsWith(`${pathOf(address)}/`);
 
   window.scrollTo({ top: back ? leftAt.get(address) ?? 0 : 0, left: 0, behavior: 'instant' });
 
-  const mark = address.includes('/') ? 'h2[tabindex="-1"]' : back && `a[href="#${from}"]`;
+  const mark = namesARecord(address) ? 'h2[tabindex="-1"]' : back && `a[href="#${from}"]`;
   if (mark) $(mark, $(`#view-${view}`))?.focus({ preventScroll: true });
 }
 
@@ -141,18 +196,22 @@ function followTheAddressBar() {
 }
 
 /**
- * Names the browser's tab after the ticket on show or in the form, and after the
- * installation everywhere else. The ticket's title comes first: a tab shows a
- * couple of dozen characters, and the numbers of two tickets of one day begin
- * alike.
+ * Names the browser's tab after the ticket on show or in the form, after what the
+ * ticket list shows, and after the installation everywhere else. The ticket's
+ * title comes first: a tab shows a couple of dozen characters, and the numbers of
+ * two tickets of one day begin alike.
  */
 function nameTheTab() {
   let ticket = null;
+  let shown = '';
 
   if (!$('#view-ticket').hidden) ticket = openTicketShown;
   else if (!$('#view-ticket-form').hidden) ticket = ticketCorrected;
 
-  document.title = ticket ? `${ticket.title} – ${ticketName(ticket.number)} – ${tabName}` : tabName;
+  if (ticket) shown = `${ticket.title} – ${ticketName(ticket.number)} – `;
+  else if (pathOf(addressShown) === 'tickets') shown = `${t('nav.tickets', 'Tickets')}: ${listedAs()} – `;
+
+  document.title = shown + tabName;
 }
 
 /** Listens for the ways an address is asked for. */

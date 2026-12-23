@@ -85,6 +85,8 @@ async function openTicket(id, { keepPlace = false, instead = false } = {}) {
   $('#ticket-detail').hidden = false;
   if (!keepPlace) switchView('tickets', { screen: 'ticket', record: String(ticket.id), instead });
 
+  $('#ticket-close').href = `#${addressOfTheList('tickets')}`;
+
   await Promise.all([readWhatIsShown(ticket, articles?.items ?? []), drawTicketLinks(linked, ticket, works)]);
 }
 

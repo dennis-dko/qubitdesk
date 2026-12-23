@@ -12,9 +12,10 @@ import (
 
 // A ticket has an address of its own, and Back leads away from it. It leads to
 // where the ticket was opened from, as that was left: scrolled as far, with the
-// focus on the link that was pressed. Forward and a reload come back to the
-// ticket, and the way back to the list on its own screen is a step back as well
-// rather than one on, which a later Back would open the ticket from again.
+// focus on the link that was pressed, on the page it was on. Forward and a reload
+// come back to the ticket, and the way back to the list on its own screen is a
+// step back as well rather than one on, which a later Back would open the ticket
+// from again.
 func TestBackLeadsFromATicketToWhereItWasOpened(t *testing.T) {
 	t.Parallel()
 
@@ -25,6 +26,12 @@ func TestBackLeadsFromATicketToWhereItWasOpened(t *testing.T) {
 
 	p.run("a window the list is longer than", chromedp.EmulateViewport(1280, 520), p.openScreen("tickets"))
 	p.waitForText("#table-tickets tbody", "Printer 12")
+	p.pickTeam("Service Desk")
+	p.waitForText("#ticket-list-said", "Service Desk · 12 tickets")
+
+	var team string
+
+	p.evalJSON("JSON.stringify(location.hash)", &team)
 
 	var pressed struct {
 		Scrolled       int
@@ -50,7 +57,7 @@ func TestBackLeadsFromATicketToWhereItWasOpened(t *testing.T) {
 	const stands = `[document.querySelector('.view:not([hidden])').id, location.hash, Math.round(scrollY),
 		document.activeElement.id || document.activeElement.hash, document.title.split(' – Ticket#')[0]].join(' ')`
 	ticket := fmt.Sprintf("view-ticket %s 0 ticket-heading %s", pressed.Address, pressed.Title)
-	list := fmt.Sprintf("view-tickets #tickets %d %s QubitDesk", pressed.Scrolled, pressed.Address)
+	list := fmt.Sprintf("view-tickets %s %d %s Tickets: Service Desk – QubitDesk", team, pressed.Scrolled, pressed.Address)
 
 	p.waitEvaluates("the ticket pressed", stands, ticket)
 	p.run("back", chromedp.Evaluate("history.back()", nil))
@@ -66,14 +73,27 @@ func TestBackLeadsFromATicketToWhereItWasOpened(t *testing.T) {
 	p.waitEvaluates("where a reload comes back to", stands, ticket)
 	p.run("back to the list after the reload", p.click("#ticket-close"))
 	p.waitEvaluates("where its way back leads after a reload", stands,
-		fmt.Sprintf("view-tickets #tickets 0 %s QubitDesk", pressed.Address))
+		fmt.Sprintf("view-tickets %s 0 %s Tickets: Service Desk – QubitDesk", team, pressed.Address))
 	p.waitEvaluates("the history", "String(history.length)", fmt.Sprint(pressed.Entries+1))
+
+	const nav = `.table-wrap:has(> #table-tickets) + .pager`
+
+	p.run("ten tickets a page", p.chooseOption(nav+" .pager-size", "10"))
+	p.waitForText(nav+" .pager-range", "1–10 of 12")
+	p.run("to the next page", p.click(nav+` [data-page="next"]`))
+	p.waitEvaluates("the next page", listedTitles, "Printer 2|Printer 1")
+	p.openTicketTitled("Printer 2")
+	p.run("back from there", chromedp.Evaluate("history.back()", nil))
+	p.waitEvaluates("where Back leads from a ticket of the next page", `document.querySelector('.view:not([hidden])').id + ' ' + `+listedTitles,
+		"view-tickets Printer 2|Printer 1")
 }
 
 // Every address the page writes can be typed, followed from elsewhere or come
 // back to by a reload, and one that names nothing there is leads to the nearest
 // place there is - an address nobody can read among them, which threw where it
-// was taken apart and left the page dead.
+// was taken apart and left the page dead. So does what the ticket list cannot be
+// asked for: what it does not know is left out, and what the server refuses opens
+// the list as it always opens and says why.
 func TestAnAddressLeadsToWhatItNames(t *testing.T) {
 	t.Parallel()
 
@@ -91,6 +111,12 @@ func TestAnAddressLeadsToWhatItNames(t *testing.T) {
 		{"tickets/404", "tickets #tickets", ""},
 		{"changes/1", "changes #changes", ""},
 		{"%", "changes #changes", ""},
+		{"tickets?text=printer", "tickets #tickets?text=printer", ""},
+		{"tickets?text=a/b", "tickets #tickets?text=a%2Fb", ""},
+		{"tickets?colour=red&text=printer", "tickets #tickets?text=printer", ""},
+		{"tickets?colour=red", "tickets #tickets", ""},
+		{"tickets?state=new", "tickets #tickets", ""},
+		{"changes?text=printer", "changes #changes", ""},
 	} {
 		for how, ask := range map[string]func(){
 			"typed": func() { p.goToAddress(c.address) },
@@ -111,6 +137,79 @@ func TestAnAddressLeadsToWhatItNames(t *testing.T) {
 
 	p.goToAddress("tickets/404")
 	p.waitForText("#toast", "not found")
+	p.goToAddress("tickets?state=new")
+	p.waitForText("#toast", "State")
+}
+
+// The ticket list's address says what it shows - the team or the words it was
+// asked for, with its own filter and its order - and the browser's tab is called
+// after it, so that a reload brings the same list back, a ticket opened from it is
+// left for it, and it can be sent to a colleague. Asked for nothing, it is the
+// list as it opens for whoever looks at it.
+func TestTheTicketListsAddressSaysWhatItShows(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		const printers = await send('/queues', { name: 'Printers', parentId: desk.id });
+		for (const [title, queue] of [['Alpha printer', desk], ['Beta printer', printers], ['Gamma screen', desk],
+			['Delta printer', desk]]) {
+			await send('/tickets', { title, queueId: queue.id, body: 'It jams.' });
+		}
+		const closed = (await api('/ticket-states')).items.find((state) => state.name === 'closed');
+		const gone = await send('/tickets', { title: 'Old printer', queueId: printers.id, body: 'It is gone.' });
+		await api('/tickets/' + gone.id, { method: 'PUT', body: JSON.stringify({ stateId: closed.id }) });`)
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.waitEvaluates("every ticket still to do", listedTitles, "Delta printer|Gamma screen|Beta printer|Alpha printer")
+
+	var desk string
+
+	p.evalJSON(`JSON.stringify(String(cache.ticketQueues.find((queue) => queue.name === 'Service Desk').id))`, &desk)
+
+	const (
+		named  = `location.hash + ' ' + document.title`
+		stands = `[document.querySelector('#ticket-list-said').textContent, ` + teamMarked + `,
+			document.querySelector('` + ticketWords + `').value, ...['q', 'only'].map((name) =>
+				document.querySelector('#form-ticket-narrow').elements[name].value),
+			[...document.querySelectorAll('#table-tickets th[aria-sort]')].map((heading) =>
+				heading.dataset.sort + ' ' + heading.getAttribute('aria-sort')), ` + listedTitles + `].join(' / ')`
+	)
+
+	for _, list := range []struct {
+		shows         string
+		ask           func()
+		named, stands string
+	}{
+		{"what it opens with", func() {}, "#tickets Tickets: All teams – QubitDesk",
+			"All teams · 4 tickets / All teams /  /  /  /  / Delta printer|Gamma screen|Beta printer|Alpha printer"},
+		{"every ticket there is", func() {
+			p.run("take the only criterion away", p.click("#ticket-search-more"), p.click(`#form-ticket-filter [name="unfinished"]`),
+				p.click("#ticket-search-more"))
+		}, "#tickets?sort=created Tickets: Search result – QubitDesk",
+			"Search result · 5 tickets / All teams /  /  /  /  / Old printer|Delta printer|Gamma screen|Beta printer|Alpha printer"},
+		{"a team", func() { p.pickTeam("Service Desk") },
+			"#tickets?queue=" + desk + "&unfinished=true Tickets: Service Desk – QubitDesk",
+			"Service Desk · 3 tickets / Service Desk /  /  /  /  / Delta printer|Gamma screen|Alpha printer"},
+		{"words looked for in the team", func() { p.submitSearch(ticketWords, "gamma") },
+			"#tickets?text=gamma&queue=" + desk + " Tickets: Search result · Service Desk – QubitDesk",
+			"Search result · Service Desk · 1 ticket / Service Desk / gamma /  /  /  / Gamma screen"},
+		{"a team's tickets, filtered and in another order", func() {
+			p.pickTeam("Service Desk")
+			p.run("filter and sort the list", p.chooseOption(`#form-ticket-narrow [name="only"]`, "locked=false"),
+				p.click(`#table-tickets th[data-sort="title"] .sort-toggle`))
+			p.searchFor(`#form-ticket-narrow [name="q"]`, "printer")
+		}, "#tickets?queue=" + desk + "&unfinished=true&q=printer&sort=title&order=asc&only=locked%3Dfalse Tickets: Service Desk – QubitDesk",
+			"Service Desk · 2 tickets / Service Desk /  / printer / locked=false / title ascending / Alpha printer|Delta printer"},
+	} {
+		list.ask()
+		p.waitEvaluates("what is called after "+list.shows, named, list.named)
+		p.waitEvaluates("the list showing "+list.shows, stands, list.stands)
+
+		p.reload()
+		p.waitEvaluates(list.shows+", after a reload", stands, list.stands)
+		p.waitEvaluates("what is called after it then", named, list.named)
+	}
 }
 
 // An address opened by somebody not signed in waits for them: what a link sent
@@ -129,17 +228,49 @@ func TestAnAddressOpenedSignedOutIsLedToAfterSigningIn(t *testing.T) {
 		how  string
 		wait func()
 	}{{"typed over the sign-in form", p.atRest}, {"loaded", p.reloadSignedOut}} {
-		p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
-		p.goToAddress("tickets/1")
-		arrival.wait()
-		p.signIn(workerEmail, workerPassword)
-		p.waitGone("#login-screen")
-		p.settled()
-		p.settleWelcome()
-		p.waitEvaluates("where the address "+arrival.how+" leads",
-			`document.querySelector('.view:not([hidden])').id + ' ' + location.hash`, "view-ticket #tickets/1")
-		p.waitForText("#ticket-heading", "Alpha printer")
+		for address, leads := range map[string]struct{ view, shows, words string }{
+			"tickets/1":          {"view-ticket", "#ticket-heading", "Alpha printer"},
+			"tickets?text=alpha": {"view-tickets", "#ticket-list-said", "Search result · 1 ticket"},
+		} {
+			p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+			p.waitEvaluates("what is left of the last account on the tab and in its address", "document.title + location.hash", "QubitDesk")
+			p.goToAddress(address)
+			arrival.wait()
+			p.signIn(workerEmail, workerPassword)
+			p.waitGone("#login-screen")
+			p.settled()
+			p.settleWelcome()
+			p.waitEvaluates("where the address "+arrival.how+" leads",
+				`document.querySelector('.view:not([hidden])').id + ' ' + location.hash`, leads.view+" #"+address)
+			p.waitForText(leads.shows, leads.words)
+		}
 	}
+}
+
+// What an address asks the ticket list for is shown once it is there to be shown,
+// and not at all to somebody who has gone on to another screen by then.
+func TestAListOnItsWayDoesNotComeOverTheScreenGoneOnTo(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.run("to the changes", p.openScreen("changes"))
+	p.holdTheAnswerTo("GET /tickets?")
+	p.goToAddress("tickets?text=printer")
+	p.awaitTheHeldRequest()
+
+	if view := p.shownView(); view != "changes" {
+		t.Errorf("the list has not been answered yet, and the screen shown is %q", view)
+	}
+
+	p.run("on to the assets", p.openScreen("assets"))
+	p.answerTheHeldRequest()
+
+	if view := p.shownView(); view != "assets" {
+		t.Errorf("the reader went on to the assets before the list came, and the screen shown is %q", view)
+	}
+
+	p.waitEvaluates("the address", "location.hash", "#assets")
 }
 
 // A press on a ticket's link that asks for a tab or a window of its own is left to
