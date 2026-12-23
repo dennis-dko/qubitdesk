@@ -78,12 +78,9 @@ func (s *TicketApplicationService) listed(
 		return repository.TicketFilter{}, false, err
 	}
 
-	var reached []uint
-
-	for _, queue := range queues {
-		if _, ok := Reach(caller, queue); ok && (filter.QueueID == 0 || filter.QueueID == queue.ID) {
-			reached = append(reached, queue.ID)
-		}
+	reached := reachedIn(caller, queues)
+	if filter.QueueID != 0 {
+		reached = slices.DeleteFunc(reached, func(id uint) bool { return id != filter.QueueID })
 	}
 
 	states := filter.StateIDs
@@ -94,14 +91,9 @@ func (s *TicketApplicationService) listed(
 			return repository.TicketFilter{}, false, err
 		}
 
-		states = nil
-
-		for _, state := range all {
-			if !slices.Contains(model.FinishedStateTypes(), state.Type) &&
-				(len(filter.StateIDs) == 0 || slices.Contains(filter.StateIDs, state.ID)) {
-				states = append(states, state.ID)
-			}
-		}
+		states = slices.DeleteFunc(unfinishedIn(all), func(id uint) bool {
+			return len(filter.StateIDs) > 0 && !slices.Contains(filter.StateIDs, id)
+		})
 
 		if len(states) == 0 {
 			return repository.TicketFilter{}, false, nil
@@ -111,6 +103,32 @@ func (s *TicketApplicationService) listed(
 	narrowed.QueueIDs, narrowed.StateIDs = reached, states
 
 	return narrowed, true, nil
+}
+
+// reachedIn are those of the queues the caller reaches at all.
+func reachedIn(caller *Principal, queues []*model.Queue) []uint {
+	var reached []uint
+
+	for _, queue := range queues {
+		if _, ok := Reach(caller, queue); ok {
+			reached = append(reached, queue.ID)
+		}
+	}
+
+	return reached
+}
+
+// unfinishedIn are those of the states that leave somebody something to do.
+func unfinishedIn(states []*model.TicketState) []uint {
+	var unfinished []uint
+
+	for _, state := range states {
+		if !slices.Contains(model.FinishedStateTypes(), state.Type) {
+			unfinished = append(unfinished, state.ID)
+		}
+	}
+
+	return unfinished
 }
 
 // searched checks what a listing asks for beyond the queues and states it

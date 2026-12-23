@@ -109,13 +109,7 @@ func (s *TicketApplicationService) Report(
 		return nil, err
 	}
 
-	var reached []uint
-
-	for _, queue := range queues {
-		if _, ok := Reach(caller, queue); ok {
-			reached = append(reached, queue.ID)
-		}
-	}
+	reached := reachedIn(caller, queues)
 
 	span := spanOf(Days{First: &first, Last: &last}, zone)
 

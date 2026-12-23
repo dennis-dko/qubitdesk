@@ -332,6 +332,8 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.GET(base+"/portal/queues", h.Portal.Queues)
 	app.GET(base+"/tickets/assignees", h.Tickets.Assignees)
 	app.GET(base+"/tickets/overview", h.Tickets.Overview)
+	app.GET(base+"/tickets/counters", h.Tickets.Counters)
+	app.GET(base+"/tickets/queues", h.Tickets.QueueCounts)
 	app.GET(base+"/tickets/breakdown", h.Tickets.Breakdown)
 	app.GET(base+"/reports/tickets", h.Tickets.Report)
 	app.POST(base+"/tickets", h.Tickets.Create)

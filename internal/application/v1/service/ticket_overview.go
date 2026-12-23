@@ -59,29 +59,18 @@ func (s *TicketApplicationService) Overview(ctx context.Context, caller *Princip
 		return nil, err
 	}
 
-	var reached []uint
-
-	for _, queue := range queues {
-		if _, ok := Reach(caller, queue); ok {
-			reached = append(reached, queue.ID)
-		}
-	}
+	reached := reachedIn(caller, queues)
 
 	states, err := s.states.GetAll(ctx)
 	if err != nil {
 		return nil, err
 	}
 
+	unfinished := unfinishedIn(states)
 	byType := map[model.StateType][]uint{}
-
-	var unfinished []uint
 
 	for _, state := range states {
 		byType[state.Type] = append(byType[state.Type], state.ID)
-
-		if !slices.Contains(model.FinishedStateTypes(), state.Type) {
-			unfinished = append(unfinished, state.ID)
-		}
 	}
 
 	now := s.now().UTC()

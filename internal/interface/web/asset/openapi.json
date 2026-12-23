@@ -5948,6 +5948,34 @@
         }
       }
     },
+    "/tickets/counters": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "The caller's own tickets, counted",
+        "description": "Takes `tickets:read`. The unfinished tickets the caller owns (`owned`), watches (`watched`) and holds locked (`locked`), in the queues they reach: `all` of them, and those in which there is something they have yet to read (`unread`).",
+        "responses": {
+          "200": {
+            "description": "The counts"
+          }
+        }
+      }
+    },
+    "/tickets/queues": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "What each queue holds",
+        "description": "Takes `tickets:read`. The unfinished tickets in each queue the caller reaches: `all` of them, and those nobody holds locked (`free`). A queue's count is its own, without the queues below it, and one that holds none is listed too.",
+        "responses": {
+          "200": {
+            "description": "The counts by queue"
+          }
+        }
+      }
+    },
     "/tickets/assignees": {
       "get": {
         "tags": [
