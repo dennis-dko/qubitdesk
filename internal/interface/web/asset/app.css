@@ -2269,7 +2269,8 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
 .lane-card > :last-child { margin-bottom: 0; }
 
 .lane-card > summary::before,
-.lane-fold::before {
+.lane-fold::before,
+.lane-fold[data-fold="every"]::after {
   border: solid var(--muted);
   border-width: 0 2px 2px 0;
   content: '';
@@ -2281,7 +2282,8 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
 }
 
 .lane-card[open] > summary::before,
-.lane-fold[aria-expanded="true"]::before { transform: rotate(45deg); }
+.lane-fold[aria-expanded="true"]::before,
+.lane-fold[data-fold="every"][aria-expanded="true"]::after { transform: rotate(45deg); }
 
 .lane-list { --line-button: 30px; display: grid; gap: 2px; list-style: none; margin: 0; padding: 0; }
 .lane-list .lane-list { margin-inline-start: 18px; }
@@ -2326,6 +2328,14 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
   place-items: center;
   width: var(--line-button);
 }
+
+/* What folds every team has the arrow twice, one behind the other in the
+   direction they point. */
+.lane-fold[data-fold="every"] { gap: 0; grid-auto-flow: column; place-content: center; }
+.lane-fold[data-fold="every"]::before, .lane-fold[data-fold="every"]::after { margin-inline: -1px; }
+.lane-fold[data-fold="every"][aria-expanded="true"] { grid-auto-flow: row; }
+.lane-fold[data-fold="every"][aria-expanded="true"]::before,
+.lane-fold[data-fold="every"][aria-expanded="true"]::after { margin: -1px 0; }
 
 @media (hover: hover) {
   .lane-pick:hover, .lane-fold:hover { filter: none; }

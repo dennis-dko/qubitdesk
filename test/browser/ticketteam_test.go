@@ -85,6 +85,59 @@ func TestTheTeamsSayWhatStandsInThemAndListIt(t *testing.T) {
 	}
 }
 
+// Where more than one team has teams below it, the line of every team folds all
+// of them away with one press and out again with the next, and says which of the
+// two a press does. What was folded so is folded on the next visit as well, and a
+// team folded out by hand is there to be folded away again.
+func TestTheTeamsBelowEveryTeamFoldAwayAtOnce(t *testing.T) {
+	t.Parallel()
+
+	const (
+		every  = `#ticket-teams .lane-fold[data-fold="every"]`
+		folded = "My teams 0 | 0, All teams 0 | 0, Junk 0 | 0, Service Desk 0 | 0"
+		out    = folded + ", Monitoring 0 | 0, Printers 0 | 0, Plotters 0 | 0"
+	)
+
+	p := open(t)
+	p.readyAdmin()
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.waitEvaluates("the teams with one that has a team below it", teamsInSight, folded+", Monitoring 0 | 0")
+
+	if p.count(every) != 0 {
+		t.Error("with one team to fold there is a second button folding the same one")
+	}
+
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		const printers = await send('/queues', { name: 'Printers', parentId: desk.id });
+		await send('/queues', { name: 'Plotters', parentId: printers.id });`)
+	p.waitEvaluates("two of them with teams below", teamsInSight, out)
+
+	press := func(what, teams, said, expanded string) {
+		t.Helper()
+
+		p.run(what, p.click(every))
+		p.waitEvaluates(what, teamsInSight, teams)
+
+		if title, state := p.attr(every, "title"), p.attr(every, "aria-expanded"); title != said || state != expanded {
+			t.Errorf("after %s its button says %q, aria-expanded %q; want %q, %q", what, title, state, said, expanded)
+		}
+	}
+
+	press("fold every team away", folded, "Fold every team out", "false")
+
+	p.reload()
+	p.settled()
+	p.run("open the tickets again", p.openScreen("tickets"))
+	p.waitEvaluates("every team still folded away", teamsInSight, folded)
+
+	p.run("fold the desk out by hand", p.click(`#ticket-teams .lane-fold:not([data-fold="every"])`))
+	p.waitEvaluates("what is right below the desk", teamsInSight,
+		folded+", Monitoring 0 | 0, Printers 0 | 0")
+
+	press("fold every team away again", folded, "Fold every team out", "false")
+	press("fold every team out", out, "Fold every team away", "true")
+}
+
 // The list opens on what is still to do in the agent's own teams, once they
 // chose some as theirs, and on every team they reach until then - where the list
 // of their own teams says how one becomes theirs rather than standing empty.
