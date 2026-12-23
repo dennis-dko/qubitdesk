@@ -79,6 +79,37 @@ func TestAWidgetShowsWhatASavedSearchFindsAndFollowsIt(t *testing.T) {
 	}
 }
 
+// A bar of a chart opens the ticket list on the tickets it counts, whoever they
+// are the tickets of: an agent by the name the bar carries, and nobody. The list
+// could be asked for its reader's own alone once, and both opened every ticket
+// the search behind the chart finds.
+func TestABarOfAChartOpensTheTicketsItCounts(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		const search = await send('/me/ticket-searches', { name: 'Still to do', query: 'unfinished=true' });
+		await send('/me/dashboard-widgets', { searchId: search.id, kind: 'chart', breakdown: 'owner' });
+		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.', ownerId: me.user.id });
+		await send('/tickets', { title: 'Paper stuck', queueId: desk.id, body: 'It is stuck.' });`)
+
+	for _, bar := range []struct{ owner, ticket string }{
+		{"nobody", "Paper stuck"},
+		{"System Administrator", "Printer jams"},
+	} {
+		pressed := `#overview-widgets .widget-bar[aria-label="` + bar.owner + `: 1"]`
+
+		p.run("open the overview", p.openScreen("overview"), chromedp.WaitVisible(pressed, chromedp.ByQuery))
+		p.run("press the bar of "+bar.owner, p.click(pressed))
+		p.waitShown("#table-tickets")
+		p.waitEvaluates("the ticket the bar counts", listedTitles, bar.ticket)
+		p.waitEvaluates("whose it is, in the search",
+			`document.querySelector('#form-ticket-filter').elements.owner.selectedOptions[0].textContent`, bar.owner)
+	}
+}
+
 // An administrator offers the dashboard they arranged to the agents' role from
 // the overview; an agent who has none of their own is then shown it, told it
 // is their role's and offered nothing to change on it until they make it

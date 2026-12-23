@@ -20,13 +20,14 @@ func TestTheTicketListShowsItsNewestSearch(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
+	p.tellTheListNothing()
 
 	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		await send('/tickets', { title: 'Alpha printer', queueId: desk.id, body: 'It jams.' });
 		await send('/tickets', { title: 'Beta screen', queueId: desk.id, body: 'It flickers.' });`)
 
 	p.run("open the tickets", p.openScreen("tickets"))
-	p.newestSearchWins(t, "#table-tickets tbody", `#form-ticket-filter [name="q"]`, p.searchFor)
+	p.newestSearchWins(t, "#table-tickets tbody", `#form-ticket-narrow [name="q"]`, p.searchFor)
 }
 
 func TestTheConfigurationItemsShowTheirNewestSearch(t *testing.T) {
@@ -173,7 +174,7 @@ func TestASignOutDropsTheAnswerOfASearchStillOnItsWay(t *testing.T) {
 	p.run("open the tickets", p.openScreen("tickets"))
 	p.waitForText("#table-tickets tbody", "Alpha")
 	p.holdTheAnswerTo("q=Alpha")
-	p.searchFor(`#form-ticket-filter [name="q"]`, "Alpha")
+	p.searchFor(`#form-ticket-narrow [name="q"]`, "Alpha")
 	p.awaitTheHeldRequest()
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))

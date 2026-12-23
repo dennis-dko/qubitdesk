@@ -17,7 +17,8 @@ const SHELL = 'qubitdesk-shell-v1';
 
 /** What a page needs to draw itself at all, kept from the first visit. */
 const ESSENTIALS = ['/', '/theme.js', '/formattedtext.js', '/textplace.js', '/textchange.js', '/texttable.js', '/textclip.js',
-  '/texttool.js', '/textfield.js', '/texteditor.js', '/icon.js', '/app.js', '/app.css', '/icon.svg', '/favicon.svg'];
+  '/texttool.js', '/textfield.js', '/texteditor.js', '/icon.js', '/ticketlist.js', '/ticketsearch.js', '/app.js', '/app.css',
+  '/icon.svg', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
   // The shell is kept for opening offline and for nothing else, so a browser

@@ -333,7 +333,7 @@ func TestEveryControlIsBigEnoughToPressOnAPhone(t *testing.T) {
 			fmt.Sprintf("switchView(%q)", view), nil))
 		p.showANotice(view)
 
-		if small := p.tooSmallToPress(); len(small) > 0 {
+		if small := p.tooSmallToPress("body"); len(small) > 0 {
 			t.Errorf("on the %s screen these are too small to press with a thumb: %v",
 				view, small)
 		}
@@ -344,7 +344,7 @@ func TestEveryControlIsBigEnoughToPressOnAPhone(t *testing.T) {
 	p.run("open the sheet with the account", chromedp.Evaluate(`showNavigationMenu(true)`, nil))
 	p.waitShown("#logout")
 
-	if small := p.tooSmallToPress(); len(small) > 0 {
+	if small := p.tooSmallToPress("body"); len(small) > 0 {
 		t.Errorf("with the account's controls in More's sheet these are too small to press with a thumb: %v", small)
 	}
 }
@@ -358,8 +358,8 @@ func (p *page) showANotice(view string) {
 	p.run("show a notice", chromedp.Evaluate(fmt.Sprintf(`toast(%q)`, "A notice on the "+view+" screen"), nil))
 }
 
-// tooSmallToPress answers what on the screen as it stands is shorter than a
-// finger needs, at most eight of them.
+// tooSmallToPress answers what of the screen as it stands is shorter than a
+// finger needs, within what the selector names and at most eight of them.
 //
 // What a thumb actually lands on, which is not always the element itself. A
 // switch's checkbox is invisible and 22px; the thing being pressed is the label
@@ -371,7 +371,7 @@ func (p *page) showANotice(view string) {
 // Measured once whatever is coming in has arrived: a notice comes in from 98 per
 // cent of its size, and its 44-pixel cross measured on the way is 43 - a size no
 // finger ever meets.
-func (p *page) tooSmallToPress() []string {
+func (p *page) tooSmallToPress(within string) []string {
 	p.t.Helper()
 
 	var small []string
@@ -381,7 +381,8 @@ func (p *page) tooSmallToPress() []string {
 			.filter((animation) => animation.animationName === 'toast-in')
 			.map((animation) => animation.finished.catch(() => {})));
 
-		return [...document.querySelectorAll('button, select, .tab, summary, input:not([type=hidden])')]
+		return [...document.querySelector(`+jsString(within)+`)
+			.querySelectorAll('button, select, .tab, summary, input:not([type=hidden])')]
 			.filter((el) => !el.hidden && el.offsetParent !== null)
 			.map((el) => (['checkbox', 'radio', 'file'].includes(el.type)
 				? (el.closest('label, td, th') ?? el)

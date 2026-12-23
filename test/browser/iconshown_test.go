@@ -38,8 +38,8 @@ func entryRow(table, name string) string {
 }
 
 // What a ticket is sorted by is told apart by its icon wherever the ticket is
-// shown: in the list and in the ticket itself, where the state is a badge in its
-// icon's colour. A customer reads the state as the service desk does, although the
+// shown: in the list, whose column has room for a priority's number alone, and in
+// the ticket itself, where the state is a badge in its icon's colour. A customer reads the state as the service desk does, although the
 // portal is told nothing else of it.
 func TestATicketIsShownWithTheIconsOfWhatItIsSortedBy(t *testing.T) {
 	t.Parallel()
@@ -67,10 +67,14 @@ func TestATicketIsShownWithTheIconsOfWhatItIsSortedBy(t *testing.T) {
 		return tone
 	}
 
-	for name, icon := range map[string]string{"Service Desk": "headset blue", "new": "letter green", "2 high": "dot orange"} {
+	for name, icon := range map[string]string{"Service Desk": "headset blue", "new": "letter green", "2": "dot orange"} {
 		if got := iconBeside("#table-tickets tbody td", name); got != icon {
 			t.Errorf("the list shows %q beside %q; want %q", got, name, icon)
 		}
+	}
+
+	if said := p.attr(`#table-tickets td[data-column="priority"] [role="img"]`, "aria-label"); said != "2 high" {
+		t.Errorf("the list shows a priority by its number, and says %q to whoever cannot see it", said)
 	}
 
 	if got := badge("#table-tickets tbody"); got != "green" {

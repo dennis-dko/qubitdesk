@@ -67,11 +67,11 @@ first — `task readme:pictures` takes them again.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="doc/image/ticketlist.png" alt="The ticket list: the demo's tickets still to do, each with its number, title, customer, queue, state, priority, owner and when it last changed, two of them marked overdue">
-      <p><b>The tickets still to do, first.</b> Narrowed by queue, state, priority, type, service level, lock, dates and the words written in them; a search kept under a name; overdue marked in the list.</p>
+      <img src="doc/image/ticketlist.png" alt="The Tickets screen: the teams with how many of their tickets are free and how many are still to do, the saved searches, the search over every ticket, and the list - each ticket's priority, unread articles, number, title, state, lock, team, responsible agent, owner, organisation, last change and age, with two marked overdue and two holding a message nobody has read">
+      <p><b>The tickets still to do, first.</b> Picked by team or by a saved search, found by the words written in them, ordered by every column; what is unread, watched, locked or overdue shows in the line.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="doc/image/ticket.png" alt="A ticket about a VPN connection that drops: its queue, state, priority, service level and the moments its answers are owed, and the conversation - a call taken down, an answer the customer reads and a call back">
+      <img src="doc/image/ticket.png" alt="A ticket about a VPN connection that drops: its team, state, priority, service level and the moments its answers are owed, and the conversation - a call taken down, an answer the customer reads, a call back and the customer's own message by mail">
       <p><b>A ticket and its conversation.</b> Calls, notes and answers by mail in one place, with the files that came with them; the moments the service level owes an answer beside it, and every change in its history.</p>
     </td>
   </tr>

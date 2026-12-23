@@ -71,7 +71,7 @@ func TestTheEditorIsWorkedOnATelephone(t *testing.T) {
 				p.waitGone(theEditor + " .text-menu")
 			}
 
-			if small := p.tooSmallToPress(); len(small) > 0 {
+			if small := p.tooSmallToPress("body"); len(small) > 0 {
 				t.Errorf("in %s at %dpx a finger misses %v", language, width, small)
 			}
 

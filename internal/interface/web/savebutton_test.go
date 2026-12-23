@@ -10,6 +10,7 @@ import (
 // with what their fields are for instead: each decides what its card shows or
 // what it does next, and nothing chosen in them is kept as a setting.
 var decidesWhatIsShown = map[string]string{
+	"ticket-list-card": "its fields narrow the tickets listed",
 	"portal-list-card": "its choice decides whether the finished tickets are listed",
 	"report-card":      "its fields are the period evaluated and what it is counted by",
 	"configitem-card":  "its fields filter the items listed",

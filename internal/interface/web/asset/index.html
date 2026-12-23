@@ -1179,94 +1179,138 @@
     </section>
 
     <section id="view-tickets" class="view" hidden>
-      <div class="card" id="ticket-list-card">
-        <h2 data-i18n="nav.tickets">Tickets</h2>
-        <!-- Narrows the list as it is changed; nothing here is sent anywhere but
-             the listing, and a submit only refreshes it. -->
-        <form method="post" id="form-ticket-filter" class="form">
-          <div class="grid">
-            <label data-i18n="field.queue">Team<select name="queue"></select></label>
-            <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.searchHint" placeholder="title or number"></label>
-          </div>
-          <div class="grid">
-            <label class="switch"><input type="checkbox" name="unfinished" checked><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.unfinished">Only what is still to do</span></label>
-            <label class="switch"><input type="checkbox" name="mine"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.mine">Only my tickets</span></label>
-          </div>
-          <!-- The search: everything else a ticket can be found by, out from the
-               start as every fold is, and folded away by whoever needs no more
-               than the queue and the words. -->
-          <details class="ticket-search" id="ticket-search" open>
-            <summary data-i18n="ticket.searchMore">More criteria</summary>
-            <div class="grid">
-              <label data-i18n="field.state">State<select name="state"></select></label>
-              <label data-i18n="field.priority">Priority<select name="priority"></select></label>
-              <label data-i18n="field.type">Type<select name="type"></select></label>
-              <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevel"></select></label>
-              <label data-i18n="field.responsibleId">Responsible<select name="responsible">
-                <option value="" data-i18n="ticket.any">any</option>
-                <option value="me" data-i18n="ticket.me">me</option>
-              </select></label>
-              <label data-i18n="ticket.lock">Lock<select name="locked">
-                <option value="" data-i18n="ticket.any">any</option>
-                <option value="true" data-i18n="ticket.lockedOnly">locked</option>
-                <option value="false" data-i18n="ticket.freeOnly">free</option>
-              </select></label>
-              <label data-i18n="ticket.createdFrom">Opened from<input type="date" name="createdFrom"></label>
-              <label data-i18n="ticket.createdTo">Opened until<input type="date" name="createdTo"></label>
-              <label data-i18n="ticket.changedFrom">Changed from<input type="date" name="changedFrom"></label>
-              <label data-i18n="ticket.changedTo">Changed until<input type="date" name="changedTo"></label>
-              <label data-i18n="ticket.text">Words in the ticket<input type="search" name="text" maxlength="255" data-i18n-placeholder="ticket.textHint" placeholder="each word, in the title or an article"></label>
-              <label data-i18n="ticket.sort">Order<select name="sort">
-                <option value="changed" data-i18n="ticket.sortChanged">changed last first</option>
-                <option value="changed-asc" data-i18n="ticket.sortUnchanged">unchanged longest first</option>
-                <option value="created" data-i18n="ticket.sortNewest">newest first</option>
-                <option value="created-asc" data-i18n="ticket.sortOldest">oldest first</option>
-                <option value="priority" data-i18n="ticket.sortUrgent">most urgent first</option>
-              </select></label>
-            </div>
-            <div class="grid">
-              <label class="switch"><input type="checkbox" name="watched"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.watchedOnly">Only tickets I watch</span></label>
-              <label class="switch"><input type="checkbox" name="overdue"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.overdueOnly">Only overdue tickets</span></label>
-              <label class="switch"><input type="checkbox" name="covering"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.coveringOnly">Only tickets I cover for somebody away</span></label>
-            </div>
-            <div class="row">
-              <button type="button" class="link" id="ticket-search-clear" data-i18n="ticket.searchClear">clear the criteria</button>
-            </div>
+      <!-- What the tickets can be asked by on the left, the tickets beside it;
+           ticketlist.js says how every way of asking is one query. -->
+      <div class="lanes">
+        <div class="lane-side">
+          <!-- Cards that fold to their heading, for whoever needs the room; where
+               the lanes stand under each other they start folded. -->
+          <details class="card lane-card" id="ticket-teams-card" open>
+            <summary><h2 data-i18n="catalog.queues">Teams</h2></summary>
+            <ul class="lane-list" id="ticket-teams"></ul>
+            <p class="muted lane-legend" data-i18n="ticket.teamLegend">free | all, of what is still to do</p>
           </details>
-        </form>
-        <!-- The searches this agent saved, and those the other agents share:
-             one to run, the search as it stands to keep under a name - shared
-             or not - and the chosen one of their own to share, or let go. A
-             form of its own beside the filter, because a form cannot hold
-             another. -->
-        <form method="post" id="form-ticket-saved" class="form">
-          <div class="grid">
-            <label data-i18n="ticket.savedSearches">Saved searches<select name="saved"></select></label>
-            <label data-i18n="ticket.saveAs">Save as<input name="name" maxlength="120" data-i18n-placeholder="ticket.saveAsHint" placeholder="a name for this search"></label>
-            <label class="switch"><input type="checkbox" name="shared"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.shareSearch">Share it with every agent</span></label>
+          <details class="card lane-card" id="ticket-saved-card" open>
+            <summary><h2 data-i18n="ticket.savedSearches">Saved searches</h2></summary>
+            <ul class="lane-list" id="ticket-saved"></ul>
+          </details>
+        </div>
+        <div class="lane-main">
+          <div class="card" id="ticket-search-card">
+            <!-- The search: words in every ticket there is, and behind its button
+                 whatever else one can be found by, each acting as it is chosen. -->
+            <form method="post" id="form-ticket-filter" class="form" role="search" data-no-draft>
+              <div class="search-line">
+                <label><span class="visually-hidden" data-i18n="ticket.search">Search</span><input type="search" name="text" maxlength="255" data-i18n-placeholder="ticket.searchHint" placeholder="a number, or words from a title or an article"></label>
+                <button type="submit" data-i18n="ticket.searchNow">Search</button>
+                <button type="button" class="secondary" id="ticket-search-more" aria-controls="ticket-search" aria-expanded="false" data-i18n="ticket.searchMore">More criteria</button>
+              </div>
+              <div id="ticket-search" hidden>
+                <div class="grid">
+                  <label data-i18n="field.queue">Team<select name="queue"></select></label>
+                  <label data-i18n="field.state">State<select name="state"></select></label>
+                  <label data-i18n="field.priority">Priority<select name="priority"></select></label>
+                  <label data-i18n="field.type">Type<select name="type"></select></label>
+                  <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevel"></select></label>
+                  <label data-i18n="ticket.lock">Lock<select name="locked">
+                    <option value="" data-i18n="ticket.any">any</option>
+                    <option value="true" data-i18n="ticket.lockedOnly">locked</option>
+                    <option value="false" data-i18n="ticket.freeOnly">free</option>
+                  </select></label>
+                  <label data-i18n="ticket.owner">Owner<select name="owner">
+                    <option value="" data-i18n="ticket.any">any</option>
+                    <option value="me" data-i18n="ticket.me">me</option>
+                    <option value="none" data-i18n="ticket.nobody">nobody</option>
+                  </select></label>
+                  <label data-i18n="field.responsibleId">Responsible<select name="responsible">
+                    <option value="" data-i18n="ticket.any">any</option>
+                    <option value="me" data-i18n="ticket.me">me</option>
+                    <option value="none" data-i18n="ticket.nobody">nobody</option>
+                  </select></label>
+                  <label data-i18n="ticket.createdFrom">Opened from<input type="date" name="createdFrom"></label>
+                  <label data-i18n="ticket.createdTo">Opened until<input type="date" name="createdTo"></label>
+                  <label data-i18n="ticket.changedFrom">Changed from<input type="date" name="changedFrom"></label>
+                  <label data-i18n="ticket.changedTo">Changed until<input type="date" name="changedTo"></label>
+                </div>
+                <div class="grid">
+                  <label class="switch"><input type="checkbox" name="unfinished"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.unfinished">Only what is still to do</span></label>
+                  <label class="switch"><input type="checkbox" name="unread"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.unreadOnly">Only tickets with unread articles</span></label>
+                  <label class="switch"><input type="checkbox" name="watched"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.watchedOnly">Only tickets I watch</span></label>
+                  <label class="switch"><input type="checkbox" name="overdue"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.overdueOnly">Only overdue tickets</span></label>
+                  <label class="switch"><input type="checkbox" name="covering"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.coveringOnly">Only tickets I cover for somebody away</span></label>
+                </div>
+                <div class="row">
+                  <button type="button" class="secondary" id="ticket-saved-new" data-i18n="ticket.saveSearch">Save this search</button>
+                  <button type="button" class="link" id="ticket-search-clear" data-i18n="ticket.searchClear">reset the criteria</button>
+                </div>
+              </div>
+            </form>
+            <!-- The window that keeps what the list shows under a name, and that
+                 gives one of the agent's own searches another: a form of its own
+                 beside the search, because a form cannot hold another. -->
+            <form method="post" id="form-ticket-saved" class="form popup-form" data-popup="narrow" data-no-draft>
+              <h3 id="ticket-saved-form-title" data-i18n="ticket.saveSearch">Save this search</h3>
+              <p class="muted" id="ticket-saved-hint" data-i18n="ticket.saveHint">What the list shows now is what is kept, its filter and its order included. Under the name of one of your searches it takes that one's place.</p>
+              <input type="hidden" name="id">
+              <div class="grid">
+                <label class="wide" data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
+                <label class="switch wide"><input type="checkbox" name="shared"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.shareSearch">Share it with every agent</span></label>
+              </div>
+              <div class="row">
+                <button type="submit" data-i18n="action.save">Save</button>
+                <button type="button" class="link" id="ticket-saved-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+              </div>
+            </form>
           </div>
-          <div class="row">
-            <button type="submit" class="secondary" data-i18n="ticket.saveSearch">Save this search</button>
-            <button type="button" class="link" id="ticket-saved-share" hidden></button>
-            <button type="button" class="link" id="ticket-saved-delete" data-i18n="ticket.deleteSavedSearch" hidden>delete the saved search</button>
+
+          <div class="card" id="ticket-list-card">
+            <div class="card-head">
+              <div>
+                <h2 data-i18n="ticket.list">Ticket overview</h2>
+                <p class="muted" id="ticket-list-said" aria-live="polite"></p>
+              </div>
+              <!-- Narrows whatever the list shows, as it is typed and chosen, and
+                   goes when it is asked for something else. -->
+              <form method="post" id="form-ticket-narrow" class="list-narrow" role="search" data-no-draft>
+                <label><span class="visually-hidden" data-i18n="ticket.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.narrow" placeholder="Filter in the list"></label>
+                <label><span class="visually-hidden" data-i18n="ticket.narrowTo">Which of them</span><select name="only">
+                  <option value="" data-i18n="ticket.onlyAll">all of them</option>
+                  <option value="owner=me" data-i18n="ticket.onlyMine">in work by me</option>
+                  <option value="responsible=me" data-i18n="ticket.onlyResponsible">my responsibility</option>
+                  <option value="watched=true" data-i18n="ticket.onlyWatched">watched by me</option>
+                  <option value="locked=false" data-i18n="ticket.onlyFree">free ones</option>
+                  <option value="locked=true" data-i18n="ticket.onlyLocked">locked ones</option>
+                  <option value="unread=true" data-i18n="ticket.onlyUnread">with unread articles</option>
+                  <option value="overdue=true" data-i18n="ticket.onlyOverdue">overdue ones</option>
+                </select></label>
+              </form>
+            </div>
+            <div class="table-wrap">
+              <!-- A priority is sorted by its urgency on the server, the least
+                   urgent first, and read by its number, which counts from the
+                   most urgent: its heading asks the other way round. -->
+              <table id="table-tickets" data-pager="server">
+                <thead>
+                  <tr>
+                    <th data-sort="priority" data-sort-turned data-i18n="ticket.prio">Prio</th>
+                    <th data-column="unread" class="sign-heading"><svg class="sign" aria-hidden="true" focusable="false"><use href="#sign-letter"></use></svg><span class="visually-hidden" data-i18n="ticket.unread">Unread articles</span></th>
+                    <th data-column="watching" class="sign-heading"><svg class="sign" aria-hidden="true" focusable="false"><use href="#sign-eye"></use></svg><span class="visually-hidden" data-i18n="ticket.watching">Watched</span></th>
+                    <th data-sort="number" id="ticket-number-heading">Ticket#</th>
+                    <th data-sort="title" data-i18n="field.title">Title</th>
+                    <th data-sort="state" data-i18n="field.state">State</th>
+                    <th data-sort="locked" data-i18n="ticket.lock">Lock</th>
+                    <th data-sort="queue" data-i18n="field.queue">Team</th>
+                    <th data-sort="responsible" data-i18n="field.responsibleId">Responsible</th>
+                    <th data-sort="owner" data-i18n="ticket.owner">Owner</th>
+                    <th data-sort="organisation" data-i18n="field.organisationId">Organisation</th>
+                    <th data-sort="changed" data-i18n="ticket.changed">Changed</th>
+                    <th data-sort="age" data-i18n="ticket.age">Age</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
           </div>
-        </form>
-        <div class="table-wrap">
-          <table id="table-tickets" data-pager="server">
-            <thead>
-              <tr>
-                <th data-i18n="ticket.number">Number</th>
-                <th data-i18n="field.title">Title</th>
-                <th data-i18n="ticket.customer">Customer</th>
-                <th data-i18n="field.queue">Team</th>
-                <th data-i18n="field.state">State</th>
-                <th data-i18n="field.priority">Priority</th>
-                <th data-i18n="ticket.owner">Owner</th>
-                <th data-i18n="ticket.changed">Changed</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
         </div>
       </div>
 
@@ -1308,7 +1352,7 @@
           <input type="hidden" name="forwards">
           <p class="muted" id="article-forwarding" hidden><span></span> <button type="button" class="link" id="article-dont-forward" data-i18n="article.dontForward">Don't forward</button></p>
           <div class="grid">
-            <label class="wide" data-i18n="ticket.template">Start from a text module<select name="template" data-not-an-edit></select></label>
+            <label class="wide" data-i18n="ticket.template">Start from a text module<select name="template"></select></label>
             <label data-i18n="field.channel">Channel<select name="channel" required></select></label>
             <label data-i18n="field.minutes">Minutes<input type="number" name="minutes" min="0" max="1440" value="0"></label>
             <!-- Whom an answer by mail goes to, shown while the channel is email. -->
@@ -4065,6 +4109,8 @@
   <script src="/textfield.js"></script>
   <script src="/texteditor.js"></script>
   <script src="/icon.js"></script>
+  <script src="/ticketlist.js"></script>
+  <script src="/ticketsearch.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

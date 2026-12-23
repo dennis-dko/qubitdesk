@@ -1464,16 +1464,17 @@ function applyAnnouncement(announcement) {
 let ticketsChangedTimer = null;
 
 /**
- * Asks again what the overview shows, its widgets with it, once tickets
- * stopped changing for a moment - a job that changes a hundred tickets nudges a
- * hundred times, and is answered once - and only while the overview is on
- * screen, which is where it is read; another screen asks when it is opened.
+ * Asks again what the overview shows, its widgets with it, and what the ticket
+ * list does, once tickets stopped changing for a moment - a job that changes a
+ * hundred tickets nudges a hundred times, and is answered once - and only for the
+ * one on screen, which is where it is read; another asks when it is opened.
  */
 function ticketsChanged() {
   clearTimeout(ticketsChangedTimer);
 
   ticketsChangedTimer = setTimeout(() => {
     if ($('#view-overview')?.hidden === false) loadOverview().catch((err) => toastFailure(err));
+    ticketListChanged();
   }, 1500);
 }
 
@@ -2723,7 +2724,7 @@ function sizeColumnsToTheirValues(table, rows) {
     [...row.cells].forEach((cell, i) => {
       if (cell.matches('.actions, .pick') || (cell.querySelector('input, select, textarea, button') && !opensItsRecord(cell))) return;
 
-      const value = cell.textContent.trim();
+      const value = widestLine(cell);
       const room = value.length + (cell.querySelector('.sign') ? ICON_MEASURE : 0);
 
       if (room > longest[i].room) longest[i] = { value, room };
@@ -2745,6 +2746,15 @@ function sizeColumnsToTheirValues(table, rows) {
 
   watchTableWidth(table);
   requestAnimationFrame(() => fitOrClaim(table));
+}
+
+/** What a cell asks for room by: its value, or the line that stands under it where that is the longer. */
+function widestLine(cell) {
+  const said = cell.textContent.trim();
+  const under = cell.querySelector(':scope > .under')?.textContent.trim() ?? '';
+  const value = under ? said.slice(0, -under.length).trim() : said;
+
+  return under.length > value.length ? under : value;
 }
 
 /**
@@ -3269,6 +3279,7 @@ const THINGS = {
   systemAddresses: () => t('things.systemAddresses', 'System addresses'),
   dynamicFields: () => t('things.dynamicFields', 'Fields of your own'),
   widgets: () => t('things.widgets', 'Widgets'),
+  searches: () => t('things.searches', 'Saved searches'),
   faqArticles: () => t('things.faqArticles', 'Articles'),
   faqCategories: () => t('things.faqCategories', 'Categories'),
   organisations: () => t('things.organisations', 'Organisations'),
@@ -4668,12 +4679,17 @@ function drawSortHeadings(table, pager) {
 
 /**
  * What a server-paged table is sorted by, as the server's parameters: its
- * column's word and the direction, or nothing for the list's own order.
+ * column's word and the direction, or nothing for the list's own order. A
+ * heading marked data-sort-turned stands for a column the server counts the
+ * other way round than it is read.
  */
 function serverSort(table) {
   const sort = pagerOf(table).sort;
+  if (!sort) return null;
 
-  return sort ? { sort: sort.key, order: sort.descending ? 'desc' : 'asc' } : null;
+  const turned = cellsOf(table.tHead.rows[0])[sort.column].hasAttribute('data-sort-turned');
+
+  return { sort: sort.key, order: sort.descending === turned ? 'asc' : 'desc' };
 }
 
 /**
@@ -13625,7 +13641,8 @@ function dayAndTimeIn(iso, zone) {
 
 /**
  * Fills the ticket screens, for whoever may read tickets: the lists a ticket is
- * described by, the page of tickets, and the one that is open, read again.
+ * described by, the list with what it is asked by, and the ticket that is open,
+ * read again.
  */
 async function loadTickets() {
   if (!can('tickets:read')) return;
@@ -13641,12 +13658,7 @@ async function loadTickets() {
   cache.priorities = priorities?.items ?? [];
   cache.types = types?.items ?? [];
 
-  const filter = $('#form-ticket-filter');
-  if (filter && !beingEdited(filter)) {
-    fillSelect(filter.elements.queue, queueChoices(cache.ticketQueues),
-      { placeholder: t('ticket.allQueues', 'every team'), labelKey: 'label', valueKey: 'value' });
-    fillTicketSearch(filter);
-  }
+  fillTicketSearch();
 
   const form = $('#form-ticket');
   if (form && !beingEdited(form) && !form.elements.id.value) {
@@ -13658,8 +13670,8 @@ async function loadTickets() {
     await Promise.all([searchChoices('ticketContact'), searchChoices('ticketOrganisation')]);
   }
 
-  await loadTicketPage();
   await loadSavedSearches();
+  await readTicketList();
   await loadTold();
   await loadNotifyChoices();
 
@@ -13668,28 +13680,12 @@ async function loadTickets() {
 
 // ---------------------------------------------------------------- overview
 
-/** The overview's tiles, each opening the ticket list searched for what it counts. */
+/** The overview's tiles, each opening the ticket list on what it counts. */
 const OVERVIEW_TILES = [
-  {
-    key: 'owned',
-    label: () => t('overview.owned', 'Yours, still to do'),
-    search: (filter) => { filter.elements.mine.checked = true; },
-  },
-  {
-    key: 'responsible',
-    label: () => t('overview.responsible', 'Yours to answer for'),
-    search: (filter) => { filter.elements.responsible.value = 'me'; },
-  },
-  {
-    key: 'watched',
-    label: () => t('overview.watched', 'Watched by you'),
-    search: (filter) => { filter.elements.watched.checked = true; },
-  },
-  {
-    key: 'overdue',
-    label: () => t('overview.overdueTile', 'Overdue'),
-    search: (filter) => { filter.elements.overdue.checked = true; },
-  },
+  { key: 'owned', label: () => t('overview.owned', 'Yours, still to do'), query: `owner=me&${TO_DO}` },
+  { key: 'responsible', label: () => t('overview.responsible', 'Yours to answer for'), query: `responsible=me&${TO_DO}` },
+  { key: 'watched', label: () => t('overview.watched', 'Watched by you'), query: `watched=true&${TO_DO}` },
+  { key: 'overdue', label: () => t('overview.overdueTile', 'Overdue'), query: `overdue=true&${TO_DO}` },
 ];
 
 /** Fills the overview for whoever reads tickets. */
@@ -13838,18 +13834,19 @@ async function fillWidget(widget) {
   if (widget.kind === 'chart') {
     query.set('by', widget.breakdown);
     const counted = (await api(`/tickets/breakdown?${query}`))?.items ?? [];
+    for (const { id, name } of counted) rememberAgent(id, name);
     body.replaceChildren(widgetChart(widget, counted));
 
     return;
   }
 
   query.set('limit', widget.kind === 'list' ? String(widget.rows) : '1');
-  const page = await api(`/tickets?${query}`);
+  const page = await api(`/tickets?${inListOrder(query)}`);
 
   if (widget.kind === 'count') {
     body.replaceChildren(el('button', {
       type: 'button', class: 'overview-tile',
-      onclick: () => showSavedSearch(widget.search.query),
+      onclick: () => openTicketList(widget.search.query),
     }, el('span', { class: 'overview-value', text: fmtCount(page?.totalCount ?? 0) }),
     el('span', { class: 'overview-label', text: t('widget.found', 'tickets found') })));
 
@@ -13867,8 +13864,7 @@ async function fillWidget(widget) {
 
 /**
  * How many of what a search finds stand with each value of one field, as
- * bars, the most first: each bar opens the ticket list searched for it where
- * the list can search for that value.
+ * bars, the most first: each bar opens the ticket list on what it counts.
  */
 function widgetChart(widget, counted) {
   if (!counted.length) return el('p', { class: 'muted', text: t('ticket.empty', 'No tickets.') });
@@ -13882,12 +13878,20 @@ function widgetChart(widget, counted) {
 
     return el('button', {
       type: 'button', class: 'widget-bar', 'aria-label': `${label}: ${fmtCount(item.count)}`,
-      onclick: () => showSavedSearch(widget.search.query, breakdownSearch(widget.breakdown, item.id)),
+      onclick: () => openTicketList(breakdownQuery(widget, item)),
     },
     el('span', { class: 'widget-bar-label' }, iconOf(breakdownEntry(widget.breakdown, item)?.icon), label),
     el('span', { class: 'widget-bar-track' }, fill),
     el('span', { class: 'widget-bar-count', text: fmtCount(item.count) }));
   }));
+}
+
+/** A chart's search narrowed to what one of its bars counts: the value it stands for, or none for what nobody has. */
+function breakdownQuery(widget, { id }) {
+  const query = new URLSearchParams(widget.search.query);
+  query.set(widget.breakdown, id == null ? 'none' : String(id));
+
+  return query.toString();
 }
 
 /** The team, state, priority or type a value a chart counts by is, where it counts by one of them. */
@@ -13909,34 +13913,6 @@ function breakdownLabel(by, item) {
     case 'state': return statusName(entry.name);
     case 'priority': return priorityName(entry.name);
     default: return ticketTypeName(entry.name);
-  }
-}
-
-/**
- * What the ticket list is asked besides a chart's search when one of its bars
- * is pressed - the value the bar stands for, where the list's filter can ask
- * for it - or nothing.
- */
-function breakdownSearch(by, id) {
-  if (id == null || !['queue', 'state', 'priority', 'type', 'responsible'].includes(by)) return null;
-
-  return (filter) => { filter.elements[by].value = String(id); };
-}
-
-/**
- * Opens the ticket list searched as a saved search searches, and narrowed
- * further where also says how.
- */
-function showSavedSearch(query, also = null) {
-  const filter = $('#form-ticket-filter');
-  switchView('tickets');
-  applySavedSearch(filter, query);
-
-  if (also) {
-    also(filter);
-    $('#ticket-search').open = true;
-    firstPage($('#table-tickets'));
-    loadTicketPage().catch((err) => toastFailure(err));
   }
 }
 
@@ -14098,7 +14074,7 @@ function drawOverviewTiles(overview) {
     type: 'button',
     class: 'overview-tile',
     'data-tile': tile.key,
-    onclick: () => showSearchedTickets(tile.search),
+    onclick: () => openTicketList(tile.query),
   },
   el('span', { class: 'overview-value', text: fmtCount(overview[tile.key]) }),
   el('span', { class: 'overview-label', text: tile.label() }))));
@@ -14118,37 +14094,13 @@ function drawQueueLoads(loads) {
       el('td', { class: 'text' }, el('button', {
         type: 'button',
         class: 'link',
-        onclick: () => showSearchedTickets((filter) => { filter.elements.queue.value = String(load.queueId); }),
+        onclick: () => openTicketList(teamQuery(load.queueId)),
       }, iconOf(queue?.icon), queue ? queuePath(queue, byId) : `#${load.queueId}`)),
       el('td', { class: 'num', text: fmtCount(load.new) }),
       el('td', { class: 'num', text: fmtCount(load.open) }),
       el('td', { class: 'num', text: fmtCount(load.waiting) }),
       el('td', { class: 'num', text: fmtCount(load.overdue) }));
   }), 5, t('overview.noQueues', 'No team reaches you.'));
-}
-
-/**
- * Opens the ticket list searched for what a tile or a queue counts: the search
- * put back to asking for nothing, then given the one thing asked, and folded out
- * again where that thing is one of its further criteria and the reader had
- * folded them away. The script never folds them in: every fold starts open.
- */
-function showSearchedTickets(search) {
-  const filter = $('#form-ticket-filter');
-  if (!filter) return;
-
-  filter.reset();
-  search(filter);
-
-  const further = $('#ticket-search');
-  if ($$('select, input', further).some((field) =>
-    (field.type === 'checkbox' ? field.checked : field.value !== '' && field.name !== 'sort'))) {
-    further.open = true;
-  }
-
-  firstPage($('#table-tickets'));
-  switchView('tickets');
-  loadTicketPage().catch((err) => toastFailure(err));
 }
 
 /** A day of the overview, as the chart's axis writes it. */
@@ -14504,217 +14456,6 @@ function wireReport() {
   form.addEventListener('change', () => loadReport().catch((err) => toastFailure(err)));
 }
 
-/**
- * Fills the search's choices with every value tickets can carry, retired ones
- * included: a ticket keeps a retired state or priority, and the search has to
- * be able to find it by one.
- */
-function fillTicketSearch(filter) {
-  const any = { placeholder: t('ticket.any', 'any'), labelKey: 'label', valueKey: 'value' };
-
-  fillSelect(filter.elements.state,
-    cache.states.map((state) => ({ value: String(state.id), label: statusName(state.name) })), any);
-  fillSelect(filter.elements.priority,
-    cache.priorities.map((priority) => ({ value: String(priority.id), label: priorityName(priority.name) })), any);
-  fillSelect(filter.elements.type,
-    cache.types.map((type) => ({ value: String(type.id), label: ticketTypeName(type.name) })), any);
-  fillSelect(filter.elements.serviceLevel,
-    cache.levels.map((level) => ({ value: String(level.id), label: level.name })), any);
-}
-
-/**
- * What the search asks for beyond the queue and the words, as the listing's
- * query takes it: only what is chosen, so that an untouched search asks for
- * nothing.
- */
-function ticketSearchQuery(filter, query) {
-  const chosen = filter.elements;
-
-  for (const name of ['state', 'priority', 'type', 'serviceLevel', 'responsible', 'locked',
-    'createdFrom', 'createdTo', 'changedFrom', 'changedTo']) {
-    if (chosen[name].value) query.set(name, chosen[name].value);
-  }
-
-  if (chosen.text.value.trim()) query.set('text', chosen.text.value.trim());
-  if (chosen.watched.checked) query.set('watched', 'true');
-  if (chosen.overdue.checked) query.set('overdue', 'true');
-  if (chosen.covering.checked) query.set('covering', 'true');
-
-  const [sort, order] = chosen.sort.value.split('-');
-  if (sort && sort !== 'changed') query.set('sort', sort);
-  if (order === 'asc') query.set('order', 'asc');
-}
-
-/**
- * What the filter asks the ticket list for, without the page: what a saved
- * search keeps, and what the list is asked with before the page is added.
- */
-function listingQuery(filter) {
-  const query = new URLSearchParams();
-
-  if (filter.elements.queue.value) query.set('queue', filter.elements.queue.value);
-  if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
-  if (filter.elements.unfinished.checked) query.set('unfinished', 'true');
-  if (filter.elements.mine.checked) query.set('owner', 'me');
-  ticketSearchQuery(filter, query);
-
-  return query;
-}
-
-/**
- * Puts the filter where a saved search had it: back to asking for nothing,
- * then every field the query names, the further criteria folded out where it
- * names one of them. A list the listing takes but a field cannot show - more
- * than one state - is shown by its first.
- */
-function applySavedSearch(filter, query) {
-  filter.reset();
-
-  const given = new URLSearchParams(query);
-  const first = (name) => (given.get(name) ?? '').split(',')[0];
-
-  filter.elements.queue.value = given.get('queue') ?? '';
-  filter.elements.q.value = given.get('q') ?? '';
-  filter.elements.unfinished.checked = given.get('unfinished') === 'true';
-  filter.elements.mine.checked = given.get('owner') === 'me';
-
-  for (const name of ['state', 'priority', 'type']) filter.elements[name].value = first(name);
-  for (const name of ['serviceLevel', 'responsible', 'locked']) filter.elements[name].value = given.get(name) ?? '';
-  for (const name of ['createdFrom', 'createdTo', 'changedFrom', 'changedTo']) {
-    setDateField(filter.elements[name], given.get(name) ?? '');
-  }
-
-  filter.elements.text.value = given.get('text') ?? '';
-  filter.elements.watched.checked = given.get('watched') === 'true';
-  filter.elements.overdue.checked = given.get('overdue') === 'true';
-  filter.elements.covering.checked = given.get('covering') === 'true';
-  filter.elements.sort.value = [given.get('sort') ?? 'changed', given.get('order') === 'asc' ? 'asc' : '']
-    .filter(Boolean).join('-');
-
-  if (['state', 'priority', 'type', 'serviceLevel', 'responsible', 'locked', 'createdFrom', 'createdTo',
-    'changedFrom', 'changedTo', 'text', 'watched', 'overdue', 'covering', 'sort'].some((name) => given.has(name))) {
-    $('#ticket-search').open = true;
-  }
-
-  firstPage($('#table-tickets'));
-  loadTicketPage().catch((err) => toastFailure(err));
-}
-
-/**
- * The searches this agent saved, offered to run, and after them those the
- * other agents share, each under its owner's name. chosen is the one to stand
- * chosen once they are drawn again.
- */
-async function loadSavedSearches(chosen = '') {
-  const form = $('#form-ticket-saved');
-  if (!form || !can('tickets:read')) return;
-
-  const saved = (await api('/me/ticket-searches'))?.items ?? [];
-  cache.savedSearches = saved;
-
-  fillSelect(form.elements.saved,
-    saved.filter((search) => search.mine).map((search) => ({ value: String(search.id), label: search.name })),
-    { placeholder: t('ticket.savedSearchPick', 'a saved search…'), labelKey: 'label', valueKey: 'value' });
-
-  const shared = saved.filter((search) => !search.mine);
-  if (shared.length) {
-    form.elements.saved.append(el('optgroup', { label: t('ticket.sharedSearches', 'Shared by other agents') },
-      ...shared.map((search) => el('option', { value: String(search.id), text: `${search.name} – ${search.ownerName}` }))));
-  }
-
-  if (chosen && saved.some((search) => String(search.id) === chosen)) form.elements.saved.value = chosen;
-  showSavedSearchActions(form);
-}
-
-/**
- * Offers what can be done to the search chosen: sharing it or not, and letting
- * it go - only for one of the agent's own, since another's shared search is
- * theirs to change.
- */
-function showSavedSearchActions(form) {
-  const chosen = cache.savedSearches.find((search) => String(search.id) === form.elements.saved.value);
-  const share = $('#ticket-saved-share');
-
-  $('#ticket-saved-delete').hidden = !chosen?.mine;
-  share.hidden = !chosen?.mine;
-
-  if (chosen?.mine) {
-    share.textContent = chosen.shared
-      ? t('ticket.unshareSearch', 'stop sharing it')
-      : t('ticket.shareSavedSearch', 'share it with every agent');
-  }
-}
-
-/** Wires the saved searches: one chosen is run, the search as it stands kept, the chosen one let go. */
-function wireSavedSearches(filter) {
-  const form = $('#form-ticket-saved');
-  if (!form) return;
-
-  form.elements.saved.addEventListener('change', () => {
-    const chosen = cache.savedSearches.find((search) => String(search.id) === form.elements.saved.value);
-    showSavedSearchActions(form);
-
-    if (chosen) applySavedSearch(filter, chosen.query);
-  });
-
-  $('#ticket-saved-share').addEventListener('click', () => {
-    const id = form.elements.saved.value;
-    const chosen = cache.savedSearches.find((search) => String(search.id) === id);
-    if (!chosen?.mine) return;
-
-    mutate(() => api(`/me/ticket-searches/${id}`, { method: 'PUT', body: JSON.stringify({ shared: !chosen.shared }) }),
-      chosen.shared
-        ? t('ticket.searchUnshared', 'The search is yours alone again.')
-        : t('ticket.searchShared', 'The search is shared with every agent.'),
-      () => loadSavedSearches(id));
-  });
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-
-    saveForm(form, () => api('/me/ticket-searches', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: form.elements.name.value.trim(), query: listingQuery(filter).toString(),
-        shared: form.elements.shared.checked,
-      }),
-    }), t('ticket.searchSaved', 'Search saved.'), async (saved) => {
-      form.elements.name.value = '';
-      form.elements.shared.checked = false;
-      await loadSavedSearches(saved?.id ? String(saved.id) : '');
-    });
-  });
-
-  $('#ticket-saved-delete').addEventListener('click', () => {
-    const id = form.elements.saved.value;
-    if (!id) return;
-
-    mutate(() => api(`/me/ticket-searches/${id}`, { method: 'DELETE' }),
-      t('ticket.savedSearchDeleted', 'Saved search deleted.'), loadSavedSearches);
-  });
-}
-
-/** Puts every criterion of the search back to asking for nothing. */
-function clearTicketSearch(filter) {
-  for (const field of $$('select, input', $('#ticket-search'))) {
-    if (field.type === 'checkbox') field.checked = false;
-    else if (field.type === 'date') setDateField(field, '');
-    else if (field.tagName === 'SELECT') field.selectedIndex = 0;
-    else if (!field.classList.contains('date-shown')) field.value = '';
-  }
-
-  filter.dispatchEvent(new Event('change'));
-}
-
-/** Queues as choices, by their place in the tree. */
-function queueChoices(queues) {
-  const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
-
-  return queues
-    .map((queue) => ({ value: String(queue.id), label: queuePath(queue, byId) }))
-    .sort((a, b) => a.label.localeCompare(b.label));
-}
-
 // --------------------------------------------------------- what I was told
 
 /**
@@ -14824,44 +14565,6 @@ function wireTold() {
   $('#told-all-read').addEventListener('click', () => mutate(
     () => api('/me/notifications/read', { method: 'PUT' }), null, loadTold));
   choices.addEventListener('submit', (e) => { e.preventDefault(); saveNotifyChoices(choices); });
-}
-
-/** Reads the page of tickets the filter asks for, and draws it. */
-async function loadTicketPage() {
-  const table = $('#table-tickets');
-  const filter = $('#form-ticket-filter');
-  if (!table || !filter) return;
-
-  const newest = beginLoad(table);
-  const page = await api(`/tickets?${serverPageQuery(table, listingQuery(filter))}`);
-  if (!newest()) return;
-
-  const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
-
-  fillTable(table.tBodies[0], (page?.items ?? []).map((ticket) => ticketRow(ticket, byId)), 8,
-    t('ticket.empty', 'No tickets.'));
-  pagedOnServer(table, page?.totalCount ?? 0);
-}
-
-/** One ticket as a row of the list. */
-function ticketRow(ticket, byId) {
-  const state = cache.states.find((candidate) => candidate.id === ticket.stateId);
-  const priority = cache.priorities.find((candidate) => candidate.id === ticket.priorityId);
-  const queue = byId.get(ticket.queueId);
-
-  return el('tr', {},
-    el('td', { class: 'text' },
-      el('button', { class: 'link', text: ticket.number, onclick: () => openTicket(ticket.id) })),
-    el('td', { class: 'text' },
-      ticket.escalated ? el('span', { class: 'escalated', text: t('sla.overdue', 'overdue') }) : null,
-      ticket.title),
-    el('td', { class: 'text', text: ticket.contactName || ticket.organisationName || '–' }),
-    el('td', { class: 'text' }, iconOf(queue?.icon), queue ? queuePath(queue, byId) : `#${ticket.queueId}`),
-    el('td', {}, state ? statusBadge(state) : el('span', { text: `#${ticket.stateId}` })),
-    el('td', { class: 'text' }, iconOf(priority?.icon), priority ? priorityName(priority.name) : ''),
-    el('td', { class: 'text', text: ticket.ownerName || '–' }),
-    el('td', { text: fmtMoment(ticket.updatedAt) }),
-  );
 }
 
 /**
@@ -15558,29 +15261,8 @@ function fileSize(bytes) {
 
 /** Wires the ticket screens' forms and buttons. */
 function wireTickets() {
-  const filter = $('#form-ticket-filter');
-
-  const refilter = () => {
-    firstPage($('#table-tickets'));
-    loadTicketPage();
-  };
-
-  SERVER_PAGE_LOADERS['table-tickets'] = () => loadTicketPage().catch((err) => toastFailure(err));
-
-  filter.addEventListener('submit', (e) => { e.preventDefault(); refilter(); });
-  filter.addEventListener('change', refilter);
-
-  let typing;
-  for (const words of [filter.elements.q, filter.elements.text]) {
-    words.addEventListener('input', () => {
-      clearTimeout(typing);
-      typing = setTimeout(refilter, 300);
-    });
-  }
-
-  $('#ticket-search-clear').addEventListener('click', () => clearTicketSearch(filter));
-  wireSavedSearches(filter);
-
+  wireTicketList();
+  wireTicketSearch();
   wireReport();
 
   $('#ticket-close').addEventListener('click', closeTicket);
@@ -16993,6 +16675,15 @@ function queuePath(queue, byId) {
   }
 
   return names.join(' › ');
+}
+
+/** Queues as choices, by their place in the tree. */
+function queueChoices(queues) {
+  const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
+
+  return queues
+    .map((queue) => ({ value: String(queue.id), label: queuePath(queue, byId) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 /** Whether a queue sits under another - or is it - however many levels down. */
@@ -20367,10 +20058,8 @@ function forgetTheLastAccount() {
   assetLists.definitions.clear();
   closeConfigItem();
   $('#form-configitem-filter').reset();
-  // And the searches the last account saved, which the list emptied on the way
-  // out does not take with it.
-  cache.savedSearches = [];
-  $('#ticket-saved-delete').hidden = true;
+  forgetTheTicketList();
+  forgetTheTicketSearch();
   // And the overview and the statistics, which count the last account's work and
   // name its queues.
   cache.overviewDays = [];
@@ -20979,13 +20668,40 @@ const TOUR_STEPS = [
       'The same figures for each team, priority, type, owner, organisation or service level the span\'s tickets carry.'),
   },
   {
+    target: '#ticket-teams-card',
+    view: 'tickets',
+    permission: 'tickets:read',
+    title: () => t('tour.ticketTeams.title', 'What stands in each team'),
+    text: () => t('tour.ticketTeams.text',
+      'Press a team to see its tickets. The numbers beside it say how many of those still to do are free '
+      + 'and how many there are. The list opens with the teams you follow.'),
+  },
+  {
+    target: '#ticket-saved-card',
+    view: 'tickets',
+    permission: 'tickets:read',
+    title: () => t('tour.savedSearches.title', 'Searches you come back to'),
+    text: () => t('tour.savedSearches.text',
+      'Every search you kept under a name, and those other agents share, one press away. Behind the ⋯ of one '
+      + 'of your own you rename, share or delete it.'),
+  },
+  {
+    target: '#ticket-search-card',
+    view: 'tickets',
+    permission: 'tickets:read',
+    title: () => t('tour.ticketSearch.title', 'Finding any ticket'),
+    text: () => t('tour.ticketSearch.text',
+      'Look for a number, or for words from a title or an article, in finished tickets as well. More criteria '
+      + 'narrow the list as you choose them, and what it shows is kept there as a search under a name.'),
+  },
+  {
     target: '#ticket-list-card',
     view: 'tickets',
     permission: 'tickets:read',
     title: () => t('tour.tickets.title', 'The tickets of your teams'),
     text: () => t('tour.tickets.text',
-      'Every ticket in a team your roles reach, what is still to do first. Open one by its number '
-      + 'to read what was written in it, write in it, and see what happened to it.'),
+      'The tickets you asked for, the newest first; a heading sorts them otherwise. Press one to read what was '
+      + 'written in it, write in it, and see what happened to it.'),
   },
   {
     target: '#form-ticket',
@@ -27577,9 +27293,11 @@ function formInHand(target) {
   return shown.length === 1 ? shown[0] : null;
 }
 
-/** A form's default button, its first submit button - the one Enter in a field presses - or null. */
+/** A form's default button, its first submit button - the one Enter in a field presses - or null, as for a search, which saves nothing. */
 function defaultSubmit(form) {
-  return form ? [...form.elements].find((control) => control.type === 'submit') ?? null : null;
+  if (!form || form.getAttribute('role') === 'search') return null;
+
+  return [...form.elements].find((control) => control.type === 'submit') ?? null;
 }
 
 /** The places the navigation offers this reader, in its order, which a digit counts in. */
@@ -28026,7 +27744,8 @@ function isSettingsArea(name) {
   return $$('#settings-areas .tab[data-view]').some((tab) => tab.dataset.view === name);
 }
 
-function switchView(name) {
+/** Shows a screen. The first of all is filled already and is not read again on arrival. */
+function switchView(name, { first = false } = {}) {
   name = viewTheReaderMayHave(name);
 
   // Settings in the account's menu stands for every area of it, so it is the
@@ -28078,9 +27797,12 @@ function switchView(name) {
   // offers them may have changed since it was last drawn.
   if (name === 'welcome') renderWelcome();
 
-  // And what the reader was told, which other people's changes add to while
-  // nothing on this page moves.
-  if (name === 'tickets') loadTold().catch((err) => toastFailure(err));
+  // And what the reader was told and the tickets themselves, which other people
+  // change while nothing on this page moves.
+  if (name === 'tickets') {
+    loadTold().catch((err) => toastFailure(err));
+    if (arriving && !first) readTicketList().catch((err) => toastFailure(err));
+  }
 
   // The log viewer polls, so it follows the screen it lives on rather than
   // running for as long as the tab is open.
@@ -28167,7 +27889,7 @@ function rememberView(name) {
 function openTheStartingView() {
   document.documentElement.dataset.loaded = 'no';
 
-  switchView(startingView());
+  switchView(startingView(), { first: true });
 
   document.documentElement.dataset.loaded = 'yes';
 }

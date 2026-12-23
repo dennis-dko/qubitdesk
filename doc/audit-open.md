@@ -18,24 +18,7 @@ What is below was raised and is not recorded as decided anywhere.
 
 ## Decisions waiting on the maintainer
 
-- The ticket list scrolls sideways on every screen narrower than 1,929 pixels:
-  its eight columns need 1,285 pixels, and the content column is 1,080 there,
-  as decided on 2026-11-30 so that the backdrop's pulse and clock stay beside
-  the cards. Owner and Changed lie off to the right until the list is
-  scrolled. Three ways out, each a matter of taste rather than of correctness:
-  let the ticket list alone use more of a wide screen, covering part of the
-  backdrop; shorten what is wide - the number's pill and the date in Changed;
-  or show fewer columns until a heading asks for more. Raised on 2026-12-19
-  while taking the README's pictures, whose picture of the list is taken on a
-  screen wide enough to show them all.
-- On a telephone the ticket list stands several screens below the top of the
-  Tickets screen: every fold starts open, as decided on 2026-12-04, and the
-  search's More criteria hold a dozen fields, so whoever opens Tickets in the
-  app sees a form and scrolls past it to reach a ticket. Ways out: keep it; let
-  that one fold start closed on a screen too narrow for the form beside the
-  list; or stand the list above the search on a telephone. Raised on
-  2026-12-20 while photographing the Android app, whose picture of the list is
-  taken after scrolling past the form.
+None at the moment.
 
 ## Measurements reading cannot make
 

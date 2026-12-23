@@ -79,14 +79,10 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 	// German picture further down is of the glance.
 	p.showTabOf("#overview-mine-card")
 
-	// On a screen wide enough for the content column to reach its 1,440 pixels,
-	// where the list shows every column: below 1,929 pixels it scrolls sideways,
-	// which doc/audit-open.md puts to the maintainer.
-	p.run("a wide screen", chromedp.EmulateViewport(2600, 1000))
+	// On a screen wide enough for the list to show every column beside the teams.
+	p.run("a wide screen", chromedp.EmulateViewport(1920, 1000))
 	p.showView("tickets")
-	p.run("fold the criteria away", chromedp.Evaluate(
-		`document.querySelectorAll('#ticket-list-card details').forEach((more) => { more.open = false; })`, nil))
-	p.shootCard(into, "ticketlist", "#ticket-list-card")
+	p.shoot(into, "ticketlist")
 	p.run("a desktop again", chromedp.EmulateViewport(1440, 900))
 	p.pressRowOf("#table-tickets", "The VPN connection drops")
 	p.waitShown("#ticket-articles")

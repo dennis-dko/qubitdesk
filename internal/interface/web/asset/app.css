@@ -1117,7 +1117,7 @@ button {
    list is written three times more: for the shadow below, for the lift under
    the pointer and for a touch screen. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell)) {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold)) {
   min-height: var(--control);
   padding: 0 22px;
 }
@@ -1125,7 +1125,7 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
 /* The form's own answer, in the neon, with a sheen along its top and lifted off
    the card on a glow of its own colour. */
 button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item,
-  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, :disabled)) {
+  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, :disabled)) {
   background: var(--neon);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
   color: #fff;
@@ -1143,7 +1143,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
      for on 2026-12-01, when a button only grew lighter under the pointer. Not
      one that is turned off, and not where somebody asked for less motion. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, :disabled)):hover {
+    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, :disabled)):hover {
     transform: translateY(-1px);
   }
 }
@@ -1157,7 +1157,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
    the accent as well, see button.secondary:active. The maintainer's choice on
    2026-12-02 of three drawn side by side: B, a breath of the accent. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, :disabled)):active {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, :disabled)):active {
   transform: scale(0.97);
 }
 
@@ -2042,9 +2042,11 @@ body:has(.form-overlay) { overflow: hidden; }
 }
 
 /* The ⋯ itself: round, in the accent, and tinted while its menu is open, which
-   says whose menu it is - in a table's row, and at the head of a widget. */
+   says whose menu it is - in a table's row, at the head of a widget and beside a
+   kept search. */
 td.actions > .row-more,
-.widget-head > .row-more {
+.widget-head > .row-more,
+.lane-row > .row-more {
   background: none;
   border-radius: 50%;
   color: var(--accent);
@@ -2057,25 +2059,29 @@ td.actions > .row-more,
 }
 
 td.actions > .row-more > svg,
-.widget-head > .row-more > svg {
+.widget-head > .row-more > svg,
+.lane-row > .row-more > svg {
   fill: currentColor;
   height: 18px;
   width: 18px;
 }
 
 td.actions > .row-more[aria-expanded="true"],
-.widget-head > .row-more[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 17%, transparent); }
+.widget-head > .row-more[aria-expanded="true"],
+.lane-row > .row-more[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 17%, transparent); }
 
 @media (hover: hover) {
   td.actions > .row-more:hover,
-  .widget-head > .row-more:hover {
+  .widget-head > .row-more:hover,
+  .lane-row > .row-more:hover {
     background: color-mix(in srgb, var(--accent) 17%, transparent);
     filter: none;
   }
 }
 
 td.actions > .row-more:active,
-.widget-head > .row-more:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.widget-head > .row-more:active,
+.lane-row > .row-more:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 
 /* No box at all while there is nothing to count. An empty flex box is still a
    box the margins round it cannot collapse through, and it stood every card's
@@ -2122,6 +2128,211 @@ dd:has(> .sign) { padding-inline-start: 1.7em; text-indent: -1.7em; }
 }
 td > .status { white-space: nowrap; }
 .status > .sign { color: inherit; height: 14px; margin: 0; width: 14px; }
+
+/* The ticket list: what the tickets can be asked by beside them, and above them
+   where the table would be left too little of the window - ticketlist.js folds the
+   lanes in there. As wide as the window, unlike every other screen, as the design
+   the maintainer approved on 2026-12-21 has it: a line of the table is all there
+   is to know of a ticket at a glance, and one of thirteen columns folds or
+   scrolls in anything less. What stands under the list is read and filled in, and
+   keeps to a width that is good for that. */
+main:has(> #view-tickets:not([hidden])) { max-width: none; }
+#view-tickets > .card { margin-inline: auto; max-width: 1440px; }
+#table-tickets { font-size: 14px; }
+
+.lanes {
+  align-items: start;
+  display: grid;
+  gap: 20px;
+  grid-template-columns: clamp(240px, 19vw, 300px) minmax(0, 1fr);
+  margin-bottom: 20px;
+}
+
+/* A column of its own in each, or the cards would be as wide as the table is. */
+.lane-side, .lane-main { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.lanes .card { margin: 0; }
+
+@media (max-width: 1000px) {
+  .lanes { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* A card to pick from folds to its heading, which is one all the same: in the
+   text's colour, with the arrow of a fold at its end. Drawn before the words and
+   ordered after them, because what stands after a summary's is the finger's. */
+.lane-card > summary {
+  align-items: center;
+  color: var(--text);
+  display: flex;
+  justify-content: space-between;
+}
+
+.lane-card > summary > h2 { margin: 0; }
+.lane-card[open] > summary { margin-bottom: 10px; }
+.lane-card > :last-child { margin-bottom: 0; }
+
+.lane-card > summary::before,
+.lane-fold::before {
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  content: '';
+  flex: none;
+  height: 8px;
+  order: 1;
+  transform: rotate(-45deg);
+  width: 8px;
+}
+
+.lane-card[open] > summary::before,
+.lane-fold[aria-expanded="true"]::before { transform: rotate(45deg); }
+
+.lane-list { --line-button: 30px; display: grid; gap: 2px; list-style: none; margin: 0; padding: 0; }
+.lane-list .lane-list { margin-inline-start: 18px; }
+
+/* A line with a button of its own, which stands on it at its end: the line is
+   tinted whole, and the numbers of every other line under the numbers of this. */
+.lane-row { align-items: center; display: grid; }
+.lane-row > button { grid-area: 1 / 1; }
+.lane-row > :is(.lane-fold, .row-more) { justify-self: end; margin-inline-end: 4px; }
+.lane-list .lane-row > .lane-pick,
+#ticket-teams:has(.lane-fold) .lane-pick { padding-inline-end: calc(var(--line-button) + 8px); }
+
+/* The whole line is what is pressed, and the one the list shows is tinted. */
+.lane-pick {
+  align-items: center;
+  background: none;
+  border-radius: 10px;
+  color: inherit;
+  display: flex;
+  flex: 1;
+  font-weight: 400;
+  gap: 4px 8px;
+  justify-content: flex-start;
+  min-height: 36px;
+  min-width: 0;
+  padding: 6px 10px;
+  text-align: start;
+  width: 100%;
+}
+
+.lane-pick > .sign { margin: 0; }
+.lane-pick[aria-current="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
+.lane-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lane-count { color: var(--muted); flex: none; font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 400; }
+
+.lane-fold {
+  background: none;
+  border-radius: 50%;
+  display: grid;
+  height: var(--line-button);
+  padding: 0;
+  place-items: center;
+  width: var(--line-button);
+}
+
+@media (hover: hover) {
+  .lane-pick:hover, .lane-fold:hover { filter: none; }
+  .lane-pick:hover:not([aria-current="true"]), .lane-fold:hover { background: var(--quiet); }
+}
+
+/* The search: its box takes what the buttons beside it leave. */
+.search-line { align-items: center; display: flex; flex-wrap: wrap; gap: var(--button-space); }
+.search-line > label { flex: 1 1 260px; }
+#ticket-search { margin-top: var(--line-space); }
+
+/* The list's own filter, small beside its heading. */
+.list-narrow { display: flex; flex-wrap: wrap; gap: 8px; }
+.list-narrow > label { flex: 1 1 180px; }
+.list-narrow :is(input, select) { font-size: 14px; min-height: 40px; padding-inline: 16px; }
+.card-head p { margin: 2px 0 0; }
+
+/* A row that opens its ticket wherever it is pressed. */
+tr.opens { cursor: pointer; }
+tr.unread > [data-column="title"] { font-weight: 600; }
+
+@media (hover: hover) {
+  tr.opens:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+}
+
+/* A line of its own under a cell's value: the person a ticket is for, under the
+   organisation they are from. */
+.under { display: block; }
+
+/* An icon that stands for its words rather than before them, over its column and
+   in it. */
+.sign-heading > .sign, .sign-alone > .sign { margin: 0; }
+.sign-alone { align-items: center; display: inline-flex; gap: 6px; vertical-align: middle; }
+
+/* How many articles are unread: a round of the accent, wider for more digits. */
+.unread-mark {
+  background: var(--accent);
+  border-radius: 999px;
+  color: var(--accent-text);
+  display: inline-block;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 20px;
+  min-width: 20px;
+  padding: 0 6px;
+  text-align: center;
+}
+
+/* On a telephone a ticket is read down rather than across, where all but its
+   number stood past the edge: how urgent it is, its number and its signs on a
+   line, what it is about under them, and then the rest, each after its heading's
+   word where it would not say itself what it is. The headings stay over the list
+   to sort it by, on a line that scrolls. */
+@media (max-width: 600px) {
+  #table-tickets, #table-tickets > tbody { display: block; }
+
+  #table-tickets > thead {
+    background: var(--glass-pinned);
+    display: block;
+    overflow-x: auto;
+    position: sticky;
+    scrollbar-width: none;
+    top: 0;
+    z-index: 1;
+  }
+
+  #table-tickets > thead > tr { display: flex; }
+  #table-tickets > thead th { align-content: center; flex: none; }
+  #table-tickets > thead th[data-column] { display: none; }
+
+  #table-tickets tr.opens {
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    padding-block: 6px 12px;
+  }
+
+  #table-tickets tr.opens:last-child { border-bottom: 0; }
+
+  #table-tickets tr.opens > td {
+    border: 0;
+    color: var(--muted);
+    font-size: 13px;
+    min-width: 0;
+    order: 2;
+    padding: 0;
+    text-indent: 0;
+  }
+
+  #table-tickets tr.opens > td:is(:empty, .nobody) { display: none; }
+
+  #table-tickets tr.opens > td:is([data-column="priority"], [data-column="unread"], [data-column="watching"],
+  [data-column="number"], [data-column="locked"]) { color: inherit; order: 0; }
+
+  #table-tickets tr.opens > [data-column="number"] { margin-inline-end: auto; }
+  #table-tickets tr.opens > [data-column="title"] { color: inherit; flex-basis: 100%; font-size: inherit; order: 1; }
+  #table-tickets .under { display: inline; }
+  #table-tickets .under::before { content: ', '; }
+
+  #table-tickets tr.opens > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
+  [data-column="age"])::before { content: attr(data-label) ': '; }
+}
 
 /* One ticket: what it is as pairs of a word and its value, and what was written
    in it as it was written - its own line breaks kept, and a long word broken
@@ -5300,7 +5511,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell)),
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     min-height: var(--control);
@@ -5314,7 +5525,10 @@ input[readonly]:focus, textarea[readonly]:focus {
 
   /* As wide as it is now high, so it stays round under a finger. */
   td.actions > .row-more,
-  .widget-head > .row-more { width: 44px; }
+  .widget-head > .row-more,
+  .lane-row > .row-more { width: 44px; }
+  .lane-list { --line-button: 44px; }
+  .lane-pick, .list-narrow :is(input, select) { min-height: 44px; }
 
   /* A summary is pressed to open what it heads, and is a line of text. The 44
      pixels a finger needs are drawn round it by nothing rather than added to

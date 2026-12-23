@@ -202,6 +202,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		"form-organisation": `#table-organisation tbody td.actions button.link:not(.danger)`,
 		"form-contact":      `#table-contact tbody td.actions button.link:not(.danger)`,
 		"form-ticket":       `#table-tickets tbody button.link`,
+		"form-ticket-saved": `#ticket-saved [data-action="edit"]`,
 		"form-sysconfig":    `#table-sysconfig tbody td.actions button.link`,
 		"form-calendar":     `#table-calendar tbody td.actions button.link:not(.danger)`,
 		"form-sla":          `#table-sla tbody td.actions button.link:not(.danger)`,
@@ -295,7 +296,8 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 
 		if (form.elements.id.value) left.push(name + ' still holds the id ' + form.elements.id.value);
 		if (cancel && !cancel.hidden) left.push(name + ' still offers to cancel the editing');
-		if (heading && !heading.dataset.i18n) left.push(name + ' is still headed ' + JSON.stringify(heading.textContent.trim()));
+		if (!heading) left.push(name + ' has no heading of its name to be read');
+		else if (!heading.dataset.i18n) left.push(name + ' is still headed ' + JSON.stringify(heading.textContent.trim()));
 
 		return left;
 	}))`, &left)

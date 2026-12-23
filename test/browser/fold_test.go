@@ -14,11 +14,12 @@ import (
 
 // TestEveryFoldLooksAlike holds every fold, a summary that opens what it heads,
 // to one look: the muted colour with a pointer, bold, at the size of the text
-// around it. There are six: the ticket search's further criteria, a ticket's
-// history, a chart's figures as a table, what each right allows, the two-factor
-// key to type in by hand and the technical details under a refusal. In the time
-// recording this was cloned from they came in three sizes, two colours and two
-// weights, and so read as different kinds of thing.
+// around it. There are five: a ticket's history, a chart's figures as a table,
+// what each right allows, the two-factor key to type in by hand and the technical
+// details under a refusal. In the time recording this was cloned from they came in
+// three sizes, two colours and two weights, and so read as different kinds of
+// thing. A card that folds to its heading is no such line: its summary is the
+// card's heading, and looks as one.
 func TestEveryFoldLooksAlike(t *testing.T) {
 	t.Parallel()
 
@@ -44,7 +45,6 @@ func TestEveryFoldLooksAlike(t *testing.T) {
 		document.querySelector('#form-role').append(refusal);
 
 		const folds = {
-			'the further criteria': look(document.querySelector('#ticket-search > summary')),
 			'a ticket\'s history': look(document.querySelector('#ticket-history > summary')),
 			'a chart as a table': look(document.querySelector('.overview-table > summary')),
 			'the rights legend': look(document.querySelector('#permission-legend > summary')),
@@ -64,8 +64,8 @@ func TestEveryFoldLooksAlike(t *testing.T) {
 		return { folds, text: getComputedStyle(document.body).fontSize, muted };
 	})())`, &looks)
 
-	if len(looks.Folds) != 6 {
-		t.Fatalf("measured %d folds, want the six this was written for", len(looks.Folds))
+	if len(looks.Folds) != 5 {
+		t.Fatalf("measured %d folds, want the five this was written for", len(looks.Folds))
 	}
 
 	for name, look := range looks.Folds {
@@ -88,8 +88,10 @@ func TestEveryFoldLooksAlike(t *testing.T) {
 // further from or nearer to what is around it than the fold space: the element
 // above it, the element below it, and, opened, what it unfolds under its line.
 // A fold at the foot of its container has the container's padding under it
-// rather than the space. A closed fold is opened for the measuring and closed
-// again.
+// rather than the space. A fold is opened to measure what it unfolds, closed to
+// measure what stands under it - an open one is followed by what it unfolded -
+// and left as it was found. A card that folds to its heading stands the space of
+// the cards from its neighbours and is passed over.
 //
 // Measured from the words of its line rather than from its box, because the
 // words are what somebody sees: room added round them for a finger is not space
@@ -126,7 +128,7 @@ const measureFoldSpace = `JSON.stringify((() => {
 	const problems = [];
 
 	for (const fold of document.querySelectorAll('.view:not([hidden]) details, #login-screen:not([hidden]) details')) {
-		if (!seen(fold)) continue;
+		if (!seen(fold) || fold.classList.contains('card')) continue;
 
 		const wasOpen = fold.open;
 		fold.open = true;
@@ -149,7 +151,7 @@ const measureFoldSpace = `JSON.stringify((() => {
 				+ Math.round(first.getBoundingClientRect().top - line.bottom) + 'px under its line');
 		}
 
-		fold.open = wasOpen;
+		fold.open = false;
 
 		const closed = summary ? words(summary) : fold.getBoundingClientRect();
 
@@ -159,6 +161,8 @@ const measureFoldSpace = `JSON.stringify((() => {
 		if (below && Math.abs(below.getBoundingClientRect().top - closed.bottom - space) > 1) {
 			problems.push(named(fold) + ': ' + Math.round(below.getBoundingClientRect().top - closed.bottom) + 'px above ' + named(below));
 		}
+
+		fold.open = wasOpen;
 	}
 
 	return problems;
@@ -180,9 +184,9 @@ func TestEveryFoldStandsTheFoldSpaceFromItsNeighbours(t *testing.T) {
 	walkEveryScreen(t, (*page).checkFolds)
 }
 
-// TestTheFoldsStandTheSameSpaceAtEveryWidth measures the ticket search's further
-// criteria and what each right allows on a laptop, on the maintainer's own wide
-// screen and on a telephone.
+// TestTheFoldsStandTheSameSpaceAtEveryWidth measures a ticket's history and what
+// each right allows on a laptop, on the maintainer's own wide screen and on a
+// telephone.
 //
 // He asked on 2026-11-30, in the time recording this was cloned from, naming its
 // one-line booking's fold and the rights legend. Measured there before the
@@ -194,6 +198,8 @@ func TestTheFoldsStandTheSameSpaceAtEveryWidth(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.' });`)
 
 	for _, size := range []struct {
 		w, h  int64
@@ -209,7 +215,8 @@ func TestTheFoldsStandTheSameSpaceAtEveryWidth(t *testing.T) {
 		p.run("a window of "+at, chromedp.EmulateViewport(size.w, size.h, how...))
 
 		p.run("open the tickets", chromedp.Evaluate(`switchView('tickets')`, nil))
-		p.waitShown("#ticket-search")
+		p.openTicketTitled("Printer jams")
+		p.waitShown("#ticket-history")
 		p.checkFolds(t, "the tickets at "+at)
 
 		// The legend stands in the role's window since 2026-12-01, which is closed

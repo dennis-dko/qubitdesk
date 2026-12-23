@@ -141,3 +141,53 @@ func TestATitleThatOpensItsRecordHasTheRoomOfItsWords(t *testing.T) {
 		t.Errorf("the knowledge base stands an article's title in %.0f pixels, where its words ask for %.0f", got.Width, got.Wanted)
 	}
 }
+
+// TestACellOfTwoLinesHasTheRoomOfTheLongerOne holds a column whose cells say one
+// thing under another - the person a ticket is for, under their organisation - to
+// the longer of the two lines. Read as one text the two asked for twice the room
+// either needs, and pushed the columns after them past the edge.
+func TestACellOfTwoLinesHasTheRoomOfTheLongerOne(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		const harbour = await send('/organisations', { name: 'Harbour Logistics' });
+		const contact = await send('/contacts', { firstName: 'Bernadette', lastName: 'Ahrens', organisationId: harbour.id });
+		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.', contactId: contact.id });`)
+
+	// A window too narrow for the list, which is what makes a column claim room.
+	p.run("open the tickets", chromedp.EmulateViewport(1280, 900), p.openScreen("tickets"))
+	p.waitForText("#table-tickets tbody", "Bernadette Ahrens")
+
+	var got struct {
+		Claiming            bool
+		Cell, First, Second float64
+	}
+
+	p.awaitJSON(`(async () => {
+		await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
+		const cell = document.querySelector('#table-tickets td[data-column="organisation"]');
+		const wide = (node) => {
+			const words = document.createRange();
+			words.selectNodeContents(node);
+			return words.getBoundingClientRect().width;
+		};
+
+		return {
+			Claiming: document.querySelector('#table-tickets').classList.contains('claiming'),
+			Cell: cell.getBoundingClientRect().width, First: wide(cell.firstChild), Second: wide(cell.querySelector('.under')),
+		};
+	})()`, &got)
+
+	if !got.Claiming {
+		t.Fatal("the list fits its box in this window, so nothing in it claims room and this case measures nothing")
+	}
+
+	if longer := max(got.First, got.Second); got.Cell < longer || got.Cell > 1.5*longer {
+		t.Errorf("a cell saying one thing under another stands %.0f pixels wide, over lines of %.0f and %.0f",
+			got.Cell, got.First, got.Second)
+	}
+}

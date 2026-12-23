@@ -109,7 +109,7 @@ var (
 // a press on "next" changes the page number the table keeps and nothing else.
 func TestEveryServerPagedTableHasItsLoader(t *testing.T) {
 	markup := withoutMarkupComments(readAsset(t, "index.html"))
-	script := readAsset(t, "app.js")
+	script := pageScript(t)
 
 	var paged int
 
@@ -128,7 +128,7 @@ func TestEveryServerPagedTableHasItsLoader(t *testing.T) {
 		}
 
 		if !strings.Contains(script, "SERVER_PAGE_LOADERS['"+id[1]+"'] = ") {
-			t.Errorf(`%s says data-pager="server" and app.js registers no loader for it in SERVER_PAGE_LOADERS`, id[1])
+			t.Errorf(`%s says data-pager="server" and no script registers a loader for it in SERVER_PAGE_LOADERS`, id[1])
 		}
 	}
 

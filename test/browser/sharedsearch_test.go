@@ -8,10 +8,10 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// A search saved from the ticket list with its switch on is shared: its owner
-// can stop sharing it from where it is chosen, and another agent is offered it
-// under its owner's name among the searches the other agents share - to run,
-// with nothing offered to share or delete it.
+// A search kept with its switch on is shared: another agent is offered it under
+// its owner's name, to run and with nothing that could be done to it. Its owner
+// calls it something else, or stops sharing it, in the window it was kept in,
+// and what it finds stays as it is.
 func TestASearchSharedFromTheTicketListIsOfferedToTheOtherAgents(t *testing.T) {
 	t.Parallel()
 
@@ -19,49 +19,72 @@ func TestASearchSharedFromTheTicketListIsOfferedToTheOtherAgents(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, workerEmail, workerPassword)
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-	p.run("keep the search, shared", chromedp.SendKeys(`#form-ticket-saved [name="name"]`, "Open", chromedp.ByQuery),
-		p.click(`#form-ticket-saved [name="shared"]`),
-		p.click(`#form-ticket-saved button[type="submit"]`))
-	p.waitForText("#toast", "Search saved.")
-	p.waitEvaluates("the owner offered to stop sharing it", `document.querySelector('#ticket-saved-share').checkVisibility()
-		? document.querySelector('#ticket-saved-share').textContent : ''`, "stop sharing it")
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.' });
+		await send('/tickets', { title: 'Paper stuck', queueId: desk.id, body: 'It is stuck.' });`)
+
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.submitSearch(ticketWords, "jams")
+	p.waitEvaluates("the jammed one", listedTitles, "Printer jams")
+	p.keepWhatIsListed("Jams", true)
+
+	const own = `.lane-pick .lane-count`
+
+	if said := p.text(savedSearch("text=jams") + " " + own); said != "shared" {
+		t.Errorf("beside a search shared with every agent its owner reads %q", said)
+	}
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn(workerEmail, workerPassword)
 	p.waitGone("#login-screen")
+	p.settled()
 	p.settleWelcome()
 
 	// The searches the other agents share include Ticket Substitute, which an
 	// installation shares in the built-in administrator's name from its first
 	// day; what is asked here is that the one this case shared is offered too.
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-	p.waitEvaluates("the shared search offered under its owner's name", `(() => {
-		const group = document.querySelector('#form-ticket-saved [name="saved"] optgroup');
-		return group ? [...group.querySelectorAll('option')].map((option) => option.textContent)
-			.filter((name) => !name.startsWith('Ticket Substitute ')).join('|') : '';
-	})()`, "Open – System Administrator")
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.waitEvaluates("the shared search offered under its owner's name",
+		`[...document.querySelectorAll('#ticket-saved .lane-name')].map((name) => name.textContent)
+			.filter((name) => !name.endsWith(': Ticket Substitute')).join('|')`, "Shared by System Administrator: Jams")
 
-	var offered struct {
-		Share  bool `json:"share"`
-		Delete bool `json:"delete"`
+	if offered := p.count("#ticket-saved .row-more"); offered != 0 {
+		t.Errorf("%d of the other agents' searches offer something to do to them; want them to be run and nothing else",
+			offered)
 	}
 
-	p.run("choose it", chromedp.Evaluate(`(() => {
-		const select = document.querySelector('#form-ticket-saved [name="saved"]');
-		select.value = [...select.querySelectorAll('optgroup option')]
-			.find((option) => option.textContent === 'Open – System Administrator').value;
-		select.dispatchEvent(new Event('change', { bubbles: true }));
-	})()`, nil))
-	p.evalJSON(`JSON.stringify({
-		share: document.querySelector('#ticket-saved-share').checkVisibility(),
-		delete: document.querySelector('#ticket-saved-delete').checkVisibility(),
-	})`, &offered)
+	p.run("run it", p.click(`#ticket-saved [data-tickets*="text=jams"]`))
+	p.waitEvaluates("what it finds for this agent", listedTitles, "Printer jams")
+	p.waitForText("#ticket-list-said", "Jams · 1 ticket")
 
-	if offered.Share || offered.Delete {
-		t.Errorf("another agent's shared search offers sharing %v and deleting %v; want neither",
-			offered.Share, offered.Delete)
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.readyAdminAgain()
+
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.run("open the search to change it", p.click(savedSearch("text=jams")+` [data-action="edit"]`))
+	p.waitForText("#ticket-saved-form-title", "Change the saved search")
+	p.run("call it differently, and keep it", chromedp.SendKeys(`#form-ticket-saved [name="name"]`, "Printers", chromedp.ByQuery),
+		p.click(`#form-ticket-saved [name="shared"]`), p.click(`#form-ticket-saved button[type="submit"]`))
+	p.waitGone("#form-ticket-saved")
+	p.waitForText("#ticket-saved", "Printers")
+
+	type search struct {
+		Name   string `json:"name"`
+		Query  string `json:"query"`
+		Shared bool   `json:"shared"`
+	}
+
+	var kept []search
+
+	p.awaitJSON(`(async () => (await api('/me/ticket-searches')).items
+		.filter((search) => search.name !== 'Ticket Substitute')
+		.map(({ name, query, shared }) => ({ name, query, shared })))()`, &kept)
+
+	if want := (search{Name: "Printers", Query: "text=jams&sort=created"}); len(kept) != 1 || kept[0] != want {
+		t.Errorf("the search was called something else and no longer shared, and is kept as %+v; want %+v", kept, want)
+	}
+
+	if left := p.count(savedSearch("text=jams") + " " + own); left != 0 {
+		t.Error("the search is no longer shared, and its owner still reads that it is")
 	}
 }

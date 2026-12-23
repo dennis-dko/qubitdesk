@@ -52,7 +52,7 @@ func TestAButtonFloatsAndLiftsUnderThePointer(t *testing.T) {
 		return at.Shadow, lift
 	}
 
-	for _, button := range []string{"#ticket-submit", `#form-ticket-saved button[type="submit"]`} {
+	for _, button := range []string{"#ticket-submit", `#form-ticket-filter button[type="submit"]`} {
 		shadow, lift := hovered(button)
 
 		if shadow == "none" || shadow == "" {

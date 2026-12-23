@@ -6,169 +6,134 @@ import (
 	"testing"
 
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 )
 
-// The ticket list is searched by what its tickets say: the more criteria fold
-// out of the filter, words typed there narrow the list to the ticket that says
-// them in an article, the order puts the most urgent first, clearing the
-// criteria brings every ticket back - and signing out leaves nothing of the
-// search for whoever signs in next, as it leaves nothing of any form.
+// ticketWords is the box a word from a ticket is searched for in.
+const ticketWords = `#form-ticket-filter [name="text"]`
+
+// listedTitles reads the titles of the tickets listed, from the top.
+const listedTitles = `[...document.querySelectorAll('#table-tickets td[data-column="title"]')]
+	.map((cell) => cell.textContent).join('|')`
+
+// The ticket list is searched by what its tickets say: words sent with Enter
+// find the ticket that says them in an article, the box emptied brings back what
+// the list opens with, and the priority's heading puts the most urgent first.
+// Signing out leaves nothing of the search for whoever signs in next, as it
+// leaves nothing of any form.
 func TestTheTicketListIsSearchedByWhatTicketsSay(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 
-	var made bool
-
-	p.awaitJSON(`(async () => {
-		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
-		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		const urgent = (await api('/ticket-priorities')).items.find((priority) => priority.name === '1-very-high');
+		await send('/tickets', { title: 'Server down', queueId: desk.id, body: 'Nothing answers.',
+			priorityId: urgent.id });
 		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams on every page.' });
 		const flooded = await send('/tickets', { title: 'Water in the cellar', queueId: desk.id,
 			body: 'Somebody noticed a smell.' });
-		await send('/tickets/' + flooded.id + '/articles', { body: 'The basement is flooded.' });
-		await send('/tickets', { title: 'Server down', queueId: desk.id, body: 'Nothing answers.',
-			priorityId: urgent.id });
-		await refreshAll();
-		return true;
-	})()`, &made)
+		await send('/tickets/' + flooded.id + '/articles', { body: 'The basement is flooded.' });`)
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-	p.waitForText("#table-tickets tbody", "Printer jams")
+	const newestFirst = "Water in the cellar|Printer jams|Server down"
 
-	if !p.visible(`#form-ticket-filter [name="text"]`) {
-		t.Error("the search's further criteria start folded away, where every fold starts open")
-	}
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.waitEvaluates("every ticket, the newest first", listedTitles, newestFirst)
 
 	p.run("search for what a ticket says",
-		chromedp.SendKeys(`#form-ticket-filter [name="text"]`, "basement", chromedp.ByQuery))
-	p.waitEvaluates("the list narrowed to what said it",
-		`String(document.querySelectorAll('#table-tickets tbody tr').length)`, "1")
-	p.waitForText("#table-tickets tbody", "Water in the cellar")
+		chromedp.SendKeys(ticketWords, "basement"+kb.Enter, chromedp.ByQuery))
+	p.waitEvaluates("the one that says it", listedTitles, "Water in the cellar")
+	p.waitForText("#ticket-list-said", "Search result · 1 ticket")
 
-	p.run("ask for every ticket, the most urgent first", p.click("#ticket-search-clear"),
-		chromedp.SetValue(`#form-ticket-filter [name="sort"]`, "priority", chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector('#form-ticket-filter')
-			.dispatchEvent(new Event('change'))`, nil))
-	p.waitEvaluates("every ticket back, the most urgent first",
-		`[...document.querySelectorAll('#table-tickets tbody tr')].map((row) => row.cells[1].textContent).join('|')`,
-		"Server down|Printer jams|Water in the cellar")
+	p.searchFor(ticketWords, "")
+	p.waitEvaluates("every ticket back once the box is empty", listedTitles, newestFirst)
 
-	p.run("search again", chromedp.SendKeys(`#form-ticket-filter [name="text"]`, "basement", chromedp.ByQuery))
-	p.waitEvaluates("the list narrowed again",
-		`String(document.querySelectorAll('#table-tickets tbody tr').length)`, "1")
+	p.run("order them by their urgency", p.click(`#table-tickets th[data-sort="priority"] .sort-toggle`))
+	p.waitEvaluates("the most urgent first", listedTitles, "Server down|Printer jams|Water in the cellar")
+
+	p.run("search with the criteria open, and narrow what was found", p.click("#ticket-search-more"),
+		chromedp.SendKeys(ticketWords, "basement"+kb.Enter, chromedp.ByQuery))
+	p.waitEvaluates("the one that says it again", listedTitles, "Water in the cellar")
+	p.searchFor(`#form-ticket-narrow [name="q"]`, "cellar")
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.readyAdminAgain()
 
-	var left struct {
-		Text string `json:"text"`
-		Sort string `json:"sort"`
+	type search struct {
+		Words    string `json:"words"`
+		Narrowed string `json:"narrowed"`
+		Asked    string `json:"asked"`
+		Ordered  bool   `json:"ordered"`
+		Criteria bool   `json:"criteria"`
 	}
 
-	p.awaitJSON(`(async () => {
-		const filter = document.querySelector('#form-ticket-filter');
-		return { text: filter.elements.text.value, sort: filter.elements.sort.value };
-	})()`, &left)
+	var left search
 
-	if left.Text != "" || left.Sort != "changed" {
-		t.Errorf("after signing out and in, the search still asks for %+v", left)
+	p.evalJSON(`JSON.stringify({
+		words: document.querySelector('#form-ticket-filter').elements.text.value,
+		narrowed: document.querySelector('#form-ticket-narrow').elements.q.value,
+		asked: ticketsAsked ?? '',
+		ordered: pagerOf(document.querySelector('#table-tickets')).sort !== null,
+		criteria: !document.querySelector('#ticket-search').hidden,
+	})`, &left)
+
+	if left != (search{}) {
+		t.Errorf("after signing out and in, the ticket search still holds %+v", left)
 	}
 }
 
-// A search is saved under a name and run again from it: kept from the filter
-// as it stands, offered among the agent's saved searches, put back into the
-// filter when chosen - the further criteria folded out - and let go of again.
-// Signing out leaves none of them for whoever signs in next.
-func TestASearchIsSavedAndRunAgainFromTheTicketList(t *testing.T) {
+// Whatever else a ticket is found by waits folded away behind its button, and
+// acts as it is chosen. What cannot be seen is not asked: with the criteria put
+// away again, a ticket searched for is looked for among every ticket there is,
+// and the criteria say so once they are back.
+func TestATicketIsFoundByTheCriteriaInSight(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 
-	var made bool
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		const urgent = (await api('/ticket-priorities')).items.find((priority) => priority.name === '1-very-high');
+		await send('/tickets', { title: 'Server down', queueId: desk.id, body: 'Nothing answers.',
+			priorityId: urgent.id });
+		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams on every page.' });`)
 
-	p.awaitJSON(`(async () => {
-		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
-		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
-		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'The printer jams.' });
-		await send('/tickets', { title: 'Paper stuck', queueId: desk.id, body: 'Paper is stuck.' });
-		await refreshAll();
-		return true;
-	})()`, &made)
+	const priority = `#form-ticket-filter [name="priority"]`
 
-	rows := `String(document.querySelectorAll('#table-tickets tbody tr').length)`
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.waitEvaluates("both tickets", listedTitles, "Printer jams|Server down")
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-	p.waitEvaluates("both tickets listed", rows, "2")
-	p.run("search for the printer",
-		chromedp.SendKeys(`#form-ticket-filter [name="text"]`, "printer", chromedp.ByQuery))
-	p.waitEvaluates("the printer alone", rows, "1")
-
-	p.run("keep the search", chromedp.SendKeys(`#form-ticket-saved [name="name"]`, "Printers", chromedp.ByQuery),
-		p.click(`#form-ticket-saved button[type="submit"]`))
-	p.waitForText("#toast", "Search saved.")
-	p.waitEvaluates("the search offered and chosen", `(() => {
-		const select = document.querySelector('#form-ticket-saved [name="saved"]');
-		return select.selectedOptions[0]?.textContent ?? '';
-	})()`, "Printers")
-
-	p.run("ask for everything again", p.click("#ticket-search-clear"))
-	p.waitEvaluates("both tickets back", rows, "2")
-	p.run("close the further criteria", chromedp.Evaluate(`document.querySelector('#ticket-search').open = false`, nil))
-
-	p.run("run the saved search", chromedp.Evaluate(`(() => {
-		const select = document.querySelector('#form-ticket-saved [name="saved"]');
-		select.value = [...select.options].find((option) => option.textContent === 'Printers').value;
-		select.dispatchEvent(new Event('change', { bubbles: true }));
-		return true;
-	})()`, nil))
-	p.waitEvaluates("the printer alone again", rows, "1")
-
-	var applied struct {
-		Text string `json:"text"`
-		Open bool   `json:"open"`
+	if p.visible("#ticket-search") {
+		t.Error("the search opens with every criterion in sight, over the tickets it is there to find")
 	}
 
-	p.awaitJSON(`(async () => ({
-		text: document.querySelector('#form-ticket-filter [name="text"]').value,
-		open: document.querySelector('#ticket-search').open,
-	}))()`, &applied)
+	p.run("ask for the criteria", p.click("#ticket-search-more"))
+	p.waitShown("#ticket-search")
 
-	if applied.Text != "printer" || !applied.Open {
-		t.Errorf("the saved search put the filter at %+v; want its words, the further criteria folded out", applied)
+	if open := p.attr("#ticket-search-more", "aria-expanded"); open != "true" {
+		t.Errorf("the criteria are open and their button says aria-expanded=%q", open)
 	}
 
-	// The administrator keeps the search an installation shares in its name from
-	// the first day as well; what is counted here is the searches this case kept.
-	kept := `String([...document.querySelectorAll('#form-ticket-saved [name="saved"] option[value]:not([value=""])')]
-		.filter((option) => option.textContent !== 'Ticket Substitute').length)`
+	p.run("the most urgent alone", p.chooseOptionByText(priority, "1 very high"))
+	p.waitEvaluates("the urgent one", listedTitles, "Server down")
 
-	p.run("keep another", chromedp.SendKeys(`#form-ticket-saved [name="name"]`, "Paper", chromedp.ByQuery),
-		p.click(`#form-ticket-saved button[type="submit"]`))
-	p.waitEvaluates("two searches kept", kept, "2")
+	p.run("put the criteria away and search for the other", p.click("#ticket-search-more"),
+		chromedp.SendKeys(ticketWords, "jams"+kb.Enter, chromedp.ByQuery))
+	p.waitEvaluates("the other one, whatever its priority", listedTitles, "Printer jams")
 
-	p.run("let the chosen one go", p.click("#ticket-saved-delete"))
-	p.waitForText("#toast", "Saved search deleted.")
-	p.waitEvaluates("one search kept", kept, "1")
-
-	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
-
-	var left struct {
-		Options int `json:"options"`
-		Cached  int `json:"cached"`
+	if chosen := p.value(priority); chosen != "" {
+		t.Errorf("the search went by its words alone, and the criteria put away still say priority %q", chosen)
 	}
 
-	p.awaitJSON(`(async () => ({
-		options: document.querySelectorAll('#form-ticket-saved [name="saved"] option').length,
-		cached: (cache.savedSearches ?? []).length,
-	}))()`, &left)
+	p.run("ask for the criteria again, and for the urgent ones among those", p.click("#ticket-search-more"),
+		p.chooseOptionByText(priority, "1 very high"))
+	p.waitForText("#table-tickets tbody", "No tickets.")
 
-	if left.Options != 0 || left.Cached != 0 {
-		t.Errorf("after signing out the saved searches are still in the page: %+v", left)
+	p.run("take every criterion back", p.click("#ticket-search-clear"))
+	p.waitEvaluates("both tickets again", listedTitles, "Printer jams|Server down")
+
+	if words, chosen := p.value(ticketWords), p.value(priority); words != "" || chosen != "" {
+		t.Errorf("the criteria taken back still say %q and priority %q", words, chosen)
 	}
 }

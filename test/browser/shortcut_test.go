@@ -212,22 +212,22 @@ func TestTheKeyboardBeginsATicketSearchesAndSaves(t *testing.T) {
 	p.pressOnThePage("/")
 	p.waitEvaluates("the search in hand",
 		`(document.activeElement?.form?.getAttribute('id') ?? '') + ':' + (document.activeElement?.name ?? '')`,
-		"form-ticket-filter:q")
+		"form-ticket-filter:text")
 
-	// Ctrl+S in a form with no Save button, which the tickets' filter is: the
-	// filter is not sent off, and the key says there is nothing to save rather
-	// than leaving the browser to save the page.
-	p.run("listen to the filter", chromedp.Evaluate(`document.querySelector('#form-ticket-filter')
-		.addEventListener('submit', () => { window.filterSent = true; }); true`, nil))
+	// Ctrl+S in a search, which saves nothing although it has a button: the search
+	// is not sent off, and the key says there is nothing to save rather than
+	// leaving the browser to save the page.
+	p.run("listen to the search", chromedp.Evaluate(`document.querySelector('#form-ticket-filter')
+		.addEventListener('submit', () => { window.searchSent = true; }); true`, nil))
 	p.run("press Ctrl+S in the search", chromedp.KeyEvent("s", chromedp.KeyModifiers(input.ModifierCtrl)))
 	p.waitEvaluates("the answer that there is nothing to save", nothingToSave, "true")
 
 	var sent bool
 
-	p.run("read whether the filter was sent", chromedp.Evaluate(`window.filterSent === true`, &sent))
+	p.run("read whether the search was sent", chromedp.Evaluate(`window.searchSent === true`, &sent))
 
 	if sent {
-		t.Error("Ctrl+S sent off the tickets' filter, which has no Save button")
+		t.Error("Ctrl+S sent off the tickets' search, which saves nothing")
 	}
 
 	// Ctrl+S saves the card the focus is in, as its Save button does - once,

@@ -384,7 +384,7 @@ func TestTheKeysCanStandOnTheControlsAlways(t *testing.T) {
 		t.Error("a press took away the caps shown always")
 	}
 
-	const search = `#form-ticket-filter input[name="q"]`
+	const search = `#form-ticket-filter input[name="text"]`
 
 	p.run("open the tickets", chromedp.Evaluate(`switchView('tickets'); true`, nil))
 	p.waitFor("the search's key", shown("/"))

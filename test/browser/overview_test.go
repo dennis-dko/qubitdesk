@@ -66,12 +66,7 @@ func TestTheOverviewCountsAnAgentsWorkAndOpensIt(t *testing.T) {
 		`String(document.querySelectorAll('#table-tickets tbody tr').length)`, "1")
 	p.waitForText("#table-tickets tbody", "Printer jams")
 
-	var mine bool
-
-	p.run("is the list asking for mine", chromedp.Evaluate(
-		`document.querySelector('#form-ticket-filter').elements.mine.checked`, &mine))
-
-	if !mine {
-		t.Error("the tile opened the ticket list without asking for the agent's own tickets")
+	if owner := p.value(`#form-ticket-filter [name="owner"]`); owner != "me" {
+		t.Errorf("the tile opened the ticket list on the agent's own tickets, and the search says owner %q", owner)
 	}
 }
