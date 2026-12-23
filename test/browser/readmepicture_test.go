@@ -373,22 +373,37 @@ func photographTheInstaller(t *testing.T, into, zone string) {
 }
 
 // photograph captures the element the selector finds, with a margin of the page
-// around it - beyond the window if it reaches further than the window does.
+// around it. A window it reaches past the end of is made as tall as that first:
+// the sky is as tall as the window, and ended in the middle of the picture.
 func photograph(selector string, picture *[]byte) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
-		var box struct{ X, Y, Width, Height float64 }
+		const margin = 16
 
-		if err := chromedp.Evaluate(fmt.Sprintf(`(() => {
+		var box struct{ X, Y, Width, Height, Across, Down float64 }
+
+		measure := chromedp.Evaluate(fmt.Sprintf(`(() => {
+			scrollTo({top: 0, left: 0, behavior: 'instant'});
 			const r = document.querySelector(%q).getBoundingClientRect();
-			return {X: r.left + scrollX, Y: r.top + scrollY, Width: r.width, Height: r.height};
-		})()`, selector), &box).Do(ctx); err != nil {
+			return {X: r.left, Y: r.top, Width: r.width, Height: r.height, Across: innerWidth, Down: innerHeight};
+		})()`, selector), &box)
+
+		if err := measure.Do(ctx); err != nil {
 			return err
 		}
 
-		const margin = 16
+		if reach := box.Y + box.Height + margin; reach > box.Down {
+			across, down := int64(box.Across), int64(box.Down)
+
+			if err := (chromedp.Tasks{
+				chromedp.EmulateViewport(across, int64(reach)+1), chromedp.Sleep(time.Second), measure,
+			}).Do(ctx); err != nil {
+				return err
+			}
+
+			defer func() { _ = chromedp.EmulateViewport(across, down).Do(ctx) }()
+		}
 
 		shot, err := cdppage.CaptureScreenshot().
-			WithCaptureBeyondViewport(true).
 			WithClip(&cdppage.Viewport{
 				X: box.X - margin, Y: box.Y - margin,
 				Width: box.Width + 2*margin, Height: box.Height + 2*margin,
