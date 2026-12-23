@@ -3922,8 +3922,8 @@ function sharedName(form, name) {
   return Boolean(found) && !('tagName' in found);
 }
 
-/** Reads a form into something that can be written down and put back. */
-function draftOf(form) {
+/** What a form holds by its fields' names, in a shape that can be written down, compared and put back. */
+function valuesOf(form) {
   const values = {};
 
   for (const field of draftableFields(form)) {
@@ -3960,6 +3960,36 @@ function draftOf(form) {
     values[field.name] = field.type === 'select-multiple'
       ? chosenIn(field).map((entry) => entry.value) : field.draft ?? field.value;
   }
+
+  return values;
+}
+
+/** What each form correcting a record held once that record was put into it; see changedIn. */
+const filledWith = new WeakMap();
+
+/** Notes what a form holds now that a record has been put into it, until the form is reset; see changedIn. */
+function noteTheRecord(form) {
+  filledWith.set(form, valuesOf(form));
+}
+
+/**
+ * What was changed in a form since a record was put into it, by the fields'
+ * names - everything it holds, where it makes a record.
+ *
+ * What was not changed is not the form's to say. Somebody else may have changed
+ * it since, and a form that sent everything it held, or put everything back after
+ * a reload, took their change away without a word.
+ */
+function changedIn(form) {
+  const before = filledWith.get(form) ?? {};
+
+  return Object.fromEntries(Object.entries(valuesOf(form))
+    .filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(before[name])));
+}
+
+/** Reads what somebody wrote in a form into something that can be written down and put back. */
+function draftOf(form) {
+  const values = changedIn(form);
 
   // What a search found stands in its list only as long as the search does, so
   // whoever was chosen is written down with the words the list showed for them.
@@ -4287,9 +4317,10 @@ function watchForEditing(form) {
   }
 
   // Discarding is finishing too: a form put back to what it was holds nothing
-  // worth protecting, and nothing worth carrying across a load.
+  // worth protecting, and nothing worth carrying across a load - nor a record.
   form.addEventListener('reset', () => {
     delete form.dataset.editing;
+    filledWith.delete(form);
     forgetDraft(form);
   });
 }

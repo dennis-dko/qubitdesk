@@ -177,6 +177,7 @@ function editTicket(form, ticket, assignees) {
   const waiting = ticket.pendingUntil ? dayAndTimeIn(ticket.pendingUntil, readerZone()) : { day: '', time: '' };
   setDateField(form.elements.pendingDay, waiting.day);
   form.elements.pendingTime.value = waiting.time;
+  noteTheRecord(form);
 
   // Drawn rather than declared with a key, because it carries the ticket's
   // number; see editRole for why the key has to come off.
@@ -219,11 +220,6 @@ function holdNoTicket(form) {
  * correction of the one it holds. Either ends on the ticket itself, unless the
  * reader has gone on before the answer came - to another screen, or to another
  * ticket's correction, which the form then holds and keeps.
- *
- * A correction says nobody out loud, with clearOwner and clearResponsible, since
- * an id sent as nothing cannot be told apart from one not sent. A moment to wait
- * for goes only with a state that waits: the server refuses one for any other,
- * rather than quietly dropping it.
  */
 function saveTicket(form) {
   const id = form.elements.id.value;
@@ -260,29 +256,56 @@ function saveTicket(form) {
     return;
   }
 
-  const state = cache.states.find((candidate) => candidate.id === value('stateId'));
-  const waits = state && (state.type === 'pending-reminder' || state.type === 'pending-auto');
-  const day = form.elements.pendingDay.value;
-
-  const change = {
-    title: form.elements.title.value.trim(),
-    queueId: value('queueId'),
-    typeId: value('typeId'),
-    priorityId: value('priorityId'),
-    stateId: value('stateId'),
-    ...(value('ownerId') ? { ownerId: value('ownerId') } : { clearOwner: true }),
-    ...(value('responsibleId') ? { responsibleId: value('responsibleId') } : { clearResponsible: true }),
-    ...(waits && day ? { pendingUntil: momentIn(day, form.elements.pendingTime.value, readerZone()) } : {}),
-    ...(can('customers:read') ? customerChange(form, ticketCorrected) : {}),
-    ...(value('serviceLevelId') ? { serviceLevelId: value('serviceLevelId') } : { clearServiceLevel: true }),
-    ...ticketFieldsSent(form, true),
-  };
-
   // The ticket stays in the form, for whoever comes to correct it again - but no
   // longer as something begun, which would hold what was saved now whatever
   // becomes of the ticket until then.
-  mutate(() => api(`/tickets/${id}`, { method: 'PUT', body: JSON.stringify(change) }),
+  mutate(() => api(`/tickets/${id}`, { method: 'PUT', body: JSON.stringify(correctionIn(form)) }),
     t('msg.ticketSaved', 'Ticket saved'), () => saved(id, () => { delete form.dataset.editing; }));
+}
+
+/** What a correction can say of a ticket by naming something of it, and how it says that there is none. */
+const NAMED_BY_A_CORRECTION = {
+  queueId: null,
+  typeId: null,
+  priorityId: null,
+  stateId: null,
+  ownerId: 'clearOwner',
+  responsibleId: 'clearResponsible',
+  contactId: 'clearContact',
+  organisationId: 'clearOrganisation',
+  serviceLevelId: 'clearServiceLevel',
+};
+
+/**
+ * What a correction says, which is what was changed in the form; see changedIn.
+ *
+ * What was not is the server's to decide as well as somebody else's: it takes a
+ * new contact's organisation along, lets go of an owner who cannot work in the
+ * new team and makes a new one responsible where nobody was - unless the request
+ * says otherwise, which a form sending everything it held always did.
+ *
+ * A moment to wait for goes only with a state that waits: the server refuses one
+ * for any other, rather than quietly dropping it. A state newly chosen has to
+ * say its moment, changed or not.
+ */
+function correctionIn(form) {
+  const changed = changedIn(form);
+  const said = { ...('title' in changed ? { title: changed.title.trim() } : {}), ...ticketFieldsSent(form, true) };
+
+  for (const [field, none] of Object.entries(NAMED_BY_A_CORRECTION)) {
+    if (changed[field]) said[field] = Number(changed[field]);
+    else if (none && field in changed) said[none] = true;
+  }
+
+  const day = form.elements.pendingDay.value;
+  const state = cache.states.find((candidate) => String(candidate.id) === form.elements.stateId.value);
+
+  if (day && ['pending-reminder', 'pending-auto'].includes(state?.type)
+    && ['stateId', 'pendingDay', 'pendingTime'].some((field) => field in changed)) {
+    said.pendingUntil = momentIn(day, form.elements.pendingTime.value, readerZone());
+  }
+
+  return said;
 }
 
 /** Wires the form's answer, and the way out of it, which gives up what was begun. */
@@ -294,27 +317,4 @@ function wireTicketForm() {
     resetTicketForm();
     goBackFromTheRecord().catch((err) => toastFailure(err));
   });
-}
-
-/**
- * What a correction says about who the ticket is for: only what changed, so a
- * contact newly chosen brings its organisation along - the organisation is sent
- * only when it was changed itself - and nobody said out loud.
- */
-function customerChange(form, ticket) {
-  const change = {};
-  const contact = form.elements.contactId.value ? Number(form.elements.contactId.value) : null;
-  const organisation = form.elements.organisationId.value ? Number(form.elements.organisationId.value) : null;
-
-  if (contact !== (ticket?.contactId ?? null)) {
-    if (contact) change.contactId = contact;
-    else change.clearContact = true;
-  }
-
-  if (organisation !== (ticket?.organisationId ?? null)) {
-    if (organisation) change.organisationId = organisation;
-    else change.clearOrganisation = true;
-  }
-
-  return change;
 }

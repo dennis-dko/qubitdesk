@@ -545,9 +545,9 @@ func byHand(caller *Principal) bool {
 	return caller != nil && !caller.System && caller.User != nil && !caller.SignedInAt.IsZero()
 }
 
-// person is who a ticket names after a change: the one it named - sent back as
-// it stands, which the form does with every field, it is kept without being
-// asked about again - somebody new, or nobody where the change clears it.
+// person is who a ticket names after a change: whom it named before - named
+// again, they are kept without being asked about - somebody new, or nobody
+// where the change clears it.
 func (s *TicketApplicationService) person(
 	ctx context.Context,
 	current, given *uint,

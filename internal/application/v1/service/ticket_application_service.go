@@ -613,7 +613,7 @@ func (s *TicketApplicationService) UpdateTicket(
 // openOnLock moves a ticket in a state of type new on to the shipped open state
 // once a change locks it, because whoever locks a ticket nobody has worked on
 // yet starts working on it - unless the change chose a state of its own, which
-// a state sent back as it stands, as a form sends every field, is not.
+// naming the one the ticket is in is not.
 func (s *TicketApplicationService) openOnLock(
 	ctx context.Context,
 	ticket *model.Ticket,
