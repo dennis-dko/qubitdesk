@@ -1214,7 +1214,16 @@
                  as it is chosen. -->
             <form method="post" id="form-ticket-filter" class="form" role="search" data-no-draft>
               <div class="search-line">
-                <label><span class="visually-hidden" data-i18n="ticket.search">Search</span><input type="search" name="text" maxlength="255" data-i18n-placeholder="ticket.searchHint" placeholder="a number, or words from a title or an article"></label>
+                <div class="with-help">
+                  <label><span class="visually-hidden" data-i18n="ticket.search">Search</span><input type="search" name="text" maxlength="255" data-i18n-placeholder="ticket.searchHint" placeholder="a number, or words from a title or an article"></label>
+                  <button type="button" class="help-mark" popovertarget="ticket-search-help" data-i18n-aria="ticket.searchHelp" aria-label="How the search finds tickets">?</button>
+                  <div class="help-text" id="ticket-search-help" popover>
+                    <p data-i18n="ticket.searchHelpWhere">The search reads a ticket's number and title, and the subject, the text and the addresses (From, To, Cc) of everything written in it.</p>
+                    <p data-i18n="ticket.searchHelpTeam">It looks in the team that is chosen, or in every one, finished tickets included.</p>
+                    <p data-i18n="ticket.searchHelpWords">Of several words every one has to be found, wherever it stands.</p>
+                    <p data-i18n="ticket.searchHelpAny">An asterisk stands for anything between two parts: print*jam finds "printer jam" and "The printer reports a jam".</p>
+                  </div>
+                </div>
                 <button type="submit" data-i18n="ticket.searchNow">Search</button>
                 <button type="button" class="secondary" id="ticket-search-more" aria-controls="ticket-search" aria-expanded="false" data-i18n="ticket.searchMore">More criteria</button>
               </div>

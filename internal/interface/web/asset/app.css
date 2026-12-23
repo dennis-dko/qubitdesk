@@ -1211,7 +1211,7 @@ button {
    list is written three times more: for the shadow below, for the lift under
    the pointer and for a touch screen. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .counter-all, .counter-new)) {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .help-mark, .counter-all, .counter-new)) {
   min-height: var(--control);
   padding: 0 22px;
 }
@@ -1219,7 +1219,7 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
 /* The form's own answer, in the neon, with a sheen along its top and lifted off
    the card on a glow of its own colour. */
 button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item,
-  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .counter-all, .counter-new, :disabled)) {
+  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .help-mark, .counter-all, .counter-new, :disabled)) {
   background: var(--neon);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
   color: #fff;
@@ -1237,7 +1237,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
      for on 2026-12-01, when a button only grew lighter under the pointer. Not
      one that is turned off, and not where somebody asked for less motion. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .counter-all, .counter-new, :disabled)):hover {
+    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .help-mark, .counter-all, .counter-new, :disabled)):hover {
     transform: translateY(-1px);
   }
 }
@@ -1251,7 +1251,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
    the accent as well, see button.secondary:active. The maintainer's choice on
    2026-12-02 of three drawn side by side: B, a breath of the accent. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .counter-all, .counter-new, :disabled)):active {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .help-mark, .counter-all, .counter-new, :disabled)):active {
   transform: scale(0.97);
 }
 
@@ -2046,9 +2046,11 @@ body:has(.form-overlay) { overflow: hidden; }
    its edges, over whatever card follows. */
 .export-scope { display: inline-flex; position: relative; }
 
-/* The glass both menus are drawn in, an export's and a row's. */
+/* The glass of what stands over the page: an export's menu, a row's, and a help
+   text. */
 .export-menu,
-.row-menu {
+.row-menu,
+.help-text {
   backdrop-filter: blur(18px);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   border: 1px solid var(--glass-line);
@@ -2330,9 +2332,41 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
   .lane-pick:hover:not([aria-current="true"]), .lane-fold:hover { background: var(--quiet); }
 }
 
-/* The search: its box takes what the buttons beside it leave. */
+/* The search: its box takes what the buttons beside it leave, and keeps its help
+   on its own line. */
 .search-line { align-items: center; display: flex; flex-wrap: wrap; gap: var(--button-space); }
-.search-line > label { flex: 1 1 260px; }
+.search-line > .with-help { flex: 1 1 260px; }
+
+/* What a question mark beside a field says about it. The browser opens it over the
+   page and closes it at a press beside it or Escape, and puts it in the middle
+   where it does not know how to put it under its mark. */
+.with-help { align-items: center; display: flex; gap: var(--button-space); }
+.with-help > label { flex: 1; min-width: 0; }
+
+.help-mark {
+  background: var(--quiet);
+  border-radius: 50%;
+  color: var(--muted);
+  flex: none;
+  font-weight: 700;
+  height: 30px;
+  padding: 0;
+  width: 30px;
+}
+
+.help-text {
+  color: var(--text);
+  font-size: 14px;
+  padding: 14px 18px;
+  width: min(380px, 100vw - 24px);
+}
+
+.help-text > :first-child { margin-top: 0; }
+.help-text > :last-child { margin-bottom: 0; }
+
+@supports (position-area: block-end) {
+  .help-text { inset: auto; margin: 8px 12px; position-area: block-end span-all; position-try-fallbacks: flip-block; }
+}
 #ticket-search { margin-top: var(--line-space); }
 
 /* The list's own filter, small beside its heading. */
@@ -5669,7 +5703,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .counter-all, .counter-new)),
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .help-mark, .counter-all, .counter-new)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     min-height: var(--control);
@@ -5684,7 +5718,8 @@ input[readonly]:focus, textarea[readonly]:focus {
   /* As wide as it is now high, so it stays round under a finger. */
   td.actions > .row-more,
   .widget-head > .row-more,
-  .lane-row > .row-more { width: 44px; }
+  .lane-row > .row-more,
+  .help-mark { width: 44px; }
   .lane-list { --line-button: 44px; }
   .lane-pick, .list-narrow :is(input, select) { min-height: 44px; }
 
