@@ -9,7 +9,6 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
-	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
@@ -36,14 +35,6 @@ type PortalService interface {
 
 var _ PortalService = (*TicketApplicationService)(nil)
 
-// PortalTicketFilter is what a customer's listing asks for: the tickets still
-// being worked on, or the finished ones, a page at a time.
-type PortalTicketFilter struct {
-	Finished bool
-	Limit    int
-	Page     int
-}
-
 // PortalTicket is a ticket as its customer is shown it: what it is about and
 // where it stands, and nothing of how the service desk works it - not its
 // queue, its owner, its lock or what it is owed.
@@ -54,6 +45,10 @@ type PortalTicket struct {
 	State     string
 	StateType model.StateType
 	StateIcon model.Icon
+
+	// Priority is how urgent the ticket is, by the name it is kept under.
+	Priority     string
+	PriorityIcon model.Icon
 
 	// ContactName is who the ticket is for, which is somebody else on a ticket
 	// of the contact's organisation.
@@ -89,78 +84,6 @@ type PortalArticle struct {
 	BodyHTML    string
 	CreatedAt   time.Time
 	Attachments []*model.Attachment
-}
-
-// PortalTickets lists the tickets the caller follows: those for their contact,
-// and their organisation's where the contact sees them, the most recently
-// changed first.
-func (s *TicketApplicationService) PortalTickets(
-	ctx context.Context,
-	caller *Principal,
-	filter PortalTicketFilter,
-) ([]PortalTicket, uint, error) {
-	if filter.Limit == 0 {
-		filter.Limit = DefaultTicketPage
-	}
-
-	if filter.Limit < 0 || filter.Limit > MaxTicketPage {
-		return nil, 0, apperror.InvalidFields("limit")
-	}
-
-	if filter.Page < 0 {
-		return nil, 0, apperror.InvalidFields("page")
-	}
-
-	contact, err := s.contactOf(ctx, caller)
-	if err != nil || contact == nil {
-		return []PortalTicket{}, 0, err
-	}
-
-	queues, err := s.queues.GetAll(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	all := make([]uint, 0, len(queues))
-	for _, queue := range queues {
-		all = append(all, queue.ID)
-	}
-
-	states, err := s.states.GetAll(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	var chosen []uint
-
-	for _, state := range states {
-		if slices.Contains(model.FinishedStateTypes(), state.Type) == filter.Finished {
-			chosen = append(chosen, state.ID)
-		}
-	}
-
-	if len(chosen) == 0 {
-		return []PortalTicket{}, 0, nil
-	}
-
-	follower := &repository.Follower{ContactID: contact.ID}
-	if contact.SeesOrganisation {
-		follower.OrganisationIDs = contact.OrganisationIDs
-	}
-
-	tickets, total, err := s.tickets.List(ctx, repository.TicketFilter{
-		QueueIDs: all, StateIDs: chosen, Follower: follower, Limit: filter.Limit, Page: filter.Page,
-	})
-	if err != nil {
-		return nil, 0, err
-	}
-
-	shown, err := s.asPortalTickets(ctx, tickets, states)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	return shown, total, nil
 }
 
 // PortalTicketOf is one ticket the caller follows.
@@ -703,6 +626,11 @@ func (s *TicketApplicationService) asPortalTickets(
 		return nil, err
 	}
 
+	priorities, err := s.priorities.GetAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	shown := make([]PortalTicket, 0, len(tickets))
 
 	for _, ticket := range tickets {
@@ -714,6 +642,12 @@ func (s *TicketApplicationService) asPortalTickets(
 		for _, state := range states {
 			if state.ID == ticket.StateID {
 				entry.State, entry.StateType, entry.StateIcon = state.Name, state.Type, state.Icon
+			}
+		}
+
+		for _, priority := range priorities {
+			if priority.ID == ticket.PriorityID {
+				entry.Priority, entry.PriorityIcon = priority.Name, priority.Icon
 			}
 		}
 

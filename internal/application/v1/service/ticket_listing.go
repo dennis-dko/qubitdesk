@@ -190,12 +190,8 @@ func (s *TicketApplicationService) searched(
 		narrowed.HeldBy = &covered
 	}
 
-	if words := strings.Fields(filter.Text); len(words) > 0 {
-		if len(words) > MaxTicketTextWords || len(filter.Text) > maxTicketText {
-			return narrowed, apperror.InvalidFields("text")
-		}
-
-		narrowed.Text = &repository.TicketText{Words: words}
+	if narrowed.Text, err = searchedText(filter.Text); err != nil {
+		return narrowed, err
 	}
 
 	zone := s.readerZone(ctx, caller)
@@ -225,6 +221,21 @@ func (s *TicketApplicationService) searched(
 	}
 
 	return narrowed, nil
+}
+
+// searchedText is a text as the words tickets are searched for, nil where it has
+// none, and refused where it is longer or has more of them than one search takes.
+func searchedText(text string) (*repository.TicketText, error) {
+	words := strings.Fields(text)
+	if len(words) == 0 {
+		return nil, nil
+	}
+
+	if len(words) > MaxTicketTextWords || len(text) > maxTicketText {
+		return nil, apperror.InvalidFields("text")
+	}
+
+	return &repository.TicketText{Words: words}, nil
 }
 
 // coveredBy are the accounts away now that substitute covers for, each read

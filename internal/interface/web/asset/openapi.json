@@ -10213,15 +10213,66 @@
           "portal"
         ],
         "summary": "List my tickets",
-        "description": "The tickets the caller follows, the most recently changed first, a page at a time: those still being worked on, or the finished ones with `?finished=true`. Each names its state as stored, with its type and its icon, and who it is for - somebody else on a ticket of the organisation. An account that signs in as no contact follows none. Takes `portal:use`.",
+        "description": "The tickets the caller follows, the most recently changed first unless sorted otherwise, a page at a time: those still being worked on, the finished ones with `?finished=true`, or both with `?finished=any`. Each names its state and its priority as stored, with the state's type and the icon of each, and who it is for - somebody else on a ticket of the organisation. An account that signs in as no contact follows none. Takes `portal:use`.",
         "parameters": [
           {
             "name": "finished",
             "in": "query",
             "schema": {
+              "type": "string",
+              "enum": [
+                "false",
+                "true",
+                "any"
+              ]
+            },
+            "description": "`true` the finished tickets, `false` - or nothing - those being worked on, `any` both"
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "schema": {
               "type": "boolean"
             },
-            "description": "The finished tickets instead of those being worked on"
+            "description": "`true` only the tickets for the caller themselves, without those they see of their organisations"
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only tickets saying each of up to ten words in the title, the number or what the caller is shown of what was written in them, an asterisk in a word standing for anything"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "changed",
+                "created",
+                "age",
+                "number",
+                "title",
+                "state",
+                "priority",
+                "contact"
+              ]
+            },
+            "description": "What the tickets are sorted by; `changed` unless said"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            },
+            "description": "`desc` unless said: the latest, the oldest by `age`, the most urgent and the last letter first"
           },
           {
             "name": "limit",
@@ -10245,7 +10296,7 @@
             "description": "A page of tickets"
           },
           "400": {
-            "description": "A limit or a page that is no number, or a limit above 200"
+            "description": "A limit or a page that is no number, a limit above 200, more than ten words, or a value `finished`, `mine`, `sort` or `order` does not know"
           }
         }
       },

@@ -80,7 +80,7 @@ func (f portalTickets) forContact(t *testing.T, contact *model.Contact, title st
 func (f portalTickets) titles(t *testing.T, caller *service.Principal, finished bool) []string {
 	t.Helper()
 
-	tickets, _, err := f.tickets.PortalTickets(context.Background(), caller, service.PortalTicketFilter{Finished: finished})
+	tickets, _, err := f.tickets.PortalTickets(context.Background(), caller, service.PortalTicketFilter{Finished: &finished})
 	if err != nil {
 		t.Fatalf("list the portal's tickets: %v", err)
 	}

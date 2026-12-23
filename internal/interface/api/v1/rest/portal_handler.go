@@ -9,6 +9,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // PortalHandler serves the customer's side of the tickets under /portal, to an
@@ -28,12 +29,17 @@ func NewPortalHandler(portal service.PortalService, authz *Authorizer) *PortalHa
 // and where it stands. The state is named as it is stored, with its type and its
 // icon, so that the screen writes a shipped one in the reader's words.
 type PortalTicketResponse struct {
-	ID          uint       `json:"id"`
-	Number      string     `json:"number"`
-	Title       string     `json:"title"`
-	State       string     `json:"state"`
-	StateType   string     `json:"stateType"`
-	StateIcon   *Icon      `json:"stateIcon"`
+	ID        uint   `json:"id"`
+	Number    string `json:"number"`
+	Title     string `json:"title"`
+	State     string `json:"state"`
+	StateType string `json:"stateType"`
+	StateIcon *Icon  `json:"stateIcon"`
+
+	// Priority is named as it is stored, with its icon, as the state is.
+	Priority     string `json:"priority"`
+	PriorityIcon *Icon  `json:"priorityIcon"`
+
 	ContactName string     `json:"contactName"`
 	CreatedAt   time.Time  `json:"createdAt"`
 	UpdatedAt   time.Time  `json:"updatedAt"`
@@ -88,7 +94,8 @@ type PortalAnswerRequest struct {
 func newPortalTicketResponse(ticket service.PortalTicket) PortalTicketResponse {
 	answer := PortalTicketResponse{
 		ID: ticket.ID, Number: ticket.Number, Title: ticket.Title, State: ticket.State,
-		StateType: string(ticket.StateType), StateIcon: iconResponse(ticket.StateIcon), ContactName: ticket.ContactName,
+		StateType: string(ticket.StateType), StateIcon: iconResponse(ticket.StateIcon),
+		Priority: ticket.Priority, PriorityIcon: iconResponse(ticket.PriorityIcon), ContactName: ticket.ContactName,
 		CreatedAt: ticket.CreatedAt, UpdatedAt: ticket.UpdatedAt, ClosedAt: ticket.ClosedAt,
 	}
 
@@ -102,27 +109,19 @@ func newPortalTicketResponse(ticket service.PortalTicket) PortalTicketResponse {
 }
 
 // Tickets handles GET /api/v1/portal/tickets: a page of the tickets the caller
-// follows, those still being worked on unless ?finished=true asks for the
-// finished ones.
+// follows.
 func (h *PortalHandler) Tickets(c *gofr.Context) (any, error) {
 	caller, err := h.authz.Require(c, model.PermPortalUse)
 	if err != nil {
 		return nil, err
 	}
 
-	limit, err := strictInt(c.Param("limit"), "limit")
+	filter, err := portalListFilter(c.Param)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	page, err := strictInt(c.Param("page"), "page")
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	tickets, total, err := h.portal.PortalTickets(c, caller, service.PortalTicketFilter{
-		Finished: boolParam(c, "finished"), Limit: limit, Page: page,
-	})
+	tickets, total, err := h.portal.PortalTickets(c, caller, filter)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -133,6 +132,44 @@ func (h *PortalHandler) Tickets(c *gofr.Context) (any, error) {
 	}
 
 	return listResponse[PortalTicketResponse]{Items: items, TotalCount: total}, nil
+}
+
+// portalListFilter reads what a customer's listing asks for. Without a word on
+// it, that is the tickets still being worked on; ?finished=any asks for those
+// and the finished ones.
+func portalListFilter(param func(string) string) (service.PortalTicketFilter, error) {
+	filter := service.PortalTicketFilter{Text: param("text")}
+
+	switch finished := param("finished"); finished {
+	case "any":
+	case "", "false", "true":
+		asked := finished == "true"
+		filter.Finished = &asked
+	default:
+		return filter, apperror.InvalidFields("finished")
+	}
+
+	switch param("mine") {
+	case "", "false":
+	case "true":
+		filter.Own = true
+	default:
+		return filter, apperror.InvalidFields("mine")
+	}
+
+	var err error
+
+	if filter.Limit, err = strictInt(param("limit"), "limit"); err != nil {
+		return filter, err
+	}
+
+	if filter.Page, err = strictInt(param("page"), "page"); err != nil {
+		return filter, err
+	}
+
+	filter.Sort, err = querySort(param)
+
+	return filter, err
 }
 
 // Ticket handles GET /api/v1/portal/tickets/{id}.
