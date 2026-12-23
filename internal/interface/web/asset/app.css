@@ -1894,6 +1894,8 @@ tbody tr:last-child td { border-bottom: none; }
   width: 0;
 }
 
+[data-files-of] { overflow-wrap: anywhere; }
+
 /* A row of an import that would not be written. Marked by its left edge rather
    than by a colour wash, which on the dark theme turns the text unreadable. */
 tbody tr.rejected td { background: color-mix(in srgb, var(--danger) 8%, transparent); }

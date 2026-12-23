@@ -75,6 +75,39 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 	}
 }
 
+// The files chosen for an article are named beside the button that chose them, and a
+// name with nowhere to break folds there: on a telephone it ran past the form and
+// made the page wider than the screen.
+func TestALongNameOfAChosenFileStaysInItsForm(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`
+		const queue = (await api('/queues')).items[0];
+		await send('/tickets', { title: 'Printer', queueId: queue.id, body: 'It jams.' });`)
+
+	report := filepath.Join(tempdir.New(t), strings.Repeat("printer", 14)+".txt")
+	if err := os.WriteFile(report, []byte("The roller is worn."), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.goToAddress("tickets/1")
+	p.waitShown("#form-article")
+	p.run("choose the report", chromedp.SetUploadFiles(`#form-article [name="files"]`, []string{report}, chromedp.ByQuery))
+	p.waitForText(`[data-files-of="article-attach"]`, filepath.Base(report))
+
+	var past float64
+
+	p.run("measure it", chromedp.Evaluate(`document.querySelector('[data-files-of="article-attach"]').getBoundingClientRect().right
+		- document.querySelector('#form-article').getBoundingClientRect().right`, &past))
+
+	if past > 0 {
+		t.Errorf("the name of the file chosen runs %.0f pixels past the form it was chosen in", past)
+	}
+}
+
 // An article whose file is refused is not written. The files go with the
 // article in the request that writes it, so a refusal leaves nothing written
 // and the text where it was typed, for the file to be taken off and the article
