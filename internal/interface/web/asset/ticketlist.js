@@ -335,6 +335,7 @@ async function loadTicketPage() {
   const tickets = page?.items ?? [];
   const total = page?.totalCount ?? 0;
   const backToTheRow = keepFocusIn(table.tBodies[0]);
+  const backUnderTheirLines = keepPreviews(table.tBodies[0]);
 
   // A ticket's number stands under the installation's own word for one.
   $('#ticket-number-heading').firstChild.data = configValue('Ticket::Hook') ?? '';
@@ -345,6 +346,7 @@ async function loadTicketPage() {
   }
 
   fillTable(table.tBodies[0], tickets.map((ticket) => ticketRow(ticket, headings, queues)), headings.length, nothingListed());
+  backUnderTheirLines();
   pagedOnServer(table, total);
   backToTheRow();
   sayWhatIsListed(total);
@@ -360,15 +362,17 @@ function nothingListed() {
 
 /**
  * Remembers which link or button of a list the focus is on, by the data it carries,
- * and hands back how it is put there again. The list is drawn anew by itself whenever
- * tickets change, which would send somebody going through it by the keyboard back
- * to the top of the page.
+ * and hands back how it is put there again - or back on what held it, where that was
+ * put back itself. The list is drawn anew by itself whenever tickets change, which
+ * would send somebody going through it by the keyboard back to the top of the page.
  */
 function keepFocusIn(list) {
-  const held = list.contains(document.activeElement) ? JSON.stringify(document.activeElement.dataset) : null;
+  const held = list.contains(document.activeElement) ? document.activeElement : null;
+  const said = JSON.stringify(held?.dataset);
+  const drawnAnew = () => $$('a, button', list).find((control) => JSON.stringify(control.dataset) === said);
 
   return () => {
-    if (held) $$('a, button', list).find((control) => JSON.stringify(control.dataset) === held)?.focus({ preventScroll: true });
+    if (held) (held.isConnected ? held : drawnAnew())?.focus({ preventScroll: true });
   };
 }
 
@@ -417,6 +421,7 @@ const TICKET_CELLS = {
   },
   changed: (ticket) => el('td', { title: fmtMoment(ticket.updatedAt), text: fmtRecently(ticket.updatedAt) }),
   age: (ticket) => el('td', { title: fmtMoment(ticket.createdAt), text: fmtAge(ticket.createdAt) }),
+  preview: (ticket) => previewCell(ticket),
 };
 
 /** A name as a cell, or a dash where there is nobody to name. */
@@ -756,6 +761,7 @@ function ticketListChanged() {
 function forgetTheTicketList() {
   ticketsAsked = null;
   ticketTeams = [];
+  previewsOut.clear();
 
   $('#ticket-teams').replaceChildren();
   $('#ticket-list-said').textContent = '';
