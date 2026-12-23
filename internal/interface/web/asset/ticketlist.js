@@ -227,25 +227,17 @@ function openTicketList(query) {
 function orderLike(table, asked) {
   if (!asked.has('sort') && !asked.has('order')) return;
 
-  const pager = pagerOf(table);
   const sort = asked.get('sort') ?? 'changed';
   const falling = asked.get('order') !== 'asc';
 
   // By its age a ticket stands the other way round than by when it was opened.
   const opened = sort === 'created';
-  const key = opened ? 'age' : sort;
-  const headings = cellsOf(table.tHead.rows[0]);
-  const column = headings.findIndex((heading) => heading.dataset.sort === key);
-
-  pager.sort = null;
-  if (column < 0) return;
+  if (!sortLike(table, opened ? 'age' : sort, falling !== opened)) return;
 
   asked.delete('sort');
   asked.delete('order');
 
-  if (!opened || !falling) {
-    pager.sort = { column, key, descending: falling !== (opened || headings[column].hasAttribute('data-sort-turned')) };
-  }
+  if (opened && falling) pagerOf(table).sort = null;
 }
 
 /** What the list is asked for with the words in its own filter, in the order its headings stand for. */
@@ -376,11 +368,7 @@ function keepFocusIn(list) {
   };
 }
 
-/**
- * What the list says about a ticket, by the name of the column: the word its
- * heading sorts it by, or the heading's data-column where it does not sort. The
- * cells of a row follow the headings, whichever there are.
- */
+/** What the list says about a ticket, by the name of the column; see cellsUnder. */
 const TICKET_CELLS = {
   priority: (ticket) => {
     const priority = cache.priorities.find((candidate) => candidate.id === ticket.priorityId);
@@ -437,23 +425,9 @@ function ticketRow(ticket, headings, queues) {
   const state = cache.states.find((candidate) => candidate.id === ticket.stateId);
   const kinds = [ticket.unread && 'unread', FINISHED_STATES.includes(state?.type) && 'finished'].filter(Boolean);
 
-  return el('tr', { class: ['opens', ...kinds].join(' '), onclick: (e) => openFromTheRow(e, ticket.id) },
-    ...headings.map((heading) => {
-      const column = heading.dataset.sort ?? heading.dataset.column;
-      const cell = TICKET_CELLS[column](ticket, queues);
-
-      cell.dataset.column = column;
-      cell.dataset.label = heading.textContent.trim();
-
-      return cell;
-    }));
-}
-
-/** Opens a row's ticket where it was pressed beside its number, unless words are being marked there to be copied. */
-function openFromTheRow(e, id) {
-  if (e.target.closest('a, button') || String(window.getSelection())) return;
-
-  openTicket(id);
+  return el('tr', {
+    class: ['opens', ...kinds].join(' '), onclick: (e) => openFromTheRow(e, () => openTicket(ticket.id)),
+  }, ...cellsUnder(headings, TICKET_CELLS, ticket, queues));
 }
 
 /** An icon that stands for words of its own, which a pointer and a screen reader are told. */
@@ -517,10 +491,7 @@ function fmtAge(iso) {
  * where that has changed, because a screen reader reads it out.
  */
 function sayWhatIsListed(total) {
-  const tickets = total === 1
-    ? t('ticket.countOne', '1 ticket')
-    : fillIn(t('ticket.count', '{0} tickets'), [fmtCount(total)]);
-  const said = `${listedAs()} · ${tickets}`;
+  const said = `${listedAs()} · ${ticketsCounted(total)}`;
   const over = $('#ticket-list-said');
   const asked = askedTickets();
 
@@ -528,6 +499,11 @@ function sayWhatIsListed(total) {
 
   // Words looked for in one team, or in the reader's own, can be looked for in every one.
   $('#ticket-search-wider').hidden = !(asked.has('text') && asked.has('queue') && teamListAsked());
+}
+
+/** How many tickets there are, in words. */
+function ticketsCounted(total) {
+  return total === 1 ? t('ticket.countOne', '1 ticket') : fillIn(t('ticket.count', '{0} tickets'), [fmtCount(total)]);
 }
 
 /**

@@ -2718,6 +2718,32 @@ function fillTable(tbody, rows, columnCount, emptyText) {
 }
 
 /**
+ * A row's cells, one under each heading: what the table says there, by the name the
+ * heading carries - the word it is sorted by, or its data-column where it does not
+ * sort - so that the cells follow the headings, whichever there are. Each cell says
+ * which it is, for a table read down on a telephone.
+ */
+function cellsUnder(headings, cells, ...said) {
+  return headings.map((heading) => {
+    const column = heading.dataset.sort ?? heading.dataset.column;
+    const cell = cells[column](...said);
+
+    cell.dataset.column = column;
+    cell.dataset.label = heading.textContent.trim();
+    cell.hidden = heading.hidden;
+
+    return cell;
+  });
+}
+
+/** Opens a row's record where it was pressed beside its link, unless words are being marked there to be copied. */
+function openFromTheRow(e, open) {
+  if (e.target.closest('a, button') || String(window.getSelection())) return;
+
+  open();
+}
+
+/**
  * The length up to which a value is short - a date, a figure, a status, a yes -
  * and the most a column of text claims: a readable line for a cell, which keeps a
  * column of descriptions from taking the whole card. An icon before a value takes
@@ -4777,6 +4803,21 @@ function serverSort(table) {
   const turned = cellsOf(table.tHead.rows[0])[sort.column].hasAttribute('data-sort-turned');
 
   return { sort: sort.key, order: sort.descending === turned ? 'asc' : 'desc' };
+}
+
+/**
+ * Sorts a server-paged table by the heading that stands for an order, as serverSort
+ * says one, and answers whether there is a heading for it. Where there is none the
+ * table is in the list's own order.
+ */
+function sortLike(table, key, falling) {
+  const headings = cellsOf(table.tHead.rows[0]);
+  const column = headings.findIndex((heading) => heading.dataset.sort === key);
+
+  pagerOf(table).sort = column < 0 ? null
+    : { column, key, descending: falling !== headings[column].hasAttribute('data-sort-turned') };
+
+  return column >= 0;
 }
 
 /**
@@ -19012,7 +19053,7 @@ function forgetTheLastAccount() {
   cache.faqCategories = [];
   cache.faqVisibilities = [];
   closeFAQArticle();
-  closePortalTicket();
+  forgetThePortal();
   generalCatalogClasses = [];
   resetGeneralCatalogForm();
   ciClasses = [];
@@ -19725,8 +19766,8 @@ const TOUR_STEPS = [
     permission: 'portal:use',
     title: () => t('tour.portal.title', 'Your tickets'),
     text: () => t('tour.portal.text',
-      'Every ticket opened for you, the ones still being worked on first. Open one to read what the service desk '
-      + 'answered and to answer it.'),
+      'The tickets opened for you, the newest first: the open ones alone until you turn that switch off, and a word '
+      + 'finds one again. Open one to read what the service desk answered and to answer it.'),
   },
   {
     target: '#portal-faq-card',
@@ -26754,7 +26795,7 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   writeTheAddress(address, { instead });
   rememberView(place);
   if (view !== 'ticket') giveUpTheTicketOnItsWay();
-  dropLoads($('#view-tickets'));
+  Object.keys(ASKED_PLACES).forEach((asked) => dropLoads($(`#view-${asked}`)));
   nameTheTab();
 
   // Filled on arrival rather than once, because who it greets and what it
@@ -26767,6 +26808,9 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
     loadTold().catch((err) => toastFailure(err));
     if (arriving && !filled) readTicketList().catch((err) => toastFailure(err));
   }
+
+  // The service desk answers and closes a customer's tickets the same way.
+  if (view === 'portal' && arriving && !filled) loadPortalTickets().catch((err) => toastFailure(err));
 
   // The log viewer polls, so it follows the screen it lives on rather than
   // running for as long as the tab is open.

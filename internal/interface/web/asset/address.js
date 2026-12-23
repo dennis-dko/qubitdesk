@@ -39,6 +39,7 @@ const RECORD_SCREENS = {
  */
 const ASKED_PLACES = {
   tickets: { says: () => ticketsInTheAddress(), show: (query, how) => showTicketsAt(query, how) },
+  portal: { says: () => portalInTheAddress(), show: (query, how) => showPortalAt(query, how) },
 };
 
 /** What the address bar names, or nothing. */

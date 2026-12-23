@@ -44,25 +44,185 @@ async function loadPortal() {
   $('#portal-no-queue').hidden = queues.length > 0;
 }
 
-/** Reads the page of tickets the filter asks for, and draws it. */
-async function loadPortalTickets() {
-  const finished = $('#form-portal-filter').elements.finished.value === 'true';
-  const page = await api(`/portal/tickets?limit=${CUSTOMER_PAGE}${finished ? '&finished=true' : ''}`);
-  const items = page?.items ?? [];
+// ------------------------------------------------------------------ the list
 
-  fillTable($('#table-portal tbody'), items.map((ticket) => el('tr', {},
-    el('td', { class: 'text' }, el('button', {
-      type: 'button', class: 'link', text: ticket.title, onclick: () => openPortalTicket(ticket.id),
-    })),
-    el('td', { text: ticketName(ticket.number) }),
-    el('td', {}, statusBadge({ name: ticket.state, icon: ticket.stateIcon })),
-    el('td', { class: 'text', text: ticket.contactName || '–' }),
-    el('td', { text: fmtMoment(ticket.updatedAt) }),
-  )), 5, finished
-    ? t('portal.noneFinished', 'No finished tickets.')
-    : t('portal.none', 'No tickets being worked on.'));
-  customerOverflow($('#portal-overflow'), items.length, page?.totalCount ?? 0);
+/**
+ * What the list is asked for, as one question: words, only the reader's own tickets,
+ * and only the open ones. Null until it was asked for anything; see usualPortalList.
+ */
+let portalAsked = null;
+
+/** Where this browser keeps the list's two switches as they were left, per account as a table's page size is. */
+function portalSwitchesKey() {
+  return `qubitdesk_portallist_${me.user?.id ?? 0}`;
 }
+
+/** What the list opens with: the switches as the reader left them, both on the first time. */
+function usualPortalList() {
+  let left = null;
+
+  try {
+    left = JSON.parse(localStorage.getItem(portalSwitchesKey()));
+  } catch {
+    // Storage that refuses costs the next visit the choice.
+  }
+
+  return { text: '', mine: left?.mine !== false, open: left?.open !== false };
+}
+
+/** Asks the list for tickets, from its first page on, and shows in its search what it is asked for. */
+function askThePortalList(asked) {
+  const table = $('#table-portal');
+  const { text, mine, open } = $('#form-portal-filter').elements;
+
+  portalAsked = asked;
+  text.value = asked.text;
+  mine.checked = asked.mine;
+  open.checked = asked.open;
+
+  // Whom a ticket is for is said only where others' stand in the list as well.
+  if (asked.mine && pagerOf(table).sort?.key === 'contact') pagerOf(table).sort = null;
+
+  firstPage(table);
+}
+
+/** Asks the list for what its search says by now, and keeps how its switches stand for the next visit. */
+function askAsTheSearchSays() {
+  const { text, mine, open } = $('#form-portal-filter').elements;
+
+  askThePortalList({ text: text.value.trim(), mine: mine.checked, open: open.checked });
+
+  try {
+    localStorage.setItem(portalSwitchesKey(), JSON.stringify({ mine: mine.checked, open: open.checked }));
+  } catch {
+    // Storage that refuses costs the next visit the choice.
+  }
+
+  loadPortalTickets().catch((err) => toastFailure(err));
+}
+
+/** What the list shows, as its address says it: what it is asked for beyond how it opens the first time, and its order. */
+function portalInTheAddress() {
+  if (!portalAsked) return '';
+
+  const said = new URLSearchParams();
+
+  if (portalAsked.text) said.set('text', portalAsked.text);
+  if (!portalAsked.mine) said.set('mine', 'false');
+  if (!portalAsked.open) said.set('finished', 'any');
+  for (const [name, value] of Object.entries(serverSort($('#table-portal')) ?? {})) said.set(name, value);
+
+  return said.toString();
+}
+
+/**
+ * Shows the portal on what its address says, as portalInTheAddress writes it; one
+ * that says nothing shows the list as it opens. A list that shows it already is
+ * left as it stands, on the page it was on.
+ */
+async function showPortalAt(said, how) {
+  if (said === portalInTheAddress()) {
+    switchView('portal', how);
+    return;
+  }
+
+  const asked = new URLSearchParams(said);
+
+  sortLike($('#table-portal'), asked.get('sort'), asked.get('order') !== 'asc');
+  askThePortalList(!said ? usualPortalList() : {
+    text: asked.get('text') ?? '', mine: asked.get('mine') !== 'false', open: asked.get('finished') !== 'any',
+  });
+
+  const newest = beginLoad($('#view-portal'));
+  await loadPortalTickets();
+  if (newest()) switchView('portal', { ...how, filled: true });
+}
+
+/** What the list says about a ticket, by the name of the column; see cellsUnder. */
+const PORTAL_CELLS = {
+  number: (ticket) => el('td', { class: 'text' }, el('button', {
+    type: 'button',
+    class: 'link',
+    'data-ticket': String(ticket.id),
+    text: ticket.number,
+    onclick: () => openPortalTicket(ticket.id),
+  })),
+  title: (ticket) => el('td', { class: 'text', text: ticket.title }),
+  contact: (ticket) => namedOrNobody(ticket.contactName),
+  created: (ticket) => el('td', { text: fmtMoment(ticket.createdAt) }),
+  state: (ticket) => el('td', {}, statusBadge({ name: ticket.state, icon: ticket.stateIcon })),
+  priority: (ticket) => el('td', {}, iconOf(ticket.priorityIcon), priorityName(ticket.priority)),
+};
+
+/**
+ * Reads the page of tickets the list is on, the newest first unless a heading was
+ * pressed, and draws it. What the server refuses to look for, which an address can
+ * ask, is not asked again with every change: the list is as it opens then.
+ */
+async function loadPortalTickets() {
+  if (!portalAsked) askThePortalList(usualPortalList());
+
+  const table = $('#table-portal');
+  const newest = beginLoad(table);
+  const order = serverSort(table);
+  const { text, mine, open } = portalAsked;
+  const query = new URLSearchParams(order ?? { sort: 'created', order: 'desc' });
+  let page;
+
+  if (text) query.set('text', text);
+  if (mine) query.set('mine', 'true');
+  if (!open) query.set('finished', 'any');
+
+  try {
+    page = await api(`/portal/tickets?${serverPageQuery(table, query)}`);
+  } catch (err) {
+    if (err.status !== 400 || !(text || order) || !newest()) throw err;
+
+    toastFailure(err);
+    pagerOf(table).sort = null;
+    askThePortalList(usualPortalList());
+    await loadPortalTickets();
+
+    return;
+  }
+  if (!newest()) return;
+
+  // A ticket's number stands under the installation's own word for one.
+  $('#portal-number-heading').firstChild.data = configValue('Ticket::Hook') ?? '';
+  $('#portal-contact-heading').hidden = mine;
+
+  const headings = cellsOf(table.tHead.rows[0]);
+  const total = page?.totalCount ?? 0;
+  const backToTheRow = keepFocusIn(table.tBodies[0]);
+
+  fillTable(table.tBodies[0], (page?.items ?? []).map((ticket) => el('tr', {
+    class: FINISHED_STATES.includes(ticket.stateType) ? 'opens finished' : 'opens',
+    onclick: (e) => openFromTheRow(e, () => openPortalTicket(ticket.id)),
+  }, ...cellsUnder(headings, PORTAL_CELLS, ticket))), headings.length, noPortalTickets());
+  pagedOnServer(table, total);
+  backToTheRow();
+
+  $('#portal-list-said').textContent = ticketsCounted(total);
+  sayWhatIsAskedOf('portal');
+}
+
+/** Why the list is empty, in words. */
+function noPortalTickets() {
+  if (portalAsked.text) return t('portal.noneFound', 'Nothing was found.');
+
+  return portalAsked.open ? t('portal.none', 'No open tickets.') : t('ticket.empty', 'No tickets.');
+}
+
+/** Puts the portal back to how it opens, for whoever signs in next. */
+function forgetThePortal() {
+  closePortalTicket();
+  portalAsked = null;
+
+  $('#form-portal-filter').reset();
+  $('#portal-list-said').textContent = '';
+}
+
+// ------------------------------------------------------------- the open ticket
 
 /**
  * Opens one of the tickets on the portal's screen: where it stands, and what
@@ -187,8 +347,15 @@ function savePortalAnswer(form) {
 
 /** Wires the portal's screen. */
 function wirePortal() {
-  $('#form-portal-filter').addEventListener('change', () => loadPortalTickets().catch((err) => toastFailure(err)));
-  $('#form-portal-filter').addEventListener('submit', (e) => e.preventDefault());
+  const search = $('#form-portal-filter');
+  const { text } = search.elements;
+
+  SERVER_PAGE_LOADERS['table-portal'] = () => loadPortalTickets().catch((err) => toastFailure(err));
+
+  search.addEventListener('submit', (e) => { e.preventDefault(); askAsTheSearchSays(); });
+  search.addEventListener('change', (e) => { if (e.target !== text) askAsTheSearchSays(); });
+  text.addEventListener('input', () => { if (!text.value && portalAsked?.text) askAsTheSearchSays(); });
+
   $('#form-portal-ticket').addEventListener('submit', (e) => { e.preventDefault(); savePortalTicket(e.target); });
   $('#form-portal-answer').addEventListener('submit', (e) => { e.preventDefault(); savePortalAnswer(e.target); });
   $('#portal-ticket-close').addEventListener('click', closePortalTicket);

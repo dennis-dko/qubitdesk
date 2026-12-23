@@ -2420,6 +2420,12 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
    organisation they are from. */
 .under { display: block; }
 
+/* The day a ticket was opened and its time stand on one line where there is room
+   for both, and one under the other where there is not: a width is what a column
+   would like, and its longest word the least it takes. The sixteen pixels are its
+   padding. */
+.read-down [data-column="created"] { width: calc(var(--claim) + 16px); }
+
 /* An icon that stands for its words rather than before them, over its column and
    in it. */
 .sign-heading > .sign, .sign-alone > .sign { margin: 0; }
@@ -2446,9 +2452,9 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
    word where it would not say itself what it is. The headings stay over the list
    to sort it by, on a line that scrolls. */
 @media (max-width: 600px) {
-  #table-tickets, #table-tickets > tbody { display: block; }
+  .read-down, .read-down > tbody { display: block; }
 
-  #table-tickets > thead {
+  .read-down > thead {
     background: var(--glass-pinned);
     display: block;
     overflow-x: auto;
@@ -2458,11 +2464,11 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
     z-index: 1;
   }
 
-  #table-tickets > thead > tr { display: flex; }
-  #table-tickets > thead th { align-content: center; flex: none; }
-  #table-tickets > thead th[data-column] { display: none; }
+  .read-down > thead > tr { display: flex; }
+  .read-down > thead th { align-content: center; flex: none; }
+  .read-down > thead th[data-column] { display: none; }
 
-  #table-tickets tr.opens {
+  .read-down tr.opens {
     align-items: center;
     border-bottom: 1px solid var(--border);
     display: flex;
@@ -2471,9 +2477,9 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
     padding-block: 6px 12px;
   }
 
-  #table-tickets tr.opens:is(:last-child, :has(+ .ticket-preview)) { border-bottom: 0; }
+  .read-down tr.opens:is(:last-child, :has(+ .ticket-preview)) { border-bottom: 0; }
 
-  #table-tickets tr.opens > td {
+  .read-down tr.opens > td {
     border: 0;
     color: var(--muted);
     font-size: 13px;
@@ -2481,24 +2487,25 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
     order: 2;
     padding: 0;
     text-indent: 0;
+    width: auto;
   }
 
-  #table-tickets tr.opens > td:is(:empty, .nobody) { display: none; }
+  .read-down tr.opens > td:is(:empty, .nobody) { display: none; }
 
-  #table-tickets tr.opens > td:is([data-column="priority"], [data-column="unread"], [data-column="watching"],
+  .read-down tr.opens > td:is([data-column="priority"], [data-column="unread"], [data-column="watching"],
   [data-column="number"], [data-column="locked"], [data-column="preview"]) { color: inherit; order: 0; }
 
-  #table-tickets tr.opens > .actions { position: static; width: auto; }
-  #table-tickets .ticket-preview, #table-tickets .ticket-preview > td { display: block; }
+  .read-down tr.opens > .actions { position: static; }
+  .read-down .ticket-preview, .read-down .ticket-preview > td { display: block; }
   .ticket-preview-sheet { grid-template-columns: minmax(0, 1fr); padding: 0 0 12px; }
 
-  #table-tickets tr.opens > [data-column="number"] { margin-inline-end: auto; }
-  #table-tickets tr.opens > [data-column="title"] { color: inherit; flex-basis: 100%; font-size: inherit; order: 1; }
-  #table-tickets .under { display: inline; }
-  #table-tickets .under::before { content: ', '; }
+  .read-down tr.opens > [data-column="number"] { margin-inline-end: auto; }
+  .read-down tr.opens > [data-column="title"] { color: inherit; flex-basis: 100%; font-size: inherit; order: 1; }
+  .read-down .under { display: inline; }
+  .read-down .under::before { content: ', '; }
 
-  #table-tickets tr.opens > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
-  [data-column="age"])::before { content: attr(data-label) ': '; }
+  .read-down tr.opens > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
+  [data-column="age"], [data-column="contact"], [data-column="created"])::before { content: attr(data-label) ': '; }
 }
 
 /* A record's heading takes the focus as its screen opens, which is where reading
