@@ -125,10 +125,23 @@ function showTickets(query, how) {
   return loadTicketPage().catch((err) => toastFailure(err));
 }
 
-/** Opens the ticket list on what a query finds, from another screen. Arriving on this one reads it. */
+/**
+ * Opens the ticket list on what a query finds, from whatever screen is shown:
+ * arriving on the list reads it, and where it is on screen already its top is
+ * brought back from the ticket somebody opened under it.
+ */
 function openTicketList(query) {
+  const arriving = $('#view-tickets').hidden;
+
   askForTickets(query);
   switchView('tickets');
+
+  if (!arriving) {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    loadTicketPage().catch((err) => toastFailure(err));
+  }
+
+  seeTheTickets();
 }
 
 /**
@@ -396,13 +409,14 @@ function sayWhatIsListed(total) {
 }
 
 /**
- * What the list shows, in words: the team, the kept search or the overview's tile
- * that asks for it, or that it was searched for.
+ * What the list shows, in words: the team, the kept search, the counter on the bar
+ * or the overview's tile that asks for it, or that it was searched for.
  */
 function listedAs() {
   const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
   const teams = cache.ticketQueues.map((queue) => ({ query: teamQuery(queue.id), name: queuePath(queue, byId) }));
-  const asked = [...TEAM_LISTS, ...teams, ...cache.savedSearches, ...OVERVIEW_TILES].find(({ query }) => listShows(query));
+  const asked = [...TEAM_LISTS, ...teams, ...cache.savedSearches, ...COUNTED_LISTS, ...OVERVIEW_TILES]
+    .find(({ query }) => listShows(query));
 
   return asked ? (asked.name ?? asked.label()) : t('ticket.found', 'Search result');
 }
@@ -528,21 +542,22 @@ function markWhatIsAsked() {
   for (const pick of $$('.lane-pick')) pick.setAttribute('aria-current', String(listShows(pick.dataset.tickets)));
 }
 
-/**
- * Shows the tickets of what was picked, what it was picked from folded away where
- * the lanes stand under each other: a tree of teams alone pushed the tickets off
- * a telephone's screen.
- */
+/** Shows the tickets of what was picked. */
 function pickTickets(query) {
-  if (LANES_STACKED.matches) foldTheLanes(true);
-
   seeTheTickets();
   showTickets(query);
 }
 
-/** Brings the tickets into view where the lanes stand under each other, and what they were asked by over them. */
+/**
+ * Brings the tickets into view where the lanes stand under each other, with the
+ * lanes to pick from folded away over them: a tree of teams alone pushed the
+ * tickets off a telephone's screen.
+ */
 function seeTheTickets() {
-  if (LANES_STACKED.matches) $('#ticket-list-card').scrollIntoView({ block: 'start' });
+  if (!LANES_STACKED.matches) return;
+
+  foldTheLanes(true);
+  $('#ticket-list-card').scrollIntoView({ block: 'start' });
 }
 
 /** Folds the cards to pick from away, or out again. */

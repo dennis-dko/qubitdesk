@@ -344,6 +344,66 @@ body {
 
 .topbar-side-end { justify-content: flex-end; }
 
+/* The reader's own tickets, counted: a pill for each list with its word and how
+   many tickets are in it, and on its corner how many of them hold something new,
+   which opens those alone. Laid over the corner rather than beside it, so that an
+   article coming in moves nothing on the bar. */
+.ticket-counters { --new: 28px; display: flex; gap: 12px; }
+.counter { display: inline-flex; position: relative; }
+
+.counter-all {
+  align-items: center;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border-radius: 999px;
+  color: var(--text);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 400;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.counter-all > strong { font-variant-numeric: tabular-nums; }
+.counter-all > .sign { display: none; margin: 0; }
+.counter-name { display: none; }
+
+.counter-new {
+  background: none;
+  border-radius: 50%;
+  display: grid;
+  height: var(--new);
+  min-height: 0;
+  min-width: var(--new);
+  padding: 0;
+  place-items: center;
+  position: absolute;
+  right: calc(2px - var(--new) / 2);
+  top: calc(2px - var(--new) / 2);
+}
+
+/* An icon in the place of each word, which a screen reader is still told. */
+.compact .counter-all { padding: 0 12px; }
+.compact .counter-all > .sign { display: block; }
+
+.compact .counter-word {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+@media (hover: hover) {
+  .counter-all:hover { background: color-mix(in srgb, var(--text) 14%, transparent); filter: none; }
+}
+
+@media (pointer: coarse) {
+  .ticket-counters { --new: 44px; gap: 24px; }
+  .counter-all { min-height: 44px; }
+}
+
 /* The appearance, the language and the way out: behind the account's name,
    opening under it when the name is pressed, at every width - see
    wireAccountMenu. A column, each as wide as the widest, because a select is as
@@ -400,6 +460,12 @@ body {
    press meant for one landed on nothing once they moved. */
 .sheet-account { display: none; }
 .dock-account { display: none; }
+.dock-news { display: none; }
+
+@media (min-width: 901px) {
+  /* The counters too, for the moment they stand among the places. */
+  #tabs > .ticket-counters { display: none; }
+}
 
 .account:has(> .who[data-initials]) .account-head { display: flex; }
 
@@ -1117,7 +1183,7 @@ button {
    list is written three times more: for the shadow below, for the lift under
    the pointer and for a touch screen. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold)) {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .counter-all, .counter-new)) {
   min-height: var(--control);
   padding: 0 22px;
 }
@@ -1125,7 +1191,7 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
 /* The form's own answer, in the neon, with a sheen along its top and lifted off
    the card on a glow of its own colour. */
 button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item,
-  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, :disabled)) {
+  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .counter-all, .counter-new, :disabled)) {
   background: var(--neon);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
   color: #fff;
@@ -1143,7 +1209,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
      for on 2026-12-01, when a button only grew lighter under the pointer. Not
      one that is turned off, and not where somebody asked for less motion. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, :disabled)):hover {
+    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .counter-all, .counter-new, :disabled)):hover {
     transform: translateY(-1px);
   }
 }
@@ -1157,7 +1223,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
    the accent as well, see button.secondary:active. The maintainer's choice on
    2026-12-02 of three drawn side by side: B, a breath of the accent. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, :disabled)):active {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .counter-all, .counter-new, :disabled)):active {
   transform: scale(0.97);
 }
 
@@ -4994,8 +5060,22 @@ a.tab {
   .nav-toggle.current .dock-account[data-initials] {
     box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
   }
+  /* Something new in one of the counters behind More: a dot at its round. */
+  .nav-toggle { position: relative; }
+  .dock-news {
+    background: var(--accent);
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    display: block;
+    height: 13px;
+    left: calc(50% + 7px);
+    position: absolute;
+    top: 2px;
+    width: 13px;
+  }
+
   /* The account is in the dock, so the bar holds the mark and the title alone. */
-  .account { display: none; }
+  .account, .topbar-side-end > .ticket-counters { display: none; }
 
   /* Clear of the dock: the end of a screen scrolls up from under it, and a
      notice stands above it rather than on it. */
@@ -5110,6 +5190,34 @@ a.tab {
   #tabs > .account-head .account-head-mark[data-initials]::before { content: attr(data-initials) / ""; }
   #tabs > .account-head .account-head-mark[data-picture] { background: var(--surface); }
   #tabs > .account-head .account-head-mark[data-picture]::before { content: none; }
+  /* The counters under the name, a line each by the list's whole name: its icon
+     where the places have theirs, its number at the end, and behind that, under
+     a thumb of its own, how many hold something new. */
+  #tabs > .ticket-counters {
+    --new: 44px;
+    border-bottom: 1px solid var(--border);
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 4px;
+    padding-bottom: 6px;
+  }
+  .counter { display: grid; grid-template-columns: minmax(0, 1fr) 44px; }
+  .counter-all {
+    background: none;
+    border-radius: var(--radius);
+    font-size: inherit;
+    gap: 10px;
+    justify-content: flex-start;
+    min-height: 44px;
+    padding: 0 12px;
+    text-align: start;
+    white-space: normal;
+  }
+  .counter-all > .sign { display: block; }
+  .counter-all > strong { margin-inline-start: auto; }
+  .counter-word { display: none; }
+  .counter-name { display: inline; }
+  .counter-new { position: static; }
   .sheet-account:not(:empty) {
     border-top: 1px solid var(--border);
     display: flex;
@@ -5511,7 +5619,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold)),
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, .lane-pick, .lane-fold, .counter-all, .counter-new)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     min-height: var(--control);

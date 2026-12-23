@@ -365,6 +365,11 @@
       </nav>
 
       <span class="topbar-side topbar-side-end">
+        <!-- The reader's own tickets, counted: drawn by ticketcounter.js for an
+             account that works on tickets, and moved into More's sheet on a
+             telephone by placeTheAccount. -->
+        <div id="ticket-counters" class="ticket-counters" role="group" data-i18n-aria="counter.label" aria-label="Your tickets" hidden></div>
+
         <!-- The account: its name, and behind the name its own places and the
              way out, which open under it when it is pressed, on a wide screen.
              On a telephone the round stands in More's place in the dock instead
@@ -418,7 +423,7 @@
       <button type="button" class="dock-item" data-view="tickets" data-perm="tickets:read" data-i18n="nav.tickets">Tickets<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
       <button type="button" class="dock-item" data-view="overview" data-perm="tickets:read,reports:read" data-i18n="nav.overview">Overview<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-overview"/></svg></button>
       <button type="button" class="dock-item" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">FAQ<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
-      <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg><span id="dock-account" class="dock-account" aria-hidden="true"></span></button>
+      <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg><span id="dock-account" class="dock-account" aria-hidden="true"></span><span id="dock-news" class="dock-news" role="img" data-i18n-aria="counter.dockNews" aria-label="New articles in your tickets" hidden></span></button>
     </nav>
   </header>
 
@@ -4111,6 +4116,7 @@
   <script src="/icon.js"></script>
   <script src="/ticketlist.js"></script>
   <script src="/ticketsearch.js"></script>
+  <script src="/ticketcounter.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

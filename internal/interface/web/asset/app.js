@@ -1482,15 +1482,17 @@ function applyAnnouncement(announcement) {
 let ticketsChangedTimer = null;
 
 /**
- * Asks again what the overview shows, its widgets with it, and what the ticket
- * list does, once tickets stopped changing for a moment - a job that changes a
- * hundred tickets nudges a hundred times, and is answered once - and only for the
- * one on screen, which is where it is read; another asks when it is opened.
+ * Counts the reader's tickets again, and asks again what the overview shows, its
+ * widgets with it, and what the ticket list does, once tickets stopped changing
+ * for a moment - a job that changes a hundred tickets nudges a hundred times, and
+ * is answered once. The counters are on every screen, and the two others are asked
+ * for while they are the one shown; another asks when it is opened.
  */
 function ticketsChanged() {
   clearTimeout(ticketsChangedTimer);
 
   ticketsChangedTimer = setTimeout(() => {
+    loadTicketCounters().catch((err) => toastFailure(err));
     if ($('#view-overview')?.hidden === false) loadOverview().catch((err) => toastFailure(err));
     ticketListChanged();
   }, 1500);
@@ -13700,9 +13702,9 @@ async function loadTickets() {
 
 /** The overview's tiles, each opening the ticket list on what it counts. */
 const OVERVIEW_TILES = [
-  { key: 'owned', label: () => t('overview.owned', 'Yours, still to do'), query: `owner=me&${TO_DO}` },
-  { key: 'responsible', label: () => t('overview.responsible', 'Yours to answer for'), query: `responsible=me&${TO_DO}` },
-  { key: 'watched', label: () => t('overview.watched', 'Watched by you'), query: `watched=true&${TO_DO}` },
+  { key: 'owned', label: () => t('counter.ownedList', 'My tickets'), query: `owner=me&${TO_DO}` },
+  { key: 'responsible', label: () => t('overview.responsible', 'My responsibility'), query: `responsible=me&${TO_DO}` },
+  { key: 'watched', label: () => t('counter.watchedList', 'My watched tickets'), query: `watched=true&${TO_DO}` },
   { key: 'overdue', label: () => t('overview.overdueTile', 'Overdue'), query: `overdue=true&${TO_DO}` },
 ];
 
@@ -20078,6 +20080,7 @@ function forgetTheLastAccount() {
   $('#form-configitem-filter').reset();
   forgetTheTicketList();
   forgetTheTicketSearch();
+  forgetTheTicketCounters();
   // And the overview and the statistics, which count the last account's work and
   // name its queues.
   cache.overviewDays = [];
@@ -20573,6 +20576,15 @@ const TOUR_STEPS = [
     text: () => t('tour.nav.text',
       'These are the places the work is done in. You only see the ones your roles allow, '
       + 'so this bar is shorter for some people than for others.'),
+  },
+  {
+    target: '#ticket-counters',
+    view: null,
+    permission: 'tickets:read',
+    title: () => t('tour.counters.title', 'Your tickets, counted'),
+    text: () => t('tour.counters.text',
+      'How many tickets you work on, watch and hold locked, whatever screen you are on. The small number '
+      + 'on one says in how many of them something new was written. Each number opens its tickets.'),
   },
   {
     target: '#settings-areas',
@@ -26856,6 +26868,8 @@ const TELEPHONE = window.matchMedia('(max-width: 900px)');
  * its name at the head of the sheet above the places, its own places and the
  * way out at the foot - so that More, carrying
  * the account's round, opens one sheet with everything the dock does not show.
+ * The counters of its tickets go with it, from beside the round to under the name:
+ * a telephone's bar has no room beside the title.
  * Variant A of three drawn on the running page, the maintainer's choice on
  * 2026-12-03: the round at the top right was out of a thumb's reach, and a place
  * of its own in the dock would have taken one from the places.
@@ -26873,11 +26887,13 @@ function placeTheAccount() {
   if (!tabs || !controls || !head || !foot) return;
 
   const parts = ['#account-places', '#logout'].map((part) => $(part)).filter(Boolean);
+  const counters = $('#ticket-counters');
 
   if (TELEPHONE.matches) {
-    tabs.prepend(head);
+    tabs.prepend(head, counters);
     foot.append(...parts);
   } else {
+    $('.topbar-side-end').prepend(counters);
     controls.prepend(head);
     controls.append(...parts);
   }
@@ -26902,27 +26918,34 @@ function wireAccountPlacing() {
 
 /**
  * Puts the places to go on the bar's own line where they fit there, and on a
- * line of their own under the title where they do not.
+ * line of their own under the title where they do not - once the counters beside
+ * the account have given up their words for icons and that was not room enough,
+ * because a second line takes its height from every screen. On two lines there is
+ * room for the words again.
  *
  * Measured rather than given a width: how much room nine points take depends on
  * the language, the face the words are set in, which points an account has and
  * how long the installation's title is, none of which a breakpoint knows. So
  * the bar is laid out on one line and asked whether the points ran over, and
  * stacked when they did. Asked again whenever any of those can have changed -
- * the window's width, a point shown or hidden, a word translated, a title or a
- * name - and always measured on one line, so the answer cannot feed itself.
- * Below the breakpoint the points are in the drawer and the question is moot.
+ * the window's width, a point shown or hidden, a word translated, a title, a
+ * name or a count - and always measured on one line, so the answer cannot feed
+ * itself. Below the breakpoint the points are in the drawer and the question is
+ * moot.
  */
 function fitTheBar() {
   const row = $('.topbar-row');
   const tabs = $('#tabs');
   if (!row || !tabs) return;
 
-  row.classList.remove('stacked');
+  row.classList.remove('stacked', 'compact');
 
   if (window.innerWidth <= 900) return;
 
-  if (tabs.scrollWidth > tabs.clientWidth + 1) row.classList.add('stacked');
+  const runOver = () => tabs.scrollWidth > tabs.clientWidth + 1;
+
+  row.classList.toggle('compact', runOver());
+  if (runOver()) row.classList.replace('compact', 'stacked');
 }
 
 /** Asks fitTheBar again whenever what decides it may have changed, once a frame. */
@@ -26944,7 +26967,7 @@ function wireBarFitting() {
   if (typeof MutationObserver === 'function') {
     const watch = new MutationObserver(ask);
 
-    for (const part of ['#tabs', '#who', '#app-title', '#brand-logo']) {
+    for (const part of ['#tabs', '#ticket-counters', '#who', '#app-title', '#brand-logo']) {
       const element = $(part);
 
       if (element) {
@@ -28030,6 +28053,9 @@ async function refreshAll() {
     return;
   }
 
+  // On the bar over every screen, so not behind the screens' own loads.
+  const counting = loadTicketCounters().catch((err) => toastFailure(err));
+
   // Roles first: the user table renders a role picker from them.
   await loadRoles();
   await loadSysConfig();
@@ -28054,6 +28080,7 @@ async function refreshAll() {
   await loadPasskeys();
   await loadOpenIDLink();
   fillSettingsForm();
+  await counting;
 
   if (newest()) document.documentElement.dataset.loaded = 'yes';
 }
