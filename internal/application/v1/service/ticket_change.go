@@ -306,23 +306,22 @@ func (s *TicketApplicationService) worksIn(
 // dropWhoCannotWorkThere takes the owner and the responsible agent who may not
 // work in the queue a ticket was moved into off it - kept, the ticket would
 // wait for somebody who cannot open it - and the lock with the owner, as the
-// help desk QubitDesk follows does on every move. One the change itself names
-// was checked as it was chosen.
+// help desk QubitDesk follows does on every move. Whether the change names them
+// is not asked: one it newly chose works there, and one it sent back as they
+// stood was not checked by anything.
 func (s *TicketApplicationService) dropWhoCannotWorkThere(
 	ctx context.Context,
 	ticket *model.Ticket,
-	cmd command.UpdateTicketCommand,
 	change *history,
 ) error {
 	for _, person := range []struct {
 		id    **uint
 		event model.HistoryEvent
-		named bool
 	}{
-		{&ticket.OwnerID, model.HistoryOwner, cmd.OwnerID != nil},
-		{&ticket.ResponsibleID, model.HistoryResponsible, cmd.ResponsibleID != nil},
+		{&ticket.OwnerID, model.HistoryOwner},
+		{&ticket.ResponsibleID, model.HistoryResponsible},
 	} {
-		if *person.id == nil || person.named {
+		if *person.id == nil {
 			continue
 		}
 

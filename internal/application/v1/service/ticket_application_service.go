@@ -568,7 +568,7 @@ func (s *TicketApplicationService) UpdateTicket(
 	}
 
 	if moved {
-		if err := s.dropWhoCannotWorkThere(ctx, ticket, cmd, change); err != nil {
+		if err := s.dropWhoCannotWorkThere(ctx, ticket, change); err != nil {
 			return nil, err
 		}
 	}
