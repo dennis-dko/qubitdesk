@@ -223,7 +223,7 @@ func conditionWhere(condition model.TicketCondition, now time.Time) (string, []a
 			return "1 = 0", nil
 		}
 
-		pattern := "%" + likeEscaped(strings.ToLower(condition.Values[0])) + "%"
+		pattern := "%" + likeLiteral(strings.ToLower(condition.Values[0])) + "%"
 		if condition.Operator == model.OperatorContains {
 			return "LOWER(" + column + ") LIKE ? ESCAPE '!'", []any{pattern}
 		}
@@ -283,7 +283,7 @@ func dynamicConditionWhere(condition model.TicketCondition) (string, []any) {
 			return "1 = 0", nil
 		}
 
-		args = append(args, "%"+likeEscaped(strings.ToLower(condition.Values[0]))+"%")
+		args = append(args, "%"+likeLiteral(strings.ToLower(condition.Values[0]))+"%")
 
 		return negated(heldWhere+" AND LOWER(dfv.value) LIKE ? ESCAPE '!')",
 			condition.Operator == model.OperatorNotContains), args
@@ -304,10 +304,4 @@ func filterArgument(field model.TicketField, value string) any {
 	}
 
 	return value
-}
-
-// likeEscaped is a text as a LIKE pattern finds it literally, the escape being
-// '!' because a backslash means something different in each dialect's literals.
-func likeEscaped(text string) string {
-	return strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(text)
 }
