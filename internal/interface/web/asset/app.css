@@ -1432,6 +1432,12 @@ kbd {
 /* Scrolls inside itself rather than widening the page. */
 .table-wrap { overflow-x: auto; }
 
+/* Every cell draws the line under it itself. One the table draws for all of them,
+   a collapsed border, lies beneath the ground a pinned cell stands on, so that the
+   rows' lines stopped before their actions - and it goes along with the first row
+   from under a long table's pinned headings. */
+.table-wrap > table { border-collapse: separate; border-spacing: 0; }
+
 /* The buttons under a result table stand clear of its last line. Directly on
    it they read as part of the table rather than of the card. */
 .table-wrap + .row { margin-top: var(--button-space); }
@@ -1478,9 +1484,7 @@ kbd {
  * keeps its headings in view while it does.
  *
  * Only a long one: a short table has nothing to scroll, and a box with a
- * scrollbar of its own around it would be a second scrollbar for nothing. The
- * line under the headings is a shadow, because a collapsed border belongs to
- * the table rather than to the cell, and it scrolled away with the first row. */
+ * scrollbar of its own around it would be a second scrollbar for nothing. */
 .table-wrap.paged { max-height: min(70vh, 48rem); overflow-y: auto; }
 
 /* On the card's glass, softened, so that the rows passing beneath it neither
@@ -1489,7 +1493,6 @@ kbd {
 .table-wrap.paged thead th {
   backdrop-filter: blur(18px) saturate(1.3);
   background: var(--glass-pinned);
-  box-shadow: inset 0 -1px 0 var(--border);
   position: sticky;
   top: 0;
   z-index: 1;
@@ -1587,14 +1590,6 @@ th.sortable[aria-sort="descending"]::after { content: '\2193'; opacity: 1; }
 }
 
 .table-wrap.paged.more-below::after { visibility: visible; }
-
-/* The pinned edge the actions draw in a narrow window, which the line above
-   would otherwise replace in the heading. */
-@media (max-width: 900px) {
-  .table-wrap.paged thead th.actions {
-    box-shadow: inset 0 -1px 0 var(--border), -10px 0 8px -8px rgb(16 24 40 / 22%);
-  }
-}
 
 table { border-collapse: collapse; width: 100%; }
 
