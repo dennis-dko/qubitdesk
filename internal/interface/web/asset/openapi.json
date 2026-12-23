@@ -4300,7 +4300,7 @@
           "communication"
         ],
         "summary": "List the mailboxes",
-        "description": "Takes `communication:write`. A mailbox is `name` (unique, case aside), `host` and `port`, `username` and `password` - stored sealed where the installation has a key and never handed out, `passwordSet` saying whether there is one - or else `oauthProfileId`, the sign-in profile it signs in through with the access token the profile gets, for a provider that takes no password: it keeps no password then, `clearOAuthProfile` takes the profile away again, and a profile no longer offered is not newly chosen - `security` (`tls` from the first byte, `starttls` upgraded, or `none`, in the clear, only to a loopback host), `folder` (`INBOX` unless given) and `queueId`, the queue what arrives goes to, which must be there and still offered. `lastFetchAt` and `lastError` say when it was last read and what that failed on.",
+        "description": "Takes `communication:write`. A mailbox is `name` (unique, case aside), `host` and `port`, `username` and `password` - stored sealed where the installation has a key and never handed out, `passwordSet` saying whether there is one - or else `oauthProfileId`, the sign-in profile it signs in through with the access token the profile gets, for a provider that takes no password: it keeps no password then, `clearOAuthProfile` takes the profile away again, and a profile no longer offered is not newly chosen - `security` (`tls` from the first byte, `starttls` upgraded, or `none`, in the clear, only to a loopback host), `folder` (`INBOX` unless given), `queueId`, the queue what arrives goes to, which must be there and still offered, and `comment`, a note for whoever keeps the mailboxes. `lastFetchAt` and `lastError` say when it was last read and what that failed on.",
         "responses": {
           "200": {
             "description": "Mailboxes"
@@ -4312,7 +4312,7 @@
           "communication"
         ],
         "summary": "Set up a mailbox",
-        "description": "Takes `communication:write`. A mailbox is `name` (unique, case aside), `host` and `port`, `username` and `password` - stored sealed where the installation has a key and never handed out, `passwordSet` saying whether there is one - or else `oauthProfileId`, the sign-in profile it signs in through with the access token the profile gets, for a provider that takes no password: it keeps no password then, `clearOAuthProfile` takes the profile away again, and a profile no longer offered is not newly chosen - `security` (`tls` from the first byte, `starttls` upgraded, or `none`, in the clear, only to a loopback host), `folder` (`INBOX` unless given) and `queueId`, the queue what arrives goes to, which must be there and still offered. `lastFetchAt` and `lastError` say when it was last read and what that failed on. Every field but `folder`, `security` and `active` is needed - `password` only where no `oauthProfileId` is given.",
+        "description": "Takes `communication:write`. A mailbox is `name` (unique, case aside), `host` and `port`, `username` and `password` - stored sealed where the installation has a key and never handed out, `passwordSet` saying whether there is one - or else `oauthProfileId`, the sign-in profile it signs in through with the access token the profile gets, for a provider that takes no password: it keeps no password then, `clearOAuthProfile` takes the profile away again, and a profile no longer offered is not newly chosen - `security` (`tls` from the first byte, `starttls` upgraded, or `none`, in the clear, only to a loopback host), `folder` (`INBOX` unless given), `queueId`, the queue what arrives goes to, which must be there and still offered, and `comment`, a note for whoever keeps the mailboxes. `lastFetchAt` and `lastError` say when it was last read and what that failed on. Every field but `folder`, `security`, `active` and `comment` is needed - `password` only where no `oauthProfileId` is given.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4366,6 +4366,11 @@
                   "active": {
                     "type": "boolean",
                     "description": "Read every minute"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "A note for whoever keeps the mailboxes"
                   }
                 }
               },
@@ -4460,6 +4465,11 @@
                   "active": {
                     "type": "boolean",
                     "description": "Read every minute"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "A note for whoever keeps the mailboxes"
                   }
                 }
               },
@@ -4603,6 +4613,11 @@
                   "active": {
                     "type": "boolean",
                     "description": "Read every minute"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "A note for whoever keeps the mailboxes"
                   }
                 }
               },
@@ -9039,7 +9054,7 @@
           "settings"
         ],
         "summary": "List the dynamic fields",
-        "description": "Takes `tickets:read`, `customers:read`, `faq:read` or `settings:manage`. The fields an installation adds to its records, by the kind of record, then in their order.",
+        "description": "Takes `tickets:read`, `customers:read`, `faq:read` or `settings:manage`. The fields an installation adds to its records, by the kind of record, then in their order. `comment` is a note for whoever keeps them.",
         "responses": {
           "200": {
             "description": "The fields"
@@ -9114,6 +9129,11 @@
                   "customer": {
                     "type": "boolean",
                     "description": "Shown to the customer in the portal"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "A note for whoever keeps the fields, and no part of a record"
                   },
                   "valid": {
                     "type": "boolean",
@@ -9240,6 +9260,11 @@
                   "customer": {
                     "type": "boolean",
                     "description": "Shown to the customer in the portal"
+                  },
+                  "comment": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "A note for whoever keeps the fields, and no part of a record"
                   },
                   "valid": {
                     "type": "boolean",

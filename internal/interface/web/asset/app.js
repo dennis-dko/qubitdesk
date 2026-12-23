@@ -10279,6 +10279,7 @@ function saveDynamicField(form) {
     options: choosesFromOptions(type) ? optionsOf(form.elements.options.value) : [],
     maxLength: type === 'text' || type === 'textarea' ? Number(form.elements.maxLength.value) || 0 : 0,
     customer: form.elements.customer.checked,
+    comment: form.elements.comment.value.trim(),
     validity: form.elements.validity.value,
     position: Number(form.elements.position.value) || 0,
   });
@@ -10305,6 +10306,7 @@ function editDynamicField(field) {
   form.elements.maxLength.value = field.maxLength ? String(field.maxLength) : '';
   form.elements.position.value = String(field.position ?? 0);
   form.elements.customer.checked = field.customer;
+  form.elements.comment.value = field.comment ?? '';
   form.elements.validity.value = validityOf(field);
 
   // Drawn rather than declared with a key, because it carries the field's
@@ -15947,6 +15949,7 @@ function mailboxBody(form) {
     folder: form.elements.folder.value.trim() || 'INBOX',
     queueId: Number(form.elements.queueId.value),
     active: form.elements.active.checked,
+    comment: form.elements.comment.value.trim(),
   };
 
   if (form.elements.oauthProfileId.value) {
@@ -16028,6 +16031,7 @@ function editMailbox(mailbox) {
   form.elements.security.value = mailbox.security;
   form.elements.folder.value = mailbox.folder;
   form.elements.active.checked = mailbox.active;
+  form.elements.comment.value = mailbox.comment ?? '';
   fillMailboxQueues(form, mailbox.queueId);
   fillSignInChoice(form, mailbox.oauthProfileId ?? null);
 

@@ -238,6 +238,14 @@ func (s *MailAccountApplicationService) apply(
 		account.Active = *cmd.Active
 	}
 
+	if cmd.Comment != nil {
+		account.Comment = strings.TrimSpace(*cmd.Comment)
+	}
+
+	if model.TooLong(account.Comment, model.MaxDescriptionLength) {
+		invalid = append(invalid, "comment")
+	}
+
 	if len(invalid) > 0 {
 		return apperror.InvalidFields(invalid...)
 	}

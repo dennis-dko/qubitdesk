@@ -101,6 +101,7 @@ type MailAccountResponse struct {
 	Active      bool       `json:"active"`
 	LastFetchAt *time.Time `json:"lastFetchAt"`
 	LastError   string     `json:"lastError"`
+	Comment     string     `json:"comment"`
 
 	OAuthProfileID *uint `json:"oauthProfileId"`
 }
@@ -118,6 +119,7 @@ type SaveMailAccountRequest struct {
 	Folder   *string `json:"folder"`
 	QueueID  *uint   `json:"queueId"`
 	Active   *bool   `json:"active"`
+	Comment  *string `json:"comment"`
 
 	OAuthProfileID    *uint `json:"oauthProfileId"`
 	ClearOAuthProfile bool  `json:"clearOAuthProfile"`
@@ -138,7 +140,7 @@ type MailCheckResponse struct {
 func (r SaveMailAccountRequest) command() command.SaveMailAccountCommand {
 	return command.SaveMailAccountCommand{
 		Name: r.Name, Host: r.Host, Port: r.Port, Username: r.Username, Password: r.Password,
-		Security: r.Security, Folder: r.Folder, QueueID: r.QueueID, Active: r.Active,
+		Security: r.Security, Folder: r.Folder, QueueID: r.QueueID, Active: r.Active, Comment: r.Comment,
 		OAuthProfileID: r.OAuthProfileID, ClearOAuthProfile: r.ClearOAuthProfile,
 	}
 }
@@ -148,7 +150,7 @@ func newMailAccountResponse(account *model.MailAccount) MailAccountResponse {
 		ID: account.ID, Name: account.Name, Host: account.Host, Port: account.Port, Username: account.Username,
 		PasswordSet: account.Password != "", Security: string(account.Security), Folder: account.Folder,
 		QueueID: account.QueueID, Active: account.Active, LastFetchAt: account.LastFetchAt,
-		LastError: account.LastError, OAuthProfileID: account.OAuthProfileID,
+		LastError: account.LastError, Comment: account.Comment, OAuthProfileID: account.OAuthProfileID,
 	}
 }
 

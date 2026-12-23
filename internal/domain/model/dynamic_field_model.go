@@ -87,6 +87,9 @@ type DynamicField struct {
 	// record says to them already.
 	Customer bool
 
+	// Comment is a note for whoever keeps the fields, and no part of a record.
+	Comment string
+
 	// Internal marks a field the installation ships because the code relies on
 	// it - the planned start and end a ticket calendar reads - so it is never
 	// deleted, as a shipped state is not. No request sets it.

@@ -16,6 +16,7 @@ type SaveMailAccountCommand struct {
 	Folder   *string
 	QueueID  *uint
 	Active   *bool
+	Comment  *string
 
 	OAuthProfileID    *uint
 	ClearOAuthProfile bool

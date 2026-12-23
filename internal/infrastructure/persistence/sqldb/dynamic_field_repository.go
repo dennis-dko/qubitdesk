@@ -24,7 +24,7 @@ func NewDynamicFieldRepository(db DB, dialect string) *DynamicFieldRepository {
 
 var _ repository.DynamicFieldRepository = (*DynamicFieldRepository)(nil)
 
-const dynamicFieldColumns = "id, name, label, object, field_type, options, max_length, customer, internal, valid, invalid_for_now, position"
+const dynamicFieldColumns = "id, name, label, object, field_type, options, max_length, customer, internal, valid, invalid_for_now, position, comment"
 
 // fieldOption is an option as the options column keeps it.
 type fieldOption struct {
@@ -40,7 +40,7 @@ func scanDynamicField(row interface{ Scan(dest ...any) error }) (*model.DynamicF
 	)
 
 	if err := row.Scan(&field.ID, &field.Name, &field.Label, &object, &typed, &options, &field.MaxLength,
-		&field.Customer, &field.Internal, &field.Valid, &field.InvalidForNow, &field.Position); err != nil {
+		&field.Customer, &field.Internal, &field.Valid, &field.InvalidForNow, &field.Position, &field.Comment); err != nil {
 		return nil, err
 	}
 
@@ -119,9 +119,9 @@ func (r *DynamicFieldRepository) Save(ctx context.Context, field *model.DynamicF
 	}
 
 	id, err := r.insert(ctx, "INSERT INTO dynamic_fields (name, label, object, field_type, options, max_length, "+
-		"customer, internal, valid, invalid_for_now, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		"customer, internal, valid, invalid_for_now, position, comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		field.Name, field.Label, string(field.Object), string(field.Type), options, field.MaxLength, field.Customer,
-		field.Internal, field.Valid, field.InvalidForNow, field.Position)
+		field.Internal, field.Valid, field.InvalidForNow, field.Position, field.Comment)
 	if err != nil {
 		return nil, translateDynamicFieldErr(err, field.Name)
 	}
@@ -138,8 +138,9 @@ func (r *DynamicFieldRepository) Update(ctx context.Context, field *model.Dynami
 	}
 
 	found, err := r.update(ctx, "dynamic_fields", "UPDATE dynamic_fields SET label = ?, options = ?, max_length = ?, "+
-		"customer = ?, valid = ?, invalid_for_now = ?, position = ? WHERE id = ?",
-		field.ID, field.Label, options, field.MaxLength, field.Customer, field.Valid, field.InvalidForNow, field.Position, field.ID)
+		"customer = ?, valid = ?, invalid_for_now = ?, position = ?, comment = ? WHERE id = ?",
+		field.ID, field.Label, options, field.MaxLength, field.Customer, field.Valid, field.InvalidForNow, field.Position,
+		field.Comment, field.ID)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}

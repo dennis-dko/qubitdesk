@@ -23,7 +23,7 @@ func NewMailAccountRepository(db DB, dialect string) *MailAccountRepository {
 var _ repository.MailAccountRepository = (*MailAccountRepository)(nil)
 
 const mailAccountColumns = "id, name, host, port, username, password, security, folder, queue_id, active, " +
-	"last_fetch_at, last_error, oauth_profile_id"
+	"last_fetch_at, last_error, oauth_profile_id, comment"
 
 func scanMailAccount(row interface{ Scan(dest ...any) error }) (*model.MailAccount, error) {
 	var (
@@ -35,7 +35,7 @@ func scanMailAccount(row interface{ Scan(dest ...any) error }) (*model.MailAccou
 
 	if err := row.Scan(&account.ID, &account.Name, &account.Host, &account.Port, &account.Username,
 		&account.Password, &security, &account.Folder, &account.QueueID, &account.Active, &fetched,
-		&account.LastError, &profile); err != nil {
+		&account.LastError, &profile, &account.Comment); err != nil {
 		return nil, err
 	}
 
@@ -92,9 +92,9 @@ func (r *MailAccountRepository) GetByID(ctx context.Context, id uint) (*model.Ma
 func (r *MailAccountRepository) Save(ctx context.Context, account *model.MailAccount) (*model.MailAccount, error) {
 	id, err := r.insert(ctx,
 		"INSERT INTO mail_accounts (name, host, port, username, password, security, folder, queue_id, active, "+
-			"oauth_profile_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			"oauth_profile_id, comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		account.Name, account.Host, account.Port, account.Username, account.Password, string(account.Security),
-		account.Folder, account.QueueID, account.Active, account.OAuthProfileID)
+		account.Folder, account.QueueID, account.Active, account.OAuthProfileID, account.Comment)
 	if err != nil {
 		return nil, err
 	}
@@ -105,10 +105,10 @@ func (r *MailAccountRepository) Save(ctx context.Context, account *model.MailAcc
 func (r *MailAccountRepository) Update(ctx context.Context, account *model.MailAccount) (*model.MailAccount, error) {
 	found, err := r.update(ctx, "mail_accounts",
 		"UPDATE mail_accounts SET name = ?, host = ?, port = ?, username = ?, password = ?, security = ?, "+
-			"folder = ?, queue_id = ?, active = ?, oauth_profile_id = ? WHERE id = ?",
+			"folder = ?, queue_id = ?, active = ?, oauth_profile_id = ?, comment = ? WHERE id = ?",
 		account.ID,
 		account.Name, account.Host, account.Port, account.Username, account.Password, string(account.Security),
-		account.Folder, account.QueueID, account.Active, account.OAuthProfileID, account.ID)
+		account.Folder, account.QueueID, account.Active, account.OAuthProfileID, account.Comment, account.ID)
 	if err != nil {
 		return nil, err
 	}

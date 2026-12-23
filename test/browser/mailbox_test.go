@@ -75,8 +75,10 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 
 	p.run("go back to the mailboxes", p.openScreen("communication"),
 		chromedp.WaitVisible("#mailbox-card", chromedp.ByID))
-	p.run("rename it, and have it read every minute", p.click(`#table-mailbox tbody button[data-action="edit"]`),
+	p.run("rename it, say what it is for, and have it read every minute",
+		p.click(`#table-mailbox tbody button[data-action="edit"]`),
 		chromedp.SetValue(`#form-mailbox [name="name"]`, "Support desk", chromedp.ByQuery),
+		chromedp.SetValue(`#form-mailbox [name="comment"]`, "The provider's, until March", chromedp.ByQuery),
 		p.click(`#form-mailbox label:has(> [name="active"])`),
 		p.click("#mailbox-submit"))
 	p.waitForText("#toast", "Mailbox saved")
@@ -110,7 +112,13 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 		}
 	}
 
-	p.run("give it a wrong password", p.click(`#table-mailbox tbody button[data-action="edit"]`),
+	p.run("open it again", p.click(`#table-mailbox tbody button[data-action="edit"]`))
+
+	if comment := p.value(`#form-mailbox [name="comment"]`); comment != "The provider's, until March" {
+		t.Errorf("the mailbox opened again holds the comment %q; want the one it was given", comment)
+	}
+
+	p.run("give it a wrong password",
 		chromedp.SendKeys(`#form-mailbox [name="password"]`, "guessed", chromedp.ByQuery),
 		p.click("#mailbox-submit"))
 	p.waitForText("#toast", "Mailbox saved")

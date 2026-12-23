@@ -26,6 +26,9 @@ type MailAccount struct {
 	LastFetchAt *time.Time
 	LastError   string
 
+	// Comment is a note for whoever keeps the mailboxes.
+	Comment string
+
 	// OAuthProfileID names the sign-in profile the mailbox is signed in to
 	// through instead of its password - XOAUTH2 with the access token the
 	// profile gets - for a provider that takes no password.

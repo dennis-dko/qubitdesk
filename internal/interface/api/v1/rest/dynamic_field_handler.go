@@ -37,6 +37,7 @@ type DynamicFieldResponse struct {
 	Options   []FieldOptionPayload `json:"options"`
 	MaxLength int                  `json:"maxLength"`
 	Customer  bool                 `json:"customer"`
+	Comment   string               `json:"comment"`
 	Internal  bool                 `json:"internal"`
 	Valid     bool                 `json:"valid"`
 	ValidityResponse
@@ -54,6 +55,7 @@ type DynamicFieldRequest struct {
 	Options   *[]FieldOptionPayload `json:"options"`
 	MaxLength *int                  `json:"maxLength"`
 	Customer  *bool                 `json:"customer"`
+	Comment   *string               `json:"comment"`
 	Valid     *bool                 `json:"valid"`
 	ValidityRequest
 	Position *int `json:"position"`
@@ -62,7 +64,7 @@ type DynamicFieldRequest struct {
 func (r DynamicFieldRequest) command() command.DynamicFieldCommand {
 	cmd := command.DynamicFieldCommand{
 		Name: r.Name, Label: r.Label, Object: r.Object, Type: r.Type, MaxLength: r.MaxLength,
-		Customer: r.Customer, Valid: r.Valid, Validity: r.validity(), Position: r.Position,
+		Customer: r.Customer, Comment: r.Comment, Valid: r.Valid, Validity: r.validity(), Position: r.Position,
 	}
 
 	if r.Options != nil {
@@ -85,7 +87,8 @@ func newDynamicFieldResponse(field *model.DynamicField) DynamicFieldResponse {
 
 	return DynamicFieldResponse{
 		ID: field.ID, Name: field.Name, Label: field.Label, Object: string(field.Object), Type: string(field.Type),
-		Options: options, MaxLength: field.MaxLength, Customer: field.Customer, Internal: field.Internal, Valid: field.Valid, ValidityResponse: validityResponse(field.Valid, field.InvalidForNow),
+		Options: options, MaxLength: field.MaxLength, Customer: field.Customer, Comment: field.Comment,
+		Internal: field.Internal, Valid: field.Valid, ValidityResponse: validityResponse(field.Valid, field.InvalidForNow),
 		Position: field.Position,
 	}
 }

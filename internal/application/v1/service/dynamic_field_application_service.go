@@ -172,6 +172,10 @@ func applyField(field *model.DynamicField, cmd command.DynamicFieldCommand) []st
 		field.Customer = *cmd.Customer
 	}
 
+	if cmd.Comment != nil {
+		field.Comment = strings.TrimSpace(*cmd.Comment)
+	}
+
 	if !applyValidity(&field.Valid, &field.InvalidForNow, cmd.Valid, cmd.Validity) {
 		invalid = append(invalid, "validity")
 	}
@@ -182,6 +186,10 @@ func applyField(field *model.DynamicField, cmd command.DynamicFieldCommand) []st
 
 	if field.Label == "" || model.TooLong(field.Label, model.MaxNameLength) {
 		invalid = append(invalid, "label")
+	}
+
+	if model.TooLong(field.Comment, model.MaxDescriptionLength) {
+		invalid = append(invalid, "comment")
 	}
 
 	selecting := field.Type == model.DynamicSelection || field.Type == model.DynamicMultiselect

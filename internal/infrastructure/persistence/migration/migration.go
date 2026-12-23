@@ -430,6 +430,8 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261228050000: {UP: func(d migration.Datasource) error { return addFAQCategoryIcon(d, dialect) }},
 		20261228060000: {UP: func(d migration.Datasource) error { return addCatalogItemIcon(d, dialect) }},
 		20261228070000: {UP: func(d migration.Datasource) error { return shipTheIcons(d, dialect) }},
+		20261229010000: {UP: addMailAccountComment},
+		20261229020000: {UP: addDynamicFieldComment},
 	})
 }
 
@@ -3919,4 +3921,15 @@ func shipTheIcons(d migration.Datasource, dialect string) error {
 	}
 
 	return nil
+}
+
+// addMailAccountComment keeps a note on each mailbox for whoever keeps them, as
+// the other entries an installation is set up from carry one.
+func addMailAccountComment(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE mail_accounts ADD COLUMN comment VARCHAR(2000) NOT NULL DEFAULT ''`)
+}
+
+// addDynamicFieldComment keeps one on each field of the installation's own.
+func addDynamicFieldComment(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE dynamic_fields ADD COLUMN comment VARCHAR(2000) NOT NULL DEFAULT ''`)
 }

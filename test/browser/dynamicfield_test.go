@@ -28,8 +28,19 @@ func TestAFieldOfTicketsIsSetUpFilledInAndShown(t *testing.T) {
 		chromedp.SetValue(`#form-dynfield [name="name"]`, "Device", chromedp.ByQuery),
 		p.chooseOptionByText(`#form-dynfield [name="type"]`, "One of a list"),
 		chromedp.SetValue(`#form-dynfield [name="options"]`, "laptop = Laptop\ndesktop = Desktop", chromedp.ByQuery),
+		chromedp.SetValue(`#form-dynfield [name="comment"]`, "For the stocktaking", chromedp.ByQuery),
 		p.click("#dynfield-submit"))
 	p.waitForText("#table-dynfield tbody", "One of a list")
+
+	p.run("open the field again", chromedp.Evaluate(`[...document.querySelectorAll('#table-dynfield tbody tr')]
+		.find((row) => row.textContent.includes('One of a list')).querySelector('[data-action="edit"]').click()`, nil))
+	p.waitForValue(`#form-dynfield [name="id"]`)
+
+	if comment := p.value(`#form-dynfield [name="comment"]`); comment != "For the stocktaking" {
+		t.Errorf("the field opened again holds the comment %q; want the one it was given", comment)
+	}
+
+	p.run("leave it as it is", p.click("#dynfield-cancel"))
 
 	// The save reloads every screen, the ticket form among them, and a form
 	// somebody has begun to fill in is left alone by that - so the ticket is

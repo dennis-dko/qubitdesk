@@ -14,6 +14,7 @@ type DynamicFieldCommand struct {
 	Options   *[]FieldOptionCommand
 	MaxLength *int
 	Customer  *bool
+	Comment   *string
 	Valid     *bool
 	// Validity sets the validity in all three states and wins over Valid,
 	// which knows two.
