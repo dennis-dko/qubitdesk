@@ -21,7 +21,12 @@
 # hand ports out to connections of their own, and Hyper-V reserves ranges there
 # at every boot, so a port up there is free most of the time and taken some of
 # the time - a CI run once failed before a single test because the collector's
-# port was in use. test/testport_test.go holds every port here to that.
+# port was in use.
+#
+# And every one is published on 127.0.0.1 alone, because the passwords are
+# printed here, and because on Windows a port published on every address is
+# taken over by WSL's relay, which stops passing connections on after a while.
+# test/testport_test.go holds every port here to both.
 
 name: qubitdesk-test
 
@@ -34,7 +39,7 @@ services:
       POSTGRES_USER: qubitdesk
       POSTGRES_PASSWORD: qubitdesk-test-password
     ports:
-      - "25432:5432"
+      - "127.0.0.1:25432:5432"
     healthcheck:
       # pg_isready alone reports the socket is up while the server is still
       # replaying its bootstrap, so a real query is the check.
@@ -59,7 +64,7 @@ services:
       MYSQL_PASSWORD: qubitdesk-test-password
       MYSQL_ROOT_PASSWORD: qubitdesk-test-root
     ports:
-      - "23306:3306"
+      - "127.0.0.1:23306:3306"
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uqubitdesk", "-pqubitdesk-test-password"]
       interval: 3s
@@ -94,7 +99,7 @@ services:
       # its own fixture is a test that stops describing what it checks.
       - ./ldap/people.ldif:/seed/extra/people.ldif:ro
     ports:
-      - "5389:389"
+      - "127.0.0.1:5389:389"
     healthcheck:
       # A real search for a real entry, not a port check: an empty directory
       # answers on 389 just as readily as a seeded one, and would pass.
@@ -155,8 +160,8 @@ services:
       # tests read back from, and the trace browser for looking at one by hand.
       # Unusual on purpose, like the rest here, so a Jaeger already running on
       # the default ports is left alone.
-      - "24317:4317"
-      - "26686:16686"
+      - "127.0.0.1:24317:4317"
+      - "127.0.0.1:26686:16686"
 
   # The application itself, built from the image that actually ships.
   #
@@ -190,8 +195,8 @@ services:
       TRACER_URL: jaeger:4317
       TRACER_RATIO: "1"
     ports:
-      - "8080:8000"
-      - "8021:2121"
+      - "127.0.0.1:8080:8000"
+      - "127.0.0.1:8021:2121"
     depends_on:
       postgres:
         condition: service_healthy
@@ -234,7 +239,7 @@ services:
       PHPLDAPADMIN_LDAP_HOSTS: openldap
       PHPLDAPADMIN_HTTPS: "false"
     ports:
-      - "5080:80"
+      - "127.0.0.1:5080:80"
     depends_on:
       openldap:
         condition: service_healthy

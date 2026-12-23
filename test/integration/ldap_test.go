@@ -30,7 +30,7 @@ import (
 // because a fake returns whatever the test told it to.
 //
 //	docker compose --profile ldap up -d --wait          (from test/)
-//	QUBITDESK_TEST_LDAP=localhost:5389 go test -tags integration ./test/integration
+//	QUBITDESK_TEST_LDAP=127.0.0.1:5389 go test -tags integration ./test/integration
 //
 // Or `task test:ldap`, which does both. The seed these cases rely on is
 // test/ldap/people.ldif, and each entry in it is there for a case below. The

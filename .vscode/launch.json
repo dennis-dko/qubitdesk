@@ -61,7 +61,7 @@
         "APP_ENV": "dev",
         "DB_DIALECT": "postgres",
         "DB_NAME": "qubitdesk",
-        "DB_HOST": "localhost",
+        "DB_HOST": "127.0.0.1",
         "DB_PORT": "25432",
         "DB_USER": "qubitdesk",
         "DB_PASSWORD": "qubitdesk-test-password",
@@ -163,7 +163,7 @@
       //
       // For PostgreSQL or MySQL, start the container with
       // `task env:up PROFILE=postgres` and set QUBITDESK_TEST_DSN below to
-      // postgres://qubitdesk:qubitdesk-test-password@localhost:25432/qubitdesk?sslmode=disable
+      // postgres://qubitdesk:qubitdesk-test-password@127.0.0.1:25432/qubitdesk?sslmode=disable
       "name": "Test (integration): one case, on SQLite",
       "type": "go",
       "request": "launch",
@@ -268,7 +268,7 @@
       "preLaunchTask": "dev: make the workspace's GOTMPDIR",
       "env": {
         "GOTMPDIR": "${workspaceFolder}/.gotmp",
-        "QUBITDESK_TEST_LDAP": "localhost:5389"
+        "QUBITDESK_TEST_LDAP": "127.0.0.1:5389"
       }
     },
 

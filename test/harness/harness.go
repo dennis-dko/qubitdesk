@@ -633,8 +633,9 @@ func createTestDatabase(t *testing.T, dialect, adminDSN string) string {
 
 // askServer runs a statement on the server the suite is pointed at, and gives up
 // after patience. Something in front of a server can take the connection and pass
-// nothing on - on Windows the relay for [::1] did, while 127.0.0.1 went through -
-// and a case waiting for the greeting holds the whole suite until its time limit.
+// nothing on - on Windows, WSL's relay in front of a port that is published on
+// every address - and a case waiting for the greeting holds the whole suite until
+// its time limit.
 // The wait is ended here rather than by a context, because lib/pq asks its
 // context for the connection only, not for the greeting after it.
 func askServer(dialect, adminDSN, statement string, patience time.Duration) error {
@@ -656,8 +657,9 @@ func askServer(dialect, adminDSN, statement string, patience time.Duration) erro
 	case err := <-answered:
 		return err
 	case <-time.After(patience):
-		return fmt.Errorf("the connection was taken and nothing answered on it within %s; "+
-			"where %s says localhost, 127.0.0.1 may go through", patience, DSNEnv)
+		return fmt.Errorf("the connection was taken and nothing answered on it within %s; on Windows, "+
+			"look at who listens on the port %s names - WSL's relay may stand in front of Docker, and "+
+			"stays away where the port is published on 127.0.0.1 alone", patience, DSNEnv)
 	}
 }
 

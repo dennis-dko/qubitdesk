@@ -17,10 +17,10 @@ exercise one is a slow way to discover the third does not fit in memory.
 cd test
 
 docker compose --profile dev      up -d      # PostgreSQL, the directory and Jaeger
-docker compose --profile postgres up -d      # PostgreSQL on localhost:25432
-docker compose --profile mysql    up -d      # MySQL      on localhost:23306
-docker compose --profile ldap     up -d      # OpenLDAP   on localhost:5389, browser on :5080
-docker compose --profile traces   up -d      # Jaeger     on localhost:24317, browser on :26686
+docker compose --profile postgres up -d      # PostgreSQL on 127.0.0.1:25432
+docker compose --profile mysql    up -d      # MySQL      on 127.0.0.1:23306
+docker compose --profile ldap     up -d      # OpenLDAP   on 127.0.0.1:5389, browser on :5080
+docker compose --profile traces   up -d      # Jaeger     on 127.0.0.1:24317, browser on :26686
 docker compose --profile all      up -d      # everything
 docker compose --profile stage    up -d      # the shipped image, and the three
                                              # services it runs against
@@ -32,7 +32,9 @@ docker compose --profile all down -v         # and clean up
 when the thing being checked is MySQL.
 
 The published ports are deliberately unusual, so a running instance of any of
-these on the default port is left alone.
+these on the default port is left alone. They are published on 127.0.0.1 alone,
+because the passwords are printed here, so a program is given that address rather
+than `localhost`, which is often tried as `::1` first, where nothing answers.
 
 ## Check a connection
 
@@ -45,10 +47,10 @@ binary's driver can authenticate with these settings.
 # From the host
 go run ./test/probe \
   --db postgres \
-  --dsn "postgres://qubitdesk:qubitdesk-test-password@localhost:25432/qubitdesk?sslmode=disable"
+  --dsn "postgres://qubitdesk:qubitdesk-test-password@127.0.0.1:25432/qubitdesk?sslmode=disable"
 
 go run ./test/probe \
-  --ldap ldap://localhost:5389 \
+  --ldap ldap://127.0.0.1:5389 \
   --base-dn dc=example,dc=com \
   --bind-dn cn=admin,dc=example,dc=com \
   --bind-password qubitdesk-test-password
@@ -91,7 +93,7 @@ real deployment image. Both are described in [the development guide](../doc/deve
 The settings, for running it some other way:
 
 ```bash
-DB_DIALECT=postgres DB_HOST=localhost DB_PORT=25432 \
+DB_DIALECT=postgres DB_HOST=127.0.0.1 DB_PORT=25432 \
 DB_NAME=qubitdesk DB_USER=qubitdesk DB_PASSWORD=qubitdesk-test-password \
 DB_SSL_MODE=disable ./qubitdesk-web
 ```
@@ -101,7 +103,7 @@ connection**, not through the environment, so:
 
 | Field | Value |
 | --- | --- |
-| Host / Port | `localhost` / `5389` |
+| Host / Port | `127.0.0.1` / `5389` |
 | StartTLS / LDAPS | both off (this test server is plain) |
 | Bind DN | `cn=admin,dc=example,dc=com` |
 | Bind password | `qubitdesk-test-password` |
@@ -120,7 +122,7 @@ saved it:
 | Field | Value |
 | --- | --- |
 | Trace exporter | `OTLP` (or `Jaeger` — the same code path in this GoFr version) |
-| Collector | `localhost:24317`, with **no** `http://` in front of it |
+| Collector | `127.0.0.1:24317`, with **no** `http://` in front of it |
 | Share of traces recorded | `1` |
 
 Restart, make a request, and the trace appears at http://localhost:26686 under
@@ -157,7 +159,7 @@ then signing in as `alice`, is the point of a staging run.
 
 With one change to those values: the image is inside the compose network, where
 the service name resolves and the published port does not exist. Host `openldap`
-and port `389`, not `localhost` and `5389` - the same distinction the probe is
+and port `389`, not `127.0.0.1` and `5389` - the same distinction the probe is
 built to tell apart.
 
 `task stage:logs` follows the application log and `task stage:down` stops it and
