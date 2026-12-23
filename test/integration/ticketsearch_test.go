@@ -165,6 +165,8 @@ func TestATicketSearchItCannotAnswerIsRefused(t *testing.T) {
 		"a day that is no day":            {url.Values{"createdFrom": {"2026-13-01"}}, "dateFormat", ""},
 		"a span that runs backwards":      {url.Values{"changedFrom": {"2026-11-21"}, "changedTo": {"2026-11-20"}}, "invalidFields", "changedTo"},
 		"more words than it looks for":    {url.Values{"text": {strings.Repeat("word ", 11)}}, "invalidFields", "text"},
+		"more states than it looks for":   {url.Values{"state": {strings.Repeat("1,", 40_000)}}, "invalidFields", "state"},
+		"more queues than it looks for":   {url.Values{"queue": {strings.Repeat("1,", 501)}}, "invalidFields", "queue"},
 		"a priority that is not a number": {url.Values{"priority": {"urgent"}}, "", ""},
 	} {
 		got := admin.api(http.MethodGet, "/tickets?"+tc.query.Encode(), nil)

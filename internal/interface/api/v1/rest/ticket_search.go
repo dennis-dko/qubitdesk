@@ -194,8 +194,14 @@ func queryUints(param func(string) string, name string) ([]uint, error) {
 	return uintsIn(strings.Split(param(name), ","), name)
 }
 
-// uintsIn reads the ids a query parameter holds, passing over an empty one.
+// uintsIn reads the ids a query parameter holds, passing over an empty one. More
+// than a condition takes are refused, because each becomes an argument of the
+// statement and a database takes only so many of those.
 func uintsIn(named []string, name string) ([]uint, error) {
+	if len(named) > model.MaxConditionValues {
+		return nil, apperror.InvalidFields(name)
+	}
+
 	var ids []uint
 
 	for _, raw := range named {
