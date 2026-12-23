@@ -118,6 +118,45 @@ func TestWhatWasTypedIsStillThereAfterAReload(t *testing.T) {
 	}
 }
 
+// What was chosen is still chosen after a reload where the list does not hold it
+// by itself - a contact a search found behind the first the list offers - and
+// where several were chosen of one list, whose value is the first of them alone.
+func TestWhatWasChosenIsStillChosenAfterAReload(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`
+		for (let i = 1; i <= 25; i++) await send('/contacts', { name: 'Aardvark ' + String(i).padStart(2, '0') });
+		await send('/contacts', { name: 'Zoe Zimmer' });
+		await send('/dynamic-fields', { name: 'Affected', label: 'Affected', object: 'ticket', type: 'multiselect',
+			options: ['Mail', 'Files', 'Printing'].map((label) => ({ key: label.toLowerCase(), label })) });`)
+
+	const contact, search, affected = `#form-ticket [name="contactId"]`, `#form-ticket [name="contactSearch"]`, `#form-ticket [name="dynamic.Affected"]`
+
+	chosen := `['` + contact + `', '` + affected + `'].map((select) => [...document.querySelector(select).selectedOptions]
+		.map((option) => option.textContent).join(' and ')).join(', ')`
+
+	p.beginATicket()
+	p.searchFor(search, "Zimmer")
+	p.run("choose Zoe, the mail and the printing", p.chooseOptionByText(contact, "Zoe Zimmer"), chromedp.Evaluate(`(() => {
+		const select = document.querySelector('`+affected+`');
+		for (const option of select.options) option.selected = option.value !== 'files';
+		select.dispatchEvent(new Event('change', { bubbles: true }));
+	})()`, nil))
+	p.searchFor(search, "")
+	p.waitEvaluates("how many contacts are offered", `String(document.querySelectorAll('`+contact+` option').length)`, "22")
+	p.waitEvaluates("what is chosen", chosen, "Zoe Zimmer, Mail and Printing")
+
+	p.reload()
+	p.waitEvaluates("what is chosen after a reload", chosen, "Zoe Zimmer, Mail and Printing")
+	p.run("open the ticket", chromedp.SetValue(`#form-ticket [name="title"]`, "Alpha printer", chromedp.ByQuery),
+		writeFormatted(`#form-ticket [name="body"]`, "It jams."), p.click("#ticket-submit"))
+	p.waitForText("#ticket-heading", "Alpha printer")
+	p.waitEvaluates("who the ticket is for and what it says", `openTicketShown.contactName + ' ' + openTicketShown.fields.Affected.join(' ')`,
+		"Zoe Zimmer mail printing")
+}
+
 // An article is kept with the ticket it was written for. The article form is one
 // form for every ticket, and what was half written in it stayed when another
 // ticket was opened - one press from going into that ticket - and came back

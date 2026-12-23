@@ -3956,8 +3956,16 @@ function draftOf(form) {
       continue;
     }
 
-    values[field.name] = field.draft ?? field.value;
+    // Where several can be chosen of a list, its value is the first of them alone.
+    values[field.name] = field.type === 'select-multiple'
+      ? chosenIn(field).map((entry) => entry.value) : field.draft ?? field.value;
   }
+
+  // What a search found stands in its list only as long as the search does, so
+  // whoever was chosen is written down with the words the list showed for them.
+  const found = Object.fromEntries(Object.entries(SEARCHED)
+    .filter(([, choice]) => form.matches(choice.form) && choice.select in values)
+    .map(([name, choice]) => [name, chosenIn(form.elements[choice.select])]));
 
   // Stamped with the version that wrote it.
   //
@@ -3999,10 +4007,10 @@ function draftOf(form) {
     .map((field) => field.name);
 
   if (formKey(form) === 'form-branding') {
-    return { version, values, chosen, brandingDraft, brandingLanguage };
+    return { version, values, found, chosen, brandingDraft, brandingLanguage };
   }
 
-  return { version, values, chosen };
+  return { version, values, found, chosen };
 }
 
 /** Writes down what is in a form, for the next load of this tab. */
@@ -4103,6 +4111,10 @@ function restoreDraft(form) {
     fillBrandingBoxes(draft.brandingLanguage ?? brandingLanguage);
   }
 
+  for (const [name, entries] of Object.entries(draft.found ?? {})) {
+    offerFound(name, SEARCHED[name].multiple ? entries : entries[0] ?? null);
+  }
+
   const restored = [];
 
   for (const field of draftableFields(form)) {
@@ -4117,6 +4129,8 @@ function restoreDraft(form) {
       field.checked = Array.isArray(was) ? was.includes(field.value) : Boolean(was);
     } else if (field.type === 'radio') {
       field.checked = field.value === was;
+    } else if (field.type === 'select-multiple') {
+      for (const option of field.options) option.selected = was.includes(option.value);
     } else {
       // A formatted text is written down with its markup; see TextField.draft.
       field['draft' in field ? 'draft' : 'value'] = was;
@@ -10656,6 +10670,12 @@ const SEARCHED = {
 /** How many entries a search offers: more wants better words, not scrolling. */
 const SEARCH_OFFERS = 20;
 
+/** The entries chosen in a list, each with the words it shows; the one standing for none is none. */
+function chosenIn(select) {
+  return [...select.selectedOptions].filter((option) => option.value)
+    .map((option) => ({ value: option.value, label: option.textContent }));
+}
+
 /** A record's own entry, kept by its choice whatever a search finds, or none. */
 function keptEntry(id, name) {
   return id ? { value: String(id), label: name || `#${id}` } : null;
@@ -10679,10 +10699,7 @@ function offerFound(name, keep) {
     return;
   }
 
-  const named = select.value
-    ? { value: select.value, label: select.selectedOptions[0]?.textContent ?? `#${select.value}` }
-    : null;
-  const kept = keep === undefined ? named : keep;
+  const kept = keep === undefined ? chosenIn(select)[0] : keep;
   const choices = (cache.found[name]?.entries ?? []).map((entry) => ({
     value: String(entry.id), label: SEARCHED_KINDS[choice.kind].describe(entry),
   }));
@@ -10695,7 +10712,7 @@ function offerFound(name, keep) {
 
 /** offerFound for a choice of several, whose chosen entries are all kept. */
 function offerFoundToChooseSeveral(name, select, keep) {
-  const kept = keep ?? [...select.selectedOptions].map((option) => ({ value: option.value, label: option.textContent }));
+  const kept = keep ?? chosenIn(select);
   const choices = (cache.found[name]?.entries ?? []).map((entry) => ({
     value: String(entry.id), label: SEARCHED_KINDS[SEARCHED[name].kind].describe(entry),
   }));
