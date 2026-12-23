@@ -31,6 +31,7 @@ func NewClassDefinitionHandler(
 type CIClassResponse struct {
 	ID    uint   `json:"id"`
 	Name  string `json:"name"`
+	Icon  *Icon  `json:"icon"`
 	Valid bool   `json:"valid"`
 	ValidityResponse
 	Version int `json:"version"`
@@ -80,9 +81,11 @@ func (h *ClassDefinitionHandler) Classes(c *gofr.Context) (any, error) {
 
 	page := listResponse[CIClassResponse]{Items: make([]CIClassResponse, 0, len(classes))}
 	for _, entry := range classes {
-		page.Items = append(page.Items, CIClassResponse{ID: entry.Class.ID, Name: entry.Class.Name,
+		page.Items = append(page.Items, CIClassResponse{
+			ID: entry.Class.ID, Name: entry.Class.Name, Icon: iconResponse(entry.Class.Icon),
 			Valid: entry.Class.Valid, ValidityResponse: validityResponse(entry.Class.Valid, entry.Class.InvalidForNow),
-			Version: entry.Version})
+			Version: entry.Version,
+		})
 	}
 
 	page.TotalCount = uint(len(page.Items))

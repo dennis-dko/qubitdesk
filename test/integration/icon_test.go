@@ -105,7 +105,8 @@ func TestEveryEntryKeepsItsIconOverHTTP(t *testing.T) {
 	}
 }
 
-// What the application ships with is drawn from the first start, and a shipped
+// What the application ships with is drawn from the first start - a class of
+// configuration items in the list the assets' screen reads, too - and a shipped
 // state takes another icon although nothing else about it can be changed. A
 // customer is shown the one it has, on their ticket and on a category of the
 // knowledge base.
@@ -116,6 +117,10 @@ func TestAShippedStateIsDrawnAsTheInstallationChooses(t *testing.T) {
 
 	if got := iconOf(t, admin, "/ticket-states", "new"); got == nil || got.Name != "letter" || got.Tone != "green" {
 		t.Fatalf("a fresh installation draws the state new with %+v, want the letter in green", got)
+	}
+
+	if got := iconOf(t, admin, "/cmdb/classes", "computer"); got == nil || *got != (iconResponse{Name: "tower"}) {
+		t.Errorf("the class computer is listed with the icon %+v, want the tower in the colour of the text", got)
 	}
 
 	var states catalogList

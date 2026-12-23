@@ -10641,7 +10641,7 @@
           "catalog"
         ],
         "summary": "List the classes of configuration items",
-        "description": "Every value of the general catalog's ITSM::ConfigItem::Class, retired ones included, each with the `version` its definition stands at - 0 where it has none yet.",
+        "description": "Every value of the general catalog's ITSM::ConfigItem::Class, retired ones included, each with its `icon`, or null, and the `version` its definition stands at - 0 where it has none yet.",
         "responses": {
           "200": {
             "description": "The classes"
