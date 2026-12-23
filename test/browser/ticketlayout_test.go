@@ -118,7 +118,7 @@ func TestOnATelephoneATeamPickedShowsItsTickets(t *testing.T) {
 	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
 	p.run("open the tickets", chromedp.Evaluate(`switchView('tickets')`, nil))
 
-	const unfolded = `[...document.querySelectorAll('.lane-card[open]')].map((card) => card.id).join('|')`
+	const unfolded = `[...document.querySelectorAll('.lane-side > .fold-card[open]')].map((card) => card.id).join('|')`
 
 	p.waitEvaluates("everything to ask by folded away", unfolded, "")
 	p.run("unfold the teams, and the searches", p.click("#ticket-teams-card > summary"),

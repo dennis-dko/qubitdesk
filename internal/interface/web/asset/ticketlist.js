@@ -704,7 +704,7 @@ function seeTheTickets() {
 
 /** Folds the cards to pick from away, or out again. */
 function foldTheLanes(away) {
-  for (const card of $$('.lane-card')) card.open = !away;
+  for (const card of $$('.lane-side > .fold-card')) card.open = !away;
 }
 
 // -------------------------------------------------------------- the whole list

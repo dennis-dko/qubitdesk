@@ -2249,18 +2249,18 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
 /* A card to pick from folds to its heading, which is one all the same: in the
    text's colour, with the arrow of a fold at its end. Drawn before the words and
    ordered after them, because what stands after a summary's is the finger's. */
-.lane-card > summary {
+.fold-card > summary {
   align-items: center;
   color: var(--text);
   display: flex;
   justify-content: space-between;
 }
 
-.lane-card > summary > h2 { margin: 0; }
-.lane-card[open] > summary { margin-bottom: 10px; }
-.lane-card > :last-child { margin-bottom: 0; }
+.fold-card > summary > h2 { margin: 0; }
+.fold-card[open] > summary { margin-bottom: 10px; }
+.fold-card > :last-child { margin-bottom: 0; }
 
-.lane-card > summary::before,
+.fold-card > summary::before,
 .lane-fold::before,
 .lane-fold[data-fold="every"]::after {
   border: solid var(--muted);
@@ -2273,7 +2273,7 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
   width: 8px;
 }
 
-.lane-card[open] > summary::before,
+.fold-card[open] > summary::before,
 .lane-fold[aria-expanded="true"]::before,
 .lane-fold[data-fold="every"][aria-expanded="true"]::after { transform: rotate(45deg); }
 
