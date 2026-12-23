@@ -190,6 +190,17 @@ func TestTheDemoFillsAnEmptyInstallationInTheLanguageAsked(t *testing.T) {
 		}
 	}
 
+	filed, err := w.faq.Categories(ctx)
+	if err != nil {
+		t.Fatalf("reading the demo's categories: %v", err)
+	}
+
+	for _, category := range filed {
+		if category.Icon == (model.Icon{}) {
+			t.Errorf("the category %q has no icon, beside one that ships with one", category.Name)
+		}
+	}
+
 	if templates, err := w.templates.List(ctx); err != nil || len(templates) != 2 ||
 		templates[0].Name != "Eingang bestätigen" && templates[1].Name != "Eingang bestätigen" {
 		t.Errorf("the templates are %v (%v), want the demo's two in German", templates, err)

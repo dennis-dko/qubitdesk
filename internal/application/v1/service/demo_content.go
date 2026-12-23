@@ -45,13 +45,18 @@ var demoLevel = struct {
 }
 
 // demoCategory is one of the knowledge base's categories.
-type demoCategory struct{ name, description demoText }
+type demoCategory struct {
+	name, description demoText
+	icon              model.Icon
+}
 
 var demoCategories = []demoCategory{
 	{demoText{"demo.faq.hardware.name", "Hardware"},
-		demoText{"demo.faq.hardware.description", "Printers, screens and everything else on a desk"}},
+		demoText{"demo.faq.hardware.description", "Printers, screens and everything else on a desk"},
+		model.Icon{Name: "screen", Tone: "blue"}},
 	{demoText{"demo.faq.access.name", "Accounts and access"},
-		demoText{"demo.faq.access.description", "Signing in, passwords and the VPN"}},
+		demoText{"demo.faq.access.description", "Signing in, passwords and the VPN"},
+		model.Icon{Name: "key", Tone: "violet"}},
 }
 
 // demoArticle is one article of the knowledge base, in the category it names

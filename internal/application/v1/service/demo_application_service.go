@@ -253,7 +253,7 @@ func (s *DemoService) seedKnowledge(
 
 	for _, c := range demoCategories {
 		category, err := s.faq.CreateCategory(ctx, command.FAQCategoryCommand{
-			Name: ptr(c.name.in(t)), Description: ptr(c.description.in(t)),
+			Name: ptr(c.name.in(t)), Description: ptr(c.description.in(t)), Icon: ptr(c.icon),
 		})
 		if err != nil {
 			return fmt.Errorf("adding the category %s: %w", c.name.key, err)
