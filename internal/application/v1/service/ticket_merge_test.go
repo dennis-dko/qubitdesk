@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
@@ -55,7 +56,7 @@ func TestAMergedTicketHandsItsArticlesTimeAndWatchersToTheOther(t *testing.T) {
 		t.Errorf("the printer's ticket accounts %d minutes after the merge, want the merged ticket's ten", minutes)
 	}
 
-	if watching, _ := f.repo.Watching(ctx, printer.ID, f.agentUser.ID); !watching {
+	if watching, _ := f.repo.Watchers(ctx, printer.ID); !slices.Contains(watching, f.agentUser.ID) {
 		t.Error("the merged ticket's watcher does not watch the ticket it went into")
 	}
 

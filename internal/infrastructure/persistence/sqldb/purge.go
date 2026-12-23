@@ -63,6 +63,7 @@ func (r *UserRepository) PurgeUser(ctx context.Context, userID uint) error {
 			{"link to a contact", "UPDATE contacts SET user_id = NULL WHERE user_id = ?"},
 			{"covering for the absent", "UPDATE users SET out_of_office_substitute = NULL WHERE out_of_office_substitute = ?"},
 			{"watched tickets", "DELETE FROM ticket_watchers WHERE user_id = ?"},
+			{"articles read", "DELETE FROM article_reads WHERE user_id = ?"},
 			{"notifications by mail", "DELETE FROM notification_mails WHERE notification_id IN " +
 				"(SELECT id FROM notifications WHERE user_id = ?)"},
 			{"notifications", "DELETE FROM notifications WHERE user_id = ?"},

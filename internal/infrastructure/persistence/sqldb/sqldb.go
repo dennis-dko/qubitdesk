@@ -393,3 +393,13 @@ func marks(n int) string {
 
 	return "(?" + strings.Repeat(", ?", n-1) + ")"
 }
+
+// arguments are the ids a statement's marks stand for.
+func arguments(ids []uint) []any {
+	args := make([]any, 0, len(ids))
+	for _, id := range ids {
+		args = append(args, id)
+	}
+
+	return args
+}

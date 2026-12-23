@@ -16,7 +16,8 @@ import (
 )
 
 // TicketRepository keeps tickets, their articles, the time noted on them, their
-// history and who watches them in memory, for the service tests.
+// history, who watches them and, by article, who has opened it in memory, for the
+// service tests.
 type TicketRepository struct {
 	mu sync.Mutex
 
@@ -25,6 +26,7 @@ type TicketRepository struct {
 	history  []model.HistoryEntry
 	time     []model.TimeEntry
 	watchers map[uint]map[uint]bool
+	opened   map[uint]map[uint]bool
 
 	attachments []model.Attachment
 
@@ -34,7 +36,7 @@ type TicketRepository struct {
 // NewTicketRepository creates an empty ticket repository.
 func NewTicketRepository() *TicketRepository {
 	return &TicketRepository{
-		tickets: map[uint]model.Ticket{}, watchers: map[uint]map[uint]bool{},
+		tickets: map[uint]model.Ticket{}, watchers: map[uint]map[uint]bool{}, opened: map[uint]map[uint]bool{},
 		nextTicket: 1, nextArticle: 1, nextHistory: 1, nextAttachment: 1,
 	}
 }
@@ -251,6 +253,7 @@ func (r *TicketRepository) narrowedFurther(filter repository.TicketFilter, ticke
 	case len(filter.TypeIDs) > 0 && !slices.Contains(filter.TypeIDs, ticket.TypeID):
 	case !is(filter.ResponsibleID, ticket.ResponsibleID), !is(filter.ServiceLevelID, ticket.ServiceLevelID):
 	case filter.WatcherID != nil && !r.watchers[ticket.ID][*filter.WatcherID]:
+	case filter.UnreadBy != nil && len(r.unread(*filter.UnreadBy, ticket.ID)) == 0:
 	case filter.HeldBy != nil && !heldBy(*filter.HeldBy, ticket.OwnerID) && !heldBy(*filter.HeldBy, ticket.ResponsibleID):
 	case filter.Locked != nil && ticket.Locked != *filter.Locked:
 	case !within(filter.Created, ticket.CreatedAt), !within(filter.Changed, ticket.UpdatedAt),
@@ -535,13 +538,6 @@ func (r *TicketRepository) SetWatching(_ context.Context, ticketID, userID uint,
 	}
 
 	return nil
-}
-
-func (r *TicketRepository) Watching(_ context.Context, ticketID, userID uint) (bool, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	return r.watchers[ticketID][userID], nil
 }
 
 func (r *TicketRepository) Watchers(_ context.Context, ticketID uint) ([]uint, error) {

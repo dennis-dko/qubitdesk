@@ -103,6 +103,11 @@ type User struct {
 	// it has said nothing; see OutOfOfficeAt for what an ended one means. Written
 	// only by UserRepository.SetOutOfOffice, for the reason DeactivatedAt is.
 	OutOfOffice *OutOfOffice
+
+	// ReadUntil is the moment before which everything written in tickets counts
+	// as read by this account: the one it was made at, unless said otherwise, so
+	// that somebody new does not find years of tickets unread.
+	ReadUntil time.Time
 }
 
 // Supported interface languages.

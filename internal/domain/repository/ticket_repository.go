@@ -163,11 +163,24 @@ type TicketRepository interface {
 	// is watching once.
 	SetWatching(ctx context.Context, ticketID, userID uint, watching bool) error
 
-	// Watching reports whether the account watches the ticket.
-	Watching(ctx context.Context, ticketID, userID uint) (bool, error)
+	// WatchedOf are those of the tickets that the account watches.
+	WatchedOf(ctx context.Context, userID uint, ticketIDs []uint) ([]uint, error)
 
 	// Watchers are the accounts that watch the ticket.
 	Watchers(ctx context.Context, ticketID uint) ([]uint, error)
+
+	// UnreadArticles are the articles of a ticket the reader has yet to read, as
+	// model.Reader.Misses says, the oldest first.
+	UnreadArticles(ctx context.Context, reader model.Reader, ticketID uint) ([]uint, error)
+
+	// CountUnread is how many articles the reader has yet to read in each of the
+	// tickets, for the tickets that hold any.
+	CountUnread(ctx context.Context, reader model.Reader, ticketIDs []uint) (map[uint]uint, error)
+
+	// MarkRead records that the account opened the articles at the moment given.
+	// One it had opened before keeps the moment it was opened first, and one
+	// that is gone is passed over.
+	MarkRead(ctx context.Context, userID uint, articleIDs []uint, at time.Time) error
 }
 
 // Follower is a contact as the portal shows them tickets: those for them, and
@@ -210,6 +223,10 @@ type TicketFilter struct {
 	// WatcherID to the tickets one agent watches, when given.
 	ResponsibleID *uint
 	WatcherID     *uint
+
+	// UnreadBy narrows it to the tickets that hold an article the reader has yet
+	// to read, when given.
+	UnreadBy *model.Reader
 
 	// HeldBy narrows it to the tickets one of these accounts owns or is
 	// responsible for, when given; an empty list takes no ticket.

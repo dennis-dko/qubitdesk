@@ -288,6 +288,11 @@ func narrowedFurther(filter repository.TicketFilter, where []string, args []any)
 		args = append(args, *filter.WatcherID)
 	}
 
+	if filter.UnreadBy != nil {
+		where = append(where, "EXISTS (SELECT 1 FROM articles a WHERE a.ticket_id = tickets.id AND "+unreadArticle+")")
+		args = append(args, unreadBy(*filter.UnreadBy)...)
+	}
+
 	if filter.HeldBy != nil {
 		held := *filter.HeldBy
 

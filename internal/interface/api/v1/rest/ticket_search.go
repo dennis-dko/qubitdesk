@@ -115,6 +115,7 @@ func ticketSearch(param func(string) string, caller *service.Principal) (service
 				filter.WatcherID = caller.User.ID
 			}
 		}, apperror.InvalidFields("watched")},
+		{"unread", func() { filter.Unread = true }, apperror.InvalidFields("unread")},
 		{"overdue", func() { filter.Overdue = true }, apperror.InvalidFields("overdue")},
 		{"covering", func() {
 			if caller.User != nil {

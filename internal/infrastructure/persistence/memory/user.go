@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -81,7 +82,13 @@ func (r *UserRepository) Save(_ context.Context, user *model.User) (*model.User,
 	}
 	r.store.mu.RUnlock()
 
-	return r.withNames(r.store.add(user, func(u *model.User, id uint) { u.ID = id })), nil
+	return r.withNames(r.store.add(user, func(u *model.User, id uint) {
+		u.ID = id
+
+		if u.ReadUntil.IsZero() {
+			u.ReadUntil = time.Now()
+		}
+	})), nil
 }
 
 func (r *UserRepository) GetByID(_ context.Context, id uint) (*model.User, error) {

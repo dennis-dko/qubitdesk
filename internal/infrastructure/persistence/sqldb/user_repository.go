@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -19,7 +20,7 @@ const userSelect = `SELECT u.id, u.name, u.email, u.role_id, COALESCE(r.name, ''
 	u.password_hash, u.must_change_password, u.is_system,
 	u.totp_secret, u.totp_enabled, u.language, u.is_external, u.external_id, u.timezone,
 	u.tour_seen, u.theme, u.dashboard, u.deactivated_at, u.locked_until, u.deactivated_by_directory,
-	u.out_of_office_start, u.out_of_office_end, u.out_of_office_substitute, COALESCE(s.name, '')
+	u.out_of_office_start, u.out_of_office_end, u.out_of_office_substitute, COALESCE(s.name, ''), u.read_until
 	FROM users u LEFT JOIN roles r ON r.id = u.role_id LEFT JOIN users s ON s.id = u.out_of_office_substitute`
 
 // UserRepository stores users in a SQL database.
@@ -67,6 +68,11 @@ func (r *UserRepository) Save(ctx context.Context, user *model.User) (*model.Use
 		return nil, rolesOutOfOrder(user)
 	}
 
+	readUntil := user.ReadUntil
+	if readUntil.IsZero() {
+		readUntil = time.Now()
+	}
+
 	var id uint
 
 	err = r.withTx(ctx, func(tx base) error {
@@ -75,12 +81,12 @@ func (r *UserRepository) Save(ctx context.Context, user *model.User) (*model.Use
 		id, err = tx.insert(ctx,
 			"INSERT INTO users (name, email, role_id, password_hash, must_change_password, "+
 				"is_system, totp_secret, totp_enabled, "+
-				"language, is_external, external_id, timezone, tour_seen, theme) "+
-				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+				"language, is_external, external_id, timezone, tour_seen, theme, read_until) "+
+				"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			user.Name, user.Email, user.RoleID, user.PasswordHash, user.MustChangePassword,
 			user.IsSystem,
 			secret, user.TOTPEnabled, user.Language, user.IsExternal, user.ExternalID,
-			user.Timezone, user.TourSeen, user.Theme)
+			user.Timezone, user.TourSeen, user.Theme, readUntil.UTC())
 		if err != nil {
 			return err
 		}
@@ -422,6 +428,7 @@ func (r *UserRepository) scanUser(s scanner) (*model.User, error) {
 		awayUntil   dateTime
 		substitute  sql.NullInt64
 		covering    string
+		readUntil   dateTime
 	)
 
 	err := s.Scan(&user.ID, &user.Name, &user.Email, &user.RoleID, &user.RoleName,
@@ -429,7 +436,7 @@ func (r *UserRepository) scanUser(s scanner) (*model.User, error) {
 		&user.TOTPSecret, &user.TOTPEnabled, &user.Language, &user.IsExternal, &user.ExternalID,
 		&user.Timezone, &user.TourSeen, &user.Theme, &dashboard,
 		&deactivated, &lockedUntil, &user.DeactivatedByDirectory,
-		&awayFrom, &awayUntil, &substitute, &covering)
+		&awayFrom, &awayUntil, &substitute, &covering, &readUntil)
 	if err != nil {
 		return nil, err
 	}
@@ -446,6 +453,7 @@ func (r *UserRepository) scanUser(s scanner) (*model.User, error) {
 	user.Dashboard = model.DashboardOf(dashboard)
 	user.DeactivatedAt = ptr(deactivated)
 	user.LockedUntil = ptr(lockedUntil)
+	user.ReadUntil = readUntil.Time
 
 	secret, err := r.secrets.Open(user.TOTPSecret)
 	if err != nil {

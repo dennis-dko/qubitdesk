@@ -198,7 +198,7 @@ func TestATicketChangesAndGoesWithEverythingWrittenInIt(t *testing.T) {
 		t.Fatalf("watch it twice: %v", err)
 	}
 
-	if watching, _ := tables.tickets.Watching(ctx, ticket.ID, leaving.ID); !watching {
+	if watched, _ := tables.tickets.WatchedOf(ctx, leaving.ID, []uint{ticket.ID}); len(watched) != 1 {
 		t.Error("the account does not watch the ticket it asked to watch")
 	}
 

@@ -432,6 +432,9 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261228070000: {UP: func(d migration.Datasource) error { return shipTheIcons(d, dialect) }},
 		20261229010000: {UP: addMailAccountComment},
 		20261229020000: {UP: addDynamicFieldComment},
+		20261230010000: {UP: func(d migration.Datasource) error { return addUserReadUntil(d, dialect) }},
+		20261230020000: {UP: func(d migration.Datasource) error { return countAsReadSoFar(d, dialect) }},
+		20261230030000: {UP: func(d migration.Datasource) error { return createArticleReads(d, dialect) }},
 	})
 }
 
@@ -3932,4 +3935,32 @@ func addMailAccountComment(d migration.Datasource) error {
 // addDynamicFieldComment keeps one on each field of the installation's own.
 func addDynamicFieldComment(d migration.Datasource) error {
 	return exec(d, `ALTER TABLE dynamic_fields ADD COLUMN comment VARCHAR(2000) NOT NULL DEFAULT ''`)
+}
+
+// addUserReadUntil keeps the moment before which everything written in tickets
+// counts as read by an account.
+func addUserReadUntil(d migration.Datasource, dialect string) error {
+	return exec(d, `ALTER TABLE users ADD COLUMN read_until `+timestamp(dialect)+` NULL`)
+}
+
+// countAsReadSoFar has every account start from now: nobody was asked until this
+// version what they had read, and without a moment every ticket an installation
+// ever had would be unread to everybody.
+func countAsReadSoFar(d migration.Datasource, dialect string) error {
+	if _, err := d.SQL.Exec(sqldb.Rebind(dialect, "UPDATE users SET read_until = ?"), time.Now().UTC()); err != nil {
+		return fmt.Errorf("counting what was written so far as read: %w", err)
+	}
+
+	return nil
+}
+
+// createArticleReads keeps who has opened which article, and when. The article
+// leads its key, because every question of it starts at a ticket's articles.
+func createArticleReads(d migration.Datasource, dialect string) error {
+	return exec(d, fmt.Sprintf(`CREATE TABLE article_reads (
+		article_id %[1]s NOT NULL REFERENCES articles(id),
+		user_id %[1]s NOT NULL REFERENCES users(id),
+		read_at %[2]s NOT NULL,
+		PRIMARY KEY (article_id, user_id)
+	)`, foreignKeyID(dialect), timestamp(dialect)))
 }

@@ -160,7 +160,7 @@ func TestTheDemoFillsAnEmptyInstallationInTheLanguageAsked(t *testing.T) {
 		t.Errorf("the certificate's ticket, opened six hours ago and not answered, is not overdue: %+v", certificate)
 	}
 
-	if watching, err := w.tickets.Watching(ctx, w.admin, certificate.ID); err != nil || !watching {
+	if marks, err := w.tickets.Marks(ctx, w.admin, certificate); err != nil || !marks[certificate.ID].Watching {
 		t.Errorf("the administrator does not watch the most urgent ticket (%v)", err)
 	}
 

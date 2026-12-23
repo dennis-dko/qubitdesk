@@ -247,6 +247,12 @@ func TestATicketOutOfReachIsNotFound(t *testing.T) {
 
 	notFound("watching it", f.tickets.SetWatching(ctx, f.agent, hidden.ID, true))
 
+	_, err = f.tickets.UnreadArticles(ctx, f.agent, hidden.ID)
+	notFound("asking what of it is unread", err)
+
+	_, err = f.tickets.MarkRead(ctx, f.agent, hidden.ID, nil)
+	notFound("saying it was read", err)
+
 	if _, err := f.tickets.GetTicket(ctx, f.agent, readable.ID); err != nil {
 		t.Errorf("reading a ticket in a queue the agents read answered %v", err)
 	}

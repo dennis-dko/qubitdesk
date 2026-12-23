@@ -69,6 +69,7 @@ var BackupTables = []string{
 	"dynamic_fields",
 	"tickets",
 	"articles",
+	"article_reads",
 	"attachments",
 	"mail_outbox",
 	"time_accounting",

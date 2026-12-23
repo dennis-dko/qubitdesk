@@ -22,6 +22,7 @@ type ticketResponse struct {
 	PendingUntil     *time.Time `json:"pendingUntil"`
 	AccountedMinutes int        `json:"accountedMinutes"`
 	Watching         bool       `json:"watching"`
+	Unread           uint       `json:"unread"`
 }
 
 type ticketList struct {

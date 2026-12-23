@@ -1337,6 +1337,7 @@
   "field.typeId": "Tickettyp",
   "field.types": "Statustypen",
   "field.unlockMinutes": "Freigeben nach (Minuten)",
+  "field.unread": "Nur Tickets mit neuen Artikeln",
   "field.updateMinutes": "Zwischen Antworten (Minuten)",
   "field.url": "Website",
   "field.usageContext": "Nutzungskontext",

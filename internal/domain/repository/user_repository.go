@@ -8,6 +8,8 @@ import (
 
 // UserRepository repository functions for user
 type UserRepository interface {
+	// Save stores a new account. One given no ReadUntil has read everything
+	// written before the moment it is stored.
 	Save(ctx context.Context, user *model.User) (*model.User, error)
 
 	GetByID(ctx context.Context, id uint) (*model.User, error)

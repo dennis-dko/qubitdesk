@@ -667,6 +667,7 @@ const FIELD_NAMES = {
   visibility: 'Who may read it',
   warnPercent: 'Warn after (% of the time)',
   watched: 'Only tickets I watch',
+  unread: 'Only tickets with new articles',
   weekdays: 'Weekdays',
   workOrderTypeId: 'Work order type',
   zone: 'Timezone',

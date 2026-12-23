@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -71,15 +72,19 @@ type TicketResponse struct {
 	SolutionDue      *time.Time `json:"solutionDue"`
 	UpdateDue        *time.Time `json:"updateDue"`
 	Escalated        bool       `json:"escalated"`
+
+	// Unread is how many of its articles the caller has yet to read, and Watching
+	// whether they watch it.
+	Unread   uint `json:"unread"`
+	Watching bool `json:"watching"`
 }
 
 // TicketDetailResponse is one ticket with what is read about it beside: the
-// time noted on it and whether the caller watches it.
+// time noted on it, where an answer by mail goes and its dynamic fields.
 type TicketDetailResponse struct {
 	TicketResponse
 
-	AccountedMinutes int  `json:"accountedMinutes"`
-	Watching         bool `json:"watching"`
+	AccountedMinutes int `json:"accountedMinutes"`
 
 	// ContactAddress is the contact's address, which an answer by mail is
 	// offered to where the customer has not written by mail. Read with one
@@ -194,6 +199,9 @@ type ArticleResponse struct {
 
 	// Attachments are the files that came with the article, never null.
 	Attachments []AttachmentResponse `json:"attachments"`
+
+	// Unread says that the caller has yet to read the article.
+	Unread bool `json:"unread"`
 }
 
 // ArticleSendingResponse is how far an answer by mail has come: waiting for an
@@ -247,9 +255,14 @@ func (h *TicketHandler) List(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
+	marks, err := h.tickets.Marks(c, caller, tickets...)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	items := make([]TicketResponse, 0, len(tickets))
 	for _, ticket := range tickets {
-		items = append(items, newTicketResponse(ticket, names))
+		items = append(items, newTicketResponse(ticket, names, marks[ticket.ID]))
 	}
 
 	return listResponse[TicketResponse]{Items: items, TotalCount: total}, nil
@@ -411,10 +424,17 @@ func (h *TicketHandler) Articles(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
+	unread, err := h.tickets.UnreadArticles(c, caller, id)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	byArticle := attachmentsByArticle(attachments)
 
 	return listOf(articles, func(article *model.Article) ArticleResponse {
 		response := newArticleResponse(article, names)
+		response.Unread = slices.Contains(unread, article.ID)
+
 		if files, ok := byArticle[article.ID]; ok {
 			response.Attachments = files
 		}
@@ -517,6 +537,38 @@ func (h *TicketHandler) Unwatch(c *gofr.Context) (any, error) {
 	return h.watch(c, false)
 }
 
+// MarkReadRequest names the articles somebody has read; without any it is every
+// article of the ticket.
+type MarkReadRequest struct {
+	Articles []uint `json:"articles"`
+}
+
+// MarkRead handles PUT /api/v1/tickets/{id}/read, and answers how many of the
+// ticket's articles the caller has yet to read.
+func (h *TicketHandler) MarkRead(c *gofr.Context) (any, error) {
+	caller, err := h.authz.Require(c, model.PermTicketRead)
+	if err != nil {
+		return nil, err
+	}
+
+	id, err := pathID(c)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	var req MarkReadRequest
+	if err := bind(c, &req); err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	unread, err := h.tickets.MarkRead(c, caller, id, req.Articles)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return map[string]uint{"unread": unread}, nil
+}
+
 // Assignees handles GET /api/v1/tickets/assignees?queue=: who a ticket in the
 // queue can be given to - everybody whose role works in it, whatever else they
 // may do.
@@ -563,8 +615,7 @@ func (h *TicketHandler) watch(c *gofr.Context, watching bool) (any, error) {
 	return map[string]bool{"watching": watching}, nil
 }
 
-// detail reads a ticket the way a reader opens it: the ticket, the time noted
-// on it and whether the caller watches it.
+// detail reads a ticket the way a reader opens it, with what a list leaves out.
 func (h *TicketHandler) detail(c *gofr.Context, caller *service.Principal, id uint) (any, error) {
 	ticket, err := h.tickets.GetTicket(c, caller, id)
 	if err != nil {
@@ -576,7 +627,7 @@ func (h *TicketHandler) detail(c *gofr.Context, caller *service.Principal, id ui
 		return nil, toHTTPError(err)
 	}
 
-	watching, err := h.tickets.Watching(c, caller, id)
+	marks, err := h.tickets.Marks(c, caller, ticket)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -597,7 +648,7 @@ func (h *TicketHandler) detail(c *gofr.Context, caller *service.Principal, id ui
 	}
 
 	return TicketDetailResponse{
-		TicketResponse: newTicketResponse(ticket, names), AccountedMinutes: minutes, Watching: watching,
+		TicketResponse: newTicketResponse(ticket, names, marks[id]), AccountedMinutes: minutes,
 		ContactAddress: address, Fields: fields,
 	}, nil
 }
@@ -641,7 +692,7 @@ func (h *TicketHandler) names(c *gofr.Context, tickets ...*model.Ticket) (ticket
 	return ticketNames{people: people, contacts: contacts, organisations: organisations}, nil
 }
 
-func newTicketResponse(ticket *model.Ticket, names ticketNames) TicketResponse {
+func newTicketResponse(ticket *model.Ticket, names ticketNames, marks service.TicketMarks) TicketResponse {
 	return TicketResponse{
 		ID: ticket.ID, Number: ticket.Number, Title: ticket.Title, QueueID: ticket.QueueID,
 		StateID: ticket.StateID, PriorityID: ticket.PriorityID, TypeID: ticket.TypeID,
@@ -655,7 +706,7 @@ func newTicketResponse(ticket *model.Ticket, names ticketNames) TicketResponse {
 		PendingUntil: ticket.PendingUntil, MergedInto: ticket.MergedInto,
 		ServiceLevelID: ticket.ServiceLevelID, FirstResponseDue: ticket.FirstResponseDue,
 		FirstResponseAt: ticket.FirstResponseAt, SolutionDue: ticket.SolutionDue, UpdateDue: ticket.UpdateDue,
-		Escalated: ticket.Escalated(time.Now()),
+		Escalated: ticket.Escalated(time.Now()), Unread: marks.Unread, Watching: marks.Watching,
 	}
 }
 

@@ -69,7 +69,7 @@ func (s *TicketApplicationService) listed(
 	filter TicketListFilter,
 ) (repository.TicketFilter, bool, error) {
 	narrowed, err := s.searched(ctx, caller, filter)
-	if err != nil {
+	if err != nil || (filter.Unread && narrowed.UnreadBy == nil) {
 		return repository.TicketFilter{}, false, err
 	}
 
@@ -173,6 +173,10 @@ func (s *TicketApplicationService) searched(
 	if filter.Overdue {
 		now := s.now().UTC()
 		narrowed.OverdueAt = &now
+	}
+
+	if filter.Unread {
+		narrowed.UnreadBy = readerOf(caller)
 	}
 
 	return narrowed, nil

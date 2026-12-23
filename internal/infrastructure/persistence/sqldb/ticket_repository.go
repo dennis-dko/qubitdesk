@@ -406,6 +406,7 @@ func (r *TicketRepository) Delete(ctx context.Context, id uint) error {
 			"DELETE FROM time_accounting WHERE ticket_id = ?",
 			"DELETE FROM attachments WHERE article_id IN (SELECT id FROM articles WHERE ticket_id = ?)",
 			"DELETE FROM mail_outbox WHERE article_id IN (SELECT id FROM articles WHERE ticket_id = ?)",
+			"DELETE FROM article_reads WHERE article_id IN (SELECT id FROM articles WHERE ticket_id = ?)",
 			"DELETE FROM articles WHERE ticket_id = ?",
 			"DELETE FROM ticket_history WHERE ticket_id = ?",
 			"DELETE FROM ticket_watchers WHERE ticket_id = ?",
@@ -456,19 +457,6 @@ func (r *TicketRepository) SetWatching(ctx context.Context, ticketID, userID uin
 
 		return nil
 	})
-}
-
-func (r *TicketRepository) Watching(ctx context.Context, ticketID, userID uint) (bool, error) {
-	var count int
-
-	err := r.db.QueryRowContext(ctx,
-		r.rebind("SELECT COUNT(*) FROM ticket_watchers WHERE ticket_id = ? AND user_id = ?"),
-		ticketID, userID).Scan(&count)
-	if err != nil {
-		return false, apperror.Internal(err)
-	}
-
-	return count > 0, nil
 }
 
 func (r *TicketRepository) Watchers(ctx context.Context, ticketID uint) ([]uint, error) {

@@ -39,7 +39,10 @@ type TicketService interface {
 	AccountedMinutes(ctx context.Context, caller *Principal, id uint) (int, error)
 
 	SetWatching(ctx context.Context, caller *Principal, id uint, watching bool) error
-	Watching(ctx context.Context, caller *Principal, id uint) (bool, error)
+
+	Marks(ctx context.Context, caller *Principal, tickets ...*model.Ticket) (map[uint]TicketMarks, error)
+	UnreadArticles(ctx context.Context, caller *Principal, id uint) ([]uint, error)
+	MarkRead(ctx context.Context, caller *Principal, id uint, articles []uint) (uint, error)
 
 	// Names are the names of the accounts with these ids, for a reader who may
 	// not list the accounts and still has to see who owns a ticket. An account
@@ -81,6 +84,10 @@ type TicketListFilter struct {
 	// WatcherID to the tickets one agent watches.
 	ResponsibleID uint
 	WatcherID     uint
+
+	// Unread narrows it to the tickets holding an article the caller has yet to
+	// read, which is none where nobody is signed in.
+	Unread bool
 
 	// CoveringFor narrows it to the tickets this account covers for: those
 	// whose owner or responsible agent is away today and names it to cover.

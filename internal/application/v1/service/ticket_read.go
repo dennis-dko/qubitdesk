@@ -47,17 +47,106 @@ func (s *TicketApplicationService) SetWatching(ctx context.Context, caller *Prin
 	return s.tickets.SetWatching(ctx, id, *user, watching)
 }
 
-func (s *TicketApplicationService) Watching(ctx context.Context, caller *Principal, id uint) (bool, error) {
+// TicketMarks is what a ticket is to one reader rather than to everybody: how
+// many of its articles they have yet to read, and whether they watch it.
+type TicketMarks struct {
+	Unread   uint
+	Watching bool
+}
+
+// Marks are the caller's marks on tickets they were handed, by the ticket's id.
+// Where nobody is signed in there are none.
+func (s *TicketApplicationService) Marks(
+	ctx context.Context,
+	caller *Principal,
+	tickets ...*model.Ticket,
+) (map[uint]TicketMarks, error) {
+	marks := make(map[uint]TicketMarks, len(tickets))
+
+	reader := readerOf(caller)
+	if reader == nil {
+		return marks, nil
+	}
+
+	ids := make([]uint, 0, len(tickets))
+	for _, ticket := range tickets {
+		ids = append(ids, ticket.ID)
+	}
+
+	unread, err := s.tickets.CountUnread(ctx, *reader, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	watched, err := s.tickets.WatchedOf(ctx, reader.UserID, ids)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, id := range ids {
+		marks[id] = TicketMarks{Unread: unread[id], Watching: slices.Contains(watched, id)}
+	}
+
+	return marks, nil
+}
+
+// UnreadArticles are the articles of a ticket the caller has yet to read, the
+// oldest first.
+func (s *TicketApplicationService) UnreadArticles(ctx context.Context, caller *Principal, id uint) ([]uint, error) {
 	if _, _, err := s.reached(ctx, caller, id, false); err != nil {
-		return false, err
+		return nil, err
 	}
 
-	user := callerID(caller)
-	if user == nil {
-		return false, nil
+	reader := readerOf(caller)
+	if reader == nil {
+		return []uint{}, nil
 	}
 
-	return s.tickets.Watching(ctx, id, *user)
+	return s.tickets.UnreadArticles(ctx, *reader, id)
+}
+
+// MarkRead records that the caller has read articles of a ticket, or all of
+// them where none is named, and answers how many they have yet to read. Reading
+// changes nothing of the ticket, so nobody is told and nothing is written into
+// its history.
+//
+// A page names the articles it has shown: one that arrived since is unread
+// still. Of the articles named only the ticket's own count, because one may
+// have gone to another ticket meanwhile.
+func (s *TicketApplicationService) MarkRead(
+	ctx context.Context,
+	caller *Principal,
+	id uint,
+	articles []uint,
+) (uint, error) {
+	unread, err := s.UnreadArticles(ctx, caller, id)
+	if err != nil || len(unread) == 0 {
+		return 0, err
+	}
+
+	read := unread
+	if articles != nil {
+		read = slices.DeleteFunc(slices.Clone(unread), func(article uint) bool {
+			return !slices.Contains(articles, article)
+		})
+	}
+
+	if err := s.tickets.MarkRead(ctx, caller.User.ID, read, s.now()); err != nil {
+		return 0, err
+	}
+
+	return uint(len(unread) - len(read)), nil
+}
+
+// readerOf is the caller as the reader of tickets, or nobody where no account
+// stands behind the request.
+func readerOf(caller *Principal) *model.Reader {
+	id := callerID(caller)
+	if id == nil {
+		return nil
+	}
+
+	return &model.Reader{UserID: *id, ReadUntil: caller.User.ReadUntil}
 }
 
 func (s *TicketApplicationService) Names(ctx context.Context, ids []uint) (map[uint]string, error) {

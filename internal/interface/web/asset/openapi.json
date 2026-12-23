@@ -4155,13 +4155,13 @@
           "tickets"
         ],
         "summary": "List tickets",
-        "description": "Takes `tickets:read`. One page of the tickets in the queues the caller reaches, the most recently changed first, and `totalCount` saying how many there are altogether. `queue` narrows to one queue, `state` to a comma-separated list of state ids, `unfinished=true` to tickets somebody still has to do something about, `owner` to an agent's id or `me`, `contact` and `organisation` to one customer's, and `q` to a title or number holding the words. The search narrows further: `priority` and `type` to comma-separated lists of ids, `responsible` to an agent's id or `me`, `watched=true` to the tickets the caller watches, `locked` to `true` or `false`, `serviceLevel` to one level's id, `createdFrom` and `createdTo`, and `changedFrom` and `changedTo`, to calendar days (YYYY-MM-DD, both included) read in the caller's zone, `text` to tickets saying each of up to ten words in the title, the number or the subject or text of an article, `overdue=true` to tickets a promise has run out on unkept, and `covering=true` to the tickets whose owner or responsible agent is away today and names the caller to cover for them. `sort` is `changed`, `created` or `priority`, and `order` is `desc` - the latest, or the most urgent, first - unless `asc`; equally urgent tickets come oldest first either way. `limit` is 50 unless given and at most 200 - more is refused rather than quietly lowered - and `page` counts from 1.",
+        "description": "Takes `tickets:read`. One page of the tickets in the queues the caller reaches, the most recently changed first, and `totalCount` saying how many there are altogether. `queue` narrows to one queue, `state` to a comma-separated list of state ids, `unfinished=true` to tickets somebody still has to do something about, `owner` to an agent's id or `me`, `contact` and `organisation` to one customer's, and `q` to a title or number holding the words. The search narrows further: `priority` and `type` to comma-separated lists of ids, `responsible` to an agent's id or `me`, `watched=true` to the tickets the caller watches, `unread=true` to those holding an article they have yet to read, `locked` to `true` or `false`, `serviceLevel` to one level's id, `createdFrom` and `createdTo`, and `changedFrom` and `changedTo`, to calendar days (YYYY-MM-DD, both included) read in the caller's zone, `text` to tickets saying each of up to ten words in the title, the number or the subject or text of an article, `overdue=true` to tickets a promise has run out on unkept, and `covering=true` to the tickets whose owner or responsible agent is away today and names the caller to cover for them. `sort` is `changed`, `created` or `priority`, and `order` is `desc` - the latest, or the most urgent, first - unless `asc`; equally urgent tickets come oldest first either way. `limit` is 50 unless given and at most 200 - more is refused rather than quietly lowered - and `page` counts from 1. Each ticket says how many of its articles the caller has yet to read, as `unread`, and whether they watch it, as `watching`.",
         "responses": {
           "200": {
             "description": "A page of tickets"
           },
           "400": {
-            "description": "A limit above 200, a filter that is not a number, a day that is not YYYY-MM-DD, a span that ends before it starts, more than ten words, or a `locked`, `watched`, `overdue`, `covering`, `sort` or `order` it does not know"
+            "description": "A limit above 200, a filter that is not a number, a day that is not YYYY-MM-DD, a span that ends before it starts, more than ten words, or a `locked`, `watched`, `unread`, `overdue`, `covering`, `sort` or `order` it does not know"
           }
         }
       },
@@ -5971,7 +5971,7 @@
           "tickets"
         ],
         "summary": "Read a ticket",
-        "description": "Takes `tickets:read`. With the minutes noted on it, whether the caller watches it, and contactAddress: the address of the contact it is for, which an answer by mail is offered to where the customer has not written by mail - left out where the ticket is for nobody, or for somebody without an address. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
+        "description": "Takes `tickets:read`. With the minutes noted on it, how many of its articles the caller has yet to read, whether they watch it, and contactAddress: the address of the contact it is for, which an answer by mail is offered to where the customer has not written by mail - left out where the ticket is for nobody, or for somebody without an address. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
         "responses": {
           "200": {
             "description": "Ticket"
@@ -6160,7 +6160,7 @@
           "tickets"
         ],
         "summary": "Read a ticket's articles",
-        "description": "Takes `tickets:read`, oldest first. The `body` is what an article says in plain text and `bodyHtml` the same as it was formatted, empty where it was not. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
+        "description": "Takes `tickets:read`, oldest first. The `body` is what an article says in plain text and `bodyHtml` the same as it was formatted, empty where it was not. An article is `unread` until the caller says they have read it, `/tickets/{id}/read` - not one they wrote themselves, nor one from before their account was made. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
         "responses": {
           "200": {
             "description": "Articles"
@@ -6248,6 +6248,48 @@
         "responses": {
           "204": {
             "description": "No longer watching"
+          },
+          "404": {
+            "description": "Not found, or not reached"
+          }
+        }
+      }
+    },
+    "/tickets/{id}/read": {
+      "put": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Say what of a ticket has been read",
+        "description": "Takes `tickets:read`. Marks the articles named as read by the caller, or every article of the ticket where none is named, and answers how many of the ticket's articles are `unread` by them still. Whoever shows articles names the ones it showed, so that one arriving meanwhile stays unread; an article of another ticket is passed over. What somebody has read is theirs alone: the ticket does not change by it. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "articles": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    },
+                    "description": "The ids of the articles read; every article of the ticket where it is left out."
+                  }
+                }
+              },
+              "example": {
+                "articles": [
+                  1,
+                  2
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "How many are unread still"
           },
           "404": {
             "description": "Not found, or not reached"

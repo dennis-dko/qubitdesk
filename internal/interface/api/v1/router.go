@@ -344,6 +344,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.GET(base+"/tickets/{id}/history", h.Tickets.History)
 	app.PUT(base+"/tickets/{id}/watch", h.Tickets.Watch)
 	app.DELETE(base+"/tickets/{id}/watch", h.Tickets.Unwatch)
+	app.PUT(base+"/tickets/{id}/read", h.Tickets.MarkRead)
 
 	// Who tickets come from.
 	app.GET(base+"/organisations", h.Customer.ListOrganisations)

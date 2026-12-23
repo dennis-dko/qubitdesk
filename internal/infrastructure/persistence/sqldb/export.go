@@ -38,7 +38,7 @@ var accountExport = []struct {
 	{"account", "SELECT u.id, u.name, u.email, COALESCE(r.name, '') AS role, u.language, u.theme, " +
 		"u.timezone, u.is_external, u.external_id, u.totp_enabled, u.must_change_password, u.tour_seen, u.dashboard, " +
 		"u.deactivated_at, u.locked_until, u.deactivated_by_directory, " +
-		"u.out_of_office_start, u.out_of_office_end, COALESCE(s.name, '') AS out_of_office_substitute " +
+		"u.out_of_office_start, u.out_of_office_end, COALESCE(s.name, '') AS out_of_office_substitute, u.read_until " +
 		"FROM users u LEFT JOIN roles r ON r.id = u.role_id LEFT JOIN users s ON s.id = u.out_of_office_substitute " +
 		"WHERE u.id = ?"},
 	{"owned-tickets", "SELECT t.id, t.number, t.title, s.name AS state, t.created_at " +
@@ -57,6 +57,8 @@ var accountExport = []struct {
 		"AND v.object_id IN (SELECT contact_id FROM users WHERE id = ?) ORDER BY f.name, v.position"},
 	{"roles", "SELECT r.name FROM user_roles u LEFT JOIN roles r ON r.id = u.role_id WHERE u.user_id = ? ORDER BY r.name"},
 	{"watched-tickets", "SELECT ticket_id FROM ticket_watchers WHERE user_id = ? ORDER BY ticket_id"},
+	{"articles-read", "SELECT a.ticket_id, r.article_id, r.read_at " +
+		"FROM article_reads r LEFT JOIN articles a ON a.id = r.article_id WHERE r.user_id = ? ORDER BY r.article_id"},
 	{"notifications", "SELECT ticket_id, definition_id, created_at, read_at " +
 		"FROM notifications WHERE user_id = ? ORDER BY id"},
 	{"notifications-by-mail", "SELECT n.ticket_id, m.to_address, m.sent_at " +
