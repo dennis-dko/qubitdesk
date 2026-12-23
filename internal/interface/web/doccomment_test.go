@@ -15,23 +15,36 @@ import (
 // it is - and test/doccomment_test.go, which asks the same of the Go side,
 // never looks at the scripts.
 //
-// So: a line opening a doc comment may not follow directly on a line that
-// closes one.
+// So: what follows on the line that closes a doc comment is code, not another
+// comment and not an empty line - either way round it describes nothing, and one
+// stood five hundred lines above its function behind an empty line. The first
+// comment of a script is the script's own.
 func TestNoDocCommentInTheScriptsIsCutLooseFromItsDeclaration(t *testing.T) {
 	for _, script := range everyScript(t) {
 		lines := strings.Split(readAsset(t, script), "\n")
+		comments := 0
 
-		for i := 1; i < len(lines); i++ {
-			if !strings.HasPrefix(strings.TrimSpace(lines[i]), "/**") {
+		for i := 0; i < len(lines); i++ {
+			if !strings.HasPrefix(strings.TrimSpace(lines[i]), "/*") {
 				continue
 			}
 
-			if !strings.HasSuffix(strings.TrimSpace(lines[i-1]), "*/") {
+			opened := i
+			for !strings.HasSuffix(strings.TrimSpace(lines[i]), "*/") {
+				i++
+			}
+
+			comments++
+
+			if comments == 1 || !strings.HasPrefix(strings.TrimSpace(lines[opened]), "/**") {
 				continue
 			}
 
-			t.Errorf("%s:%d: a doc comment follows directly on another, so the one above "+
-				"describes nothing below it: %.80s", script, i+1, strings.TrimSpace(lines[i-1]))
+			below := strings.TrimSpace(lines[i+1])
+			if below == "" || strings.HasPrefix(below, "/*") || strings.HasPrefix(below, "//") {
+				t.Errorf("%s:%d: a doc comment has no declaration below it and describes nothing: %.80s",
+					script, opened+1, strings.TrimSpace(lines[opened]+" "+strings.TrimSpace(lines[opened+1])))
+			}
 		}
 	}
 }

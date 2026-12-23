@@ -2056,16 +2056,6 @@ function statusBadge({ name, type, icon }) {
 }
 
 /**
- * A date in the reader's own language.
- *
- * Was hard-coded to d.m.Y, which is right in German and wrong everywhere else -
- * an English reader saw 03.08.2026 and had to work out which number was the
- * month. Intl knows every locale's order, and the date is built in UTC so a zone
- * behind the line cannot shift it to the previous day: the string is a calendar
- * day, not a moment.
- */
-
-/**
  * Keeps a stylesheet property equal to the height of something that other parts
  * of the page make room for.
  *
@@ -2578,6 +2568,15 @@ function rememberBrandingDraft() {
   }
 }
 
+/**
+ * A date in the reader's own language.
+ *
+ * Was hard-coded to d.m.Y, which is right in German and wrong everywhere else -
+ * an English reader saw 03.08.2026 and had to work out which number was the
+ * month. Intl knows every locale's order, and the date is built in UTC so a zone
+ * behind the line cannot shift it to the previous day: the string is a calendar
+ * day, not a moment.
+ */
 function fmtDate(iso) {
   if (!iso) return '–';
 
@@ -5680,20 +5679,6 @@ function activeLanguage() {
  * the stored value as a decision there would take the region away permanently,
  * on the strength of a choice that was never made.
  */
-// One thing this cannot reach: the date fields.
-//
-// <input type="date"> renders in the browser's own UI language and nothing on
-// the page changes it. Measured rather than assumed, in Chrome 151, with the
-// same value in three inputs - a bare one, one inside a lang="de-DE" wrapper,
-// and one carrying lang="de-DE" itself. Started with --lang=en-US all three read
-// 08/12/2026; started with --lang=de-DE all three read 12.08.2026, including the
-// one on a page whose lang is "en". The attribute is ignored outright.
-//
-// So a reader who switches this application to a language their browser is not
-// set to gets their own convention in the pickers and the chosen one everywhere
-// else. The only way to close that is to stop using the native field, and what
-// it costs is not obvious in a desktop browser: on a phone this is what becomes
-// a proper date wheel, and it is the accessible default a screen reader knows.
 function activeLocale() {
   const chosen = me.user?.language;
 
@@ -22311,19 +22296,6 @@ function saySoAfterTheReload() {
   if (message) toast(message, 'ok');
 }
 
-/**
- * The button that asks the release feed now.
- *
- * The card is drawn from an answer the server keeps for six hours, because the
- * feed allows sixty unauthenticated requests an hour per address and every open
- * card would otherwise spend them. That is right for a screen refreshing itself
- * and wrong for the minute after somebody publishes a release, when the card
- * states the version before it and is not going to change its mind until the
- * evening.
- *
- * The whole state comes back, so the card is redrawn from the answer rather than
- * loaded again - one request, and the same rendering path a fresh load takes.
- */
 // ------------------------------------------------------------------- backups
 
 /** The backup card's last answer, kept so a change of language redraws it. */
@@ -22444,6 +22416,19 @@ function wireBackups() {
   });
 }
 
+/**
+ * The button that asks the release feed now.
+ *
+ * The card is drawn from an answer the server keeps for six hours, because the
+ * feed allows sixty unauthenticated requests an hour per address and every open
+ * card would otherwise spend them. That is right for a screen refreshing itself
+ * and wrong for the minute after somebody publishes a release, when the card
+ * states the version before it and is not going to change its mind until the
+ * evening.
+ *
+ * The whole state comes back, so the card is redrawn from the answer rather than
+ * loaded again - one request, and the same rendering path a fresh load takes.
+ */
 function wireUpdateCheck() {
   const button = $('#update-check');
   if (!button) return;
