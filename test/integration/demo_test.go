@@ -48,9 +48,25 @@ func TestTheInstallerCanFillTheNewDatabaseWithDemoData(t *testing.T) {
 		}
 	}
 
-	if tickets.TotalCount != 8 || !titles["Der Drucker im zweiten Stock druckt leere Seiten"] {
-		t.Fatalf("the administrator finds the tickets %v, want the demo's eight in German\n%s",
+	if tickets.TotalCount != 9 || !titles["Der Drucker im zweiten Stock druckt leere Seiten"] {
+		t.Fatalf("the administrator finds the tickets %v, want the demo's nine in German\n%s",
 			titles, c.app.Log())
+	}
+
+	// Two customers wrote as the demo was put in, after the account was made it
+	// is read with: one of the messages is in a ticket of the administrator's.
+	var unread listOf[ticketResponse]
+
+	admin.must(admin.api(http.MethodGet, "/tickets?unread=true&owner=me", nil), http.StatusOK).Data(t, &unread)
+
+	if unread.TotalCount != 1 || unread.Items[0].Title != "Die VPN-Verbindung bricht alle paar Minuten ab" {
+		t.Errorf("of the administrator's tickets %+v hold something unread, want the VPN's alone", unread.Items)
+	}
+
+	admin.must(admin.api(http.MethodGet, "/tickets?unread=true", nil), http.StatusOK).Data(t, &unread)
+
+	if unread.TotalCount != 2 {
+		t.Errorf("%d tickets hold something unread, want the VPN's and the one a customer opened", unread.TotalCount)
 	}
 
 	var items listOf[configItem]

@@ -8,6 +8,7 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
 )
 
@@ -35,8 +36,11 @@ func newDemoWorld(t *testing.T) demoWorld {
 	adminRole, _ := roles.GetByName(ctx, model.RoleSuperuser)
 	agentRole, _ := roles.GetByName(ctx, model.RoleTicketAgentBase)
 
+	// The account is made in the start that puts the demo in, a moment before it.
+	now := time.Date(2026, 11, 21, 15, 0, 0, 0, time.UTC)
+
 	admin, err := users.Save(ctx, &model.User{Name: "Administrator", Email: service.SystemUserEmail,
-		RoleID: adminRole.ID})
+		RoleID: adminRole.ID, ReadUntil: now.Add(-time.Second)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +96,7 @@ func newDemoWorld(t *testing.T) demoWorld {
 		levels: service.NewSLAApplicationService(levels, calendars),
 		queues: queues,
 		admin:  &service.Principal{User: admin, Role: adminRole, Permissions: model.AdminPermissions()},
-		now:    time.Date(2026, 11, 21, 15, 0, 0, 0, time.UTC),
+		now:    now,
 	}
 
 	w.demo = service.NewDemoService(users, service.NewAuthService(users, roles), tickets, catalog,
@@ -116,14 +120,14 @@ func TestTheDemoFillsAnEmptyInstallationInTheLanguageAsked(t *testing.T) {
 		t.Fatalf("seeding the demo: %v", err)
 	}
 
-	if summary.Skipped != "" || summary.Organisations != 3 || summary.Contacts != 6 || summary.Tickets != 8 ||
+	if summary.Skipped != "" || summary.Organisations != 3 || summary.Contacts != 6 || summary.Tickets != 9 ||
 		summary.Articles < 15 || summary.FAQArticles != 4 || summary.Templates != 2 {
 		t.Fatalf("the demo added %+v", summary)
 	}
 
 	listed, total, err := w.tickets.ListTickets(ctx, w.admin, service.TicketListFilter{Limit: 50})
-	if err != nil || total != 8 {
-		t.Fatalf("the administrator lists %d tickets (%v), want the demo's eight", total, err)
+	if err != nil || total != 9 {
+		t.Fatalf("the administrator lists %d tickets (%v), want the demo's nine", total, err)
 	}
 
 	byTitle := map[string]*model.Ticket{}
@@ -131,8 +135,13 @@ func TestTheDemoFillsAnEmptyInstallationInTheLanguageAsked(t *testing.T) {
 	for _, ticket := range listed {
 		byTitle[ticket.Title] = ticket
 
-		if !ticket.CreatedAt.Before(w.now) {
-			t.Errorf("%q was opened at %v, not before the demo ran at %v", ticket.Title, ticket.CreatedAt, w.now)
+		if ticket.CreatedAt.After(w.now) {
+			t.Errorf("%q was opened at %v, after the demo ran at %v", ticket.Title, ticket.CreatedAt, w.now)
+		}
+
+		if ticket.OwnerID != nil && (ticket.ResponsibleID == nil || *ticket.ResponsibleID != *ticket.OwnerID) {
+			t.Errorf("%q has the owner %d and %v responsible; want its owner, as whoever takes a ticket on is",
+				ticket.Title, *ticket.OwnerID, ticket.ResponsibleID)
 		}
 
 		if ticket.ContactID == nil || ticket.OrganisationID == nil {
@@ -156,17 +165,18 @@ func TestTheDemoFillsAnEmptyInstallationInTheLanguageAsked(t *testing.T) {
 	}
 
 	certificate := byTitle["Das Kundenportal warnt vor einem abgelaufenen Zertifikat"]
-	if certificate == nil || certificate.FirstResponseDue == nil || !certificate.Escalated(w.now) {
-		t.Errorf("the certificate's ticket, opened six hours ago and not answered, is not overdue: %+v", certificate)
+	if certificate == nil || certificate.FirstResponseDue == nil || !certificate.Escalated(w.now) || !certificate.Locked {
+		t.Fatalf("the certificate's ticket, opened six hours ago, locked and not answered, is not overdue or not locked: %+v",
+			certificate)
 	}
 
 	if marks, err := w.tickets.Marks(ctx, w.admin, certificate); err != nil || !marks[certificate.ID].Watching {
 		t.Errorf("the administrator does not watch the most urgent ticket (%v)", err)
 	}
 
-	waiting := byTitle["Die VPN-Verbindung bricht alle paar Minuten ab"]
+	waiting := byTitle["Zugriff auf die Freigabe der Buchhaltung"]
 	if waiting == nil || waiting.PendingUntil == nil || !waiting.PendingUntil.After(w.now) {
-		t.Errorf("the VPN ticket does not wait for a moment still to come: %+v", waiting)
+		t.Errorf("the ticket about the share does not wait for a moment still to come: %+v", waiting)
 	}
 
 	if closed := byTitle["Der zweite Bildschirm flackert"]; closed == nil || closed.ClosedAt == nil ||
@@ -204,6 +214,50 @@ func TestTheDemoFillsAnEmptyInstallationInTheLanguageAsked(t *testing.T) {
 	if templates, err := w.templates.List(ctx); err != nil || len(templates) != 2 ||
 		templates[0].Name != "Eingang bestätigen" && templates[1].Name != "Eingang bestätigen" {
 		t.Errorf("the templates are %v (%v), want the demo's two in German", templates, err)
+	}
+}
+
+// Two customers write as the demo is put in, so that a new installation holds
+// something nobody has read yet: an answer to the ticket that waited for it,
+// which is open again and its owner's to read, and a ticket of its own, normal
+// and unclassified as every message starts one. Everything else in the demo
+// counts as read - the administrator wrote it.
+func TestTheDemoHoldsWhatNobodyHasReadYet(t *testing.T) {
+	ctx := context.Background()
+	w := newDemoWorld(t)
+
+	if _, err := w.demo.Seed(ctx, "en"); err != nil {
+		t.Fatalf("seeding the demo: %v", err)
+	}
+
+	unread, total, err := w.tickets.ListTickets(ctx, w.admin,
+		service.TicketListFilter{Unread: true, Limit: 50, Sort: repository.TicketSort{By: repository.SortByCreated}})
+	if err != nil || total != 2 {
+		t.Fatalf("%d tickets of the demo hold something unread (%v), want two", total, err)
+	}
+
+	answered, opened := unread[1], unread[0]
+
+	if answered.Title != "The VPN connection drops every few minutes" || answered.OwnerID == nil ||
+		answered.PendingUntil != nil {
+		t.Errorf("the answered ticket is %+v, want the one that waited for the new router, open again", answered)
+	}
+
+	if opened.Title != "The drawings open as read-only" || opened.OwnerID != nil || !opened.CreatedAt.Equal(w.now) {
+		t.Errorf("the ticket a customer opened by mail is %+v, want the drawings', nobody's yet", opened)
+	}
+
+	for _, ticket := range unread {
+		articles, err := w.tickets.Articles(ctx, w.admin, ticket.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		last := articles[len(articles)-1]
+		if last.Sender != model.SenderCustomer || last.Channel != model.ChannelEmail || last.From == "" ||
+			!last.CreatedAt.Equal(w.now) {
+			t.Errorf("the newest article of %q is %+v, want the customer's message by mail", ticket.Title, last)
+		}
 	}
 }
 

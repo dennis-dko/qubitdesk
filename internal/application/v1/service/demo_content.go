@@ -142,8 +142,9 @@ type demoTicket struct {
 	contact        string
 	opened         time.Duration
 	minutes        int
-	owned, watched bool
 	steps          []demoStep
+
+	owned, watched, locked bool
 
 	// about is the key of the demo item the ticket concerns, linked to it.
 	about string
@@ -236,7 +237,7 @@ var demoTickets = []demoTicket{
 		opening: demoText{"demo.ticket.certificate.opening", "Tom Fischer reports that Harbourline's customer " +
 			"portal shows a warning about an expired certificate since this morning, and customers are calling."},
 		kind: "incident", priority: "1-very-high", state: model.StateOpen, contact: "Tom Fischer",
-		opened: 6 * time.Hour, minutes: 5, owned: true, watched: true, about: "server"},
+		opened: 6 * time.Hour, minutes: 5, owned: true, watched: true, locked: true, about: "server"},
 	{title: demoText{"demo.ticket.toner.title", "Toner for the meeting room printer"},
 		opening: demoText{"demo.ticket.toner.opening", "Anna Becker asks for two black toner cartridges for the " +
 			"printer in the meeting room."},
@@ -323,6 +324,10 @@ func demoWords() []demoText {
 				words = append(words, step.subject, step.body)
 			}
 		}
+	}
+
+	for _, mail := range demoMails {
+		words = append(words, mail.subject, mail.body)
 	}
 
 	return words

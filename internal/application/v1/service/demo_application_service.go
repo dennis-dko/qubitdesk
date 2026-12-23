@@ -27,9 +27,8 @@ import (
 // No second account is made for it, because an account with a password somebody
 // could read would outlive the demo. That also decides whose words the tickets
 // hold: what an agent records of a conversation - a call taken down, a call
-// returned, an answer the customer reads in the portal, a note for colleagues.
-// A customer's own words come through the portal or by mail, and both need the
-// customer to have an account.
+// returned, an answer the customer reads in the portal, a note for colleagues -
+// and what customers write by mail, which takes no account of theirs.
 //
 // The tickets are opened over the last five days rather than in the second the
 // demo runs, because a list of tickets all opened just now shows neither the
@@ -181,7 +180,11 @@ func (s *DemoService) Seed(ctx context.Context, language string) (DemoSummary, e
 		return summary, err
 	}
 
-	return summary, s.seedChanges(ctx, caller, t, tickets, items, &summary)
+	if err := s.seedChanges(ctx, caller, t, tickets, items, &summary); err != nil {
+		return summary, err
+	}
+
+	return summary, s.seedMail(ctx, caller, t, desk, contacts, tickets, &summary)
 }
 
 // desk is the queue the migration ships, which every demo ticket is opened in.
@@ -333,8 +336,11 @@ func (s *DemoService) seedTickets(
 			Body: ptr(ticket.opening.in(t)), Minutes: ticket.minutes,
 		}
 
+		// Whoever takes a ticket on by hand becomes responsible for it as well,
+		// which the service sees to for somebody signed in and the demo is not;
+		// see responsibleFromOwner.
 		if ticket.owned {
-			open.OwnerID = &caller.User.ID
+			open.OwnerID, open.ResponsibleID = &caller.User.ID, &caller.User.ID
 		}
 
 		moment = now.Add(-ticket.opened)
@@ -348,6 +354,12 @@ func (s *DemoService) seedTickets(
 
 		summary.Tickets++
 		summary.Articles++
+
+		if ticket.locked {
+			if _, err := back.UpdateTicket(ctx, caller, made.ID, command.UpdateTicketCommand{Locked: ptr(true)}); err != nil {
+				return nil, fmt.Errorf("locking the ticket %s: %w", ticket.title.key, err)
+			}
+		}
 
 		for _, step := range ticket.steps {
 			moment = now.Add(-step.ago)

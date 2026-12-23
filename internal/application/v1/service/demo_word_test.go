@@ -90,6 +90,23 @@ func TestTheDemosTimelineHasPassed(t *testing.T) {
 			last = step.ago
 		}
 	}
+
+	for _, mail := range demoMails {
+		if !contacts[mail.contact] {
+			t.Errorf("%s is from %q, whom no demo organisation has", mail.subject.key, mail.contact)
+		}
+
+		if mail.answers == "" {
+			continue
+		}
+
+		at := slices.IndexFunc(demoTickets, func(ticket demoTicket) bool { return ticket.title.key == mail.answers })
+		if at < 0 {
+			t.Errorf("%s answers %s, which is no demo ticket", mail.subject.key, mail.answers)
+		} else if demoTickets[at].contact != mail.contact {
+			t.Errorf("%s answers the ticket of %q, written by %q", mail.subject.key, demoTickets[at].contact, mail.contact)
+		}
+	}
 }
 
 // What the demo formats is formatted alike in every language, with the same
