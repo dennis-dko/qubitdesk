@@ -70,6 +70,7 @@ func TestEveryShortcutActsInFirefox(t *testing.T) {
 
 	// Firefox's quick find takes every key after it, so a / left to it is not
 	// one key lost but all of the following.
+	b.eval(`(() => { switchView('tickets'); return true; })()`)
 	b.pressOnThePage("/")
 	b.waitFor(`document.activeElement?.type === 'search'`, "/ did not put the screen's search in hand")
 	b.expectTaken("/")

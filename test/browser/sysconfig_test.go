@@ -49,24 +49,9 @@ func TestTheSystemConfigurationNamesTheTickets(t *testing.T) {
 	p.waitForText("#table-sysconfig tbody", "Call# · changed")
 
 	heading := func() string {
-		p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-			chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-		p.waitForText("#table-tickets tbody", "Printer")
-		p.run("open the printer", chromedp.Evaluate(`[...document.querySelectorAll('#table-tickets tbody tr')]
-			.find((row) => row.textContent.includes('Printer')).querySelector('button.link').click()`, nil),
-			chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
-		p.waitForText("#ticket-heading", "Printer")
+		p.openTicketTitled("Printer")
 
-		got := p.text("#ticket-heading")
-
-		// Back to the list, which empties the heading: a ticket left open stays
-		// open on its screen under the name it was drawn with, so the next press
-		// would find that name standing until the ticket came back from the
-		// server, and the read raced the redraw.
-		p.run("back to the list", p.click("#ticket-close"))
-		p.waitGone("#ticket-detail")
-
-		return got
+		return p.text("#ticket-heading")
 	}
 
 	if got := heading(); !strings.HasPrefix(got, "Call#: 2026") {

@@ -16,7 +16,8 @@ var (
 // hiddenUntilItsRight names the elements the markup hides and a right alone
 // shows, each with why nothing else decides it.
 var hiddenUntilItsRight = map[string]string{
-	"tab-admin": "the Settings place is hidden until the account's rights are known, and its right is all that decides it",
+	"tab-admin":     "the Settings place is hidden until the account's rights are known, and its right is all that decides it",
+	"ticket-create": "the way to a new ticket is hidden until the account's rights are known, and its right is all that decides it",
 }
 
 // An element the markup hides and that names a right is shown the moment

@@ -110,6 +110,27 @@ func TestABarOfAChartOpensTheTicketsItCounts(t *testing.T) {
 	}
 }
 
+// A ticket a widget lists is opened from there, and Back leads to the overview it
+// was opened from. Its number used to fill the ticket's card behind the overview,
+// where nobody saw that anything had happened.
+func TestATicketInAWidgetIsOpenedFromTheOverview(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		const search = await send('/me/ticket-searches', { name: 'Still to do', query: 'unfinished=true' });
+		await send('/me/dashboard-widgets', { searchId: search.id, kind: 'list' });
+		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.' });`)
+
+	const listed = "#overview-widgets .widget-list .link"
+
+	p.run("open the overview", p.openScreen("overview"), chromedp.WaitVisible(listed, chromedp.ByQuery))
+	p.run("press the ticket's number", p.click(listed), chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
+	p.waitForText("#ticket-heading", "Printer jams")
+	p.run("back", chromedp.Evaluate("history.back()", nil), chromedp.WaitVisible(listed, chromedp.ByQuery))
+}
+
 // An administrator offers the dashboard they arranged to the agents' role from
 // the overview; an agent who has none of their own is then shown it, told it
 // is their role's and offered nothing to change on it until they make it

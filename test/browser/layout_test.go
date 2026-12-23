@@ -339,6 +339,20 @@ func TestEveryControlIsBigEnoughToPressOnAPhone(t *testing.T) {
 		}
 	}
 
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams.' });`)
+
+	for address, shows := range map[string]string{
+		"tickets": "#table-tickets .link", "tickets/1": "#ticket-close", "tickets/1/edit": "#ticket-cancel",
+	} {
+		p.goToAddress(address)
+		p.waitShown(shows)
+
+		if small := p.tooSmallToPress("main"); len(small) > 0 {
+			t.Errorf("at #%s these are too small to press with a thumb: %v", address, small)
+		}
+	}
+
 	// And the account's controls, at the foot of More's sheet on a telephone,
 	// where the account's round stands in More's place.
 	p.run("open the sheet with the account", chromedp.Evaluate(`showNavigationMenu(true)`, nil))
@@ -385,7 +399,7 @@ func (p *page) tooSmallToPress(within string) []string {
 			.map((animation) => animation.finished.catch(() => {})));
 
 		return [...document.querySelector(`+jsString(within)+`)
-			.querySelectorAll('button, select, .tab, summary, input:not([type=hidden])')]
+			.querySelectorAll('button, a.link, .create-link, select, .tab, summary, input:not([type=hidden])')]
 			.filter((el) => !el.hidden && el.offsetParent !== null)
 			.map((el) => (['checkbox', 'radio', 'file'].includes(el.type)
 				? (el.closest('label, td, th') ?? el)

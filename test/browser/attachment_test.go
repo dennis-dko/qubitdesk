@@ -38,12 +38,7 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 		return true;
 	})()`, &made)
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-	p.waitForText("#table-tickets tbody", "Printer")
-	p.run("open the printer", chromedp.Evaluate(`[...document.querySelectorAll('#table-tickets tbody tr')]
-		.find((row) => row.textContent.includes('Printer')).querySelector('button.link').click()`, nil),
-		chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
+	p.openTicketTitled("Printer")
 
 	p.run("choose the report", chromedp.SetUploadFiles(`#form-article [name="files"]`, []string{report}, chromedp.ByQuery))
 	p.waitForText(`[data-files-of="article-attach"]`, "jam report.txt")

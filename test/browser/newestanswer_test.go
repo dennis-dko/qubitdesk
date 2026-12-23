@@ -190,10 +190,10 @@ func TestASignOutDropsTheAnswerOfASearchStillOnItsWay(t *testing.T) {
 // came, and an answer for the first arriving after it was drawn in its place,
 // each record described from fields it does not have - a configuration item as
 // a change reads "00000001 undefined" - and linking one linked the record of
-// the chosen kind that has its id. Putting the ticket away puts the form back
-// to naming an item, and a search for a change still on its way then filled it;
-// and a kind its reader may no longer search gives way to the next, which left
-// what had been found of it on offer under the other's name.
+// the chosen kind that has its id. Another ticket opened finds the form naming an
+// item, and a search for a change made in the one before then filled it; and a
+// kind its reader may no longer search gives way to the next, which left what had
+// been found of it on offer under the other's name.
 func TestTheLinkFormOffersOnlyTheKindItNames(t *testing.T) {
 	t.Parallel()
 
@@ -202,6 +202,7 @@ func TestTheLinkFormOffersOnlyTheKindItNames(t *testing.T) {
 
 	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		await send('/tickets', { title: 'Gamma lamp', queueId: desk.id, body: 'It flickers.' });
+		await send('/tickets', { title: 'Delta fan', queueId: desk.id, body: 'It hums.' });
 		const place = (await api('/cmdb/classes')).items.find((entry) => entry.name === 'location');
 		const definition = (await api('/cmdb/classes/' + place.id + '/definitions')).items[0];
 		const least = (attributes) => Object.fromEntries(attributes.filter((a) => a.countMin > 0).map((a) => [a.key,
@@ -212,8 +213,8 @@ func TestTheLinkFormOffersOnlyTheKindItNames(t *testing.T) {
 			incidentStateId: await offered('ITSM::Core::IncidentState'), data: least(definition.attributes) });
 		await send('/changes', { title: 'Alpha swap' });`)
 
-	p.run("open the ticket", p.openScreen("tickets"), p.click(`#table-tickets tbody button.link`),
-		chromedp.WaitVisible("#form-ticket-link", chromedp.ByID))
+	p.openTicketTitled("Gamma lamp")
+	p.run("its links", chromedp.WaitVisible("#form-ticket-link", chromedp.ByID))
 
 	const choice = `#form-ticket-link [name="record"]`
 
@@ -253,21 +254,19 @@ func TestTheLinkFormOffersOnlyTheKindItNames(t *testing.T) {
 	p.holdTheAnswerTo("/changes?q=Alpha")
 	p.searchFor(`#form-ticket-link [name="find"]`, "Alpha")
 	p.awaitTheHeldRequest()
-	p.run("back to the list", p.click("#ticket-close"))
+	p.openTicketTitled("Delta fan")
 	p.answerTheHeldRequest()
 
 	if options := offered(); len(options) != 1 {
-		t.Errorf("the ticket was put away while a change was searched for, and its form, naming an item again, offers %q",
+		t.Errorf("another ticket was opened while a change was searched for, and its form, naming an item, offers %q",
 			options)
 	}
 
-	p.run("open the ticket again", p.click(`#table-tickets tbody button.link`),
-		chromedp.WaitVisible("#form-ticket-link", chromedp.ByID))
 	p.searchFor(`#form-ticket-link [name="find"]`, "Alpha")
 	p.waitForText(choice, "Alpha office")
 	p.run("the items are no longer this account's to read", chromedp.Evaluate(
 		`me.permissions = me.permissions.filter((permission) => permission !== 'assets:read')`, nil))
-	p.run("open it once more", p.click(`#table-tickets tbody button.link`))
+	p.openTicketTitled("Delta fan")
 	p.waitEvaluates("a change offered in its place", `document.querySelector('#form-ticket-link').elements.object.value`,
 		"change")
 
@@ -358,12 +357,12 @@ func (p *page) chooseKindToLink(kind string) {
 	})()`, nil))
 }
 
-// holdTheAnswerTo sends every request of the page whose address holds words at
-// once, as the page would, and holds its answer back until
-// answerTheHeldRequest: the server has answered, and the answer has not
-// arrived yet. A case may hold again once an answer has arrived; each hold
-// keeps its own marks, because a request passing through an earlier hold is
-// not the one the later hold waits for.
+// holdTheAnswerTo sends every request of the page whose address holds words -
+// with its method before it, as in "POST /tickets" - at once, as the page would,
+// and holds its answer back until answerTheHeldRequest: the server has answered,
+// and the answer has not arrived yet. A case may hold again once an answer has
+// arrived; each hold keeps its own marks, because a request passing through an
+// earlier hold is not the one the later hold waits for.
 func (p *page) holdTheAnswerTo(words string) {
 	var ready bool
 
@@ -374,7 +373,7 @@ func (p *page) holdTheAnswerTo(words string) {
 		const hold = { asked: false, arrived: false, answered: false };
 
 		window.api = (path, options) => {
-			if (!String(path).includes(`+jsString(words)+`)) return real(path, options);
+			if (!((options?.method ?? 'GET') + ' ' + path).includes(`+jsString(words)+`)) return real(path, options);
 
 			hold.asked = true;
 			const answer = real(path, options);

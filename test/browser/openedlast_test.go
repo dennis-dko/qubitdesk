@@ -13,11 +13,10 @@ import (
 // The ticket opened last is the one shown. An open reads the ticket, and then
 // its links, and an earlier open answered later drew itself over the later one:
 // the ticket pressed first came back, or - its links arriving last - stood under
-// the heading of the other with its own links and correction form, so that a
-// link made or a correction saved went to a ticket nobody was looking at. An
-// open answered once the ticket was put away opened it again, after a sign-out
-// for whoever signed in next, and one that failed put away the ticket opened
-// after it.
+// the heading of the other with its own links, so that a link made went to a
+// ticket nobody was looking at. An open answered once the reader had gone on to
+// another screen opened the ticket over it, after a sign-out for whoever signed
+// in next, and one that failed put away the ticket opened after it.
 func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 	t.Parallel()
 
@@ -39,7 +38,7 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 		return made;
 	})()`, &made)
 
-	type card struct{ Heading, Links, Form string }
+	type card struct{ Heading, Links string }
 
 	shown := func() card {
 		var got card
@@ -47,7 +46,6 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 		p.evalJSON(`JSON.stringify({
 			heading: document.querySelector('#ticket-heading').textContent,
 			links: document.querySelector('#ticket-links').dataset.record ?? '',
-			form: document.querySelector('#form-ticket').elements.id.value,
 		})`, &got)
 
 		return got
@@ -55,14 +53,20 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 	holds := func(title string, id uint) bool {
 		got := shown()
 
-		return strings.Contains(got.Heading, title) && got.Links == fmt.Sprint(id) && got.Form == fmt.Sprint(id)
+		return strings.Contains(got.Heading, title) && got.Links == fmt.Sprint(id) && p.shownView() == "ticket"
+	}
+	pressed := func(title string) {
+		t.Helper()
+
+		p.run("back to the tickets", p.openScreen("tickets"))
+		p.pressRowOf("#table-tickets", title)
+		p.awaitTheHeldRequest()
 	}
 
 	p.run("open the tickets", p.openScreen("tickets"))
 
 	p.holdTheAnswerTo(fmt.Sprintf("/tickets/%d/articles", made.Alpha))
-	p.pressRowOf("#table-tickets", "Alpha printer")
-	p.awaitTheHeldRequest()
+	pressed("Alpha printer")
 	p.openTicketTitled("Beta screen")
 	p.answerTheHeldRequest()
 
@@ -71,30 +75,26 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 	}
 
 	p.holdTheAnswerTo(fmt.Sprintf("/tickets/%d/articles", made.Alpha))
-	p.pressRowOf("#table-tickets", "Alpha printer")
-	p.awaitTheHeldRequest()
-	p.run("back to the list", p.click("#ticket-close"))
+	pressed("Alpha printer")
+	p.run("on to the changes", p.openScreen("changes"))
 	p.answerTheHeldRequest()
 
-	if p.visible("#ticket-detail") {
-		t.Errorf("Alpha was pressed and the ticket put away before it came, and it opened all the same: %+v", shown())
+	if view := p.shownView(); view != "changes" {
+		t.Errorf("Alpha was pressed and the reader went on to the changes before it came, and the screen shown is %q", view)
 	}
 
-	p.openTicketTitled("Beta screen")
 	p.holdTheAnswerTo(fmt.Sprintf("/links?object=ticket&record=%d", made.Alpha))
-	p.pressRowOf("#table-tickets", "Alpha printer")
-	p.awaitTheHeldRequest()
+	pressed("Alpha printer")
 	p.run("back to the list", p.click("#ticket-close"))
 	p.answerTheHeldRequest()
 
-	if got := shown(); got != (card{}) || p.visible("#ticket-detail") {
-		t.Errorf("Alpha was put away before its links came, and they were drawn all the same: %+v", got)
+	if view := p.shownView(); view != "tickets" {
+		t.Errorf("Alpha was put away before its links came, and they brought up the screen %q", view)
 	}
 
 	p.lose(fmt.Sprintf("/tickets/%d", made.Gone))
 	p.holdTheAnswerTo(fmt.Sprintf("/tickets/%d", made.Gone))
-	p.pressRowOf("#table-tickets", "Gamma lamp")
-	p.awaitTheHeldRequest()
+	pressed("Gamma lamp")
 	p.openTicketTitled("Beta screen")
 	p.answerTheHeldRequest()
 
@@ -103,8 +103,7 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 	}
 
 	p.holdTheAnswerTo(fmt.Sprintf("/links?object=ticket&record=%d", made.Beta))
-	p.pressRowOf("#table-tickets", "Beta screen")
-	p.awaitTheHeldRequest()
+	pressed("Beta screen")
 	p.openTicketTitled("Alpha printer")
 	p.waitEvaluates("Alpha's links drawn", `document.querySelector('#ticket-links').dataset.record ?? ''`,
 		fmt.Sprint(made.Alpha))
@@ -115,8 +114,7 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 	}
 
 	p.holdTheAnswerTo(fmt.Sprintf("/links?object=ticket&record=%d", made.Alpha))
-	p.pressRowOf("#table-tickets", "Alpha printer")
-	p.awaitTheHeldRequest()
+	pressed("Alpha printer")
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.answerTheHeldRequest()
 
@@ -131,7 +129,8 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 // answered, and read it whatever had happened meanwhile: the ticket the save was
 // about came back over the one the reader had gone on to - also while that one
 // was still on its way, when the ticket the save was about was the one shown -
-// and opened again once it had been put away.
+// and opened again once it had been put away. A correction ends on its ticket,
+// and for a reader who has gone on it ends where they are.
 func TestASaveAnsweredOnceAnotherTicketIsOpenLeavesThatOneShown(t *testing.T) {
 	t.Parallel()
 
@@ -141,12 +140,15 @@ func TestASaveAnsweredOnceAnotherTicketIsOpenLeavesThatOneShown(t *testing.T) {
 	var alpha int
 
 	// Beta first, so that Alpha's path is no part of any of Beta's: the
-	// request held is found by its path.
+	// request held is found by its path. Linked, so that Beta can be opened from
+	// Alpha's own screen.
 	p.awaitJSON(`(async () => {
 		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
 		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
-		await send('/tickets', { title: 'Beta screen', queueId: desk.id, body: 'It flickers.' });
+		const beta = await send('/tickets', { title: 'Beta screen', queueId: desk.id, body: 'It flickers.' });
 		const alpha = await send('/tickets', { title: 'Alpha printer', queueId: desk.id, body: 'It broke.' });
+		await send('/links', { type: 'Normal',
+			sourceObject: 'ticket', sourceId: alpha.id, targetObject: 'ticket', targetId: beta.id });
 		await refreshAll();
 		return alpha.id;
 	})()`, &alpha)
@@ -163,14 +165,15 @@ func TestASaveAnsweredOnceAnotherTicketIsOpenLeavesThatOneShown(t *testing.T) {
 		p.run(save, press...)
 		p.awaitTheHeldRequest()
 	}
-
-	shown := func(save string) {
+	answered := func(save string) {
 		t.Helper()
 
+		p.openTicketTitled("Beta screen")
+		p.answerTheHeldRequest()
 		p.atRest()
 
-		if got := p.text("#ticket-heading"); !strings.Contains(got, "Beta screen") {
-			t.Errorf("%s, answered once Beta was asked for, shows %q", save, got)
+		if got := p.text("#ticket-heading"); !strings.Contains(got, "Beta screen") || p.shownView() != "ticket" {
+			t.Errorf("%s, answered once Beta was open, shows %q on the screen %q", save, got, p.shownView())
 		}
 	}
 
@@ -184,34 +187,41 @@ func TestASaveAnsweredOnceAnotherTicketIsOpenLeavesThatOneShown(t *testing.T) {
 			chromedp.SetValue(`#form-article [name="body"]`, "Checked the cable.", chromedp.ByQuery),
 			p.click(`#form-article button[type="submit"]`),
 		}},
-		{"correct Alpha", ticket, []chromedp.Action{
-			chromedp.SetValue(`#form-ticket [name="title"]`, "Alpha printer upstairs", chromedp.ByQuery),
-			p.click("#ticket-submit"),
-		}},
 	} {
 		held(s.save, s.path, s.press...)
-		p.openTicketTitled("Beta screen")
-		p.answerTheHeldRequest()
-		shown(s.save)
+		answered(s.save)
 	}
 
-	held("unlock Alpha", ticket, p.click("#ticket-lock"))
+	p.openTicketTitled("Alpha printer")
+	p.correctTheTicket()
+	p.holdTheAnswerTo(ticket)
+	p.run("correct Alpha", chromedp.SetValue(`#form-ticket [name="title"]`, "Alpha printer upstairs", chromedp.ByQuery),
+		p.click("#ticket-submit"))
+	p.awaitTheHeldRequest()
+	answered("correct Alpha")
+
+	held("unlock Alpha", ticket, chromedp.WaitVisible("#ticket-links .link-list a.link", chromedp.ByQuery),
+		p.click("#ticket-lock"))
 	p.awaitTheHeldAnswer()
 	p.run("ask for Beta as the answer lands", chromedp.Evaluate(`(() => {
-		[...document.querySelectorAll('#table-tickets tbody tr')]
-			.find((row) => row.textContent.includes('Beta screen')).querySelector('button.link').click();
+		document.querySelector('#ticket-links .link-list a.link').click();
 		answerHeld();
 		return true;
 	})()`, nil))
-	shown("unlock Alpha")
+	p.waitForText("#ticket-heading", "Beta screen")
+	p.atRest()
+
+	if got := p.text("#ticket-heading"); !strings.Contains(got, "Beta screen") {
+		t.Errorf("unlock Alpha, answered once Beta was asked for, shows %q", got)
+	}
 
 	held("lock Alpha", ticket, p.click("#ticket-lock"))
 	p.run("put Alpha away", p.click("#ticket-close"))
 	p.answerTheHeldRequest()
 	p.atRest()
 
-	if p.visible("#ticket-detail") {
-		t.Errorf("a save answered once its ticket was put away opened %q again", p.text("#ticket-heading"))
+	if view := p.shownView(); view != "tickets" {
+		t.Errorf("a save answered once its ticket was put away left the screen %q, want the list", view)
 	}
 }
 
@@ -622,11 +632,15 @@ func TestThePortalTicketOpenedLastIsTheOneShown(t *testing.T) {
 	}
 }
 
-// openTicketTitled opens the ticket of the list with the title given, and waits
-// until its card is on screen: the card is filled first and shown once what the
-// ticket is linked with has come, and a case that looked in between found
-// nothing on it to be seen.
+// openTicketTitled opens the ticket of the list with the title given, from the
+// list or from wherever else the page is.
 func (p *page) openTicketTitled(title string) {
+	p.t.Helper()
+
+	if !p.visible("#table-tickets") {
+		p.run("go to the tickets", p.openScreen("tickets"), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
+	}
+
 	p.pressRowOf("#table-tickets", title)
 	p.waitForText("#ticket-heading", title)
 	p.run("the ticket is on screen", chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
@@ -648,7 +662,7 @@ func (p *page) pressLineOf(list, words string) {
 func (p *page) pressAmong(within, entries, words string) {
 	p.waitForText(within, words)
 	p.run("press "+words, chromedp.Evaluate(`[...document.querySelectorAll('`+entries+`')]
-		.find((entry) => entry.textContent.includes(`+jsString(words)+`)).querySelector('button.link').click()`, nil))
+		.find((entry) => entry.textContent.includes(`+jsString(words)+`)).querySelector(':is(a, button).link').click()`, nil))
 }
 
 // lose deletes a record through the API and waits until it is gone, so that a

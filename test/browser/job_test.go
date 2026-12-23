@@ -108,7 +108,7 @@ func TestARunSaysWhatItCouldNotDoInTheReadersWords(t *testing.T) {
 		t.Errorf("the run's line reads %q; want the macro and the step it could not take", lines)
 	}
 
-	p.run("open the ticket", p.click("#table-run tbody .run-lines button.link"),
+	p.run("open the ticket", p.click("#table-run tbody .run-lines a.link"),
 		chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
 	p.waitForText("#ticket-detail", "Printer")
 }

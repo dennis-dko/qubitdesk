@@ -24,8 +24,6 @@ func TestAButtonFloatsAndLiftsUnderThePointer(t *testing.T) {
 	// and on Linux without a display the browser reports none.
 	p := openWithBrowser(t, []chromedp.ExecAllocatorOption{aMouse})
 	p.readyWorker()
-	p.showView("tickets")
-	p.atRest()
 
 	// hovered puts the pointer over a button, gives its transition the time it
 	// takes, and answers its shadow and how far it has moved up.
@@ -35,8 +33,8 @@ func TestAButtonFloatsAndLiftsUnderThePointer(t *testing.T) {
 			Shadow string
 		}
 
-		// In view first: the ticket form stands under the fold of a laptop's
-		// window, and a pointer outside the window hovers nothing.
+		// In view first: the ticket form's button stands under the fold of a
+		// laptop's window, and a pointer outside the window hovers nothing.
 		p.evalJSON(fmt.Sprintf(`JSON.stringify((() => {
 			document.querySelector(%q).scrollIntoView({ block: 'center' });
 			const box = document.querySelector(%q).getBoundingClientRect();
@@ -52,7 +50,17 @@ func TestAButtonFloatsAndLiftsUnderThePointer(t *testing.T) {
 		return at.Shadow, lift
 	}
 
-	for _, button := range []string{"#ticket-submit", `#form-ticket-filter button[type="submit"]`} {
+	for _, on := range []struct {
+		screen func()
+		button string
+	}{
+		{func() { p.showView("tickets") }, `#form-ticket-filter button[type="submit"]`},
+		{p.beginATicket, "#ticket-submit"},
+	} {
+		on.screen()
+		p.atRest()
+
+		button := on.button
 		shadow, lift := hovered(button)
 
 		if shadow == "none" || shadow == "" {

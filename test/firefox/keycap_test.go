@@ -34,13 +34,8 @@ func TestHoldingCtrlShowsTheKeysInFirefox(t *testing.T) {
 	signInAs(b, "sven@example.com", "sven-password-1")
 	settleGreeting(b)
 
-	// The window is the page and the browser's own bar, so the new ticket's
-	// heading, which N names, is brought into the middle: a cap stands only on
-	// what can be seen, and the whole form no longer fits, holding the fields an
-	// installation ships.
 	b.eval(`(() => {
 		switchView('tickets');
-		document.querySelector('#ticket-form-title').scrollIntoView({ block: 'center' });
 		document.activeElement?.blur();
 		return true;
 	})()`)
@@ -66,6 +61,10 @@ func TestHoldingCtrlShowsTheKeysInFirefox(t *testing.T) {
 		t.Errorf("the cap for 1 is %+v, want it on the corner of the first place, %s", one, first)
 	}
 
+	if n, ok := capFor(held, "N"); !ok || !standsOn(n, b.corner(`#ticket-create`)) {
+		t.Errorf("the cap for N is %+v, want it on the corner of the way to a new ticket", n)
+	}
+
 	for _, c := range held {
 		if c.Blue {
 			t.Errorf("the cap %q is blue with nothing in hand", c.Text)
@@ -85,11 +84,9 @@ func TestHoldingCtrlShowsTheKeysInFirefox(t *testing.T) {
 		t.Errorf("2 with the caps up opened %q, want the second place, %q", view, second)
 	}
 
-	b.eval(`(() => { switchView('tickets'); return true; })()`)
-	b.waitFor(`document.querySelector('#view-tickets')?.hidden === false`, "the tickets never opened again")
 	b.eval(`(() => {
+		beginATicket();
 		document.querySelector('#ticket-submit').scrollIntoView({ block: 'center' });
-		document.querySelector('#form-ticket input[name="title"]').focus({ preventScroll: true });
 		return true;
 	})()`)
 	b.waitFor(`document.activeElement?.name === 'title'`, "a new ticket's title never took the focus in Firefox")

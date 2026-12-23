@@ -10,9 +10,9 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// barReading is whether any of the five things on the bar's row - the mark, the
-// title, the places to go, the counters and the account's name - lies over
-// another, and how wide the page has become.
+// barReading is whether any of the six things on the bar's row - the mark, the
+// title, the places to go, the counters, the way to a new ticket and the
+// account's name - lies over another, and how wide the page has become.
 type barReading struct {
 	Overlaps  []string `json:"overlaps"`
 	PageWidth float64  `json:"pageWidth"`
@@ -38,6 +38,7 @@ func (p *page) readBar() barReading {
 			'the title': document.querySelector('#app-title'),
 			'the places to go': document.querySelector('#tabs'),
 			'the counters': document.querySelector('#ticket-counters'),
+			'a new ticket': document.querySelector('#ticket-create'),
 			'the name': document.querySelector('#who'),
 		};
 
@@ -280,7 +281,7 @@ func TestNothingPressedOnTheBarBreaksItsWords(t *testing.T) {
 			p.evalJSON(`(() => {
 				const linesOf = `+linesOfWords+`;
 
-				return JSON.stringify([...document.querySelectorAll('#topbar-controls button, #tabs .tab, .counter-all')]
+				return JSON.stringify([...document.querySelectorAll('#topbar-controls button, #tabs .tab, .counter-all, .create-link')]
 					.filter((control) => control.getBoundingClientRect().width > 0)
 					.filter((control) => linesOf(control) > 1)
 					.map((control) => control.textContent.trim()));

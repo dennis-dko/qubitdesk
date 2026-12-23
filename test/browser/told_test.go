@@ -62,7 +62,7 @@ func TestAnAgentReadsWhatTheyWereToldOnTheTicketsScreen(t *testing.T) {
 		t.Errorf("opening the printer from its notification leaves %d unread, want the scanner's alone", unread)
 	}
 
-	p.run("read the rest", p.click("#told-all-read"))
+	p.run("read the rest", p.click("#ticket-close"), p.click("#told-all-read"))
 	p.waitGone("#table-told tbody tr.unread")
 
 	if p.visible("#told-all-read") {

@@ -66,7 +66,7 @@ func TestAnAnswerByMailIsWrittenOnTheTicket(t *testing.T) {
 	p.waitForText("#toast", "Outgoing mail saved")
 	p.atRest()
 
-	p.run("back to the ticket", p.openScreen("tickets"), chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
+	p.openTicketTitled("Printer jams")
 
 	if got := offered(); !slices.Contains(got, "email") {
 		t.Fatalf("once an outgoing server is set up the article form offers %v", got)

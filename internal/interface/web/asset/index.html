@@ -259,6 +259,9 @@
       <symbol id="icon-close" viewBox="0 0 24 24">
         <path d="M7 7l10 10M17 7L7 17"/>
       </symbol>
+      <symbol id="icon-plus" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/>
+      </symbol>
       <!-- A row's ⋯, and the marks of the actions its menu holds: filled, in the
            colour of the word beside them, with what they show cut out. -->
       <symbol id="icon-row-more" viewBox="0 0 24 24">
@@ -369,6 +372,10 @@
              account that works on tickets, and moved into More's sheet on a
              telephone by placeTheAccount. -->
         <div id="ticket-counters" class="ticket-counters" role="group" data-i18n-aria="counter.label" aria-label="Your tickets" hidden></div>
+
+        <!-- The way to a new ticket, from every screen; a telephone's bar has room
+             for its plus alone. -->
+        <a id="ticket-create" class="create-link" href="#tickets/new" data-perm="tickets:create" data-i18n-title="ticket.create" title="Open a ticket" data-i18n-aria="ticket.create" aria-label="Open a ticket" hidden><svg aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg><span data-i18n="ticket.one">Ticket</span></a>
 
         <!-- The account: its name, and behind the name its own places and the
              way out, which open under it when it is pressed, on a wide screen.
@@ -1339,15 +1346,19 @@
           </table>
         </div>
       </div>
+    </section>
 
+    <!-- The ticket that is open, on a screen of its own whose address names it. -->
+    <section id="view-ticket" class="view" hidden>
       <div class="card" id="ticket-detail" hidden>
-        <h2 id="ticket-heading"></h2>
+        <h2 id="ticket-heading" tabindex="-1"></h2>
         <dl class="ticket-facts" id="ticket-facts"></dl>
         <div class="row">
+          <button type="button" id="ticket-edit" data-perm="tickets:write" data-i18n="ticket.change">Edit</button>
           <button type="button" class="secondary" id="ticket-lock" data-perm="tickets:write"></button>
           <button type="button" class="secondary" id="ticket-watch"></button>
-          <span id="ticket-delete-slot" data-perm="tickets:delete"></span>
-          <button type="button" class="link" id="ticket-close" data-i18n="ticket.close">back to the list</button>
+          <button type="button" class="secondary danger" id="ticket-delete" data-perm="tickets:delete" data-i18n="ticket.delete">Delete</button>
+          <a class="link" id="ticket-close" href="#tickets" data-i18n="ticket.close">back to the list</a>
         </div>
         <h3 data-i18n="ticket.articles">What was written</h3>
         <ol class="ticket-articles" id="ticket-articles"></ol>
@@ -1411,9 +1422,12 @@
           <div class="row"><button type="submit" data-i18n="ticket.merge">Merge</button></div>
         </form>
       </div>
+    </section>
 
+    <!-- The form a ticket is opened with and corrected in. -->
+    <section id="view-ticket-form" class="view" hidden>
       <form method="post" id="form-ticket" class="card form" data-perm="tickets:create,tickets:write">
-        <h2 id="ticket-form-title" data-i18n="ticket.create">Open a ticket</h2>
+        <h2 id="ticket-form-title" tabindex="-1" data-i18n="ticket.create">Open a ticket</h2>
         <input type="hidden" name="id">
         <div class="grid">
           <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="255" required></label>
@@ -1443,7 +1457,7 @@
         </div>
         <div class="row">
           <button type="submit" id="ticket-submit" data-i18n="ticket.open">Open the ticket</button>
-          <button type="button" class="link" id="ticket-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+          <button type="button" class="link" id="ticket-cancel" data-i18n="action.cancel">Cancel</button>
         </div>
       </form>
     </section>
@@ -4120,6 +4134,7 @@
   <script src="/ticket.js"></script>
   <script src="/ticketform.js"></script>
   <script src="/ticketarticle.js"></script>
+  <script src="/address.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

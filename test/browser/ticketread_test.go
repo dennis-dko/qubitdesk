@@ -2,16 +2,13 @@
 
 package browser
 
-import (
-	"testing"
+import "testing"
 
-	"github.com/chromedp/chromedp"
-)
-
-// Opening a ticket reads what is on its card: its line in the list and the
-// counters on the bar stop calling it new at once, while the others stay new.
-// What a colleague writes while the card is being filled is read by nobody yet,
-// and neither is what a save on another screen fills it with again behind it.
+// Opening a ticket reads what it shows: its line in the list and the counters on
+// the bar stop calling it new, while the others stay new - and at once, not when
+// its links have come as well. What a colleague writes while it is being opened
+// is read by nobody yet, and neither is what they write once the reader has gone
+// on to another screen.
 func TestOpeningATicketReadsWhatItShows(t *testing.T) {
 	t.Parallel()
 
@@ -35,13 +32,18 @@ func TestOpeningATicketReadsWhatItShows(t *testing.T) {
 	p.answerTheHeldRequest()
 
 	p.waitForText("#ticket-heading", "Printer jams")
-	p.waitEvaluates("what came while it was opened", `document.querySelectorAll('#ticket-articles > li').length + ' shown, ' +
-		[...document.querySelectorAll('#table-tickets tbody tr')].find((row) => row.textContent.includes('Printer jams'))
-			.querySelector('.unread-mark')?.textContent + ' new'`, "2 shown, 1 new")
+	p.waitEvaluates("what is shown of it", `String(document.querySelectorAll('#ticket-articles > li').length)`, "2")
+	p.run("back to the list", p.click("#ticket-close"))
+	p.waitEvaluates("what came while it was opened", `[...document.querySelectorAll('#table-tickets tbody tr')]
+		.find((row) => row.textContent.includes('Printer jams')).querySelector('.unread-mark')?.textContent + ' new'`, "1 new")
 
-	p.run("open it again", chromedp.Evaluate(`void openTicket(openTicketShown.id)`, nil))
+	p.holdTheAnswerTo("/links?")
+	p.openTicketTitled("Printer jams")
+	p.awaitTheHeldRequest()
+	p.waitEvaluates("the counters while its links are still to come", barCounts, "Mine 2, Watched 1 +1, Locked 1")
+	p.answerTheHeldRequest()
+	p.run("back to the list again", p.click("#ticket-close"))
 	p.waitEvaluates("the ticket read", news, "Screen dark")
-	p.waitEvaluates("the counters after it", barCounts, "Mine 2, Watched 1 +1, Locked 1")
 
 	p.run("look at the overview", p.openScreen("overview"))
 	p.colleagueWrites("Printer jams", "And again.")
@@ -49,7 +51,7 @@ func TestOpeningATicketReadsWhatItShows(t *testing.T) {
 	var saved bool
 
 	p.awaitJSON(`refreshAll().then(() => true)`, &saved)
-	p.waitEvaluates("what is on its card behind another screen", barCounts, "Mine 2 +1, Watched 1 +1, Locked 1")
+	p.waitEvaluates("what was written behind another screen", barCounts, "Mine 2 +1, Watched 1 +1, Locked 1")
 }
 
 // colleagueWrites has the administrator write in a ticket while an agent is

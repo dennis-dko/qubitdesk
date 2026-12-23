@@ -64,11 +64,7 @@ func TestAnArticleStartsFromAnAnswerTemplate(t *testing.T) {
 
 	p.run("leave it as it is", p.click("#template-cancel"))
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`), chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-	p.waitForText("#table-tickets tbody", "Printer")
-	p.run("open the printer", chromedp.Evaluate(`[...document.querySelectorAll('#table-tickets tbody tr')]
-		.find((row) => row.textContent.includes('Printer')).querySelector('button.link').click()`, nil),
-		chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
+	p.openTicketTitled("Printer")
 	p.waitForNode(`#form-article [name="template"] option[value]:not([value=""])`)
 
 	var offered []string

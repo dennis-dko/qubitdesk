@@ -4,7 +4,6 @@ package browser
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 
@@ -193,9 +192,10 @@ func TestOnATelephoneTheCountersStandBehindMore(t *testing.T) {
 // The counters give up their words before the places to go give up the line they
 // share with the title: an icon with its number and its name in the tooltip still
 // says what it is, and a second line takes its height from every screen. On two
-// lines there is room for the words again. Asked width by width rather than at
-// three somebody measured, because where each begins is the face's to say - and
-// again when a number has grown in a window nobody touched.
+// lines the words are back, unless they push the title out of the middle. Asked
+// width by width rather than at three somebody measured, because where each begins
+// is the face's to say - and again when a number has grown in a window nobody
+// touched.
 func TestTheCountersGiveUpTheirWordsBeforeTheBarTakesASecondLine(t *testing.T) {
 	t.Parallel()
 
@@ -215,21 +215,35 @@ func TestTheCountersGiveUpTheirWordsBeforeTheBarTakesASecondLine(t *testing.T) {
 		var way struct {
 			Lines  int    `json:"lines"`
 			Words  bool   `json:"words"`
+			Pushed bool   `json:"pushed"`
 			Spoken string `json:"spoken"`
 		}
 
 		p.evalJSON(`JSON.stringify((() => {
+			const row = document.querySelector('.topbar-row');
 			const words = [...document.querySelectorAll('#ticket-counters .counter-word')];
-
-			return {
-				lines: document.querySelector('.topbar-row').classList.contains('stacked') ? 2 : 1,
+			const middle = (node) => { const box = node.getBoundingClientRect(); return (box.left + box.right) / 2; };
+			const way = {
+				lines: row.classList.contains('stacked') ? 2 : 1,
 				words: words.every((word) => word.getBoundingClientRect().width > 8),
 				spoken: words.filter((word) => word.checkVisibility()).map((word) => word.textContent).join(' '),
 			};
+			const as = row.className;
+
+			row.classList.remove('compact');
+			way.pushed = Math.abs(middle(document.querySelector('.topbar-middle')) - middle(row)) > 1;
+			row.className = as;
+
+			return way;
 		})())`, &way)
 
 		if way.Spoken != "Mine Watched Locked" {
 			t.Errorf("%dpx: a screen reader is told %q of the counters", width, way.Spoken)
+		}
+
+		if way.Lines == 2 && way.Words == way.Pushed {
+			t.Errorf("%dpx, on two lines: with their words the counters push the title out of the middle: %t; and they have them: %t",
+				width, way.Pushed, way.Words)
 		}
 
 		if said := fmt.Sprintf("%d, words %v", way.Lines, way.Words); len(ways) == 0 || ways[len(ways)-1] != said {
@@ -237,9 +251,8 @@ func TestTheCountersGiveUpTheirWordsBeforeTheBarTakesASecondLine(t *testing.T) {
 		}
 	}
 
-	if want := []string{"1, words true", "1, words false", "2, words true"}; !slices.Equal(ways, want) {
-		t.Errorf("from a wide window to a narrow one the bar went through %s; want %s",
-			strings.Join(ways, " > "), strings.Join(want, " > "))
+	if went, want := strings.Join(ways, " > "), "1, words true > 1, words false > 2, "; !strings.HasPrefix(went, want) || strings.Count(went, "1, ") != 2 {
+		t.Errorf("from a wide window to a narrow one the bar went through %s; want the words given up on one line, and then two", went)
 	}
 
 	const theWordsFit = `!document.querySelector('.topbar-row').matches('.compact, .stacked')`

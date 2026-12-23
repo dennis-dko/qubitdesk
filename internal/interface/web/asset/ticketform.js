@@ -1,9 +1,76 @@
 'use strict';
 
 /*
- * The form a ticket is opened with and corrected in. One form does both, told
- * apart by the ticket it carries, as every form of the page does.
+ * The form a ticket is opened with and corrected in, on a screen of its own. One
+ * form does both, told apart by the ticket it carries, as every form of the page
+ * does.
  */
+
+/** The ticket the form was filled with to correct it, or nobody while it opens one. */
+let ticketCorrected = null;
+
+/**
+ * Shows the form a ticket is opened with, as it was left where one was begun,
+ * and answers whether the reader may open one at all.
+ */
+function beginATicket(how) {
+  if (!can('tickets:create')) return false;
+
+  const form = $('#form-ticket');
+
+  if (giveTheFormTo(form, 'new')) {
+    holdNoTicket(form);
+    restoreDraft(form);
+  }
+
+  switchView('tickets', { screen: 'ticket-form', record: 'new', ...how });
+  form.elements.title.focus({ preventScroll: true });
+
+  return true;
+}
+
+/**
+ * Shows the form holding a ticket to correct, as the server has it now - or as
+ * it was left, where a correction of it was begun.
+ *
+ * Only where the reader's role works in its team, and the ticket itself
+ * otherwise: the server answers any change to a ticket of a team only read as
+ * not found, and a form that offers what the server refuses teaches somebody the
+ * screen is broken.
+ */
+async function correctTicket(id, { instead = false } = {}) {
+  const newest = beginLoad($('#ticket-detail'));
+  ticketAsked = null;
+  let ticket;
+  let assignees;
+
+  try {
+    ticket = await api(`/tickets/${id}`);
+    if (can('tickets:write') && worksIn(ticket.queueId)) {
+      assignees = (await api(`/tickets/assignees?queue=${ticket.queueId}`))?.items ?? [];
+    }
+  } catch (err) {
+    if (newest()) await ticketNotOpened(err);
+
+    return;
+  }
+
+  if (!newest()) return;
+
+  if (!assignees) {
+    await openTicket(ticket.id, { instead: true });
+
+    return;
+  }
+
+  const form = $('#form-ticket');
+  const given = giveTheFormTo(form, ticket.id);
+
+  if (!beingEdited(form)) editTicket(form, ticket, assignees);
+  if (given) restoreDraft(form);
+
+  switchView('tickets', { screen: 'ticket-form', record: `${ticket.id}/edit`, instead });
+}
 
 /**
  * Fills the ticket form's choices. Opening a ticket is offered the queues the
@@ -94,6 +161,7 @@ function showTicketJob(form, correcting) {
 
 /** Puts a ticket into the form, to correct it. */
 function editTicket(form, ticket, assignees) {
+  ticketCorrected = ticket;
   fillTicketForm(form, ticket, assignees);
   showTicketJob(form, true);
 
@@ -121,15 +189,20 @@ function editTicket(form, ticket, assignees) {
   });
 
   swapTheLabel($('#ticket-submit'), 'action.save', 'Save');
-  $('#ticket-cancel').hidden = false;
 }
 
-/** Puts the form back to opening a ticket. */
+/** Puts the form back to opening a ticket, throwing away what was begun in it. */
 function resetTicketForm() {
   const form = $('#form-ticket');
-  if (!form) return;
 
   form.reset();
+  delete form.dataset.writtenFor;
+  holdNoTicket(form);
+}
+
+/** Turns the form to opening a ticket, with nothing filled in but what one starts as. */
+function holdNoTicket(form) {
+  ticketCorrected = null;
   form.elements.id.value = '';
   setDateField(form.elements.pendingDay, '');
 
@@ -139,12 +212,13 @@ function resetTicketForm() {
   stopRedrawing('ticketFormTitle');
   swapTheLabel($('#ticket-form-title'), 'ticket.create', 'Open a ticket');
   swapTheLabel($('#ticket-submit'), 'ticket.open', 'Open the ticket');
-  $('#ticket-cancel').hidden = true;
 }
 
 /**
  * Sends the ticket form: a new ticket with the text it starts from, or the
- * correction of the one that is open.
+ * correction of the one it holds. Either ends on the ticket itself, unless the
+ * reader has gone on before the answer came - to another screen, or to another
+ * ticket's correction, which the form then holds and keeps.
  *
  * A correction says nobody out loud, with clearOwner and clearResponsible, since
  * an id sent as nothing cannot be told apart from one not sent. A moment to wait
@@ -154,6 +228,16 @@ function resetTicketForm() {
 function saveTicket(form) {
   const id = form.elements.id.value;
   const value = (name) => (form.elements[name].value ? Number(form.elements[name].value) : undefined);
+
+  const writtenFor = form.dataset.writtenFor;
+  const saved = async (ticket, finish) => {
+    const held = form.dataset.writtenFor === writtenFor;
+    const waiting = held && !$('#view-ticket-form').hidden;
+
+    if (held) finish();
+    forgetDraft(form, writtenFor);
+    if (waiting) await openTicket(ticket, { instead: true });
+  };
 
   if (!id) {
     const body = JSON.stringify({
@@ -171,11 +255,7 @@ function saveTicket(form) {
     });
 
     mutate(() => api('/tickets', { method: 'POST', body }), t('msg.ticketOpened', 'Ticket opened'),
-      async (opened) => {
-        resetTicketForm();
-        await loadTicketPage();
-        if (opened?.id) await openTicket(opened.id);
-      });
+      (opened) => saved(opened.id, resetTicketForm));
 
     return;
   }
@@ -193,18 +273,27 @@ function saveTicket(form) {
     ...(value('ownerId') ? { ownerId: value('ownerId') } : { clearOwner: true }),
     ...(value('responsibleId') ? { responsibleId: value('responsibleId') } : { clearResponsible: true }),
     ...(waits && day ? { pendingUntil: momentIn(day, form.elements.pendingTime.value, readerZone()) } : {}),
-    ...(can('customers:read') ? customerChange(form, openTicketShown) : {}),
+    ...(can('customers:read') ? customerChange(form, ticketCorrected) : {}),
     ...(value('serviceLevelId') ? { serviceLevelId: value('serviceLevelId') } : { clearServiceLevel: true }),
     ...ticketFieldsSent(form, true),
   };
 
-  // saveForm rather than mutate: a corrected ticket stays in the form, unlike a
-  // record any other form saves, so nothing resets the form after the save - and
-  // a form still protected went on showing what it was saved with while locking
-  // the ticket made somebody its owner.
-  saveForm(form, () => api(`/tickets/${id}`, { method: 'PUT', body: JSON.stringify(change) }),
-    t('msg.ticketSaved', 'Ticket saved'),
-    async () => { await readTheTicketAgain(id); await loadTicketPage(); });
+  // The ticket stays in the form, for whoever comes to correct it again - but no
+  // longer as something begun, which would hold what was saved now whatever
+  // becomes of the ticket until then.
+  mutate(() => api(`/tickets/${id}`, { method: 'PUT', body: JSON.stringify(change) }),
+    t('msg.ticketSaved', 'Ticket saved'), () => saved(id, () => { delete form.dataset.editing; }));
+}
+
+/** Wires the form's answer, and the way out of it, which gives up what was begun. */
+function wireTicketForm() {
+  const form = $('#form-ticket');
+
+  form.addEventListener('submit', (e) => { e.preventDefault(); saveTicket(form); });
+  $('#ticket-cancel').addEventListener('click', () => {
+    resetTicketForm();
+    goBackFromTheRecord().catch((err) => toastFailure(err));
+  });
 }
 
 /**

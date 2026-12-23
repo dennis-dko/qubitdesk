@@ -64,12 +64,7 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 	p.run("read it now", p.click(`#table-mailbox tbody button[data-action="read"]`))
 	p.waitForText("#toast", "1 ticket(s) opened, 0 answer(s) written.")
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-	p.waitForText("#table-tickets tbody", "Scanner offline")
-	p.run("open the scanner's ticket", chromedp.Evaluate(`[...document.querySelectorAll('#table-tickets tbody tr')]
-		.find((row) => row.textContent.includes('Scanner offline')).querySelector('button.link').click()`, nil),
-		chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
+	p.openTicketTitled("Scanner offline")
 	p.waitForText("#ticket-articles", "Carl <carl@example.com>")
 	p.waitForText("#ticket-articles", "email")
 

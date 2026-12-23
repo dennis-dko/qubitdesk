@@ -126,20 +126,18 @@ function showTickets(query, how) {
 }
 
 /**
- * Opens the ticket list on what a query finds, from whatever screen is shown:
- * arriving on the list reads it, and where it is on screen already its top is
- * brought back from the ticket somebody opened under it.
+ * Opens the ticket list on what a query finds, from whatever screen is shown, at
+ * its top: arriving on the list reads it, and it may have been left further down
+ * for a ticket of other tickets.
  */
 function openTicketList(query) {
   const arriving = $('#view-tickets').hidden;
 
   askForTickets(query);
   switchView('tickets');
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
 
-  if (!arriving) {
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    loadTicketPage().catch((err) => toastFailure(err));
-  }
+  if (!arriving) loadTicketPage().catch((err) => toastFailure(err));
 
   seeTheTickets();
 }
@@ -246,8 +244,8 @@ function nothingListed() {
 }
 
 /**
- * Remembers which button of a list the focus is on, by the data it carries, and
- * hands back how it is put there again. The list is drawn anew by itself whenever
+ * Remembers which link or button of a list the focus is on, by the data it carries,
+ * and hands back how it is put there again. The list is drawn anew by itself whenever
  * tickets change, which would send somebody going through it by the keyboard back
  * to the top of the page.
  */
@@ -255,7 +253,7 @@ function keepFocusIn(list) {
   const held = list.contains(document.activeElement) ? JSON.stringify(document.activeElement.dataset) : null;
 
   return () => {
-    if (held) $$('button', list).find((button) => JSON.stringify(button.dataset) === held)?.focus({ preventScroll: true });
+    if (held) $$('a, button', list).find((control) => JSON.stringify(control.dataset) === held)?.focus({ preventScroll: true });
   };
 }
 
@@ -274,13 +272,7 @@ const TICKET_CELLS = {
   watching: (ticket) => el('td', {}, ticket.watching
     ? signInWords({ name: 'eye', tone: 'violet' }, t('ticket.youWatch', 'You watch it'))
     : null),
-  number: (ticket) => el('td', { class: 'text' }, el('button', {
-    type: 'button',
-    class: 'link',
-    'data-ticket': String(ticket.id),
-    text: ticket.number,
-    onclick: () => openTicket(ticket.id),
-  })),
+  number: (ticket) => el('td', { class: 'text' }, ticketLink(ticket.id, ticket.number)),
   title: (ticket) => el('td', { class: 'text' },
     ticket.escalated ? el('span', { class: 'escalated', text: t('sla.overdue', 'overdue') }) : null,
     ticket.title),
@@ -333,7 +325,7 @@ function ticketRow(ticket, headings, queues) {
 
 /** Opens a row's ticket where it was pressed beside its number, unless words are being marked there to be copied. */
 function openFromTheRow(e, id) {
-  if (e.target.closest('button') || String(window.getSelection())) return;
+  if (e.target.closest('a, button') || String(window.getSelection())) return;
 
   openTicket(id);
 }

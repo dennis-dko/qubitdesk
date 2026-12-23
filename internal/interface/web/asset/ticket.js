@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * The ticket that is open: opening one and putting it away, what the screen says
+ * The ticket that is open: opening one and putting it away, what its screen says
  * of it and what is done with it there, and what happened to it.
  */
 
@@ -14,27 +14,41 @@ let openTicketShown = null;
  */
 let ticketAsked = null;
 
+/** The link that opens a ticket, in the words given. */
+function ticketLink(id, words) {
+  return el('a', { class: 'link', href: `#tickets/${id}`, 'data-ticket': String(id), text: words });
+}
+
 /**
- * Opens a ticket: what it is, what was written in it and what happened to it,
- * and the form holding it for correction.
- *
- * A ticket this reader cannot reach any more - moved, or the role changed - is
- * said to be gone, which is what the server answers, and the list is read again.
+ * Shows what an address names under the tickets: a ticket by its id, the form
+ * correcting it with "/edit" behind that, the form for another as "new" - and
+ * the list for anything else, a form the reader may not have included.
+ */
+async function showTicketAt(record, how) {
+  const [, id, edit] = record.match(/^(\d+)(\/edit)?$/) ?? [];
+
+  if (id && edit) await correctTicket(id, how);
+  else if (id) await openTicket(id, how);
+  else if (record !== 'new' || !beginATicket(how)) switchView('tickets', how);
+}
+
+/**
+ * Opens a ticket on its own screen: what it is, what was written in it and what
+ * happened to it. `keepPlace` reads the one on screen again under the reader's
+ * eyes, and `instead` is writeTheAddress's.
  *
  * The ticket opened last is the one shown. An open overtaken by a later one, by
- * the ticket being put away or by a sign-out stops at its next answer: drawn on,
- * the ticket pressed first came back over the one pressed after it, and with
- * its links arriving last it left one ticket's heading over the other's links
- * and correction form, where a link made or a correction saved went to the
- * ticket nobody was looking at.
+ * the reader going to another screen or by a sign-out draws nothing, or the
+ * ticket pressed first came back over the one pressed after it. Its links are
+ * asked for once it is on screen and given up with it: left under the heading of
+ * the next one, a link made went to a ticket nobody was looking at.
  */
-async function openTicket(id, { keepPlace = false } = {}) {
+async function openTicket(id, { keepPlace = false, instead = false } = {}) {
   const newest = beginLoad($('#ticket-detail'));
   ticketAsked = Number(id);
   let ticket;
   let articles;
   let history;
-  let assignees;
 
   let templates;
   let signed;
@@ -47,63 +61,71 @@ async function openTicket(id, { keepPlace = false } = {}) {
       can('tickets:write') ? api(`/tickets/${id}/templates`) : { items: [] },
       can('tickets:write') ? api(`/tickets/${id}/signature`) : { signature: '' },
     ]);
-
-    assignees = (await api(`/tickets/assignees?queue=${ticket.queueId}`))?.items ?? [];
   } catch (err) {
-    if (!newest()) return;
-
-    toastFailure(err);
-    closeTicket();
-    await loadTicketPage();
+    if (newest()) await ticketNotOpened(err, keepPlace && [403, 404].includes(err.status));
 
     return;
   }
 
   if (!newest()) return;
 
+  const works = worksIn(ticket.queueId) && can('tickets:write');
+  const linked = $('#ticket-links');
+  if (openTicketShown?.id !== ticket.id) forgetLinks(linked);
+
   openTicketShown = ticket;
   signatureShown = signed ?? {};
   drawTicketDetail(ticket, articles?.items ?? [], history?.items ?? []);
   offerTemplates(templates?.items ?? []);
 
-  // The items and the changes a ticket concerns, for whoever may read either; a
-  // link is made where the reader works the ticket, as any change to it is.
-  const linked = $('#ticket-links');
-  linked.hidden = !can('assets:read', 'changes:read');
-  if (!linked.hidden) {
-    offerLinkKinds($('#form-ticket-link'));
-    await drawLinks(linked, 'ticket', ticket.id, worksIn(ticket.queueId) && can('tickets:write'));
-    if (!newest()) return;
-  }
-
   // Merged only where it is worked, and only once.
-  const merging = $('#form-ticket-merge');
-  merging.hidden = !worksIn(ticket.queueId) || !can('tickets:write') || Boolean(ticket.mergedInto);
+  $('#form-ticket-merge').hidden = !works || Boolean(ticket.mergedInto);
   forgetMergeChoice();
 
-  // Corrected only where the reader's role works in its queue: the server
-  // answers any change to a ticket of a queue only read as not found, and a form
-  // that offers what the server refuses teaches somebody the screen is broken.
-  const form = $('#form-ticket');
-  if (form && worksIn(ticket.queueId)) {
-    if (!beingEdited(form) || Number(form.elements.id.value) !== ticket.id) editTicket(form, ticket, assignees);
-  } else if (form?.elements.id.value) {
-    resetTicketForm();
+  $('#ticket-detail').hidden = false;
+  if (!keepPlace) switchView('tickets', { screen: 'ticket', record: String(ticket.id), instead });
+
+  await Promise.all([readWhatIsShown(ticket, articles?.items ?? []), drawTicketLinks(linked, ticket, works)]);
+}
+
+/**
+ * The items and the changes a ticket concerns, for whoever may read either. A
+ * link is made where the reader works the ticket, as any change to it is.
+ */
+async function drawTicketLinks(section, ticket, works) {
+  section.hidden = !can('assets:read', 'changes:read');
+  if (section.hidden) return;
+
+  offerLinkKinds($('#form-ticket-link'));
+  await drawLinks(section, 'ticket', ticket.id, works);
+}
+
+/**
+ * Says why a ticket did not open, and leaves on screen what was there: the list,
+ * read again because the ticket may be gone from it, the ticket a link in it did
+ * not open, or the one that could not be read again for want of a connection.
+ * The list takes the screen where there is nothing to stay on: the ticket shown
+ * is `gone`, or the address bar leads to one this reader cannot read.
+ */
+async function ticketNotOpened(err, gone = false) {
+  toastFailure(err);
+
+  if (gone || currentAddress() !== addressShown) {
+    forgetTheOpenTicket();
+    switchView('tickets', { instead: true });
+
+    return;
   }
 
-  const detail = $('#ticket-detail');
-  detail.hidden = false;
-
-  if (!keepPlace) detail.scrollIntoView({ block: 'start', behavior: 'smooth' });
-
-  await readWhatIsShown(ticket, articles?.items ?? []);
+  ticketAsked = $('#view-ticket').hidden ? null : openTicketShown?.id ?? null;
+  if (!$('#view-tickets').hidden) await loadTicketPage();
 }
 
 /**
  * Marks the articles on the ticket's card read, so that neither its line in the
  * list nor a counter on the bar goes on calling them new. By name, because one
- * written since the card was filled has been seen by nobody, and only while the
- * card is on screen: a save on another screen fills it again as well.
+ * written since the card was filled has been seen by nobody, and only where the
+ * card can be seen, which an initial password still to be replaced keeps it from.
  */
 async function readWhatIsShown(ticket, articles) {
   if (!ticket.unread || !$('#ticket-detail').checkVisibility()) return;
@@ -111,7 +133,7 @@ async function readWhatIsShown(ticket, articles) {
   await api(`/tickets/${ticket.id}/read`, {
     method: 'PUT', body: JSON.stringify({ articles: articles.map((article) => article.id) }),
   });
-  await Promise.all([loadTicketPage(), loadTicketCounters()]);
+  await loadTicketCounters();
 }
 
 /** Whether the reader's role works in the queue - creates and changes its tickets. */
@@ -127,35 +149,31 @@ function showWhereWorked(node, works) {
   node.hidden = !works || (node.dataset.perm ? !can(...node.dataset.perm.split(',')) : false);
 }
 
-/** Closes the ticket that is open and puts the form back to opening one. */
-function closeTicket() {
-  forgetTheOpenTicket();
-  resetTicketForm();
+/** Gives up the ticket on its way to a screen the reader has gone on from, or it comes over the one they went to. */
+function giveUpTheTicketOnItsWay() {
+  dropLoads($('#ticket-detail'));
+  ticketAsked = null;
 }
 
 /**
- * Forgets which ticket is open and empties its card - what was written in it,
- * what happened to it and the button that deletes it - rather than only hiding
- * the card. The card is not a table and the memory is not a form, so nothing
- * else on the way out of a session reaches either: a sign-out left the ticket in
- * the document under the sign-in screen, and opened it again for whoever signed
- * in next. An open still on its way goes with it, or its answer opens the
- * ticket again. The article form is given back to no ticket, and what was begun
- * in it stays that ticket's draft.
+ * Forgets which ticket is open and empties its card - what was written in it
+ * and what happened to it - rather than only hiding the card. The card is not a
+ * table and the memory is not a form, so nothing else on the way out of a
+ * session reaches either: a sign-out left the ticket in the document under the
+ * sign-in screen, and opened it again for whoever signed in next. An open still
+ * on its way goes with it, or its answer opens the ticket again. The article
+ * form is given back to no ticket, and what was begun in it stays that ticket's
+ * draft.
  */
 function forgetTheOpenTicket() {
   openTicketShown = null;
-  ticketAsked = null;
+  giveUpTheTicketOnItsWay();
   replyAddress = '';
   articlesShown = [];
   signatureShown = {};
 
-  const card = $('#ticket-detail');
-  if (!card) return;
-
-  dropLoads(card);
-  card.hidden = true;
-  for (const part of ['#ticket-heading', '#ticket-facts', '#ticket-delete-slot', '#ticket-articles', '#ticket-history-list']) {
+  $('#ticket-detail').hidden = true;
+  for (const part of ['#ticket-heading', '#ticket-facts', '#ticket-articles', '#ticket-history-list']) {
     $(part)?.replaceChildren();
   }
 
@@ -163,10 +181,8 @@ function forgetTheOpenTicket() {
   forgetMergeChoice();
 
   const article = $('#form-article');
-  if (article) {
-    delete article.dataset.writtenFor;
-    article.reset();
-  }
+  delete article.dataset.writtenFor;
+  article.reset();
 }
 
 /**
@@ -190,8 +206,25 @@ function changeOpenTicket(change) {
   mutate(
     () => api(`/tickets/${id}`, { method: 'PUT', body: JSON.stringify(change) }),
     t('msg.ticketSaved', 'Ticket saved'),
-    async () => { await readTheTicketAgain(id); await loadTicketPage(); },
+    () => readTheTicketAgain(id),
   );
+}
+
+/** Deletes the ticket that is open, once that was asked, and goes to the list it is gone from. */
+function deleteOpenTicket() {
+  if (!openTicketShown) return;
+
+  const { id, number } = openTicketShown;
+
+  removeAfterConfirm(ticketName(number), `/tickets/${id}`, t('msg.ticketDeleted', 'Ticket deleted'), async () => {
+    // Unless the reader has gone on from it before the answer came.
+    if (ticketAsked === id) {
+      forgetTheOpenTicket();
+      switchView('tickets', { instead: true });
+    }
+
+    await refreshAll();
+  });
 }
 
 /** What a ticket is, what was written in it and what happened to it. */
@@ -224,12 +257,8 @@ function drawTicketDetail(ticket, articles, history) {
     ...fact(t('field.organisationId', 'Organisation'), ticket.organisationName || t('ticket.nobody', 'nobody')),
     ...fact(t('ticket.locked', 'Locked'), ticket.locked ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no')),
     ...(ticket.pendingUntil ? fact(t('field.pendingUntil', 'Pending until'), fmtMoment(ticket.pendingUntil)) : []),
-    ...(ticket.mergedInto ? fact(t('ticket.mergedInto', 'Merged into'), el('button', {
-      type: 'button',
-      class: 'link',
-      text: t('ticket.openMergedInto', 'the ticket it went into'),
-      onclick: () => openTicket(ticket.mergedInto).catch((err) => toastFailure(err)),
-    })) : []),
+    ...(ticket.mergedInto ? fact(t('ticket.mergedInto', 'Merged into'),
+      ticketLink(ticket.mergedInto, t('ticket.openMergedInto', 'the ticket it went into'))) : []),
     ...ticketFieldFacts(ticket, fact),
     ...fact(t('ticket.opened', 'Opened'),
       `${fmtMoment(ticket.createdAt)}${ticket.createdByName ? ` – ${ticket.createdByName}` : ''}`),
@@ -238,10 +267,11 @@ function drawTicketDetail(ticket, articles, history) {
   ];
 
   $('#ticket-facts').replaceChildren(...facts);
+  nameTheTab();
 
   const works = worksIn(ticket.queueId);
 
-  for (const node of [$('#ticket-lock'), $('#form-article'), $('#ticket-delete-slot')]) {
+  for (const node of [$('#ticket-edit'), $('#ticket-lock'), $('#form-article'), $('#ticket-delete')]) {
     showWhereWorked(node, works);
   }
 
@@ -251,7 +281,7 @@ function drawTicketDetail(ticket, articles, history) {
     ?? ticket.contactAddress ?? '';
   articlesShown = articles;
   offerArticleChannels();
-  giveTheArticleFormTo(ticket.id);
+  if (giveTheFormTo($('#form-article'), ticket.id)) restoreDraft($('#form-article'));
   showMailFields($('#form-article'));
 
   const lock = $('#ticket-lock');
@@ -265,14 +295,6 @@ function drawTicketDetail(ticket, articles, history) {
     ticket.watching ? t('msg.ticketUnwatched', 'No longer watching') : t('msg.ticketWatched', 'Watching'),
     () => readTheTicketAgain(ticket.id),
   );
-
-  $('#ticket-delete-slot').replaceChildren(deleteButton({
-    label: ticketName(ticket.number),
-    path: `/tickets/${ticket.id}`,
-    message: t('msg.ticketDeleted', 'Ticket deleted'),
-    after: async () => { closeTicket(); await refreshAll(); },
-    things: THINGS.tickets,
-  }));
 
   const forwards = works && me?.sendsMail && can('tickets:write');
 
@@ -414,11 +436,7 @@ function wireTicketMerge() {
     if (!sure) return;
 
     await mutate(() => api(`/tickets/${ticket.id}/merge`, { method: 'POST', body: JSON.stringify({ intoId: into }) }),
-      t('msg.ticketMerged', 'Ticket merged'),
-      async () => {
-        await openTicket(into);
-        await loadTicketPage();
-      });
+      t('msg.ticketMerged', 'Ticket merged'), () => openTicket(into));
   });
 }
 
@@ -428,21 +446,9 @@ function wireTickets() {
   wireTicketSearch();
   wireReport();
 
-  $('#ticket-close').addEventListener('click', closeTicket);
-  // Back to what the open ticket says: the form is reset first, which ends its
-  // being edited, so that reading the ticket again is allowed to fill it.
-  $('#ticket-cancel').addEventListener('click', () => {
-    if (!openTicketShown) {
-      resetTicketForm();
-
-      return;
-    }
-
-    $('#form-ticket').reset();
-    openTicket(openTicketShown.id, { keepPlace: true });
-  });
-
-  $('#form-ticket').addEventListener('submit', (e) => { e.preventDefault(); saveTicket(e.target); });
+  $('#ticket-edit').addEventListener('click', () => correctTicket(openTicketShown.id));
+  $('#ticket-delete').addEventListener('click', deleteOpenTicket);
+  wireTicketForm();
 
   const article = $('#form-article');
   offerArticleChannels();

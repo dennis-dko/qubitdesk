@@ -404,6 +404,34 @@ body {
   .counter-all { min-height: 44px; }
 }
 
+/* The way to a new ticket, in the neon as the one thing on the bar that makes
+   something. A link, so that it opens in a tab of its own for whoever asks the
+   browser for one, drawn as the button it reads like. */
+.create-link {
+  align-items: center;
+  background: var(--neon);
+  border-radius: var(--pill);
+  color: #fff;
+  display: inline-flex;
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 16px 0 12px;
+  text-decoration: none;
+}
+
+.create-link > svg { height: 16px; width: 16px; }
+
+@media (hover: hover) {
+  .create-link:hover { filter: brightness(1.08); }
+}
+
+@media (pointer: coarse) {
+  .create-link { min-height: 44px; }
+}
+
 /* The appearance, the language and the way out: behind the account's name,
    opening under it when the name is pressed, at every width - see
    wireAccountMenu. A column, each as wide as the widest, because a select is as
@@ -1237,12 +1265,14 @@ button:disabled {
   opacity: 0.55;
 }
 
-/* A button that reads as a link: a soft chip of the accent, in a label's
+/* A link, or a button that reads as one: a soft chip of the accent, in a label's
    weight. Coloured words on the card were passed over - "Customize dashboard"
    and the way from a tile to its screen among them - and the maintainer asked on
    2026-12-02 for such links to stand out more. Still lighter than any button:
    no edge and no shadow, only the accent's tint behind the words. */
-button.link {
+a.link { align-items: center; display: inline-flex; text-decoration: none; }
+
+:is(button, a).link {
   background: var(--link-ground, color-mix(in srgb, var(--accent) 10%, transparent));
   border-radius: var(--pill);
   color: var(--accent);
@@ -1253,7 +1283,7 @@ button.link {
 /* Deeper under the pointer, and deeper still while it is pressed, which is
    the one cue a finger gets. */
 @media (hover: hover) {
-  button.link:hover {
+  :is(button, a).link:hover {
     background: color-mix(in srgb, var(--accent) 17%, transparent);
     filter: none;
   }
@@ -1268,7 +1298,7 @@ button.link.danger {
   button.link.danger:hover { background: color-mix(in srgb, var(--danger) 17%, transparent); }
 }
 
-button.link:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+:is(button, a).link:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 
 button.link.danger:active { background: color-mix(in srgb, var(--danger) 24%, transparent); }
 
@@ -2200,8 +2230,8 @@ td > .status { white-space: nowrap; }
    lanes in there. As wide as the window, unlike every other screen, as the design
    the maintainer approved on 2026-12-21 has it: a line of the table is all there
    is to know of a ticket at a glance, and one of thirteen columns folds or
-   scrolls in anything less. What stands under the list is read and filled in, and
-   keeps to a width that is good for that. */
+   scrolls in anything less. What stands under the list is read, and keeps to a
+   width that is good for that. */
 main:has(> #view-tickets:not([hidden])) { max-width: none; }
 #view-tickets > .card { margin-inline: auto; max-width: 1440px; }
 #table-tickets { font-size: 14px; }
@@ -2399,6 +2429,10 @@ tr.unread > [data-column="title"] { font-weight: 600; }
   #table-tickets tr.opens > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
   [data-column="age"])::before { content: attr(data-label) ': '; }
 }
+
+/* A record's heading takes the focus as its screen opens, which is where reading
+   goes on from and no control to draw a ring round. */
+.view h2[tabindex="-1"]:focus { outline: none; }
 
 /* One ticket: what it is as pairs of a word and its value, and what was written
    in it as it was written - its own line breaks kept, and a long word broken
@@ -3204,6 +3238,15 @@ button.secondary {
   border: 1px solid var(--glass-line);
   box-shadow: var(--button-float), inset 0 1px 0 var(--sheen);
   color: var(--text);
+}
+
+/* The one of a record's own actions that ends it: in the words and the line of
+   danger, on the glass of the buttons it stands among. The solid red is the
+   answer to the question it asks. */
+button.secondary.danger {
+  background: var(--glass);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
 }
 
 @media (hover: hover) {
@@ -5074,8 +5117,13 @@ a.tab {
     width: 13px;
   }
 
-  /* The account is in the dock, so the bar holds the mark and the title alone. */
+  /* The account is in the dock, so the bar holds the mark, the title and the way
+     to a new ticket, whose word there is no room for. */
   .account, .topbar-side-end > .ticket-counters { display: none; }
+
+  .create-link { height: 44px; justify-content: center; padding: 0; width: 44px; }
+  .create-link > svg { height: 20px; width: 20px; }
+  .create-link > span { clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; width: 1px; }
 
   /* Clear of the dock: the end of a screen scrolls up from under it, and a
      notice stands above it rather than on it. */
@@ -5611,6 +5659,7 @@ input[readonly]:focus, textarea[readonly]:focus {
    cross on a notice 18. */
 @media (max-width: 900px), (pointer: coarse) {
   button,
+  a.link,
   .tab,
   .screen-tab {
     min-height: 44px;

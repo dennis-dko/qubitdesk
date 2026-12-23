@@ -35,8 +35,8 @@ func TestATicketIsLinkedToAnItemOnItsScreen(t *testing.T) {
 		return true;
 	})()`, &seeded)
 
-	p.run("open the ticket", p.click(`.tab[data-view="tickets"]`), p.click(`#table-tickets tbody button.link`),
-		chromedp.WaitVisible("#form-ticket-link", chromedp.ByID))
+	p.openTicketTitled("Printer")
+	p.run("its links", chromedp.WaitVisible("#form-ticket-link", chromedp.ByID))
 	p.waitForText("#ticket-links .link-list", "Nothing linked yet.")
 
 	p.run("find the office", chromedp.Evaluate(`(() => {

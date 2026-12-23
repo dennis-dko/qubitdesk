@@ -92,9 +92,7 @@ func TestACustomerIsMadeGivenATicketAndDeletedWithItsTicketKept(t *testing.T) {
 
 	p.run("leave her as she is", p.click("#contact-cancel"))
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#form-ticket", chromedp.ByID))
-	p.waitForValue(`#form-ticket [name="queueId"]`)
+	p.beginATicket()
 
 	p.run("find Ann", chromedp.SendKeys(`#form-ticket [name="contactSearch"]`, "ann", chromedp.ByQuery))
 	p.run("choose her", p.chooseOptionByText(`#form-ticket [name="contactId"]`, "Ann Anders <ann@acme.example>"))
@@ -193,9 +191,9 @@ func TestSavingKeepsAnOrganisationNoListHolds(t *testing.T) {
 		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
 	p.waitForText("#table-tickets tbody", "Lift stuck")
 	p.run("open the lift", chromedp.Evaluate(`[...document.querySelectorAll('#table-tickets tbody tr')]
-		.find((row) => row.textContent.includes('Lift stuck')).querySelector('button.link').click()`, nil),
+		.find((row) => row.textContent.includes('Lift stuck')).querySelector('a.link').click()`, nil),
 		chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
-	p.waitForValue(`#form-ticket [name="id"]`)
+	p.correctTheTicket()
 
 	p.run("correct its title",
 		chromedp.SetValue(`#form-ticket [name="title"]`, "Lift stuck again", chromedp.ByQuery),

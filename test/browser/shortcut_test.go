@@ -114,11 +114,11 @@ func TestTheKeyboardGoesWhereTheLegendSays(t *testing.T) {
 	}
 
 	// A digit typed into a field is what was typed.
-	p.run("open the tickets", chromedp.Evaluate(`switchView('tickets')`, nil))
+	p.beginATicket()
 	p.run("type 2 into a ticket's title", chromedp.SendKeys(`#form-ticket input[name="title"]`, "2",
 		chromedp.ByQuery))
 
-	if view := p.shownView(); view != "tickets" {
+	if view := p.shownView(); view != "ticket-form" {
 		t.Errorf("a 2 typed into a ticket's title opened %q", view)
 	}
 
@@ -203,12 +203,13 @@ func TestTheKeyboardBeginsATicketSearchesAndSaves(t *testing.T) {
 			&& document.activeElement.checkVisibility(),
 	})`, &ticket)
 
-	if ticket.View != "view-tickets" || !ticket.Ready {
-		t.Errorf("n left %q on show with a new ticket ready for typing %v, want the tickets' form",
+	if ticket.View != "view-ticket-form" || !ticket.Ready {
+		t.Errorf("n left %q on show with a new ticket ready for typing %v, want the form one is opened with",
 			ticket.View, ticket.Ready)
 	}
 
 	// /: the screen's search.
+	p.run("open the tickets", chromedp.Evaluate(`switchView('tickets')`, nil))
 	p.pressOnThePage("/")
 	p.waitEvaluates("the search in hand",
 		`(document.activeElement?.form?.getAttribute('id') ?? '') + ':' + (document.activeElement?.name ?? '')`,

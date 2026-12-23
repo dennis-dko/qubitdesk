@@ -11,18 +11,17 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// A ticket is opened from the screen, opens itself once it is there, and is
-// worked where it is shown: read as it was formatted, written in, locked - which
-// makes the one who locked it its owner - and its history tells what happened.
+// A ticket is opened with the form the bar leads to, opens itself once it is
+// there, and is worked where it is shown: corrected in that form, read as it was
+// formatted, written in, locked - which makes the one who locked it its owner -
+// and its history tells what happened.
 func TestATicketIsOpenedAndWorkedOnTheScreen(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#form-ticket", chromedp.ByID))
-	p.waitForValue(`#form-ticket [name="queueId"]`)
+	p.beginATicket()
 
 	p.run("describe a ticket",
 		chromedp.SetValue(`#form-ticket [name="title"]`, "Printer jams on every page", chromedp.ByQuery),
@@ -37,13 +36,21 @@ func TestATicketIsOpenedAndWorkedOnTheScreen(t *testing.T) {
 		t.Errorf("the ticket reads %q in bold; want what was formatted so as it was opened", got)
 	}
 
+	if p.visible("#form-ticket") {
+		t.Error("the form the ticket was opened with still stands beside it")
+	}
+
+	p.correctTheTicket()
+
 	if got := p.text("#ticket-form-title"); !strings.Contains(got, strings.Fields(p.text("#ticket-heading"))[0]) {
-		t.Errorf("the form reads %q while the ticket is open; want it holding the ticket for correction", got)
+		t.Errorf("the form reads %q while it corrects the ticket; want it naming the ticket", got)
 	}
 
 	if p.visible(`#form-ticket [name="body"]`) {
-		t.Error("the form offers the text a ticket is opened with while it corrects an open one")
+		t.Error("the form offers the text a ticket is opened with while it corrects one")
 	}
+
+	p.run("leave it as it is", p.click("#ticket-cancel"), chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
 
 	p.run("write in it",
 		chromedp.SetValue(`#form-article [name="body"]`, "Replaced the roller.", chromedp.ByQuery),
@@ -73,8 +80,48 @@ func TestATicketIsOpenedAndWorkedOnTheScreen(t *testing.T) {
 		t.Error("going back to the list left the ticket open")
 	}
 
-	if got := p.text("#table-tickets tbody"); !strings.Contains(got, "Printer jams on every page") {
-		t.Errorf("the list does not hold the ticket just opened: %q", got)
+	p.waitForText("#table-tickets tbody", "Printer jams on every page")
+}
+
+// Deleting a ticket asks first and leads to the list the ticket is gone from,
+// without a refusal: everything is read again after it, and a ticket still open
+// then would be asked for and not found. A reader who has gone on to another
+// ticket before the answer came stays there.
+func TestADeletedTicketGivesWayToTheList(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		for (const title of ['Alpha printer', 'Beta screen', 'Gamma lamp']) await send('/tickets', { title, queueId: desk.id, body: 'It broke.' });`)
+
+	p.openTicketTitled("Alpha printer")
+	p.run("think better of deleting it", p.click("#ticket-delete"), p.click(".confirm-card button.secondary"))
+	p.waitGone(".confirm-overlay")
+
+	if view := p.shownView(); view != "ticket" {
+		t.Errorf("answering no to the question left the screen %q", view)
+	}
+
+	p.run("delete it", p.click("#ticket-delete"), p.click(".confirm-card .confirm-proceed"))
+	p.waitEvaluates("what is left, in the list", "location.hash + ' ' + "+listedTitles, "#tickets Gamma lamp|Beta screen")
+	p.atRest()
+
+	if p.count("#toast .toast-note.error") != 0 {
+		t.Errorf("deleting a ticket was answered with %q", p.text("#toast"))
+	}
+
+	p.openTicketTitled("Beta screen")
+	p.holdTheAnswerTo("DELETE /tickets/2")
+	p.run("delete that one too", p.click("#ticket-delete"), p.click(".confirm-card .confirm-proceed"))
+	p.awaitTheHeldAnswer()
+	p.goToAddress("tickets/3")
+	p.waitForText("#ticket-heading", "Gamma lamp")
+	p.answerTheHeldRequest()
+	p.atRest()
+
+	if view, heading := p.shownView(), p.text("#ticket-heading"); view != "ticket" || !strings.Contains(heading, "Gamma lamp") {
+		t.Errorf("a deletion answered once Gamma was open left the screen %q headed %q", view, heading)
 	}
 }
 
@@ -137,43 +184,35 @@ func TestATicketInAQueueOnlyReadIsShownAndNotOfferedForChange(t *testing.T) {
 
 	p.becomeWorker()
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-	p.waitForText("#table-tickets tbody", "An invoice")
-
-	p.run("open the invoice", chromedp.Evaluate(`[...document.querySelectorAll('#table-tickets tbody tr')]
-		.find((row) => row.textContent.includes('An invoice')).querySelector('button.link').click()`, nil))
-	p.run("it opens", chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
-
-	deadline := time.Now().Add(waitPatience)
-	for time.Now().Before(deadline) && !strings.Contains(p.text("#ticket-heading"), "An invoice") {
-		time.Sleep(200 * time.Millisecond)
-	}
+	p.openTicketTitled("An invoice")
 
 	if !strings.Contains(p.text("#ticket-articles"), "Please pay.") {
 		t.Errorf("the agent cannot read what was written in a ticket of a queue they read: %q",
 			p.text("#ticket-articles"))
 	}
 
-	for _, control := range []string{"#ticket-lock", "#form-article"} {
+	for _, control := range []string{"#ticket-edit", "#ticket-lock", "#form-article"} {
 		if p.visible(control) {
 			t.Errorf("%s is offered on a ticket of a queue the agents only read, and the server refuses it", control)
 		}
 	}
 
-	if got := p.text("#ticket-form-title"); strings.Contains(got, "An invoice") || strings.Contains(got, "Correct") {
-		t.Errorf("the form holds a ticket of a queue the agents only read: %q", got)
+	// Its correction has an address all the same, which leads to the ticket.
+	p.run("ask for its correction by the address", chromedp.Evaluate("location.hash += '/edit'", nil))
+	p.waitEvaluates("where the address leads", `String(location.hash === '#tickets/' + openTicketShown.id)`, "true")
+
+	if p.visible("#form-ticket") || !p.visible("#ticket-detail") {
+		t.Error("the address of its correction opened the form on a ticket of a queue the agents only read")
 	}
 }
 
 // A correction that has been saved leaves the form free to follow the ticket.
 //
-// The form is protected while somebody fills it in, so that reading the ticket
-// again does not write over their work - and the correction's save did not end
-// that, so a saved form stayed protected. Locking the ticket next made the one
-// who locked it its owner on the server and left the form saying nobody, and
-// the next correction sent that nobody back: the owner the lock had just set
-// was taken off again.
+// The form is protected while somebody fills it in, so that nothing read again
+// writes over their work - and the correction's save did not end that, so a saved
+// form stayed protected. Locking the ticket next made the one who locked it its
+// owner on the server and left the form saying nobody, and the next correction
+// sent that nobody back: the owner the lock had just set was taken off again.
 func TestASavedCorrectionLetsTheFormFollowTheTicket(t *testing.T) {
 	t.Parallel()
 
@@ -193,13 +232,8 @@ func TestASavedCorrectionLetsTheFormFollowTheTicket(t *testing.T) {
 		return { ticket: ticket.id, me: me.user.id };
 	})()`, &made)
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-	p.waitForText("#table-tickets tbody", "Scanner")
-	p.run("open the scanner", chromedp.Evaluate(`[...document.querySelectorAll('#table-tickets tbody tr')]
-		.find((row) => row.textContent.includes('Scanner')).querySelector('button.link').click()`, nil),
-		chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
-	p.waitForValue(`#form-ticket [name="id"]`)
+	p.openTicketTitled("Scanner")
+	p.correctTheTicket()
 
 	p.run("correct its title",
 		chromedp.SetValue(`#form-ticket [name="title"]`, "Scanner scans blank pages", chromedp.ByQuery),
@@ -208,17 +242,10 @@ func TestASavedCorrectionLetsTheFormFollowTheTicket(t *testing.T) {
 
 	p.run("lock it", p.click("#ticket-lock"))
 	p.waitForText("#ticket-lock", "Unlock")
+	p.correctTheTicket()
 
-	var owner string
-
-	for deadline := time.Now().Add(waitPatience); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
-		if owner = p.value(`#form-ticket [name="ownerId"]`); owner != "" {
-			break
-		}
-	}
-
-	if owner == "" {
-		t.Error("the form went on saying nobody owns the ticket after locking it made its locker the owner")
+	if owner := p.value(`#form-ticket [name="ownerId"]`); owner != fmt.Sprint(made.Me) {
+		t.Errorf("after locking it made its locker, %d, the owner, the form says the ticket's owner is %q", made.Me, owner)
 	}
 
 	var priority string

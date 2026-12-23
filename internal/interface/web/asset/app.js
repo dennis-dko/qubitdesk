@@ -3284,7 +3284,6 @@ const THINGS = {
   tokens: () => t('things.tokens', 'Tokens'),
   backups: () => t('things.backups', 'Backups'),
   passkeys: () => t('things.passkeys', 'Passkeys'),
-  tickets: () => t('things.tickets', 'Tickets'),
   queues: () => t('things.queues', 'Teams'),
   states: () => t('things.states', 'States'),
   priorities: () => t('things.priorities', 'Priorities'),
@@ -3902,7 +3901,7 @@ function draftableFields(form) {
  * A form that is written for one record at a time names the record in
  * data-written-for, and keeps a draft for each: the article form serves every
  * ticket, and one draft for all of them came back under whichever ticket was
- * open - see giveTheArticleFormTo.
+ * open - see giveTheFormTo.
  */
 function formKey(form, record = form?.dataset.writtenFor) {
   const id = form?.getAttribute('id') ?? '';
@@ -4145,6 +4144,25 @@ function restoreDraft(form) {
   }
 
   form.dataset.editing = 'yes';
+}
+
+/**
+ * Gives a form that serves many records to one of them, and keeps what was
+ * written in it with the record it was written for: another begins on an empty
+ * form, or on its own draft, for the caller to fill and to put back. What the
+ * article form held went into whichever ticket was opened next - with an answer
+ * by mail, to the address typed for the last customer. Answers whether the form
+ * was another's until now.
+ */
+function giveTheFormTo(form, record) {
+  if (form.dataset.writtenFor === String(record)) return false;
+
+  // Put back under no record's name, so the reset throws away no record's draft.
+  delete form.dataset.writtenFor;
+  form.reset();
+  form.dataset.writtenFor = String(record);
+
+  return true;
 }
 
 /**
@@ -8982,14 +9000,7 @@ function runRow(run) {
     showRefusal(said, runLineRefusal(line));
 
     return el('li', {},
-      line.ticketId
-        ? el('button', {
-          type: 'button',
-          class: 'link',
-          text: fillIn(t('run.ticket', 'Ticket {0}'), [`#${line.ticketId}`]),
-          onclick: () => { switchView('tickets'); openTicket(line.ticketId); },
-        })
-        : null,
+      line.ticketId ? ticketLink(line.ticketId, fillIn(t('run.ticket', 'Ticket {0}'), [`#${line.ticketId}`])) : null,
       el('span', { text: line.ticketId ? ` · ${where}: ` : `${where}: ` }),
       said);
   });
@@ -12317,7 +12328,8 @@ const LINK_WORDS = {
 
 /**
  * The kinds of record a link reaches: how one is searched for and with which
- * right, how it is written, and how it is opened.
+ * right, how it is written, and how it is opened - by its address where it has
+ * one.
  */
 const LINK_KINDS = {
   ticket: {
@@ -12325,7 +12337,7 @@ const LINK_KINDS = {
     right: 'tickets:read',
     describe: (ticket) => `${ticket.number} ${ticket.title}`,
     name: () => t('link.aTicket', 'a ticket'),
-    open: (id) => { switchView('tickets'); return openTicket(id); },
+    address: (id) => `tickets/${id}`,
   },
   configitem: {
     path: '/cmdb/items',
@@ -12377,12 +12389,7 @@ async function drawLinks(section, object, id, canChange) {
   list.replaceChildren(...links.map((link) => el('li', {},
     el('span', { class: 'muted', text: LINK_WORDS[link.type]?.[link.outward ? 'out' : 'in']() ?? link.type }),
     ' ',
-    el('button', {
-      type: 'button',
-      class: 'link',
-      text: link.label,
-      onclick: () => LINK_KINDS[link.object]?.open(link.objectId)?.catch((err) => toastFailure(err)),
-    }),
+    linkToRecord(link),
     canChange ? ' ' : null,
     canChange ? el('button', {
       type: 'button',
@@ -12399,6 +12406,20 @@ async function drawLinks(section, object, id, canChange) {
     form.hidden = !canChange;
     form.dataset.canChange = canChange ? 'yes' : '';
   }
+}
+
+/** What a link names, pressed to open it. */
+function linkToRecord(link) {
+  const kind = LINK_KINDS[link.object];
+
+  return kind?.address
+    ? el('a', { class: 'link', href: `#${kind.address(link.objectId)}`, text: link.label })
+    : el('button', {
+      type: 'button',
+      class: 'link',
+      text: link.label,
+      onclick: () => kind?.open(link.objectId)?.catch((err) => toastFailure(err)),
+    });
 }
 
 /** Empties a record's links, for a record closed or a reader gone. */
@@ -13473,12 +13494,12 @@ async function loadTickets() {
   fillTicketSearch();
 
   const form = $('#form-ticket');
-  if (form && !beingEdited(form) && !form.elements.id.value) {
+  if (!beingEdited(form) && !form.elements.id.value) {
     fillTicketForm(form, null, []);
     showTicketJob(form, false);
   }
 
-  if (form && !beingEdited(form) && can('customers:read')) {
+  if (!beingEdited(form) && can('customers:read')) {
     await Promise.all([searchChoices('ticketContact'), searchChoices('ticketOrganisation')]);
   }
 
@@ -13487,7 +13508,10 @@ async function loadTickets() {
   await loadTold();
   await loadNotifyChoices();
 
-  if (openTicketShown) await openTicket(openTicketShown.id, { keepPlace: true });
+  if (!$('#view-ticket').hidden && openTicketShown) await readTheTicketAgain(openTicketShown.id);
+  if (!$('#view-ticket-form').hidden && form.elements.id.value && !beingEdited(form)) {
+    await correctTicket(form.elements.id.value);
+  }
 }
 
 // ---------------------------------------------------------------- overview
@@ -13669,7 +13693,7 @@ async function fillWidget(widget) {
 
   body.replaceChildren(tickets.length
     ? el('ul', { class: 'widget-list' }, ...tickets.map((ticket) => el('li', {},
-      el('button', { type: 'button', class: 'link', text: ticket.number, onclick: () => openTicket(ticket.id) }),
+      ticketLink(ticket.id, ticket.number),
       el('span', { class: 'widget-ticket-title', text: ticket.title }))))
     : el('p', { class: 'muted', text: t('ticket.empty', 'No tickets.') }));
 }
@@ -16642,7 +16666,8 @@ function drawBranding(branding) {
     // Private browsing refuses storage outright, which costs only the flicker.
   }
 
-  document.title = tabTitle;
+  tabName = tabTitle;
+  nameTheTab();
   // Into the span rather than the button: the button also holds the mark, and
   // writing text onto the button would take the mark out with it.
   $('#app-title-text').textContent = title;
@@ -18833,7 +18858,7 @@ async function arriveAfterSignIn() {
     // only way back to it was to reload the page afterwards. Through
     // openTheStartingView rather than switchView, so the page does not call itself
     // loaded while it is still about to change screens - see the comment there.
-    openTheStartingView();
+    await openTheStartingView();
 
     // Here as well as on a page load, or the greeting would only ever appear to
     // somebody who reloaded after signing in - which is nobody's first sign-in.
@@ -19065,7 +19090,7 @@ function forgetTheLastAppearance() {
  *
  * Two things survived a sign-out, and the second is the one that matters.
  *
- * The address bar keeps the screen somebody was on - switchView writes it there
+ * The address bar keeps the screen somebody was on - writeTheAddress writes it there
  * so a reload comes back to the same place and a link can be sent to somebody.
  * Nothing cleared it, and the starting view prefers the address bar over the
  * screen this account was last on, so signing in as somebody else landed on the
@@ -19084,11 +19109,7 @@ function forgetTheLastAppearance() {
  * means it sits on the sign-in screen in the meantime.
  */
 function forgetTheLastAccount() {
-  // replaceState rather than assigning: assigning pushes a history entry, and
-  // Back would then return to a screen belonging to the session that ended.
-  if (currentHashView()) {
-    history.replaceState(null, '', window.location.pathname + window.location.search);
-  }
+  forgetTheAddress();
 
   cache.users = [];
   cache.roles = [];
@@ -19800,11 +19821,12 @@ const TOUR_STEPS = [
   {
     target: '#form-ticket',
     view: 'tickets',
+    record: 'new',
     permission: 'tickets:create',
     title: () => t('tour.openTicket.title', 'Opening a ticket'),
     text: () => t('tour.openTicket.text',
-      'A title, the team it goes to and what was said - the rest starts as the installation '
-      + 'ships it, and can be corrected here once the ticket is open.'),
+      'The plus at the top leads here from every screen. A title, the team it goes to and what was said - '
+      + 'the rest starts as the installation ships it. A ticket is corrected in the same form.'),
   },
   {
     target: '#organisation-card',
@@ -20555,7 +20577,10 @@ function showWhatTheStepPointsAt(node) {
 async function renderTourStep() {
   const step = tour.steps[tour.index];
 
-  if (step.view) switchView(step.view);
+  // One step in the place of the last, so that Back after the tour does not
+  // walk through it.
+  if (step.record) await goTo(`${step.view}/${step.record}`, { instead: true });
+  else if (step.view) switchView(step.view, { instead: true });
 
   const node = $(step.target);
   if (!node) {
@@ -25984,8 +26009,8 @@ function wireAccountPlacing() {
  * Puts the places to go on the bar's own line where they fit there, and on a
  * line of their own under the title where they do not - once the counters beside
  * the account have given up their words for icons and that was not room enough,
- * because a second line takes its height from every screen. On two lines there is
- * room for the words again.
+ * because a second line takes its height from every screen. On two lines the
+ * words are back where the title keeps the middle of the bar with them.
  *
  * Measured rather than given a width: how much room nine points take depends on
  * the language, the face the words are set in, which points an account has and
@@ -26009,7 +26034,16 @@ function fitTheBar() {
   const runOver = () => tabs.scrollWidth > tabs.clientWidth + 1;
 
   row.classList.toggle('compact', runOver());
-  if (runOver()) row.classList.replace('compact', 'stacked');
+  if (!runOver()) return;
+
+  row.classList.replace('compact', 'stacked');
+
+  const middle = (node) => {
+    const box = node.getBoundingClientRect();
+
+    return (box.left + box.right) / 2;
+  };
+  row.classList.toggle('compact', Math.abs(middle($('.topbar-middle')) - middle(row)) > 1);
 }
 
 /** Asks fitTheBar again whenever what decides it may have changed, once a frame. */
@@ -26031,7 +26065,7 @@ function wireBarFitting() {
   if (typeof MutationObserver === 'function') {
     const watch = new MutationObserver(ask);
 
-    for (const part of ['#tabs', '#ticket-counters', '#who', '#app-title', '#brand-logo']) {
+    for (const part of ['#tabs', '#ticket-counters', '#ticket-create', '#who', '#app-title', '#brand-logo']) {
       const element = $(part);
 
       if (element) {
@@ -26272,10 +26306,10 @@ const SHORTCUTS = [
     act: (key) => goToPlace(Number(key)),
   },
   {
-    press: ['n'], keys: ['N'],
-    caps: () => [[$('#ticket-form-title'), 'N']],
+    press: ['n'], keys: ['N'], marks: [['#ticket-create', 'N']],
+    caps: () => [[$('#ticket-create'), 'N']],
     what: () => t('ticket.create', 'Open a ticket'),
-    act: beginATicket,
+    act: () => beginATicket(),
   },
   {
     press: ['/'], keys: ['/'], marks: [['input[type="search"]', '/']],
@@ -26427,35 +26461,6 @@ function showTheShortcuts() {
   switchView('settings');
   openTheTabOf(card);
   card.scrollIntoView({ block: 'center' });
-
-  return true;
-}
-
-/**
- * beginATicket puts the focus in the title of the form a ticket is opened with.
- *
- * Where the form is correcting the ticket that is open, it is that ticket's:
- * the key closes the ticket first, as its close button does, unless something
- * has been typed into the correction - which is somebody in the middle of
- * something, and the key leaves it to them rather than throwing it away.
- */
-function beginATicket() {
-  const form = $('#form-ticket');
-  if (!form || !can('tickets:create')) return false;
-
-  if (form.elements.id.value) {
-    if (beingEdited(form)) return false;
-    closeTicket();
-  }
-
-  switchView('tickets');
-  openTheTabOf(form);
-
-  const field = form.elements.title;
-  if (!field?.checkVisibility()) return false;
-
-  field.focus({ preventScroll: true });
-  field.scrollIntoView({ block: 'center' });
 
   return true;
 }
@@ -26721,31 +26726,15 @@ function closedByEscape() {
 
 /**
  * Puts a cap on its control's top right corner - a field's inside its far end,
- * where the corner would stand on the label above it, and a heading's just
- * after its words, where the corner would stand on their last letters - and
- * never past the window's edge.
+ * where the corner would stand on the label above it - and never past the
+ * window's edge.
  */
 function placeKeyCap(cap, node) {
   const { offsetWidth: width, offsetHeight: height } = cap;
-  let left;
-  let top;
-
-  if (node.matches('h1, h2, h3, h4, h5, h6')) {
-    // The words rather than the box, which may run on past them.
-    const words = document.createRange();
-    words.selectNodeContents(node);
-    const r = words.getBoundingClientRect();
-    left = r.right + 6;
-    top = r.top + (r.height - height) / 2;
-  } else if (node.matches('input, select, textarea, text-editor')) {
-    const r = node.getBoundingClientRect();
-    left = r.right - width - 8;
-    top = r.top + (r.height - height) / 2;
-  } else {
-    const r = node.getBoundingClientRect();
-    left = r.right - width / 2 - 6;
-    top = r.top - height / 2 + 2;
-  }
+  const r = node.getBoundingClientRect();
+  const field = node.matches('input, select, textarea, text-editor');
+  const left = field ? r.right - width - 8 : r.right - width / 2 - 6;
+  const top = field ? r.top + (r.height - height) / 2 : r.top - height / 2 + 2;
 
   cap.style.left = `${Math.round(Math.min(Math.max(left, 2), innerWidth - width - 2))}px`;
   cap.style.top = `${Math.round(Math.min(Math.max(top, 2), innerHeight - height - 2))}px`;
@@ -26849,30 +26838,41 @@ function isSettingsArea(name) {
   return $$('#settings-areas .tab[data-view]').some((tab) => tab.dataset.view === name);
 }
 
-/** Shows a screen. The first of all is filled already and is not read again on arrival. */
-function switchView(name, { first = false } = {}) {
-  name = viewTheReaderMayHave(name);
+/**
+ * Shows a screen: a place, or a record of one on a screen of its own, which is
+ * then the one named, `record` being what the address calls it after the place.
+ * The first of all is filled already and is not read again on arrival, and
+ * `instead` is writeTheAddress's.
+ */
+function switchView(name, { first = false, instead = false, screen = name, record = '' } = {}) {
+  const place = viewTheReaderMayHave(name);
+  const own = Boolean(record) && place === name;
+  const view = own ? screen : place;
+  const address = own ? `${place}/${record}` : place;
+  const from = addressShown;
 
   // Settings in the account's menu stands for every area of it, so it is the
   // place marked while any of them is shown, and their strip is over them.
-  const inSettings = isSettingsArea(name);
+  const inSettings = isSettingsArea(place);
   const strip = $('#settings-areas');
   if (strip) strip.hidden = !inSettings;
 
   // In the top layer, where the screen it belonged to going away would leave it.
   closeRowMenu();
 
-  const arriving = Boolean($(`#view-${name}`)?.hidden);
+  const arriving = address !== from || Boolean($(`#view-${view}`)?.hidden);
+
+  // The screens are one page shown in turn, so how far the page is scrolled is
+  // how far the one being left was.
+  if (arriving && from) leftAt.set(from, window.scrollY);
 
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current',
-    String(tab.dataset.view === name || (inSettings && tab.dataset.view === 'administration'))));
-  $$('.view').forEach((view) => { view.hidden = view.id !== `view-${name}`; });
+    String(tab.dataset.view === place || (inSettings && tab.dataset.view === 'administration'))));
+  $$('.view').forEach((each) => { each.hidden = each.id !== `view-${view}`; });
 
-  // A screen opens at its top. The screens are one page shown in turn, so the
-  // page kept the place the last one was scrolled to, and a long screen opened
-  // mid-way. Only on arrival: the screen already showing, asked for again,
-  // stays where it is.
-  if (arriving) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  // Only on arrival: the screen already showing, asked for again, stays where
+  // it is.
+  if (arriving) bringTheReader(view, address, from);
 
   // The dock says the same, and More stands for every place in the navigation
   // the dock does not show, so a telephone always marks where it is - the
@@ -26880,31 +26880,26 @@ function switchView(name, { first = false } = {}) {
   // place there. On a wide screen they are behind the round on the bar, which
   // is marked instead.
   const docked = $$('#dock [data-view]');
-  docked.forEach((item) => item.setAttribute('aria-current', String(item.dataset.view === name)));
+  docked.forEach((item) => item.setAttribute('aria-current', String(item.dataset.view === place)));
 
-  const ownPlace = inSettings || $$('#account-places .tab').some((tab) => tab.dataset.view === name);
+  const ownPlace = inSettings || $$('#account-places .tab').some((tab) => tab.dataset.view === place);
 
   $('#nav-toggle')?.classList.toggle('current',
-    !docked.some((item) => item.dataset.view === name && !item.hidden));
+    !docked.some((item) => item.dataset.view === place && !item.hidden));
   $('#who')?.classList.toggle('current', ownPlace);
 
-  // In the address bar, so a reload comes back to the same screen and a link to
-  // one can be sent to somebody. replaceState rather than assigning to
-  // location.hash: assigning pushes an entry, and Back would then walk through
-  // every tab that was looked at instead of leaving the page.
-  if (currentHashView() !== name) {
-    history.replaceState(null, '', `#${name}`);
-  }
-
-  rememberView(name);
+  writeTheAddress(address, { instead });
+  rememberView(place);
+  if (view !== 'ticket') giveUpTheTicketOnItsWay();
+  nameTheTab();
 
   // Filled on arrival rather than once, because who it greets and what it
   // offers them may have changed since it was last drawn.
-  if (name === 'welcome') renderWelcome();
+  if (view === 'welcome') renderWelcome();
 
   // And what the reader was told and the tickets themselves, which other people
   // change while nothing on this page moves.
-  if (name === 'tickets') {
+  if (view === 'tickets') {
     loadTold().catch((err) => toastFailure(err));
     if (arriving && !first) readTicketList().catch((err) => toastFailure(err));
   }
@@ -26925,16 +26920,11 @@ function switchView(name, { first = false } = {}) {
   // encodes it; the token panel holds a value that carries the whole of this
   // account's role. Neither has any business sitting on a screen somebody has
   // walked away from, and starting again is what each card's own button does.
-  if (name !== 'settings') {
+  if (view !== 'settings') {
     if ($('#totp-setup') && !$('#totp-setup').hidden) renderTOTPState();
 
     forgetTheTokenValue();
   }
-}
-
-/** The view named in the address bar, if it names one. */
-function currentHashView() {
-  return decodeURIComponent(window.location.hash.replace(/^#/, ''));
 }
 
 /**
@@ -26988,13 +26978,13 @@ function rememberView(name) {
  * opened in that window was switched away from a moment later, with nothing to
  * show that anything had happened.
  *
- * So the mark is taken back and given again around the choice. Nothing is
- * awaited in between, so it is never observably given too early.
+ * So the mark is taken back and given again around the choice, which for an
+ * address naming a ticket ends once that ticket has been read and is shown.
  */
-function openTheStartingView() {
+async function openTheStartingView() {
   document.documentElement.dataset.loaded = 'no';
 
-  switchView(startingView(), { first: true });
+  await goTo(currentAddress(), { first: true, instead: true });
 
   document.documentElement.dataset.loaded = 'yes';
 }
@@ -27022,11 +27012,11 @@ function viewIsOffered(name) {
 }
 
 /**
- * The view to open: the one in the address bar when it is real and permitted, then
+ * The view to open: the one an address asks for when it is real and permitted, then
  * the one this person was last on, and otherwise the greeting.
  *
- * Checked against the tabs rather than trusted, because neither the hash nor the
- * remembered name is anything more than a string that was true once - the hash is
+ * Checked against the tabs rather than trusted, because neither the address nor the
+ * remembered name is anything more than a string that was true once - the address is
  * whatever was typed or bookmarked, and a remembered screen may belong to a tab
  * this account has since lost, or one that stopped existing between releases.
  *
@@ -27036,8 +27026,7 @@ function viewIsOffered(name) {
  * somebody who was working somewhere goes back to it instead, which is the point
  * of remembering.
  */
-function startingView() {
-  const wanted = currentHashView();
+function startingView(wanted) {
   if (viewIsOffered(wanted)) return wanted;
 
   const last = rememberedView();
@@ -27334,15 +27323,7 @@ function wireForms() {
     showAccountMenu(false);
   });
 
-  // Following a link to another screen, or editing the address bar, moves the
-  // screen rather than leaving the address disagreeing with what is shown.
-  window.addEventListener('hashchange', () => {
-    // Only once there is a session; before that the sign-in screen is the whole
-    // interface and switching underneath it would change what appears after it.
-    if (!$('#login-screen').hidden) return;
-
-    switchView(startingView());
-  });
+  wireTheAddress();
 }
 
 async function init() {
@@ -27497,14 +27478,14 @@ async function init() {
   try {
     await refreshAll();
 
-    // After the loaders and before anything can look: everything from here to
-    // the end of openTheStartingView happens without awaiting, so nothing
+    // After the loaders and before anything can look: from here until
+    // openTheStartingView takes the mark back nothing is awaited, so nothing
     // observes a page calling itself loaded while what somebody typed into it is
     // still missing.
     restoreDrafts();
 
     hideLogin();
-    openTheStartingView();
+    await openTheStartingView();
 
     // After the first view is up, so the tour highlights something that is
     // actually on screen.
@@ -27519,7 +27500,7 @@ async function init() {
     sayWhatTheProviderRoundCameTo(returned);
     sayWhatTheMailSignInCameTo(mailSignIn);
   } catch (err) {
-    afterAFailedFirstLoad(err);
+    await afterAFailedFirstLoad(err);
 
     // A round that signed nobody in says why on the form it leaves the person at,
     // rather than having a ticket tried over it.
@@ -27554,13 +27535,13 @@ async function init() {
  * for want of one can land after somebody signed in underneath it, and that
  * belongs to showLogin, which already answers exactly that.
  */
-function afterAFailedFirstLoad(err) {
+async function afterAFailedFirstLoad(err) {
   showSignInOffline(Boolean(err?.unreachable) || !navigator.onLine);
 
   if (me.user && err?.status !== 401) {
     restoreDrafts();
     hideLogin();
-    openTheStartingView();
+    await openTheStartingView();
     toastFailure(err, t('msg.loadFailed', 'Could not load everything'));
 
     return;

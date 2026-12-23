@@ -47,9 +47,7 @@ func TestAFieldOfTicketsIsSetUpFilledInAndShown(t *testing.T) {
 	// written once the reload has drawn the field into it.
 	p.settled()
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#form-ticket", chromedp.ByID))
-	p.waitForValue(`#form-ticket [name="queueId"]`)
+	p.beginATicket()
 	p.run("open a ticket for a laptop",
 		chromedp.SetValue(`#form-ticket [name="title"]`, "Printer jams", chromedp.ByQuery),
 		chromedp.SetValue(`#form-ticket [name="body"]`, "It jams.", chromedp.ByQuery),
@@ -58,7 +56,7 @@ func TestAFieldOfTicketsIsSetUpFilledInAndShown(t *testing.T) {
 	p.run("it opens", chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
 	p.waitForText("#ticket-facts", "Laptop")
 
-	p.waitForValue(`#form-ticket [name="id"]`)
+	p.correctTheTicket()
 
 	if shown := p.value(`#form-ticket [name="dynamic.Device"]`); shown != "laptop" {
 		t.Errorf("correcting the ticket shows the device %q; want the laptop it holds", shown)
@@ -78,6 +76,7 @@ func TestAFieldOfTicketsIsSetUpFilledInAndShown(t *testing.T) {
 		t.Errorf("correcting the title alone wrote the field's history %v; want nothing about it", told)
 	}
 
+	p.correctTheTicket()
 	p.run("correct its device", p.chooseOptionByText(`#form-ticket [name="dynamic.Device"]`, "Desktop"),
 		p.click("#ticket-submit"))
 	p.waitForText("#ticket-facts", "Desktop")

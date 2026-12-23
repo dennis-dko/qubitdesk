@@ -40,25 +40,6 @@ let articlesShown = [];
 let signatureShown = {};
 
 /**
- * Gives the article form to the ticket that is open, and keeps what was written
- * with the ticket it was written for: another ticket opens on an empty form, or
- * on its own draft where one was begun. One form serves every ticket, and what
- * it held went into whichever ticket was opened next - with an answer by mail,
- * to the address typed for the last customer.
- */
-function giveTheArticleFormTo(ticketId) {
-  const form = $('#form-article');
-  const ticket = String(ticketId);
-  if (!form || form.dataset.writtenFor === ticket) return;
-
-  // Put back under no ticket's name, so the reset throws away no ticket's draft.
-  delete form.dataset.writtenFor;
-  form.reset();
-  form.dataset.writtenFor = ticket;
-  restoreDraft(form);
-}
-
-/**
  * Offers the article form its channels: a note and a call always, and an
  * answer by mail where an outgoing server is set up - the server refuses one
  * while none is.
@@ -222,7 +203,6 @@ function saveArticle(form) {
       forgetDraft(form, String(id));
     }
     await readTheTicketAgain(id);
-    await loadTicketPage();
   });
 }
 

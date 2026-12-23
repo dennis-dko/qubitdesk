@@ -21,7 +21,6 @@ type keyCap struct {
 	Text string  `json:"text"`
 	X    float64 `json:"x"`
 	Y    float64 `json:"y"`
-	Left float64 `json:"left"`
 	Blue bool    `json:"blue"`
 	In   bool    `json:"in"`
 }
@@ -35,7 +34,7 @@ func (p *page) readKeyCaps() []keyCap {
 	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#key-caps .key-cap')].map((cap) => {
 		const r = cap.getBoundingClientRect();
 		return {
-			text: cap.textContent, x: r.left + r.width / 2, y: r.top + r.height / 2, left: r.left,
+			text: cap.textContent, x: r.left + r.width / 2, y: r.top + r.height / 2,
 			blue: cap.classList.contains('with-control'),
 			in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
 		};
@@ -149,11 +148,6 @@ func TestHoldingCtrlShowsTheKeysOnTheControls(t *testing.T) {
 	p.run("a laptop", chromedp.EmulateViewport(1280, 900))
 	p.run("open the tickets", chromedp.Evaluate(`switchView('tickets')`, nil))
 	p.atRest()
-	// The ticket form stands under the list, and a cap stands only on what is in
-	// sight: its heading, which N names, in the middle. The whole form no longer
-	// fits a laptop's window, holding the fields an installation ships.
-	p.run("the ticket form in sight", chromedp.Evaluate(
-		`document.querySelector('#ticket-form-title').scrollIntoView({ block: 'center' }); true`, nil))
 	p.run("with nothing in hand", chromedp.Evaluate(`document.activeElement?.blur(); true`, nil))
 
 	p.run("tap Ctrl", holdControl(), letGoOfControl(), chromedp.Sleep(600*time.Millisecond))
@@ -192,29 +186,13 @@ func TestHoldingCtrlShowsTheKeysOnTheControls(t *testing.T) {
 		}
 	}
 
-	for _, key := range []string{"0", "N"} {
-		if _, ok := capOn(held, key); !ok {
-			t.Errorf("no cap for %s among %q", key, keysOf(held))
+	for key, control := range map[string]string{"0": "#app-title", "N": "#ticket-create"} {
+		c, ok := capOn(held, key)
+
+		if x, y := p.cornerOf(control); !ok || !near(c, x, y) {
+			t.Errorf("%s has a cap for %s %v at %.0f,%.0f, want one on its corner at %.0f,%.0f",
+				control, key, ok, c.X, c.Y, x, y)
 		}
-	}
-
-	// A heading's cap stands after its words, where its corner would cover the
-	// last of them.
-	var words struct {
-		Right  float64 `json:"right"`
-		Middle float64 `json:"middle"`
-	}
-
-	p.evalJSON(`JSON.stringify((() => {
-		const range = document.createRange();
-		range.selectNodeContents(document.querySelector('#ticket-form-title'));
-		const r = range.getBoundingClientRect();
-		return { right: r.right, middle: r.top + r.height / 2 };
-	})())`, &words)
-
-	if n, ok := capOn(held, "N"); ok && (n.Left < words.Right || math.Abs(n.Y-words.Middle) > 1.5) {
-		t.Errorf("the ticket form's heading has its cap at %.0f,%.0f, want it after its words, which end at %.0f, and level with them at %.0f",
-			n.Left, n.Y, words.Right, words.Middle)
 	}
 
 	for _, c := range held {
@@ -256,7 +234,7 @@ func TestHoldingCtrlShowsTheKeysOnTheControls(t *testing.T) {
 
 	// In a field the keys of a single character are typed, and the one cap is the
 	// blue one on the button Ctrl+S presses.
-	p.run("back to the tickets", chromedp.Evaluate(`switchView('tickets')`, nil))
+	p.beginATicket()
 	p.atRest()
 	p.run("into the title", chromedp.Evaluate(`(() => {
 		document.querySelector('#ticket-submit').scrollIntoView({ block: 'center' });

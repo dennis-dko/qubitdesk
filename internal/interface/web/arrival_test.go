@@ -23,9 +23,9 @@ import (
 // arriveAfterSignIn now, so what is checked is that the one arrival does it and
 // that every way in takes it.
 //
-// The hashchange handler calls switchView(startingView()) too and is right to:
-// that is navigation on a page which is already loaded and stays loaded, so there
-// is no mark to take back. Arriving is the case this is about.
+// followTheAddressBar goes to a screen without taking the mark back, and is right
+// to: that is navigation on a page which is already loaded and stays loaded.
+// Arriving is the case this is about.
 func TestEverySignInArrivesTheSameWay(t *testing.T) {
 	js := pageScript(t)
 

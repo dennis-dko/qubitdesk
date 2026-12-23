@@ -21,6 +21,9 @@ const linesOfWords = `(element) => {
 	for (let node = words.nextNode(); node; node = words.nextNode()) {
 		if (!node.textContent.trim()) continue;
 
+		// Kept for a screen reader in a box of one pixel, words stand on no line.
+		if (node.parentElement.clientWidth === 1 && node.parentElement.clientHeight === 1) continue;
+
 		const range = document.createRange();
 		range.selectNodeContents(node);
 

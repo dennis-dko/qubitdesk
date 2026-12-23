@@ -190,8 +190,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 
 	// Each by what a person would press: a row's edit button - the
 	// administrator's own account offers none, so Wilma's, and a shipped state
-	// offers none, so the first that does - and for the ticket form the
-	// ticket's number in the list, because opening a ticket puts it there.
+	// offers none, so the first that does.
 	openers := map[string]string{
 		"form-user":         `#table-users tbody button[data-action="edit"]`,
 		"form-role":         `#table-roles tbody td.actions [data-action="view"]`,
@@ -201,7 +200,6 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		"form-type":         `#table-type tbody td.actions button.link:not(.danger)`,
 		"form-organisation": `#table-organisation tbody td.actions button.link:not(.danger)`,
 		"form-contact":      `#table-contact tbody td.actions button.link:not(.danger)`,
-		"form-ticket":       `#table-tickets tbody button.link`,
 		"form-ticket-saved": `#ticket-saved [data-action="edit"]`,
 		"form-sysconfig":    `#table-sysconfig tbody td.actions button.link`,
 		"form-calendar":     `#table-calendar tbody td.actions button.link:not(.danger)`,
@@ -228,16 +226,17 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 			fmt.Sprintf(`void document.querySelector(%s)?.click()`, jsString(opener)), nil))
 	}
 
-	// A work order's row is drawn only once its change has been read, so one
-	// script opens the change, waits for it and opens the work order, rather
-	// than a click on a row that is not there yet.
-	scripted := []string{"form-itsmchange", "form-workorder"}
+	// A work order's row is drawn only once its change has been read, and the
+	// button correcting a ticket stands on the ticket's own screen, so one script
+	// waits for each in turn, rather than a click on what is not there yet.
+	scripted := []string{"form-itsmchange", "form-workorder", "form-ticket"}
 
 	var opened bool
 
 	p.awaitJSON(`(async () => {
 		await openItsmChange((await api('/changes')).items[0].id);
 		document.querySelector('#table-workorder tbody button.link').click();
+		await correctTicket((await api('/tickets')).items[0].id);
 		return true;
 	})()`, &opened)
 
@@ -420,12 +419,7 @@ func TestASignOutTakesTheOpenTicketWithIt(t *testing.T) {
 		return true;
 	})()`, &made)
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`),
-		chromedp.WaitVisible("#table-tickets", chromedp.ByID))
-	p.waitForText("#table-tickets tbody", "Printer")
-	p.run("open the printer", chromedp.Evaluate(`[...document.querySelectorAll('#table-tickets tbody tr')]
-		.find((row) => row.textContent.includes('Printer')).querySelector('button.link').click()`, nil),
-		chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
+	p.openTicketTitled("Printer")
 	p.waitForText("#ticket-articles", "It jams on page two.")
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))

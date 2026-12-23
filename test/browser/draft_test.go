@@ -127,10 +127,9 @@ func TestWhatWasTypedIsStillThereAfterAReload(t *testing.T) {
 // its own: another ticket opens on an empty form, its own words come back when
 // it is opened again - a template it was started from too, which no typing
 // announces - a reload keeps both where they were written, with the templates
-// still offered beside a draft put back, a ticket put away
-// takes its words out of the form, and an article sent takes its draft with it
-// and nobody else's, even when another ticket was opened while it was on its
-// way.
+// still offered beside a draft put back, and an article sent takes its draft
+// with it and nobody else's, even when another ticket was opened while it was on
+// its way.
 func TestAnArticleIsKeptWithTheTicketItWasWrittenFor(t *testing.T) {
 	t.Parallel()
 
@@ -185,11 +184,6 @@ func TestAnArticleIsKeptWithTheTicketItWasWrittenFor(t *testing.T) {
 	written("after a reload", "Alpha printer", "Alpha's answer")
 
 	p.run("back to the list", p.click("#ticket-close"))
-
-	if got := p.value(body); got != "" {
-		t.Errorf("back at the list, the article form still holds %q", got)
-	}
-
 	written("opened again", "Alpha printer", "Alpha's answer")
 
 	var alpha int
