@@ -2793,8 +2793,10 @@ function opensItsRecord(cell) {
  * folding, as decided on 2026-10-17 for tables of ordinary data. A table wider
  * than its window stands every column at its narrowest, its longest word: the
  * check of a file of roles stood each description in a hundred pixels beside
- * twenty columns of yes and no. Asked again whenever the box it scrolls in
- * changes width, which is also when a table on a hidden tab comes into view.
+ * twenty columns of yes and no. Its pinned actions stand on a ground of their
+ * own then, because the other columns pass beneath them. Asked again whenever
+ * the box it scrolls in changes width, which is also when a table on a hidden
+ * tab comes into view, and whenever another page of it is shown.
  */
 function fitOrClaim(table) {
   const wrap = table.closest('.table-wrap');
@@ -4847,6 +4849,7 @@ function turnPage(table, pager, change) {
 
   untickAll(pager);
   showPage(table, pager);
+  requestAnimationFrame(() => fitOrClaim(table));
 }
 
 /**

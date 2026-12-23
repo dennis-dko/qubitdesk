@@ -4,6 +4,7 @@ package browser
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
@@ -246,21 +247,92 @@ func TestOnAPhoneATableKeepsItsActionsInSight(t *testing.T) {
 
 	// And the edge of the pinned actions is drawn where tables scroll beneath them.
 	// Without it a name passing underneath ended mid-letter - "Alexandra vo" - and
-	// read as a typing error rather than as text that goes on. A wide screen, where
-	// the tables fit, keeps the plain column it had.
-	for _, edge := range []struct {
-		w, h  int64
-		drawn bool
-	}{{390, 844, true}, {1600, 900, false}} {
-		var shadow string
+	// read as a typing error rather than as text that goes on.
+	p.run("the accounts on a telephone", chromedp.EmulateViewport(390, 844), chromedp.Evaluate(`switchView('users')`, nil))
+	p.waitEvaluates("the accounts at 390 pixels", pinnedActionsOf+`('#table-users')`, "scrolls, drawn, drawn")
+}
 
-		p.run(fmt.Sprintf("%dx%d", edge.w, edge.h), chromedp.EmulateViewport(edge.w, edge.h),
-			chromedp.Evaluate(`getComputedStyle(document.querySelector('#table-users tbody td.actions')).boxShadow`, &shadow))
+// pinnedActionsOf reads whether a table scrolls in its box, and whether the
+// pinned actions of its heading and of its first row stand on a ground of their
+// own with the edge the other columns pass under.
+const pinnedActionsOf = `((selector) => {
+	const table = document.querySelector(selector);
+	const cells = [table.tHead.querySelector('.actions'), table.querySelector('tbody td.actions')].map((cell) => {
+		const { boxShadow, backgroundColor } = getComputedStyle(cell);
+		return boxShadow.includes('-10px') && backgroundColor !== 'rgba(0, 0, 0, 0)' ? 'drawn' : 'clear';
+	});
+	const scrolls = table.scrollWidth > table.closest('.table-wrap').clientWidth + 1;
+	return [scrolls ? 'scrolls' : 'fits', ...cells].join(', ');
+})`
 
-		if drawn := shadow != "none"; drawn != edge.drawn {
-			t.Errorf("at %dx%d the pinned actions' edge is %q, where it should be drawn: %t", edge.w, edge.h, shadow, edge.drawn)
+// TestThePinnedActionsStandApartWhereverATableScrolls holds the ground and the
+// edge of a row's pinned actions to the table rather than to the window. They
+// were drawn in windows up to 900 pixels alone, because a wider one's tables
+// fit - and the teams' did not: at 920 it was 1,104 pixels in a box of 827, its
+// heading "Action" letter on letter with "Access" and each row's button on the
+// words that passed beneath it.
+func TestThePinnedActionsStandApartWhereverATableScrolls(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`await send('/queues', { name: 'Telekommunikationsinfrastruktur' });`)
+	p.chooseLanguage("de")
+
+	p.run("open the teams", chromedp.EmulateViewport(1600, 900), p.openScreen("ticketsetup"))
+	p.waitShown("#table-queue tbody td.actions")
+
+	for _, at := range []struct {
+		width int64
+		want  string
+	}{
+		{1600, "fits, clear, clear"},
+		{920, "scrolls, drawn, drawn"},
+		{390, "scrolls, drawn, drawn"},
+		{1600, "fits, clear, clear"},
+	} {
+		p.run(fmt.Sprintf("%d pixels", at.width), chromedp.EmulateViewport(at.width, 900))
+		p.waitEvaluates(fmt.Sprintf("the teams at %d pixels", at.width), pinnedActionsOf+`('#table-queue')`, at.want)
+	}
+}
+
+// TestAPageTurnedIsMeasuredAgain holds a table to the page it shows: whether it
+// scrolls was asked as its rows came and as its box changed width, so a page
+// with a longer word than the first scrolled as if it fitted, its text folded to
+// the longest word and the pinned actions with no ground.
+func TestAPageTurnedIsMeasuredAgain(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	for i := 1; i <= 26; i++ {
+		name := fmt.Sprintf("Organisation %02d", i)
+		if i == 26 {
+			name = "Organisation 26 " + strings.Repeat("unbroken", 9)
+		}
+
+		if status := p.askThePage("POST", "/organisations", fmt.Sprintf(`JSON.stringify({ name: %q })`, name)); status != "201" {
+			t.Fatalf("creating organisation %d answered %s", i, status)
 		}
 	}
+
+	p.run("open the organisations", chromedp.EmulateViewport(920, 900),
+		p.click(`.tab[data-view="customers"]`), chromedp.Evaluate(`refreshAll()`, nil))
+	p.waitForRows("#table-organisation tbody tr", 25)
+
+	const table = `.table-wrap:has(> #table-organisation) + .pager`
+
+	p.waitEvaluates("the first page", pinnedActionsOf+`('#table-organisation')`, "fits, clear, clear")
+
+	p.run("turn to the second page", p.click(table+` [data-page="next"]`))
+	p.waitForRows("#table-organisation tbody tr", 1)
+	p.waitEvaluates("the second page", pinnedActionsOf+`('#table-organisation')`, "scrolls, drawn, drawn")
+
+	p.run("turn back", p.click(table+` [data-page="previous"]`))
+	p.waitForRows("#table-organisation tbody tr", 25)
+	p.waitEvaluates("the first page again", pinnedActionsOf+`('#table-organisation')`, "fits, clear, clear")
 }
 
 // The row's actions are on the card's own ground, not on a white of their own.

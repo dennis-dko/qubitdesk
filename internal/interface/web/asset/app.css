@@ -1649,7 +1649,7 @@ td.actions > button.link {
    sticking changes nothing, and the cells are as clear as the others: drawn in
    the card's opaque colour everywhere, they were a white column down every
    table once the cards became glass, which the maintainer asked about on
-   2026-12-01. Where it scrolls beneath them, see the narrow windows below. */
+   2026-12-01. Where it scrolls beneath them, see below. */
 td.actions,
 th.actions {
   position: sticky;
@@ -1663,23 +1663,20 @@ th.actions {
    column of short values never folds, and needs no more than they take. */
 td.text:not(.short) { min-width: 9em; }
 
-/* Where tables scroll beneath the pinned actions, their edge is drawn. Without
-   it a name passing underneath ended mid-letter - "Alexandra vo" - and read as a
-   typing error rather than as text that goes on. Narrow windows only: a wide
-   one's tables fit, and keep the plain column they had. */
-@media (max-width: 900px) {
-  /* On the card's glass, softened, so a name passing beneath neither shows
-     through nor turns the column white - and in the row's tint where the row
-     has one. */
-  td.actions,
-  th.actions {
-    backdrop-filter: blur(18px) saturate(1.3);
-    background: var(--glass-pinned);
-    box-shadow: -10px 0 8px -8px rgb(16 24 40 / 22%);
-  }
-
-  tr.self td.actions { background: color-mix(in srgb, var(--accent) 7%, var(--glass-pinned)); }
+/* Where a table scrolls beneath its pinned actions, their edge is drawn.
+   Without it a name passing underneath ended mid-letter - "Alexandra vo" - and
+   read as a typing error rather than as text that goes on. Whether it scrolls is
+   the table's to say, see fitOrClaim: asked of the window's width instead, the
+   teams' ran on under buttons with no ground at 920 pixels.
+   On the card's glass, softened, so a name passing beneath neither shows through
+   nor turns the column white - and in the row's tint where the row has one. */
+table.claiming :is(td, th).actions {
+  backdrop-filter: blur(18px) saturate(1.3);
+  background: var(--glass-pinned);
+  box-shadow: -10px 0 8px -8px rgb(16 24 40 / 22%);
 }
+
+table.claiming tr.self td.actions { background: color-mix(in srgb, var(--accent) 7%, var(--glass-pinned)); }
 
 th { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; }
 
