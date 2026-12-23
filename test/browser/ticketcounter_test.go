@@ -18,14 +18,16 @@ const barCounts = `[...document.querySelectorAll('#ticket-counters .counter')].m
 	.join(', ')`
 
 // readyCountedAgent signs in an agent with two tickets to work on, one of them
-// read and held locked, a third of theirs finished, and one of nobody's watched.
+// read and held locked, a third of theirs finished, and one of nobody's watched -
+// and leaves the page a token of the administrator's, for colleagueWrites.
 func (p *page) readyCountedAgent(t *testing.T) {
 	t.Helper()
 
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, workerEmail, workerPassword)
 
-	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+	p.makeThroughTheAPI(`window.colleague = (await send('/me/tokens', { name: 'A colleague', expiresInDays: 1 })).secret;
+		const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		const closed = (await api('/ticket-states')).items.find((state) => state.name === 'closed');
 		const agent = (await api('/users')).items.find((user) => user.email === '` + workerEmail + `');
 		const give = (title) => send('/tickets', { title, queueId: desk.id, ownerId: agent.id, body: 'It is theirs.' });

@@ -14668,6 +14668,23 @@ async function openTicket(id, { keepPlace = false } = {}) {
   detail.hidden = false;
 
   if (!keepPlace) detail.scrollIntoView({ block: 'start', behavior: 'smooth' });
+
+  await readWhatIsShown(ticket, articles?.items ?? []);
+}
+
+/**
+ * Marks the articles on the ticket's card read, so that neither its line in the
+ * list nor a counter on the bar goes on calling them new. By name, because one
+ * written since the card was filled has been seen by nobody, and only while the
+ * card is on screen: a save on another screen fills it again as well.
+ */
+async function readWhatIsShown(ticket, articles) {
+  if (!ticket.unread || !$('#ticket-detail').checkVisibility()) return;
+
+  await api(`/tickets/${ticket.id}/read`, {
+    method: 'PUT', body: JSON.stringify({ articles: articles.map((article) => article.id) }),
+  });
+  await Promise.all([loadTicketPage(), loadTicketCounters()]);
 }
 
 /** Whether the reader's role works in the queue - creates and changes its tickets. */
