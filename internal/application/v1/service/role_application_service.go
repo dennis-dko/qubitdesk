@@ -162,7 +162,7 @@ func (s *RoleApplicationService) UpdateRole(ctx context.Context, cmd command.Upd
 		// for changes, so nothing about it is left that a change could reach.
 		if description != nil && strings.TrimSpace(*description) != role.Description {
 			return nil, apperror.Conflictf(
-				"the description of the shipped role %q cannot be changed", role.Name).
+				"the comment of the shipped role %q cannot be changed", role.Name).
 				WithCode("systemRoleDescriptionFixed", role.Name)
 		}
 

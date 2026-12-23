@@ -16,7 +16,7 @@ import (
 // workbook of the wrong kind be recognised by its sheet name.
 var roles = Table{
 	Key:      "Roles",
-	Headings: []string{"Name", "Description", "System"},
+	Headings: []string{"Name", "Comment", "System"},
 	Widths:   []float64{24, 40, 10},
 }
 

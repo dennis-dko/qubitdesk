@@ -1438,7 +1438,7 @@
             <label data-i18n="field.postalCode">Postal code<input type="text" name="postalCode" maxlength="32" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label data-i18n="field.city">City<input type="text" name="city" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label data-i18n="field.country">Country<input type="text" name="country" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label class="wide" data-i18n="field.note">Note<input type="text" name="note" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="note" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
             <label class="wide" data-i18n="field.domains">Mail domains<textarea name="domains" rows="3" maxlength="6400" placeholder="example.com"></textarea></label>
             <!-- The installation's own fields, drawn as the ticket form's are. -->
             <div class="grid-passthrough" id="organisation-fields" hidden></div>
@@ -1506,7 +1506,7 @@
             <label data-i18n="field.postalCode">Postal code<input type="text" name="postalCode" maxlength="32" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label data-i18n="field.city">City<input type="text" name="city" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label data-i18n="field.country">Country<input type="text" name="country" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label class="wide" data-i18n="field.note">Note<input type="text" name="note" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="note" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
             <!-- The installation's own fields, drawn as the ticket form's are. -->
             <div class="grid-passthrough" id="contact-fields" hidden></div>
           </div>
@@ -1603,7 +1603,7 @@
             <thead>
               <tr>
                 <th data-i18n="field.name">Name</th>
-                <th data-i18n="field.description">Description</th>
+                <th data-i18n="field.comment">Comment</th>
                 <th data-i18n="catalog.valid">Valid</th>
                 <th class="actions" data-i18n="field.action">Action</th>
               </tr>
@@ -1618,7 +1618,7 @@
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
             <label data-i18n="field.parentId">Under<select name="parentId"></select></label>
             <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <div class="grid">
             <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
@@ -1742,7 +1742,7 @@
         <input type="hidden" name="version">
         <div class="grid">
           <label data-i18n="field.name">Name<input type="text" name="name" maxlength="64" required></label>
-          <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+          <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           <label data-i18n="field.usageContext">Usage context<select name="usageContext"></select></label>
           <label data-i18n="field.allTeams">All teams<select name="allTeams"></select></label>
           <label data-i18n="field.allClasses">All asset classes<select name="allClasses"></select></label>
@@ -1760,7 +1760,7 @@
                This says what can. -->
           <button type="button" class="link" id="role-start-new" hidden
                   data-i18n="role.startNew">Create a new role instead</button>
-          <p class="muted" id="role-fixed-note" data-i18n="role.shippedFixed" hidden>This role ships with the application and is shown rather than edited: not its name, not its description, and not its rights. To grant something else, make a role of your own.</p>
+          <p class="muted" id="role-fixed-note" data-i18n="role.shippedFixed" hidden>This role ships with the application and is shown rather than edited: not its name, not its comment, and not its rights. To grant something else, make a role of your own.</p>
           <div id="permission-list" class="perm-grid"></div>
         </fieldset>
 
@@ -1799,7 +1799,7 @@
             <thead>
               <tr>
                 <th data-i18n="field.name">Name</th>
-                <th data-i18n="field.description">Description</th>
+                <th data-i18n="field.comment">Comment</th>
                 <th data-filter data-i18n="field.usageContext">Usage context</th>
                 <th data-i18n="field.allTeams">All teams</th>
                 <th data-i18n="field.classes">Asset classes</th>
@@ -1852,7 +1852,7 @@
             <label data-i18n="field.unlockMinutes">Unlock after (minutes)<input type="number" name="unlockMinutes" min="0" max="10080" value="0" required></label>
             <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevelId"></select></label>
             <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <!-- Offered only while an answer opens a closed ticket again: with the
                other two there is no ticket left to lock. -->
@@ -1903,7 +1903,7 @@
               <tr>
                 <th data-i18n="field.name">Name</th>
                 <th data-i18n="field.type">Type</th>
-                <th data-i18n="field.description">Description</th>
+                <th data-i18n="field.comment">Comment</th>
                 <th data-i18n="catalog.valid">Valid</th>
                 <th class="actions" data-i18n="field.action">Action</th>
               </tr>
@@ -1920,7 +1920,7 @@
             <label data-i18n="field.type">Type<select name="type" required></select></label>
             <label id="state-next" data-i18n="field.nextStateId" hidden>Moves on to<select name="nextStateId"></select></label>
             <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <div class="grid">
             <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
@@ -1955,7 +1955,7 @@
               <tr>
                 <th data-i18n="field.name">Name</th>
                 <th class="num" data-i18n="field.level">Level</th>
-                <th data-i18n="field.description">Description</th>
+                <th data-i18n="field.comment">Comment</th>
                 <th data-i18n="catalog.valid">Valid</th>
                 <th class="actions" data-i18n="field.action">Action</th>
               </tr>
@@ -1971,7 +1971,7 @@
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
             <label data-i18n="field.level">Level<input type="number" name="level" min="1" max="99" required></label>
             <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <div class="grid">
             <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
@@ -1995,7 +1995,7 @@
             <thead>
               <tr>
                 <th data-i18n="field.name">Name</th>
-                <th data-i18n="field.description">Description</th>
+                <th data-i18n="field.comment">Comment</th>
                 <th data-i18n="catalog.valid">Valid</th>
                 <th class="actions" data-i18n="field.action">Action</th>
               </tr>
@@ -2010,7 +2010,7 @@
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
             <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <div class="grid">
             <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
@@ -2055,7 +2055,7 @@
             <label data-i18n="field.zone">Timezone<select name="zone"></select></label>
             <label data-i18n="field.holidayPlace">Public holidays<select name="country"></select></label>
             <label data-i18n="holiday.region" hidden>State<select name="region"></select></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <h4 data-i18n="field.hours">Working hours</h4>
           <div class="grid" id="calendar-hours"></div>
@@ -2108,7 +2108,7 @@
             <label data-i18n="field.updateMinutes">Between answers (minutes)<input type="number" name="updateMinutes" min="0" max="527040" step="1" value="0" required></label>
             <label data-i18n="field.solutionMinutes">Solution (minutes)<input type="number" name="solutionMinutes" min="0" max="527040" step="1" value="0" required></label>
             <label data-i18n="field.warnPercent">Warn after (% of the time)<input type="number" name="warnPercent" min="0" max="99" step="1" value="0" required></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <div class="grid">
             <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
@@ -2154,7 +2154,7 @@
           <input type="hidden" name="id">
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <fieldset class="perms">
             <legend data-i18n="field.events">Events</legend>
@@ -2233,7 +2233,7 @@
             <label data-i18n="field.queueId">Team<select name="queueId"></select></label>
             <label class="wide" data-i18n="field.subject">Subject<input type="text" name="subject" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label class="wide" data-i18n="field.body">Text<text-editor name="body" rows="6" maxlength="10000" required></text-editor></label>
-            <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="comment" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <div class="grid">
             <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
@@ -2276,7 +2276,7 @@
             <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" required autocomplete="off"></label>
             <label data-i18n="field.displayName">Display name<input type="text" name="displayName" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
             <label data-i18n="sysaddress.mailInto">Takes mail into<select name="queueId"></select></label>
-            <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="comment" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <div class="grid">
             <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
@@ -2330,7 +2330,7 @@
             <label data-i18n="field.username">User name<input type="text" name="username" maxlength="255" required autocomplete="off"></label>
             <label data-i18n="mailbox.signsInWith">Signs in with<select name="oauthProfileId"></select></label>
             <label data-i18n="field.password">Password<input type="password" name="password" maxlength="500" autocomplete="new-password"></label>
-            <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="comment" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <div class="grid">
             <label class="switch"><input type="checkbox" name="active" checked><span class="switch-track"></span><span class="switch-label" data-i18n="mailbox.active">Read every minute</span></label>
@@ -2372,7 +2372,7 @@
           <input type="hidden" name="id">
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
-            <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="comment" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <h4 data-i18n="field.conditions">Conditions</h4>
           <ul id="mailfilter-conditions" class="ordered"></ul>
@@ -2618,7 +2618,7 @@
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
             <label id="catalog-functionality" data-i18n="field.functionality">Functionality<select name="functionality"></select></label>
             <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
-            <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="comment" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <div class="grid">
             <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
@@ -2834,7 +2834,7 @@
           <input type="hidden" name="id">
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <h4 data-i18n="field.actions">Steps</h4>
           <ol id="macro-steps" class="ordered"></ol>
@@ -2882,7 +2882,7 @@
               <option value="TimeBased" data-i18n="plantype.TimeBased">at times of day</option>
               <option value="EventBased" data-i18n="plantype.EventBased">when something happens to a ticket</option>
             </select></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <fieldset class="perms" id="plan-time">
             <legend data-i18n="field.weekdays">Weekdays</legend>
@@ -2931,7 +2931,7 @@
           <input type="hidden" name="id">
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
-            <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <fieldset class="perms">
             <legend data-i18n="field.filter">Which tickets</legend>
@@ -3888,7 +3888,7 @@
             <label class="wide" id="dynfield-options" data-i18n="field.options" hidden>Options<textarea name="options" rows="5" data-i18n-placeholder="dynfield.optionsHint" placeholder="one per line: key = words shown"></textarea></label>
             <label id="dynfield-length" data-i18n="field.maxLength">Longest text<input type="number" name="maxLength" min="0" max="4000" step="1" placeholder="4000"></label>
             <label data-i18n="field.position">Position in the form<input type="number" name="position" min="0" max="9999" step="1" value="0"></label>
-            <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="comment" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
           <div class="grid">
             <label class="switch"><input type="checkbox" name="customer"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">The customer sees it</span></label>

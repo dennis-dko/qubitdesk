@@ -573,7 +573,7 @@ const FIELD_NAMES = {
   mobile: 'Mobile',
   name: 'Name',
   nextStateId: 'Moves on to',
-  note: 'Note',
+  note: 'Comment',
   number: 'Number',
   oauthProfileId: 'Sign-in profile',
   object: 'Kind of record',
@@ -25150,7 +25150,7 @@ const SHEET_TEXTS = {
     + 'matches rows by name, creates a role that is not there yet, and refuses a '
     + 'heading naming a right this application does not enforce. Superuser, System Admin, '
     + 'Agent User and Customer are not changed: a row giving one of them other rights or '
-    + 'another description is refused. A row that would change nothing is shown and not '
+    + 'another comment is refused. A row that would change nothing is shown and not '
     + 'imported, and one naming a role an earlier row names is refused.',
   users: 'Exports every account: name, email, roles, and whether its password lives in '
     + 'the directory. An import changes the name and the roles, matched on the email '

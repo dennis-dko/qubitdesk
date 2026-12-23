@@ -235,7 +235,7 @@ func countRoles(t *testing.T, c *client) int {
 func permissionsOffered(t *testing.T, columns []string) []string {
 	t.Helper()
 
-	// Name, Description and System come first and are translated; the permission
+	// Name, Comment and System come first and are translated; the permission
 	// columns follow and are not, because a permission is an identifier.
 	const fixed = 3
 
