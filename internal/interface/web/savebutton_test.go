@@ -17,6 +17,8 @@ var decidesWhatIsShown = map[string]string{
 	"run-card":         "its choice is the job whose runs are listed",
 	"changes-card":     "its fields filter the administration log",
 	"log-card":         "its fields decide what the log viewer shows",
+
+	"portal-conversation": "its fields narrow what is shown of what was written in a ticket",
 }
 
 // A setting is kept when its card is saved, never as it is chosen - decided by

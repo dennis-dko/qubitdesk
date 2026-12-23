@@ -37,6 +37,12 @@ const RECORD_SCREENS = {
     forget: () => forgetTheOpenTicket(),
     list: () => loadTicketPage(),
   },
+  portal: {
+    screen: 'portal-ticket',
+    show: (record, how) => showPortalTicketAt(record, how),
+    forget: () => forgetTheOpenPortalTicket(),
+    list: () => loadPortalTickets(),
+  },
 };
 
 /**
@@ -284,6 +290,7 @@ function nameTheTab() {
 
   if (!$('#view-ticket').hidden) ticket = openTicketShown;
   else if (!$('#view-ticket-form').hidden) ticket = ticketCorrected;
+  else if (!$('#view-portal-ticket').hidden) ticket = portalTicketShown;
 
   if (ticket) shown = `${ticket.title} – ${ticketName(ticket.number)} – `;
   else if (pathOf(addressShown) === 'tickets') shown = `${t('nav.tickets', 'Tickets')}: ${listedAs()} – `;

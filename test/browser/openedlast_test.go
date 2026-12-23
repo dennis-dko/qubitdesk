@@ -610,16 +610,18 @@ func TestThePortalTicketOpenedLastIsTheOneShown(t *testing.T) {
 		t.Errorf("Alpha was pressed and then Beta, and once Alpha's answer came last the ticket shown is %+v", got)
 	}
 
+	p.run("back to the list", p.click("#portal-ticket-close"))
 	p.holdTheAnswerTo(fmt.Sprintf("/portal/tickets/%d/articles", made.Alpha))
 	p.pressRowOf("#table-portal", "Alpha printer")
 	p.awaitTheHeldRequest()
-	p.run("put it away", p.click("#portal-ticket-close"))
+	p.run("on to the start", chromedp.Evaluate(`switchView('welcome')`, nil))
 	p.answerTheHeldRequest()
 
-	if p.visible("#portal-ticket") {
-		t.Errorf("Alpha was pressed and put away before it came, and it opened all the same: %+v", shown())
+	if view := p.shownView(); view != "welcome" {
+		t.Errorf("Alpha was pressed and the customer went on to the start before it came, and the screen shown is %q", view)
 	}
 
+	p.run("back to his tickets", p.click(`.tab[data-view="portal"]`), chromedp.WaitVisible("#table-portal", chromedp.ByID))
 	p.holdTheAnswerTo(fmt.Sprintf("/portal/tickets/%d/articles", made.Alpha))
 	p.pressRowOf("#table-portal", "Alpha printer")
 	p.awaitTheHeldRequest()

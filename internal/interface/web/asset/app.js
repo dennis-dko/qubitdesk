@@ -2059,13 +2059,14 @@ function statusBadge({ name, type, icon }) {
  * Keeps a stylesheet property equal to the height of something that other parts
  * of the page make room for.
  *
- * Two things are: the sticky bar, which the stylesheet reserves scroll-padding-top
+ * Three things are: the sticky bar, which the stylesheet reserves scroll-padding-top
  * for so that anything scrolled to the top of the window lands below it rather
  * than behind it - a click, a keyboard focus, an in-page anchor, scrollIntoView -
- * and the footer, which the sign-in screen stops short of while the footer is
+ * the head of an open record, which stays under the bar and is reserved for with
+ * it, and the footer, which the sign-in screen stops short of while the footer is
  * raised above it. The first reservation was a number somebody measured once.
  *
- * Both are wrapping rows. Their height depends on the width of the window and on
+ * All of them are wrapping rows. Their height depends on the width of the window and on
  * everything in them, so a narrow window turns one row into three, and the
  * reservation silently stops covering it. What that looks like is a tab that does
  * not open: the click lands on the bar sitting over it.
@@ -4234,6 +4235,23 @@ function giveTheFormTo(form, record) {
   delete form.dataset.writtenFor;
   form.reset();
   form.dataset.writtenFor = String(record);
+
+  return true;
+}
+
+/**
+ * Empties such a form of what was written in it for a record, once that is sent - or
+ * takes back the draft it left alone, where the reader has gone on and the form is
+ * another record's by now. Answers whether it was still that record's.
+ */
+function emptyTheFormOf(form, record) {
+  if (form.dataset.writtenFor !== String(record)) {
+    forgetDraft(form, String(record));
+
+    return false;
+  }
+
+  form.reset();
 
   return true;
 }
@@ -27344,6 +27362,7 @@ async function init() {
     wireBarFitting();
     trackHeight('.topbar', '--topbar-height');
     trackHeight('#site-footer', '--footer-height');
+    trackHeight('#portal-ticket', '--record-head-height');
     placeFooter();
     wireInstall();
     wireFileButtons();

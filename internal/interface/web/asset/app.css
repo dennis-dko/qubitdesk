@@ -2263,6 +2263,7 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
 .fold-card > :last-child { margin-bottom: 0; }
 
 .fold-card > summary::before,
+.conversation summary::before,
 .lane-fold::before,
 .lane-fold[data-fold="every"]::after {
   border: solid var(--muted);
@@ -2276,6 +2277,7 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
 }
 
 .fold-card[open] > summary::before,
+.conversation details[open] > summary::before,
 .lane-fold[aria-expanded="true"]::before,
 .lane-fold[data-fold="every"][aria-expanded="true"]::after { transform: rotate(45deg); }
 
@@ -2527,6 +2529,119 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 .ticket-articles > li > p { margin: 0 0 4px; }
 .ticket-article-body { overflow-wrap: anywhere; white-space: pre-wrap; }
 .ticket-attachments { margin: 6px 0 0; padding-left: 20px; }
+
+/* The head of a record on its own screen: what it is called and its number, and beside
+   them, or under them where there is no room, the way back and what can be done with it. */
+.record-head { align-items: center; display: flex; flex-wrap: wrap; gap: var(--line-space) 24px; }
+.record-name { flex: 999 1 440px; min-width: 0; }
+.record-name > h2 { font-size: 20px; margin: 0 0 2px; overflow-wrap: anywhere; }
+.card.record-head > .row { align-items: center; flex: 1 1 auto; justify-content: space-between; margin: 0; }
+
+/* Where the window has the height for it, the head stays while what is under it is read,
+   and what is scrolled to comes to stand below it. Not under a notice: the two would
+   share one place. */
+@media (min-width: 901px) and (min-height: 700px) {
+  body:not(:has(#standing-notices > :not([hidden]))) .record-head {
+    background: var(--glass-pinned);
+    position: sticky;
+    top: var(--topbar-height, 76px);
+    z-index: 3;
+  }
+
+  html:has(.view:not([hidden]) > .record-head) {
+    scroll-padding-top: calc(var(--topbar-height, 76px) + var(--record-head-height, 90px) + 8px);
+  }
+}
+
+/* What a record is: each of its facts under a small word for it, as many beside one
+   another as there is room for, and below them all when it was made. */
+.record-facts {
+  display: grid;
+  gap: 14px 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 42%), 1fr));
+  margin: 0;
+}
+
+.record-facts dt { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+.record-facts dd { margin: 0; overflow-wrap: anywhere; }
+.record-foot { color: var(--muted); font-size: 12px; font-style: italic; }
+
+/* What was written in a ticket: a card for each article, with a sign beside it for the
+   side it came from, whose heading folds the rest of it away. */
+.conversation-bar { align-items: flex-end; margin-bottom: 16px; }
+.conversation-bar > label:has(input[type="date"]) { flex: 0 1 160px; }
+.conversation-bar > .switch, .conversation-bar > .link { flex: none; min-height: 40px; }
+.conversation-bar > .link { margin-inline-start: auto; }
+.conversation-bar > .link::after { content: '\2191'; margin-inline-start: 6px; }
+.conversation-bar > [data-order="newest"]::after { content: '\2193'; }
+
+.conversation { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.conversation > li { padding-inline-start: 44px; }
+.conversation > li > details { background: var(--field-bg); border-radius: 12px; margin: 0; padding-inline: 16px; }
+.conversation > [data-side="desk"] > details { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+
+.conversation summary {
+  align-items: baseline;
+  color: var(--text);
+  display: grid;
+  gap: 2px 12px;
+  grid-template: 'subject came fold' 'by by by' / minmax(0, 1fr) auto auto;
+  padding-block: 12px;
+}
+
+.conversation details[open] > summary { margin: 0; }
+.conversation summary::before { grid-area: fold; }
+.conversation summary > strong { grid-area: subject; overflow-wrap: anywhere; }
+.article-came, .article-by { color: var(--muted); font-size: 13px; font-weight: 400; }
+.article-came { grid-area: came; }
+.article-by { grid-area: by; }
+
+.article-side {
+  background: var(--quiet);
+  border-radius: 50%;
+  display: grid;
+  height: 34px;
+  inset-inline-start: -60px;
+  place-items: center;
+  position: absolute;
+  top: 6px;
+  width: 34px;
+}
+
+.article-side > .sign { height: 18px; margin: 0; width: 18px; }
+.conversation .ticket-article-body { padding-bottom: 14px; }
+
+/* On a telephone a card has the whole width, its sign before the name rather than beside
+   the card, and its subject a line of its own. */
+@media (max-width: 600px) {
+  .conversation > li { padding-inline-start: 0; }
+  .conversation > li > details { padding-inline: 12px; }
+
+  .conversation summary {
+    gap: 6px 8px;
+    grid-template: 'subject subject subject fold' 'side by came came' / auto minmax(0, 1fr) auto auto;
+  }
+
+  .conversation summary > span { align-self: center; }
+  .article-side { grid-area: side; height: 26px; position: static; width: 26px; }
+  .article-side > .sign { height: 14px; width: 14px; }
+  .conversation-bar > label:has(input[type="date"]) { flex: 1 1 130px; }
+}
+
+/* A long text scrolls within its card, so that the next article is not a walk away; on
+   a telephone a second thing to scroll is in the way of the page. */
+@media (min-width: 901px) { .conversation .ticket-article-body { max-height: 900px; overflow-y: auto; } }
+
+.file-marks {
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: 12px 0 14px;
+}
 .calendar-day { align-items: flex-end; flex-wrap: wrap; }
 
 /* A list a form keeps in order - a macro's steps, a job's macros - numbered,
@@ -5768,7 +5883,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   .lane-row > .row-more,
   .help-mark { width: 44px; }
   .lane-list, td.actions { --line-button: 44px; }
-  .lane-pick, .list-narrow :is(input, select) { min-height: 44px; }
+  .lane-pick, .list-narrow :is(input, select), .conversation-bar > :is(.switch, .link) { min-height: 44px; }
 
   /* A summary is pressed to open what it heads, and is a line of text. The 44
      pixels a finger needs are drawn round it by nothing rather than added to

@@ -1,11 +1,12 @@
 'use strict';
 
 /*
- * The customer's portal: the tickets somebody who signs in as a contact follows,
- * the one of them that is open, and the forms one is opened and answered with.
+ * The customer's portal: the tickets somebody who signs in as a contact follows, the
+ * one of them that is open on its own screen, and the forms one is opened and answered
+ * with.
  */
 
-/** The ticket open on the portal's screen, or null. */
+/** The customer's ticket that is open, as the server last answered it, or null. */
 let portalTicketShown = null;
 
 /**
@@ -140,12 +141,8 @@ async function showPortalAt(said, how) {
 
 /** What the list says about a ticket, by the name of the column; see cellsUnder. */
 const PORTAL_CELLS = {
-  number: (ticket) => el('td', { class: 'text' }, el('button', {
-    type: 'button',
-    class: 'link',
-    'data-ticket': String(ticket.id),
-    text: ticket.number,
-    onclick: () => openPortalTicket(ticket.id),
+  number: (ticket) => el('td', { class: 'text' }, el('a', {
+    class: 'link', href: `#portal/${ticket.id}`, 'data-ticket': String(ticket.id), text: ticket.number,
   })),
   title: (ticket) => el('td', { class: 'text', text: ticket.title }),
   contact: (ticket) => namedOrNobody(ticket.contactName),
@@ -197,7 +194,7 @@ async function loadPortalTickets() {
 
   fillTable(table.tBodies[0], (page?.items ?? []).map((ticket) => el('tr', {
     class: FINISHED_STATES.includes(ticket.stateType) ? 'opens finished' : 'opens',
-    onclick: (e) => openFromTheRow(e, () => openPortalTicket(ticket.id)),
+    onclick: (e) => openFromTheRow(e, () => openPortalTicket(ticket.id).catch((err) => toastFailure(err))),
   }, ...cellsUnder(headings, PORTAL_CELLS, ticket))), headings.length, noPortalTickets());
   pagedOnServer(table, total);
   backToTheRow();
@@ -215,7 +212,7 @@ function noPortalTickets() {
 
 /** Puts the portal back to how it opens, for whoever signs in next. */
 function forgetThePortal() {
-  closePortalTicket();
+  forgetTheOpenPortalTicket();
   portalAsked = null;
 
   $('#form-portal-filter').reset();
@@ -224,79 +221,96 @@ function forgetThePortal() {
 
 // ------------------------------------------------------------- the open ticket
 
-/**
- * Opens one of the tickets on the portal's screen: where it stands, and what
- * the customer is shown of it, the oldest first, each article with who wrote it
- * and its files.
- *
- * The ticket opened last, as on the staff's side - see openTicket - and nothing
- * once the customer has signed out: answered after it, an open drew the
- * customer's ticket and what was written in it into the portal of whoever
- * signed in next, open.
- */
-async function openPortalTicket(id) {
-  const newest = beginLoad($('#portal-ticket'));
-  const [ticket, articles] = await Promise.all([
-    api(`/portal/tickets/${id}`), api(`/portal/tickets/${id}/articles`),
-  ]);
-  if (!newest()) return;
-
-  portalTicketShown = ticket;
-
-  $('#portal-ticket-title').textContent = ticket.title;
-  $('#portal-ticket-facts').replaceChildren(
-    `${ticketName(ticket.number)} · `,
-    statusBadge({ name: ticket.state, icon: ticket.stateIcon }),
-    ` · ${fillIn(t('portal.opened', 'opened {0}'), [fmtMoment(ticket.createdAt)])}`,
-  );
-
-  const fields = ticket.fields ?? [];
-  $('#portal-ticket-fields').replaceChildren(...fields.flatMap((field) => [
-    el('dt', { text: field.label }),
-    el('dd', { text: shownFieldValues({ type: field.type, options: [] }, field.values) }),
-  ]));
-  $('#portal-ticket-fields').hidden = fields.length === 0;
-
-  $('#portal-thread').replaceChildren(...(articles?.items ?? []).map((article) => el('li', {},
-    el('p', { class: 'muted', text: [
-      article.sender === 'customer'
-        ? (article.authorName || t('portal.you', 'you'))
-        : (article.authorName || t('portal.serviceDesk', 'the service desk')),
-      fmtMoment(article.createdAt),
-    ].join(' · ') }),
-    article.subject ? el('strong', { text: article.subject }) : null,
-    showText(el('div', { class: 'ticket-article-body' }), article.body, article.bodyHtml),
-    article.attachments.length ? el('ul', { class: 'ticket-attachments' }, ...article.attachments.map((file) => el('li', {},
-      el('button', {
-        type: 'button',
-        class: 'link',
-        text: `${file.filename} (${fmtFileSize(file.size)})`,
-        onclick: () => downloadAttachment(ticket.id, file, 'portal/tickets').catch((err) => toastFailure(err)),
-      })))) : null,
-  )));
-
-  $('#portal-ticket').hidden = false;
-  $('#portal-ticket').scrollIntoView({ block: 'start' });
+/** Shows what an address names under the portal: a ticket by its id, and the list for anything else. */
+async function showPortalTicketAt(record, how) {
+  if (/^\d+$/.test(record)) await openPortalTicket(record, how);
+  else switchView('portal', how);
 }
 
-/** Puts the open ticket away, and what was written about it with it, and an open still on its way. */
-function closePortalTicket() {
-  dropLoads($('#portal-ticket'));
+/** Opens one of the customer's tickets on its own screen; see readRecord and showRecord for how. */
+async function openPortalTicket(id, how) {
+  const answered = await readRecord('portal', Number(id), () => Promise.all([
+    api(`/portal/tickets/${id}`), api(`/portal/tickets/${id}/articles`),
+  ]), how);
+  if (!answered) return;
+
+  const [ticket, articles] = answered;
+  if (portalTicketShown?.id !== ticket.id) forgetConversation($('#portal-conversation'));
+
+  portalTicketShown = ticket;
+  drawPortalTicket(ticket, articles?.items ?? []);
+  if (giveTheFormTo($('#form-portal-answer'), ticket.id)) restoreDraft($('#form-portal-answer'));
+
+  showRecord('portal', ticket.id, how);
+}
+
+/**
+ * Where a ticket stands, and what a customer is shown of what was written in it. An
+ * agent is never named, whose mail goes out under the team's name as well, and the form
+ * to answer with gives way to a sentence where the ticket takes no answer.
+ */
+function drawPortalTicket(ticket, articles) {
+  const fact = (term, ...said) => el('div', {}, el('dt', { text: term }), el('dd', {}, ...said));
+  const fields = ticket.fields ?? [];
+
+  $('#portal-ticket-title').textContent = ticket.title;
+  $('#portal-ticket-number').textContent = ticketName(ticket.number);
+
+  $('#portal-ticket-facts').replaceChildren(
+    fact(t('field.priority', 'Priority'), iconOf(ticket.priorityIcon), priorityName(ticket.priority)),
+    fact(t('field.state', 'State'), statusBadge({ name: ticket.state, icon: ticket.stateIcon })),
+    fact(t('field.contactId', 'Contact'), ticket.contactName || t('ticket.nobody', 'nobody')),
+    ...ticket.mergedInto ? [fact(t('ticket.mergedInto', 'Merged into'), el('a', {
+      class: 'link', href: `#portal/${ticket.mergedInto}`, text: t('ticket.openMergedInto', 'the ticket it went into'),
+    }))] : [],
+  );
+  $('#portal-ticket-created').textContent = fillIn(t('ticket.createdAt', 'Created {0}'), [fmtMoment(ticket.createdAt)]);
+
+  $('#portal-ticket-more').hidden = fields.length === 0;
+  $('#portal-ticket-fields').replaceChildren(...fields.map((field) =>
+    fact(field.label, shownFieldValues({ type: field.type, options: [] }, field.values))));
+
+  drawConversation($('#portal-conversation'), articles, (article) => ({
+    own: article.own,
+    by: whoseWords(article),
+    download: (file) => downloadAttachment(ticket.id, file, 'portal/tickets'),
+  }));
+
+  $('#portal-ticket-answer').hidden = !ticket.answerable;
+  $('#form-portal-answer').hidden = !ticket.answerable;
+  $('#portal-no-answer').hidden = ticket.answerable;
+  $('#portal-no-answer').textContent = ticket.answerable ? '' : ticket.stateType === 'merged'
+    ? t('portal.wentOn', 'This ticket was merged into another one, where the conversation goes on.')
+    : t('portal.noAnswer', 'This ticket takes no more answers. If something is still open, open a new one.');
+}
+
+/** Whom an article is by, as its customer is told: themselves, a colleague by name, or the service desk. */
+function whoseWords(article) {
+  if (article.own) return t('portal.you', 'You');
+  if (article.sender !== 'customer') return t('portal.serviceDesk', 'Service desk');
+
+  return article.authorName || t('portal.yourSide', 'Your side');
+}
+
+/** Empties the ticket's screen of the one that was open, for whoever signs in next or a list that takes its place. */
+function forgetTheOpenPortalTicket() {
   portalTicketShown = null;
-  $('#portal-ticket').hidden = true;
-  $('#portal-thread').replaceChildren();
-  $('#portal-ticket-title').textContent = '';
-  $('#portal-ticket-facts').textContent = '';
-  $('#portal-ticket-fields').replaceChildren();
-  $('#portal-ticket-fields').hidden = true;
-  $('#form-portal-answer').reset();
+  giveUpTheRecord('portal');
+  forgetConversation($('#portal-conversation'));
+
+  for (const part of ['title', 'number', 'facts', 'created', 'fields']) $(`#portal-ticket-${part}`).replaceChildren();
+
+  const answer = $('#form-portal-answer');
+  delete answer.dataset.writtenFor;
+  answer.reset();
 }
 
 /**
  * Opens a ticket from the portal's form, and then sends its files with the
  * article it was opened with - after the form is emptied, as an article's files
  * go on the staff's side, so that a file refused cannot leave the text behind
- * for a second press to send again.
+ * for a second press to send again. It ends on the ticket, unless the customer has
+ * gone on meanwhile, to another screen or to another ticket.
  */
 function savePortalTicket(form) {
   const files = [...(form.elements.files.files ?? [])];
@@ -310,38 +324,40 @@ function savePortalTicket(form) {
   mutate(() => api('/portal/tickets', { method: 'POST', body }), t('msg.portalOpened', 'Ticket opened'),
     async (ticket) => {
       form.reset();
+      if (!ticket?.id) return;
 
-      if (ticket?.id && files.length) {
+      if (files.length) {
         const articles = await api(`/portal/tickets/${ticket.id}/articles`);
         await attachFiles(ticket.id, articles?.items?.[0]?.id, files, 'portal/tickets');
       }
 
-      await loadPortalTickets();
-      if (ticket?.id) await openPortalTicket(ticket.id);
+      if (!$('#view-portal').hidden && !recordAsked.has('portal')) await openPortalTicket(ticket.id);
     });
 }
 
 /**
- * Sends the customer's answer to the open ticket, with its files. The answer
- * says which ticket it landed in, which is a new one where the ticket was
- * finished and its queue opens one for an answer - and that is the one opened
- * afterwards.
+ * Sends the customer's answer to the open ticket, with its files, and shows it in what
+ * was written, whatever that had been narrowed to. A finished ticket whose team opens
+ * a new one for an answer stays as it is: the answer says which ticket it landed in,
+ * and that one is opened then. Neither comes over a ticket the customer has gone on to.
  */
 function savePortalAnswer(form) {
   if (!portalTicketShown) return;
 
-  const id = portalTicketShown.id;
+  const { id } = portalTicketShown;
   const files = [...(form.elements.files.files ?? [])];
   const body = JSON.stringify(form.elements.body.written());
 
   mutate(() => api(`/portal/tickets/${id}/articles`, { method: 'POST', body }), t('msg.portalAnswered', 'Answer sent'),
     async (article) => {
-      form.reset();
-
       const landed = article?.ticketId || id;
+
+      emptyTheFormOf(form, id);
       await attachFiles(landed, article?.id, files, 'portal/tickets');
-      await loadPortalTickets();
-      await openPortalTicket(landed);
+      if (recordAsked.get('portal') !== id) return;
+
+      $('#portal-conversation .conversation-bar').reset();
+      await openPortalTicket(landed, { keepPlace: landed === id });
     });
 }
 
@@ -358,5 +374,10 @@ function wirePortal() {
 
   $('#form-portal-ticket').addEventListener('submit', (e) => { e.preventDefault(); savePortalTicket(e.target); });
   $('#form-portal-answer').addEventListener('submit', (e) => { e.preventDefault(); savePortalAnswer(e.target); });
-  $('#portal-ticket-close').addEventListener('click', closePortalTicket);
+  $('#portal-ticket-answer').addEventListener('click', () => {
+    $('#portal-answer-card').scrollIntoView({ block: 'center' });
+    $('#form-portal-answer').elements.body.focus({ preventScroll: true });
+  });
+
+  wireConversation($('#portal-conversation'));
 }

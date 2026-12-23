@@ -119,12 +119,12 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 	p.showView("portal")
 	p.shoot(into, "portal")
 
-	// A conversation reads on a telephone where a table of tickets scrolls
-	// sideways in its box.
+	// The conversation, which on a telephone starts further down than its window
+	// reaches.
 	p.pressRowOf("#table-portal", "The VPN connection drops")
-	p.waitShown("#portal-ticket")
+	p.waitShown("#portal-thread > li")
 	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateScale(2)))
-	p.shootAt(into, "phone", "#portal-ticket")
+	p.shootAt(into, "phone", "#portal-conversation")
 
 	// The whole sign-in screen rather than its card, for the sky behind it - in a
 	// narrower window than the rest, so the card is not lost in it.

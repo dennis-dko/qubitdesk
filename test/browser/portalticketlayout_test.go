@@ -1,0 +1,154 @@
+//go:build browser
+
+package browser
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/chromedp/chromedp"
+)
+
+// drawALongConversation draws twenty articles into the customer's open ticket, whose
+// title runs over several lines, as each subject does on a telephone. The words and the
+// files have nowhere to break, and in the last article the subject has not either. It
+// answers once a frame was drawn, because the head's new height is told in one.
+const drawALongConversation = `(async () => {
+	drawPortalTicket({ ...portalTicketShown, title: 'The projector in the large meeting room shows nothing. '.repeat(4) },
+		Array.from({ length: 20 }, (_, i) => ({
+			id: i + 1, sender: i % 2 ? 'agent' : 'customer', authorName: i % 2 ? '' : 'Maximiliane Schulze-Wagner', channel: 'web',
+			subject: i === 19 ? 'projector'.repeat(20) : 'The projector in the large meeting room shows nothing but a blue screen',
+			body: 'projector'.repeat(20) + ' switches itself off.', createdAt: '2026-08-03T10:00:00Z',
+			attachments: [{ id: i + 1, filename: 'projector'.repeat(20) + '.jpg', size: 9 }],
+		})));
+	await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+})()`
+
+// Where a window has the height for it, a ticket's head stays under the bar while what
+// was written in it is read, and what is gone to from the keyboard comes to stand
+// below it. It goes with the page under a notice, whose place it would take, and in a
+// low window, which it would leave little of.
+func TestATicketsHeadStaysWhileItIsReadAndCoversNothing(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.becomeCustomerAmongColleagues()
+	p.run("a window with the height for it", chromedp.EmulateViewport(1280, 800))
+	p.goToAddress(p.portalAddressOf("Alpha printer"))
+	p.waitForText("#portal-ticket-title", "Alpha printer")
+	p.run("a long conversation", chromedp.Evaluate(drawALongConversation, nil, awaitPromise))
+
+	// Under is how far the head stands below the bar's lower edge at the end of the
+	// page, and Covered what of the conversation it lies over once that has the focus,
+	// from the last up.
+	var seen struct {
+		Under   int
+		Shown   bool
+		Covered []string
+	}
+
+	const measured = `JSON.stringify((() => {
+		const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+		window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+		const head = box('#portal-ticket');
+		const seen = { Under: Math.round(head.top - box('.topbar').bottom), Covered: [],
+			Shown: Boolean(document.elementFromPoint(head.left + 40, head.top + 30)?.closest('#portal-ticket')) };
+
+		for (const each of [...document.querySelectorAll('#portal-thread :is(summary, button)')].reverse()) {
+			each.focus();
+			if (each.getBoundingClientRect().top < box('#portal-ticket').bottom) seen.Covered.push(each.textContent.trim());
+		}
+
+		return seen;
+	})())`
+
+	p.evalJSON(measured, &seen)
+
+	if seen.Under != 0 || !seen.Shown {
+		t.Errorf("at the end of a long conversation the ticket's head stands %d pixels below the bar, to be seen: %t", seen.Under, seen.Shown)
+	}
+
+	if len(seen.Covered) > 0 {
+		t.Errorf("the ticket's head lies over %d of 40 controls that have the focus, the first of them %q", len(seen.Covered), seen.Covered[0])
+	}
+
+	for _, place := range []struct {
+		name    string
+		arrange chromedp.Action
+	}{
+		{"under a notice", chromedp.Evaluate(`document.querySelector('#restart-banner').hidden = false`, nil)},
+		{"in a low window", chromedp.Tasks{
+			chromedp.Evaluate(`document.querySelector('#restart-banner').hidden = true`, nil), chromedp.EmulateViewport(1280, 600),
+		}},
+	} {
+		p.run(place.name, place.arrange)
+		p.evalJSON(measured, &seen)
+
+		if seen.Under > -1000 {
+			t.Errorf("%s the ticket's head stands %d pixels below the bar at the end of a long conversation; want it gone with the page",
+				place.name, seen.Under)
+		}
+	}
+}
+
+// Beside a conversation's cards stand the signs of whose words they are. On a
+// telephone the cards have the whole width, with the sign before the name, under a
+// subject that has a line of its own; nothing is past the screen's edge, and whatever
+// is pressed is large enough for a finger.
+func TestOnATelephoneACustomersTicketIsReadInItsWholeWidth(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.becomeCustomerAmongColleagues()
+	p.goToAddress(p.portalAddressOf("Alpha printer"))
+	p.waitForText("#portal-ticket-title", "Alpha printer")
+	p.run("a long conversation", chromedp.Evaluate(drawALongConversation, nil, awaitPromise))
+
+	type place struct{ Left, Right, Top, Bottom int }
+
+	var seen struct {
+		Window, Page                        int
+		List, Card, Subject, Came, Sign, By place
+	}
+
+	const measured = `JSON.stringify((() => {
+		const at = (selector) => {
+			const { left, right, top, bottom } = document.querySelector(selector).getBoundingClientRect();
+			return { Left: Math.round(left), Right: Math.round(right), Top: Math.round(top), Bottom: Math.round(bottom) };
+		};
+		return { Window: document.documentElement.clientWidth, Page: document.documentElement.scrollWidth, List: at('#portal-thread'),
+			Card: at('#portal-thread details'), Subject: at('#portal-thread summary > strong'), Came: at('#portal-thread .article-came'),
+			Sign: at('#portal-thread .article-side'), By: at('#portal-thread .article-by') };
+	})())`
+
+	p.evalJSON(measured, &seen)
+
+	if seen.Sign.Right > seen.Card.Left || seen.Sign.Left < seen.List.Left || seen.Came.Top >= seen.Subject.Bottom {
+		t.Errorf("in a wide window the card, its sign, its subject and its day stand at %+v, %+v, %+v and %+v; want the sign beside the "+
+			"card and the day beside the subject", seen.Card, seen.Sign, seen.Subject, seen.Came)
+	}
+
+	p.run("on a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.evalJSON(measured, &seen)
+
+	if seen.Page > seen.Window || seen.Card.Left != seen.List.Left || seen.Card.Right != seen.List.Right {
+		t.Errorf("on a telephone %d pixels wide the page is %d wide, and a card stands from %d to %d in a list from %d to %d",
+			seen.Window, seen.Page, seen.Card.Left, seen.Card.Right, seen.List.Left, seen.List.Right)
+	}
+
+	if across := seen.Subject.Right - seen.Subject.Left; across < (seen.Card.Right-seen.Card.Left)*4/5 || seen.Came.Top < seen.Subject.Bottom {
+		t.Errorf("on a telephone a subject has %d pixels of its card's %d, and the day stands at %d where the subject ends at %d",
+			across, seen.Card.Right-seen.Card.Left, seen.Came.Top, seen.Subject.Bottom)
+	}
+
+	if seen.Sign.Top < seen.Subject.Bottom || seen.Sign.Right > seen.By.Left || seen.Sign.Left < seen.Card.Left {
+		t.Errorf("on a telephone the sign stands at %+v, whom an article is by at %+v; want the sign before the name, under the subject",
+			seen.Sign, seen.By)
+	}
+
+	if small := p.tooSmallToPress("#view-portal-ticket"); len(small) > 0 {
+		t.Errorf("too small for a finger: %s", strings.Join(small, ", "))
+	}
+}

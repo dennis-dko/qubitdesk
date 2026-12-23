@@ -211,7 +211,7 @@ func TestTheCustomerReadsTheFieldsMeantForThemInThePortal(t *testing.T) {
 
 	p.run("open his tickets", p.click(`.tab[data-view="portal"]`))
 	p.waitForText("#table-portal tbody", "Laptop fan")
-	p.run("open the ticket", p.click(`#table-portal tbody button.link`))
+	p.pressRowOf("#table-portal", "Laptop fan")
 	p.waitForText("#portal-ticket-fields", "Laptop")
 
 	if shown := p.text("#portal-ticket-fields"); !strings.Contains(shown, "Your device") || strings.Contains(shown, "Cost") {

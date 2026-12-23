@@ -196,12 +196,7 @@ function saveArticle(form) {
     body: JSON.stringify({ ...fields, attachments: await Promise.all(files.map(fileInBase64)) }),
   }), t('msg.articleWritten', 'Written'),
   async () => {
-    if (form.dataset.writtenFor === String(id)) {
-      form.reset();
-      showMailFields(form);
-    } else {
-      forgetDraft(form, String(id));
-    }
+    if (emptyTheFormOf(form, id)) showMailFields(form);
     await readTheTicketAgain(id);
   });
 }

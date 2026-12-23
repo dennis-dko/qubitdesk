@@ -72,7 +72,7 @@ func TestATextIsShownAsItWasFormatted(t *testing.T) {
 		chromedp.WaitVisible("#portal-faq-article", chromedp.ByID))
 	p.expectFormatted("#portal-faq-article-body", "tray")
 
-	p.run("open his ticket", p.click(`#table-portal tbody td.text button.link`), chromedp.WaitVisible("#portal-ticket", chromedp.ByID))
+	p.pressRowOf("#table-portal", "Printer")
 	p.waitForText("#portal-thread", "as typed")
 	p.expectFormatted("#portal-thread > li:first-child .ticket-article-body", "lid")
 }

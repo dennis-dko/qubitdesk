@@ -918,32 +918,6 @@
         </div>
       </div>
 
-      <div class="card" id="portal-ticket" hidden>
-        <div class="row">
-          <h2 id="portal-ticket-title"></h2>
-          <button type="button" class="link" id="portal-ticket-close" data-i18n="portal.backToList">back to my tickets</button>
-        </div>
-        <p class="muted" id="portal-ticket-facts"></p>
-        <!-- The fields of the installation's own the customer is to see. -->
-        <dl class="ticket-facts" id="portal-ticket-fields" hidden></dl>
-        <h3 data-i18n="ticket.articles">What was written</h3>
-        <ol class="ticket-articles" id="portal-thread"></ol>
-        <form method="post" id="form-portal-answer" class="form">
-          <h3 data-i18n="portal.answer">Answer</h3>
-          <div class="grid">
-            <label class="wide" data-i18n="field.body">Text<text-editor name="body" rows="5" required></text-editor></label>
-            <div class="wide row">
-              <button type="button" class="secondary" data-file="portal-answer-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
-              <input type="file" id="portal-answer-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
-              <span class="muted" data-files-of="portal-answer-attach"></span>
-            </div>
-          </div>
-          <div class="row">
-            <button type="submit" id="portal-answer-submit" data-i18n="portal.send">Send</button>
-          </div>
-        </form>
-      </div>
-
       <div class="card" id="portal-faq-card">
         <h2 data-i18n="faq.title">FAQ</h2>
         <p class="muted" data-i18n="portal.faqHint">Answers to what is often asked. Search by the words in an article's title, keywords or text.</p>
@@ -984,6 +958,67 @@
           </div>
           <div class="row">
             <button type="submit" id="portal-ticket-submit" data-i18n="portal.open">Open the ticket</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- One of the customer's tickets, on a screen and under an address of its own:
+         where it stands, what was written in it that a customer is shown, and the form
+         it is answered with, below the conversation rather than in its place. -->
+    <section id="view-portal-ticket" class="view" hidden>
+      <div class="card record-head" id="portal-ticket">
+        <div class="record-name">
+          <h2 id="portal-ticket-title" tabindex="-1"></h2>
+          <span class="muted" id="portal-ticket-number"></span>
+        </div>
+        <div class="row">
+          <a class="link" id="portal-ticket-close" href="#portal" data-i18n="portal.backToList">back to my tickets</a>
+          <button type="button" id="portal-ticket-answer" data-i18n="portal.answer">Answer</button>
+        </div>
+      </div>
+
+      <details class="card fold-card" id="portal-ticket-information" open>
+        <summary><h2 data-i18n="ticket.information">Ticket information</h2></summary>
+        <dl class="record-facts" id="portal-ticket-facts"></dl>
+        <p class="record-foot" id="portal-ticket-created"></p>
+      </details>
+
+      <!-- The fields of the installation's own the customer is to see, where the
+           ticket holds any. -->
+      <details class="card fold-card" id="portal-ticket-more" open hidden>
+        <summary><h2 data-i18n="ticket.furtherInformation">Further information</h2></summary>
+        <dl class="record-facts" id="portal-ticket-fields"></dl>
+      </details>
+
+      <details class="card fold-card" id="portal-conversation" open>
+        <summary><h2><span data-i18n="ticket.conversation">Communication history</span> <span class="conversation-count" aria-live="polite"></span></h2></summary>
+        <form method="post" id="form-portal-conversation" class="form list-narrow conversation-bar" role="search" data-no-draft>
+          <label><span class="visually-hidden" data-i18n="conversation.search">Search the communication history</span><input type="search" name="text" maxlength="255" data-not-an-edit data-i18n-placeholder="conversation.searchHint" placeholder="words, a name or a file"></label>
+          <label data-i18n="field.from">From<input type="date" name="from" data-not-an-edit></label>
+          <label data-i18n="field.to">To<input type="date" name="to" data-not-an-edit></label>
+          <label class="switch"><input type="checkbox" name="own" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.own">Only mine</span></label>
+          <button type="button" class="link" data-order="oldest" data-i18n="ticket.created">Created</button>
+        </form>
+        <ol class="conversation" id="portal-thread"></ol>
+        <p class="muted conversation-nothing" hidden></p>
+      </details>
+
+      <div class="card" id="portal-answer-card">
+        <h2 data-i18n="portal.answer">Answer</h2>
+        <!-- In place of the form where the ticket takes no answer. -->
+        <p class="muted" id="portal-no-answer" hidden></p>
+        <form method="post" id="form-portal-answer" class="form">
+          <div class="grid">
+            <label class="wide" data-i18n="field.body">Text<text-editor name="body" rows="5" required></text-editor></label>
+            <div class="wide row">
+              <button type="button" class="secondary" data-file="portal-answer-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
+              <input type="file" id="portal-answer-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
+              <span class="muted" data-files-of="portal-answer-attach"></span>
+            </div>
+          </div>
+          <div class="row">
+            <button type="submit" id="portal-answer-submit" data-i18n="portal.send">Send</button>
           </div>
         </form>
       </div>
@@ -4162,6 +4197,7 @@
   <script src="/ticketpreview.js"></script>
   <script src="/ticketsearch.js"></script>
   <script src="/ticketcounter.js"></script>
+  <script src="/conversation.js"></script>
   <script src="/ticket.js"></script>
   <script src="/ticketform.js"></script>
   <script src="/ticketarticle.js"></script>

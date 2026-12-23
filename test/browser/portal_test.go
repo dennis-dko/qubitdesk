@@ -26,10 +26,10 @@ import (
 // A customer opens a ticket in the portal and follows it there: given the
 // portal from the agents' side, they sign in with the password they were given
 // and choose their own, open a ticket on the screen of their tickets - not asked
-// for a queue where the portal offers one - find it listed, read the agent's
-// answer, and answer the ticket the agent closed, with a file, which opens it
-// again. A file chosen in either form is named beside its button until the form
-// is sent, because the browser's own field holding it is out of sight.
+// for a queue where the portal offers one - which brings it up with its file, find
+// it listed, read the agent's answer, and answer the ticket the agent closed, with a
+// file, which opens it again. A file chosen in either form is named beside its button
+// until the form is sent, because the browser's own field holding it is out of sight.
 func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 	t.Parallel()
 
@@ -55,6 +55,9 @@ func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 		chromedp.SetUploadFiles(`#form-portal-ticket [name="files"]`, []string{screenshot}, chromedp.ByQuery))
 	p.waitForText(`[data-files-of="portal-ticket-attach"]`, "flicker.txt")
 	p.run("send it", p.click("#portal-ticket-submit"))
+	p.waitForText("#portal-ticket-title", "Screen flickers")
+	p.waitForText("#portal-thread .file-marks", "flicker.txt 1 kB")
+	p.run("back to his tickets", p.click("#portal-ticket-close"))
 	p.waitForText("#table-portal tbody", "Screen flickers")
 
 	if left := p.text(`[data-files-of="portal-ticket-attach"]`); left != "" {
@@ -102,8 +105,7 @@ func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 		}
 	}
 
-	p.run("open it", p.click(`#table-portal tbody td.text button.link`),
-		chromedp.WaitVisible("#portal-ticket", chromedp.ByID))
+	p.pressRowOf("#table-portal", "Screen flickers")
 	p.waitForText("#portal-thread", "Please try another cable.")
 
 	if thread := p.text("#portal-thread"); strings.Contains(thread, "graphics card") {

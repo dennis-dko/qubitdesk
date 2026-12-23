@@ -262,6 +262,7 @@ func TestACustomersLineOpensItsTicketWhereverItIsPressed(t *testing.T) {
 	p.run("press its state", chromedp.Evaluate(`getSelection().removeAllRanges()`, nil),
 		p.click(`#table-portal tr:nth-child(2) td[data-column="state"]`))
 	p.waitForText("#portal-ticket-title", "Alpha printer")
+	p.run("back to the list", p.click("#portal-ticket-close"))
 
 	p.makeThroughTheAPI(`await send('/portal/tickets', { body: 'It is blue.',
 		title: 'The projector in the large meeting room shows nothing but a blue screen and switches itself off after ten minutes' });`)

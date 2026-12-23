@@ -79,11 +79,9 @@ var notInTheTour = map[string]string{
 	"form-faq-article":               "opens in a window from \"+ New article\" on the knowledge base's card, which a step shows",
 	"the card holding #tour-restart": "the walk through itself, started again from here",
 	"sync-card":                      "the directory's step describes the run below the directory",
-	"ticket-detail":                  "one ticket, shown only once it is opened from the list, whose step says how",
 	"configitem-detail":              "one item, shown only once it is opened from the list or added, whose step says how",
 	"itsmchange-detail":              "one change, shown only once it is opened from the list or added, whose step says how",
 	"faq-article":                    "one article, shown only once it is opened from the search, whose step says how",
-	"portal-ticket":                  "one of the customer's tickets, shown only once it is opened from the list, whose step says how",
 }
 
 // screenCard is a card on one of the screens, and every id inside it -
@@ -216,8 +214,15 @@ func screenCards(t *testing.T, html string) []screenCard {
 // because every target it had still existed.
 //
 // A step that rings something inside a card counts for the card, so the month
-// stands for the calendar's card and the accounts table for the users'.
+// stands for the calendar's card and the accounts table for the users'. A card on
+// a screen no place leads to needs neither: that is one record's own, shown only
+// once it is opened from its list, whose step says how.
 func TestEveryCardIsInTheTour(t *testing.T) {
+	places := map[string]bool{}
+	for _, place := range regexp.MustCompile(`data-view="([^"]+)"`).FindAllStringSubmatch(asset(t, "/"), -1) {
+		places["view-"+place[1]] = true
+	}
+
 	targets := map[string]bool{}
 	for _, match := range tourTargetPattern.FindAllStringSubmatch(tourSection(t), -1) {
 		targets[strings.TrimPrefix(match[1], "#")] = true
@@ -236,6 +241,10 @@ func TestEveryCardIsInTheTour(t *testing.T) {
 		_, leftOut := notInTheTour[card.name]
 
 		switch {
+		case !places[card.view]:
+			if leftOut {
+				t.Errorf("notInTheTour says why %s is in no step, which a card of one record's own screen need not be", card.name)
+			}
 		case walked && leftOut:
 			t.Errorf("%s is in the tour, and notInTheTour still says why it is not", card.name)
 		case !walked && !leftOut:
