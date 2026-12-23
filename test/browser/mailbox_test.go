@@ -33,7 +33,9 @@ func mailboxOnLoopback(t *testing.T) int {
 //
 // It is kept out of the minute's reading until its message is in, or the turn
 // of a minute between the save and the press takes the message in first and
-// leaves the press nothing to say.
+// leaves the press nothing to say. And a row is pressed once the page is at rest:
+// the mailboxes are drawn again after a reading has said what came of it, and a
+// press on a row about to be replaced presses nothing.
 func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 	t.Parallel()
 
@@ -81,6 +83,7 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 
 	p.run("read it again", p.click(`#table-mailbox tbody button[data-action="read"]`))
 	p.waitForText("#toast", "0 ticket(s) opened, 0 answer(s) written.")
+	p.atRest()
 
 	// Reading again what failed answers as a reading does, so the request is
 	// what tells the two apart.
@@ -107,6 +110,7 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 		}
 	}
 
+	p.atRest()
 	p.run("open it again", p.click(`#table-mailbox tbody button[data-action="edit"]`))
 
 	if comment := p.value(`#form-mailbox [name="comment"]`); comment != "The provider's, until March" {
@@ -117,8 +121,6 @@ func TestAMailboxIsSetUpCheckedAndReadOnItsCard(t *testing.T) {
 		chromedp.SendKeys(`#form-mailbox [name="password"]`, "guessed", chromedp.ByQuery),
 		p.click("#mailbox-submit"))
 	p.waitForText("#toast", "Mailbox saved")
-	// The saved row reads as it did, so nothing on screen says the list has been
-	// drawn again; pressing a row the drawing is about to replace pressed nothing.
 	p.atRest()
 
 	p.run("read it with the wrong one", p.click(`#table-mailbox tbody button[data-action="read"]`))
