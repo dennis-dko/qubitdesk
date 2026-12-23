@@ -192,15 +192,16 @@ func (w widgetTable) save(ctx context.Context, widget *model.DashboardWidget, ow
 }
 
 func (w widgetTable) update(ctx context.Context, widget *model.DashboardWidget, ownerID uint) (*model.DashboardWidget, error) {
-	changed, err := w.exec(ctx, "UPDATE "+w.table+" SET search_id = ?, kind = ?, title = ?, rows_shown = ?, "+
-		"breakdown = ?, refresh_seconds = ? WHERE id = ? AND "+w.owner+" = ?",
+	found, err := w.updateOwned(ctx, w.table, widget.ID, w.owner, ownerID,
+		"UPDATE "+w.table+" SET search_id = ?, kind = ?, title = ?, rows_shown = ?, "+
+			"breakdown = ?, refresh_seconds = ? WHERE id = ? AND "+w.owner+" = ?",
 		widget.SearchID, string(widget.Kind), widget.Title, widget.Rows, widget.Breakdown, widget.RefreshSeconds,
 		widget.ID, ownerID)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
 
-	if changed == 0 {
+	if !found {
 		return nil, apperror.NotFound("widget", strconv.FormatUint(uint64(widget.ID), 10))
 	}
 

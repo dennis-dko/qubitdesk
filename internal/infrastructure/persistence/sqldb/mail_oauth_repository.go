@@ -107,13 +107,13 @@ func (r *MailOAuthProfileRepository) SetRefreshToken(ctx context.Context, id uin
 		moment = at.UTC()
 	}
 
-	affected, err := r.exec(ctx,
-		"UPDATE mail_oauth_profiles SET refresh_token = ?, authorized_at = ? WHERE id = ?", sealed, moment, id)
+	found, err := r.update(ctx, "mail_oauth_profiles",
+		"UPDATE mail_oauth_profiles SET refresh_token = ?, authorized_at = ? WHERE id = ?", id, sealed, moment, id)
 	if err != nil {
 		return apperror.Internal(err)
 	}
 
-	if affected == 0 {
+	if !found {
 		return apperror.NotFound("mailoauth", strconv.FormatUint(uint64(id), 10))
 	}
 

@@ -212,6 +212,31 @@ func (b base) update(
 	return b.exists(ctx, table, id)
 }
 
+// updateOwned is update for a row that is somebody's, whom the column owner
+// names: another's is not there either, which its id alone would not say.
+func (b base) updateOwned(
+	ctx context.Context,
+	table string, id uint,
+	owner string, ownerID uint,
+	query string, args ...any,
+) (found bool, err error) {
+	affected, err := b.exec(ctx, query, args...)
+	if err != nil {
+		return false, err
+	}
+
+	if affected > 0 {
+		return true, nil
+	}
+
+	var owned int
+
+	err = b.db.QueryRowContext(ctx,
+		b.rebind("SELECT COUNT(*) FROM "+table+" WHERE id = ? AND "+owner+" = ?"), id, ownerID).Scan(&owned)
+
+	return owned > 0, err
+}
+
 // exists reports whether a row with this id is present.
 //
 // The table name is interpolated rather than bound: it never comes from a

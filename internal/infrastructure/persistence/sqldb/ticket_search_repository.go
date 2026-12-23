@@ -95,13 +95,14 @@ func (r *TicketSearchRepository) Save(ctx context.Context, search *model.TicketS
 }
 
 func (r *TicketSearchRepository) Update(ctx context.Context, search *model.TicketSearch) (*model.TicketSearch, error) {
-	changed, err := r.exec(ctx, "UPDATE ticket_searches SET name = ?, query = ?, shared = ? WHERE id = ? AND user_id = ?",
+	found, err := r.updateOwned(ctx, "ticket_searches", search.ID, "user_id", search.UserID,
+		"UPDATE ticket_searches SET name = ?, query = ?, shared = ? WHERE id = ? AND user_id = ?",
 		search.Name, search.Query, search.Shared, search.ID, search.UserID)
 	if err != nil {
 		return nil, err
 	}
 
-	if changed == 0 {
+	if !found {
 		return nil, apperror.NotFound("search", strconv.FormatUint(uint64(search.ID), 10))
 	}
 

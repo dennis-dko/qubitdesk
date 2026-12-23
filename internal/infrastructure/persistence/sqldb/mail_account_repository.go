@@ -103,16 +103,17 @@ func (r *MailAccountRepository) Save(ctx context.Context, account *model.MailAcc
 }
 
 func (r *MailAccountRepository) Update(ctx context.Context, account *model.MailAccount) (*model.MailAccount, error) {
-	changed, err := r.exec(ctx,
+	found, err := r.update(ctx, "mail_accounts",
 		"UPDATE mail_accounts SET name = ?, host = ?, port = ?, username = ?, password = ?, security = ?, "+
 			"folder = ?, queue_id = ?, active = ?, oauth_profile_id = ? WHERE id = ?",
+		account.ID,
 		account.Name, account.Host, account.Port, account.Username, account.Password, string(account.Security),
 		account.Folder, account.QueueID, account.Active, account.OAuthProfileID, account.ID)
 	if err != nil {
 		return nil, err
 	}
 
-	if changed == 0 {
+	if !found {
 		return nil, apperror.NotFound("mailbox", strconv.FormatUint(uint64(account.ID), 10))
 	}
 

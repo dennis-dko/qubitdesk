@@ -124,9 +124,11 @@ func (r *WorkOrderRepository) Create(ctx context.Context, order *model.WorkOrder
 }
 
 func (r *WorkOrderRepository) Update(ctx context.Context, order *model.WorkOrder) (*model.WorkOrder, error) {
-	affected, err := r.exec(ctx, "UPDATE work_orders SET title = ?, instruction = ?, report = ?, state_id = ?, "+
-		"type_id = ?, agent_id = ?, planned_start_at = ?, planned_end_at = ?, actual_start_at = ?, "+
-		"actual_end_at = ?, planned_minutes = ?, accounted_minutes = ?, changed_at = ?, changed_by = ? WHERE id = ?",
+	found, err := r.update(ctx, "work_orders",
+		"UPDATE work_orders SET title = ?, instruction = ?, report = ?, state_id = ?, "+
+			"type_id = ?, agent_id = ?, planned_start_at = ?, planned_end_at = ?, actual_start_at = ?, "+
+			"actual_end_at = ?, planned_minutes = ?, accounted_minutes = ?, changed_at = ?, changed_by = ? WHERE id = ?",
+		order.ID,
 		order.Title, order.Instruction, order.Report, order.StateID, order.TypeID, order.AgentID,
 		order.PlannedStartAt, order.PlannedEndAt, order.ActualStartAt, order.ActualEndAt, order.PlannedMinutes,
 		order.AccountedMinutes, order.ChangedAt, order.ChangedBy, order.ID)
@@ -134,7 +136,7 @@ func (r *WorkOrderRepository) Update(ctx context.Context, order *model.WorkOrder
 		return nil, apperror.Internal(err)
 	}
 
-	if affected == 0 {
+	if !found {
 		return nil, apperror.NotFound("workorder", strconv.FormatUint(uint64(order.ID), 10))
 	}
 

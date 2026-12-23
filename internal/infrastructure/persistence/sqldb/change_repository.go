@@ -162,9 +162,11 @@ func (r *ChangeRepository) Create(
 }
 
 func (r *ChangeRepository) Update(ctx context.Context, change *model.Change) (*model.Change, error) {
-	affected, err := r.exec(ctx, "UPDATE changes SET title = ?, description = ?, justification = ?, manager_id = ?, "+
-		"builder_id = ?, category_id = ?, impact_id = ?, priority_id = ?, state_id = ?, requested_at = ?, "+
-		"changed_at = ?, changed_by = ? WHERE id = ?",
+	found, err := r.update(ctx, "changes",
+		"UPDATE changes SET title = ?, description = ?, justification = ?, manager_id = ?, "+
+			"builder_id = ?, category_id = ?, impact_id = ?, priority_id = ?, state_id = ?, requested_at = ?, "+
+			"changed_at = ?, changed_by = ? WHERE id = ?",
+		change.ID,
 		change.Title, change.Description, change.Justification, change.ManagerID, change.BuilderID,
 		change.CategoryID, change.ImpactID, change.PriorityID, change.StateID, change.RequestedAt, change.ChangedAt,
 		change.ChangedBy, change.ID)
@@ -172,7 +174,7 @@ func (r *ChangeRepository) Update(ctx context.Context, change *model.Change) (*m
 		return nil, apperror.Internal(err)
 	}
 
-	if affected == 0 {
+	if !found {
 		return nil, apperror.NotFound("change", strconv.FormatUint(uint64(change.ID), 10))
 	}
 
