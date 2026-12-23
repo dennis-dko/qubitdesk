@@ -1209,8 +1209,9 @@
         </div>
         <div class="lane-main">
           <div class="card" id="ticket-search-card">
-            <!-- The search: words in every ticket there is, and behind its button
-                 whatever else one can be found by, each acting as it is chosen. -->
+            <!-- The search: words in the tickets of the team marked beside it, and
+                 behind its button whatever else one can be found by, each acting
+                 as it is chosen. -->
             <form method="post" id="form-ticket-filter" class="form" role="search" data-no-draft>
               <div class="search-line">
                 <label><span class="visually-hidden" data-i18n="ticket.search">Search</span><input type="search" name="text" maxlength="255" data-i18n-placeholder="ticket.searchHint" placeholder="a number, or words from a title or an article"></label>
@@ -1278,8 +1279,11 @@
           <div class="card" id="ticket-list-card">
             <div class="card-head">
               <div>
-                <h2 data-i18n="ticket.list">Ticket overview</h2>
-                <p class="muted" id="ticket-list-said" aria-live="polite"></p>
+                <h2 id="ticket-list-title" tabindex="-1" data-i18n="ticket.list">Ticket overview</h2>
+                <div class="list-said">
+                  <p class="muted" id="ticket-list-said" aria-live="polite"></p>
+                  <button type="button" class="link" id="ticket-search-wider" hidden data-i18n="ticket.searchWider">search in every team</button>
+                </div>
               </div>
               <!-- Narrows whatever the list shows, as it is typed and chosen, and
                    goes when it is asked for something else. -->

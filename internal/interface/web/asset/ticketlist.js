@@ -18,11 +18,11 @@ const TO_DO = 'unfinished=true';
 /** The lists over the teams: what is still to do in the reader's own, and in every one they reach. */
 const TEAM_LISTS = [
   {
-    query: `queue=mine&${TO_DO}`,
+    query: teamQuery('mine'),
     label: () => t('field.followed', 'My teams'),
     holds: (team) => team.followed,
   },
-  { query: TO_DO, label: () => t('field.allTeams', 'All teams'), holds: () => true },
+  { query: teamQuery(''), label: () => t('field.allTeams', 'All teams'), holds: () => true },
 ];
 
 /** Where the lanes stand under each other, as app.css puts them. */
@@ -78,9 +78,50 @@ function listShows(query) {
     && (!words || words === $('#form-ticket-narrow').elements.q.value.trim());
 }
 
-/** A team's tickets still to do, as the list is asked for them. */
-function teamQuery(id) {
-  return `queue=${id}&${TO_DO}`;
+/**
+ * A team's tickets still to do, as the list is asked for them: by the team's id,
+ * "mine" for the reader's own teams, or nothing for every one.
+ */
+function teamQuery(team) {
+  return team ? `queue=${team}&${TO_DO}` : TO_DO;
+}
+
+/** Every team's list with what it is called: the two over the teams, and each team's by where it stands. */
+function teamLists() {
+  const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
+
+  return [
+    ...TEAM_LISTS.map(({ query, label }) => ({ query, name: label() })),
+    ...cache.ticketQueues.map((queue) => ({ query: teamQuery(queue.id), name: queuePath(queue, byId) })),
+  ];
+}
+
+/**
+ * The team's list that is shown, or in whose team words are looked for, finished
+ * tickets among them. Nothing where the list was asked by anything further.
+ */
+function teamListAsked() {
+  const asked = askedTickets();
+  const further = [...asked.keys()].some((name) => !['queue', 'text', 'unfinished', 'sort', 'order'].includes(name));
+  if (further) return undefined;
+
+  const query = teamQuery(asked.get('queue'));
+
+  return teamLists().find((list) => list.query === query);
+}
+
+/**
+ * Looks for words in what a team's tickets say, the finished ones among them, or
+ * in every team's where no list is given. Without words that team's list is back.
+ */
+function lookForWords(words, list) {
+  const team = new URLSearchParams(list?.query).get('queue');
+  if (!words) return showTickets(teamQuery(team));
+
+  const query = new URLSearchParams({ text: words });
+  if (team) query.set('queue', team);
+
+  return showTickets(query.toString());
 }
 
 /** A query in the order the list shows tickets in: the newest first, unless it names another. */
@@ -396,21 +437,28 @@ function sayWhatIsListed(total) {
     : fillIn(t('ticket.count', '{0} tickets'), [fmtCount(total)]);
   const said = `${listedAs()} · ${tickets}`;
   const over = $('#ticket-list-said');
+  const asked = askedTickets();
 
   if (over.textContent !== said) over.textContent = said;
+
+  // Words looked for in one team, or in the reader's own, can be looked for in every one.
+  $('#ticket-search-wider').hidden = !(asked.has('text') && asked.has('queue') && teamListAsked());
 }
 
 /**
  * What the list shows, in words: the team, the kept search, the counter on the bar
- * or the overview's tile that asks for it, or that it was searched for.
+ * or the overview's tile that asks for it, or that it was searched for and in which
+ * team.
  */
 function listedAs() {
-  const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
-  const teams = cache.ticketQueues.map((queue) => ({ query: teamQuery(queue.id), name: queuePath(queue, byId) }));
-  const asked = [...TEAM_LISTS, ...teams, ...cache.savedSearches, ...COUNTED_LISTS, ...OVERVIEW_TILES]
+  const asked = [...teamLists(), ...cache.savedSearches, ...COUNTED_LISTS, ...OVERVIEW_TILES]
     .find(({ query }) => listShows(query));
+  if (asked) return asked.name ?? asked.label();
 
-  return asked ? (asked.name ?? asked.label()) : t('ticket.found', 'Search result');
+  const found = t('ticket.found', 'Search result');
+  const team = askedTickets().has('queue') ? teamListAsked() : undefined;
+
+  return team ? `${found} · ${team.name}` : found;
 }
 
 // ------------------------------------------------------------------ the teams
@@ -455,6 +503,7 @@ function drawTicketTeams() {
     return el('li', {}, lanePick(query, label(), teamNumbers({ free: sum('free'), all: sum('all') })));
   }), ...below(null));
 
+  markWhatIsAsked();
   backToTheTeam();
 }
 
@@ -524,14 +573,19 @@ function lanePick(query, name, beside = null, icon = null) {
     type: 'button',
     class: 'lane-pick',
     'data-tickets': query,
-    'aria-current': String(listShows(query)),
     onclick: () => pickTickets(query),
   }, iconOf(icon), el('span', { class: 'lane-name', text: name }), beside);
 }
 
-/** Marks the team or the kept search the list shows. */
+/** Marks the kept search the list shows, and the team whose tickets it shows or looks for words in. */
 function markWhatIsAsked() {
-  for (const pick of $$('.lane-pick')) pick.setAttribute('aria-current', String(listShows(pick.dataset.tickets)));
+  const team = teamListAsked()?.query;
+
+  for (const pick of $$('.lane-pick')) {
+    const { tickets } = pick.dataset;
+
+    pick.setAttribute('aria-current', String(tickets === team || listShows(tickets)));
+  }
 }
 
 /** Shows the tickets of what was picked. */

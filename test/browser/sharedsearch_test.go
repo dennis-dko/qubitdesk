@@ -61,12 +61,15 @@ func TestASearchSharedFromTheTicketListIsOfferedToTheOtherAgents(t *testing.T) {
 	p.readyAdminAgain()
 
 	p.run("open the tickets", p.openScreen("tickets"))
-	p.run("open the search to change it", p.click(savedSearch("text=jams")+` [data-action="edit"]`))
+	p.run("run the search, and open it to change it", p.click(savedSearch("text=jams")+" .lane-pick"),
+		p.click(savedSearch("text=jams")+` [data-action="edit"]`))
 	p.waitForText("#ticket-saved-form-title", "Change the saved search")
 	p.run("call it differently, and keep it", chromedp.SendKeys(`#form-ticket-saved [name="name"]`, "Printers", chromedp.ByQuery),
 		p.click(`#form-ticket-saved [name="shared"]`), p.click(`#form-ticket-saved button[type="submit"]`))
 	p.waitGone("#form-ticket-saved")
 	p.waitForText("#ticket-saved", "Printers")
+	p.waitEvaluates("the search the list shows still marked, under its other name",
+		`document.querySelector('#ticket-saved [aria-current="true"] .lane-name')?.textContent ?? ''`, "Printers")
 
 	type search struct {
 		Name   string `json:"name"`

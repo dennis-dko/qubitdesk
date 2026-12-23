@@ -67,7 +67,7 @@ first — `task readme:pictures` takes them again.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="doc/image/ticketlist.png" alt="The Tickets screen: the teams with how many of their tickets are free and how many are still to do, the saved searches, the search over every ticket, and the list - each ticket's priority, unread articles, number, title, state, lock, team, responsible agent, owner, organisation, last change and age, with two marked overdue and two holding a message nobody has read">
+      <img src="doc/image/ticketlist.png" alt="The Tickets screen: the teams with how many of their tickets are free and how many are still to do, the saved searches, the search, and the list - each ticket's priority, unread articles, number, title, state, lock, team, responsible agent, owner, organisation, last change and age, with two marked overdue and two holding a message nobody has read">
       <p><b>The tickets still to do, first.</b> Picked by team or by a saved search, found by the words written in them, ordered by every column; what is unread, watched, locked or overdue shows in the line.</p>
     </td>
     <td width="50%" valign="top">

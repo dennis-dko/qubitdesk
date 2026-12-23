@@ -2340,6 +2340,7 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
 .list-narrow > label { flex: 1 1 180px; }
 .list-narrow :is(input, select) { font-size: 14px; min-height: 40px; padding-inline: 16px; }
 .card-head p { margin: 2px 0 0; }
+.list-said { align-items: baseline; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 
 /* A row that opens its ticket wherever it is pressed. */
 tr.opens { cursor: pointer; }

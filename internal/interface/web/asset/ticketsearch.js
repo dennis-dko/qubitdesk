@@ -128,6 +128,7 @@ async function loadSavedSearches() {
     list.append(el('li', { class: 'muted', text: t('ticket.noneSaved', 'None yet. A search is kept under its criteria.') }));
   }
 
+  markWhatIsAsked();
   backToTheSearch();
 }
 
@@ -266,17 +267,15 @@ function wireTicketSearch() {
   const search = $('#form-ticket-filter');
   const saved = $('#form-ticket-saved');
 
-  // The words are asked for once they are sent, in every ticket there is, and a
-  // criterion as it is chosen. What cannot be seen is not asked: put away, the
-  // criteria of the list before would have narrowed a search for a number to one
-  // team's tickets.
+  // The words are asked for once they are sent, in the team marked beside the
+  // list, and a criterion as it is chosen. What cannot be seen is not asked: put
+  // away, the criteria of the list before would have narrowed a search for a
+  // number to the state or the priority they were left at.
   search.addEventListener('submit', (e) => {
     e.preventDefault();
 
-    const words = search.elements.text.value.trim();
-
-    if (!$('#ticket-search').hidden) showTickets(searchedTickets().toString(), { refined: true });
-    else showTickets(words ? new URLSearchParams({ text: words }).toString() : null);
+    if ($('#ticket-search').hidden) lookForWords(search.elements.text.value.trim(), teamListAsked());
+    else showTickets(searchedTickets().toString(), { refined: true });
 
     // Sent by its button or by Enter, rather than because the box was emptied.
     if (e.submitter) seeTheTickets();
@@ -286,6 +285,12 @@ function wireTicketSearch() {
   });
   search.elements.text.addEventListener('input', () => {
     if (!search.elements.text.value && askedTickets().has('text')) search.requestSubmit();
+  });
+
+  // The button goes once it was pressed, and the focus to what it changed.
+  $('#ticket-search-wider').addEventListener('click', () => {
+    $('#ticket-list-title').focus({ preventScroll: true });
+    lookForWords(askedTickets().get('text'));
   });
 
   $('#ticket-search-more').addEventListener('click', () => showTheCriteria($('#ticket-search').hidden));

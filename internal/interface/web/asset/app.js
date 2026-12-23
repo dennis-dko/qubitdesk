@@ -19854,8 +19854,9 @@ const TOUR_STEPS = [
     permission: 'tickets:read',
     title: () => t('tour.ticketSearch.title', 'Finding any ticket'),
     text: () => t('tour.ticketSearch.text',
-      'Look for a number, or for words from a title or an article, in finished tickets as well. More criteria '
-      + 'narrow the list as you choose them, and what it shows is kept there as a search under a name.'),
+      'Look for a number, or for words from a title or an article, in finished tickets as well: in the team marked '
+      + 'beside the list, or in every one. More criteria narrow the list as you choose them, and what it shows is '
+      + 'kept there as a search under a name.'),
   },
   {
     target: '#ticket-list-card',

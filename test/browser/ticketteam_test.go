@@ -14,6 +14,10 @@ const teamsInSight = `[...document.querySelectorAll('#ticket-teams .lane-pick')]
 	.map((pick) => pick.querySelector('.lane-name').textContent + ' ' +
 		pick.querySelector('.lane-count > [aria-hidden]').textContent).join(', ')`
 
+// teamMarked reads which team beside the ticket list is marked as the one it shows.
+const teamMarked = `[...document.querySelectorAll('#ticket-teams [aria-current="true"] .lane-name')]
+	.map((name) => name.textContent).join('|')`
+
 // The teams stand beside the tickets as the tree they are, each with what is
 // still to do in it: the free tickets, and all of them. A finished one counts in
 // none, and what stands in a team below another is that team's alone. A team
@@ -42,18 +46,15 @@ func TestTheTeamsSayWhatStandsInThemAndListIt(t *testing.T) {
 		"My teams 0 | 0, All teams 2 | 3, Junk 0 | 0, Service Desk 1 | 2, Monitoring 0 | 0, Printers 1 | 1")
 	p.waitForText("#ticket-list-said", "All teams · 3 tickets")
 
-	marked := `[...document.querySelectorAll('#ticket-teams [aria-current="true"] .lane-name')]
-		.map((name) => name.textContent).join('|')`
-
 	p.pickTeam("Service Desk")
 	p.waitEvaluates("what is to do at the desk itself", listedTitles, "Screen dark|Server down")
 	p.waitForText("#ticket-list-said", "Service Desk · 2 tickets")
-	p.waitEvaluates("the team marked", marked, "Service Desk")
+	p.waitEvaluates("the team marked", teamMarked, "Service Desk")
 
 	p.pickTeam("Printers")
 	p.waitEvaluates("what is to do in the team below it", listedTitles, "Printer jams")
 	p.waitForText("#ticket-list-said", "Service Desk › Printers · 1 ticket")
-	p.waitEvaluates("the other team marked", marked, "Printers")
+	p.waitEvaluates("the other team marked", teamMarked, "Printers")
 
 	var opened bool
 
@@ -67,6 +68,7 @@ func TestTheTeamsSayWhatStandsInThemAndListIt(t *testing.T) {
 	p.waitEvaluates("the ticket opened elsewhere listed", listedTitles, "Toner low|Printer jams")
 	p.waitEvaluates("and counted", teamsInSight,
 		"My teams 0 | 0, All teams 3 | 4, Junk 0 | 0, Service Desk 1 | 2, Monitoring 0 | 0, Printers 2 | 2")
+	p.waitEvaluates("the team still marked once the teams were drawn anew", teamMarked, "Printers")
 
 	const folded = "My teams 0 | 0, All teams 3 | 4, Junk 0 | 0, Service Desk 1 | 2"
 

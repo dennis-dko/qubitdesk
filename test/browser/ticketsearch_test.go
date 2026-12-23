@@ -137,3 +137,66 @@ func TestATicketIsFoundByTheCriteriaInSight(t *testing.T) {
 		t.Errorf("the criteria taken back still say %q and priority %q", words, chosen)
 	}
 }
+
+// Words are looked for in the team that was chosen, its finished tickets among
+// them, and the list says so and offers to look in every team instead. The words
+// taken back, the team's own tickets are back. Until a team was chosen they are
+// looked for in every one.
+func TestWordsAreLookedForInTheTeamThatWasChosen(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		const printers = await send('/queues', { name: 'Printers', parentId: desk.id });
+		const closed = (await api('/ticket-states')).items.find((state) => state.name === 'closed');
+		await send('/tickets', { title: 'Server down', queueId: desk.id, body: 'Nothing answers.' });
+		const old = await send('/tickets', { title: 'Printer gone', queueId: printers.id, body: 'It answers no more.' });
+		await api('/tickets/' + old.id, { method: 'PUT', body: JSON.stringify({ stateId: closed.id }) });
+		await send('/tickets', { title: 'Printer jams', queueId: printers.id, body: 'It answers with paper.' });
+		await send('/tickets', { title: 'Toner low', queueId: printers.id, body: 'It is low.' });`)
+
+	const (
+		wider = "#ticket-search-wider"
+		all   = "Printer jams|Printer gone|Server down"
+	)
+
+	p.run("open the tickets", p.openScreen("tickets"))
+	p.waitForText("#ticket-list-said", "All teams · 3 tickets")
+
+	p.submitSearch(ticketWords, "answers")
+	p.waitEvaluates("no team chosen, so what any of them says", listedTitles, all)
+
+	if p.visible(wider) {
+		t.Error("the words were looked for in every team, and the list offers to look in every team")
+	}
+
+	p.pickTeam("Printers")
+	p.waitEvaluates("what is to do with the printers", listedTitles, "Toner low|Printer jams")
+
+	p.submitSearch(ticketWords, "answers")
+	p.waitEvaluates("what the printers' tickets say, the finished one's included", listedTitles, "Printer jams|Printer gone")
+	p.waitForText("#ticket-list-said", "Search result · Service Desk › Printers · 2 tickets")
+	p.waitEvaluates("the team still marked", teamMarked, "Printers")
+
+	p.run("look in every team instead", p.click(wider))
+	p.waitEvaluates("what any team says", listedTitles, all)
+	p.waitForText("#ticket-list-said", "Search result · 3 tickets")
+	p.waitEvaluates("every team marked", teamMarked, "All teams")
+
+	if p.visible(wider) {
+		t.Error("the words are looked for in every team now, and the list still offers it")
+	}
+
+	// The button that was pressed has gone, and the focus with it if nothing takes it.
+	p.waitEvaluates("the focus on what the button changed", `document.activeElement.id`, "ticket-list-title")
+
+	p.pickTeam("Printers")
+	p.submitSearch(ticketWords, "answers")
+	p.waitEvaluates("what the printers' tickets say again", listedTitles, "Printer jams|Printer gone")
+
+	p.searchFor(ticketWords, "")
+	p.waitEvaluates("the team's own tickets once the box is empty", listedTitles, "Toner low|Printer jams")
+	p.waitForText("#ticket-list-said", "Service Desk › Printers · 2 tickets")
+}
