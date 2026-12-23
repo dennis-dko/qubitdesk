@@ -65,7 +65,12 @@ type TicketService interface {
 
 // TicketListFilter is what a listing asks for: a page, and what narrows it.
 type TicketListFilter struct {
-	QueueID  uint
+	// QueueIDs narrow the listing to tickets in these queues, and Followed to
+	// those in the queues the caller chose as theirs, which is none where they
+	// chose none. Where both are asked for, a queue of either takes a ticket.
+	QueueIDs []uint
+	Followed bool
+
 	StateIDs []uint
 
 	// Unfinished narrows the listing to tickets somebody still has to do

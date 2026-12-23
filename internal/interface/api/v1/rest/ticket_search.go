@@ -1,6 +1,7 @@
 package rest
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -22,7 +23,7 @@ func ticketListFilter(c *gofr.Context, caller *service.Principal) (service.Ticke
 // parameter's value by its name: the request's own, or a saved search's, so
 // that a search is read when it is saved exactly as it will be when it is run.
 func listingFilter(param func(string) string, caller *service.Principal) (service.TicketListFilter, error) {
-	queue, err := paramUint(param, "queue")
+	queues, followed, err := queryQueues(param)
 	if err != nil {
 		return service.TicketListFilter{}, err
 	}
@@ -62,8 +63,8 @@ func listingFilter(param func(string) string, caller *service.Principal) (servic
 		return service.TicketListFilter{}, err
 	}
 
-	searched.QueueID, searched.StateIDs, searched.Unfinished, searched.OwnerID = queue, states,
-		param("unfinished") == "true", owner
+	searched.QueueIDs, searched.Followed = queues, followed
+	searched.StateIDs, searched.Unfinished, searched.OwnerID = states, param("unfinished") == "true", owner
 	searched.ContactID, searched.OrganisationID, searched.Search = contact, organisation, param("q")
 	searched.Limit, searched.Page = limit, page
 
@@ -178,11 +179,26 @@ func paramUint(param func(string) string, name string) (uint, error) {
 	return parseUint(raw, name)
 }
 
+// queryQueues reads the queues a listing asks for: ids separated by commas,
+// "mine" among them for the queues the caller chose to follow.
+func queryQueues(param func(string) string) (ids []uint, followed bool, err error) {
+	named := strings.Split(param("queue"), ",")
+	others := slices.DeleteFunc(slices.Clone(named), func(raw string) bool { return strings.TrimSpace(raw) == "mine" })
+	ids, err = uintsIn(others, "queue")
+
+	return ids, len(others) < len(named), err
+}
+
 // queryUints reads a query parameter holding ids separated by commas.
 func queryUints(param func(string) string, name string) ([]uint, error) {
+	return uintsIn(strings.Split(param(name), ","), name)
+}
+
+// uintsIn reads the ids a query parameter holds, passing over an empty one.
+func uintsIn(named []string, name string) ([]uint, error) {
 	var ids []uint
 
-	for _, raw := range strings.Split(param(name), ",") {
+	for _, raw := range named {
 		if raw = strings.TrimSpace(raw); raw == "" {
 			continue
 		}

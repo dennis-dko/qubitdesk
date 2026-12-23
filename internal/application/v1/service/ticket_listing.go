@@ -73,14 +73,9 @@ func (s *TicketApplicationService) listed(
 		return repository.TicketFilter{}, false, err
 	}
 
-	queues, err := s.queues.GetAll(ctx)
+	queues, err := s.queuesAsked(ctx, caller, filter)
 	if err != nil {
 		return repository.TicketFilter{}, false, err
-	}
-
-	reached := reachedIn(caller, queues)
-	if filter.QueueID != 0 {
-		reached = slices.DeleteFunc(reached, func(id uint) bool { return id != filter.QueueID })
 	}
 
 	states := filter.StateIDs
@@ -100,9 +95,40 @@ func (s *TicketApplicationService) listed(
 		}
 	}
 
-	narrowed.QueueIDs, narrowed.StateIDs = reached, states
+	narrowed.QueueIDs, narrowed.StateIDs = queues, states
 
 	return narrowed, true, nil
+}
+
+// queuesAsked are the queues a listing looks in: those the caller reaches, or
+// where it names some or asks for the followed ones, the reached ones of those.
+func (s *TicketApplicationService) queuesAsked(
+	ctx context.Context,
+	caller *Principal,
+	filter TicketListFilter,
+) ([]uint, error) {
+	queues, err := s.queues.GetAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	reached := reachedIn(caller, queues)
+	if len(filter.QueueIDs) == 0 && !filter.Followed {
+		return reached, nil
+	}
+
+	asked := slices.Clone(filter.QueueIDs)
+
+	if reader := readerOf(caller); filter.Followed && reader != nil {
+		followed, err := s.queues.FollowedBy(ctx, reader.UserID)
+		if err != nil {
+			return nil, err
+		}
+
+		asked = append(asked, followed...)
+	}
+
+	return slices.DeleteFunc(reached, func(id uint) bool { return !slices.Contains(asked, id) }), nil
 }
 
 // reachedIn are those of the queues the caller reaches at all.
