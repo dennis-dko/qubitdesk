@@ -1617,6 +1617,7 @@
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
             <label data-i18n="field.parentId">Under<select name="parentId"></select></label>
+            <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
@@ -1850,6 +1851,7 @@
             <label data-i18n="field.followUp">Answer to a closed ticket<select name="followUp" required></select></label>
             <label data-i18n="field.unlockMinutes">Unlock after (minutes)<input type="number" name="unlockMinutes" min="0" max="10080" value="0" required></label>
             <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevelId"></select></label>
+            <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <!-- Offered only while an answer opens a closed ticket again: with the
@@ -1894,7 +1896,7 @@
             <button type="button" id="state-new" data-i18n="catalog.stateNew">+ New state</button>
           </div>
         </div>
-        <p class="muted" data-i18n="catalog.statesIntro">The states a ticket can be in. Each has a type, and the type is what the application does with a ticket in it. The states it moves tickets into by itself ship with it and stay as they are; a state tickets are in is made invalid rather than deleted.</p>
+        <p class="muted" data-i18n="catalog.statesIntro">The states a ticket can be in. Each has a type, and the type is what the application does with a ticket in it. The states it moves tickets into by itself ship with it and stay as they are but for their icon; a state tickets are in is made invalid rather than deleted.</p>
         <div class="table-wrap">
           <table id="table-state">
             <thead>
@@ -1912,10 +1914,12 @@
         <form method="post" id="form-state" class="form popup-form" data-perm="queues:write">
           <h3 id="state-form-title" data-i18n="catalog.stateCreate">Add a state</h3>
           <input type="hidden" name="id">
+          <p class="muted" data-icon-alone data-i18n="catalog.iconAlone" hidden>It ships with the application, which goes by it: its icon is all there is to change.</p>
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
             <label data-i18n="field.type">Type<select name="type" required></select></label>
             <label id="state-next" data-i18n="field.nextStateId" hidden>Moves on to<select name="nextStateId"></select></label>
+            <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
@@ -1944,7 +1948,7 @@
             <button type="button" id="priority-new" data-i18n="catalog.priorityNew">+ New priority</button>
           </div>
         </div>
-        <p class="muted" data-i18n="catalog.prioritiesIntro">How urgent a ticket is, ordered by level - 1 is the most urgent. Normal is what a ticket starts with, so it ships with the application and stays as it is.</p>
+        <p class="muted" data-i18n="catalog.prioritiesIntro">How urgent a ticket is, ordered by level - 1 is the most urgent. Normal is what a ticket starts with, so it ships with the application and stays as it is but for its icon.</p>
         <div class="table-wrap">
           <table id="table-priority">
             <thead>
@@ -1962,9 +1966,11 @@
         <form method="post" id="form-priority" class="form popup-form" data-perm="queues:write">
           <h3 id="priority-form-title" data-i18n="catalog.priorityCreate">Add a priority</h3>
           <input type="hidden" name="id">
+          <p class="muted" data-icon-alone data-i18n="catalog.iconAlone" hidden>It ships with the application, which goes by it: its icon is all there is to change.</p>
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
             <label data-i18n="field.level">Level<input type="number" name="level" min="1" max="99" required></label>
+            <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
@@ -1983,7 +1989,7 @@
             <button type="button" id="type-new" data-i18n="catalog.typeNew">+ New type</button>
           </div>
         </div>
-        <p class="muted" data-i18n="catalog.typesIntro">The kinds of ticket this installation tells apart - words to sort, filter and count by; nothing behaves differently by type. Unclassified is what a ticket is until somebody says, so it ships with the application and stays as it is.</p>
+        <p class="muted" data-i18n="catalog.typesIntro">The kinds of ticket this installation tells apart - words to sort, filter and count by; nothing behaves differently by type. Unclassified is what a ticket is until somebody says, so it ships with the application and stays as it is but for its icon.</p>
         <div class="table-wrap">
           <table id="table-type">
             <thead>
@@ -2000,8 +2006,10 @@
         <form method="post" id="form-type" class="form popup-form" data-perm="queues:write">
           <h3 id="type-form-title" data-i18n="catalog.typeCreate">Add a type</h3>
           <input type="hidden" name="id">
+          <p class="muted" data-icon-alone data-i18n="catalog.iconAlone" hidden>It ships with the application, which goes by it: its icon is all there is to change.</p>
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="120" required></label>
+            <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
             <label class="wide" data-i18n="field.description">Description<input type="text" name="description" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">
@@ -2608,6 +2616,7 @@
             <label data-i18n="field.class">Class<input type="text" name="class" maxlength="100" list="catalog-classes" required data-i18n-placeholder="gencatalog.classHint" placeholder="such as ITSM::ConfigItem::Laptop::Brand"></label>
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
             <label id="catalog-functionality" data-i18n="field.functionality">Functionality<select name="functionality"></select></label>
+            <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
             <label class="wide" data-i18n="field.comment">Comment<input type="text" name="comment" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           </div>
           <div class="grid">

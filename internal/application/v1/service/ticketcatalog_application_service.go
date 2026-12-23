@@ -517,7 +517,7 @@ func absent(firstMissing bool, first string, secondMissing bool, second string) 
 // by itself. The caller adds the code, written out where it is sent.
 func shipped(entity, name string) *apperror.Error {
 	return apperror.Conflictf("the %s %q ships with the application and the code relies on it, "+
-		"so it stays as it is", entity, name)
+		"so it stays as it is but for its icon", entity, name)
 }
 
 // carried is the refusal to delete a value tickets still carry, and says how many:

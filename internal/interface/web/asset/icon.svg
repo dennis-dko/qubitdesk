@@ -1,28 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <!-- The drawings an installation chooses from for what its tickets and assets are sorted by, each
        under the name it is kept by after "sign-", which sets it apart from the page's own. The page puts
-       this whole file into its document; see loadDrawings in icon.js.
+       this whole file into its document, see loadDrawings in icon.js, and offers the drawings in the
+       order they stand here.
 
        Drawn as the places on the bar are: filled, with what is inside cut out of the shape, so that one
        of them reads at the size of a letter, in the colour of the words beside it or in its own. -->
   <defs>
     <!-- Shapes -->
-    <symbol id="sign-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.2" fill="currentColor"/></symbol>
-    <symbol id="sign-square" viewBox="0 0 24 24"><rect x="4.6" y="4.6" width="14.8" height="14.8" rx="3.6" fill="currentColor"/></symbol>
-    <symbol id="sign-diamond" viewBox="0 0 24 24">
+    <symbol id="sign-dot" data-name="Dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.2" fill="currentColor"/></symbol>
+    <symbol id="sign-square" data-name="Square" viewBox="0 0 24 24"><rect x="4.6" y="4.6" width="14.8" height="14.8" rx="3.6" fill="currentColor"/></symbol>
+    <symbol id="sign-diamond" data-name="Diamond" viewBox="0 0 24 24">
       <rect x="6" y="6" width="12" height="12" rx="2.4" transform="rotate(45 12 12)" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-star" viewBox="0 0 24 24">
+    <symbol id="sign-star" data-name="Star" viewBox="0 0 24 24">
       <path d="m12 3.4 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.8l-5.3 2.8 1.1-5.9-4.3-4.1 5.9-.8z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="sign-flag" viewBox="0 0 24 24">
+    <symbol id="sign-flag" data-name="Flag" viewBox="0 0 24 24">
       <path d="M6 3.6v17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
       <path d="M6.4 4.6c3.6-1.7 6.4 1.7 12 .2v8.6c-5.6 1.5-8.4-1.9-12-.2z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="sign-bookmark" viewBox="0 0 24 24">
+    <symbol id="sign-bookmark" data-name="Bookmark" viewBox="0 0 24 24">
       <path d="M8.4 3.6h7.2a2 2 0 0 1 2 2v14.6L12 16.2l-5.6 4V5.6a2 2 0 0 1 2-2z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="sign-tag" viewBox="0 0 24 24">
+    <symbol id="sign-tag" data-name="Tag" viewBox="0 0 24 24">
       <mask id="sign-tag-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><circle cx="8.2" cy="8.2" r="1.7" fill="#000"/>
       </mask>
@@ -30,38 +31,38 @@
     </symbol>
 
     <!-- How urgent -->
-    <symbol id="sign-highest" viewBox="0 0 24 24">
+    <symbol id="sign-highest" data-name="Very high" viewBox="0 0 24 24">
       <path d="m6 11.6 6-5.6 6 5.6M6 18l6-5.6 6 5.6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="sign-high" viewBox="0 0 24 24">
+    <symbol id="sign-high" data-name="High" viewBox="0 0 24 24">
       <path d="m6 15 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="sign-even" viewBox="0 0 24 24">
+    <symbol id="sign-even" data-name="Medium" viewBox="0 0 24 24">
       <path d="M6 9.2h12M6 14.8h12" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
     </symbol>
-    <symbol id="sign-low" viewBox="0 0 24 24">
+    <symbol id="sign-low" data-name="Low" viewBox="0 0 24 24">
       <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="sign-lowest" viewBox="0 0 24 24">
+    <symbol id="sign-lowest" data-name="Very low" viewBox="0 0 24 24">
       <path d="m6 6 6 5.6L18 6M6 12.4l6 5.6 6-5.6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
     </symbol>
 
     <!-- Where something stands -->
-    <symbol id="sign-inbox" viewBox="0 0 24 24">
+    <symbol id="sign-inbox" data-name="Inbox" viewBox="0 0 24 24">
       <mask id="sign-inbox-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M2.6 13.4h5l1.6 2.8h5.6l1.6-2.8h5" fill="none" stroke="#000" stroke-width="1.8" stroke-linejoin="round"/>
       </mask>
       <path d="M7.2 4.4h9.6a2.4 2.4 0 0 1 2.2 1.5l2.2 6.3c.1.3.2.6.2.9v3.9a2.6 2.6 0 0 1-2.6 2.6H5.2A2.6 2.6 0 0 1 2.6 17v-3.9c0-.3.1-.6.2-.9L5 5.9a2.4 2.4 0 0 1 2.2-1.5z" fill="currentColor" mask="url(#sign-inbox-cut)"/>
     </symbol>
-    <symbol id="sign-letter" viewBox="0 0 24 24">
+    <symbol id="sign-letter" data-name="Letter" viewBox="0 0 24 24">
       <mask id="sign-letter-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="m4.6 7.8 7.4 5.4 7.4-5.4" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
       </mask>
       <rect x="2.6" y="4.6" width="18.8" height="14.8" rx="3" fill="currentColor" mask="url(#sign-letter-cut)"/>
     </symbol>
-    <symbol id="sign-letter-open" viewBox="0 0 24 24">
+    <symbol id="sign-letter-open" data-name="Open letter" viewBox="0 0 24 24">
       <mask id="sign-letter-open-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M2.8 11.4 12 17l9.2-5.6" fill="none" stroke="#000" stroke-width="1.8" stroke-linejoin="round"/>
@@ -69,54 +70,54 @@
       </mask>
       <path d="M8 3.4h8a1.8 1.8 0 0 1 1.8 1.8v2.2l2.6 1.9c.6.4.9 1 .9 1.7v7.2a2.6 2.6 0 0 1-2.6 2.6H5.3a2.6 2.6 0 0 1-2.6-2.6V11c0-.7.3-1.3.9-1.7l2.6-1.9V5.2A1.8 1.8 0 0 1 8 3.4z" fill="currentColor" mask="url(#sign-letter-open-cut)"/>
     </symbol>
-    <symbol id="sign-clock" viewBox="0 0 24 24">
+    <symbol id="sign-clock" data-name="Clock" viewBox="0 0 24 24">
       <mask id="sign-clock-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M12 7v5.4l3.4 2" fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-clock-cut)"/>
     </symbol>
-    <symbol id="sign-hourglass" viewBox="0 0 24 24">
+    <symbol id="sign-hourglass" data-name="Hourglass" viewBox="0 0 24 24">
       <path d="M6.4 3.6h11.2M6.4 20.4h11.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
       <path d="M7.6 5.4h8.8v2.2c0 1.9-2.9 3.3-2.9 4.4s2.9 2.5 2.9 4.4v2.2H7.6v-2.2c0-1.9 2.9-3.3 2.9-4.4s-2.9-2.5-2.9-4.4z" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-bell" viewBox="0 0 24 24">
+    <symbol id="sign-bell" data-name="Bell" viewBox="0 0 24 24">
       <path d="M12 2.8a6.2 6.2 0 0 1 6.2 6.2v3.6l1.7 2.7a1.1 1.1 0 0 1-.9 1.7H5a1.1 1.1 0 0 1-.9-1.7l1.7-2.7V9A6.2 6.2 0 0 1 12 2.8z" fill="currentColor"/>
       <path d="M9.4 18.8a2.7 2.7 0 0 0 5.2 0z" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-play" viewBox="0 0 24 24">
+    <symbol id="sign-play" data-name="Play" viewBox="0 0 24 24">
       <mask id="sign-play-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="m10.2 8.4 5.6 3.6-5.6 3.6z" fill="#000" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/>
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-play-cut)"/>
     </symbol>
-    <symbol id="sign-pause" viewBox="0 0 24 24">
+    <symbol id="sign-pause" data-name="Pause" viewBox="0 0 24 24">
       <mask id="sign-pause-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M9.7 8.6v6.8M14.3 8.6v6.8" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round"/>
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-pause-cut)"/>
     </symbol>
-    <symbol id="sign-check" viewBox="0 0 24 24">
+    <symbol id="sign-check" data-name="Tick" viewBox="0 0 24 24">
       <mask id="sign-check-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="m7.8 12.3 2.9 2.9 5.6-6" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-check-cut)"/>
     </symbol>
-    <symbol id="sign-cross" viewBox="0 0 24 24">
+    <symbol id="sign-cross" data-name="Cross" viewBox="0 0 24 24">
       <mask id="sign-cross-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="m8.8 8.8 6.4 6.4M15.2 8.8l-6.4 6.4" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-cross-cut)"/>
     </symbol>
-    <symbol id="sign-forbidden" viewBox="0 0 24 24">
+    <symbol id="sign-forbidden" data-name="Forbidden" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="7.9" fill="none" stroke="currentColor" stroke-width="2.6"/>
       <path d="m6.8 6.8 10.4 10.4" fill="none" stroke="currentColor" stroke-width="2.6"/>
     </symbol>
-    <symbol id="sign-trash" viewBox="0 0 24 24">
+    <symbol id="sign-trash" data-name="Bin" viewBox="0 0 24 24">
       <mask id="sign-trash-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M10 11v6.4M14 11v6.4" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>
@@ -124,11 +125,11 @@
       <path d="M9.6 5.6V4.8A1.4 1.4 0 0 1 11 3.4h2a1.4 1.4 0 0 1 1.4 1.4v.8M4.6 6.4h14.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       <path d="M6 8.4h12l-.7 10.2a2.4 2.4 0 0 1-2.4 2.2H9.1a2.4 2.4 0 0 1-2.4-2.2z" fill="currentColor" mask="url(#sign-trash-cut)"/>
     </symbol>
-    <symbol id="sign-merge" viewBox="0 0 24 24">
+    <symbol id="sign-merge" data-name="Merge" viewBox="0 0 24 24">
       <path d="M6.4 6v4.2c0 3.4 3.2 4.2 5.6 5.6M17.6 6v4.2c0 3.4-3.2 4.2-5.6 5.6v2.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
       <circle cx="6.4" cy="5.2" r="2.5" fill="currentColor"/><circle cx="17.6" cy="5.2" r="2.5" fill="currentColor"/><circle cx="12" cy="18.8" r="2.5" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-lock" viewBox="0 0 24 24">
+    <symbol id="sign-lock" data-name="Lock" viewBox="0 0 24 24">
       <mask id="sign-lock-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M12 14.2v2.6" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
@@ -136,7 +137,7 @@
       <path d="M8 10.4V7.6a4 4 0 0 1 8 0v2.8" fill="none" stroke="currentColor" stroke-width="2.3"/>
       <rect x="4.8" y="10" width="14.4" height="10.8" rx="2.8" fill="currentColor" mask="url(#sign-lock-cut)"/>
     </symbol>
-    <symbol id="sign-unlock" viewBox="0 0 24 24">
+    <symbol id="sign-unlock" data-name="Open lock" viewBox="0 0 24 24">
       <mask id="sign-unlock-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M12 14.2v2.6" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
@@ -144,7 +145,7 @@
       <path d="M8 10.4V7.2a4 4 0 0 1 7.7-1.5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
       <rect x="4.8" y="10" width="14.4" height="10.8" rx="2.8" fill="currentColor" mask="url(#sign-unlock-cut)"/>
     </symbol>
-    <symbol id="sign-archive" viewBox="0 0 24 24">
+    <symbol id="sign-archive" data-name="Archive" viewBox="0 0 24 24">
       <mask id="sign-archive-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M9.8 13.2h4.4" fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round"/>
@@ -152,28 +153,28 @@
       <rect x="2.8" y="4" width="18.4" height="4.8" rx="1.6" fill="currentColor"/>
       <path d="M4.4 10.2h15.2v7.4a2.6 2.6 0 0 1-2.6 2.6H7a2.6 2.6 0 0 1-2.6-2.6z" fill="currentColor" mask="url(#sign-archive-cut)"/>
     </symbol>
-    <symbol id="sign-eye" viewBox="0 0 24 24">
+    <symbol id="sign-eye" data-name="Eye" viewBox="0 0 24 24">
       <mask id="sign-eye-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <circle cx="12" cy="12" r="3.3" fill="none" stroke="#000" stroke-width="1.8"/>
       </mask>
       <path d="M12 5c4.8 0 8.2 3.4 9.7 6.3.2.5.2.9 0 1.4C20.2 15.6 16.8 19 12 19s-8.2-3.4-9.7-6.3a1.6 1.6 0 0 1 0-1.4C3.8 8.4 7.2 5 12 5z" fill="currentColor" mask="url(#sign-eye-cut)"/>
     </symbol>
-    <symbol id="sign-pencil" viewBox="0 0 24 24">
+    <symbol id="sign-pencil" data-name="Pencil" viewBox="0 0 24 24">
       <path d="m4.2 15.4 9.9-9.9 4.4 4.4-9.9 9.9-4.8.9a.4.4 0 0 1-.5-.5z" fill="currentColor"/>
       <path d="m15.5 4.1.6-.6a2.2 2.2 0 0 1 3.1 0l1.3 1.3a2.2 2.2 0 0 1 0 3.1l-.6.6z" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-cycle" viewBox="0 0 24 24">
+    <symbol id="sign-cycle" data-name="Cycle" viewBox="0 0 24 24">
       <path d="M19 9.6A7.5 7.5 0 0 0 5.6 8.2M5 14.4a7.5 7.5 0 0 0 13.4 1.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
       <path d="M20.6 4.4v6.2h-6.2zM3.4 19.6v-6.2h6.2z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="sign-back" viewBox="0 0 24 24">
+    <symbol id="sign-back" data-name="Back" viewBox="0 0 24 24">
       <path d="M7.4 9.2h7a5 5 0 0 1 0 10H9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
       <path d="M9.4 3.8v10.8L3.6 9.2z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
     </symbol>
 
     <!-- What it is about -->
-    <symbol id="sign-question" viewBox="0 0 24 24">
+    <symbol id="sign-question" data-name="Question mark" viewBox="0 0 24 24">
       <mask id="sign-question-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M9.4 9.5a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.1.9-1.1 1.7" fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
@@ -181,7 +182,7 @@
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-question-cut)"/>
     </symbol>
-    <symbol id="sign-exclamation" viewBox="0 0 24 24">
+    <symbol id="sign-exclamation" data-name="Exclamation mark" viewBox="0 0 24 24">
       <mask id="sign-exclamation-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M12 7.2v5.8" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round"/>
@@ -189,7 +190,7 @@
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-exclamation-cut)"/>
     </symbol>
-    <symbol id="sign-info" viewBox="0 0 24 24">
+    <symbol id="sign-info" data-name="Information" viewBox="0 0 24 24">
       <mask id="sign-info-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M12 11v5.8" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round"/>
@@ -197,7 +198,7 @@
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-info-cut)"/>
     </symbol>
-    <symbol id="sign-warning" viewBox="0 0 24 24">
+    <symbol id="sign-warning" data-name="Warning" viewBox="0 0 24 24">
       <mask id="sign-warning-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M12 9.4v4.4" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
@@ -205,14 +206,14 @@
       </mask>
       <path d="M12 4.2 20.8 19H3.2z" fill="currentColor" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" mask="url(#sign-warning-cut)"/>
     </symbol>
-    <symbol id="sign-fire" viewBox="0 0 24 24">
+    <symbol id="sign-fire" data-name="Fire" viewBox="0 0 24 24">
       <mask id="sign-fire-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M12.2 12.6c1.7 1.5 2.8 2.7 2.8 4.4a3 3 0 0 1-6 0c0-1.3.7-2.2 1.5-3 .3.6.8 1 1.3 1.1.4-.9.5-1.6.4-2.5z" fill="#000"/>
       </mask>
       <path d="M11.4 2.4c4 2.3 7.8 6.2 7.8 11.2a7.2 7.2 0 0 1-14.4 0c0-2.7 1.4-4.8 3.2-6.6.3 1.3.9 2.3 1.9 2.9.9-2.3 1.5-4.7 1.5-7.5z" fill="currentColor" mask="url(#sign-fire-cut)"/>
     </symbol>
-    <symbol id="sign-bug" viewBox="0 0 24 24">
+    <symbol id="sign-bug" data-name="Bug" viewBox="0 0 24 24">
       <mask id="sign-bug-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M12 11v9.4M6.4 10.2h11.2" fill="none" stroke="#000" stroke-width="1.5"/>
@@ -220,10 +221,10 @@
       <path d="m9 5.2-1.8-1.8M15 5.2l1.8-1.8M6.6 11.4 3.6 9.8M6 14.8H2.8M6.8 17.8l-2.6 1.9M17.4 11.4l3-1.6M18 14.8h3.2M17.2 17.8l2.6 1.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
       <path d="M12 4a4.2 4.2 0 0 1 4.2 4.2c1.3 1 2 2.9 2 5.2 0 4.2-2.7 7.4-6.2 7.4s-6.2-3.2-6.2-7.4c0-2.3.7-4.2 2-5.2A4.2 4.2 0 0 1 12 4z" fill="currentColor" mask="url(#sign-bug-cut)"/>
     </symbol>
-    <symbol id="sign-wrench" viewBox="0 0 24 24">
+    <symbol id="sign-wrench" data-name="Spanner" viewBox="0 0 24 24">
       <path d="M20.5 7.3a5.3 5.3 0 0 1-7.1 5.6l-6 6.3a2.4 2.4 0 0 1-3.5-3.4l6.2-6.1a5.3 5.3 0 0 1 6.5-6.5l-3.1 3.2.6 3 3 .6z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="sign-gear" viewBox="0 0 24 24">
+    <symbol id="sign-gear" data-name="Gear" viewBox="0 0 24 24">
       <mask id="sign-gear-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><circle cx="12" cy="12" r="3" fill="#000"/>
       </mask>
@@ -239,50 +240,50 @@
         </g>
       </g>
     </symbol>
-    <symbol id="sign-phone" viewBox="0 0 24 24">
+    <symbol id="sign-phone" data-name="Telephone" viewBox="0 0 24 24">
       <path d="M7.2 3.2 9.4 7.6c.3.6.2 1.2-.3 1.7L7.6 10.7a13 13 0 0 0 5.7 5.7l1.4-1.5c.5-.5 1.1-.6 1.7-.3l4.4 2.2c.7.3.9.9.7 1.6l-.7 2a1.9 1.9 0 0 1-1.9 1.2C10.4 21.2 2.8 13.6 2.4 5.1a1.9 1.9 0 0 1 1.2-1.9l2-.7c.7-.2 1.3 0 1.6.7z" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-chat" viewBox="0 0 24 24">
+    <symbol id="sign-chat" data-name="Speech bubble" viewBox="0 0 24 24">
       <mask id="sign-chat-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M7.8 9h8.4M7.8 12.4h5.2" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round"/>
       </mask>
       <path d="M6.8 3.8h10.4a3.4 3.4 0 0 1 3.4 3.4v6.8a3.4 3.4 0 0 1-3.4 3.4H10l-4.6 3.8v-4.1A3.4 3.4 0 0 1 3.4 14V7.2a3.4 3.4 0 0 1 3.4-3.4z" fill="currentColor" mask="url(#sign-chat-cut)"/>
     </symbol>
-    <symbol id="sign-headset" viewBox="0 0 24 24">
+    <symbol id="sign-headset" data-name="Headset" viewBox="0 0 24 24">
       <path d="M4.6 13.6V12a7.4 7.4 0 0 1 14.8 0v1.6M18.6 17.8c0 1.7-1.9 2.8-4.6 2.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
       <rect x="2.8" y="12" width="4.8" height="6.8" rx="2.2" fill="currentColor"/><rect x="16.4" y="12" width="4.8" height="6.8" rx="2.2" fill="currentColor"/>
       <circle cx="12.8" cy="20.6" r="1.7" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-cart" viewBox="0 0 24 24">
+    <symbol id="sign-cart" data-name="Shopping cart" viewBox="0 0 24 24">
       <path d="M2.8 4h1.7c.8 0 1.3.4 1.5 1.2l2.2 9.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
       <path d="M6.4 6.8h13.7c.8 0 1.3.7 1.1 1.5l-1.5 5.3a2 2 0 0 1-1.9 1.5H8.2z" fill="currentColor"/>
       <circle cx="9.6" cy="18.9" r="1.9" fill="currentColor"/><circle cx="17" cy="18.9" r="1.9" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-exchange" viewBox="0 0 24 24">
+    <symbol id="sign-exchange" data-name="Exchange" viewBox="0 0 24 24">
       <g fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M14.8 3.6 20.6 8l-5.8 4.4z"/><path d="M9.2 11.6 3.4 16l5.8 4.4z"/></g>
       <path d="M4.2 8h11M19.8 16h-11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
     </symbol>
-    <symbol id="sign-bolt" viewBox="0 0 24 24">
+    <symbol id="sign-bolt" data-name="Lightning" viewBox="0 0 24 24">
       <path d="M13.6 2.6 5 13.4h6l-1.4 8 8.8-11h-6.2z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
     </symbol>
-    <symbol id="sign-shield" viewBox="0 0 24 24">
+    <symbol id="sign-shield" data-name="Shield" viewBox="0 0 24 24">
       <path d="M12 2.8 19.8 5.8v5.8c0 4.8-3.2 8.2-7.8 9.8-4.6-1.6-7.8-5-7.8-9.8V5.8z" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-key" viewBox="0 0 24 24">
+    <symbol id="sign-key" data-name="Key" viewBox="0 0 24 24">
       <mask id="sign-key-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><circle cx="16.2" cy="7.8" r="1.7" fill="#000"/>
       </mask>
       <path d="M15.2 2.8a6 6 0 1 1-1.9 11.7l-1.7 1.7H9.4v2.2H7.2v2.2H3.6a.8.8 0 0 1-.8-.8v-2.4l6.7-6.7a6 6 0 0 1 5.7-7.9z" fill="currentColor" mask="url(#sign-key-cut)"/>
     </symbol>
-    <symbol id="sign-coin" viewBox="0 0 24 24">
+    <symbol id="sign-coin" data-name="Coin" viewBox="0 0 24 24">
       <mask id="sign-coin-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M15.8 8.6a4.2 4.2 0 1 0 0 6.8M7.8 10.8h5.4M7.8 13.2h5.4" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round"/>
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-coin-cut)"/>
     </symbol>
-    <symbol id="sign-calendar" viewBox="0 0 24 24">
+    <symbol id="sign-calendar" data-name="Calendar" viewBox="0 0 24 24">
       <mask id="sign-calendar-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M3.4 9.8h17.2" fill="none" stroke="#000" stroke-width="1.7"/>
@@ -291,11 +292,11 @@
       <path d="M8 2.8v3.4M16 2.8v3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
       <rect x="3.4" y="4.6" width="17.2" height="16.2" rx="3" fill="currentColor" mask="url(#sign-calendar-cut)"/>
     </symbol>
-    <symbol id="sign-bulb" viewBox="0 0 24 24">
+    <symbol id="sign-bulb" data-name="Light bulb" viewBox="0 0 24 24">
       <path d="M12 2.6a6.8 6.8 0 0 1 4.2 12.2c-.6.5-.9 1-.9 1.7v.3H8.7v-.3c0-.7-.3-1.2-.9-1.7A6.8 6.8 0 0 1 12 2.6z" fill="currentColor"/>
       <path d="M9.6 18.9h4.8M10.6 21.3h2.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
     </symbol>
-    <symbol id="sign-book" viewBox="0 0 24 24">
+    <symbol id="sign-book" data-name="Book" viewBox="0 0 24 24">
       <mask id="sign-book-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M7.8 17.4h12" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>
@@ -303,7 +304,7 @@
       </mask>
       <path d="M7.6 2.8h10a2 2 0 0 1 2 2v14.4a2 2 0 0 1-2 2h-10a3.2 3.2 0 0 1-3.2-3.2V6a3.2 3.2 0 0 1 3.2-3.2z" fill="currentColor" mask="url(#sign-book-cut)"/>
     </symbol>
-    <symbol id="sign-document" viewBox="0 0 24 24">
+    <symbol id="sign-document" data-name="Document" viewBox="0 0 24 24">
       <mask id="sign-document-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M8.6 12.4h6.8M8.6 16h4.6" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>
@@ -313,26 +314,26 @@
     </symbol>
 
     <!-- Who works on it -->
-    <symbol id="sign-folder" viewBox="0 0 24 24">
+    <symbol id="sign-folder" data-name="Folder" viewBox="0 0 24 24">
       <path d="M5 4.6h4.3c.6 0 1.1.2 1.5.7l1.5 1.7H19a2.4 2.4 0 0 1 2.4 2.4v7.8a2.4 2.4 0 0 1-2.4 2.4H5a2.4 2.4 0 0 1-2.4-2.4V7A2.4 2.4 0 0 1 5 4.6z" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-person" viewBox="0 0 24 24">
+    <symbol id="sign-person" data-name="Person" viewBox="0 0 24 24">
       <circle cx="12" cy="7.8" r="4.2" fill="currentColor"/><path d="M4.4 20.4a7.6 7.6 0 0 1 15.2 0z" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-people" viewBox="0 0 24 24">
+    <symbol id="sign-people" data-name="People" viewBox="0 0 24 24">
       <g fill="currentColor">
         <circle cx="9" cy="8.6" r="3.6"/><path d="M3 19.6a6 6 0 0 1 12 0z"/>
         <circle cx="17" cy="9.6" r="2.8"/><path d="M15.4 19.6h5.8a4.6 4.6 0 0 0-6.4-4.3 7.3 7.3 0 0 1 .6 4.3z"/>
       </g>
     </symbol>
-    <symbol id="sign-pulse" viewBox="0 0 24 24">
+    <symbol id="sign-pulse" data-name="Pulse" viewBox="0 0 24 24">
       <mask id="sign-pulse-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M5.6 12.6h2.8l2-5.2 3.2 9.2 2-4h2.8" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
       </mask>
       <rect x="2.8" y="3.6" width="18.4" height="16.8" rx="4" fill="currentColor" mask="url(#sign-pulse-cut)"/>
     </symbol>
-    <symbol id="sign-briefcase" viewBox="0 0 24 24">
+    <symbol id="sign-briefcase" data-name="Briefcase" viewBox="0 0 24 24">
       <mask id="sign-briefcase-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M2.6 13h18.8" fill="none" stroke="#000" stroke-width="1.6"/><path d="M12 11.8v2.6" fill="none" stroke="#000" stroke-width="3.6"/>
@@ -341,11 +342,11 @@
       <rect x="2.6" y="6.6" width="18.8" height="13.8" rx="2.8" fill="currentColor" mask="url(#sign-briefcase-cut)"/>
       <rect x="11" y="11.9" width="2" height="2.4" rx=".6" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-truck" viewBox="0 0 24 24">
+    <symbol id="sign-truck" data-name="Truck" viewBox="0 0 24 24">
       <path d="M3.6 5.4h9.2a1.2 1.2 0 0 1 1.2 1.2v9.6H2.4V6.6a1.2 1.2 0 0 1 1.2-1.2zM15.4 8.8h3c.5 0 .9.2 1.2.6l1.8 2.6c.2.3.3.6.3.9v3.3h-6.3z" fill="currentColor"/>
       <g fill="currentColor"><circle cx="7" cy="17.4" r="2.6"/><circle cx="17.4" cy="17.4" r="2.6"/></g>
     </symbol>
-    <symbol id="sign-globe" viewBox="0 0 24 24">
+    <symbol id="sign-globe" data-name="Globe" viewBox="0 0 24 24">
       <mask id="sign-globe-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M2.8 12h18.4M12 2.8c-5 5.2-5 13.2 0 18.4M12 2.8c5 5.2 5 13.2 0 18.4" fill="none" stroke="#000" stroke-width="1.5"/>
@@ -354,49 +355,49 @@
     </symbol>
 
     <!-- What is worked with -->
-    <symbol id="sign-tower" viewBox="0 0 24 24">
+    <symbol id="sign-tower" data-name="Computer" viewBox="0 0 24 24">
       <mask id="sign-tower-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M9 6.8h6M9 10h6" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.5" fill="#000"/>
       </mask>
       <rect x="5.8" y="2.8" width="12.4" height="18.4" rx="2.6" fill="currentColor" mask="url(#sign-tower-cut)"/>
     </symbol>
-    <symbol id="sign-screen" viewBox="0 0 24 24">
+    <symbol id="sign-screen" data-name="Screen" viewBox="0 0 24 24">
       <rect x="2.6" y="3.8" width="18.8" height="12.6" rx="2.4" fill="currentColor"/>
       <path d="M12 16.4v3.2M8 20.2h8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
     </symbol>
-    <symbol id="sign-laptop" viewBox="0 0 24 24">
+    <symbol id="sign-laptop" data-name="Laptop" viewBox="0 0 24 24">
       <rect x="4.4" y="4.6" width="15.2" height="10.8" rx="2" fill="currentColor"/>
       <path d="M2.6 18.4h18.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
     </symbol>
-    <symbol id="sign-mobile" viewBox="0 0 24 24">
+    <symbol id="sign-mobile" data-name="Mobile phone" viewBox="0 0 24 24">
       <mask id="sign-mobile-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><path d="M10.6 17.9h2.8" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>
       </mask>
       <rect x="6.4" y="2.6" width="11.2" height="18.8" rx="2.8" fill="currentColor" mask="url(#sign-mobile-cut)"/>
     </symbol>
-    <symbol id="sign-server" viewBox="0 0 24 24">
+    <symbol id="sign-server" data-name="Server" viewBox="0 0 24 24">
       <mask id="sign-server-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M7 7.6h.1M10 7.6h.1M7 16.4h.1M10 16.4h.1" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
       </mask>
       <g fill="currentColor" mask="url(#sign-server-cut)"><rect x="3" y="4" width="18" height="7.2" rx="2.2"/><rect x="3" y="12.8" width="18" height="7.2" rx="2.2"/></g>
     </symbol>
-    <symbol id="sign-database" viewBox="0 0 24 24">
+    <symbol id="sign-database" data-name="Database" viewBox="0 0 24 24">
       <mask id="sign-database-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M4.2 7.2c1.2 1.7 4.2 2.6 7.8 2.6s6.6-.9 7.8-2.6M4.2 12.6c1.2 1.7 4.2 2.6 7.8 2.6s6.6-.9 7.8-2.6" fill="none" stroke="#000" stroke-width="1.5"/>
       </mask>
       <path d="M12 2.8c4.5 0 7.8 1.3 7.8 3.2v12c0 1.9-3.3 3.2-7.8 3.2S4.2 19.9 4.2 18V6c0-1.9 3.3-3.2 7.8-3.2z" fill="currentColor" mask="url(#sign-database-cut)"/>
     </symbol>
-    <symbol id="sign-drive" viewBox="0 0 24 24">
+    <symbol id="sign-drive" data-name="Drive" viewBox="0 0 24 24">
       <mask id="sign-drive-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M2.6 13.4h18.8" fill="none" stroke="#000" stroke-width="1.6"/><path d="M15 16.7h.1M18 16.7h.1" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
       </mask>
       <path d="M7 5h10a2.2 2.2 0 0 1 2.1 1.5l2.2 6.6c0 .2.1.5.1.7v3a2.2 2.2 0 0 1-2.2 2.2H4.8a2.2 2.2 0 0 1-2.2-2.2v-3c0-.2 0-.5.1-.7l2.2-6.6A2.2 2.2 0 0 1 7 5z" fill="currentColor" mask="url(#sign-drive-cut)"/>
     </symbol>
-    <symbol id="sign-printer" viewBox="0 0 24 24">
+    <symbol id="sign-printer" data-name="Printer" viewBox="0 0 24 24">
       <mask id="sign-printer-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M6.6 14.6h10.8v7H6.6z" fill="#000"/><circle cx="17.6" cy="11.4" r="1.1" fill="#000"/>
@@ -404,77 +405,77 @@
       <path d="M7 3h10v4.2H7zM8.2 16h7.6v5H8.2z" fill="currentColor"/>
       <path d="M5 8.4h14a2.4 2.4 0 0 1 2.4 2.4v5a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2v-5A2.4 2.4 0 0 1 5 8.4z" fill="currentColor" mask="url(#sign-printer-cut)"/>
     </symbol>
-    <symbol id="sign-chip" viewBox="0 0 24 24">
+    <symbol id="sign-chip" data-name="Chip" viewBox="0 0 24 24">
       <mask id="sign-chip-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><rect x="9.2" y="9.2" width="5.6" height="5.6" rx="1.2" fill="none" stroke="#000" stroke-width="1.6"/>
       </mask>
       <path d="M8.6 2.8v18.4M12 2.8v18.4M15.4 2.8v18.4M2.8 8.6h18.4M2.8 12h18.4M2.8 15.4h18.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" mask="url(#sign-chip-cut)"/>
       <rect x="5.4" y="5.4" width="13.2" height="13.2" rx="2.6" fill="currentColor" mask="url(#sign-chip-cut)"/>
     </symbol>
-    <symbol id="sign-router" viewBox="0 0 24 24">
+    <symbol id="sign-router" data-name="Router" viewBox="0 0 24 24">
       <mask id="sign-router-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><path d="M6.6 16.4h.1M9.8 16.4h.1M14.4 16.4h3" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
       </mask>
       <path d="M6.2 12.6V6M17.8 12.6V6" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
       <rect x="2.6" y="12" width="18.8" height="8.4" rx="2.4" fill="currentColor" mask="url(#sign-router-cut)"/>
     </symbol>
-    <symbol id="sign-wireless" viewBox="0 0 24 24">
+    <symbol id="sign-wireless" data-name="Wireless network" viewBox="0 0 24 24">
       <path d="M3 9.6a13 13 0 0 1 18 0M6.2 13.2a8.4 8.4 0 0 1 11.6 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
       <circle cx="12" cy="17.8" r="2.4" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-network" viewBox="0 0 24 24">
+    <symbol id="sign-network" data-name="Network" viewBox="0 0 24 24">
       <path d="M12 7.4v4.4M5.8 16.4v-2.2a2.4 2.4 0 0 1 2.4-2.4h7.6a2.4 2.4 0 0 1 2.4 2.4v2.2" fill="none" stroke="currentColor" stroke-width="2"/>
       <g fill="currentColor"><rect x="8.8" y="2.8" width="6.4" height="5.4" rx="1.6"/><rect x="2.6" y="15.8" width="6.4" height="5.4" rx="1.6"/><rect x="15" y="15.8" width="6.4" height="5.4" rx="1.6"/></g>
     </symbol>
-    <symbol id="sign-cloud" viewBox="0 0 24 24">
+    <symbol id="sign-cloud" data-name="Cloud" viewBox="0 0 24 24">
       <path d="M7 18.8a4.8 4.8 0 0 1-.8-9.5 6.2 6.2 0 0 1 12-.1 4.9 4.9 0 0 1-.9 9.6z" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-disc" viewBox="0 0 24 24">
+    <symbol id="sign-disc" data-name="Disc" viewBox="0 0 24 24">
       <mask id="sign-disc-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><circle cx="12" cy="12" r="2.2" fill="#000"/>
         <path d="M12 6.2a5.8 5.8 0 0 1 5.8 5.8" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round"/>
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-disc-cut)"/>
     </symbol>
-    <symbol id="sign-window" viewBox="0 0 24 24">
+    <symbol id="sign-window" data-name="Window" viewBox="0 0 24 24">
       <mask id="sign-window-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><path d="M2.6 9.2h18.8" fill="none" stroke="#000" stroke-width="1.6"/>
         <path d="M5.8 6.6h.1M8.8 6.6h.1" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>
       </mask>
       <rect x="2.6" y="3.8" width="18.8" height="16.4" rx="2.8" fill="currentColor" mask="url(#sign-window-cut)"/>
     </symbol>
-    <symbol id="sign-keyboard" viewBox="0 0 24 24">
+    <symbol id="sign-keyboard" data-name="Keyboard" viewBox="0 0 24 24">
       <mask id="sign-keyboard-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M6.2 9.6h.1M9.4 9.6h.1M12.6 9.6h.1M15.8 9.6h.1M7.8 12.4h.1M11 12.4h.1M14.2 12.4h.1M17.4 12.4h.1M8.8 15.3h6.4" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/>
       </mask>
       <rect x="2.4" y="6" width="19.2" height="12.4" rx="2.6" fill="currentColor" mask="url(#sign-keyboard-cut)"/>
     </symbol>
-    <symbol id="sign-mouse" viewBox="0 0 24 24">
+    <symbol id="sign-mouse" data-name="Mouse" viewBox="0 0 24 24">
       <mask id="sign-mouse-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><path d="M12 6.2v3.6" fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round"/>
       </mask>
       <rect x="6" y="2.6" width="12" height="18.8" rx="6" fill="currentColor" mask="url(#sign-mouse-cut)"/>
     </symbol>
-    <symbol id="sign-camera" viewBox="0 0 24 24">
+    <symbol id="sign-camera" data-name="Camera" viewBox="0 0 24 24">
       <mask id="sign-camera-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><circle cx="12" cy="13" r="3.3" fill="none" stroke="#000" stroke-width="1.8"/>
       </mask>
       <path d="M9.4 4h5.2c.6 0 1.1.3 1.4.8L17 6.6h2a2.4 2.4 0 0 1 2.4 2.4v8.2a2.4 2.4 0 0 1-2.4 2.4H5a2.4 2.4 0 0 1-2.4-2.4V9A2.4 2.4 0 0 1 5 6.6h2l1-1.8c.3-.5.8-.8 1.4-.8z" fill="currentColor" mask="url(#sign-camera-cut)"/>
     </symbol>
-    <symbol id="sign-box" viewBox="0 0 24 24">
+    <symbol id="sign-box" data-name="Box" viewBox="0 0 24 24">
       <mask id="sign-box-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><path d="m3.8 7.4 8.2 4.4 8.2-4.4M12 11.8v9.6" fill="none" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/>
       </mask>
       <path d="M12.8 2.9 19.7 6.5c.6.3.9.9.9 1.5v8c0 .6-.3 1.2-.9 1.5l-6.9 3.6a1.8 1.8 0 0 1-1.6 0l-6.9-3.6a1.7 1.7 0 0 1-.9-1.5V8c0-.6.3-1.2.9-1.5l6.9-3.6a1.8 1.8 0 0 1 1.6 0z" fill="currentColor" mask="url(#sign-box-cut)"/>
     </symbol>
-    <symbol id="sign-pin" viewBox="0 0 24 24">
+    <symbol id="sign-pin" data-name="Pin on a map" viewBox="0 0 24 24">
       <mask id="sign-pin-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><circle cx="12" cy="9.8" r="2.6" fill="#000"/>
       </mask>
       <path d="M12 2.6a7.2 7.2 0 0 1 7.2 7.2c0 4.6-4.2 8.7-6.1 11.1a1.4 1.4 0 0 1-2.2 0C9 18.5 4.8 14.4 4.8 9.8A7.2 7.2 0 0 1 12 2.6z" fill="currentColor" mask="url(#sign-pin-cut)"/>
     </symbol>
-    <symbol id="sign-building" viewBox="0 0 24 24">
+    <symbol id="sign-building" data-name="Building" viewBox="0 0 24 24">
       <mask id="sign-building-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/>
         <path d="M9.2 7h.1M14.8 7h.1M9.2 10.6h.1M14.8 10.6h.1M9.2 14.2h.1M14.8 14.2h.1" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round"/><path d="M10.6 17.4h2.8v4.2h-2.8z" fill="#000"/>
@@ -482,18 +483,18 @@
       <path d="M7.4 2.8h9.2a2 2 0 0 1 2 2v16.4H5.4V4.8a2 2 0 0 1 2-2z" fill="currentColor" mask="url(#sign-building-cut)"/>
       <path d="M3 21h18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
     </symbol>
-    <symbol id="sign-door" viewBox="0 0 24 24">
+    <symbol id="sign-door" data-name="Door" viewBox="0 0 24 24">
       <mask id="sign-door-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
         <rect width="24" height="24" fill="#fff"/><path d="M14.6 11.8v1.4" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
       </mask>
       <path d="M8 2.8h8a1.8 1.8 0 0 1 1.8 1.8V21H6.2V4.6A1.8 1.8 0 0 1 8 2.8z" fill="currentColor" mask="url(#sign-door-cut)"/>
       <path d="M3.4 21h17.2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
     </symbol>
-    <symbol id="sign-gauge" viewBox="0 0 24 24">
+    <symbol id="sign-gauge" data-name="Gauge" viewBox="0 0 24 24">
       <path d="M4 17.6a8.6 8.6 0 1 1 16 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
       <path d="m12 15.4 3.6-5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="15.6" r="2.2" fill="currentColor"/>
     </symbol>
-    <symbol id="sign-plug" viewBox="0 0 24 24">
+    <symbol id="sign-plug" data-name="Plug" viewBox="0 0 24 24">
       <path d="M8.6 3v4.6M15.4 3v4.6M12 16.4v4.4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
       <path d="M5.8 7.6h12.4v3.2a6.2 6.2 0 0 1-12.4 0z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
     </symbol>

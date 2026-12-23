@@ -22,12 +22,13 @@ func TestEveryFieldIsDrawnAsTheFieldsBesideIt(t *testing.T) {
 
 	var wrong []string
 
-	p.run("compare every text box and every group with the fields", chromedp.Evaluate(`(() => {
-		const field = getComputedStyle(document.querySelector('.grid > label > input[type="text"]'));
+	p.run("compare every text box, icon and group with the fields", chromedp.Evaluate(`(() => {
+		const input = document.querySelector('.grid > label > input[type="text"]');
+		const field = getComputedStyle(input);
 		const wrong = [];
 
 		// The box a formatted text's HTML is written in stands in the frame of its field.
-		for (const box of document.querySelectorAll('textarea:not(.text-source), text-editor')) {
+		for (const box of document.querySelectorAll('textarea:not(.text-source), text-editor, icon-field')) {
 			const drawn = getComputedStyle(box);
 
 			// A form's JSON in its expert mode is code, read in a fixed-width face so
@@ -38,11 +39,30 @@ func TestEveryFieldIsDrawnAsTheFieldsBesideIt(t *testing.T) {
 
 			for (const property of compared) {
 				if (drawn[property] !== field[property]) {
-					wrong.push('the text box ' + (box.name || box.id) + ' has ' + property + ' ' + drawn[property] +
+					wrong.push('the ' + box.localName + ' ' + (box.name || box.id) + ' has ' + property + ' ' + drawn[property] +
 						' where a field has ' + field[property]);
 				}
 			}
 		}
+
+		// An icon's drawing starts where the words of the fields beside it do.
+		const inset = (element) => parseFloat(getComputedStyle(element).paddingInlineStart);
+		for (const face of document.querySelectorAll('.icon-face')) {
+			const start = inset(face.parentElement) + inset(face);
+			if (start !== inset(input)) {
+				wrong.push('the icon-field of ' + face.closest('form').getAttribute('id') + ' starts ' + start + 'px in where a field starts ' + inset(input) + 'px in');
+			}
+		}
+
+		// Switched off it is dimmed as much as they are: once, and not again by the button in it.
+		const icon = document.querySelector('icon-field');
+		const opacity = (element) => Number(getComputedStyle(element).opacity);
+		icon.disabled = input.disabled = true;
+		const dimmed = opacity(icon) * opacity(icon.querySelector('.icon-face'));
+		if (dimmed !== opacity(input)) {
+			wrong.push('switched off, an icon-field is drawn at ' + dimmed + ' where a field is at ' + opacity(input));
+		}
+		icon.disabled = input.disabled = false;
 
 		for (const set of document.querySelectorAll('fieldset')) {
 			const frame = getComputedStyle(set).borderTopStyle;

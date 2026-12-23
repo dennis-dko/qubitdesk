@@ -23,7 +23,7 @@ import (
 // this checks the card that holds one rather than demanding a stop for every
 // key.
 func TestAFileCardForgetsThePreviewItNoLongerDescribes(t *testing.T) {
-	js := pageScript(t)
+	js := functionSource(t, pageScript(t), "addExportsAndImport")
 
 	const (
 		what    = "the import addExportsAndImport adds for accounts and roles"
@@ -33,7 +33,7 @@ func TestAFileCardForgetsThePreviewItNoLongerDescribes(t *testing.T) {
 
 	at := strings.Index(js, marker)
 	if at < 0 {
-		t.Fatalf("app.js no longer contains %q, so %s is not being checked", marker, what)
+		t.Fatalf("addExportsAndImport no longer contains %q, so %s is not being checked", marker, what)
 	}
 
 	// To the end of the handler, which is the first "});" after it - the body

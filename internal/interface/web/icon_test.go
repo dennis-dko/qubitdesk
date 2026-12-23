@@ -34,10 +34,51 @@ func TestEveryDrawingAnIconNamesIsInTheFile(t *testing.T) {
 	}
 }
 
-// The page shows every colour the server keeps: an icon in one the stylesheet does
-// not know would look like one in no colour.
+// A drawing is chosen by what it looks like and told by its name: in English in
+// the file, and in every other language in its dictionary.
+func TestEveryDrawingSaysWhatItIs(t *testing.T) {
+	file := asset(t, "/icon.svg")
+	named := map[string]string{}
+
+	for _, symbol := range regexp.MustCompile(`<symbol [^>]*id="sign-([^"]+)" data-name="([^"]+)"`).FindAllStringSubmatch(file, -1) {
+		drawing, name := symbol[1], symbol[2]
+
+		for other, taken := range named {
+			if taken == name {
+				t.Errorf("%s and %s are both called %q, so somebody who hears their names cannot tell them apart", other, drawing, name)
+			}
+		}
+
+		named[drawing] = name
+	}
+
+	for _, drawing := range model.IconNames() {
+		if named[drawing] == "" {
+			t.Errorf("the drawing %s has no name, so an English page calls it by its identifier", drawing)
+		}
+
+		for language, dictionary := range dictionaries(t) {
+			if dictionary["drawing."+drawing] == "" {
+				t.Errorf("the drawing %s has no name in %s", drawing, language)
+			}
+		}
+	}
+}
+
+// The page offers the colours the server keeps, in the server's order, and says
+// and shows each: one the stylesheet does not know would be a choice that changes
+// nothing.
 func TestThePageKnowsEveryColourAnIconCanHave(t *testing.T) {
 	js, css := pageScript(t), asset(t, "/app.css")
+
+	offered := regexp.MustCompile(`const ICON_TONES = \[([^\]]*)\];`).FindStringSubmatch(js)
+	if offered == nil {
+		t.Fatal("the page has no ICON_TONES, so this test is reading nothing")
+	}
+
+	if got, want := offered[1], "'"+strings.Join(model.IconTones(), "', '")+"'"; got != want {
+		t.Errorf("the page offers the colours %s, want %s", got, want)
+	}
 
 	names := regexp.MustCompile(`(?s)const TONE_NAMES = \{.*?\n\};`).FindString(js)
 

@@ -233,9 +233,10 @@ func TestEveryConfigOptionIsDescribedInGerman(t *testing.T) {
 // own, by the prefix their keys share: the types a state can have, what an answer
 // to a closed ticket does, how far a role reaches into a queue, the channels an
 // article arrives through, the steps a macro can take, the events a plan can run on,
-// what started a job's run, who a notification is sent to and who may read an
-// article of the knowledge base - each as the model has them. The model names the run triggers as constants and lists them nowhere,
-// because nothing but the screen asks for all three.
+// what started a job's run, who a notification is sent to, who may read an article of
+// the knowledge base and what an icon can be drawn as - each as the model has them.
+// The model names the run triggers as constants and lists them nowhere, because
+// nothing but the screen asks for all three.
 func tableWords() map[string][]string {
 	words := map[string][]string{}
 	add := func(prefix string, word string) { words[prefix] = append(words[prefix], word) }
@@ -310,6 +311,10 @@ func tableWords() map[string][]string {
 		for _, functionality := range model.Functionalities(class) {
 			add("functionality.", functionality)
 		}
+	}
+
+	for _, drawing := range model.IconNames() {
+		add("drawing.", drawing)
 	}
 
 	return words

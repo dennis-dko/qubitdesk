@@ -132,7 +132,7 @@ func TestEveryColourOfAnIconIsSeenOnItsGround(t *testing.T) {
 			const grounds = [];
 			for (let at = card; at; at = at.parentElement) grounds.unshift(getComputedStyle(at).backgroundColor);
 
-			return ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'violet', 'grey'].map((tone) => {
+			return ICON_TONES.map((tone) => {
 				const sign = iconOf({ name: 'dot', tone });
 				const badge = statusBadge({ name: 'new', icon: { name: 'dot', tone } });
 				card.append(sign, badge);

@@ -873,7 +873,7 @@ label {
    grey box - with the pill's curve at its corners rather than at its ends,
    which on several lines would cut into the text. The one a formatted text is
    written in is that field again, with its tools along the top; see .text-tools. */
-input, select, textarea, text-editor {
+input, select, textarea, text-editor, icon-field {
   background: var(--field-bg);
   border: 1px solid var(--glass-line);
   border-radius: var(--pill);
@@ -888,7 +888,7 @@ input, select, textarea, text-editor {
 @media (hover: hover) {
   input:hover:not(:focus, :disabled, [readonly]), select:hover:not(:focus, :disabled),
   textarea:hover:not(:focus, :disabled, [readonly]),
-  text-editor:hover:not(:focus-within, :disabled) { border-color: var(--field-border-hover); }
+  :is(text-editor, icon-field):hover:not(:focus-within, :disabled) { border-color: var(--field-border-hover); }
 }
 
 textarea {
@@ -898,7 +898,7 @@ textarea {
   resize: vertical;
 }
 
-input:disabled, select:disabled, textarea:disabled, text-editor:disabled {
+input:disabled, select:disabled, textarea:disabled, text-editor:disabled, icon-field:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -1084,7 +1084,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible {
    than a hard line round the box. The transparent outline is for forced
    colours, where shadows are not drawn and an outline is given a system colour
    that shows. */
-input:focus, select:focus, textarea:focus, text-editor:focus-within {
+input:focus, select:focus, textarea:focus, text-editor:focus-within, icon-field:focus-within {
   background: var(--surface);
   border-color: var(--violet);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 24%, transparent);
@@ -1117,7 +1117,7 @@ button {
    list is written three times more: for the shadow below, for the lift under
    the pointer and for a touch screen. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell)) {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell)) {
   min-height: var(--control);
   padding: 0 22px;
 }
@@ -1125,7 +1125,7 @@ button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav
 /* The form's own answer, in the neon, with a sheen along its top and lifted off
    the card on a glow of its own colour. */
 button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .app-title, .who, .nav-toggle, .dock-item,
-  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, :disabled)) {
+  .crop-use-button, .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, :disabled)) {
   background: var(--neon);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), 0 8px 22px var(--neon-glow);
   color: #fff;
@@ -1143,7 +1143,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
      for on 2026-12-01, when a button only grew lighter under the pointer. Not
      one that is turned off, and not where somebody asked for less motion. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, :disabled)):hover {
+    .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, :disabled)):hover {
     transform: translateY(-1px);
   }
 }
@@ -1157,7 +1157,7 @@ button:where(:not(.secondary, .link, .link-button, .tab, .screen-tab, .danger, .
    the accent as well, see button.secondary:active. The maintainer's choice on
    2026-12-02 of three drawn side by side: B, a breath of the accent. */
 button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, :disabled)):active {
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell, :disabled)):active {
   transform: scale(0.97);
 }
 
@@ -2389,6 +2389,64 @@ text-editor {
 
 .link-box { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; width: min(360px, calc(100vw - 34px)); }
 .link-box > button { flex: 1; white-space: nowrap; }
+
+/* The field an icon is chosen in (icon.js), and under it what there is to choose
+   from: the colours, and the drawings in the colour chosen. */
+icon-field { display: flex; padding: 0; }
+
+.icon-face {
+  align-items: center;
+  background: none;
+  border-radius: inherit;
+  color: inherit;
+  display: flex;
+  flex: 1;
+  font-weight: inherit;
+  min-width: 0;
+  padding: 0 4px 0 20px;
+  text-align: start;
+}
+.icon-face:focus-visible { outline: none; }
+/* Its field is dimmed around it. */
+.icon-face:disabled { opacity: 1; }
+.icon-face > .sign { height: 20px; margin-inline-end: 10px; width: 20px; }
+.icon-face::after {
+  border: solid;
+  border-width: 0 2px 2px 0;
+  content: '';
+  flex: none;
+  height: 5px;
+  margin-inline-start: auto;
+  transform: translateY(-2px) rotate(45deg);
+  width: 5px;
+}
+
+.icon-menu { width: min(424px, calc(100vw - 16px)); }
+.icon-tones { border-bottom: 1px solid var(--border); display: grid; grid-template-columns: repeat(9, 1fr); padding: 4px 4px 8px; }
+.icon-foot { border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; padding: 8px 4px 4px; }
+.icon-grid { display: grid; gap: 2px; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); padding: 6px 4px; }
+
+.icon-cell {
+  align-items: center;
+  background: none;
+  border-radius: 9px;
+  color: var(--text);
+  display: flex;
+  height: 36px;
+  justify-content: center;
+  padding: 0;
+}
+.icon-cell > .sign { height: 22px; margin: 0; width: 22px; }
+.icon-swatch { background: var(--tone, currentColor); border-radius: 50%; height: 20px; width: 20px; }
+.icon-cell[aria-checked="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.icon-cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+@media (hover: hover) {
+  .icon-cell:hover:not([aria-checked="true"]) { background: color-mix(in srgb, var(--text) 8%, transparent); }
+}
 
 ::highlight(text-held) { background-color: Highlight; color: HighlightText; }
 .escalated { background: var(--danger); border-radius: 4px; color: #fff; font-size: 0.8em; margin-right: 6px; padding: 1px 6px; }
@@ -5241,7 +5299,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,
-  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell)),
+  .password-toggle, .date-open, .toast-close, .sort-toggle, .tile-grip, .tile-hide, .tile-show, .row-more, .overview-tile, .widget-bar, .text-tool, .size-cell, .icon-face, .icon-cell)),
   select,
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) {
     min-height: var(--control);
@@ -5251,6 +5309,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   .text-menu > button.link { min-height: 44px; }
   .size-grid { grid-template-columns: repeat(8, 32px); }
   .size-cell { height: 32px; }
+  .icon-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
 
   /* As wide as it is now high, so it stays round under a finger. */
   td.actions > .row-more,

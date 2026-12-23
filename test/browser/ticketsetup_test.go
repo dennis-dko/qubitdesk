@@ -25,21 +25,16 @@ func TestTheTicketSetupScreenMakesCorrectsAndDeletesAState(t *testing.T) {
 		chromedp.WaitVisible("#table-state", chromedp.ByID))
 	p.waitForText("#table-state tbody", "pending reminder")
 
-	// A shipped state the code moves tickets into is shown and nothing more.
-	var closedActions string
+	// A shipped state the code moves tickets into offers its icon and nothing
+	// more.
+	var closedActions []string
 
 	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#table-state tbody tr')]
 		.filter((row) => [...row.cells].some((cell) => cell.textContent === 'closed'))
-		.map((row) => row.querySelectorAll('button').length + ' ' + row.lastElementChild.textContent)
-		.join('|'))`, &closedActions)
+		.flatMap((row) => [...row.querySelectorAll('[role="menuitem"]')].map((action) => action.textContent)))`, &closedActions)
 
-	if !strings.HasPrefix(closedActions, "0 ") {
-		var rows string
-
-		p.evalJSON(`JSON.stringify([...document.querySelectorAll('#table-state tbody tr')]
-			.map((row) => [...row.cells].map((cell) => cell.textContent).join(' / ')).join(' | '))`, &rows)
-
-		t.Errorf("the shipped closed state offers %q, which the server refuses; the rows are %s", closedActions, rows)
+	if !slices.Equal(closedActions, []string{"change the icon"}) {
+		t.Errorf("the shipped closed state offers %q, and the server takes a change of its icon alone", closedActions)
 	}
 
 	p.run("name a state", p.startCreating("state"),

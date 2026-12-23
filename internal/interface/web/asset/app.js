@@ -3498,10 +3498,11 @@ function rowMenuItems(menu) {
 
 /**
  * Puts the open menu under its ⋯, its right edge on the ⋯'s - or its left edge on
- * that of a tool over a text, which stand at the start of their row - or over it
- * where only there is room for it. Where neither side has any it takes the larger
- * one and scrolls. It closes once the ⋯ is out of sight, which a menu left
- * standing in the top layer would no longer point at.
+ * that of a tool over a text or of the field an icon is chosen in, which begin at
+ * the start of their row - or over it where only there is room for it. Where
+ * neither side has any it takes the larger one and scrolls. It closes once the ⋯
+ * is out of sight, which a menu left standing in the top layer would no longer
+ * point at.
  */
 function placeRowMenu() {
   if (!rowMenuOpen) return;
@@ -3525,7 +3526,7 @@ function placeRowMenu() {
   menu.style.maxHeight = `${below ? under : over}px`;
   menu.style.top = `${below ? at.bottom + gap : at.top - gap - Math.min(needed, over)}px`;
 
-  const left = menu.matches('.text-menu') ? at.left : at.right - menu.offsetWidth;
+  const left = menu.matches('.text-menu, .icon-menu') ? at.left : at.right - menu.offsetWidth;
   menu.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - margin - menu.offsetWidth))}px`;
 }
 
@@ -5884,8 +5885,8 @@ let pendingPicture = null;
  */
 let chosenPicture = null;
 
-/** Reads a file of a picture as a copy small enough to send. */
-async function pictureToSend(file) {
+/** Reads a file of a picture as a copy small enough to send, no larger than side either way. */
+async function pictureToSend(file, side = PICTURE_SEND_SIDE) {
   const read = await new Promise((done, fail) => {
     const reader = new FileReader();
 
@@ -5902,7 +5903,7 @@ async function pictureToSend(file) {
     img.src = read;
   });
 
-  const scale = Math.min(1, PICTURE_SEND_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  const scale = Math.min(1, side / Math.max(image.naturalWidth, image.naturalHeight));
   const canvas = document.createElement('canvas');
 
   canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
@@ -9869,6 +9870,7 @@ function saveFAQCategory(form) {
     name: form.elements.name.value.trim(),
     description: form.elements.description.value.trim(),
     validity: form.elements.validity.value,
+    ...form.elements.icon.written(),
     ...(parent ? { parentId: Number(parent) } : { clearParent: true }),
   });
 
@@ -9887,6 +9889,7 @@ function editFAQCategory(category) {
   form.elements.name.value = category.name;
   form.elements.description.value = category.description;
   form.elements.validity.value = validityOf(category);
+  form.elements.icon.write(category.icon);
   fillFAQParents(form, category);
 
   const heading = $('#faq-category-form-title');
@@ -11364,6 +11367,7 @@ function editGeneralCatalogItem(item) {
   form.elements.name.value = item.name;
   form.elements.comment.value = item.comment;
   form.elements.validity.value = validityOf(item);
+  form.elements.icon.write(item.icon);
   offerFunctionalities(form, item.functionality);
 
   // Drawn rather than declared with a key, because it carries the value's name;
@@ -11407,6 +11411,7 @@ function saveGeneralCatalogItem(form) {
     comment: form.elements.comment.value.trim(),
     validity: form.elements.validity.value,
     functionality: offered ? form.elements.functionality.value : '',
+    ...form.elements.icon.written(),
     ...(id ? {} : { class: form.elements.class.value.trim() }),
   };
   const body = JSON.stringify(sent);
@@ -15671,9 +15676,9 @@ function stateTypeName(type) {
  *
  * What differs between them is one column and one field - a state's type, a
  * priority's level - and their words; the rest is the same and lives here once.
- * A shipped value the code relies on (isSystem) is shown and not offered for
- * editing or deleting, because the server refuses both: a button that is always
- * refused teaches somebody the screen is broken.
+ * A shipped value the code relies on (isSystem) is offered its icon alone, because
+ * the server refuses everything else: a button that is always refused teaches
+ * somebody the screen is broken.
  */
 const CATALOGS = {
   state: {
@@ -16741,18 +16746,14 @@ function stateTypeAndNext(entry) {
 /** One value as a row of its card's table. */
 function catalogRow(kind, entry) {
   const catalog = CATALOGS[kind];
-  const actions = el('td', { class: 'actions' });
+  const actions = el('td', { class: 'actions' }, el('button', {
+    class: 'link',
+    'data-action': 'edit',
+    text: entry.isSystem ? t('catalog.changeIcon', 'change the icon') : t('action.edit', 'edit'),
+    onclick: () => editCatalogEntry(kind, entry),
+  }));
 
-  if (entry.isSystem) {
-    actions.append(el('span', { class: 'muted', text: t('catalog.shipped', 'ships with the application') }));
-  } else {
-    actions.append(el('button', {
-      class: 'link',
-      'data-action': 'edit',
-      text: t('action.edit', 'edit'),
-      onclick: () => editCatalogEntry(kind, entry),
-    }));
-
+  if (!entry.isSystem) {
     actions.append(deleteButton({
       label: `${catalog.kind()} "${catalog.title(entry.name)}"`,
       path: `${catalog.path}/${entry.id}`,
@@ -16765,10 +16766,28 @@ function catalogRow(kind, entry) {
   return el('tr', { 'data-record': String(entry.id) },
     el('td', { class: 'text' }, iconOf(entry.icon), catalog.title(entry.name)),
     ...catalog.cells(entry),
-    el('td', { class: 'text', text: entry.description || '–' }),
+    entry.isSystem
+      ? el('td', { class: 'text muted', text: t('catalog.shipped', 'ships with the application') })
+      : el('td', { class: 'text', text: entry.description || '–' }),
     el('td', { text: validityWord(entry) }),
     actions,
   );
+}
+
+/**
+ * Offers a value's icon alone in its form, for one that ships with the application,
+ * or everything again. The other fields are turned off as well as put away: one that
+ * is required would keep the form from being sent, unseen.
+ */
+function offerTheIconAlone(form, alone) {
+  for (const field of form.elements) {
+    if (!field.name || ['id', 'icon'].includes(field.name)) continue;
+
+    field.disabled = alone;
+    field.closest('label').hidden = alone;
+  }
+
+  $('[data-icon-alone]', form).hidden = !alone;
 }
 
 /** Opens a value in its card's form, to correct it. */
@@ -16780,7 +16799,9 @@ function editCatalogEntry(kind, entry) {
   form.elements.name.value = entry.name;
   form.elements.description.value = entry.description ?? '';
   form.elements.validity.value = validityOf(entry);
+  form.elements.icon.write(entry.icon);
   catalog.fill(form, entry);
+  if (entry.isSystem) offerTheIconAlone(form, true);
 
   // Drawn rather than declared with a key, because it carries the value's name;
   // see editRole for why the key has to come off.
@@ -16795,7 +16816,7 @@ function editCatalogEntry(kind, entry) {
   swapTheLabel($(`#${kind}-submit`), 'action.save', 'Save');
   correctInAWindow(form, () => resetCatalogForm(kind), $(`#${kind}-cancel`));
 
-  form.elements.name.focus();
+  form.elements[entry.isSystem ? 'icon' : 'name'].focus();
 }
 
 /** Puts a card's form back to making a new value. */
@@ -16805,6 +16826,7 @@ function resetCatalogForm(kind) {
 
   form.reset();
   form.elements.id.value = '';
+  offerTheIconAlone(form, false);
   catalog.reset(form);
 
   stopRedrawing(`${kind}FormTitle`);
@@ -16819,10 +16841,13 @@ function saveCatalogEntry(kind, form) {
   const catalog = CATALOGS[kind];
   const id = form.elements.id.value;
   const body = JSON.stringify({
-    name: form.elements.name.value.trim(),
-    description: form.elements.description.value.trim(),
-    validity: form.elements.validity.value,
-    ...catalog.sent(form),
+    ...(form.elements.name.disabled ? {} : {
+      name: form.elements.name.value.trim(),
+      description: form.elements.description.value.trim(),
+      validity: form.elements.validity.value,
+      ...catalog.sent(form),
+    }),
+    ...form.elements.icon.written(),
   });
 
   mutate(
@@ -17104,6 +17129,7 @@ function editQueue(queue) {
   form.elements.description.value = queue.description ?? '';
   form.elements.unlockMinutes.value = String(queue.unlockMinutes);
   form.elements.validity.value = validityOf(queue);
+  form.elements.icon.write(queue.icon);
   form.elements.portal.checked = queue.portal;
   fillQueueSenders(form, queue.systemAddressId);
   form.elements.signature.write(queue.signature, queue.signatureHtml);
@@ -17172,6 +17198,7 @@ function saveQueue(form) {
     unlockMinutes: Number(form.elements.unlockMinutes.value),
     validity: form.elements.validity.value,
     portal: form.elements.portal.checked,
+    ...form.elements.icon.written(),
     ...form.elements.signature.written(),
     ...form.elements.autoReply.written(),
     ...form.elements.followUpRejection.written(),
@@ -21062,7 +21089,7 @@ const TOUR_STEPS = [
     text: () => t('tour.states.text',
       'Every state has a type, and the type is what the application does with a ticket in it. '
       + 'Add the states your desk works with; the ones the application moves tickets into by '
-      + 'itself ship with it and stay as they are.'),
+      + 'itself ship with it and stay as they are but for their icon.'),
   },
   {
     target: '#unlock-card',
@@ -28510,9 +28537,7 @@ async function init() {
   // covered without anybody remembering to come back here.
   enhanceDateFields();
   wireTextEditors();
-
-  // An entry keeps its name where the drawings do not arrive.
-  loadDrawings().catch(() => {});
+  wireIconFields();
 
   // Before anything is shown or loaded: the cards of the two long screens into
   // their tabs, so every loader below fills a card where it will stay.
