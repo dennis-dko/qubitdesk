@@ -5,6 +5,8 @@ package integration
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -119,8 +121,8 @@ func TestAMailboxIsSetUpAndTriedOverHTTP(t *testing.T) {
 // Reading a mailbox writes what arrived into the tickets, over HTTP and on
 // every database: a message opens a ticket for the contact it came from, a
 // reply to it lands in that ticket as it is formatted, a sender nobody knew is
-// made a contact at the organisation their domain names, and a second reading
-// finds nothing new.
+// made a contact at the organisation their domain names, a ticket is found by the
+// address a message in it came from, and a second reading finds nothing new.
 func TestReadingAMailboxWritesWhatArrivedIntoTheTickets(t *testing.T) {
 	t.Parallel()
 
@@ -196,6 +198,10 @@ func TestReadingAMailboxWritesWhatArrivedIntoTheTickets(t *testing.T) {
 	if got := formattedArticles(t, admin, "/tickets", page.Items[0].ID); len(got) != 2 || got[0].BodyHTML != "" ||
 		got[1].Body != "Still jamming." || got[1].BodyHTML != "<p>Still <strong>jamming</strong>.</p>" {
 		t.Errorf("the ticket holds %+v; want the message in words and the reply as it was formatted", got)
+	}
+
+	if got := searched(t, admin, url.Values{"text": {"dora@globex"}}); !slices.Equal(got, []string{"Badge reader"}) {
+		t.Errorf("the address a message came from finds %q; want the ticket it opened", got)
 	}
 
 	admin.must(admin.api(http.MethodPost, path+"/read", nil), http.StatusCreated, http.StatusOK).Data(t, &reading)

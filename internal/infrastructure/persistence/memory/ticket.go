@@ -289,16 +289,35 @@ func (r *TicketRepository) says(ticket *model.Ticket, text *repository.TicketTex
 	for _, word := range text.Words {
 		word = strings.ToLower(word)
 
-		found := strings.Contains(strings.ToLower(ticket.Title), word) || strings.Contains(ticket.Number, word)
+		found := holds(ticket.Title, word) || holds(ticket.Number, word)
 
 		for i := 0; !found && i < len(r.articles); i++ {
 			article := &r.articles[i]
-			found = article.TicketID == ticket.ID && (article.CustomerVisible || !text.CustomerArticlesOnly) &&
-				(strings.Contains(strings.ToLower(article.Subject), word) ||
-					strings.Contains(strings.ToLower(article.Body), word))
+			if article.TicketID != ticket.ID || text.CustomerArticlesOnly && !article.CustomerVisible {
+				continue
+			}
+
+			found = holds(article.Subject, word) || holds(article.Body, word) || !text.CustomerArticlesOnly &&
+				(holds(article.From, word) || holds(article.To, word) || holds(article.Cc, word))
 		}
 
 		if !found {
+			return false
+		}
+	}
+
+	return true
+}
+
+// holds reports whether a text says a word in lower case, whatever stands for
+// the asterisks in it.
+func holds(text, word string) bool {
+	rest := strings.ToLower(text)
+
+	for part := range strings.SplitSeq(word, "*") {
+		var found bool
+
+		if _, rest, found = strings.Cut(rest, part); !found {
 			return false
 		}
 	}

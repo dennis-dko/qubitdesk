@@ -64,8 +64,9 @@ func tools() []tool {
 				"by words in what the tickets say, by queue, by state, by owner - an id, \"me\" or \"none\" for those " +
 				"nobody owns - and to those somebody still has to do something about.",
 			input: object(nil, map[string]any{
-				"search":     textProperty("Only the tickets whose title or number holds these words."),
-				"text":       textProperty("Only the tickets whose articles say these words."),
+				"search": textProperty("Only the tickets whose title or number holds these words."),
+				"text": textProperty("Only the tickets saying each of these words, in the title, the number or an " +
+					"article's subject, text or addresses; an asterisk in a word stands for anything."),
 				"queueId":    idProperty("Only the tickets in this queue, by its id from list_queues."),
 				"state":      textProperty("Only the tickets in these states: ids from list_ticket_states, separated by commas."),
 				"owner":      textProperty("Only the tickets this agent owns: an id from list_assignees, \"me\", or \"none\" for those nobody owns."),

@@ -347,16 +347,21 @@ func narrowedFurther(filter repository.TicketFilter, where []string, args []any)
 	}
 
 	if text := filter.Text; text != nil {
-		articles := "SELECT 1 FROM articles a WHERE a.ticket_id = tickets.id AND "
+		articles, texts := "(LOWER(a.subject) LIKE ? ESCAPE '!' OR LOWER(a.body) LIKE ? ESCAPE '!'", 2
+
 		if text.CustomerArticlesOnly {
-			articles += "a.customer_visible = ? AND "
+			articles = "a.customer_visible = ? AND " + articles
+		} else {
+			articles += " OR LOWER(a.from_address) LIKE ? ESCAPE '!' OR LOWER(a.to_addresses) LIKE ? ESCAPE '!' " +
+				"OR LOWER(a.cc_addresses) LIKE ? ESCAPE '!'"
+			texts += 3
 		}
 
-		clause := "(LOWER(title) LIKE ? ESCAPE '!' OR number LIKE ? ESCAPE '!' OR EXISTS (" + articles +
-			"(LOWER(a.subject) LIKE ? ESCAPE '!' OR LOWER(a.body) LIKE ? ESCAPE '!')))"
+		clause := "(LOWER(title) LIKE ? ESCAPE '!' OR number LIKE ? ESCAPE '!' OR EXISTS (" +
+			"SELECT 1 FROM articles a WHERE a.ticket_id = tickets.id AND " + articles + ")))"
 
 		for _, word := range text.Words {
-			pattern := "%" + strings.ToLower(likeLiteral(word)) + "%"
+			pattern := likePattern(word)
 			where = append(where, clause)
 			args = append(args, pattern, pattern)
 
@@ -364,7 +369,9 @@ func narrowedFurther(filter repository.TicketFilter, where []string, args []any)
 				args = append(args, true)
 			}
 
-			args = append(args, pattern, pattern)
+			for range texts {
+				args = append(args, pattern)
+			}
 		}
 	}
 

@@ -286,13 +286,16 @@ type Span struct {
 }
 
 // TicketText is a search of what tickets say. Each of Words is found, case
-// aside, in the ticket's title or number or in the subject or the text of one
-// of its articles - not necessarily all in the same one.
+// aside, in the ticket's title or number or in the subject, the text or the
+// addresses of one of its articles - not necessarily all in the same one. An
+// asterisk in a word stands for whatever is said there; every other sign is
+// looked for as it is.
 //
-// CustomerArticlesOnly keeps the search to the articles a customer is shown.
-// Whoever is shown only those must be searched only in those, or a word from an
-// internal note would put a ticket among their results and so say what the note
-// says.
+// CustomerArticlesOnly keeps the search to what a customer is shown: the
+// subject and the text of the articles shown to customers. Whoever is shown only
+// those must be searched only in those, or a word from an internal note, and a
+// colleague a message went to in copy, would put a ticket among their results
+// and so say what the note says and who read along.
 type TicketText struct {
 	Words                []string
 	CustomerArticlesOnly bool

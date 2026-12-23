@@ -123,6 +123,7 @@ func TestTheTicketSearchNarrowsByEveryCriterion(t *testing.T) {
 		"a lock":             {url.Values{"locked": {"true"}}, []string{"Held"}},
 		"no lock":            {url.Values{"locked": {"false"}}, []string{"Said", "Watched", "Urgent incident", "Plain"}},
 		"words in a note":    {url.Values{"text": {"BASEMENT flooded"}}, []string{"Said"}},
+		"an asterisk":        {url.Values{"text": {"base*flood"}}, []string{"Said"}},
 		"days around now":    {url.Values{"createdFrom": {day(-2)}, "createdTo": {day(2)}}, everything},
 		"days long gone":     {url.Values{"createdTo": {"2026-01-01"}}, nil},
 		"nothing overdue":    {url.Values{"overdue": {"true"}}, nil},

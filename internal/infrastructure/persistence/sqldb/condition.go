@@ -23,3 +23,14 @@ func where(conditions []string) string {
 func likeLiteral(text string) string {
 	return strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(text)
 }
+
+// likePattern finds a word anywhere in a text in lower case, an asterisk in it
+// standing for whatever the text says there.
+func likePattern(word string) string {
+	parts := strings.Split(strings.ToLower(word), "*")
+	for i, part := range parts {
+		parts[i] = likeLiteral(part)
+	}
+
+	return "%" + strings.Join(parts, "%") + "%"
+}
