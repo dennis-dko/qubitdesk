@@ -242,12 +242,18 @@ func (b *browser) firstContext() string {
 }
 
 // goTo loads a page and waits for it to finish loading.
+//
+// The command's answer is not that: Firefox gives it as soon as the page being left
+// writes its own address, as this application does when what it is loading arrives. So
+// that page is marked, and the one without the mark is the one gone to.
 func (b *browser) goTo(url string) {
 	b.t.Helper()
 
+	b.eval(`(() => { window.beingLeft = true; return true; })()`)
 	b.call("browsingContext.navigate", map[string]any{
 		"context": b.context, "url": url, "wait": "complete",
 	})
+	b.waitFor(`!window.beingLeft && document.readyState === 'complete'`, "the page at "+url+" never loaded")
 }
 
 // eval runs an expression in the page and returns what it produced.
