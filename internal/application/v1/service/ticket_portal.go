@@ -338,7 +338,9 @@ func (s *TicketApplicationService) portalQueue(ctx context.Context, id *uint) (*
 // that waits is open again, because the customer's answer is what it waited
 // for; one that is finished follows its queue - opened again, refused, or left
 // as it is while the answer opens a new ticket - and the answer says which
-// ticket it landed in. A new ticket stays new.
+// ticket it landed in. A new ticket stays new. One that was merged is answered
+// in the ticket it went into, where the customer follows that one, and
+// otherwise not at all: it may be somebody else's.
 //
 // The answer does not answer the ticket for its service level and does not
 // start a lock's time again: both count what the customer was told, not what
@@ -357,6 +359,17 @@ func (s *TicketApplicationService) AnswerFromPortal(
 	if !contact.Valid {
 		return nil, apperror.Conflictf("the contact %q is no longer offered", contact.Name).
 			WithCode("contactRetired", contact.Name)
+	}
+
+	answered := ticket.Number
+
+	if ticket, err = s.wentOnIn(ctx, ticket); err != nil {
+		return nil, err
+	}
+
+	if !contact.Follows(ticket) {
+		return nil, apperror.Conflictf("ticket %s is merged already", answered).
+			WithCode("ticketMergedAlready", answered)
 	}
 
 	subject := strings.TrimSpace(valueOf(cmd.Subject))

@@ -511,7 +511,8 @@ const (
 
 // answeredTicket is the ticket a message answers: the one whose article its
 // In-Reply-To or one of its References names - the latest first - or the one
-// whose number stands behind the hook in its subject; none where neither does.
+// whose number stands behind the hook in its subject, or the one that went into
+// where it was merged; none where neither does.
 func (s *TicketApplicationService) answeredTicket(ctx context.Context, mail *model.InboundMail) (*model.Ticket, error) {
 	answered := slices.Clone(mail.References)
 	slices.Reverse(answered)
@@ -530,7 +531,12 @@ func (s *TicketApplicationService) answeredTicket(ctx context.Context, mail *mod
 			return nil, err
 		}
 
-		return s.tickets.GetByID(ctx, article.TicketID)
+		ticket, err := s.tickets.GetByID(ctx, article.TicketID)
+		if err != nil {
+			return nil, err
+		}
+
+		return s.wentOnIn(ctx, ticket)
 	}
 
 	hook, err := s.ticketHook(ctx)
@@ -544,7 +550,11 @@ func (s *TicketApplicationService) answeredTicket(ctx context.Context, mail *mod
 			return nil, nil
 		}
 
-		return ticket, err
+		if err != nil {
+			return nil, err
+		}
+
+		return s.wentOnIn(ctx, ticket)
 	}
 
 	return nil, nil

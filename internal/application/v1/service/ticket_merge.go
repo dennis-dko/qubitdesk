@@ -102,3 +102,34 @@ func (s *TicketApplicationService) mergeable(ctx context.Context, ticket *model.
 
 	return state, nil
 }
+
+// wentOnIn is the ticket a ticket's conversation goes on in: the ticket itself,
+// or for a merged one the ticket it went into, through every one merged in its
+// turn - which ends, because nothing is merged into a merged ticket. A merged
+// ticket whose other was deleted since is all that is left of the two, and one
+// opened again by hand is worked on by itself.
+func (s *TicketApplicationService) wentOnIn(ctx context.Context, ticket *model.Ticket) (*model.Ticket, error) {
+	for ticket.MergedInto != nil {
+		state, err := s.states.GetByID(ctx, ticket.StateID)
+		if err != nil {
+			return nil, err
+		}
+
+		if state.Type != model.StateTypeMerged {
+			return ticket, nil
+		}
+
+		into, err := s.tickets.GetByID(ctx, *ticket.MergedInto)
+		if apperror.KindOf(err) == apperror.KindNotFound {
+			return ticket, nil
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		ticket = into
+	}
+
+	return ticket, nil
+}
