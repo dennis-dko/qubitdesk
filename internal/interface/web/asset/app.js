@@ -353,6 +353,22 @@ function writeKey(url, options) {
   return `${method} ${url} ${carried}`;
 }
 
+/** When somebody last did something on the page, by its own clock. Opening it is somebody's doing. */
+let lastTouched = 0;
+
+/**
+ * How long after that a request still counts as theirs: a press reads one list
+ * after another, and the last of them is asked for seconds later.
+ */
+const THEIR_REQUESTS_MS = 10_000;
+
+/** Notices somebody at the page: a press, a key, a wheel, a file dropped, or the browser's way back. */
+function wireWhoeverIsThere() {
+  for (const event of ['pointerdown', 'click', 'keydown', 'input', 'wheel', 'drop', 'popstate']) {
+    window.addEventListener(event, () => { lastTouched = performance.now(); }, { capture: true, passive: true });
+  }
+}
+
 /**
  * Calls the API and unwraps GoFr's {data, error} envelope.
  *
@@ -375,11 +391,13 @@ async function api(path, options = {}) {
     headers['X-CSRF-Token'] = readCookie('qubitdesk_csrf');
   }
 
-  // A request this page makes by itself - a check on a timer - says so, and the
-  // server then does not count it as anybody being there. Counted, the minute's
-  // check kept every session with a page in view open, so the idle timeout never
-  // ended the one it is for: a screen left open at lunch.
-  if (options.background) {
+  // A request this page makes by itself says so, and the server then does not
+  // count it as anybody being there. Counted, the minute's check kept every session
+  // with a page in view open, so the idle timeout never ended the one it is for: a
+  // screen left open at lunch. A check on a timer always is one, and so is whatever
+  // is asked for while nobody touches the page: the tickets a colleague changed
+  // are read again wherever they are shown, all day long.
+  if (options.background || performance.now() - lastTouched > THEIR_REQUESTS_MS) {
     headers['X-Background-Request'] = '1';
   }
 
@@ -28251,6 +28269,9 @@ async function init() {
   // reach the installation says so rather than only failing.
   keepTheShell();
   wireOffline();
+
+  // Before anything is asked, because every request says whether somebody is there.
+  wireWhoeverIsThere();
 
   // With them, because a failed start says so in a notice.
   followPointerOverNotices();
