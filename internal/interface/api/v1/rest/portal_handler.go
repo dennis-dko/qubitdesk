@@ -45,8 +45,14 @@ type PortalTicketResponse struct {
 	UpdatedAt   time.Time  `json:"updatedAt"`
 	ClosedAt    *time.Time `json:"closedAt"`
 
-	// Fields are the dynamic fields the customer is shown, on a ticket opened.
-	Fields []PortalFieldResponse `json:"fields,omitempty"`
+	// Answerable says whether the ticket takes an answer of the caller's.
+	Answerable bool `json:"answerable"`
+
+	// Fields are the dynamic fields the customer is shown, and MergedInto the
+	// ticket a merged one's conversation went on in where the caller follows
+	// that one, on a ticket opened.
+	Fields     []PortalFieldResponse `json:"fields,omitempty"`
+	MergedInto *uint                 `json:"mergedInto,omitempty"`
 }
 
 // PortalFieldResponse is a dynamic field as the portal shows it: its label,
@@ -57,11 +63,15 @@ type PortalFieldResponse struct {
 	Values []string `json:"values"`
 }
 
-// PortalArticleResponse is an article a customer is shown, with its files.
+// PortalArticleResponse is an article a customer is shown, with its files. Own
+// says that the caller wrote it; AuthorName is who did on the customer's side,
+// and empty for what the service desk wrote.
 type PortalArticleResponse struct {
 	ID          uint                 `json:"id"`
 	TicketID    uint                 `json:"ticketId"`
 	Sender      string               `json:"sender"`
+	Channel     string               `json:"channel"`
+	Own         bool                 `json:"own"`
 	AuthorName  string               `json:"authorName"`
 	Subject     string               `json:"subject"`
 	Body        string               `json:"body"`
@@ -97,6 +107,7 @@ func newPortalTicketResponse(ticket service.PortalTicket) PortalTicketResponse {
 		StateType: string(ticket.StateType), StateIcon: iconResponse(ticket.StateIcon),
 		Priority: ticket.Priority, PriorityIcon: iconResponse(ticket.PriorityIcon), ContactName: ticket.ContactName,
 		CreatedAt: ticket.CreatedAt, UpdatedAt: ticket.UpdatedAt, ClosedAt: ticket.ClosedAt,
+		Answerable: ticket.Answerable, MergedInto: ticket.MergedInto,
 	}
 
 	for _, field := range ticket.Fields {
@@ -219,9 +230,9 @@ func (h *PortalHandler) Articles(c *gofr.Context) (any, error) {
 		}
 
 		items = append(items, PortalArticleResponse{
-			ID: article.ID, TicketID: id, Sender: string(article.Sender), AuthorName: article.AuthorName,
-			Subject: article.Subject, Body: article.Body, BodyHTML: article.BodyHTML, CreatedAt: article.CreatedAt,
-			Attachments: files,
+			ID: article.ID, TicketID: id, Sender: string(article.Sender), Channel: string(article.Channel),
+			Own: article.Own, AuthorName: article.AuthorName, Subject: article.Subject, Body: article.Body,
+			BodyHTML: article.BodyHTML, CreatedAt: article.CreatedAt, Attachments: files,
 		})
 	}
 
@@ -301,8 +312,9 @@ func (h *PortalHandler) Answer(c *gofr.Context) (any, error) {
 	}
 
 	return PortalArticleResponse{
-		ID: article.ID, TicketID: article.TicketID, Sender: string(article.Sender), Subject: article.Subject,
-		Body: article.Body, BodyHTML: article.BodyHTML, CreatedAt: article.CreatedAt, Attachments: []AttachmentResponse{},
+		ID: article.ID, TicketID: article.TicketID, Sender: string(article.Sender), Channel: string(article.Channel),
+		Own: true, AuthorName: caller.User.Name, Subject: article.Subject, Body: article.Body,
+		BodyHTML: article.BodyHTML, CreatedAt: article.CreatedAt, Attachments: []AttachmentResponse{},
 	}, nil
 }
 

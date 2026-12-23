@@ -10361,7 +10361,7 @@
           "portal"
         ],
         "summary": "Read one of my tickets",
-        "description": "Takes `portal:use`.",
+        "description": "One ticket as the list answers it, with the installation's own fields a customer is shown. `answerable` says whether it takes an answer of the caller's: a finished one takes it as its queue has it, and a merged one takes none and names the ticket its conversation went on in as `mergedInto`, where the caller follows that one. Takes `portal:use`.",
         "parameters": [
           {
             "name": "id",
@@ -10389,7 +10389,7 @@
           "portal"
         ],
         "summary": "Read what I am shown of a ticket",
-        "description": "The articles a customer is shown, the oldest first, each with who wrote it, its files, and what it says: as `body` in plain text, and as `bodyHtml` where it was formatted. Takes `portal:use`.",
+        "description": "The articles a customer is shown, the oldest first, each with the `channel` it came through, its files, and what it says: as `body` in plain text, and as `bodyHtml` where it was formatted. `sender` says which side wrote it; on the customer's, `own` says that the caller did and `authorName` who, while the service desk's name nobody. Takes `portal:use`.",
         "parameters": [
           {
             "name": "id",
@@ -10415,7 +10415,7 @@
           "portal"
         ],
         "summary": "Answer a ticket",
-        "description": "The customer's answer: what it says as `body` or `bodyHtml`, and a `subject` that is the ticket's title unless given. A ticket that waits is open again; a finished one follows its queue - opened again, refused, or left as it is while the answer opens a new ticket. `ticketId` in the answer says which ticket it landed in. Takes `portal:use`.",
+        "description": "The customer's answer: what it says as `body` or `bodyHtml`, and a `subject` that is the ticket's title unless given. A ticket that waits is open again; a finished one follows its queue - opened again, refused, or left as it is while the answer opens a new ticket; a merged one is answered in the ticket it went into, where the caller follows that one. `ticketId` in the answer says which ticket it landed in. Takes `portal:use`.",
         "parameters": [
           {
             "name": "id",
@@ -10438,7 +10438,7 @@
             "description": "Not a ticket the caller follows"
           },
           "409": {
-            "description": "The ticket is finished and its queue takes no answer, or the contact is retired"
+            "description": "The ticket is finished and its queue takes no answer, it was merged into one the caller does not follow, or the contact is retired"
           }
         },
         "requestBody": {

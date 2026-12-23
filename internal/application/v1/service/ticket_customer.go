@@ -168,21 +168,13 @@ func (s *TicketApplicationService) CustomerNames(
 	ctx context.Context,
 	tickets []*model.Ticket,
 ) (map[uint]string, map[uint]string, error) {
-	contacts := map[uint]string{}
 	organisations := map[uint]string{}
+
+	var named []uint
 
 	for _, ticket := range tickets {
 		if ticket.ContactID != nil {
-			if _, known := contacts[*ticket.ContactID]; !known {
-				contact, err := s.contacts.GetByID(ctx, *ticket.ContactID)
-				if err != nil && apperror.KindOf(err) != apperror.KindNotFound {
-					return nil, nil, err
-				}
-
-				if contact != nil {
-					contacts[contact.ID] = contact.Name
-				}
-			}
+			named = append(named, *ticket.ContactID)
 		}
 
 		if ticket.OrganisationID != nil {
@@ -199,7 +191,35 @@ func (s *TicketApplicationService) CustomerNames(
 		}
 	}
 
+	contacts, err := s.contactNames(ctx, named)
+	if err != nil {
+		return nil, nil, err
+	}
+
 	return contacts, organisations, nil
+}
+
+// contactNames are the names of contacts by their ids, each read once; one that
+// is gone has none.
+func (s *TicketApplicationService) contactNames(ctx context.Context, ids []uint) (map[uint]string, error) {
+	names := map[uint]string{}
+
+	for _, id := range ids {
+		if _, known := names[id]; known {
+			continue
+		}
+
+		contact, err := s.contacts.GetByID(ctx, id)
+		if err != nil && apperror.KindOf(err) != apperror.KindNotFound {
+			return nil, err
+		}
+
+		if contact != nil {
+			names[id] = contact.Name
+		}
+	}
+
+	return names, nil
 }
 
 // contactName is a contact's name for the history, or nothing for nobody.

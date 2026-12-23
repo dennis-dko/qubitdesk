@@ -58,9 +58,17 @@ type PortalTicket struct {
 	UpdatedAt time.Time
 	ClosedAt  *time.Time
 
-	// Fields are the dynamic fields the customer is shown, read for a ticket
-	// opened rather than for a page of them.
-	Fields []PortalField
+	// Answerable says whether the ticket takes an answer of its customer's, as
+	// answering it finds: not a finished one whose team takes none, not one that
+	// was merged, and none from a contact no longer offered.
+	Answerable bool
+
+	// Fields are the dynamic fields the customer is shown, and MergedInto the
+	// ticket the conversation of a merged one went on in, where the contact
+	// follows that one: both read for a ticket opened rather than for a page of
+	// them.
+	Fields     []PortalField
+	MergedInto *uint
 }
 
 // PortalField is a dynamic field of a ticket as a customer is shown it: its
@@ -74,11 +82,20 @@ type PortalField struct {
 }
 
 // PortalArticle is an article a customer is shown, with the files that came
-// with it. AuthorName is the account that wrote it, empty for the application.
+// with it.
 type PortalArticle struct {
-	ID          uint
-	Sender      model.Sender
-	AuthorName  string
+	ID      uint
+	Sender  model.Sender
+	Channel model.Channel
+
+	// Own says that the caller wrote it, in the portal or by mail, and
+	// AuthorName which contact did, a colleague where it is not the caller;
+	// empty for what a program sent, and for what the service desk wrote: its
+	// mail goes out under the team's name, and the portal says no more than the
+	// mail does.
+	Own        bool
+	AuthorName string
+
 	Subject     string
 	Body        string
 	BodyHTML    string
@@ -88,7 +105,7 @@ type PortalArticle struct {
 
 // PortalTicketOf is one ticket the caller follows.
 func (s *TicketApplicationService) PortalTicketOf(ctx context.Context, caller *Principal, id uint) (*PortalTicket, error) {
-	ticket, _, err := s.followed(ctx, caller, id)
+	ticket, contact, err := s.followed(ctx, caller, id)
 	if err != nil {
 		return nil, err
 	}
@@ -98,13 +115,22 @@ func (s *TicketApplicationService) PortalTicketOf(ctx context.Context, caller *P
 		return nil, err
 	}
 
-	shown, err := s.asPortalTickets(ctx, []*model.Ticket{ticket}, states)
+	shown, err := s.asPortalTickets(ctx, contact, []*model.Ticket{ticket}, states)
 	if err != nil {
 		return nil, err
 	}
 
 	if shown[0].Fields, err = s.portalFields(ctx, ticket); err != nil {
 		return nil, err
+	}
+
+	into, err := s.wentOnIn(ctx, ticket)
+	if err != nil {
+		return nil, err
+	}
+
+	if into.ID != ticket.ID && contact.Follows(into) {
+		shown[0].MergedInto = &into.ID
 	}
 
 	return &shown[0], nil
@@ -149,7 +175,7 @@ func (s *TicketApplicationService) portalFields(ctx context.Context, ticket *mod
 // PortalArticles are the articles of a ticket the caller follows that the
 // customer is shown, the oldest first, each with its files.
 func (s *TicketApplicationService) PortalArticles(ctx context.Context, caller *Principal, id uint) ([]PortalArticle, error) {
-	ticket, _, err := s.followed(ctx, caller, id)
+	ticket, contact, err := s.followed(ctx, caller, id)
 	if err != nil {
 		return nil, err
 	}
@@ -159,6 +185,8 @@ func (s *TicketApplicationService) PortalArticles(ctx context.Context, caller *P
 		return nil, err
 	}
 
+	articles = slices.DeleteFunc(articles, func(article *model.Article) bool { return !article.CustomerVisible })
+
 	files, err := s.tickets.Attachments(ctx, ticket.ID)
 	if err != nil {
 		return nil, err
@@ -167,12 +195,12 @@ func (s *TicketApplicationService) PortalArticles(ctx context.Context, caller *P
 	var authors []uint
 
 	for _, article := range articles {
-		if article.CustomerVisible && article.AuthorID != nil {
-			authors = append(authors, *article.AuthorID)
+		if article.ContactID != nil {
+			authors = append(authors, *article.ContactID)
 		}
 	}
 
-	names, err := s.Names(ctx, authors)
+	names, err := s.contactNames(ctx, authors)
 	if err != nil {
 		return nil, err
 	}
@@ -180,17 +208,14 @@ func (s *TicketApplicationService) PortalArticles(ctx context.Context, caller *P
 	shown := make([]PortalArticle, 0, len(articles))
 
 	for _, article := range articles {
-		if !article.CustomerVisible {
-			continue
-		}
-
 		entry := PortalArticle{
-			ID: article.ID, Sender: article.Sender, Subject: article.Subject, Body: article.Body,
-			BodyHTML: article.BodyHTML, CreatedAt: article.CreatedAt, Attachments: []*model.Attachment{},
+			ID: article.ID, Sender: article.Sender, Channel: article.Channel, Subject: article.Subject,
+			Body: article.Body, BodyHTML: article.BodyHTML, CreatedAt: article.CreatedAt,
+			Attachments: []*model.Attachment{},
 		}
 
-		if article.AuthorID != nil {
-			entry.AuthorName = names[*article.AuthorID]
+		if article.ContactID != nil {
+			entry.Own, entry.AuthorName = *article.ContactID == contact.ID, names[*article.ContactID]
 		}
 
 		for _, file := range files {
@@ -281,7 +306,7 @@ func (s *TicketApplicationService) OpenFromPortal(
 	title := strings.TrimSpace(valueOf(cmd.Title))
 	article := &model.Article{
 		Sender: model.SenderCustomer, Channel: model.ChannelWeb, CustomerVisible: true,
-		Subject: title, AuthorID: callerID(caller), CreatedAt: s.now().UTC(),
+		Subject: title, AuthorID: callerID(caller), ContactID: &contact.ID, CreatedAt: s.now().UTC(),
 	}
 
 	var invalid []string
@@ -379,7 +404,7 @@ func (s *TicketApplicationService) AnswerFromPortal(
 
 	article := &model.Article{
 		TicketID: ticket.ID, Sender: model.SenderCustomer, Channel: model.ChannelWeb, CustomerVisible: true,
-		Subject: subject, AuthorID: callerID(caller), CreatedAt: s.now().UTC(),
+		Subject: subject, AuthorID: callerID(caller), ContactID: &contact.ID, CreatedAt: s.now().UTC(),
 	}
 
 	var invalid []string
@@ -426,16 +451,11 @@ func (s *TicketApplicationService) answerAsCustomer(
 			return nil, err
 		}
 
-		switch queue.FollowUp {
-		case model.FollowUpReject:
-			return nil, apperror.Conflictf("ticket %s is finished, and its team takes no answer to it", ticket.Number).
-				WithCode("followUpRejected", ticket.Number)
-		case model.FollowUpNewTicket:
-			if !queue.Valid {
-				return nil, apperror.Conflictf("the team %q takes no tickets any more", queue.Name).
-					WithCode("queueRetired", queue.Name)
-			}
+		if err := followUpRefused(ticket, queue); err != nil {
+			return nil, err
+		}
 
+		if queue.FollowUp == model.FollowUpNewTicket {
 			article.TicketID = 0
 
 			opened, err := s.openForCustomer(ctx, caller, contact, queue, article, ticket.Title, model.MailFilterSet{})
@@ -444,9 +464,9 @@ func (s *TicketApplicationService) answerAsCustomer(
 			}
 
 			return s.firstArticleOf(ctx, opened.ID)
-		default:
-			reopens, locksAgain = true, queue.FollowUpLock
 		}
+
+		reopens, locksAgain = true, queue.FollowUpLock
 	}
 
 	change := historyByCustomer(ticket.ID, now, caller)
@@ -495,6 +515,22 @@ func (s *TicketApplicationService) answerAsCustomer(
 	s.raiseWritten(ctx, caller, ticket.ID, model.EventsOf(entries), written)
 
 	return written, nil
+}
+
+// followUpRefused is why a finished ticket takes no answer of its customer's:
+// its team takes none, or opens a new ticket for one and takes no tickets any
+// more. Nil where it takes one.
+func followUpRefused(ticket *model.Ticket, queue *model.Queue) error {
+	switch {
+	case queue.FollowUp == model.FollowUpReject:
+		return apperror.Conflictf("ticket %s is finished, and its team takes no answer to it", ticket.Number).
+			WithCode("followUpRejected", ticket.Number)
+	case queue.FollowUp == model.FollowUpNewTicket && !queue.Valid:
+		return apperror.Conflictf("the team %q takes no tickets any more", queue.Name).
+			WithCode("queueRetired", queue.Name)
+	default:
+		return nil
+	}
 }
 
 // firstArticleOf is the article a ticket was opened with.
@@ -628,9 +664,10 @@ func (s *TicketApplicationService) followed(
 	return ticket, contact, nil
 }
 
-// asPortalTickets is the tickets as their customer is shown them.
+// asPortalTickets is the tickets as the contact is shown them.
 func (s *TicketApplicationService) asPortalTickets(
 	ctx context.Context,
+	contact *model.Contact,
 	tickets []*model.Ticket,
 	states []*model.TicketState,
 ) ([]PortalTicket, error) {
@@ -640,6 +677,11 @@ func (s *TicketApplicationService) asPortalTickets(
 	}
 
 	priorities, err := s.priorities.GetAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	queues, err := s.queues.GetAll(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -657,6 +699,12 @@ func (s *TicketApplicationService) asPortalTickets(
 				entry.State, entry.StateType, entry.StateIcon = state.Name, state.Type, state.Icon
 			}
 		}
+
+		entry.Answerable = contact.Valid && entry.StateType != model.StateTypeMerged &&
+			!(slices.Contains(model.FinishedStateTypes(), entry.StateType) &&
+				slices.ContainsFunc(queues, func(queue *model.Queue) bool {
+					return queue.ID == ticket.QueueID && followUpRefused(ticket, queue) != nil
+				}))
 
 		for _, priority := range priorities {
 			if priority.ID == ticket.PriorityID {

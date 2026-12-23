@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -157,9 +158,9 @@ func TestACustomerFollowsTheirOwnTicketsAndTheirOrganisationsWhenSaid(t *testing
 	requireKind(t, err, apperror.KindNotFound)
 }
 
-// A customer is shown only the articles meant for them, with who wrote each, and
-// only the files that came with those: an internal note and its file are not
-// there, and asking for the file by its number finds nothing.
+// A customer is shown only the articles meant for them, each with the way it
+// was written, and only the files that came with those: an internal note and its
+// file are not there, and asking for the file by its number finds nothing.
 func TestACustomerIsShownOnlyWhatIsMeantForThem(t *testing.T) {
 	ctx := context.Background()
 	f := newPortalTickets(t)
@@ -194,9 +195,9 @@ func TestACustomerIsShownOnlyWhatIsMeantForThem(t *testing.T) {
 		t.Fatalf("read the ticket's articles: %v", err)
 	}
 
-	if len(articles) != 1 || articles[0].ID != answer.ID || articles[0].AuthorName != "Agnes Agent" ||
+	if len(articles) != 1 || articles[0].ID != answer.ID || articles[0].Channel != model.ChannelNote ||
 		len(articles[0].Attachments) != 1 || articles[0].Attachments[0].ID != shown.ID {
-		t.Fatalf("Carl is shown %+v; want the agent's answer alone, named, with its one file", articles)
+		t.Fatalf("Carl is shown %+v; want the agent's answer alone, a note, with its one file", articles)
 	}
 
 	if _, err := f.tickets.PortalAttachment(ctx, f.customer, ticket.ID, shown.ID); err != nil {
@@ -205,6 +206,172 @@ func TestACustomerIsShownOnlyWhatIsMeantForThem(t *testing.T) {
 
 	_, err = f.tickets.PortalAttachment(ctx, f.customer, ticket.ID, internal.ID)
 	requireKind(t, err, apperror.KindNotFound)
+}
+
+// A customer is told whose words are whose on their own side: which they wrote
+// themselves, in the portal or by mail from any address of theirs, and by name
+// what a colleague wrote. What the service desk wrote names nobody, as its mail
+// goes out under the team's name and not the agent's.
+func TestACustomerIsToldWhoseWordsAreWhoseOnTheirOwnSide(t *testing.T) {
+	ctx := context.Background()
+	f := newPortalTickets(t)
+
+	f.carl.SeesOrganisation, f.carl.OtherEmails = true, []string{"carl@home.example"}
+	if _, err := f.contacts.Update(ctx, f.carl); err != nil {
+		t.Fatal(err)
+	}
+
+	ticket := f.forContact(t, f.cleo, "Printer jams")
+
+	for _, address := range []string{"cleo@example.com", "carl@home.example"} {
+		mail := mailFrom(address, address, "Re: [Ticket#"+ticket.Number+"] Printer jams")
+		if outcome, err := f.tickets.Receive(ctx, mail, f.desk.ID, nil); err != nil || outcome != service.MailAnswered {
+			t.Fatalf("the message from %s was taken as %q, %v", address, outcome, err)
+		}
+	}
+
+	program := mailFrom("bounce@example.org", "bounce@example.org", "Re: [Ticket#"+ticket.Number+"] Printer jams")
+	program.Automatic = true
+
+	if _, err := f.tickets.Receive(ctx, program, f.desk.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.tickets.AnswerFromPortal(ctx, f.customer, ticket.ID,
+		command.PortalAnswerCommand{Body: ptr("It jams for me too.")}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+		Body: ptr("A new one is on its way."), CustomerVisible: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	articles, err := f.tickets.PortalArticles(ctx, f.customer, ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	type words struct {
+		sender  model.Sender
+		channel model.Channel
+		author  string
+		own     bool
+	}
+
+	want := []words{
+		{model.SenderCustomer, model.ChannelEmail, "Cleo", false},
+		{model.SenderCustomer, model.ChannelEmail, "Carl", true},
+		{model.SenderCustomer, model.ChannelEmail, "", false},
+		{model.SenderCustomer, model.ChannelWeb, "Carl", true},
+		{model.SenderAgent, model.ChannelNote, "", false},
+	}
+
+	got := make([]words, 0, len(articles))
+	for _, article := range articles {
+		got = append(got, words{article.Sender, article.Channel, article.AuthorName, article.Own})
+	}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("Carl is told\n%+v\nwant\n%+v", got, want)
+	}
+
+	if err := f.contacts.Delete(ctx, f.cleo.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	articles, err = f.tickets.PortalArticles(ctx, f.customer, ticket.ID)
+	if err != nil || len(articles) != len(want) || articles[0].AuthorName != "" {
+		t.Errorf("once Cleo is deleted Carl is told %+v, %v; want what she wrote to name nobody", articles, err)
+	}
+}
+
+// A ticket says whether it takes an answer of its customer's, which is what
+// answering it finds: one being worked on does, whatever became of its team; a
+// finished one is opened again, or answered with a new ticket by a team that
+// still takes tickets, unless its team refuses; and a contact no longer offered
+// answers nothing.
+func TestATicketSaysWhetherItsCustomerMayAnswerIt(t *testing.T) {
+	ctx := context.Background()
+	f := newPortalTickets(t)
+	later := time.Now().Add(48 * time.Hour)
+
+	for _, state := range []string{"new", "open", "pending-reminder", "pending-auto-close", "closed"} {
+		for _, followUp := range []model.FollowUp{model.FollowUpReopen, model.FollowUpReject, model.FollowUpNewTicket} {
+			for _, retired := range []string{"", "team", "contact"} {
+				ticket := f.forContact(t, f.carl, "Printer jams")
+
+				if state != "new" {
+					var until *time.Time
+					if strings.HasPrefix(state, "pending") {
+						until = &later
+					}
+
+					f.setState(t, ticket, state, until)
+				}
+
+				f.desk.FollowUp, f.desk.Valid, f.carl.Valid = followUp, retired != "team", retired != "contact"
+
+				if _, err := f.queues.Update(ctx, f.desk); err != nil {
+					t.Fatal(err)
+				}
+
+				if _, err := f.contacts.Update(ctx, f.carl); err != nil {
+					t.Fatal(err)
+				}
+
+				shown, err := f.tickets.PortalTicketOf(ctx, f.customer, ticket.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+
+				want := retired != "contact" && (state != "closed" || followUp == model.FollowUpReopen ||
+					followUp == model.FollowUpNewTicket && retired != "team")
+
+				_, err = f.tickets.AnswerFromPortal(ctx, f.customer, ticket.ID,
+					command.PortalAnswerCommand{Body: ptr("Any news?")})
+				if shown.Answerable != want || (err == nil) != want {
+					t.Errorf("a %s ticket, follow-up %s, retired %q: answerable %t, and an answer is met with %v; want %t",
+						state, followUp, retired, shown.Answerable, err, want)
+				}
+
+				f.desk.Valid, f.carl.Valid = true, true
+				_, _ = f.queues.Update(ctx, f.desk)
+				_, _ = f.contacts.Update(ctx, f.carl)
+			}
+		}
+	}
+}
+
+// A merged ticket takes no answer and names the one its conversation went on in,
+// where the customer follows that one; of one they do not follow it says nothing.
+func TestAMergedTicketNamesTheOneItsCustomerFollows(t *testing.T) {
+	ctx := context.Background()
+	f := newPortalTickets(t)
+	his, hers := f.forContact(t, f.carl, "Printer jams"), f.forContact(t, f.cleo, "The whole floor's printers")
+
+	for _, into := range []*model.Ticket{his, hers} {
+		merged := f.forContact(t, f.carl, "Printer jams again")
+		if _, err := f.tickets.MergeTicket(ctx, f.agent, merged.ID,
+			command.MergeTicketCommand{IntoID: into.ID}); err != nil {
+			t.Fatal(err)
+		}
+
+		shown, err := f.tickets.PortalTicketOf(ctx, f.customer, merged.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if followed := shown.MergedInto != nil && *shown.MergedInto == into.ID; shown.Answerable || followed != (into == his) {
+			t.Errorf("merged into %q, the ticket reads answerable %t and merged into %v", into.Title, shown.Answerable,
+				shown.MergedInto)
+		}
+	}
+
+	if standing, err := f.tickets.PortalTicketOf(ctx, f.customer, his.ID); err != nil || standing.MergedInto != nil {
+		t.Errorf("a ticket never merged names %v, %v as the one it went into", standing.MergedInto, err)
+	}
 }
 
 // A customer opens a ticket in the queue the portal offers: for their contact
@@ -231,7 +398,8 @@ func TestACustomerOpensATicketInTheQueueThePortalOffers(t *testing.T) {
 
 	articles, _ := f.repo.Articles(ctx, opened.ID)
 	if len(articles) != 1 || articles[0].Sender != model.SenderCustomer || !articles[0].CustomerVisible ||
-		articles[0].AuthorID == nil || *articles[0].AuthorID != f.customer.User.ID {
+		articles[0].AuthorID == nil || *articles[0].AuthorID != f.customer.User.ID ||
+		articles[0].ContactID == nil || *articles[0].ContactID != f.carl.ID {
 		t.Errorf("its first article is %+v; want Carl's words, from the customer and shown to him", articles)
 	}
 
@@ -351,8 +519,8 @@ func TestACustomersAnswerOpensWhatWaitsAndAFinishedTicketFollowsItsQueue(t *test
 	}
 
 	landed, err := answer(closed)
-	if err != nil {
-		t.Fatalf("answer a closed ticket in a queue that opens a new one: %v", err)
+	if err != nil || landed.ContactID == nil || *landed.ContactID != f.carl.ID {
+		t.Fatalf("answer a closed ticket in a queue that opens a new one: %+v, %v; want Carl's words", landed, err)
 	}
 
 	opened, _ := f.repo.GetByID(ctx, landed.TicketID)

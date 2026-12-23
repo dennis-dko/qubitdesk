@@ -15,12 +15,15 @@ type portalTicket struct {
 	State       string `json:"state"`
 	StateType   string `json:"stateType"`
 	ContactName string `json:"contactName"`
+	Answerable  bool   `json:"answerable"`
 }
 
 type portalArticle struct {
 	ID          uint                 `json:"id"`
 	TicketID    uint                 `json:"ticketId"`
 	Sender      string               `json:"sender"`
+	Channel     string               `json:"channel"`
+	Own         bool                 `json:"own"`
 	AuthorName  string               `json:"authorName"`
 	Body        string               `json:"body"`
 	Attachments []attachmentResponse `json:"attachments"`
@@ -124,9 +127,14 @@ func TestACustomerFollowsTheirTicketsInThePortalOverHTTP(t *testing.T) {
 	customer.must(customer.api(http.MethodGet, "/portal/tickets/"+ticket+"/articles", nil), http.StatusOK).
 		Data(t, &articles)
 
-	if len(articles.Items) != 2 || articles.Items[0].Sender != "customer" || articles.Items[1].ID != answer.ID ||
-		articles.Items[1].AuthorName != "Wera" || len(articles.Items[1].Attachments) != 1 {
+	if len(articles.Items) != 2 || articles.Items[1].ID != answer.ID || len(articles.Items[1].Attachments) != 1 {
 		t.Fatalf("Carl is shown %+v; want his words and the agent's answer with its file, and no note", articles.Items)
+	}
+
+	if his, desks := articles.Items[0], articles.Items[1]; his.Sender != "customer" || his.Channel != "web" ||
+		!his.Own || his.AuthorName != "Carl" || desks.Sender != "agent" || desks.Channel != "note" || desks.Own ||
+		desks.AuthorName != "" {
+		t.Errorf("Carl is told %+v and %+v; want his own words as his, and the agent's as the service desk's", his, desks)
 	}
 
 	if got := customer.api(http.MethodGet, path("/portal/tickets/", opened.ID, "/attachments/", shown.ID), nil); got.Status != http.StatusOK ||
@@ -157,9 +165,9 @@ func TestACustomerFollowsTheirTicketsInThePortalOverHTTP(t *testing.T) {
 
 	customer.must(customer.api(http.MethodGet, "/portal/tickets/"+ticket, nil), http.StatusOK).Data(t, &opened)
 
-	if reply.TicketID != opened.ID || opened.State != "open" {
-		t.Errorf("the answer landed in %d and left the ticket %q; want it in the same ticket, open again",
-			reply.TicketID, opened.State)
+	if reply.TicketID != opened.ID || !reply.Own || reply.AuthorName != "Carl" || opened.State != "open" ||
+		!opened.Answerable {
+		t.Errorf("the answer reads %+v and left the ticket %+v; want Carl's, in the same ticket, open again", reply, opened)
 	}
 
 	customer.must(customer.upload(path("/portal/tickets/", opened.ID, "/articles/", reply.ID, "/attachments"), "file",

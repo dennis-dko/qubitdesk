@@ -93,7 +93,7 @@ func (s *TicketApplicationService) PortalTickets(
 		return nil, 0, err
 	}
 
-	shown, err := s.asPortalTickets(ctx, tickets, states)
+	shown, err := s.asPortalTickets(ctx, contact, tickets, states)
 	if err != nil {
 		return nil, 0, err
 	}
