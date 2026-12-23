@@ -5968,7 +5968,7 @@
           "tickets"
         ],
         "summary": "What each queue holds",
-        "description": "Takes `tickets:read`. The unfinished tickets in each queue the caller reaches: `all` of them, and those nobody holds locked (`free`). A queue's count is its own, without the queues below it, and one that holds none is listed too.",
+        "description": "Takes `tickets:read`. The unfinished tickets in each queue the caller reaches: `all` of them, and those nobody holds locked (`free`). A queue's count is its own, without the queues below it, and one that holds none is listed too; `followed` says the caller chose it as one of theirs.",
         "responses": {
           "200": {
             "description": "The counts by queue"

@@ -4,13 +4,14 @@ package integration
 
 import (
 	"net/http"
+	"slices"
 	"testing"
 )
 
 // The bar's counters and the teams' are counted over HTTP and on every
 // database: what an agent owns, watches and holds locked, how much of it holds
 // something they have yet to read, and in each queue they reach what is still
-// to do and how much of that is free.
+// to do, how much of that is free and whether they follow it.
 func TestTheBarAndTheTeamsAreCountedOverHTTP(t *testing.T) {
 	t.Parallel()
 
@@ -60,19 +61,28 @@ func TestTheBarAndTheTeamsAreCountedOverHTTP(t *testing.T) {
 	agent.must(agent.api(http.MethodPut, ticketPath(taken.ID, "read"), map[string]any{}), http.StatusOK)
 	tells(agent, bar{Owned: counted{1, 0}, Watched: counted{1, 1}, Locked: counted{1, 0}})
 
-	var teams listOf[struct {
-		QueueID uint `json:"queueId"`
-		Free    uint `json:"free"`
-		All     uint `json:"all"`
-	}]
+	type team struct {
+		QueueID  uint `json:"queueId"`
+		Free     uint `json:"free"`
+		All      uint `json:"all"`
+		Followed bool `json:"followed"`
+	}
 
-	agent.must(agent.api(http.MethodGet, "/tickets/queues", nil), http.StatusOK).Data(t, &teams)
+	counts := func(want team) {
+		t.Helper()
 
-	for _, team := range teams.Items {
-		if team.QueueID == desk && team.Free == 2 && team.All == 3 {
-			return
+		var teams listOf[team]
+
+		agent.must(agent.api(http.MethodGet, "/tickets/queues", nil), http.StatusOK).Data(t, &teams)
+
+		if !slices.Contains(teams.Items, want) {
+			t.Errorf("the teams count %+v, want %+v among them", teams.Items, want)
 		}
 	}
 
-	t.Errorf("the teams count %+v, want the desk with three tickets, two of them free", teams.Items)
+	counts(team{QueueID: desk, Free: 2, All: 3})
+
+	agent.must(agent.api(http.MethodPut, "/me/notification-choices", map[string]any{"followed": []uint{desk}}),
+		http.StatusOK)
+	counts(team{QueueID: desk, Free: 2, All: 3, Followed: true})
 }

@@ -83,7 +83,8 @@ func TestTheBarCountsWhatIsTheAgentsOwnAndStillToDo(t *testing.T) {
 
 // Every queue an agent reaches is counted by the tickets still to do in it,
 // those nobody holds locked apart, and by its own alone: a queue below another
-// adds nothing to it, and one that holds none says so.
+// adds nothing to it, and one that holds none says so. The queues the agent
+// follows are named as such, and nobody else's are.
 func TestEveryReachedQueueCountsItsOwnTicketsStillToDo(t *testing.T) {
 	ctx := context.Background()
 	f := newTicketFixture(t)
@@ -96,6 +97,9 @@ func TestEveryReachedQueueCountsItsOwnTicketsStillToDo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	f.queues.Follow(below.ID, f.agentUser.ID)
+	f.queues.Follow(f.desk.ID, f.admin.User.ID)
 
 	f.open(t, f.admin, f.desk, "Free")
 	f.open(t, f.admin, below, "Free, a queue further down")
@@ -117,7 +121,7 @@ func TestEveryReachedQueueCountsItsOwnTicketsStillToDo(t *testing.T) {
 
 	want := map[uint]service.QueueCount{
 		f.desk.ID:     {QueueID: f.desk.ID, Free: 1, All: 2},
-		below.ID:      {QueueID: below.ID, Free: 1, All: 1},
+		below.ID:      {QueueID: below.ID, Free: 1, All: 1, Followed: true},
 		f.readOnly.ID: {QueueID: f.readOnly.ID},
 	}
 

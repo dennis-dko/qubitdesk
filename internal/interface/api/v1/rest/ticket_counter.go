@@ -21,12 +21,13 @@ type TicketCounterResponse struct {
 	Unread uint `json:"unread"`
 }
 
-// QueueCountResponse is a queue's tickets still to do, and those of them that
-// nobody holds locked.
+// QueueCountResponse is a queue's tickets still to do, those of them that
+// nobody holds locked, and whether the caller follows the queue.
 type QueueCountResponse struct {
-	QueueID uint `json:"queueId"`
-	Free    uint `json:"free"`
-	All     uint `json:"all"`
+	QueueID  uint `json:"queueId"`
+	Free     uint `json:"free"`
+	All      uint `json:"all"`
+	Followed bool `json:"followed"`
 }
 
 // Counters handles GET /api/v1/tickets/counters: the caller's own tickets still

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"slices"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 )
@@ -24,11 +25,12 @@ type TicketCounter struct {
 
 // QueueCount is how many tickets still to do stand in a queue, and how many of
 // them are free: held by nobody's lock, so that anybody working there may take
-// one.
+// one. Followed says that the caller chose the queue as one of theirs.
 type QueueCount struct {
-	QueueID uint
-	Free    uint
-	All     uint
+	QueueID  uint
+	Free     uint
+	All      uint
+	Followed bool
 }
 
 // Counters counts what the bar tells the caller. Where nobody is signed in no
@@ -96,9 +98,19 @@ func (s *TicketApplicationService) QueueCounts(ctx context.Context, caller *Prin
 		}
 	}
 
+	var followed []uint
+
+	if reader := readerOf(caller); reader != nil {
+		if followed, err = s.queues.FollowedBy(ctx, reader.UserID); err != nil {
+			return nil, err
+		}
+	}
+
 	counts := make([]QueueCount, 0, len(reached))
 	for _, queue := range reached {
-		counts = append(counts, QueueCount{QueueID: queue, Free: free[queue], All: all[queue]})
+		counts = append(counts, QueueCount{
+			QueueID: queue, Free: free[queue], All: all[queue], Followed: slices.Contains(followed, queue),
+		})
 	}
 
 	return counts, nil
