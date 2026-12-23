@@ -93,11 +93,51 @@ func (p *page) tickRoles(names ...string) chromedp.Action {
 	})
 }
 
+// standsStill waits until the page has stopped moving what the expression names.
+//
+// A press goes down and comes up in two messages, and a page that is scrolling
+// smoothly carries the thing away between them: the press ends on whatever came
+// under the pointer instead, and nothing says so. On a page slowed down sixfold
+// 7 of 48 presses went down on the button and came up beside it, and that is how
+// a ticket's correction was never sent in a run of the whole suite.
+//
+// Counted in frames rather than in milliseconds, because a busy machine draws
+// none for a while and a page about to move looks as if it stood. The limit is
+// for what never stands still, and for a page in the background, which draws
+// nothing at all.
+func standsStill(expression string) chromedp.Action {
+	return chromedp.Evaluate(`(async () => {
+		const until = performance.now() + 2000;
+		const drawn = () => new Promise((next) => {
+			requestAnimationFrame(next);
+			setTimeout(next, 2000);
+		});
+		const where = () => {
+			try {
+				const { x, y } = (`+expression+`).getBoundingClientRect();
+				return x + ' ' + y;
+			} catch {
+				// Drawn again at this moment, which is not standing still.
+				return null;
+			}
+		};
+
+		for (let last = null, still = 0; still < 6 && performance.now() < until;) {
+			await drawn();
+
+			const now = where();
+			still = now !== null && now === last ? still + 1 : 0;
+			last = now;
+		}
+	})()`, nil, awaitPromise)
+}
+
 // click scrolls an element clear of the sticky top bar, then clicks it.
 //
 // chromedp scrolls a target to the top of the viewport, which is where the top
 // bar is - so the click lands on a navigation tab instead. Centring it first is
-// what a person does by scrolling naturally.
+// what a person does by scrolling naturally, and so is waiting for the page to
+// stop.
 //
 // A row's action that waits behind the row's ⋯ is pressed as a person presses
 // it: the ⋯ first, with a click of its own, and then the action in the menu
@@ -107,9 +147,11 @@ func (p *page) click(selector string) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
 		var behind, open bool
 
+		named := fmt.Sprintf(`document.querySelector(%q)`, selector)
+
 		if err := chromedp.Run(ctx,
 			chromedp.WaitReady(selector, chromedp.ByQuery),
-			chromedp.Evaluate(fmt.Sprintf(`Boolean(document.querySelector(%q).closest('.row-menu'))`, selector), &behind),
+			chromedp.Evaluate(`Boolean(`+named+`.closest('.row-menu'))`, &behind),
 		); err != nil {
 			return err
 		}
@@ -117,17 +159,15 @@ func (p *page) click(selector string) chromedp.Action {
 		if !behind {
 			return chromedp.Run(ctx,
 				chromedp.WaitVisible(selector, chromedp.ByQuery),
-				chromedp.Evaluate(fmt.Sprintf(
-					`document.querySelector(%q).scrollIntoView({block: 'center'})`, selector), nil),
-				chromedp.Sleep(120*time.Millisecond),
+				chromedp.Evaluate(named+`.scrollIntoView({block: 'center'})`, nil),
+				standsStill(named),
 				chromedp.Click(selector, chromedp.ByQuery),
 			)
 		}
 
-		more := fmt.Sprintf(`document.querySelector(%q).closest('.row-menu').previousElementSibling`, selector)
+		more := named + `.closest('.row-menu').previousElementSibling`
 
-		if err := chromedp.Evaluate(fmt.Sprintf(
-			`document.querySelector(%q).closest('.row-menu').matches(':popover-open')`, selector), &open).Do(ctx); err != nil {
+		if err := chromedp.Evaluate(named+`.closest('.row-menu').matches(':popover-open')`, &open).Do(ctx); err != nil {
 			return err
 		}
 
@@ -135,7 +175,7 @@ func (p *page) click(selector string) chromedp.Action {
 			if err := chromedp.Run(ctx,
 				chromedp.WaitVisible(more, chromedp.ByJSPath),
 				chromedp.Evaluate(more+`.scrollIntoView({block: 'center'})`, nil),
-				chromedp.Sleep(120*time.Millisecond),
+				standsStill(more),
 				chromedp.Click(more, chromedp.ByJSPath),
 			); err != nil {
 				return err
@@ -144,6 +184,7 @@ func (p *page) click(selector string) chromedp.Action {
 
 		return chromedp.Run(ctx,
 			chromedp.WaitVisible(selector, chromedp.ByQuery),
+			standsStill(named),
 			chromedp.Click(selector, chromedp.ByQuery),
 		)
 	})
