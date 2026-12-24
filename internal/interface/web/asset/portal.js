@@ -274,7 +274,7 @@ function drawPortalTicket(ticket, articles) {
     is: article.own ? ['own'] : [],
     tinted: article.sender !== 'customer',
     signs: [channelSign(article)],
-    download: (file) => downloadAttachment(ticket.id, file, 'portal/tickets'),
+    save: (chosen) => saveAttachments(ticket, chosen, 'portal/tickets'),
   }));
 
   $('#portal-ticket-answer').hidden = !ticket.answerable;

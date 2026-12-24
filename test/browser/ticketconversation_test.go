@@ -278,6 +278,33 @@ func TestTheRingOfAnArticlesHeadingStandsRoundItsWords(t *testing.T) {
 	}
 }
 
+// What a card ends with - its words, its files or its buttons - stands off the card's
+// lower edge. The buttons stood on it.
+func TestACardEndsBelowTheLastThingInIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.openTicketWith(drawArticlesOfEveryKind)
+
+	var tight []string
+
+	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#ticket-articles details')].flatMap((card) => {
+		card.open = true;
+
+		const words = document.createRange();
+		words.selectNodeContents(card.querySelector('.ticket-article-body'));
+
+		const last = Math.max(...[words, ...card.querySelectorAll('button')].map((part) => part.getBoundingClientRect().bottom));
+		const room = card.getBoundingClientRect().bottom - last;
+
+		return room < 12 ? [card.querySelector('summary > strong').textContent + ': ' + Math.round(room)] : [];
+	}))`, &tight)
+
+	if len(tight) > 0 {
+		t.Errorf("these cards end less than 12 pixels below what they hold: %q", tight)
+	}
+}
+
 // On a telephone the bar over a ticket's articles is the search and what folds and turns
 // them; what else it can ask for waits behind a button, or the first article would begin
 // a screen further down. A heading is the subject, whom the article is by and how and

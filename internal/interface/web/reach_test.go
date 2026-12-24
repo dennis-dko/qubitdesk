@@ -56,7 +56,7 @@ var asksReachDirectly = map[string]string{
 	"loadDictionary":      "a dictionary is a file, not an answer of the API",
 	"showSignInOffline":   "it asks only whether the installation answers at all",
 	"theInstallerAnswers": "the installer is told from the application by the type of its answer",
-	"saveDownload":        "it wants a blob, which api() does not decode",
+	"fetchFile":           "it wants a blob, which api() does not decode",
 }
 
 func TestOnlyWhatAPICannotGiveAsksReachDirectly(t *testing.T) {

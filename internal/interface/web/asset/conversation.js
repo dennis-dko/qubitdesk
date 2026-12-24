@@ -31,9 +31,9 @@ function readsNewestFirst() {
   }
 }
 
-/** The files that came with an article, by their names. */
+/** The files that came with an article, by their names, each with the moment it came. */
 function filesOf(article) {
-  return [...(article.attachments ?? [])]
+  return (article.attachments ?? []).map((file) => ({ ...file, came: article.createdAt }))
     .sort((a, b) => a.filename.localeCompare(b.filename, activeLocale(), { numeric: true, sensitivity: 'base' }));
 }
 
@@ -52,18 +52,23 @@ function channelSign(article) {
 
 /**
  * One article as a card. Its heading says what it is about, how and when it came and
- * whom it is by, and folds away what it says and the files that came with it, each of
- * which `download` fetches. The sign beside it is the customer's or the service desk's,
- * and says nothing the heading does not.
+ * whom it is by, and folds away what it says and the files that came with it, which
+ * `save` saves: one that is pressed, or all of them at once where there are several. The
+ * sign beside it is the customer's or the service desk's, and says nothing the heading
+ * does not.
  *
  * What a screen tells of it besides: its `number` in the ticket, the `signs` of its
- * heading, what was `noted` with it, the `facts` over its text, what it `does` below its
- * files, and the ticks of the bar it answers to (`is`). An `is` of "unread" marks it.
+ * heading, what was `noted` with it, the `facts` over its text, the buttons for what else
+ * it `does`, and the ticks of the bar it answers to (`is`). An `is` of "unread" marks it.
  */
-function articleCard(article, { by, is, tinted, number, signs, noted, facts, does, download }) {
+function articleCard(article, { by, is, tinted, number, signs, noted, facts, does = [], save }) {
   const customer = article.sender === 'customer';
   const files = filesOf(article);
   const named = [number ? `[#${number}]` : '', article.subject || channelName(article.channel)].filter(Boolean).join(' ');
+  const buttons = files.length > 1 ? [el('button', {
+    type: 'button', class: 'link', text: t('ticket.allFiles', 'Download all attachments'),
+    onclick: (e) => turnOffWhile(e.currentTarget, () => save(files)),
+  }), ...does] : does;
 
   const card = el('li', {
     'data-article': String(article.id), 'data-tinted': tinted ? '' : null, 'data-unread': is.includes('unread') ? '' : null,
@@ -77,9 +82,9 @@ function articleCard(article, { by, is, tinted, number, signs, noted, facts, doe
     facts,
     showText(el('div', { class: 'ticket-article-body' }), article.body, article.bodyHtml),
     files.length ? el('ul', { class: 'file-marks' }, ...files.map((file) => el('li', {}, el('button', {
-      type: 'button', class: 'link', onclick: () => download(file).catch((err) => toastFailure(err)),
+      type: 'button', class: 'link', onclick: (e) => turnOffWhile(e.currentTarget, () => save([file])),
     }, file.filename, ' ', el('small', { text: fmtFileSize(file.size) }))))) : null,
-    does));
+    buttons.length ? el('div', { class: 'row' }, ...buttons) : null));
 
   saidInCard.set(card, {
     words: folded([named, by, facts?.textContent, article.body, ...files.map((file) => file.filename)].join('\n')),

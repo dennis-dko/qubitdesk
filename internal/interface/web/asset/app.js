@@ -22232,8 +22232,8 @@ function drawBackups() {
 }
 
 /** Saves a kept backup under its own name, which says when it was made. */
-function downloadBackup(name) {
-  return saveDownload(`${API}/settings/backups/${encodeURIComponent(name)}`, name);
+async function downloadBackup(name) {
+  saveBlob(await fetchFile(`${API}/settings/backups/${encodeURIComponent(name)}`), name);
 }
 
 /** A file's size in the unit it is read in, written the reader's way: a kilobyte at the least, because a file of a few words is not empty. */
@@ -22968,23 +22968,18 @@ function wirePasswordReveal(root = document) {
 
 // ------------------------------------------- export and import, table by table
 
-/**
- * Fetches a file and hands it to the browser to save under a readable name.
- *
- * Not api(): that one decodes JSON and would have to be taught about blobs, and
- * about not aborting a read that is a download. This is the plainer thing - ask,
- * check, save - and the two callers below differ only in how they ask.
- */
+/** Fetches a file and hands it to the browser to save under a readable name. */
 async function downloadFile(url, name, extension, request = {}) {
-  await saveDownload(url, `${name}-${todayISO()}.${extension}`, request);
+  saveBlob(await fetchFile(url, request), `${name}-${todayISO()}.${extension}`);
 }
 
 /**
- * Fetches a file and saves it under exactly this name - a ticket's attachment
- * keeps the name it came with. The server sends every attachment as plain
- * bytes, and the name is what tells the reader's computer what it is.
+ * Fetches a file, and throws what is refused as api() does.
+ *
+ * Not api() itself: that one decodes JSON and would have to be taught about blobs,
+ * and about not aborting a read that is a download.
  */
-async function saveDownload(url, filename, request = {}) {
+async function fetchFile(url, request = {}) {
   const res = await reach(url, { credentials: 'same-origin', ...request });
 
   // Everything api() reads off an answer that is not its body. Only the body is
@@ -23003,7 +22998,7 @@ async function saveDownload(url, filename, request = {}) {
     throw refusalFrom(res, body);
   }
 
-  saveBlob(await res.blob(), filename);
+  return res.blob();
 }
 
 /** Hands a file the page holds to the browser, to be saved under this name. */

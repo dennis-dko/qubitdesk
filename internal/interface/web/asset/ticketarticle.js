@@ -205,10 +205,10 @@ function drawArticles(ticket, articles) {
       ],
       noted: article.minutes ? `${t('ticket.accounted', 'Time noted')}: ${fmtTimeNoted(article.minutes)}` : '',
       facts: mailFacts(article),
-      does: forwards ? el('div', { class: 'row' }, el('button', {
+      does: forwards ? [el('button', {
         type: 'button', class: 'link', text: t('article.forward', 'Forward'), onclick: () => forwardArticle(article),
-      })) : null,
-      download: (file) => downloadAttachment(ticket.id, file),
+      })] : [],
+      save: (chosen) => saveAttachments(ticket, chosen),
     };
   });
 
@@ -345,7 +345,25 @@ async function uploadAttachment(ticketID, articleID, file, area = 'tickets') {
   await api(`/${area}/${ticketID}/articles/${articleID}/attachments`, { method: 'POST', body: form });
 }
 
-/** Fetches a file of a ticket and saves it under the name it came with. */
-function downloadAttachment(ticketID, file, area = 'tickets') {
-  return saveDownload(`${API}/${area}/${ticketID}/attachments/${file.id}`, file.filename);
+/**
+ * Saves files of a ticket: one under the name it came with, which is what tells the
+ * reader's computer what it is, and several as an archive named after the ticket. One that
+ * is refused is named, and nothing is saved that would lack it.
+ */
+async function saveAttachments(ticket, files, area = 'tickets') {
+  const fetched = [];
+
+  for (const file of files) {
+    try {
+      const content = await fetchFile(`${API}/${area}/${ticket.id}/attachments/${file.id}`);
+      fetched.push({ name: file.filename, came: file.came, content });
+    } catch (err) {
+      toastFailure(err, file.filename);
+
+      return;
+    }
+  }
+
+  if (files.length === 1) saveBlob(fetched[0].content, fetched[0].name);
+  else saveBlob(await archiveOf(fetched), `${ticket.number}-${t('ticket.files', 'Attachments')}-${todayISO()}.zip`);
 }

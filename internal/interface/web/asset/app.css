@@ -2677,7 +2677,7 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 }
 
 .article-side > .sign { height: 18px; margin: 0; width: 18px; }
-.conversation .ticket-article-body { padding-bottom: 14px; }
+.conversation :is(.ticket-article-body, details > .row) { padding-bottom: 14px; }
 
 /* On a telephone a card has the whole width, its sign before the name rather than beside
    the card, and its subject a line of its own. */
