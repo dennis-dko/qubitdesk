@@ -229,6 +229,17 @@ function showArticle(section, id) {
   card.scrollIntoView();
 }
 
+/** The way to an article from wherever else its ticket tells of it: its number, to be pressed. */
+function wayToArticle(section, article, number) {
+  return el('button', {
+    type: 'button',
+    class: 'link',
+    'aria-label': fillIn(t('conversation.goTo', 'Go to article #{0}'), [number]),
+    text: `#${number}`,
+    onclick: () => showArticle(section, article.id),
+  });
+}
+
 /** Says on the button that folds every card, where there is one, what a press does. */
 function sayWhatFoldsEveryCard(section) {
   const every = $('[data-fold]', section);

@@ -5333,6 +5333,12 @@ function forgetPagers() {
   for (const table of pagers.keys()) forgetPager(table);
 }
 
+/** Empties a table and forgets what was asked of it. */
+function emptyTheList(table) {
+  table.tBodies[0].replaceChildren();
+  forgetPager(table);
+}
+
 /**
  * What a table's bars stand beside: the box it scrolls in, or the table itself
  * where it stands in its card directly.

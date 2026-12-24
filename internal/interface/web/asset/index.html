@@ -1443,6 +1443,8 @@
         <button type="button" role="tab" id="ticket-tab-history" class="screen-tab" data-card-tab="history"
                 aria-controls="ticket-panel-history" aria-selected="false" tabindex="-1"
                 data-i18n="ticket.history">History</button>
+        <button type="button" role="tab" id="ticket-tab-files" class="screen-tab" data-card-tab="files"
+                aria-controls="ticket-panel-files" aria-selected="false" tabindex="-1"><span data-i18n="ticket.files">Attachments</span> <span class="tab-count"></span></button>
       </div>
       <div id="ticket-panel-information" class="screen-panel" role="tabpanel"
            aria-labelledby="ticket-tab-information" data-card-panel="information"></div>
@@ -1450,6 +1452,8 @@
            aria-labelledby="ticket-tab-links" data-card-panel="links" hidden></div>
       <div id="ticket-panel-history" class="screen-panel" role="tabpanel"
            aria-labelledby="ticket-tab-history" data-card-panel="history" hidden></div>
+      <div id="ticket-panel-files" class="screen-panel" role="tabpanel"
+           aria-labelledby="ticket-tab-files" data-card-panel="files" hidden></div>
 
       <div class="card" id="ticket-information" data-tab="information">
         <div id="ticket-facts"></div>
@@ -1493,6 +1497,21 @@
               <th data-column="comment" data-i18n="field.comment">Comment</th>
               <th data-column="created" data-i18n="ticket.created">Created</th>
               <th data-column="by" data-i18n="history.by">Created by</th>
+              <th data-column="article" data-i18n="field.article">Article</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- The files of all its articles, those of the latest article first. -->
+      <div class="card list-card" id="ticket-files" data-tab="files">
+        <div class="table-wrap">
+          <table id="table-ticket-file" class="read-down">
+            <thead><tr>
+              <th data-column="file" data-i18n="file.name">File name</th>
+              <th data-column="size" data-i18n="file.size">File size</th>
+              <th data-column="created" data-i18n="ticket.created">Created</th>
               <th data-column="article" data-i18n="field.article">Article</th>
             </tr></thead>
             <tbody></tbody>
@@ -4306,6 +4325,7 @@
   <script src="/link.js"></script>
   <script src="/conversation.js"></script>
   <script src="/tickethistory.js"></script>
+  <script src="/ticketfile.js"></script>
   <script src="/ticket.js"></script>
   <script src="/ticketform.js"></script>
   <script src="/ticketarticle.js"></script>

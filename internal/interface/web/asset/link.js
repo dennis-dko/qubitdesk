@@ -135,11 +135,9 @@ function linkToRecord(link) {
  * closed, another one opened or a reader gone.
  */
 function forgetLinks(section) {
-  const table = section.querySelector('table');
   const form = section.querySelector('form');
 
-  table.tBodies[0].replaceChildren();
-  forgetPager(table);
+  emptyTheList(section.querySelector('table'));
   delete section.dataset.object;
   delete section.dataset.record;
   dropLoads(section);

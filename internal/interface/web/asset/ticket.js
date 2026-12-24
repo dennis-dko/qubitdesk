@@ -49,14 +49,8 @@ async function openTicket(id, how) {
   if (!answered) return;
 
   const [ticket, articles, history, templates, signed, into] = answered;
-  const linked = $('#ticket-links');
 
-  if (openTicketShown?.id !== ticket.id) {
-    forgetConversation($('#ticket-conversation'));
-    forgetTicketHistory();
-    forgetLinks(linked);
-    forgetMergeChoice();
-  }
+  if (openTicketShown?.id !== ticket.id) forgetWhatATicketHolds();
 
   openTicketShown = ticket;
   signatureShown = signed ?? {};
@@ -66,7 +60,7 @@ async function openTicket(id, how) {
   // Its parts before the screen is shown, on the tab this ticket was left on.
   const view = $('#view-ticket');
   view.dataset.record = String(ticket.id);
-  linked.hidden = !can('assets:read', 'changes:read');
+  $('#ticket-links').hidden = !can('assets:read', 'changes:read');
   offerTheTabsThatHoldSomething(view);
 
   $('#ticket-detail').hidden = false;
@@ -101,6 +95,18 @@ function canWorkOn(ticket) {
 }
 
 /**
+ * Empties what stands under a ticket's head, with what was asked of it and begun beside it:
+ * for another ticket, and for whoever signs in next.
+ */
+function forgetWhatATicketHolds() {
+  forgetConversation($('#ticket-conversation'));
+  emptyTheList($('#table-ticket-history'));
+  forgetTicketFiles();
+  forgetLinks($('#ticket-links'));
+  forgetMergeChoice();
+}
+
+/**
  * Forgets which ticket is open and empties its card - what was written in it
  * and what happened to it - rather than only hiding the card. The card is not a
  * table and the memory is not a form, so nothing else on the way out of a
@@ -121,10 +127,7 @@ function forgetTheOpenTicket() {
   delete $('#view-ticket').dataset.record;
   for (const part of ['heading', 'facts', 'foot']) $(`#ticket-${part}`).replaceChildren();
 
-  forgetConversation($('#ticket-conversation'));
-  forgetTicketHistory();
-  forgetLinks($('#ticket-links'));
-  forgetMergeChoice();
+  forgetWhatATicketHolds();
 
   const article = $('#form-article');
   delete article.dataset.writtenFor;
@@ -296,6 +299,7 @@ function drawTicketDetail(ticket, articles, history, into = null) {
 
   drawArticles(ticket, articles);
   drawTicketHistory(history, articles);
+  drawTicketFiles(ticket, articles);
 }
 
 /**
@@ -385,6 +389,7 @@ function wireTickets() {
   wireTicketForm();
   wireArticles();
   wireTicketHistory();
+  wireTicketFiles();
 
   offerArticleChannels();
   article.elements.channel.addEventListener('change', () => {

@@ -158,7 +158,7 @@ func TestATicketOpensOnItsFirstTabAndComesBackOnTheOneItWasLeftOn(t *testing.T) 
 		[...document.querySelectorAll('#ticket-tabs [role="tab"]')].filter((tab) => !tab.hidden).length`
 
 	p.openTicketTitled("Alpha printer")
-	p.waitEvaluates("the first ticket's tab", chosen, "Ticket information of 3")
+	p.waitEvaluates("the first ticket's tab", chosen, "Ticket information of 4")
 	p.run("what happened to it", p.click("#ticket-tab-history"))
 	p.waitShown("#table-ticket-history")
 
@@ -168,17 +168,17 @@ func TestATicketOpensOnItsFirstTabAndComesBackOnTheOneItWasLeftOn(t *testing.T) 
 	}
 
 	p.openTicketTitled("Beta screen")
-	p.waitEvaluates("the second ticket's tab", chosen, "Ticket information of 3")
+	p.waitEvaluates("the second ticket's tab", chosen, "Ticket information of 4")
 	p.openTicketTitled("Alpha printer")
-	p.waitEvaluates("the first ticket's tab again", chosen, "History of 3")
+	p.waitEvaluates("the first ticket's tab again", chosen, "History of 4")
 	p.reload()
 	p.waitForText("#ticket-heading", "Alpha printer")
-	p.waitEvaluates("the first ticket's tab after a reload", chosen, "History of 3")
+	p.waitEvaluates("the first ticket's tab after a reload", chosen, "History of 4")
 
 	p.run("neither items nor changes are this account's to read", chromedp.Evaluate(
 		`me.permissions = me.permissions.filter((right) => !['assets:read', 'changes:read'].includes(right))`, nil))
 	p.openTicketTitled("Beta screen")
-	p.waitEvaluates("the tabs without the links", chosen, "Ticket information of 2")
+	p.waitEvaluates("the tabs without the links", chosen, "Ticket information of 3")
 
 	if offered := p.actionsOffered("#ticket-actions"); slices.Contains(offered, "Edit links") {
 		t.Errorf("somebody who may read nothing to link is offered %q", offered)

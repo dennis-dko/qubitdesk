@@ -120,32 +120,17 @@ function drawTicketHistory(history, articles) {
   const headings = cellsOf(table.tHead.rows[0]);
   const rows = history.map((entry) => {
     const about = articleOfEntry(entry, articles);
-    const number = articles.indexOf(about) + 1;
 
     return el('tr', {}, ...cellsUnder(headings, {
       action: () => el('td', { text: HISTORY_WORDS[entry.event]?.(entry) ?? entry.event }),
       comment: () => el('td', { text: historyComment(entry, about) }),
       created: () => el('td', { text: fmtMoment(entry.at) }),
       by: () => el('td', { text: whoDid(entry, articles) }),
-      article: () => el('td', {}, about ? el('button', {
-        type: 'button',
-        class: 'link',
-        'aria-label': fillIn(t('conversation.goTo', 'Go to article #{0}'), [number]),
-        text: `#${number}`,
-        onclick: () => showArticle($('#ticket-conversation'), about.id),
-      }) : null),
+      article: () => el('td', {}, about ? wayToArticle($('#ticket-conversation'), about, articles.indexOf(about) + 1) : null),
     }));
   });
 
   fillTable(table.tBodies[0], rows.reverse(), headings.length, t('portal.noneFound', 'Nothing was found.'));
-}
-
-/** Empties the list and what was asked of it: for another ticket, and for whoever signs in next. */
-function forgetTicketHistory() {
-  const table = $('#table-ticket-history');
-
-  table.tBodies[0].replaceChildren();
-  forgetPager(table);
 }
 
 /** Wires the list's way out of the page. */

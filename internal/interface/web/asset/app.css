@@ -2487,8 +2487,9 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
    number stood past the edge: how urgent it is, its number and its signs on a
    line, what it is about under them, and then the rest, each after its heading's
    word where it would not say itself what it is - and so is what happened to it:
-   what was done, what it said, and when and by whom. The headings stay over the
-   list to sort it by, on a line that scrolls. */
+   what was done, what it said, and when and by whom - and its files: their names,
+   how large they are and when they came. The headings stay over the list to sort
+   it by, on a line that scrolls. */
 @media (max-width: 600px) {
   .read-down, .read-down > tbody { display: block; }
 
@@ -2529,12 +2530,22 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
   }
 
   .read-down tr > td[data-column]:is(:empty, .nobody) { display: none; }
+  .read-down tr > .pick { padding: 0; width: auto; }
+  .read-down tr > td.pick { border: 0; }
 
   .read-down tr > td[data-column]:is([data-column="priority"], [data-column="unread"], [data-column="watching"],
-  [data-column="number"], [data-column="locked"], [data-column="kind"], [data-column="action"], [data-column="article"], .actions) {
+  [data-column="number"], [data-column="locked"], [data-column="kind"], [data-column="action"], [data-column="file"],
+  [data-column="article"], .actions) {
     color: inherit;
     order: 0;
   }
+
+  .read-down tr > td[data-column="file"] { flex: 1 1 0; font-size: inherit; }
+
+  /* What ends the line a file's name stands on, however short the name, and the next one
+     begins under the name: past the tick box's 44 pixels and the gap. */
+  .read-down tr:has(> td[data-column="file"])::after { content: ''; flex-basis: 100%; order: 1; }
+  .read-down tr > td[data-column="size"] { margin-inline-start: 56px; }
 
   .read-down tr > td[data-column].actions { position: static; }
   .read-down .ticket-preview, .read-down .ticket-preview > td { display: block; }
