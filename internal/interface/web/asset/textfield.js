@@ -22,6 +22,7 @@ class TextField extends HTMLElement {
 
     this.internals = this.attachInternals();
     this.given = { words: '', markup: '' };
+    this.pictures = new Map();
     this.refusal = '';
   }
 
@@ -133,7 +134,7 @@ class TextField extends HTMLElement {
   }
 
   set draft(markup) {
-    this.begin(textAsWritten(markup));
+    this.begin(textAsWritten(markup, this.pictures));
   }
 
   /**
@@ -148,10 +149,14 @@ class TextField extends HTMLElement {
     return markup ? { [`${name}Html`]: markup } : { [name]: this.value };
   }
 
-  /** Puts a text into the field as a form's script does, to be handed over as it was given until somebody writes in it. */
-  write(words, markup) {
-    const text = textFrom(words, markup);
+  /**
+   * Puts a text into the field as a form's script does, with the pictures there are
+   * files for, to be handed over as it was given until somebody writes in it.
+   */
+  write(words, markup, pictures = new Map()) {
+    const text = textFrom(words, markup, pictures);
 
+    this.pictures = pictures;
     this.begin(text, { words: words || wordsOfText(text), markup: markup || '' });
   }
 

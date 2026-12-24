@@ -27,7 +27,7 @@ function changeMarks(text, from, to, change) {
 
     writeRuns(line, [
       ...cutRuns(runs, 0, start),
-      ...cutRuns(runs, start, end).map(({ said, marks }) => ({ said, marks: change(marks) })),
+      ...cutRuns(runs, start, end).map((run) => ({ ...run, marks: change(run.marks) })),
       ...cutRuns(runs, end),
     ]);
   }
@@ -87,15 +87,18 @@ function rewriteLine(line, name) {
   return made;
 }
 
-/** Makes the lines of a selection paragraphs, headings of a level, or a listing. */
+/** Makes the lines of a selection paragraphs, headings of a level, words under a picture, or a listing, which has words where a picture stood. */
 function setLineKind(text, from, to, name) {
   const places = { from: { ...from }, to: { ...to } };
 
   for (const line of linesBetween(text, from, to)) {
     if (line.localName === name) continue;
 
+    const moved = [places.from, places.to].filter((place) => place.line === line);
+    if (name === 'pre') for (const place of moved) place.at = wordsOfRuns(cutRuns(runsOf(line), 0, place.at)).length;
+
     const made = rewriteLine(line, name);
-    for (const place of [places.from, places.to]) if (place.line === line) place.line = made;
+    for (const place of moved) place.line = made;
   }
 
   return places;
@@ -446,7 +449,8 @@ function deleteSelected(text, from, to) {
 /**
  * What Enter does: a new line below, the rest of this one in it. In a list that is
  * a new entry, and an empty one leaves its list, as an empty last line leaves its
- * quote; behind a heading comes plain text, and a listing goes on in its next line.
+ * quote; behind a heading, or the words under a picture, comes plain text, and a
+ * listing goes on in its next line.
  * At the start of a table or a listing nothing can be written above, it is a line
  * there, which no other key would make.
  */
@@ -457,6 +461,7 @@ function breakLineAt(text, from, to) {
   const listed = holder.localName === 'li';
   const runs = runsOf(line);
   const end = signsIn(runs);
+  const heading = line.localName !== 'p';
   const block = line.closest('pre, table');
 
   if (!at && text.contains(block) && linesIn(block)[0] === line && (block.previousElementSibling?.matches('pre, table, hr') ?? true)) {
@@ -478,10 +483,9 @@ function breakLineAt(text, from, to) {
     holder.after(el('li', {}, ...[...holder.children].slice([...holder.children].indexOf(line))));
   } else if (!end && holder.localName === 'blockquote' && holder.lastElementChild === line) {
     liftOut(holder, [line]);
-  } else if (!at && end && line.matches('h1, h2, h3, h4, h5, h6') && !listed) {
+  } else if (!at && end && heading && !listed) {
     line.before(blankLine());
   } else {
-    const heading = line.localName !== 'p';
     const next = el(heading && at === end ? 'p' : line.localName, line.className ? { class: line.className } : {});
 
     writeRuns(line, cutRuns(runs, 0, at));
@@ -515,7 +519,7 @@ function insertInto(text, from, to, given) {
   let end = place;
 
   if (line.localName === 'pre') {
-    end = insertWords(place, linesIn(given).map((each) => runsOf(each).map(({ said }) => said).join('')).join('\n'));
+    end = insertWords(place, linesIn(given).map((each) => wordsOfRuns(runsOf(each))).join('\n'));
   } else if (blocks.length) {
     const runs = runsOf(line);
     const rest = el(line.localName, line.className ? { class: line.className } : {});
@@ -596,7 +600,7 @@ function settleText(text, ...places) {
   }
 
   for (const line of linesIn(text)) {
-    if (!line.textContent && !line.querySelector('br')) line.append(el('br'));
+    if (!line.textContent && !line.querySelector('br, img')) line.append(el('br'));
   }
 
   if (text.lastElementChild.matches('pre, blockquote, table, hr')) text.append(blankLine());
@@ -619,20 +623,20 @@ function isSound(text) {
     if (node.matches('li, td, th, blockquote')) return holds(node, `${TEXT_LINES}, ul, ol, blockquote, table, hr`);
 
     return [...node.childNodes].every((child) => child.nodeType === Node.TEXT_NODE
-      || (child.matches('a, strong, em, u, s, sub, sup, code, span[class], mark, br') && isShaped(child)));
+      || (child.matches('a, strong, em, u, s, sub, sup, code, span[class], mark, br, img[data-cid]') && isShaped(child)));
   };
 
   return holds(text, `${TEXT_LINES}, ul, ol, blockquote, table, hr`);
 }
 
 /** Reads a text out of shape again, as if it were pasted, and answers the place the cursor is at. */
-function mendText(text, node, offset) {
+function mendText(text, pictures, node, offset) {
   const sign = '\uE000';
   const range = document.createRange();
 
   range.setStart(node, offset);
   range.insertNode(document.createTextNode(sign));
-  text.replaceChildren(formattedText(markupOf(text)));
+  text.replaceChildren(formattedText(markupOf(text), pictures));
 
   for (const line of linesIn(text)) {
     const runs = runsOf(line);

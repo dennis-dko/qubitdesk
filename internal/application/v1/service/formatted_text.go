@@ -47,7 +47,7 @@ func readText(field string, words, markup *string, longest int) (writtenText, []
 			return text, []string{field + "Html"}
 		}
 
-		document := richtext.Parse(*markup)
+		document := richtext.Parse(*markup).WithoutPictures()
 		said = document.Text()
 
 		if words != nil && strings.Join(strings.Fields(*words), " ") != strings.Join(strings.Fields(said), " ") {

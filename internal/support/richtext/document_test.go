@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -63,6 +64,8 @@ func TestTheTextOfAFormattedOneReadsAsOne(t *testing.T) {
 			"example.com a@example.com"},
 		{"two links beside each other", `<a href="https://example.com/1">a</a><a href="https://example.com/2">b</a>`,
 			"a <https://example.com/1>b <https://example.com/2>"},
+		{"pictures", `<p>a <img src="cid:1" alt="The screen"></p><figcaption>b</figcaption><p><img src="cid:2"></p>`, "a [The screen]\n\nb\n\n[2]"},
+		{"a picture in a link", `<a href="https://example.com/"><img src="cid:1" alt="Logo"></a>`, "[Logo] <https://example.com/>"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if text := Parse(tc.markup).Text(); text != tc.text {
@@ -83,6 +86,7 @@ func TestATextWithoutFormattingIsPlain(t *testing.T) {
 	for _, formatted := range []string{
 		`<b>a</b>`, `<h2>a</h2>`, `<ul><li>a</li></ul>`, `<p align="center">a</p>`, `a<hr>`, `<pre>a</pre>`,
 		`<a href="https://example.com/">a</a>`, `<blockquote>a</blockquote>`, `<font color="#b42318">a</font>`,
+		`<img src="cid:1">`, `<figcaption>a</figcaption>`,
 	} {
 		if Parse(formatted).Plain() {
 			t.Errorf("%q is held to be plain", formatted)
@@ -92,14 +96,15 @@ func TestATextWithoutFormattingIsPlain(t *testing.T) {
 
 // TestATextOfNothingIsEmpty holds what nobody wrote anything into.
 func TestATextOfNothingIsEmpty(t *testing.T) {
-	for _, nothing := range []string{``, ` `, `<p></p>`, `<p><br></p>`, `<div><b>&nbsp;</b></div>`, `<ul><li></li></ul>`, `<script>a</script>`} {
+	for _, nothing := range []string{``, ` `, `<p></p>`, `<p><br></p>`, `<div><b>&nbsp;</b></div>`, `<ul><li></li></ul>`, `<script>a</script>`,
+		`<img src="https://example.com/pixel">`, `<img alt=" ">`} {
 		if document := Parse(nothing); !document.Empty() || document.Markup() != "" || document.Text() != "" {
 			t.Errorf("%q is kept as %q", nothing, document.Markup())
 		}
 	}
 
-	if Parse(`<hr>`).Empty() {
-		t.Error("a rule is held to be nothing")
+	if Parse(`<hr>`).Empty() || Parse(`<img src="cid:1">`).Empty() {
+		t.Error("a rule or a picture is held to be nothing")
 	}
 }
 
@@ -184,6 +189,7 @@ func TestWhatFillsATextIsNoMarkup(t *testing.T) {
 			`<p><a href="https://desk.example.com/tickets/42">#42</a></p>`},
 		{"in what a link asks a page for", `<a href="https://desk.example.com/?q=<QBD_TICKET_TicketID>">a</a>`,
 			`<p><a href="https://desk.example.com/?q=42">a</a></p>`},
+		{"beside a picture", `<p><img src="cid:1" alt="a">&lt;QBD_TICKET_TicketID&gt;</p>`, `<p><img src="cid:1" alt="a">42</p>`},
 		{"in a link to a mailbox", `<a href="mailto:<QBD_TICKET_TicketID>@example.com">a</a>`, `<p><a href="mailto:42@example.com">a</a></p>`},
 		{"escaped in a link", `<a href="https://desk.example.com/?q=%3CQBD_TICKET_Address%3E&x=%3CQBD_NO_Such%3E">a</a>`,
 			`<p><a href="https://desk.example.com/?q=a%20b%26c%2Fd%40example.com&amp;x=%3CQBD_NO_Such%3E">a</a></p>`},
@@ -208,13 +214,61 @@ func TestWhatFillsATextIsNoMarkup(t *testing.T) {
 	}
 }
 
+// TestATextKeepsThePicturesThereIsAFileFor reads texts whose pictures have a file,
+// have none, and say nothing in words, which their file's name then does.
+func TestATextKeepsThePicturesThereIsAFileFor(t *testing.T) {
+	files := map[string]string{"1": "screen.png", "2": " a \n b "}
+	file := func(id string) (string, bool) {
+		name, there := files[id]
+
+		return name, there
+	}
+
+	for _, tc := range []struct{ name, markup, want string }{
+		{"one with its own words", `<p>a <img src="cid:1" alt="b" width="80" align="left"></p>`, `<p>a <img src="cid:1" alt="b" width="80" class="align-left"></p>`},
+		{"ones by their file's name", `<p><img src="cid:1"><img src="cid:2"></p>`, `<p><img src="cid:1" alt="screen.png"><img src="cid:2" alt="a b"></p>`},
+		{"one without a file, for its words", `<p>a <img src="cid:3" alt="b"> <b>c<img src="cid:1">d</b></p>`,
+			`<p>a [b] <strong>c<img src="cid:1" alt="screen.png">d</strong></p>`},
+		{"one with neither", `<p><img src="cid:3"></p><p>a <img src="cid:3"> b</p><ul><li><img src="cid:3"></li><li><img src="cid:1"></li></ul>`,
+			`<p>a b</p><ul><li><img src="cid:1" alt="screen.png"></li></ul>`},
+		{"nothing but one with neither", `<p><img src="cid:3"></p>`, ``},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			document := Parse(tc.markup)
+			before := document.Markup()
+			kept := document.Keeping(file)
+
+			if kept.Markup() != tc.want {
+				t.Errorf("kept %q\nwant %q", kept.Markup(), tc.want)
+			}
+
+			if again := Parse(kept.Markup()); again.Markup() != kept.Markup() || again.Text() != kept.Text() {
+				t.Errorf("read again it is %q", again.Markup())
+			}
+
+			if document.Markup() != before {
+				t.Errorf("the text it was kept of has become %q", document.Markup())
+			}
+		})
+	}
+
+	if without := Parse(`<p>a <img src="cid:1" alt="b"><img src="cid:2"></p>`).WithoutPictures().Markup(); without != `<p>a [b]</p>` {
+		t.Errorf("without its pictures a text is %q", without)
+	}
+
+	if ids := Parse(`<ul><li><img src="cid:1"></li></ul><p><img src="cid:2"><img src="cid:1"></p>`).Pictures(); !slices.Equal(ids, []string{"1", "2"}) {
+		t.Errorf("the pictures of a text are %q", ids)
+	}
+}
+
 // TestAMailSaysEveryLookOnItsElement holds a mail to what a mail program can
 // show: no class it has no stylesheet for, no mark element Outlook does not
 // know, and nothing fetched from anywhere.
 func TestAMailSaysEveryLookOnItsElement(t *testing.T) {
 	page := Parse(`<h1>a</h1><p align="center"><span class="tone-red">b</span><mark>c</mark></p>` +
 		`<table><tr><th>d</th><td align="right">e</td></tr></table><ul><li>f</li></ul><blockquote>g</blockquote>` +
-		`<pre>h</pre><hr><p><code>i</code> <a href="https://example.com/">j</a></p>`).Mail()
+		`<pre>h</pre><hr><p><code>i</code> <a href="https://example.com/">j</a></p>` +
+		`<p><img src="cid:1" alt="k" width="400"><img src="cid:2" align="right"></p><figcaption>l</figcaption>`).Mail()
 
 	for _, want := range []string{
 		`<!DOCTYPE html>`, `charset=utf-8`,
@@ -222,19 +276,22 @@ func TestAMailSaysEveryLookOnItsElement(t *testing.T) {
 			`<span style="background-color:#fdf0a8;color:#1d2939">c</span></p>`,
 		`<td style="padding:4px 8px;border:1px solid #d0d5dd;text-align:left;vertical-align:top;text-align:right">e</td>`,
 		`<a href="https://example.com/">j</a>`, `<li>f</li>`,
+		`<img src="cid:1" alt="k" width="400" style="max-width:100%;height:auto;border:0">`,
+		`<img src="cid:2" alt="" align="right" style="max-width:100%;height:auto;border:0;float:right;margin:0 0 8px 12px">`,
+		`<p style="margin:0 0 12px;font-size:12px;color:#475467">l</p>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the mail does not say %q:\n%s", want, page)
 		}
 	}
 
-	for _, element := range regexp.MustCompile(`<(h1|p|table|th|td|ul|blockquote|pre|hr|code)\b[^>]*>`).FindAllString(page, -1) {
+	for _, element := range regexp.MustCompile(`<(h1|p|table|th|td|ul|blockquote|pre|hr|code|img)\b[^>]*>`).FindAllString(page, -1) {
 		if !strings.Contains(element, ` style="`) {
 			t.Errorf("%s says nothing about how it looks", element)
 		}
 	}
 
-	for _, never := range []string{"class=", "<mark", "url(", "<script", "<link", "<img"} {
+	for _, never := range []string{"class=", "<mark", "<figcaption", "url(", "<script", "<link", `src="http`} {
 		if strings.Contains(page, never) {
 			t.Errorf("the mail carries %q:\n%s", never, page)
 		}
@@ -280,7 +337,7 @@ func TestALongTextIsReadAsFastAsItIsLong(t *testing.T) {
 
 	for _, piece := range []string{
 		`a<br>`, `a<b></b>`, `a <i> </i>`, `<p>a</p>`, `<li>a`, `<span style="color:red;;;">a</span>`,
-		`<table><tr><td>a<td>b</table>`, `<q></b>`,
+		`<table><tr><td>a<td>b</table>`, `<q></b>`, `<img src=cid:a>`,
 	} {
 		started := time.Now()
 
@@ -320,6 +377,7 @@ func TestMarkupTakesNoMoreRoomThanItIsLong(t *testing.T) {
 		{"a link left open", `<p><a href="https://example.com/` + strings.Repeat("a", 1900) + `">`, `<p>x`},
 		{"every mark there is", `<p><a href="https://example.com/"><b><i><u><s><sub><code><font color="#b42318"><mark>`, `<p>x`},
 		{"cells", ``, `<table><tr><td>x<td>y</table>`},
+		{"pictures in a link", `<a href="https://example.com/` + strings.Repeat("a", 1900) + `">`, `<img src=cid:a>`},
 		{"tables left open", ``, `<table><tr><td>x<td>y`},
 		{"lists", strings.Repeat(`<ul><li>`, 16), `<br>x`},
 	} {
@@ -358,9 +416,10 @@ func FuzzWhatIsKeptIsKept(f *testing.F) {
 	}
 
 	tags := regexp.MustCompile(`<[^>]*>`)
-	known := regexp.MustCompile(`^(?:</?(?:p|h[1-6]|pre|ul|ol|li|blockquote|table|tbody|tr|td|th|a|strong|em|u|s|sub|sup|code|span|mark)>` +
-		`|<(?:br|hr)>|<(?:p|h[1-6]|td|th)(?: class="align-(?:center|right|justify)")?(?: colspan="\d+")?(?: rowspan="\d+")?>` +
-		`|<(?:span|mark) class="tone-[a-z]+">|<a href="(?:https?://|mailto:|tel:)[^"<>]+">)$`)
+	known := regexp.MustCompile(`^(?:</?(?:p|h[1-6]|figcaption|pre|ul|ol|li|blockquote|table|tbody|tr|td|th|a|strong|em|u|s|sub|sup|code|span|mark)>` +
+		`|<(?:br|hr)>|<(?:p|h[1-6]|figcaption|td|th)(?: class="align-(?:center|right|justify)")?(?: colspan="\d+")?(?: rowspan="\d+")?>` +
+		`|<(?:span|mark) class="tone-[a-z]+">|<a href="(?:https?://|mailto:|tel:)[^"<>]+">` +
+		`|<img src="cid:[^"<> ]+" alt="[^"<>]*"(?: width="\d+")?(?: class="align-(?:left|right)")?>)$`)
 
 	f.Fuzz(func(t *testing.T, markup string) {
 		document := Parse(markup)
@@ -381,7 +440,7 @@ func FuzzWhatIsKeptIsKept(f *testing.F) {
 			t.Fatalf("%q as plain words is\n%q, read as\n%q", markup, plain.Markup(), read.Markup())
 		}
 
-		if strings.ContainsAny(document.Text(), "\x00\u200B") {
+		if strings.ContainsAny(document.Text(), "\x00\u200B\uFFFC") {
 			t.Fatalf("%q says %q", markup, document.Text())
 		}
 

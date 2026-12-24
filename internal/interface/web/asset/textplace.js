@@ -17,8 +17,8 @@ function sameMarks(marks, others) {
 
 /**
  * What a line says, as runs of signs under the same marks, a line break within it
- * being one of the signs. The line break at the end of a line only holds it open,
- * and what holds the cursor says nothing.
+ * being one of the signs, and a picture one that is a run of its own. The line break
+ * at the end of a line only holds it open, and what holds the cursor says nothing.
  */
 function runsOf(line) {
   const listing = line.localName === 'pre';
@@ -29,18 +29,21 @@ function runsOf(line) {
     if (!said) return;
 
     open = false;
-    if (runs.length && sameMarks(runs.at(-1).marks, marks)) runs.at(-1).said += said;
+    if (runs.length && !runs.at(-1).picture && sameMarks(runs.at(-1).marks, marks)) runs.at(-1).said += said;
     else runs.push({ said, marks });
   };
 
   const read = (node, marks) => {
     for (const child of node.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) {
-        add(child.data.replace(ZERO_WIDTH, '').replace(/[\t\n]/g, (sign) => (listing ? sign : ' ')), marks);
+        add(child.data.replace(NOT_TEXT, '').replace(/[\t\n]/g, (sign) => (listing ? sign : ' ')), marks);
         if (child.data) open = false;
       } else if (child.localName === 'br') {
         add('\n', marks);
         open = true;
+      } else if (child.localName === 'img') {
+        runs.push({ said: PICTURE_SIGN, marks, picture: child });
+        open = false;
       } else if (child.nodeType === Node.ELEMENT_NODE) {
         read(child, listing ? marks : marksIn(child, marks));
       }
@@ -61,36 +64,42 @@ function signsIn(runs) {
 function cutRuns(runs, from, to = Infinity) {
   let at = 0;
 
-  return runs.flatMap(({ said, marks }) => {
-    const part = said.slice(Math.max(from - at, 0), Math.max(to - at, 0));
-    at += said.length;
+  return runs.flatMap((run) => {
+    const said = run.said.slice(Math.max(from - at, 0), Math.max(to - at, 0));
+    at += run.said.length;
 
-    return part ? [{ said: part, marks }] : [];
+    return said ? [{ ...run, said }] : [];
   });
 }
 
+/** What some runs say in words alone, a picture by those that stand for it. */
+function wordsOfRuns(runs) {
+  return runs.map(({ said, picture }) => (picture ? pictureWords(picture) : said)).join('');
+}
+
 /**
- * Writes a line anew from its runs. A space no browser shows - at an end of the
- * line, or beside another - is written as one they all do, and a line that says
- * nothing, or ends in a line break, is held open by one more.
+ * Writes a line anew from its runs: a listing in words alone, and in any other with
+ * the marks. A space no browser shows - at an end of the line, or beside another - is
+ * written as one they all do, and a line that says nothing, or ends in a line break,
+ * is held open by one more. A picture moves into the line as the element it is, so
+ * that none is loaded again for a change beside it.
  */
 function writeRuns(line, runs) {
   const listing = line.localName === 'pre';
-  const said = runs.map((run) => run.said).join('');
-  const shown = listing ? said : said.replace(/^ | $| (?=\n)|(?<=[ \n]) /g, '\u00A0');
+  const said = listing ? wordsOfRuns(runs) : runs.map((run) => run.said).join('');
+  const shown = said.replace(/^ | $| (?=\n)|(?<=[ \n]) /g, '\u00A0');
   let under = {};
   let at = 0;
 
-  line.replaceChildren();
+  line.replaceChildren(listing ? said : '');
 
-  for (const run of runs) {
-    const marks = listing ? {} : run.marks;
+  for (const run of listing ? [] : runs) {
     const part = shown.slice(at, at + run.said.length);
     at += part.length;
 
-    for (const piece of listing ? [part] : part.split(/(\n)/).filter(Boolean)) {
-      holderIn(line, marks, under).append(piece === '\n' ? el('br') : piece);
-      under = marks;
+    for (const piece of part.split(/(\n)/).filter(Boolean)) {
+      holderIn(line, run.marks, under).append(run.picture ?? (piece === '\n' ? el('br') : piece));
+      under = run.marks;
     }
   }
 
@@ -148,12 +157,20 @@ function placeOf(text, node, offset) {
   const range = document.createRange();
 
   if (inside && text.contains(inside)) {
+    const walker = document.createTreeWalker(inside, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let at = 0;
+
     range.setStart(inside, 0);
     range.setEnd(node, offset);
 
-    const before = el('p', {}, range.cloneContents(), 'x');
+    while (walker.nextNode() && range.intersectsNode(walker.currentNode)) {
+      const { currentNode: before } = walker;
 
-    return { line: inside, at: Math.min(signsIn(runsOf(before)) - 1, endOf(inside).at) };
+      if (before.nodeType === Node.TEXT_NODE) at += before.data.slice(0, before === node ? offset : Infinity).replace(NOT_TEXT, '').length;
+      else if (before.matches('br, img')) at += 1;
+    }
+
+    return { line: inside, at: Math.min(at, endOf(inside).at) };
   }
 
   range.setStart(node, offset);
@@ -175,7 +192,7 @@ function pointAt({ line, at }) {
     if (node.nodeType === Node.TEXT_NODE) {
       if (left <= node.length) return [node, left];
       left -= node.length;
-    } else if (node.localName === 'br') {
+    } else if (node.matches('br, img')) {
       if (!left) return [node.parentNode, [...node.parentNode.childNodes].indexOf(node)];
       left -= 1;
     }

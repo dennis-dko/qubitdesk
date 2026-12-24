@@ -27,8 +27,8 @@ var unread = map[atom.Atom]bool{
 }
 
 // hollow are the elements that hold nothing, so that nothing closes them. None is
-// part of a text: a line break and a rule, which are, are read before anybody
-// asks.
+// part of a text: a line break, a rule and a picture somebody is shown, which are,
+// are read before anybody asks.
 var hollow = map[atom.Atom]bool{
 	atom.Area: true, atom.Base: true, atom.Basefont: true, atom.Bgsound: true, atom.Col: true, atom.Embed: true,
 	atom.Frame: true, atom.Img: true, atom.Image: true, atom.Input: true, atom.Keygen: true, atom.Link: true,
@@ -64,8 +64,8 @@ var blocks = map[atom.Atom]bool{
 var bounds = map[atom.Atom]bool{atom.Table: true, atom.Td: true, atom.Th: true, atom.Caption: true}
 
 // part is a piece of markup in its place: a stretch of text, a line break, a
-// rule, or an element that stands on lines of its own and what it holds. What
-// only formats text is no part: the text says itself what it is under.
+// picture, a rule, or an element that stands on lines of its own and what it holds.
+// What only formats text is no part: the text says itself what it is under.
 type part struct {
 	// element is none for text, and attr nothing for it.
 	element atom.Atom
@@ -196,7 +196,7 @@ func (t *tree) start(tag html.Token) {
 	each := opened{name: tag.Data, element: tag.DataAtom, look: lookOf(tag), hidden: unread[tag.DataAtom] || hidden(tag)}
 
 	switch element := tag.DataAtom; {
-	case element == atom.Br:
+	case element == atom.Br, (element == atom.Img || element == atom.Image) && !each.hidden:
 		t.resume()
 
 		made.under = t.innermost().under

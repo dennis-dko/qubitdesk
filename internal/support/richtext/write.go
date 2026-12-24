@@ -57,6 +57,18 @@ func (w *writer) block(b *block) {
 		w.WriteString(w.opening("table", "", "") + "<tbody>")
 		w.blocks(b.blocks)
 		w.WriteString("</tbody></table>")
+	case caption:
+		opening, closing := w.opening(string(caption), b.align, ""), string(caption)
+
+		// Many a mail program knows no such element, and would run the words into the
+		// next ones.
+		if w.mail {
+			opening, closing = "<p"+strings.TrimPrefix(opening, "<"+closing), "p"
+		}
+
+		w.WriteString(opening)
+		w.runs(b.runs)
+		w.WriteString("</" + closing + ">")
 	case bullets, numbers, quote, row:
 		w.WriteString(w.opening(string(b.kind), "", ""))
 		w.blocks(b.blocks)
@@ -141,7 +153,11 @@ func (w *writer) runs(runs []run) {
 
 		open = wanted
 
-		w.WriteString(strings.ReplaceAll(inText.Replace(string(said.text)), "\n", "<br>"))
+		if said.picture.id != "" {
+			w.picture(said.picture)
+		} else {
+			w.WriteString(strings.ReplaceAll(inText.Replace(string(said.text)), "\n", "<br>"))
+		}
 	}
 
 	// A line break at the end is written twice: one alone is the end of the
@@ -151,6 +167,29 @@ func (w *writer) runs(runs []run) {
 	}
 
 	w.close(open)
+}
+
+// picture writes a picture by the id of its file, a mail's as wide as it is asked to
+// be and no wider than the mail is shown.
+func (w *writer) picture(p picture) {
+	w.WriteString(`<img src="cid:` + inAttribute.Replace(strings.ReplaceAll(p.id, "%", "%25")) + `" alt="` + inAttribute.Replace(p.alt) + `"`)
+
+	if p.width > 0 {
+		w.WriteString(` width="` + strconv.Itoa(p.width) + `"`)
+	}
+
+	switch {
+	case w.mail:
+		if p.beside != "" {
+			w.WriteString(` align="` + p.beside + `"`)
+		}
+
+		w.WriteString(` style="` + mailLook["img"] + mailLook["img "+p.beside] + `"`)
+	case p.beside != "":
+		w.WriteString(` class="align-` + p.beside + `"`)
+	}
+
+	w.WriteString(">")
 }
 
 func (w *writer) close(open []tag) {

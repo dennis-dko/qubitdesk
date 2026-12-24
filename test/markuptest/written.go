@@ -102,6 +102,46 @@ var Written = []struct {
 		`<u>b<a href="https://example.com/">c</a>d</u>`,
 		`<p><a href="https://example.com/">a</a> <u>b</u><a href="https://example.com/">c</a><u>d</u></p>`},
 
+	// Pictures. A text holds one its message brought with it, by the id its file goes
+	// by, and any other as the words that stand for it.
+	{"a picture in a line", "<p>a <img src=\"cid:one@example.com\" alt=\"A\n screen\" width=\"400\" height=\"300\" class=\"big\" onerror=\"alert(1)\"> b</p>",
+		`<p>a <img src="cid:one@example.com" alt="A screen" width="400"> b</p>`},
+	{"a picture on a line of its own", `<div>a</div><div><img src="cid:1"></div><div>b</div>`, `<p>a<br><img src="cid:1" alt=""><br>b</p>`},
+	{"pictures side by side", `<p><img src="cid:1"><img src="cid:1"> <img src="cid:2"></p>`,
+		`<p><img src="cid:1" alt=""><img src="cid:1" alt=""> <img src="cid:2" alt=""></p>`},
+	{"a picture at an address, whose owner would see who reads it", `a <img src="https://example.com/logo.png" alt=" The  logo "> b <img src="//example.com/pixel">c`,
+		`<p>a [The logo] b c</p>`},
+	{"a picture written into the markup", `<img src="data:image/png;base64,iVBORw0KGgo=" alt="a">`, `<p>[a]</p>`},
+	{"a picture's id with signs escaped", `<img src="CID:a%40b%25c&amp;" alt="&quot;a&quot; &lt;b&gt;"><img src="cid:%FFa"><img src="cid:a%2541">`,
+		`<p><img src="cid:a@b%25c&amp;" alt="&quot;a&quot; &lt;b&gt;"><img src="cid:%25FFa" alt=""><img src="cid:a%2541" alt=""></p>`},
+	{"a picture's id in brackets, as a header writes it", `<img src="cid:&lt;a@example.com&gt;">`, `<p><img src="cid:a@example.com" alt=""></p>`},
+	{"ids no picture can have", `<img src="cid:" alt="a"><img src="cid:a b" alt="b"><img src="cid:ü" alt="c"><img src="cid:a%22" alt="d">` +
+		`<img src="cid:` + strings.Repeat("a", 256) + `" alt="e">`, `<p>[a][b][c][d][e]</p>`},
+	{"how wide a picture is shown", `<img src="cid:1" style="width: 320.5px; height: auto"><img src="cid:2" width="50%"><img src="cid:3" width="500" style="width:5.2083in">` +
+		`<img src="cid:4" width="9999"><img src="cid:5" width="0"><img src="cid:6" width=" 80px"><img src="cid:7" width="80" style="width:40px">`,
+		`<p><img src="cid:1" alt="" width="320"><img src="cid:2" alt=""><img src="cid:3" alt="" width="500">` +
+			`<img src="cid:4" alt=""><img src="cid:5" alt=""><img src="cid:6" alt="" width="80"><img src="cid:7" alt="" width="40"></p>`},
+	{"words beside a picture", `<img src="cid:1" align="right">a<img src="cid:2" style="float: left">b<img src="cid:3" class="align-right">c<img src="cid:4" align="middle">` +
+		`<img src="cid:5" align="right" class="align-right" style="float:left"><img src="cid:6" class="left">`,
+		`<p><img src="cid:1" alt="" class="align-right">a<img src="cid:2" alt="" class="align-left">b<img src="cid:3" alt="" class="align-right">c<img src="cid:4" alt="">` +
+			`<img src="cid:5" alt="" class="align-left"><img src="cid:6" alt=""></p>`},
+	{"a picture in marks and in a link", `<b>a<img src="cid:1" alt="b">c</b> <a href="https://example.com/"><img src="cid:2" alt="d"></a>`,
+		`<p><strong>a<img src="cid:1" alt="b">c</strong> <a href="https://example.com/"><img src="cid:2" alt="d"></a></p>`},
+	{"pictures in a heading, an entry and a cell", `<h2><img src="cid:1"> a</h2><ul><li><img src="cid:2"></li></ul><table><tr><td><img src="cid:3"></td><td></td></tr></table>`,
+		`<h2><img src="cid:1" alt=""> a</h2><ul><li><img src="cid:2" alt=""></li></ul><table><tbody><tr><td><img src="cid:3" alt=""></td><td></td></tr></tbody></table>`},
+	{"a picture in a listing, which holds words alone", `<pre>a<img src="cid:1" alt="b">c<img src="cid:2"></pre>`, `<pre>a[b]c</pre>`},
+	{"pictures nobody is shown", `a<img src="cid:1" style="display:none">b<span hidden><img src="cid:2"></span><svg><image href="cid:3"/></svg>c`, `<p>abc</p>`},
+	{"a picture with words under it", `<figure class="image"><img src="cid:1" alt="a"><figcaption>The <b>screen</b></figcaption></figure><p>b</p>`,
+		`<p><img src="cid:1" alt="a"></p><figcaption>The <strong>screen</strong></figcaption><p>b</p>`},
+	{"words under a picture, and none", `<figcaption align="center">a</figcaption><figcaption> </figcaption>b`, `<figcaption class="align-center">a</figcaption><p>b</p>`},
+	{"a picture in more than one size", `<picture><source srcset="https://example.com/a.webp"><img src="cid:1"></picture><image src="cid:2">`,
+		`<p><img src="cid:1" alt=""><img src="cid:2" alt=""></p>`},
+	{"a sender's logo beside their address", `<table cellspacing="0" cellpadding="0"><tr><td><img src="cid:1" alt="Logo"></td><td><p>a</p></td></tr></table>`,
+		`<p><img src="cid:1" alt="Logo"></p><p>a</p>`},
+	{"a picture between a table's cells", `<table><tr><img src="cid:1"><td>a</td><td>b</td></tr></table>`,
+		`<p><img src="cid:1" alt=""></p><table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>`},
+	{"the sign that stands for a picture, written as one", "a\uFFFCb", `<p>ab</p>`},
+
 	// What must not come through.
 	{"a script", `a<script>alert(1)</script>b`, `<p>ab</p>`},
 	{"a link that runs", `<a href="javascript:alert(1)">a</a><a href=" JaVaScRiPt:alert(1)">b</a>` +
@@ -114,7 +154,7 @@ var Written = []struct {
 	{"a style that fetches", `<p style="background:url(https://example.com/pixel)">a</p><style>p{color:red}</style>`, `<p>a</p>`},
 	{"text that looks like markup", `&lt;script&gt;alert(1)&lt;/script&gt; &amp;amp;`,
 		`<p>&lt;script&gt;alert(1)&lt;/script&gt; &amp;amp;</p>`},
-	{"characters that are none", "a\x00b\u200Bc\uFEFFd\x07", `<p>abcd</p>`},
+	{"characters that are none", "a\x00b\u200Bc\uFEFFd\x07e\ff\u0085g&#13;h", `<p>abcdefgh</p>`},
 	{"bytes that are no characters", "a\xffb", "<p>a\uFFFDb</p>"},
 
 	// Lines, which stand under each other without a space, and what sets them off.

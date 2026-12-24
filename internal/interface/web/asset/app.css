@@ -2925,7 +2925,7 @@ tr.unread .told-subject { font-weight: 700; }
    same sizes (look.go). It is made of the elements internal/support/richtext
    writes, so what the page's own tables look like is undone in its tables. */
 .prose { overflow-wrap: anywhere; white-space: normal; }
-.prose :is(p, h1, h2, h3, h4, h5, h6, pre, ul, ol, blockquote, table) { margin: 0 0 10px; }
+.prose :is(p, h1, h2, h3, h4, h5, h6, pre, figcaption, ul, ol, blockquote, table) { margin: 0 0 10px; }
 .prose > :last-child, .prose :is(li, td, th, blockquote) > :last-child { margin-bottom: 0; }
 
 .prose :is(h1, h2, h3, h4, h5, h6) { font-weight: 650; line-height: 1.3; }
@@ -2936,6 +2936,8 @@ tr.unread .told-subject { font-weight: 700; }
 .prose h4 { font-size: 1em; }
 .prose h5 { font-size: 0.93em; }
 .prose h6 { color: var(--muted); font-size: 0.86em; }
+.prose figcaption { color: var(--muted); font-size: 0.86em; }
+.prose :has(+ figcaption) { margin-bottom: 4px; }
 
 .prose .align-center { text-align: center; }
 .prose .align-right { text-align: right; }
@@ -3129,7 +3131,7 @@ text-editor {
 .kind-h2 { font-size: 1.25em; }
 .kind-h3 { font-size: 1.12em; }
 .kind-h5 { font-size: 0.93em; }
-.kind-h6 { color: var(--muted); font-size: 0.86em; }
+:is(.kind-h6, .kind-figcaption) { color: var(--muted); font-size: 0.86em; }
 .kind-pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
 .text-swatch { font-weight: 700; text-align: center; width: 24px; }

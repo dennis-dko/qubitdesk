@@ -163,7 +163,7 @@ class TextEditor extends TextField {
 
     source.addEventListener('input', (e) => {
       keepIn(e);
-      this.fill(formattedText(source.value));
+      this.fill(formattedText(source.value, this.pictures));
       this.changed();
     });
     source.addEventListener('change', keepIn);
@@ -301,7 +301,7 @@ class TextEditor extends TextField {
     } else {
       const inside = surface.contains(focusNode);
 
-      to = mendText(surface, inside ? focusNode : surface, inside ? focusOffset : surface.childNodes.length);
+      to = mendText(surface, this.pictures, inside ? focusNode : surface, inside ? focusOffset : surface.childNodes.length);
       settleText(surface, to);
       this.select(to, to);
     }
@@ -368,7 +368,7 @@ class TextEditor extends TextField {
   breakLine() {
     const { from, to } = this.places();
     const marks = this.marksToGoOn(from, to);
-    const heading = from.line.matches('h1, h2, h3, h4, h5, h6');
+    const heading = from.line.localName !== 'p';
 
     this.apply(breakLineAt);
 
@@ -535,7 +535,7 @@ class TextEditor extends TextField {
     if (!step) return;
 
     back.push(this.step());
-    this.surface.replaceChildren(textAsWritten(step.markup));
+    this.surface.replaceChildren(textAsWritten(step.markup, this.pictures));
 
     const lines = linesIn(this.surface);
     const [from, to] = step.ends.map(({ line, at }) => ({ line: lines[line] ?? lines.at(-1), at }));
@@ -595,7 +595,7 @@ function marksAround(line, node) {
 /** Markup with each block, entry and row on a line of its own, for somebody to read. */
 function setInLines(markup) {
   return markup.replace(/(?<=>)(?=<(?:li|tr|tbody|\/(?:ul|ol|table|tbody|blockquote))\b)/g, '\n')
-    .replace(/(?<=<(?:\/(?:p|h\d|pre|ul|ol|blockquote|table)|hr|blockquote)>)(?=<(?:p|h\d|pre|ul|ol|blockquote|table|hr)\b)/g, '\n');
+    .replace(/(?<=<(?:\/(?:p|h\d|pre|figcaption|ul|ol|blockquote|table)|hr|blockquote)>)(?=<(?:p|h\d|pre|figcaption|ul|ol|blockquote|table|hr)\b)/g, '\n');
 }
 
 /** Puts the editors to work, those on the page and those that come. */

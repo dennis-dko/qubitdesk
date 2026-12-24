@@ -21,7 +21,7 @@ function partBetween(text, from, to) {
     const kept = from.line.localName === 'pre' || (!from.at && end !== to);
     const line = kept ? from.line.cloneNode(false) : el('p');
 
-    writeRuns(line, cutRuns(runsOf(from.line), from.at, end.at));
+    writeRuns(line, cutRuns(runsOf(from.line.cloneNode(true)), from.at, end.at));
 
     return el('div', {}, line);
   }
@@ -52,14 +52,15 @@ function partBetween(text, from, to) {
   return el('div', {}, ...(whole ? [block] : holder.childNodes));
 }
 
-/** A text as markup for any program: what the page says with a class is said as what it stands for. */
+/** A text as markup for any program: what the page says with a class is said as what it stands for, and a picture by where it is shown from. */
 function markupForOthers(part) {
   const named = (node) => node.className.replace(/^(tone|align)-/, '');
 
   for (const node of part.querySelectorAll('span[class]')) node.style.color = TEXT_TONES[named(node)];
   for (const node of part.querySelectorAll('mark[class]')) node.style.backgroundColor = TEXT_GROUNDS[named(node)];
-  for (const node of part.querySelectorAll('[class^="align-"]')) node.style.textAlign = named(node);
+  for (const node of part.querySelectorAll('[class^="align-"]')) node.style[node.localName === 'img' ? 'float' : 'textAlign'] = named(node);
   for (const node of part.querySelectorAll('td, th')) node.style.border = '1px solid';
+  for (const picture of part.querySelectorAll('img')) delete picture.dataset.cid;
 
   return markupOf(part);
 }
@@ -69,7 +70,7 @@ function wordsForOthers(part) {
   const listed = (line) => [...part.children].find((block) => block.matches('ul, ol, table') && block.contains(line));
 
   return linesIn(part).map((line, i, lines) => {
-    const said = runsOf(line).map((run) => run.said).join('').replaceAll('\u00A0', ' ');
+    const said = wordsOfRuns(runsOf(line)).replaceAll('\u00A0', ' ');
     const goesOn = i && listed(line) && listed(line) === listed(lines[i - 1]);
 
     return `${i ? (goesOn ? '\n' : '\n\n') : ''}${said}`;
@@ -82,7 +83,7 @@ function wordsForOthers(part) {
  * which markup does not say.
  */
 function pastedText(markup, words) {
-  const text = markup ? formattedText(markup) : plainText(words);
+  const text = textFrom(words, markup);
   const lines = linesIn(text);
 
   if (lines.length && /^[ \u00A0]\S/.test(words)) writeRuns(lines[0], [{ said: ' ', marks: {} }, ...runsOf(lines[0])]);

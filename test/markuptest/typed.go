@@ -66,6 +66,19 @@ var Typed = []struct {
 	{"a new row behind the last cell", `<table><tbody><tr><td><p>a</p></td><td><p>b|</p></td></tr></tbody></table><p>z</p>`, "<Tab>x",
 		`<table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr><tr><td><p>x|</p></td><td><p><br></p></td></tr></tbody></table><p>z</p>`},
 
+	// Pictures.
+	{"words before a picture", `<p>|<img data-cid="1" alt="x"></p>`, "a b", `<p>a b|<img src="cid:1" alt="x"></p>`},
+	{"words behind a picture", `<p><img data-cid="1" alt="x">|</p>`, " a", `<p><img src="cid:1" alt="x"> a|</p>`},
+	{"words between two pictures", `<p><img data-cid="1" alt="x">|<img data-cid="1" alt="y"></p>`, "a", `<p><img src="cid:1" alt="x">a|<img src="cid:1" alt="y"></p>`},
+	{"a picture deleted", `<p>a<img data-cid="1" alt="x">|b</p>`, "<Backspace>c", `<p>ac|b</p>`},
+	{"a picture ahead deleted", `<p>a|<img data-cid="1" alt="x">b</p>`, "<Delete>c", `<p>ac|b</p>`},
+	{"a picture alone, a step back", `<p><img data-cid="1" alt="x">|</p>`, "<Backspace><Ctrl+z>", `<p><img src="cid:1" alt="x">|</p>`},
+	{"a word for a picture", `<p>a[<img data-cid="1" alt="x">]b</p>`, "c", `<p>ac|b</p>`},
+	{"a line under a picture", `<p><img data-cid="1" alt="x">|</p>`, "<Enter>a", `<p><img src="cid:1" alt="x"></p><p>a|</p>`},
+	{"the line below a picture comes up", `<p><img data-cid="1" alt="x"></p><p>|a</p>`, "<Backspace>b", `<p><img src="cid:1" alt="x">b|a</p>`},
+	{"words under a picture, and plain text behind them", `<p><img data-cid="1" alt="x"></p><figcaption>|</figcaption>`, "a<Enter>b",
+		`<p><img src="cid:1" alt="x"></p><figcaption>a</figcaption><p>b|</p>`},
+
 	// Back and forward again.
 	{"what was typed, a step back", `<p>a|</p>`, "bc<Ctrl+z>", `<p>a|</p>`},
 	{"and forward again", `<p>a|</p>`, "bc<Ctrl+z><Ctrl+y>", `<p>abc|</p>`},

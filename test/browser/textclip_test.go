@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/chromedp/cdproto/input"
+
+	"github.com/dennis-dko/qubitdesk/test/markuptest"
 )
 
 // clipboard is what one program hands another: words, and the same as markup.
@@ -79,6 +81,7 @@ func TestWhatIsPastedComesInAsTheTextItIs(t *testing.T) {
 			`<p>a</p><table><tbody><tr><td><p>1</p></td><td><p>2</p></td></tr><tr><td><p>3</p></td><td><p>4|</p></td></tr></tbody></table><p><br></p>`},
 		{"a script and a picture", `<p>a|</p>`, clipboard{`<script>alert(1)</script><img src="x" onerror="alert(1)">`, ""}, `<p>a|</p>`},
 		{"a picture for words", `<p>a[b]</p>`, clipboard{`<img src="x">`, ""}, `<p>a[b]</p>`},
+		{"a picture at an address", `<p>a|</p>`, clipboard{`b <img src="https://example.com/c.png" alt="c"> d`, ""}, `<p>ab [c] d|</p>`},
 		{"into a listing", "<pre>a|</pre><p>c</p>", clipboard{`<b>b</b>`, "b\n  c"}, "<pre>ab\n  c|</pre><p>c</p>"},
 		{"an address", `<p>see |</p>`, clipboard{"", "https://example.com/x"}, `<p>see ` + link + `https://example.com/x|</a></p>`},
 		{"an address for words", `<p>see [here]</p>`, clipboard{"", "https://example.com/x\n"}, `<p>see ` + link + `[here]</a></p>`},
@@ -130,6 +133,16 @@ func TestWhatIsCopiedIsTheTextAlone(t *testing.T) {
 		p.expectInTheEditor(tc.what+" copied", tc.text)
 	}
 
+	// A picture goes along as it is shown here, and stays where it was.
+	p.writeInTheEditor(`<p>a[<img data-cid="1" alt="x" class="align-right">b]</p>`, "")
+
+	want := clipboard{`<p><img alt="x" class="align-right" src="` + markuptest.PictureAddress + `" style="float: right;">b</p>`, "[x]b"}
+	if copied := p.handOver("ClipboardEvent", "copy", "", clipboard{}); copied != want {
+		t.Errorf("a picture:\ncopied %+v\nwant   %+v", copied, want)
+	}
+
+	p.expectInTheEditor("a picture copied", `<p>a[<img src="cid:1" alt="x" class="align-right">b]</p>`)
+
 	// Cut out of one place and pasted into another, a text is what it was.
 	p.writeInTheEditor(`<p>a[b</p><ul><li><p><mark class="tone-green">c</mark>]d</p></li></ul>`, "")
 	cut := p.handOver("ClipboardEvent", "cut", "", clipboard{})
@@ -173,6 +186,7 @@ func TestAWordPutTogetherIsTakenIn(t *testing.T) {
 		{"a word over cells", `<table><tbody><tr><td><p>a[b</p></td><td><p>c]d</p></td></tr></tbody></table><p>e</p>`, "",
 			`<table><tbody><tr><td><p>ahello|</p></td><td><p>d</p></td></tr></tbody></table><p>e</p>`},
 		{"a word for everything", `<h1>[a</h1><ul><li><p>b]</p></li></ul>`, "", `<p>hello|</p>`},
+		{"a word for a picture", `<p>a[<img data-cid="1" alt="x">]b</p>`, "", `<p>ahello|b</p>`},
 	} {
 		p.writeInTheEditor(tc.before, tc.keys)
 		compose("h", "hel", "hello")

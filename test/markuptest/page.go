@@ -3,6 +3,7 @@ package markuptest
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -13,11 +14,30 @@ type Document interface {
 	Plain() bool
 }
 
+// tag is one tag of a markup in which every other angle bracket is escaped.
+var tag = regexp.MustCompile(`<[^>]*>`)
+
+// shown is what a text shows whatever its lines are built of: its words, with its
+// pictures among them as they are written.
+func shown(markup string) string {
+	return tag.ReplaceAllStringFunc(markup, func(one string) string {
+		if strings.HasPrefix(one, "<img ") {
+			return one
+		}
+
+		return ""
+	})
+}
+
 // PageReads fails for each text of Written the page's reader makes something else
 // of than the server keeps, for anything it takes over that a text cannot hold, and
 // where the two do not agree on whether any of it is formatted. The page is asked
 // through a suite's own browser, and the server's reader is handed in, because its
 // own cases are read from here.
+//
+// What the page shows is asked for by itself as well: the server puts right what it
+// is sent, so a picture too wide or a word too many would be on the page until the
+// text is saved, and gone from what is compared here.
 func PageReads(t *testing.T, ask func(expression string, into any), parse func(markup string) Document) {
 	t.Helper()
 
@@ -38,10 +58,11 @@ func PageReads(t *testing.T, ask func(expression string, into any), parse func(m
 	}
 
 	ask(`JSON.stringify(`+string(asked)+`.map((markup) => {
-		const text = formattedText(markup);
+		const text = formattedText(markup, { get: () => ({ address: 'data:,' }) });
 
 		const more = [...text.querySelectorAll('*')].flatMap((node) => [...node.attributes]
-			.filter(({ name, value }) => !/^(href|colspan|rowspan)$/.test(name)
+			.filter(({ name, value }) => !(node.localName === 'img' ? /^(data-cid|alt|width)$/ : /^(href|colspan|rowspan)$/).test(name)
+				&& !(name === 'src' && value === 'data:,')
 				&& !(name === 'class' && /^(tone|align)-[a-z]+$/.test(value)))
 			.map(({ name, value }) => node.localName + ' ' + name + '=' + value));
 
@@ -54,6 +75,10 @@ func PageReads(t *testing.T, ask func(expression string, into any), parse func(m
 
 			if kept.Markup() != tc.Kept {
 				t.Errorf("the page read %q\nas %q\nwhich is kept as %q\nand not as %q", tc.Markup, read[i].Markup, kept.Markup(), tc.Kept)
+			}
+
+			if shown(read[i].Markup) != shown(tc.Kept) {
+				t.Errorf("the page read %q\nand shows %q\nuntil it is kept as %q", tc.Markup, shown(read[i].Markup), shown(tc.Kept))
 			}
 
 			if read[i].Plain != kept.Plain() {
@@ -170,12 +195,17 @@ const changeInPage = `(() => {` + selectionInPage + `
 	};
 })()`
 
+// PictureAddress is where the one picture is shown from that a text written by
+// EditorTakes may have, by the id 1.
+const PictureAddress = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+
 // EditorTakes is what a page is asked to put a text into one of its editors, the
 // first a selector finds, with the selection marked in it. A cursor marked at the
 // start of a run of words is put into that run, as a press on it may leave it, and
-// not at the end of the one before. The time stands still from then on, which is
-// what the editor tells one step of typing from the next by: a slow machine would
-// otherwise make two of one.
+// not at the end of the one before. A picture in the text is one the editor is given
+// first, so that it is drawn, which decides how a browser moves and deletes around
+// it. The time stands still from then on, which is what the editor tells one step of
+// typing from the next by: a slow machine would otherwise make two of one.
 func EditorTakes(selector, marked string) string {
 	return fmt.Sprintf(`(() => {`+selectionInPage+`
 		const editor = document.querySelector(%q);
@@ -187,7 +217,8 @@ func EditorTakes(selector, marked string) string {
 		const now = Date.now();
 
 		Date.now = () => now;
-		editor.write('');
+		editor.write('', '', new Map([['1', { address: '`+PictureAddress+`' }]]));
+		for (const picture of text.querySelectorAll('img')) picture.src = editor.pictures.get(picture.dataset.cid).address;
 		editor.surface.replaceChildren(...text.childNodes);
 		editor.focus();
 

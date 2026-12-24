@@ -34,6 +34,10 @@ func TestAFormattedTextIsKeptWithItsWords(t *testing.T) {
 			command.ResponseTemplateCommand{Body: ptr("Hello\nyou"), BodyHTML: ptr(`<p>Hello <i>you</i></p>`)},
 			"Hello you", `<p>Hello <em>you</em></p>`,
 		},
+		"pictures, which it has no files for": {
+			command.ResponseTemplateCommand{BodyHTML: ptr(`<p>Press <img src="cid:1" alt="this one"> or <img src="https://example.com/a.png" alt="that"></p>`)},
+			"Press [this one] or [that]", "",
+		},
 		"words and no markup": {
 			command.ResponseTemplateCommand{Body: ptr("Hello"), BodyHTML: ptr("")}, "Hello", "",
 		},

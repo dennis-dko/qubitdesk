@@ -54,11 +54,15 @@ func (r *reader) part(one *part) {
 		r.text(one.text, *one.under)
 	case atom.Br:
 		r.breakLine(*one.under)
+	case atom.Img, atom.Image:
+		r.picture(one)
 	case atom.Hr:
 		r.finish()
 		r.add(&block{kind: rule})
 	case atom.P, atom.H1, atom.H2, atom.H3, atom.H4, atom.H5, atom.H6:
 		r.lines(one, kind(one.element.String()), !unspaced(one))
+	case atom.Figcaption:
+		r.lines(one, caption, true)
 	case atom.Pre, atom.Listing, atom.Xmp, atom.Plaintext:
 		r.finish()
 		r.listing(one)
@@ -132,6 +136,20 @@ func (r *reader) breakLine(under marks) {
 	r.start()
 	r.open.cut(' ')
 	r.open.say("\n", r.afford(under))
+}
+
+// picture adds a picture to the open paragraph - or, where the text cannot hold it,
+// the words that stand for it, so that whoever reads the text learns of it.
+func (r *reader) picture(one *part) {
+	shown := pictureOf(one)
+	if shown.id == "" {
+		r.text(shown.words(), *one.under)
+
+		return
+	}
+
+	r.start()
+	r.open.goOn([]run{{text: []byte(string(pictureSign)), marks: r.afford(*one.under), picture: shown}})
 }
 
 // afford is under while there is room for it, and no marks afterwards. Every
@@ -210,10 +228,7 @@ func (r *reader) add(made *block) {
 			r.into.blocks = r.into.blocks[:at]
 		case made.line && made.align == above.align:
 			above.say("\n", above.runs[len(above.runs)-1].marks)
-
-			for _, each := range made.runs {
-				above.say(string(each.text), each.marks)
-			}
+			above.goOn(made.runs)
 
 			return
 		}
@@ -348,6 +363,8 @@ func (r *reader) listing(one *part) {
 				said.WriteString(each.text)
 			case atom.Br:
 				said.WriteString("\n")
+			case atom.Img, atom.Image:
+				said.WriteString(pictureOf(each).words())
 			default:
 				endLine()
 				read(each)

@@ -53,13 +53,16 @@ const LINE_ELEMENTS = new Set([
 ]);
 
 /** The elements a line of a text is written in. */
-const TEXT_LINES = 'p, h1, h2, h3, h4, h5, h6, pre';
+const TEXT_LINES = 'p, h1, h2, h3, h4, h5, h6, pre, figcaption';
 
-/** What an editor puts into a text to hold its cursor, which no text says. */
-const ZERO_WIDTH = /[\u200B\uFEFF]/g;
+/** The characters that are no text: control characters but for tabs and line ends, what an editor holds its cursor with, and the sign that stands for a picture, see PICTURE_SIGN. */
+const NOT_TEXT = /[\0-\x08\x0B-\x1F\x7F-\x9F\u200B\uFEFF\uFFFC]/g;
 
 /** How deep lists, quotes and tables may stand in each other before one more is read as part of the last. */
 const DEEPEST_TEXT = 16;
+
+/** A document nobody sees, in which a copy of a text is changed without its pictures being loaded once more. */
+const UNSEEN = document.implementation.createHTMLDocument('');
 
 /** The declarations of an element's style attribute, by property: read as text, because nothing applies them here. */
 function styleOf(node) {
@@ -219,7 +222,7 @@ function fitRows(body) {
 
 /** Whether a line is an empty one, which is written with the line break that holds it open. */
 function isBlank(line) {
-  return line?.localName === 'p' && !line.textContent.replace(ZERO_WIDTH, '').trim();
+  return line?.localName === 'p' && !line.textContent.replace(NOT_TEXT, '').trim() && !line.querySelector('img');
 }
 
 /** Takes the empty lines off the end of a listing, where the last block is one. */
@@ -227,18 +230,19 @@ function endListing(block) {
   if (block?.localName === 'pre') block.textContent = block.textContent.replace(/\n+$/, '');
 }
 
-/** The element the last words of a line stand in, or the line break at its end. */
+/** The element the last words of a line stand in, or the line break or the picture at its end. */
 function lastHolder(line) {
   let holder = line;
-  while (holder.lastChild.nodeType === Node.ELEMENT_NODE && holder.lastChild.localName !== 'br') holder = holder.lastChild;
+  while (holder.lastChild.nodeType === Node.ELEMENT_NODE && !holder.lastChild.matches('br, img')) holder = holder.lastChild;
 
   return holder;
 }
 
 /** TextReader walks markup and adds the lines, lists, quotes and tables it says to an element. */
 class TextReader {
-  constructor(into, depth = 0) {
+  constructor(into, pictures, depth = 0) {
     this.into = into;
+    this.pictures = pictures;
     this.depth = depth;
 
     // The line words go on in, what it says so far, the marks the last of that is
@@ -279,9 +283,10 @@ class TextReader {
     if (LINE_ELEMENTS.has(name)) this.finish();
 
     if (name === 'br') this.breakLine(around);
+    else if (name === 'img') this.picture(node, marks);
     else if (name === 'hr') this.block(el('hr'));
     else if (/^(pre|listing|xmp|plaintext)$/.test(name)) this.listing(node);
-    else if (/^(p|h[1-6])$/.test(name)) this.lines(node, marks, name, !standsClose(node));
+    else if (/^(p|h[1-6]|figcaption)$/.test(name)) this.lines(node, marks, name, !standsClose(node));
     else if (/^(ul|ol)$/.test(name) && holds) this.list(node, marks);
     else if (name === 'blockquote' && holds) this.quote(node, marks);
     else if (name === 'table' && holds) this.table(node, marks);
@@ -300,17 +305,38 @@ class TextReader {
 
   /** Adds words to the open line, any run of spaces and line ends in them as the one space a browser shows. */
   say(words, marks) {
-    let shown = words.replace(ZERO_WIDTH, '').replace(/[ \t\r\n\f]+/g, ' ');
+    let shown = words.replace(NOT_TEXT, '').replace(/[ \t\n]+/g, ' ');
     if (!this.said || this.space || this.breaks.length) shown = shown.replace(/^ /, '');
     if (!shown) return;
 
-    this.breakLines();
-    if (this.space) this.holder(this.space).append(' ');
+    this.goOn();
     this.space = shown.endsWith(' ') ? marks : null;
 
     shown = shown.replace(/ $/, '');
     if (shown) this.holder(marks).append(shown);
     this.said += shown;
+  }
+
+  /** Adds a picture to the open line, or the words that stand for one the text has no file for. */
+  picture(node, marks) {
+    const shown = pictureFrom(node, this.pictures);
+
+    if (!shown) {
+      this.say(pictureWords(node), marks);
+
+      return;
+    }
+
+    this.goOn();
+    this.holder(marks).append(shown);
+    this.said += PICTURE_SIGN;
+  }
+
+  /** Writes what was waiting for something to follow it: the line breaks, or the space. */
+  goOn() {
+    this.breakLines();
+    if (this.space) this.holder(this.space).append(' ');
+    this.space = null;
   }
 
   breakLine(marks) {
@@ -406,13 +432,14 @@ class TextReader {
         const own = LINE_ELEMENTS.has(child.localName);
         endLine(own);
         if (child.localName === 'br') said += '\n';
+        if (child.localName === 'img') said += pictureWords(child);
         read(child);
         endLine(own);
       }
     };
 
     read(node);
-    said = said.replace(ZERO_WIDTH, '').replace(/[ \t\n]+$/, '');
+    said = said.replace(NOT_TEXT, '').replace(/[ \t\n]+$/, '');
     if (!said.trim()) said = '';
 
     const last = this.into.lastElementChild;
@@ -422,7 +449,7 @@ class TextReader {
 
   /** Reads what an element holds into a holder of its own, a quote or a table's cell, and answers the holder. */
   within(holder, node, marks, depth) {
-    const reader = new TextReader(holder, depth);
+    const reader = new TextReader(holder, this.pictures, depth);
 
     reader.align = alignmentIn(node, '');
     reader.read(node, marks);
@@ -477,7 +504,7 @@ class TextReader {
       } else {
         entry = list.lastElementChild ?? entry;
 
-        const reader = new TextReader(entry, this.depth + 2);
+        const reader = new TextReader(entry, this.pictures, this.depth + 2);
         reader.element(child, marks);
         reader.end();
       }
@@ -545,10 +572,13 @@ function holderIn(line, marks, under) {
   return holder;
 }
 
-/** A formatted text as the elements it is shown and edited in, read from its markup or from what somebody pastes. */
-function formattedText(markup) {
+/**
+ * A formatted text as the elements it is shown and edited in, read from its markup or
+ * from what somebody pastes, with those of its pictures it has files for.
+ */
+function formattedText(markup, pictures = new Map()) {
   const text = document.createDocumentFragment();
-  const reader = new TextReader(text);
+  const reader = new TextReader(text, pictures);
 
   reader.read(new DOMParser().parseFromString(markup, 'text/html').body, {});
   reader.end();
@@ -581,8 +611,8 @@ function plainText(words) {
 }
 
 /** A text as the elements it is shown and edited in: from its markup where it was formatted, or else from its words. */
-function textFrom(words, markup) {
-  return markup ? formattedText(markup) : plainText(words);
+function textFrom(words, markup, pictures) {
+  return markup ? formattedText(markup, pictures) : plainText(words);
 }
 
 /** Whether nothing in a text is formatted: paragraphs alone, none of them aligned and nothing marked in them. */
@@ -595,7 +625,10 @@ function isPlain(text) {
  * none of its own to whoever reads markup, so one that is meant is written twice.
  */
 function markupOf(text) {
-  const copy = el('div', {}, ...text.cloneNode(true).childNodes);
+  const copy = UNSEEN.createElement('div');
+
+  copy.append(...UNSEEN.importNode(text, true).childNodes);
+  for (const picture of copy.querySelectorAll('img[data-cid]')) picture.replaceWith(pictureWritten(picture));
 
   for (const listing of copy.querySelectorAll('pre')) {
     if (listing.textContent.startsWith('\n')) listing.prepend('\n');
@@ -610,10 +643,12 @@ function markupOf(text) {
  * in - an empty heading, a list's first entry, the line above a signature. For markup
  * from here and nowhere else.
  */
-function textAsWritten(markup) {
+function textAsWritten(markup, pictures) {
   const text = document.createDocumentFragment();
+  const written = new DOMParser().parseFromString(markup, 'text/html').body;
 
-  text.append(...new DOMParser().parseFromString(markup, 'text/html').body.childNodes);
+  for (const picture of written.querySelectorAll('img')) picture.replaceWith(pictureFrom(picture, pictures) ?? pictureWords(picture));
+  text.append(...written.childNodes);
 
   return text;
 }
@@ -629,12 +664,15 @@ function wordsOfText(text) {
     let words = '';
 
     while (walker.nextNode()) {
-      if (walker.currentNode.nodeType === Node.TEXT_NODE) words += walker.currentNode.data;
-      else if (walker.currentNode.localName === 'br') words += '\n';
+      const { currentNode: node } = walker;
+
+      if (node.nodeType === Node.TEXT_NODE) words += node.data;
+      else if (node.localName === 'br') words += '\n';
+      else if (node.localName === 'img') words += `[${node.alt || node.dataset.cid}]`;
     }
 
     // The line break at the end of a line only holds it open.
-    return words.replace(ZERO_WIDTH, '').replaceAll('\u00A0', ' ').replace(/\n$/, '').replace(/[ \t]+$/gm, '');
+    return words.replace(NOT_TEXT, '').replaceAll('\u00A0', ' ').replace(/\n$/, '').replace(/[ \t]+$/gm, '');
   });
 
   return said.join('\n\n').replace(/^\n+|\n+$/g, '');

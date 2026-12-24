@@ -89,7 +89,7 @@ func (d Document) Plain() bool {
 		}
 
 		for _, said := range each.runs {
-			if said.marks != (marks{}) {
+			if said.marks != (marks{}) || said.picture.id != "" {
 				return false
 			}
 		}
@@ -115,7 +115,10 @@ func filled(blocks []*block, fill func(text string) string) []*block {
 		copied.runs = make([]run, 0, len(each.runs))
 
 		for _, said := range each.runs {
-			said.text = []byte(withoutControls(fill(string(said.text))))
+			if said.picture.id == "" {
+				said.text = []byte(withoutControls(fill(string(said.text))))
+			}
+
 			said.marks.link = filledAddress(said.marks.link, fill)
 
 			if len(said.text) > 0 {
@@ -139,6 +142,7 @@ type kind string
 
 const (
 	paragraph kind = "p"
+	caption   kind = "figcaption"
 	listing   kind = "pre"
 	rule      kind = "hr"
 	bullets   kind = "ul"
@@ -151,8 +155,8 @@ const (
 	headCell  kind = "th"
 )
 
-// block is one block of a text: a paragraph, a heading or a listing, which hold
-// runs, or a list, a quote or a table, which hold blocks.
+// block is one block of a text: a paragraph, a heading, the words under a picture or
+// a listing, which hold runs, or a list, a quote or a table, which hold blocks.
 type block struct {
 	kind   kind
 	align  string
@@ -175,6 +179,9 @@ type block struct {
 type run struct {
 	text  []byte
 	marks marks
+	// picture is what the run is in the place of text, which then is the sign that
+	// stands for one.
+	picture picture
 }
 
 // marks are what a stretch of text is under.
@@ -241,13 +248,24 @@ func (b *block) last() rune {
 // say adds text to what the block says, to its last run where the marks are the
 // same.
 func (b *block) say(text string, under marks) {
-	if at := len(b.runs) - 1; at >= 0 && b.runs[at].marks == under {
+	if at := len(b.runs) - 1; at >= 0 && b.runs[at].marks == under && b.runs[at].picture.id == "" {
 		b.runs[at].text = append(b.runs[at].text, text...)
 
 		return
 	}
 
 	b.runs = append(b.runs, run{text: []byte(text), marks: under})
+}
+
+// goOn adds what another block says.
+func (b *block) goOn(runs []run) {
+	for _, each := range runs {
+		if each.picture.id != "" {
+			b.runs = append(b.runs, each)
+		} else {
+			b.say(string(each.text), each.marks)
+		}
+	}
 }
 
 // cut takes the last character off what the block says where it is c.
@@ -265,10 +283,11 @@ func (b *block) cut(c rune) {
 }
 
 // withoutControls drops the characters that are no text: a NUL PostgreSQL
-// refuses, and the zero-width ones an editor leaves to hold its cursor.
+// refuses, the zero-width ones an editor leaves to hold its cursor, and the one
+// that stands for a picture here.
 func withoutControls(text string) string {
 	return strings.Map(func(c rune) rune {
-		if c != '\n' && c != '\t' && (unicode.IsControl(c) || c == '\u200B' || c == '\uFEFF') {
+		if c != '\n' && c != '\t' && (unicode.IsControl(c) || c == '\u200B' || c == '\uFEFF' || c == pictureSign) {
 			return -1
 		}
 

@@ -5,6 +5,7 @@ import (
 	"iter"
 	"net/textproto"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -446,10 +447,15 @@ func joined(said []passage) passage {
 	return all.worded(all.text.Text())
 }
 
+// unshownPictures are words that stand for pictures and nothing else; see
+// richtext.Parse.
+var unshownPictures = regexp.MustCompile(`^(\[[^\[\]]*\]\s*)+$`)
+
 // best is the writing of a text a ticket keeps: a page before the plain words
 // beside it, which are written out of it or only say that there is one, and
-// those before a page there is no more than the beginning of. Of two alike it is
-// the later, which RFC 2046 has the better one.
+// those before a page there is no more than the beginning of, or that shows
+// pictures from elsewhere and says nothing itself. Of two alike it is the later,
+// which RFC 2046 has the better one.
 func best(said []passage) passage {
 	var chosen passage
 
@@ -457,7 +463,7 @@ func best(said []passage) passage {
 		switch {
 		case one.words == "":
 			return 0
-		case one.page && one.cut:
+		case one.page && (one.cut || unshownPictures.MatchString(one.words)):
 			return 1
 		case !one.page:
 			return 2
@@ -495,7 +501,7 @@ func (u *unpacking) said(p part) passage {
 			text = text[:open]
 		}
 
-		said.text = richtext.Parse(text)
+		said.text = richtext.Parse(text).WithoutPictures()
 		text = said.text.Text()
 	} else {
 		text = strings.TrimSpace(text)

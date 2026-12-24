@@ -19,6 +19,7 @@ const LINE_KINDS = {
   h5: () => t('editor.heading5', 'Heading 5'),
   h6: () => t('editor.heading6', 'Heading 6'),
   pre: () => t('editor.listing', 'Code block'),
+  figcaption: () => t('editor.caption', 'Caption'),
 };
 
 /** The names of the colours words can have, and of those there can be behind them; see TEXT_TONES and TEXT_GROUNDS. */

@@ -55,11 +55,11 @@ because the words are read out of the markup; sent together, the two have to
 say the same, or the request is refused with the second as its `param`. Words
 sent alone take away the formatting the text had, which was another text's.
 
-What is kept is what QubitDesk shows: headings, paragraphs and their alignment,
-lists, quotes, tables, listings, dividing lines, links to a page, a mailbox or
-a telephone, and the usual marks of words, colours among them. Whatever else
-the markup holds is left out, its words kept, so an answer may read
-differently from what was sent.
+What is kept is what QubitDesk shows: headings, captions, paragraphs and their
+alignment, lists, quotes, tables, listings, dividing lines, links to a page, a
+mailbox or a telephone, and the usual marks of words, colours among them.
+Whatever else the markup holds is left out, its words kept - for a picture its
+`alt`, in brackets - so an answer may read differently from what was sent.
 
 ## Connecting an AI assistant
 

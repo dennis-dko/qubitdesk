@@ -1,6 +1,7 @@
 package richtext
 
 import (
+	"cmp"
 	"strconv"
 	"strings"
 )
@@ -8,7 +9,8 @@ import (
 // Text is what the text says without its formatting, for whoever reads it as
 // plain text: a search, a mail program that shows no more, a caller of the API.
 // A paragraph is set off by an empty line; a list keeps its dashes and numbers,
-// a quote its bars, and a link the address it leads to. No line ends in a space,
+// a quote its bars, a link the address it leads to, and a picture is what it shows
+// in words, in brackets. No line ends in a space,
 // though the formatted one may: an editor writes one it is not to lose as a hard
 // one, and so every one typed last.
 func (d Document) Text() string {
@@ -98,6 +100,10 @@ func (b *block) said() string {
 
 	for i, each := range b.runs {
 		text := strings.ReplaceAll(string(each.text), "\u00A0", " ")
+		if shown := each.picture; shown.id != "" {
+			text = "[" + cmp.Or(shown.alt, shown.id) + "]"
+		}
+
 		said.WriteString(text)
 
 		link := each.marks.link
