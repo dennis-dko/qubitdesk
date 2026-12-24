@@ -11,8 +11,7 @@ import (
 
 // A service level is made on the setup screen, the queue's form names it for
 // the tickets the queue opens, and a ticket opened there says which level it is
-// owed under and by when its first answer, its next answer and its solution
-// are owed.
+// owed under and that its first response, its next one and its solution are owed.
 func TestAServiceLevelIsMadeNamedByAQueueAndShownOnATicket(t *testing.T) {
 	t.Parallel()
 
@@ -79,11 +78,10 @@ func TestAServiceLevelIsMadeNamedByAQueueAndShownOnATicket(t *testing.T) {
 	}
 
 	p.openTicketTitled("Printer")
-	p.waitForText("#ticket-facts", "Gold")
+	p.waitForText("#ticket-promises", "Gold")
 
-	if facts := p.text("#ticket-facts"); !strings.Contains(facts, "First response owed by") ||
-		!strings.Contains(facts, "Next response owed by") || !strings.Contains(facts, "Solution owed by") {
-		t.Errorf("the ticket's facts read %q; want when its first answer, its next answer and its solution are owed",
-			facts)
+	if owed := p.text("#ticket-promises .promise-marks"); !strings.Contains(owed, "First response") ||
+		!strings.Contains(owed, "Next response") || !strings.Contains(owed, "Solution") {
+		t.Errorf("the ticket is said to be owed %q; want its first response, its next one and its solution", owed)
 	}
 }

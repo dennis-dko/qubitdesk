@@ -12,6 +12,7 @@ import (
 // a tab.
 var besideTheTabs = map[string]string{
 	"ticket-detail":       "the head: what the ticket is called and what can be done with it",
+	"ticket-promises":     "how the promises of its SLA stand, over what was written in it",
 	"ticket-conversation": "what was written in the ticket, read beside any of its parts",
 	"form-article":        "the article being written, under the ones it goes with",
 	"ticket-contact":      "whom the ticket is for, in the column beside all of it",

@@ -45,7 +45,7 @@ func IconNames() []string {
 		"highest", "high", "even", "low", "lowest",
 		// What becomes of a ticket.
 		"inbox", "letter", "letter-open", "clock", "hourglass", "bell", "play", "pause", "check", "cross",
-		"forbidden", "trash", "merge", "lock", "unlock", "archive", "eye", "pencil", "cycle", "back",
+		"smile", "frown", "forbidden", "trash", "merge", "lock", "unlock", "archive", "eye", "pencil", "cycle", "back",
 		// What it is about.
 		"question", "exclamation", "info", "warning", "fire", "bug", "wrench", "gear", "phone", "chat", "headset",
 		"cart", "exchange", "bolt", "shield", "key", "coin", "calendar", "bulb", "book", "document",

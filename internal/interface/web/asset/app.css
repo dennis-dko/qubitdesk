@@ -2720,6 +2720,52 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 .record-group > h3 { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
 .card > .record-foot { color: var(--muted); font-size: 12px; font-style: italic; margin-bottom: 0; }
 
+/* How the promises of a ticket's SLA stand; see ticketpromise.js. The whole head takes the
+   colour, out to the card's edges, so that it is seen while the card is folded. Its corners
+   are the card's within the line around it, and not inherited: a summary inherits from the
+   slot it stands in, which has none. */
+#ticket-promises > summary { border-radius: calc(var(--radius) - 1px); margin: -18px; padding: 18px; }
+#ticket-promises[open] > summary { margin-bottom: 10px; padding-bottom: 0; }
+#ticket-promises[data-tone] > summary { background: color-mix(in srgb, var(--tone) 15%, transparent); }
+#ticket-promises[data-tone][open] > summary {
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
+  margin-bottom: 16px;
+  padding-bottom: 18px;
+}
+#ticket-promises > summary > h2 { flex: none; }
+.promise-marks { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-inline: auto 12px; }
+#ticket-promises[open] .promise-marks, .promise-marks:empty { display: none; }
+
+/* On a telephone they stand under the title, which would be folded into a column beside them. */
+@media (max-width: 600px) {
+  #ticket-promises > summary { flex-wrap: wrap; }
+  #ticket-promises > summary > h2 { flex: 0 1 auto; }
+  .promise-marks { flex-basis: 100%; justify-content: flex-start; margin: 10px 0 0; order: 2; }
+}
+
+/* One promise beside the other, or under it where there is no room, each in the same lines.
+   The words before a moment fold before the moment does, on a telephone and where three
+   promises stand beside one another. */
+.promises-in-full {
+  display: grid;
+  gap: 20px 28px;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  margin-top: 16px;
+}
+.promises > p { margin-bottom: 0; }
+.promise > h3 { font-size: 14px; margin: 0 0 10px; }
+.promise > dl {
+  display: grid;
+  font-size: 14px;
+  gap: 6px 12px;
+  grid-template-columns: fit-content(36%) minmax(0, 1fr);
+  margin: 0;
+}
+.promise > dl > div { display: contents; }
+.promise dt { color: var(--muted); }
+.promise dd { margin: 0; overflow-wrap: anywhere; }
+
 /* What was written in a ticket: a card for each article, with a sign beside it for the
    side it came from, whose heading folds the rest of it away. */
 .conversation-bar { align-items: flex-end; gap: 8px 12px; margin-bottom: 16px; }

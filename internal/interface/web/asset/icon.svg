@@ -113,6 +113,22 @@
       </mask>
       <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-cross-cut)"/>
     </symbol>
+    <symbol id="sign-smile" data-name="Smiling face" viewBox="0 0 24 24">
+      <mask id="sign-smile-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <rect width="24" height="24" fill="#fff"/>
+        <circle cx="8.8" cy="9.6" r="1.45" fill="#000"/><circle cx="15.2" cy="9.6" r="1.45" fill="#000"/>
+        <path d="M7.7 13.9a4.9 4.9 0 0 0 8.6 0" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
+      </mask>
+      <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-smile-cut)"/>
+    </symbol>
+    <symbol id="sign-frown" data-name="Sad face" viewBox="0 0 24 24">
+      <mask id="sign-frown-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <rect width="24" height="24" fill="#fff"/>
+        <circle cx="8.8" cy="9.6" r="1.45" fill="#000"/><circle cx="15.2" cy="9.6" r="1.45" fill="#000"/>
+        <path d="M7.9 16.6a4.9 4.9 0 0 1 8.2 0" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round"/>
+      </mask>
+      <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#sign-frown-cut)"/>
+    </symbol>
     <symbol id="sign-forbidden" data-name="Forbidden" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="7.9" fill="none" stroke="currentColor" stroke-width="2.6"/>
       <path d="m6.8 6.8 10.4 10.4" fill="none" stroke="currentColor" stroke-width="2.6"/>

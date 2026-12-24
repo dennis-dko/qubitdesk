@@ -102,6 +102,7 @@ function forgetWhatATicketHolds() {
   forgetConversation($('#ticket-conversation'));
   emptyTheList($('#table-ticket-history'));
   forgetTicketFiles();
+  forgetTicketPromises();
   forgetLinks($('#ticket-links'));
   forgetMergeChoice();
   forgetTicketAside();
@@ -194,9 +195,6 @@ function drawTicketFacts(ticket, into) {
   const type = of(cache.types, ticket.typeId);
   const queue = byId.get(ticket.queueId);
   const fields = ticketFieldFacts(ticket);
-  const owed = (term, due, kept) => (due ? recordFact(term, kept
-    ? fillIn(t('sla.answeredAt', '{0} - answered {1}'), [fmtMoment(due), fmtMoment(kept)])
-    : fmtMoment(due)) : null);
 
   $('#ticket-facts').replaceChildren(...[
     factGroup(t('ticket.summary', 'Summary'), [
@@ -225,11 +223,6 @@ function drawTicketFacts(ticket, into) {
       recordFact(t('field.pendingUntil', 'Pending until'),
         ticket.pendingUntil ? `${fmtMoment(ticket.pendingUntil)} (${fmtDistance(ticket.pendingUntil)})` : null),
       recordFact(t('ticket.plan', 'Plan'), plannedFor(ticket.fields ?? {})),
-      recordFact(t('field.serviceLevelId', 'SLA/service agreement'), ticket.serviceLevelId ? levelName(ticket.serviceLevelId) : null,
-        ticket.escalated ? el('span', { class: 'escalated', text: t('sla.overdue', 'overdue') }) : null),
-      owed(t('sla.firstResponseDue', 'First response owed by'), ticket.firstResponseDue, ticket.firstResponseAt),
-      owed(t('sla.updateDue', 'Next response owed by'), ticket.updateDue),
-      owed(t('sla.solutionDue', 'Solution owed by'), ticket.solutionDue),
     ]),
     factGroup(t('ticket.furtherInformation', 'Further information'),
       [...fields].filter(([name]) => !PLACED_FIELDS.includes(name)).map(([, fact]) => fact)),
@@ -268,6 +261,7 @@ function drawTicketDetail(ticket, articles, history, into = null) {
   nameTheTab();
   drawTicketFacts(ticket, into);
   drawTicketFoot(history, articles);
+  drawTicketPromises(ticket);
 
   const works = canWorkOn(ticket);
 
@@ -392,6 +386,7 @@ function wireTickets() {
   wireTicketHistory();
   wireTicketFiles();
   wireTicketAside();
+  setInterval(readThePromisesAgain, PROMISES_POLL_MS);
 
   offerArticleChannels();
   article.elements.channel.addEventListener('change', () => {

@@ -1528,6 +1528,13 @@
             </div>
           </div>
 
+          <!-- What its SLA promises it and how each promise stands: its head says so in the
+               colour of the worst of them, folded until somebody asks for the rest. -->
+          <details class="card fold-card" id="ticket-promises" hidden>
+            <summary><h2 data-i18n="sla.card">Service level agreement (SLA)</h2><span class="promise-marks"></span></summary>
+            <div class="promises"></div>
+          </details>
+
           <!-- What was written in it, read from the top: a card that is opened is read. -->
           <details class="card fold-card" id="ticket-conversation" data-begins="folded" open>
             <summary><h2><span data-i18n="ticket.conversation">Communication history</span> <span class="conversation-count" aria-live="polite"></span></h2></summary>
@@ -4359,6 +4366,7 @@
   <script src="/conversation.js"></script>
   <script src="/tickethistory.js"></script>
   <script src="/ticketfile.js"></script>
+  <script src="/ticketpromise.js"></script>
   <script src="/ticketaside.js"></script>
   <script src="/ticket.js"></script>
   <script src="/ticketform.js"></script>

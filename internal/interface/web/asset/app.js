@@ -2627,9 +2627,10 @@ function fmtDate(iso) {
  *
  * Minutes and no finer. A token's last use is read to work out whether somebody
  * else has it, and seconds add nothing to that while making the column wider than
- * the answer.
+ * the answer. The zone is named where `zoned` asks for it, beside what is counted
+ * in another one.
  */
-function fmtMoment(iso) {
+function fmtMoment(iso, zoned = false) {
   if (!iso) return '–';
 
   const at = new Date(iso);
@@ -2642,6 +2643,7 @@ function fmtMoment(iso) {
     // The account's own zone, falling back to the browser's before sign-in and on
     // an installation that never chose one.
     timeZone: me.user?.effectiveTimezone || undefined,
+    timeZoneName: zoned ? 'short' : undefined,
   }).format(at);
 }
 
