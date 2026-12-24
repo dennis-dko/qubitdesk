@@ -2019,6 +2019,22 @@ function holdFocus(button) {
 }
 
 /**
+ * Turns a button off while what it started is under way, gives it back its focus as
+ * holdFocus says, and answers what came of it.
+ */
+async function turnOffWhile(button, run) {
+  const giveBack = holdFocus(button);
+  button.disabled = true;
+
+  try {
+    return await run();
+  } finally {
+    button.disabled = false;
+    giveBack();
+  }
+}
+
+/**
  * What a ticket's state is called, in the reader's language.
  *
  * The states that ship are named by identifiers - pending-reminder - which the
@@ -8708,15 +8724,11 @@ function jobRow(job) {
 }
 
 /**
- * Runs a job now, says what it did, and shows its runs below. The button is off
- * while the run takes its time, which on a few hundred tickets is a while; see
- * holdFocus for why it is asked first.
+ * Runs a job now, says what it did, and shows its runs below. On a few hundred
+ * tickets the run takes a while.
  */
 function runJob(job, button) {
-  const back = holdFocus(button);
-  button.disabled = true;
-
-  mutate(
+  turnOffWhile(button, () => mutate(
     () => api(`/jobs/${job.id}/run`, { method: 'POST' }),
     null,
     async (run) => {
@@ -8725,10 +8737,7 @@ function runJob(job, button) {
       $('#form-run').elements.job.value = String(job.id);
       await refreshAll();
     },
-  ).finally(() => {
-    button.disabled = false;
-    back();
-  });
+  ));
 }
 
 /**
@@ -14525,14 +14534,10 @@ function checkMailbox(form) {
 
 /**
  * Reads a mailbox now - its unseen messages, or with how 'reread' those a
- * reading could not take in - and says what came of it. The button is off while
- * the reading takes its time, as a job's run is; see holdFocus.
+ * reading could not take in - and says what came of it.
  */
 function readMailbox(mailbox, button, how) {
-  const back = holdFocus(button);
-  button.disabled = true;
-
-  mutate(
+  turnOffWhile(button, () => mutate(
     async () => {
       try {
         return await api(`/mail-accounts/${mailbox.id}/${how}`, { method: 'POST' });
@@ -14550,10 +14555,7 @@ function readMailbox(mailbox, button, how) {
         [reading?.opened ?? 0, reading?.answered ?? 0]), 'ok');
       await refreshAll();
     },
-  ).finally(() => {
-    button.disabled = false;
-    back();
-  });
+  ));
 }
 
 /** Opens a mailbox in the form, to correct it; its password stays unless one is typed. */
@@ -15158,16 +15160,10 @@ function resetMailOAuthForm() {
  * to MAIL_OAUTH_CALLBACK, where finishTheMailSignIn finds the profile it was for.
  */
 function signInThroughProfile(profile, button) {
-  const back = holdFocus(button);
-  button.disabled = true;
-
-  mutate(() => api(`/mail-oauth-profiles/${profile.id}/authorize`, { method: 'POST' }), null, (begun) => {
+  turnOffWhile(button, () => mutate(() => api(`/mail-oauth-profiles/${profile.id}/authorize`, { method: 'POST' }), null, (begun) => {
     sessionStorage.setItem(MAIL_OAUTH_WAITING, String(profile.id));
     window.location.assign(begun.url);
-  }).finally(() => {
-    button.disabled = false;
-    back();
-  });
+  }));
 }
 
 /**
