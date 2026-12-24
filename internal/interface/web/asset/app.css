@@ -1454,6 +1454,13 @@ kbd {
 
 .list-tools label { flex: 1 1 14em; max-width: 26em; }
 
+/* A card that holds nothing but a list: what can be done with it stands before its
+   search, on one line where there is the room. */
+.list-card { align-items: end; column-gap: 12px; display: flex; flex-wrap: wrap; }
+.list-card > * { flex: 0 0 100%; min-width: 0; }
+.list-card > .row { flex: none; }
+.list-card > .list-tools { flex: 1 1 30em; margin: 0 0 var(--line-space); }
+
 /* Its pages, below it: how many rows a page holds, which of how many are shown,
    and the steps between pages - at the right, where the pointer that has just
    pressed "next" still is. */
@@ -2439,11 +2446,17 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
    organisation they are from. */
 .under { display: block; }
 
-/* The day a ticket was opened and its time stand on one line where there is room
-   for both, and one under the other where there is not: a width is what a column
-   would like, and its longest word the least it takes. The sixteen pixels are its
-   padding. */
-.read-down [data-column="created"] { width: calc(var(--claim) + 16px); }
+/* A day and its time stand on one line where there is room for both, and one under
+   the other where there is not, and so do what was done and who did it: a width is
+   what a column would like, and its longest word the least it takes. The sixteen
+   pixels are its padding. In a narrower window the room is the words' beside them. */
+@media (min-width: 901px) {
+  .read-down :is([data-column="created"], [data-column="action"], [data-column="by"]) { width: calc(var(--claim) + 16px); }
+}
+
+/* A file's name is one word however long it is, and a column is no narrower than its
+   longest word: one of two hundred letters stood the history twice as wide as its card. */
+.read-down td[data-column="comment"] { min-width: 9em; overflow-wrap: anywhere; }
 
 /* An icon that stands for its words rather than before them, over its column and
    in it. */
@@ -2468,8 +2481,9 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 /* On a telephone a ticket is read down rather than across, where all but its
    number stood past the edge: how urgent it is, its number and its signs on a
    line, what it is about under them, and then the rest, each after its heading's
-   word where it would not say itself what it is. The headings stay over the list
-   to sort it by, on a line that scrolls. */
+   word where it would not say itself what it is - and so is what happened to it:
+   what was done, what it said, and when and by whom. The headings stay over the
+   list to sort it by, on a line that scrolls. */
 @media (max-width: 600px) {
   .read-down, .read-down > tbody { display: block; }
 
@@ -2485,9 +2499,9 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 
   .read-down > thead > tr { display: flex; }
   .read-down > thead th { align-content: center; flex: none; }
-  .read-down > thead th[data-column] { display: none; }
+  .read-down > thead th[data-column]:not(.sortable) { display: none; }
 
-  .read-down tr.opens {
+  .read-down tr:has(> td[data-column]) {
     align-items: center;
     border-bottom: 1px solid var(--border);
     display: flex;
@@ -2496,9 +2510,9 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
     padding-block: 6px 12px;
   }
 
-  .read-down tr.opens:is(:last-child, :has(+ .ticket-preview)) { border-bottom: 0; }
+  .read-down tr:has(> td[data-column]):is(:last-child, :has(+ .ticket-preview)) { border-bottom: 0; }
 
-  .read-down tr.opens > td {
+  .read-down tr > td[data-column] {
     border: 0;
     color: var(--muted);
     font-size: 13px;
@@ -2509,17 +2523,27 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
     width: auto;
   }
 
-  .read-down tr.opens > td:is(:empty, .nobody) { display: none; }
+  .read-down tr > td[data-column]:is(:empty, .nobody) { display: none; }
 
-  .read-down tr.opens > td:is([data-column="priority"], [data-column="unread"], [data-column="watching"],
-  [data-column="number"], [data-column="locked"], [data-column="preview"]) { color: inherit; order: 0; }
+  .read-down tr > td[data-column]:is([data-column="priority"], [data-column="unread"], [data-column="watching"],
+  [data-column="number"], [data-column="locked"], [data-column="preview"], [data-column="action"], [data-column="article"]) {
+    color: inherit;
+    order: 0;
+  }
 
-  .read-down tr.opens > .actions { position: static; }
+  .read-down tr > td[data-column].actions { position: static; }
   .read-down .ticket-preview, .read-down .ticket-preview > td { display: block; }
   .ticket-preview-sheet { grid-template-columns: minmax(0, 1fr); padding: 0 0 12px; }
 
-  .read-down tr.opens > [data-column="number"] { margin-inline-end: auto; }
-  .read-down tr.opens > [data-column="title"] { color: inherit; flex-basis: 100%; font-size: inherit; order: 1; }
+  .read-down tr > td[data-column]:is([data-column="number"], [data-column="action"]) { margin-inline-end: auto; }
+
+  .read-down tr > td[data-column]:is([data-column="title"], [data-column="comment"]) {
+    color: inherit;
+    flex-basis: 100%;
+    font-size: inherit;
+    order: 1;
+  }
+
   .read-down .under { display: inline; }
   .read-down .under::before { content: ', '; }
 
@@ -3003,7 +3027,6 @@ icon-field { display: flex; padding: 0; }
 ::highlight(text-held) { background-color: Highlight; color: HighlightText; }
 .escalated { background: var(--danger); border-radius: 4px; color: #fff; font-size: 0.8em; margin-right: 6px; padding: 1px 6px; }
 dd > .escalated { margin: 0 0 0 8px; }
-#ticket-history-list { margin: 0; padding-inline-start: 20px; }
 
 /* Notices at the foot of the window, the newest nearest the edge: on the right
  * of a wide screen and across a telephone.

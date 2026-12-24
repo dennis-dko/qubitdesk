@@ -69,8 +69,8 @@ func TestATicketIsOpenedAndWorkedOnTheScreen(t *testing.T) {
 
 	p.showTabOf("#ticket-history")
 
-	for _, want := range []string{"Opened the ticket", "Wrote a note", "Noted 15 minutes", "Locked it"} {
-		p.waitForText("#ticket-history-list", want)
+	for _, want := range []string{"Ticket created", "Note written", "15 min", "Locked"} {
+		p.waitForText("#table-ticket-history tbody", want)
 	}
 
 	p.run("back to the list", p.click("#ticket-close"))
@@ -300,10 +300,10 @@ func TestTheHistoryNamesTheSystemForWhatItDidByItself(t *testing.T) {
 			at: new Date().toISOString(), actor: 'system', actorId: null, actorName: '',
 			event: 'state', oldValue: 'pending-auto-close', newValue: 'closed',
 		}]);
-		return [...document.querySelectorAll('#ticket-history-list li')].at(-1).textContent;
+		return document.querySelector('#table-ticket-history tbody tr').textContent;
 	})()`, &line)
 
-	if !strings.Contains(line, "the system:") {
+	if !strings.Contains(line, "the system") {
 		t.Errorf("the scheduler's line reads %q; want it naming the system", line)
 	}
 }

@@ -2719,9 +2719,9 @@ function fillTable(tbody, rows, columnCount, emptyText) {
 
 /**
  * A row's cells, one under each heading: what the table says there, by the name the
- * heading carries - the word it is sorted by, or its data-column where it does not
- * sort - so that the cells follow the headings, whichever there are. Each cell says
- * which it is, for a table read down on a telephone.
+ * heading carries - the word the server sorts it by, or its data-column - so that the
+ * cells follow the headings, whichever there are. Each cell says which it is, for a table
+ * read down on a telephone.
  */
 function cellsUnder(headings, cells, ...said) {
   return headings.map((heading) => {
@@ -3044,6 +3044,11 @@ function sortedRows(pager, rows) {
       return (descending ? -compare(a.key, b.key) : compare(a.key, b.key)) || a.i - b.i;
     })
     .map(({ row }) => row);
+}
+
+/** What a table lists, on every page and in its order: the rows its search and its filter leave. */
+function listedRows(table, pager) {
+  return sortedRows(pager, pagesAtAll(pager) ? matchingRows(table, pager) : pager.rows);
 }
 
 /** What a column of texts is sorted as, and how two of its keys compare. */
@@ -4890,7 +4895,7 @@ function showPage(table, pager) {
   // offered any more.
   if (pager.choice && !filterValuesOf(table, pager).includes(pager.choice)) pager.choice = '';
 
-  const matching = sortedRows(pager, pagesAtAll(pager) ? matchingRows(table, pager) : pager.rows);
+  const matching = listedRows(table, pager);
   const pages = Math.max(1, Math.ceil(matching.length / pager.size));
 
   pager.page = Math.min(pager.page, pages - 1);
@@ -5281,20 +5286,22 @@ function filterValuesOf(table, pager) {
     .sort(collator.compare);
 }
 
-/**
- * Forgets every table's search, filter and page for whoever signs in next: what
- * somebody searched for is theirs.
- */
+/** Forgets a table's search, filter, order and page. */
+function forgetPager(table) {
+  const pager = pagers.get(table);
+  if (!pager) return;
+
+  pager.tools?.remove();
+  pager.nav?.remove();
+  tableAnchor(table).classList.remove('paged', 'more-below');
+  for (const heading of $$('th[aria-sort]', table)) heading.removeAttribute('aria-sort');
+
+  pagers.delete(table);
+}
+
+/** Forgets that of every table for whoever signs in next: what somebody searched for is theirs. */
 function forgetPagers() {
-  for (const pager of pagers.values()) {
-    pager.tools?.remove();
-    pager.nav?.remove();
-  }
-
-  for (const wrap of $$('.table-wrap.paged')) wrap.classList.remove('paged', 'more-below');
-  for (const heading of $$('th[aria-sort]')) heading.removeAttribute('aria-sort');
-
-  pagers.clear();
+  for (const table of pagers.keys()) forgetPager(table);
 }
 
 /**
@@ -23195,7 +23202,11 @@ async function saveDownload(url, filename, request = {}) {
     throw refusalFrom(res, body);
   }
 
-  const blob = await res.blob();
+  saveBlob(await res.blob(), filename);
+}
+
+/** Hands a file the page holds to the browser, to be saved under this name. */
+function saveBlob(blob, filename) {
   const objectURL = URL.createObjectURL(blob);
 
   const link = el('a', { href: objectURL, download: filename });

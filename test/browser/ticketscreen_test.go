@@ -127,8 +127,7 @@ func TestATicketSaysWhoOpenedItAndWhoChangedItLast(t *testing.T) {
 		const feet = [1, 2, 3, 4].map((upTo) => { shown(upTo); return foot(); });
 
 		return { Foot: feet.join(' | '),
-			History: [...document.querySelectorAll('#ticket-history-list > li')].map((line, i) =>
-				line.textContent.replace(fmtMoment(history[i].at), '').split(':')[0].trim()) };
+			History: [...document.querySelectorAll('#table-ticket-history td[data-column="by"]')].map((cell) => cell.textContent) };
 	})()`, &says)
 
 	want := said{
@@ -136,7 +135,7 @@ func TestATicketSaysWhoOpenedItAndWhoChangedItLast(t *testing.T) {
 			"Created by Mia Moor on then. Last changed by the system on later | " +
 			"Created by Mia Moor on then. Last changed by #7 on later | " +
 			"Created by Mia Moor on then. Last changed by Ann Anders on later",
-		History: []string{"Mia Moor", "the system", "#7", "Ann Anders"},
+		History: []string{"Ann Anders", "#7", "the system", "Mia Moor"},
 	}
 
 	if says.Foot != want.Foot || !slices.Equal(says.History, want.History) {
@@ -161,7 +160,7 @@ func TestATicketOpensOnItsFirstTabAndComesBackOnTheOneItWasLeftOn(t *testing.T) 
 	p.openTicketTitled("Alpha printer")
 	p.waitEvaluates("the first ticket's tab", chosen, "Ticket information of 3")
 	p.run("what happened to it", p.click("#ticket-tab-history"))
-	p.waitShown("#ticket-history-list")
+	p.waitShown("#table-ticket-history")
 
 	if p.visible("#ticket-facts") || !p.visible("#ticket-articles") {
 		t.Errorf("on the history's tab what the ticket is can be seen: %t, and what was written in it: %t",

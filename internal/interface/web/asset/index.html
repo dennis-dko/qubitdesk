@@ -1472,8 +1472,21 @@
         </form>
       </div>
 
-      <div class="card" id="ticket-history" data-tab="history">
-        <ol id="ticket-history-list"></ol>
+      <!-- Every change of it, the latest first. -->
+      <div class="card list-card" id="ticket-history" data-tab="history">
+        <div class="row"><button type="button" class="secondary" id="ticket-history-export" data-i18n="table.csv">CSV export</button></div>
+        <div class="table-wrap">
+          <table id="table-ticket-history" class="read-down">
+            <thead><tr>
+              <th data-column="action" data-filter data-i18n="field.action">Action</th>
+              <th data-column="comment" data-i18n="field.comment">Comment</th>
+              <th data-column="created" data-i18n="ticket.created">Created</th>
+              <th data-column="by" data-i18n="history.by">Created by</th>
+              <th data-column="article" data-i18n="field.article">Article</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </div>
 
       <!-- What was written in it, read from the top: a card that is opened is read. -->
@@ -4255,7 +4268,9 @@
   <script src="/ticketsearch.js"></script>
   <script src="/ticketcounter.js"></script>
   <script src="/record.js"></script>
+  <script src="/csv.js"></script>
   <script src="/conversation.js"></script>
+  <script src="/tickethistory.js"></script>
   <script src="/ticket.js"></script>
   <script src="/ticketform.js"></script>
   <script src="/ticketarticle.js"></script>

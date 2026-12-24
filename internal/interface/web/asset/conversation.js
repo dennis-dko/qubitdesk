@@ -205,6 +205,25 @@ function foldEveryCard(section) {
   for (const card of cards) card.open = !out;
 }
 
+/**
+ * Leads to an article of a conversation: its card is opened and gone to, with what would hide
+ * it taken back - the conversation folded away, or a bar that leaves the article out.
+ */
+function showArticle(section, id) {
+  const card = $(`[data-article="${id}"]`, section);
+
+  section.open = true;
+
+  if (card.hidden) {
+    $('.conversation-bar', section).reset();
+    narrowConversation(section);
+  }
+
+  $('details', card).open = true;
+  $('summary', card).focus({ preventScroll: true });
+  card.scrollIntoView();
+}
+
 /** Says on the button that folds every card, where there is one, what a press does. */
 function sayWhatFoldsEveryCard(section) {
   const every = $('[data-fold]', section);

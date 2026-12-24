@@ -53,6 +53,7 @@ async function openTicket(id, how) {
 
   if (openTicketShown?.id !== ticket.id) {
     forgetConversation($('#ticket-conversation'));
+    forgetTicketHistory();
     forgetLinks(linked);
     forgetMergeChoice();
   }
@@ -119,9 +120,10 @@ function forgetTheOpenTicket() {
 
   $('#ticket-detail').hidden = true;
   delete $('#view-ticket').dataset.record;
-  for (const part of ['heading', 'facts', 'foot', 'history-list']) $(`#ticket-${part}`).replaceChildren();
+  for (const part of ['heading', 'facts', 'foot']) $(`#ticket-${part}`).replaceChildren();
 
   forgetConversation($('#ticket-conversation'));
+  forgetTicketHistory();
   forgetLinks($('#ticket-links'));
   forgetMergeChoice();
 
@@ -247,20 +249,6 @@ function plannedFor({ PlanBegin: [begin] = [], PlanEnd: [end] = [] }) {
   return end ? fillIn(t('ticket.plannedUntil', 'until {0}'), [fmtMoment(end)]) : null;
 }
 
-/**
- * Who did what a line of a ticket's history tells of: the application, an account by its
- * name - or by its number once it is erased - or whom a message came from, as the article
- * written at that moment names them.
- */
-function whoDid(entry, articles) {
-  if (entry.actor === 'system') return t('history.bySystem', 'the system');
-  if (entry.actorName) return entry.actorName;
-
-  const from = articles.find((article) => article.createdAt === entry.at)?.from ?? '';
-
-  return from.replace(/\s*<[^>]*>$/, '') || (entry.actorId ? `#${entry.actorId}` : '–');
-}
-
 /** Says under a ticket's facts who opened it and who changed it last, and when. */
 function drawTicketFoot(history, articles) {
   const said = (words, entry) => fillIn(words, [whoDid(entry, articles), fmtMoment(entry.at)]);
@@ -308,65 +296,7 @@ function drawTicketDetail(ticket, articles, history, into = null) {
   keepOnOneLine($('#ticket-actions'));
 
   drawArticles(ticket, articles);
-
-  $('#ticket-history-list').replaceChildren(...history.map((entry) => el('li', {
-    text: `${fmtMoment(entry.at)} ${whoDid(entry, articles)}: ${describeHistory(entry)}`,
-  })));
-}
-
-/**
- * What the history says of an article, by the way it was written: the server's
- * model.Channels. A sentence each, because the way's own name does not fit into
- * one sentence - "Wrote a customer portal", "Hat eine Anruf geschrieben".
- */
-const WRITTEN_SENTENCES = {
-  note: () => t('history.wroteNote', 'Wrote a note'),
-  phone: () => t('history.wroteCall', 'Took down a call'),
-  email: () => t('history.wroteEmail', 'Wrote an email'),
-  web: () => t('history.wrotePortal', 'Wrote in the customer portal'),
-};
-
-/**
- * What each kind of history line says, by the server's model.HistoryEvents. The
- * values are filled in by describeHistory, in the reader's words for each.
- */
-const HISTORY_SENTENCES = {
-  created: () => t('history.created', 'Opened the ticket'),
-  title: () => t('history.title', 'Changed the title from "{0}" to "{1}"'),
-  queue: () => t('history.queue', 'Moved it from {0} to {1}'),
-  state: () => t('history.state', 'Changed the state from {0} to {1}'),
-  priority: () => t('history.priority', 'Changed the priority from {0} to {1}'),
-  type: () => t('history.type', 'Changed the type from {0} to {1}'),
-  owner: () => t('history.owner', 'Changed the owner from {0} to {1}'),
-  responsible: () => t('history.responsible', 'Changed who is responsible from {0} to {1}'),
-  contact: () => t('history.contact', 'Changed who it is for from {0} to {1}'),
-  organisation: () => t('history.organisation', 'Changed the organisation from {0} to {1}'),
-  lock: (entry) => (entry.newValue === 'true' ? t('history.lock', 'Locked it') : t('history.unlock', 'Unlocked it')),
-  pending: () => t('history.pending', 'Changed how long it waits from {0} to {1}'),
-  article: (entry) => WRITTEN_SENTENCES[entry.newValue]?.() ?? entry.newValue,
-  time: () => t('history.time', 'Noted {1} minutes'),
-  attachment: () => t('history.attachment', 'Attached {1}'),
-  sla: () => t('history.sla', 'Changed the service level from {0} to {1}'),
-  merged: () => t('history.merged', 'Merged ticket {0} into ticket {1}'),
-  field: () => t('history.field', 'Changed {0} to {1}'),
-};
-
-/** One line of a ticket's history, in the reader's words. */
-function describeHistory(entry) {
-  const word = {
-    state: (name) => (name ? statusName(name) : ''),
-    priority: (name) => (name ? priorityName(name) : ''),
-    type: (name) => (name ? ticketTypeName(name) : ''),
-    owner: (name) => name || t('ticket.nobody', 'nobody'),
-    responsible: (name) => name || t('ticket.nobody', 'nobody'),
-    contact: (name) => name || t('ticket.nobody', 'nobody'),
-    organisation: (name) => name || t('ticket.nobody', 'nobody'),
-    pending: (value) => (value ? fmtMoment(value) : t('ticket.notWaiting', 'not waiting')),
-  }[entry.event] ?? ((value) => value);
-
-  const sentence = HISTORY_SENTENCES[entry.event];
-
-  return sentence ? fillIn(sentence(entry), [word(entry.oldValue), word(entry.newValue)]) : entry.event;
+  drawTicketHistory(history, articles);
 }
 
 /**
@@ -455,6 +385,7 @@ function wireTickets() {
   $('#ticket-delete').addEventListener('click', deleteOpenTicket);
   wireTicketForm();
   wireArticles();
+  wireTicketHistory();
 
   offerArticleChannels();
   article.elements.channel.addEventListener('change', () => {
