@@ -3,11 +3,49 @@
 package browser
 
 import (
+	"os/exec"
+	"path/filepath"
 	"strings"
+	"testing"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
+
+// TestWhatABrowserLeavesRunningIsEnded stands in a helper that would go on for a
+// minute after its browser, and asks whether it is gone once it was waited for:
+// one that is only waited for is still there when browserGone is over.
+func TestWhatABrowserLeavesRunningIsEnded(t *testing.T) {
+	t.Parallel()
+
+	profile := filepath.Join(tempdir.New(t), "profile")
+
+	helper := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command",
+		"Start-Sleep -Seconds 60 # --user-data-dir="+profile)
+	if err := helper.Start(); err != nil {
+		t.Fatal(err)
+	}
+
+	for appeared := time.Now().Add(20 * time.Second); !processNames(profile); {
+		if time.Now().After(appeared) {
+			t.Fatal("the stand-in helper was never seen naming the profile")
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	awaitTheLastProcessOf(profile)
+
+	if processNames(profile) {
+		t.Error("a helper that goes on after its browser is still running")
+	}
+
+	_ = helper.Process.Kill()
+	_ = helper.Wait()
+}
 
 // awaitTheLastProcessOf ends whatever still names dir as its profile, and
 // waits until it has gone.
@@ -18,8 +56,12 @@ import (
 // would still write is wanted, and no other process carries this case's own
 // directory on its command line.
 func awaitTheLastProcessOf(dir string) {
-	eachNaming(dir, func(process windows.Handle) {
-		_ = windows.TerminateProcess(process, 1)
+	eachNaming(dir, func(id uint32, process windows.Handle) {
+		if ending, err := windows.OpenProcess(windows.PROCESS_TERMINATE, false, id); err == nil {
+			_ = windows.TerminateProcess(ending, 1)
+			_ = windows.CloseHandle(ending)
+		}
+
 		_, _ = windows.WaitForSingleObject(process, uint32(browserGone.Milliseconds()))
 	})
 }
@@ -29,14 +71,19 @@ func awaitTheLastProcessOf(dir string) {
 func processNames(dir string) bool {
 	named := false
 
-	eachNaming(dir, func(windows.Handle) { named = true })
+	eachNaming(dir, func(uint32, windows.Handle) { named = true })
 
 	return named
 }
 
-// eachNaming hands do every process naming dir as its profile, held open, so
-// that what is done to it cannot reach another one given its number since.
-func eachNaming(dir string, do func(process windows.Handle)) {
+// eachNaming hands do every process naming dir as its profile, by its number and
+// held open, so that no other is given that number while something is done to it.
+//
+// Held with the rights to ask it and to wait for it, and not to end it: a virus
+// scanner looks at every process that is opened to be ended, and going through
+// the 550 of one machine took 0.6 to 2.2 seconds that way, and ten under load,
+// where this takes 0.05 - longer than a process looked for may be there at all.
+func eachNaming(dir string, do func(id uint32, process windows.Handle)) {
 	snapshot, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
 		return
@@ -52,15 +99,14 @@ func eachNaming(dir string, do func(process windows.Handle)) {
 
 	for err = windows.Process32First(snapshot, &entry); err == nil; err = windows.Process32Next(snapshot, &entry) {
 		process, err := windows.OpenProcess(
-			windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_TERMINATE|windows.SYNCHRONIZE,
-			false, entry.ProcessID)
+			windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, entry.ProcessID)
 		if err != nil {
 			continue
 		}
 
 		// Chrome puts the value in quotes for its helpers and is started without.
 		if strings.Contains(strings.ReplaceAll(commandLine(process, line), `"`, ""), "--user-data-dir="+dir) {
-			do(process)
+			do(entry.ProcessID, process)
 		}
 
 		_ = windows.CloseHandle(process)
