@@ -376,9 +376,7 @@ func narrowedFurther(filter repository.TicketFilter, where []string, args []any)
 	}
 
 	if at := filter.OverdueAt; at != nil {
-		where = append(where, "((first_response_due IS NOT NULL AND first_response_at IS NULL AND first_response_due < ?) "+
-			"OR (update_due IS NOT NULL AND update_due < ?) "+
-			"OR (solution_due IS NOT NULL AND closed_at IS NULL AND solution_due < ?))")
+		where = append(where, escalatedWhere)
 		args = append(args, at.UTC(), at.UTC(), at.UTC())
 	}
 

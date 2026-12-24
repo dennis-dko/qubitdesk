@@ -59,12 +59,13 @@ func newSearchTables(t *testing.T) searchTables {
 		}, "The server room is flooded."},
 		{"Held", time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC), func(ticket *model.Ticket) {
 			ticket.ResponsibleID, ticket.Locked, ticket.LockedAt = &agent, true, &past
+			ticket.FirstResponseDue = &ahead
 		}, "Nothing to add."},
 		{"Late", time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC), func(ticket *model.Ticket) {
 			ticket.ServiceLevelID, ticket.FirstResponseDue = &level, &past
 		}, "Nothing to add."},
 		{"Promised", time.Date(2026, 11, 18, 9, 0, 0, 0, time.UTC), func(ticket *model.Ticket) {
-			ticket.ServiceLevelID, ticket.FirstResponseDue, ticket.SolutionDue = &level, &ahead, &past
+			ticket.ServiceLevelID, ticket.FirstResponseDue, ticket.SolutionDue = &level, &past, &past
 			ticket.ClosedAt = &past
 		}, "Nothing to add."},
 	} {

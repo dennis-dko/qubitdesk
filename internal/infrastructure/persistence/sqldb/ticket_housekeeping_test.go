@@ -238,8 +238,9 @@ func TestALockIsFreedOnlyOnceItHasRunItsTime(t *testing.T) {
 // none, and one of no id taking nothing and none of no id everything, which is
 // how a filter asking an absence of nobody away is resolved; nothing named or
 // something; yes or no; a text found case aside, its
-// wildcard characters found as themselves; a promise run out; and a wait whose
-// moment has come, at it or after it, a ticket waiting for none being no such.
+// wildcard characters found as themselves; a promise run out, a finished ticket
+// being owed none any more; and a wait whose moment has come, at it or after it, a
+// ticket waiting for none being no such.
 func TestAJobsFilterFindsTheTicketsItTakes(t *testing.T) {
 	ctx := context.Background()
 	tables := newTicketTables(t)
@@ -250,7 +251,8 @@ func TestAJobsFilterFindsTheTicketsItTakes(t *testing.T) {
 	scanner := tables.create(t, "Scanner", at, 0)
 	monitor := tables.create(t, "Monitor", at, 0)
 
-	tables.set(t, "UPDATE tickets SET state_id = ? WHERE id = ?", tables.closed, monitor.ID)
+	tables.set(t, "UPDATE tickets SET state_id = ?, closed_at = ?, first_response_due = ? WHERE id = ?",
+		tables.closed, now, at.Add(time.Hour), monitor.ID)
 	tables.set(t, "UPDATE tickets SET locked = ?, locked_at = ? WHERE id = ?", true, at, scanner.ID)
 	agent := tables.agent(t)
 	tables.set(t, "UPDATE tickets SET owner_id = ? WHERE id = ?", agent, scanner.ID)

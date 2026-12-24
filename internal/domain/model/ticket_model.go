@@ -97,13 +97,14 @@ type Ticket struct {
 	UpdateDue *time.Time
 }
 
-// Escalated says whether a promise the ticket was made has run out unkept: no
-// first answer by its moment, no answer by the moment the next was owed, or not
-// finished by its.
+// Escalated says whether a promise the ticket was made has run out unkept and is
+// still owed: no first answer by its moment, no answer by the moment the next was
+// owed, or not finished by its. A finished ticket is owed nothing any more, one
+// finished without the customer having seen an answer included.
 func (t Ticket) Escalated(now time.Time) bool {
-	return (t.FirstResponseDue != nil && t.FirstResponseAt == nil && now.After(*t.FirstResponseDue)) ||
+	return t.ClosedAt == nil && ((t.FirstResponseDue != nil && t.FirstResponseAt == nil && now.After(*t.FirstResponseDue)) ||
 		(t.UpdateDue != nil && now.After(*t.UpdateDue)) ||
-		(t.SolutionDue != nil && t.ClosedAt == nil && now.After(*t.SolutionDue))
+		(t.SolutionDue != nil && now.After(*t.SolutionDue)))
 }
 
 // UpdateFrom is the moment the time between answers is counted from, read from

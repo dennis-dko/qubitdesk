@@ -171,7 +171,8 @@ func TestATicketChangesItsServiceLevel(t *testing.T) {
 	}
 }
 
-// A promise has run out unkept when the first answer is late or the solution is.
+// A promise has run out unkept when the first answer is late or the solution is, and a
+// finished ticket is owed neither, whether or not it was ever answered.
 func TestATicketIsEscalatedOnceAPromiseRunsOut(t *testing.T) {
 	now := time.Date(2026, time.November, 16, 12, 0, 0, 0, time.UTC)
 	past, future := now.Add(-time.Minute), now.Add(time.Minute)
@@ -187,6 +188,7 @@ func TestATicketIsEscalatedOnceAPromiseRunsOut(t *testing.T) {
 		{"answered late", model.Ticket{FirstResponseDue: &past, FirstResponseAt: &now}, false},
 		{"solution late", model.Ticket{SolutionDue: &past}, true},
 		{"finished late", model.Ticket{SolutionDue: &past, ClosedAt: &now}, false},
+		{"finished unanswered", model.Ticket{FirstResponseDue: &past, ClosedAt: &past}, false},
 	} {
 		if got := tc.ticket.Escalated(now); got != tc.want {
 			t.Errorf("%s: escalated %t, want %t", tc.name, got, tc.want)

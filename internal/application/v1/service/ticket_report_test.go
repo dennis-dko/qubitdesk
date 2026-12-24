@@ -15,10 +15,11 @@ import (
 // A report counts, in the queues the caller reaches, the tickets a span opened
 // and finished, the first answers owed - given in time, given late, run out
 // ungiven - the solutions owed, and the average minutes to the first answer and
-// to the finish. Three tickets are opened at nine under a level promising an
+// to the finish. Five tickets are opened at nine under a level promising an
 // answer within the hour and a solution within eight: one answered after half an
 // hour and finished after two, one answered after an hour and a half, one never
-// answered; the report is read at noon.
+// answered, and two finished without an answer - one after twenty minutes, before
+// it was owed any, and one once the hour was over; the report is read at noon.
 func TestAReportCountsWhatASpanOpenedAndFinished(t *testing.T) {
 	ctx := context.Background()
 	f := newTicketFixture(t)
@@ -43,6 +44,8 @@ func TestAReportCountsWhatASpanOpenedAndFinished(t *testing.T) {
 	quick := f.open(t, f.agent, f.desk, "Answered in time")
 	late := f.open(t, f.agent, f.desk, "Answered late")
 	f.open(t, f.agent, f.desk, "Never answered")
+	settled := f.open(t, f.agent, f.desk, "Settled on the telephone")
+	dropped := f.open(t, f.agent, f.desk, "Dropped after the hour")
 	f.open(t, f.admin, f.hidden, "In a queue the agent does not reach")
 
 	answer := func(minutes int, ticket *model.Ticket) {
@@ -54,15 +57,20 @@ func TestAReportCountsWhatASpanOpenedAndFinished(t *testing.T) {
 		}
 	}
 
+	finish := func(minutes int, ticket *model.Ticket) {
+		at(minutes)
+		if _, err := f.tickets.UpdateTicket(ctx, f.agent, ticket.ID, command.UpdateTicketCommand{
+			StateID: &f.states["closed"].ID,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	finish(20, settled)
 	answer(30, quick)
 	answer(90, late)
-
-	at(120)
-	if _, err := f.tickets.UpdateTicket(ctx, f.agent, quick.ID, command.UpdateTicketCommand{
-		StateID: &f.states["closed"].ID,
-	}); err != nil {
-		t.Fatal(err)
-	}
+	finish(100, dropped)
+	finish(120, quick)
 
 	at(180)
 	day := model.CalendarDay(nine)
@@ -73,8 +81,8 @@ func TestAReportCountsWhatASpanOpenedAndFinished(t *testing.T) {
 	}
 
 	want := service.ReportRow{
-		Opened: 3, Closed: 1, ResponseOwed: 3, ResponseKept: 1, SolutionOwed: 1, SolutionKept: 1,
-		Answered: 2, ResponseMinutes: 30 + 90, ResolutionMinutes: 120,
+		Opened: 5, Closed: 3, ResponseOwed: 4, ResponseKept: 1, SolutionOwed: 3, SolutionKept: 3,
+		Answered: 2, ResponseMinutes: 30 + 90, ResolutionMinutes: 20 + 100 + 120,
 	}
 
 	if report.Total != want {
@@ -88,8 +96,8 @@ func TestAReportCountsWhatASpanOpenedAndFinished(t *testing.T) {
 		t.Errorf("by queue the span counts %+v, want only the desk's row %+v", report.Rows, desk)
 	}
 
-	if len(report.Days) != 1 || report.Days[0].Opened != 3 || report.Days[0].Closed != 1 {
-		t.Errorf("the span's one day counts %+v, want three opened and one finished", report.Days)
+	if len(report.Days) != 1 || report.Days[0].Opened != 5 || report.Days[0].Closed != 3 {
+		t.Errorf("the span's one day counts %+v, want five opened and three finished", report.Days)
 	}
 
 	byOwner, err := f.tickets.Report(ctx, f.agent, service.ReportQuery{
@@ -99,7 +107,7 @@ func TestAReportCountsWhatASpanOpenedAndFinished(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(byOwner.Rows) != 1 || byOwner.Rows[0].ID != 0 || byOwner.Rows[0].Name != "" || byOwner.Rows[0].Opened != 3 {
+	if len(byOwner.Rows) != 1 || byOwner.Rows[0].ID != 0 || byOwner.Rows[0].Name != "" || byOwner.Rows[0].Opened != 5 {
 		t.Errorf("by owner the span counts %+v, want one row for the tickets nobody owns", byOwner.Rows)
 	}
 }

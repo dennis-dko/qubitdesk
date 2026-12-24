@@ -257,6 +257,8 @@ func countOpened(row *ReportRow, ticket *model.Ticket, now time.Time) {
 		if !ticket.FirstResponseAt.After(*due) {
 			row.ResponseKept++
 		}
+	case ticket.ClosedAt != nil && !ticket.ClosedAt.After(*due):
+		// Finished before an answer was owed, and owed none since.
 	case now.After(*due):
 		row.ResponseOwed++
 	}

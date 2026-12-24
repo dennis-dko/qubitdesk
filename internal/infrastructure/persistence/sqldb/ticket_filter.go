@@ -122,10 +122,11 @@ var filterColumns = map[model.TicketField]string{
 	model.FieldTitle: "title",
 }
 
-// escalatedWhere is a ticket whose promise has run out unkept at the moment
+// escalatedWhere is model.Ticket.Escalated asked of the database, at the moment
 // given three times: none of its parts is ever unknown, so it may be negated.
-const escalatedWhere = "((first_response_due IS NOT NULL AND first_response_at IS NULL AND first_response_due < ?) OR " +
-	"(update_due IS NOT NULL AND update_due < ?) OR (solution_due IS NOT NULL AND closed_at IS NULL AND solution_due < ?))"
+const escalatedWhere = "(closed_at IS NULL AND " +
+	"((first_response_due IS NOT NULL AND first_response_at IS NULL AND first_response_due < ?) OR " +
+	"(update_due IS NOT NULL AND update_due < ?) OR (solution_due IS NOT NULL AND solution_due < ?)))"
 
 // pendingOverWhere is a waiting ticket whose moment has come at the moment
 // given, as the scheduler asks it; never unknown either, so it may be negated.
