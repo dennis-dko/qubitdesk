@@ -67,7 +67,11 @@ func TestNoTourStepPointsAtSomethingFoldedAway(t *testing.T) {
 			break
 		}
 
-		p.run("next step", p.click("#tour-next"))
+		// From script, as the walk over every telephone is advanced. A press scrolls
+		// the page first where Next stands in the room kept free over the dock, and
+		// the bubble goes back to its place on the screen a frame later: a press quicker
+		// than that frame came up beside the button, and the walk stayed where it was.
+		p.run("next step", chromedp.Evaluate(`document.querySelector('#tour-next').click()`, nil))
 		p.waitChanged("#tour-title", ring.Title)
 	}
 }
