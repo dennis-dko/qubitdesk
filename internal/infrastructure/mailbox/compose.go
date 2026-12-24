@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"fmt"
 	"html"
-	"io"
 	"strings"
 
+	"github.com/emersion/go-message"
 	"github.com/emersion/go-message/mail"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -66,129 +66,112 @@ func Compose(article *model.Article, automatic bool) ([]byte, error) {
 		header.Set("Auto-Submitted", kind)
 	}
 
-	var message bytes.Buffer
-
-	text := writingsOf(article.Body, article.BodyHTML)
-
-	if len(article.Files) == 0 {
-		if err := text.alone(&message, header); err != nil {
-			return nil, err
-		}
-
-		return message.Bytes(), nil
+	pieces := []piece{textOf(article.Body, article.BodyHTML)}
+	for _, file := range article.Files {
+		pieces = append(pieces, attached(file))
 	}
 
-	parts, err := mail.CreateWriter(&message, header)
+	return written(header, several("mixed", pieces...))
+}
+
+// piece is one part of a message: what it says about itself, and what it holds - its
+// content, or the parts it is put together from.
+type piece struct {
+	header  message.Header
+	content []byte
+	pieces  []piece
+}
+
+// worded is a text to be shown where it stands, as the media type given, in UTF-8.
+func worded(kind, text string) piece {
+	var header message.Header
+
+	header.SetContentType(kind, map[string]string{"charset": "utf-8"})
+	header.Set("Content-Disposition", "inline")
+	header.Set("Content-Transfer-Encoding", "quoted-printable")
+
+	return piece{header: header, content: []byte(text)}
+}
+
+// attached is a file beside the text, under its name and type.
+func attached(file *model.Attachment) piece {
+	var header message.Header
+
+	header.SetContentType(file.ContentType, nil)
+	header.SetContentDisposition("attachment", map[string]string{"filename": file.Filename})
+	header.Set("Content-Transfer-Encoding", "base64")
+
+	return piece{header: header, content: file.Content}
+}
+
+// several is what the pieces given are together, in the way the kind of multipart
+// has them belong to each other; one alone needs nothing around it.
+func several(kind string, pieces ...piece) piece {
+	if len(pieces) == 1 {
+		return pieces[0]
+	}
+
+	var header message.Header
+
+	header.Set("Content-Type", "multipart/"+kind)
+
+	return piece{header: header, pieces: pieces}
+}
+
+// textOf is a text in every type it goes out in: its words and, where somebody
+// formatted it, the page it is - the one that shows most of it last, where RFC 2046
+// has a mail program look first.
+func textOf(words, markup string) piece {
+	said := worded("text/plain", words)
+	if markup == "" {
+		return said
+	}
+
+	return several("alternative", said, worded("text/html", richtext.Parse(markup).Mail()))
+}
+
+// written is a message as it goes out: under the header given, holding the piece.
+func written(header mail.Header, whole piece) ([]byte, error) {
+	for _, field := range []string{"Content-Type", "Content-Transfer-Encoding"} {
+		if said := whole.header.Get(field); said != "" {
+			header.Set(field, said)
+		}
+	}
+
+	var out bytes.Buffer
+
+	writer, err := message.CreateWriter(&out, header.Header)
 	if err != nil {
 		return nil, fmt.Errorf("the message cannot be written: %w", err)
 	}
 
-	if err := text.beside(parts); err != nil {
+	if err := whole.into(writer); err != nil {
 		return nil, err
 	}
 
-	for _, file := range article.Files {
-		var attached mail.AttachmentHeader
-		attached.SetContentType(file.ContentType, nil)
-		attached.SetFilename(file.Filename)
+	return out.Bytes(), nil
+}
 
-		part, err := parts.CreateAttachment(attached)
+// into writes what a piece holds, and finishes it.
+func (p piece) into(writer *message.Writer) error {
+	for _, inner := range p.pieces {
+		part, err := writer.CreatePart(inner.header)
 		if err != nil {
-			return nil, fmt.Errorf("the file %q cannot be written: %w", file.Filename, err)
+			return fmt.Errorf("a part of the message cannot be written: %w", err)
 		}
 
-		if err := writePart(part, file.Content); err != nil {
-			return nil, err
-		}
-	}
-
-	if err := parts.Close(); err != nil {
-		return nil, fmt.Errorf("the message cannot be finished: %w", err)
-	}
-
-	return message.Bytes(), nil
-}
-
-// writing is a text as one media type has it, in UTF-8.
-type writing struct{ kind, content string }
-
-// header is what a writing says about itself where it is a part of a message.
-func (w writing) header() mail.InlineHeader {
-	var header mail.InlineHeader
-	header.SetContentType(w.kind, map[string]string{"charset": "utf-8"})
-
-	return header
-}
-
-// writings are one text in every type it goes out in, the one that shows most of
-// it last, where RFC 2046 has a mail program look first.
-type writings []writing
-
-// writingsOf are the writings of a text: its words and, where somebody formatted
-// it, the page it is.
-func writingsOf(words, markup string) writings {
-	text := writings{{"text/plain", words}}
-	if markup != "" {
-		text = append(text, writing{"text/html", richtext.Parse(markup).Mail()})
-	}
-
-	return text
-}
-
-// alone writes the text as all there is to a message.
-func (w writings) alone(message io.Writer, header mail.Header) error {
-	if len(w) == 1 {
-		header.SetContentType(w[0].kind, map[string]string{"charset": "utf-8"})
-
-		body, err := mail.CreateSingleInlineWriter(message, header)
-		if err != nil {
-			return fmt.Errorf("the message cannot be written: %w", err)
-		}
-
-		return writePart(body, []byte(w[0].content))
-	}
-
-	parts, err := mail.CreateInlineWriter(message, header)
-	if err != nil {
-		return fmt.Errorf("the message cannot be written: %w", err)
-	}
-
-	return w.into(parts)
-}
-
-// beside writes the text as the first part of a message that holds others.
-func (w writings) beside(parts *mail.Writer) error {
-	if len(w) == 1 {
-		body, err := parts.CreateSingleInline(w[0].header())
-		if err != nil {
-			return fmt.Errorf("the message's text cannot be written: %w", err)
-		}
-
-		return writePart(body, []byte(w[0].content))
-	}
-
-	inner, err := parts.CreateInline()
-	if err != nil {
-		return fmt.Errorf("the message's text cannot be written: %w", err)
-	}
-
-	return w.into(inner)
-}
-
-// into writes each writing as a part, and finishes what holds them.
-func (w writings) into(parts *mail.InlineWriter) error {
-	for _, each := range w {
-		body, err := parts.CreatePart(each.header())
-		if err != nil {
-			return fmt.Errorf("the message's %s cannot be written: %w", each.kind, err)
-		}
-
-		if err := writePart(body, []byte(each.content)); err != nil {
+		if err := inner.into(part); err != nil {
 			return err
 		}
 	}
 
-	if err := parts.Close(); err != nil {
+	if len(p.content) > 0 {
+		if _, err := writer.Write(p.content); err != nil {
+			return fmt.Errorf("the message cannot be written: %w", err)
+		}
+	}
+
+	if err := writer.Close(); err != nil {
 		return fmt.Errorf("the message cannot be finished: %w", err)
 	}
 
@@ -233,29 +216,8 @@ func ComposeNotification(notified model.NotificationMail, from string) ([]byte, 
 		said = richtext.Parse(notified.Notification.BodyHTML)
 	}
 
-	var message bytes.Buffer
-
-	text := writings{
-		{"text/plain", notified.Notification.Body}, {"text/html", richtext.Join(heading, said).Mail()},
-	}
-	if err := text.alone(&message, header); err != nil {
-		return nil, err
-	}
-
-	return message.Bytes(), nil
-}
-
-// writePart writes what a part of the message holds and finishes the part.
-func writePart(part io.WriteCloser, content []byte) error {
-	if _, err := part.Write(content); err != nil {
-		return fmt.Errorf("the message cannot be written: %w", err)
-	}
-
-	if err := part.Close(); err != nil {
-		return fmt.Errorf("the message cannot be finished: %w", err)
-	}
-
-	return nil
+	return written(header, several("alternative",
+		worded("text/plain", notified.Notification.Body), worded("text/html", richtext.Join(heading, said).Mail())))
 }
 
 // Recipients are the addresses an article written to go out by mail is handed
