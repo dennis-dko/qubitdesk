@@ -11,6 +11,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/support/imaging"
 )
 
 // AttachmentResponse is a file of an article, without its content.
@@ -157,13 +158,20 @@ func toBeShown(attachment *model.Attachment, err error) (any, error) {
 		return nil, err
 	}
 
-	switch shown := http.DetectContentType(attachment.Content); shown {
-	case "image/bmp", "image/gif", "image/jpeg", "image/png", "image/webp", "application/pdf":
-		return response.File{Content: attachment.Content, ContentType: shown}, nil
-	default:
+	shown := imaging.TypeOf(attachment.Content)
+	if shown == "" && http.DetectContentType(attachment.Content) == typeOfPDF {
+		shown = typeOfPDF
+	}
+
+	if shown == "" {
 		return toBeSaved(attachment, nil)
 	}
+
+	return response.File{Content: attachment.Content, ContentType: shown}, nil
 }
+
+// typeOfPDF is the type of the one file beside pictures a browser shows by itself.
+const typeOfPDF = "application/pdf"
 
 // attachmentsByArticle lists a ticket's files under the article each came with.
 func attachmentsByArticle(attachments []*model.Attachment) map[uint][]AttachmentResponse {
