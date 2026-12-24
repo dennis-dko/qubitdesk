@@ -143,7 +143,7 @@ func (s *TicketApplicationService) placeInState(
 	pendingUntil *time.Time,
 	now time.Time,
 ) error {
-	pending := state.Type == model.StateTypePendingReminder || state.Type == model.StateTypePendingAuto
+	pending := state.Type.Waits()
 
 	switch {
 	case pending && pendingUntil != nil:

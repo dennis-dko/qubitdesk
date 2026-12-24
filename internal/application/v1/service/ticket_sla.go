@@ -169,8 +169,8 @@ func (s *TicketApplicationService) updateOwed(
 	articles []*model.Article,
 	state model.StateType,
 ) (*time.Time, error) {
-	if s.levels == nil || ticket.ServiceLevelID == nil || state == model.StateTypePendingReminder ||
-		state == model.StateTypePendingAuto || slices.Contains(model.FinishedStateTypes(), state) {
+	if s.levels == nil || ticket.ServiceLevelID == nil || state.Waits() ||
+		slices.Contains(model.FinishedStateTypes(), state) {
 		return nil, nil
 	}
 

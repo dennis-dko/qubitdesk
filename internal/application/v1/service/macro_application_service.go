@@ -250,7 +250,7 @@ func (s *MacroApplicationService) waitsAsItShould(ctx context.Context, position 
 		return err
 	}
 
-	waits := state.Type == model.StateTypePendingAuto || state.Type == model.StateTypePendingReminder
+	waits := state.Type.Waits()
 	minutes, given := parameters["pendingMinutes"]
 
 	switch {

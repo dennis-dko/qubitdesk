@@ -404,7 +404,7 @@ func (s *MailFilterApplicationService) waitFits(ctx context.Context, set model.M
 			return err
 		}
 
-		waits = state.Type == model.StateTypePendingAuto || state.Type == model.StateTypePendingReminder
+		waits = state.Type.Waits()
 	}
 
 	if waits != (set.PendingMinutes > 0) {

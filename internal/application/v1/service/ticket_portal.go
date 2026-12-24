@@ -442,7 +442,7 @@ func (s *TicketApplicationService) answerAsCustomer(
 	now := article.CreatedAt
 	article.TicketID = ticket.ID
 
-	reopens := state.Type == model.StateTypePendingReminder || state.Type == model.StateTypePendingAuto
+	reopens := state.Type.Waits()
 	locksAgain := false
 
 	if slices.Contains(model.FinishedStateTypes(), state.Type) {

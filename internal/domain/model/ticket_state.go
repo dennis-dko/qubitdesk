@@ -52,6 +52,13 @@ func FinishedStateTypes() []StateType {
 	return []StateType{StateTypeClosed, StateTypeRemoved, StateTypeMerged}
 }
 
+// Waits says whether a ticket in a state of the type waits, for something or for
+// a moment: nobody owes it an answer meanwhile, and the state needs a moment the
+// wait ends at.
+func (t StateType) Waits() bool {
+	return t == StateTypePendingReminder || t == StateTypePendingAuto
+}
+
 // UnlockStateType is a state type a queue's unlock time frees a lock in. They
 // are kept in the database so that an installation can add to them; the shipped
 // ones, new and open, are its own and stay.
@@ -91,7 +98,7 @@ type TicketState struct {
 // one that is offered, that does not wait itself, where the wait would never
 // end, and that is not merged, which only merging reaches.
 func (s TicketState) EndsAWait() bool {
-	return s.Valid && s.Type != StateTypePendingAuto && s.Type != StateTypePendingReminder && s.Type != StateTypeMerged
+	return s.Valid && !s.Type.Waits() && s.Type != StateTypeMerged
 }
 
 // The states the code moves tickets into by itself, by the names the migration
