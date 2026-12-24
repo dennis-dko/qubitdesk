@@ -48,7 +48,7 @@ func TestTheInstallerSaysInGermanWhatTheDatabaseHolds(t *testing.T) {
 
 		if err := chromedp.Run(ctx,
 			chromedp.Evaluate(
-				`document.querySelector('#token').value = '`+setupToken(t, app)+`';`+
+				`document.querySelector('#token').value = '`+app.SetupToken(t)+`';`+
 					`document.querySelector('#name').value = `+string(quoted), nil),
 			whatTheInstallerSays("#test", &said),
 		); err != nil {

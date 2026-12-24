@@ -42,7 +42,7 @@ func TestTheInstallerRefusesInTheReadersLanguage(t *testing.T) {
 		// Then the real token, read out of the process's own log, and an empty
 		// database name - which is the field refusal.
 		chromedp.Evaluate(
-			`document.querySelector('#token').value = '`+setupToken(t, app)+`';`+
+			`document.querySelector('#token').value = '`+app.SetupToken(t)+`';`+
 				`document.querySelector('#name').value = ''`, nil),
 		whatTheInstallerSays("#test", &emptyName),
 	); err != nil {
@@ -100,7 +100,7 @@ func TestAnsweringTheInstallerLeavesTheBrowserSignedIn(t *testing.T) {
 
 		// The token out of the process's own log, which is what an operator does.
 		chromedp.Evaluate(
-			`document.querySelector('#token').value = '`+setupToken(t, app)+`';`+
+			`document.querySelector('#token').value = '`+app.SetupToken(t)+`';`+
 				`document.querySelector('#dialect').value = 'sqlite';`+
 				`document.querySelector('#dialect').dispatchEvent(new Event('change'));`+
 				`document.querySelector('#name').value = 'chosen'`, nil),

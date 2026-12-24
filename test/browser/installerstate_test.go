@@ -7,7 +7,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -41,19 +40,6 @@ func speakingGerman() chromedp.Action {
 
 		return err
 	})
-}
-
-// setupToken is the token the instance printed, which is where an operator
-// reads it.
-func setupToken(t *testing.T, app *harness.App) string {
-	t.Helper()
-
-	m := regexp.MustCompile(`setup token: ([0-9a-f]+)`).FindStringSubmatch(app.Log())
-	if m == nil {
-		t.Fatalf("no setup token in the log: %.400s", app.Log())
-	}
-
-	return m[1]
 }
 
 // whatTheInstallerSays presses one of the installer's buttons and reads the
@@ -114,7 +100,7 @@ func TestTheInstallerSaysInTheReadersLanguageThatAConnectionFailed(t *testing.T)
 
 	if err := chromedp.Run(ctx,
 		chromedp.Evaluate(
-			`document.querySelector('#token').value = '`+setupToken(t, app)+`';`+
+			`document.querySelector('#token').value = '`+app.SetupToken(t)+`';`+
 				`document.querySelector('#dialect').value = 'postgres';`+
 				`document.querySelector('#dialect').dispatchEvent(new Event('change'));`+
 				`document.querySelector('#name').value = 'qubitdesk';`+
@@ -147,7 +133,7 @@ func TestAnInstallerLeftOpenSaysThatTheInstallationHasBeenSetUp(t *testing.T) {
 	t.Parallel()
 
 	app := harness.StartUnconfigured(t)
-	token := setupToken(t, app)
+	token := app.SetupToken(t)
 
 	ctx, done := installerInGerman(t, app)
 	defer done()
@@ -220,7 +206,7 @@ func TestTheInstallerSaysSoWhenNothingAnswers(t *testing.T) {
 	t.Parallel()
 
 	app := harness.StartUnconfigured(t)
-	token := setupToken(t, app)
+	token := app.SetupToken(t)
 
 	ctx, done := installerInGerman(t, app)
 	defer done()

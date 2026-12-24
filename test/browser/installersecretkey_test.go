@@ -112,7 +112,7 @@ func TestTheInstallerAsksForTheKeyOfTheBackupsInstallation(t *testing.T) {
 
 	if err := chromedp.Run(ctx,
 		chromedp.Evaluate(record, nil),
-		chromedp.SetValue("#token", setupToken(t, app), chromedp.ByQuery),
+		chromedp.SetValue("#token", app.SetupToken(t), chromedp.ByQuery),
 		chromedp.Click("#restore", chromedp.ByQuery),
 		chromedp.SetUploadFiles("#restore-file", []string{file}, chromedp.ByQuery),
 		chromedp.SetValue("#restore-passphrase", passphrase, chromedp.ByQuery),
