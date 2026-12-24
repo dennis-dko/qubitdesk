@@ -28,9 +28,11 @@ func TestEveryContextMadeFromNothingIsNamed(t *testing.T) {
 		count int
 		why   string
 	}{
-		"cmd/main.go:main": {6, "start-up before GoFr exists - the connection probe, the database " +
-			"left behind, the stored telemetry, the port pre-flight and the stored directory " +
-			"settings - and the HTTPS front end's shutdown timeout, after the requests have gone"},
+		"cmd/main.go:main": {5, "start-up before GoFr exists - the connection probe, the database " +
+			"left behind, the stored telemetry and the stored directory settings - and the HTTPS " +
+			"front end's shutdown timeout, after the requests have gone"},
+		"cmd/main.go:refuseAPortInUse": {1, "the port pre-flight, asked twice while the application " +
+			"starts and before it serves anything"},
 		"cmd/main.go:runInstaller": {1, "the root of the installer's process, cancelled by a " +
 			"signal; there is no application yet to take a context from"},
 		"cmd/main.go:makeSQLiteWait": {1, "the SQLite connection hook, whose signature carries no " +

@@ -22,7 +22,6 @@ import (
 	"gofr.dev/pkg/gofr"
 	"gofr.dev/pkg/gofr/container"
 	"gofr.dev/pkg/gofr/logging"
-	gofrmigration "gofr.dev/pkg/gofr/migration"
 	"modernc.org/sqlite"
 
 	appservice "github.com/dennis-dko/qubitdesk/internal/application/v1/service"
@@ -131,6 +130,16 @@ func die(restore func(), format string, args ...any) {
 
 	fmt.Fprintf(os.Stderr, format+"\n", args...)
 	os.Exit(1)
+}
+
+// refuseAPortInUse ends the start where something already answers on a port the
+// application is about to claim.
+func refuseAPortInUse(restoreOutput func()) {
+	if err := appconfig.PortInUse(context.Background()); err != nil {
+		die(restoreOutput, "cannot start: %v.\n"+
+			"  Another process is listening there - perhaps a second copy of this\n"+
+			"  application. Stop it, or choose another port.", err)
+	}
 }
 
 // hostSuffix names the server in a failure message, or nothing for SQLite,
@@ -301,7 +310,7 @@ func main() {
 	}
 
 	// The real console, kept before the capture takes its place: the one place a
-	// line is sure to arrive however the process ends. See sayingWhy.
+	// line is sure to arrive however the process ends. See migrate.
 	console := os.Stderr
 
 	restoreOutput, err := logs.Capture()
@@ -521,11 +530,7 @@ func main() {
 	// Before gofr.New(), which exits on a port in use without the reason reaching
 	// the console; see PortInUse. A second copy started by mistake, or a stale one
 	// still holding the port, is the ordinary way here.
-	if err := appconfig.PortInUse(context.Background()); err != nil {
-		die(restoreOutput, "cannot start: %v.\n"+
-			"  Another process is listening there - perhaps a second copy of this\n"+
-			"  application. Stop it, or choose another port.", err)
-	}
+	refuseAPortInUse(restoreOutput)
 
 	app := gofr.New()
 
@@ -565,7 +570,7 @@ func main() {
 	// Schema first: the binary provisions its own database on first start, so
 	// a deployment needs no separate migration step.
 	overOneConnection(db, app.Config, func() {
-		app.Migrate(sayingWhy(migration.All(cfg.Dialect), console))
+		migrate(app, migration.All(cfg.Dialect), console)
 	})
 
 	if unavailable(db) {
@@ -1356,6 +1361,11 @@ func main() {
 		Changes:     rest.NewChangeHandler(changes, workOrders, authorizer),
 	}
 
+	// Again, because GoFr asks for its port once the first route is registered, and
+	// ends there as it does above: since the first time the migrations have run,
+	// and two copies started at once were both told then that it is free.
+	refuseAPortInUse(restoreOutput)
+
 	v1.RegisterRoutes(app, handlers)
 
 	// The Model Context Protocol, for an assistant reading and working tickets
@@ -1541,39 +1551,6 @@ func main() {
 	// HTTPS front end is stopped by the deferred call above, so an answer on its
 	// way through it has left the backend first.
 	app.Run()
-}
-
-// sayingWhy hands each migration to GoFr unchanged, except that one which fails
-// says so on the real console before GoFr ends the process.
-//
-// GoFr rolls a failed migration back and calls Fatal, and a Fatal goes through
-// the pipe the log viewer reads - the loss the logsink package describes - so the
-// reason could be gone before anything passed it on: measured, a start on a
-// database already holding a table of the same name exited 1 with an empty log
-// in one of its first two runs. A migration is this application's own, so it
-// says why itself, past the pipe, while GoFr still has the rollback to do.
-func sayingWhy(all map[int64]gofrmigration.Migrate, console io.Writer) map[int64]gofrmigration.Migrate {
-	said := make(map[int64]gofrmigration.Migrate, len(all))
-
-	for version, step := range all {
-		up := step.UP
-
-		step.UP = func(d gofrmigration.Datasource) error {
-			err := up(d)
-			if err != nil {
-				// Best effort, like every line to a console: there is nowhere
-				// further to report a console that will not take one.
-				_, _ = fmt.Fprintf(console, "cannot start: migration %d could not be applied: %v\n",
-					version, err)
-			}
-
-			return err
-		}
-
-		said[version] = step
-	}
-
-	return said
 }
 
 // registerBusinessMetrics declares the ones this application records itself.

@@ -16,8 +16,8 @@ import (
 // with a Fatal. A Fatal goes through the captured output and the process exits
 // before the reader forwards it - see the logsink package - so a second copy
 // started by mistake exited 1 having said nothing about why. This asks the same
-// question the same way, before gofr.New(), so the refusal can be said by the
-// application on the console instead.
+// question the same way, right before each of the two, so the refusal can be said
+// by the application on the console instead.
 //
 // The same way matters more than the right way. GoFr calls a port blocked when a
 // connection to it succeeds, and a bind test answers differently on some
