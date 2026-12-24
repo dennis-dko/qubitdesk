@@ -14,9 +14,9 @@ import (
 	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
-// A file chosen with an article is named beside the chooser, attached once the
-// article is written, listed under it with its size, which for a file of a few
-// words is a kilobyte rather than none, and saved under the name it came with -
+// A file chosen with an article is named beside the chooser, level with it, attached
+// once the article is written, listed under it with its size, which for a file of a
+// few words is a kilobyte rather than none, and saved under the name it came with -
 // not the dated name an export gets.
 func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 	t.Parallel()
@@ -43,6 +43,23 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 
 	p.run("choose the report", chromedp.SetUploadFiles(`#form-article [name="files"]`, []string{report}, chromedp.ByQuery))
 	p.waitForText(`[data-files-of="article-attach"]`, "jam report.txt")
+
+	var above float64
+
+	p.run("measure where it is named", chromedp.Evaluate(`(() => {
+		const middle = (selector) => {
+			const box = document.querySelector(selector).getBoundingClientRect();
+			return box.top + box.height / 2;
+		};
+		const name = document.createRange();
+		name.selectNodeContents(document.querySelector('[data-files-of="article-attach"]'));
+		const words = name.getBoundingClientRect();
+		return middle('[data-file="article-attach"]') - (words.top + words.height / 2);
+	})()`, &above))
+
+	if above > 2 || above < -2 {
+		t.Errorf("the file chosen is named %.0f pixels above the middle of the button that chose it", above)
+	}
 
 	p.run("write in it",
 		chromedp.SetValue(`#form-article [name="body"]`, "The report is attached.", chromedp.ByQuery),
