@@ -120,6 +120,9 @@ type CreateTicketRequest struct {
 	BodyHTML        *string    `json:"bodyHtml"`
 	Minutes         int        `json:"minutes"`
 
+	// Attachments are the files of the article the ticket starts from.
+	Attachments []ArticleFileRequest `json:"attachments"`
+
 	// Fields are the values of the ticket's dynamic fields, by field name.
 	Fields map[string][]string `json:"fields"`
 }
@@ -235,7 +238,7 @@ func (h *TicketHandler) Create(c *gofr.Context) (any, error) {
 		TypeID: req.TypeID, PendingUntil: req.PendingUntil, OwnerID: req.OwnerID, ResponsibleID: req.ResponsibleID,
 		ContactID: req.ContactID, OrganisationID: req.OrganisationID, ServiceLevelID: req.ServiceLevelID,
 		Channel: req.Channel, CustomerVisible: req.CustomerVisible, Subject: req.Subject, Body: req.Body,
-		BodyHTML: req.BodyHTML, Minutes: req.Minutes, Fields: req.Fields,
+		BodyHTML: req.BodyHTML, Minutes: req.Minutes, Files: attachedFiles(req.Attachments), Fields: req.Fields,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)

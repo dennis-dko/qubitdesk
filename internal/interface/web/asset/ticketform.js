@@ -132,14 +132,15 @@ function fillTicketForm(form, ticket, assignees) {
 
 /**
  * Shows the fields of one of the form's two jobs. The text a ticket is opened
- * with goes with the opening: a hidden control that is still required cannot be
- * submitted past and cannot be scrolled to, so it stops being required with it.
+ * with goes with the opening, and its files with it: a hidden control that is still
+ * required cannot be submitted past and cannot be scrolled to, so the text stops being
+ * required.
  */
 function showTicketJob(form, correcting) {
   const customers = can('customers:read');
 
-  for (const label of $$('.ticket-new-only', form)) label.hidden = correcting;
-  for (const label of $$('.ticket-edit-only', form)) label.hidden = !correcting;
+  for (const field of $$('.ticket-new-only', form)) field.hidden = correcting;
+  for (const field of $$('.ticket-edit-only', form)) field.hidden = !correcting;
 
   // Who a ticket is for, where the reader may read customers - decided here
   // with the job rather than by data-perm, which would show the organisation
@@ -208,8 +209,8 @@ function holdNoTicket(form) {
 }
 
 /**
- * Sends the ticket form: a new ticket with the text it starts from, or the
- * correction of the one it holds. Either ends on the ticket itself, unless the
+ * Sends the ticket form: a new ticket with the text it starts from and its files, or
+ * the correction of the one it holds. Either ends on the ticket itself, unless the
  * reader has gone on before the answer came - to another screen, or to another
  * ticket's correction, which the form then holds and keeps.
  */
@@ -228,7 +229,8 @@ function saveTicket(form) {
   };
 
   if (!id) {
-    const body = JSON.stringify({
+    const files = [...form.elements.files.files];
+    const fields = {
       title: form.elements.title.value.trim(),
       queueId: value('queueId'),
       typeId: value('typeId'),
@@ -240,10 +242,14 @@ function saveTicket(form) {
       ...(can('customers:read') && value('contactId') ? { contactId: value('contactId') } : {}),
       ...(value('serviceLevelId') ? { serviceLevelId: value('serviceLevelId') } : {}),
       ...ticketFieldsSent(form, false),
-    });
+    };
 
-    mutate(() => api('/tickets', { method: 'POST', body }), t('msg.ticketOpened', 'Ticket opened'),
-      (opened) => saved(opened.id, resetTicketForm));
+    // The files go with the ticket, in the request that opens it: one refused leaves
+    // nothing opened and everything in the form.
+    mutate(async () => api('/tickets', {
+      method: 'POST',
+      body: JSON.stringify({ ...fields, attachments: await Promise.all(files.map(fileInBase64)) }),
+    }), t('msg.ticketOpened', 'Ticket opened'), (opened) => saved(opened.id, resetTicketForm));
 
     return;
   }

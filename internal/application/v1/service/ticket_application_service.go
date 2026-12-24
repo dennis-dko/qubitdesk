@@ -420,6 +420,11 @@ func (s *TicketApplicationService) CreateTicket(
 		return nil, apperror.InvalidFields(invalid...)
 	}
 
+	var err error
+	if article.Files, err = writtenFiles(0, cmd.Files); err != nil {
+		return nil, err
+	}
+
 	queue, err := s.workable(ctx, caller, *cmd.QueueID)
 	if err != nil {
 		return nil, err

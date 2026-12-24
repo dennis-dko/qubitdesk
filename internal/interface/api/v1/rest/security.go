@@ -470,9 +470,7 @@ func LimitRequestBody() func(http.Handler) http.Handler {
 				allowed = maxAttachmentBody
 			}
 
-			// The staff's articles alone: the portal's takes no files with it.
-			if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/api/v1/tickets/") &&
-				strings.HasSuffix(r.URL.Path, "/articles") {
+			if r.Method == http.MethodPost && writesAnArticle(r.URL.Path) {
 				allowed = maxArticleBody
 			}
 
@@ -487,6 +485,15 @@ func LimitRequestBody() func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// writesAnArticle says a path is one an article is posted to with its files: a ticket
+// opened with the article it starts from, or an answer, on the staff's side and in the
+// portal.
+func writesAnArticle(path string) bool {
+	path = strings.TrimPrefix(strings.TrimPrefix(path, "/api/v1"), "/portal")
+
+	return path == "/tickets" || strings.HasPrefix(path, "/tickets/") && strings.HasSuffix(path, "/articles")
 }
 
 // rejectTooLarge answers in the shape every other refusal in this API uses, and

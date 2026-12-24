@@ -35,6 +35,15 @@ func newAttachmentResponse(attachment *model.Attachment) AttachmentResponse {
 	}
 }
 
+func attachmentResponses(attachments []*model.Attachment) []AttachmentResponse {
+	responses := make([]AttachmentResponse, 0, len(attachments))
+	for _, attachment := range attachments {
+		responses = append(responses, newAttachmentResponse(attachment))
+	}
+
+	return responses
+}
+
 // UploadAttachment handles POST /api/v1/tickets/{id}/articles/{article}/attachments.
 func (h *TicketHandler) UploadAttachment(c *gofr.Context) (any, error) {
 	caller, err := h.authz.Require(c, model.PermTicketWrite)

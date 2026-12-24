@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
@@ -236,6 +237,89 @@ func TestAnArticleIsWrittenWithItsFilesOverHTTP(t *testing.T) {
 	})
 	if tooLarge.Status != http.StatusRequestEntityTooLarge {
 		t.Errorf("an article carrying 26 MB was answered %d, want 413", tooLarge.Status)
+	}
+}
+
+// A ticket takes its files along in the request that opens it, in the portal as at the
+// service desk, and a customer's answer does as well - past what an ordinary body may
+// hold, up to what an article's files may.
+func TestATicketAndACustomersAnswerTakeTheirFilesAlongOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a, admin, agent := startWithWorker(t)
+	desk := theDesk(t, admin)
+
+	var carl struct {
+		ID uint `json:"id"`
+	}
+
+	agent.must(agent.api(http.MethodPost, "/contacts", map[string]any{"name": "Carl", "email": "carl@example.com"}),
+		http.StatusCreated, http.StatusOK).Data(t, &carl)
+
+	customer := portalCustomer(t, a, agent, carl.ID, "carl@example.com")
+	photo := bytes.Repeat([]byte{0xFF, 0xD8, 0xFF, 0xE0}, 5<<18)
+
+	written := func(more map[string]any) map[string]any {
+		body := map[string]any{
+			"body": "See the photo.", "attachments": []map[string]any{{"filename": "jam.jpg", "contentType": "image/jpeg", "content": photo}},
+		}
+		maps.Copy(body, more)
+
+		return body
+	}
+
+	files := func(c *client, path string) []attachmentResponse {
+		t.Helper()
+
+		var articles struct {
+			Items []struct {
+				Attachments []attachmentResponse `json:"attachments"`
+			} `json:"items"`
+		}
+
+		c.must(c.api(http.MethodGet, path, nil), http.StatusOK).Data(t, &articles)
+
+		if len(articles.Items) == 0 {
+			t.Fatalf("%s lists no article", path)
+		}
+
+		return articles.Items[len(articles.Items)-1].Attachments
+	}
+
+	var opened, asked ticketResponse
+
+	agent.must(agent.api(http.MethodPost, "/tickets", written(map[string]any{"title": "Printer", "queueId": desk})),
+		http.StatusCreated).Data(t, &opened)
+
+	if kept := files(agent, ticketPath(opened.ID, "articles")); len(kept) != 1 || kept[0].Filename != "jam.jpg" || kept[0].Size != len(photo) {
+		t.Errorf("the ticket opened keeps %+v; want its photo", kept)
+	}
+
+	customer.must(customer.api(http.MethodPost, "/portal/tickets", written(map[string]any{"title": "Printer"})),
+		http.StatusCreated).Data(t, &asked)
+
+	theirs := path("/portal/tickets/", asked.ID, "/articles")
+
+	if kept := files(customer, theirs); len(kept) != 1 || kept[0].Size != len(photo) {
+		t.Errorf("the ticket Carl opened keeps %+v; want his photo", kept)
+	}
+
+	var answer struct {
+		ID          uint                 `json:"id"`
+		Attachments []attachmentResponse `json:"attachments"`
+	}
+
+	customer.must(customer.api(http.MethodPost, theirs, written(nil)), http.StatusCreated).Data(t, &answer)
+
+	if kept := files(customer, theirs); len(answer.Attachments) != 1 || len(kept) != 1 || kept[0] != answer.Attachments[0] ||
+		kept[0].ArticleID != answer.ID {
+		t.Errorf("Carl's answer hands back %+v and keeps %+v; want his photo both times", answer.Attachments, kept)
+	}
+
+	if got := customer.api(http.MethodPost, theirs, map[string]any{
+		"body": "Too much.", "attachments": []map[string]any{{"filename": "big.bin", "content": make([]byte, 26<<20)}},
+	}); got.Status != http.StatusRequestEntityTooLarge {
+		t.Errorf("an answer carrying 26 MB was answered %d, want 413", got.Status)
 	}
 }
 

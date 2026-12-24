@@ -1704,6 +1704,11 @@
                drawTicketFields. -->
           <div class="grid-passthrough" id="ticket-fields" hidden></div>
           <label class="wide ticket-new-only" data-i18n="field.body">Text<text-editor name="body" rows="5" required></text-editor></label>
+          <div class="wide row ticket-new-only">
+            <button type="button" class="secondary" data-file="ticket-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
+            <input type="file" id="ticket-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
+            <span class="muted" data-files-of="ticket-attach"></span>
+          </div>
         </div>
         <div class="grid">
           <label class="switch ticket-new-only"><input type="checkbox" name="customerVisible"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">Visible in the customer portal</span></label>

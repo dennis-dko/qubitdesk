@@ -169,7 +169,7 @@ running instance.
 | `GET` | `/api/v1/permissions` | Every enforced permission |
 | `GET/POST/PUT/DELETE` | `/api/v1/tickets`, `/tickets/{id}` | The tickets, reached through their queues: reading takes `tickets:read` and a queue the caller's roles reach, opening and changing take `tickets:create` or `tickets:write` and a queue it works in, deleting `tickets:delete`; a ticket out of reach is not found. Listing is paged - `limit` at most 200, refused above - and filters by `queue`, `state`, `unfinished`, `owner` (an id or `me`) and `q`. A ticket names its `serviceLevelId` and when it is owed its first answer and its solution, and `escalated` says a promise has run out unkept |
 | `GET/POST` | `/api/v1/tickets/{id}/articles` | What is written in a ticket - a note or a call, with the minutes worked, each article listing its files |
-| `POST` | `/api/v1/tickets/{id}/articles/{article}/attachments` | A file for an article, as multipart/form-data in `file`, at most 20 MB |
+| `POST` | `/api/v1/tickets/{id}/articles/{article}/attachments` | A file for an article that is there already, as multipart/form-data in `file`, at most 20 MB; an article written takes its files along in `attachments`, whoever writes it |
 | `GET` | `/api/v1/tickets/{id}/attachments/{attachment}` | A file's bytes, always as application/octet-stream, and only through its own ticket |
 | `GET` | `/api/v1/tickets/{id}/attachments/{attachment}/{name}` | The same file to be shown by a browser: a picture or a PDF under its own type and the name given, anything else as application/octet-stream |
 | `GET` | `/api/v1/tickets/{id}/history` | What happened to a ticket, by the names things had then |

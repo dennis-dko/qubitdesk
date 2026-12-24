@@ -34,6 +34,16 @@ type ArticleFileRequest struct {
 	Content     []byte `json:"content"`
 }
 
+// attachedFiles are the files a request writes an article with.
+func attachedFiles(sent []ArticleFileRequest) []command.AttachedFile {
+	files := make([]command.AttachedFile, 0, len(sent))
+	for _, file := range sent {
+		files = append(files, command.AttachedFile{Name: file.Filename, Type: file.ContentType, Content: file.Content})
+	}
+
+	return files
+}
+
 // ArticleResponse is an article as the API hands it out: BodyHTML is its body as
 // it is formatted, empty where it is words alone.
 type ArticleResponse struct {
@@ -150,15 +160,10 @@ func (h *TicketHandler) AddArticle(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	files := make([]command.AttachedFile, 0, len(req.Attachments))
-	for _, file := range req.Attachments {
-		files = append(files, command.AttachedFile{Name: file.Filename, Type: file.ContentType, Content: file.Content})
-	}
-
 	article, err := h.tickets.AddArticle(c, caller, id, command.AddArticleCommand{
 		Channel: req.Channel, CustomerVisible: req.CustomerVisible, Subject: req.Subject, Body: req.Body,
-		BodyHTML: req.BodyHTML, Minutes: req.Minutes, To: req.To, Cc: req.Cc, Bcc: req.Bcc, Files: files,
-		Forwards: req.Forwards,
+		BodyHTML: req.BodyHTML, Minutes: req.Minutes, To: req.To, Cc: req.Cc, Bcc: req.Bcc,
+		Files: attachedFiles(req.Attachments), Forwards: req.Forwards,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -170,9 +175,7 @@ func (h *TicketHandler) AddArticle(c *gofr.Context) (any, error) {
 	}
 
 	response := newArticleResponse(article, names)
-	for _, file := range article.Files {
-		response.Attachments = append(response.Attachments, newAttachmentResponse(file))
-	}
+	response.Attachments = attachmentResponses(article.Files)
 
 	return response, nil
 }

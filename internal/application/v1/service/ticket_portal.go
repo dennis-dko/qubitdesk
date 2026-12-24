@@ -319,6 +319,10 @@ func (s *TicketApplicationService) OpenFromPortal(
 		return nil, apperror.InvalidFields(invalid...)
 	}
 
+	if article.Files, err = writtenFiles(0, cmd.Files); err != nil {
+		return nil, err
+	}
+
 	queue, err := s.portalQueue(ctx, cmd.QueueID)
 	if err != nil {
 		return nil, err
@@ -417,6 +421,10 @@ func (s *TicketApplicationService) AnswerFromPortal(
 		return nil, apperror.InvalidFields(invalid...)
 	}
 
+	if article.Files, err = writtenFiles(ticket.ID, cmd.Files); err != nil {
+		return nil, err
+	}
+
 	return s.answerAsCustomer(ctx, caller, ticket, contact, article)
 }
 
@@ -463,7 +471,14 @@ func (s *TicketApplicationService) answerAsCustomer(
 				return nil, err
 			}
 
-			return s.firstArticleOf(ctx, opened.ID)
+			written, err := s.firstArticleOf(ctx, opened.ID)
+			if err != nil {
+				return nil, err
+			}
+
+			written.Files = article.Files
+
+			return written, nil
 		}
 
 		reopens, locksAgain = true, queue.FollowUpLock

@@ -49,6 +49,11 @@ type ArticleContent struct {
 	BodyHTML *string
 
 	Minutes int
+
+	// Files are written with the article, in the transaction that writes it, so
+	// that one refused leaves nothing of it behind. An answer by mail takes none
+	// afterwards.
+	Files []AttachedFile
 }
 
 // MergeTicketCommand folds a ticket into another: IntoID is the ticket it goes
@@ -116,10 +121,6 @@ type AddArticleCommand struct {
 	To  *string
 	Cc  *string
 	Bcc *string
-
-	// Files are written with the article, in the transaction that writes it:
-	// an answer by mail takes no file afterwards.
-	Files []AttachedFile
 
 	// Forwards names an article of the same ticket an answer by mail forwards:
 	// its files go along, and the message answers nothing.

@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -136,5 +137,54 @@ func TestAnArticleWhoseFileIsRefusedIsNotWritten(t *testing.T) {
 
 	if got := p.value(`#form-article [name="body"]`); got != "The report is attached." {
 		t.Errorf("after the refusal the text reads %q, want it where it was typed", got)
+	}
+}
+
+// A ticket is opened with the files chosen for it, in the request that opens it: they
+// stand with the article it starts from. One refused leaves no ticket behind and the
+// form as it was filled, to be sent once the file is taken off - and a ticket corrected
+// afterwards is offered none, because a correction writes no article.
+func TestATicketIsOpenedWithTheFilesChosenForIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	folder := tempdir.New(t)
+	report, empty := filepath.Join(folder, "jam report.txt"), filepath.Join(folder, "empty.txt")
+
+	if err := errors.Join(os.WriteFile(report, []byte("The roller is worn."), 0o600), os.WriteFile(empty, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+
+	const files = `#form-ticket [name="files"]`
+
+	p.beginATicket()
+	p.run("fill it, with a file that holds nothing among them",
+		chromedp.SetValue(`#form-ticket [name="title"]`, "Printer jams", chromedp.ByQuery),
+		chromedp.SetValue(`#form-ticket [name="body"]`, "The report is attached.", chromedp.ByQuery),
+		chromedp.SetUploadFiles(files, []string{report, empty}, chromedp.ByQuery))
+	p.waitForText(`[data-files-of="ticket-attach"]`, "jam report.txt, empty.txt")
+	p.run("send it", p.click("#ticket-submit"))
+	p.waitForText("#toast", "no file was uploaded")
+	p.atRest()
+
+	var opened int
+
+	p.awaitJSON(`api('/tickets').then((answer) => answer.totalCount)`, &opened)
+
+	if left := p.value(`#form-ticket [name="body"]`); opened != 0 || left != "The report is attached." {
+		t.Fatalf("after the refusal there are %d tickets and the form says %q; want none, and what was written", opened, left)
+	}
+
+	p.run("take the empty one off", chromedp.SetUploadFiles(files, []string{report}, chromedp.ByQuery))
+	p.waitForText(`[data-files-of="ticket-attach"]`, "jam report.txt")
+	p.run("send it again", p.click("#ticket-submit"))
+	p.waitForText("#ticket-articles .file-marks", "jam report.txt")
+
+	p.correctTheTicket()
+
+	if p.visible(`[data-file="ticket-attach"]`) {
+		t.Error("a correction is offered files, and writes no article they could go with")
 	}
 }

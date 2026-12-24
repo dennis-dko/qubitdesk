@@ -4266,6 +4266,13 @@
                     "minimum": 0,
                     "description": "The time worked for it"
                   },
+                  "attachments": {
+                    "type": "array",
+                    "description": "The files of the article the ticket starts from, in the same request and the same transaction - at most 50, and 18 MB together. One refused refuses the ticket",
+                    "items": {
+                      "$ref": "#/components/schemas/ArticleFile"
+                    }
+                  },
                   "fields": {
                     "type": "object",
                     "additionalProperties": {
@@ -10388,6 +10395,13 @@
                   "bodyHtml": {
                     "type": "string",
                     "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same"
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "description": "Files written with what happened, in the same request and the same transaction - at most 50, and 18 MB together. One refused refuses the ticket",
+                    "items": {
+                      "$ref": "#/components/schemas/ArticleFile"
+                    }
                   }
                 }
               },
@@ -10505,6 +10519,13 @@
                   "bodyHtml": {
                     "type": "string",
                     "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same"
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "description": "Files written with the answer, in the same request and the same transaction - at most 50, and 18 MB together. One refused refuses the answer",
+                    "items": {
+                      "$ref": "#/components/schemas/ArticleFile"
+                    }
                   }
                 }
               },
@@ -12960,31 +12981,35 @@
             "type": "array",
             "description": "Files written with the article, in the same request and the same transaction - at most 50, and 18 MB together; an answer by mail takes its files this way, as it takes none afterwards",
             "items": {
-              "type": "object",
-              "required": [
-                "filename",
-                "content"
-              ],
-              "properties": {
-                "filename": {
-                  "type": "string",
-                  "maxLength": 255
-                },
-                "contentType": {
-                  "type": "string",
-                  "maxLength": 255
-                },
-                "content": {
-                  "type": "string",
-                  "format": "byte",
-                  "description": "The file, in base64"
-                }
-              }
+              "$ref": "#/components/schemas/ArticleFile"
             }
           },
           "forwards": {
             "type": "integer",
             "description": "With the channel email: an article of the same ticket this forwards - its files go along, the message answers nothing, and the customer sees it only with customerVisible"
+          }
+        }
+      },
+      "ArticleFile": {
+        "type": "object",
+        "description": "A file an article is written with",
+        "required": [
+          "filename",
+          "content"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "contentType": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "content": {
+            "type": "string",
+            "format": "byte",
+            "description": "The file, in base64"
           }
         }
       }
