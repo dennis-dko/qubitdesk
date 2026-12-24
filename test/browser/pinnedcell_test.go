@@ -81,5 +81,5 @@ func TestWhatHasTheFocusInATableStandsClearOfItsPinnedCells(t *testing.T) {
 	p.waitEvaluates("what the list is sorted by",
 		`document.querySelector('#table-tickets th[aria-sort="ascending"]')?.dataset.sort ?? ''`, "age")
 
-	p.saveShot(t, "pinnedcell")
+	p.saveShot(t, "pinnedcell.png")
 }
