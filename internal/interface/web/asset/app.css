@@ -1385,12 +1385,7 @@ kbd {
   color: var(--accent-text);
 }
 
-/* --- asking before something is destroyed ---
- *
- * Above the sign-in screen (30) so a question is never painted behind it, and
- * below the notices (40) so a failure raised while answering stays readable. */
-.confirm-overlay { z-index: 35; }
-
+/* --- asking before something is destroyed --- */
 .confirm-card { max-width: 460px; }
 
 /* The greeting.
