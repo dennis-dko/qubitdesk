@@ -3,21 +3,14 @@
 package browser
 
 import (
-	"archive/zip"
-	"io"
 	"maps"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/kb"
-
-	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // aTicketWithFiles opens "The printer jams" for Carl Carter, who has the portal: a report
@@ -39,62 +32,6 @@ const aTicketWithFiles = `
 // allFiles is the button that saves every file of an article, by the words on it.
 const allFiles = `[...document.querySelectorAll('.conversation button')].filter((button) => button.textContent === 'Download all attachments')`
 
-// takeDownloads has the browser save what it downloads into a folder of the case's own.
-func (p *page) takeDownloads(t *testing.T) string {
-	t.Helper()
-
-	into := tempdir.New(t)
-
-	p.run("take downloads here", browser.SetDownloadBehavior(browser.SetDownloadBehaviorBehaviorAllow).
-		WithDownloadPath(filepath.FromSlash(into)).WithEventsEnabled(true))
-
-	return into
-}
-
-// archiveIn waits for an archive to be saved in a folder, takes it away for the next one
-// and answers its name, what each file in it says and when that came.
-func archiveIn(t *testing.T, into string) (name string, said, came map[string]string) {
-	t.Helper()
-
-	saved := waitForDownload(t, into, ".zip")
-
-	archive, err := zip.OpenReader(saved)
-	if err != nil {
-		t.Fatalf("opening %s: %v", filepath.Base(saved), err)
-	}
-
-	said, came = map[string]string{}, map[string]string{}
-
-	for _, file := range archive.File {
-		if file.NonUTF8 {
-			t.Errorf("the archive does not say that %q is written in UTF-8", file.Name)
-		}
-
-		content, err := file.Open()
-		if err != nil {
-			t.Fatalf("opening %q in the archive: %v", file.Name, err)
-		}
-
-		words, err := io.ReadAll(content)
-		if err != nil {
-			t.Errorf("reading %q in the archive: %v", file.Name, err)
-		}
-
-		_ = content.Close()
-		said[file.Name], came[file.Name] = string(words), file.Modified.Format("2006-01-02 15:04")
-	}
-
-	if err := archive.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := os.Remove(saved); err != nil {
-		t.Fatal(err)
-	}
-
-	return filepath.Base(saved), said, came
-}
-
 // The files of an article are saved with one press where there are several, by whoever
 // reads the ticket: as one archive named after it, each file with what it says and the
 // moment it came, under its own name or the nearest a folder can hold beside the others.
@@ -105,7 +42,7 @@ func TestTheFilesOfAnArticleAreSavedTogether(t *testing.T) {
 	p.readyAdmin()
 	p.makeThroughTheAPI(aTicketWithFiles)
 
-	into := p.takeDownloads(t)
+	saved := p.takeDownloads()
 
 	var then string
 
@@ -125,7 +62,7 @@ func TestTheFilesOfAnArticleAreSavedTogether(t *testing.T) {
 		p.run("save them all", chromedp.Evaluate(allFiles+`[0].closest('details').open = true`, nil),
 			chromedp.Evaluate(allFiles+`[0].click()`, nil))
 
-		name, said, came := archiveIn(t, into)
+		name, said, came := saved.archive()
 
 		if !regexp.MustCompile(`^20\d{14}-Attachments-20\d\d-\d\d-\d\d\.zip$`).MatchString(name) {
 			t.Errorf("the archive %s saved is called %q, want the ticket's number, what it holds and the day", reader, name)
@@ -160,7 +97,7 @@ func TestNoArchiveIsSavedWithoutOneOfItsFiles(t *testing.T) {
 	p.readyAdmin()
 	p.makeThroughTheAPI(aTicketWithFiles)
 
-	into := p.takeDownloads(t)
+	saved := p.takeDownloads()
 
 	p.goToAddress("tickets/1")
 	p.waitForText("#ticket-articles", "The photos")
@@ -205,12 +142,12 @@ func TestNoArchiveIsSavedWithoutOneOfItsFiles(t *testing.T) {
 
 		p.run("save them again", chromedp.Evaluate(`for (const note of document.querySelectorAll('#toast > *')) note.remove()`, nil), p.click(from.button))
 
-		if _, said, _ := archiveIn(t, into); len(said) != from.files {
+		if _, said, _ := saved.archive(); len(said) != from.files {
 			t.Errorf("once every file is there the archive holds %q, want all %d", said, from.files)
 		}
 
-		if left, err := os.ReadDir(into); err != nil || len(left) != 0 {
-			t.Errorf("without one of its files an archive was saved all the same: %v, %v", left, err)
+		if left := saved.left(); len(left) != 0 {
+			t.Errorf("without one of its files an archive was saved all the same: %q", left)
 		}
 	}
 }
@@ -300,19 +237,13 @@ func TestTickedFilesOfATicketAreSavedTogether(t *testing.T) {
 	p.readyAdmin()
 	p.makeThroughTheAPI(aTicketWithFiles)
 
-	into := p.takeDownloads(t)
+	saved := p.takeDownloads()
 
 	theRoller := func(how string) {
 		t.Helper()
 
-		saved := waitForDownload(t, into, ".txt")
-
-		if said, err := os.ReadFile(saved); filepath.Base(saved) != "roller.txt" || string(said) != "before" || err != nil {
-			t.Errorf("%s, %q was saved with %q in it, %v", how, filepath.Base(saved), said, err)
-		}
-
-		if err := os.Remove(saved); err != nil {
-			t.Fatal(err)
+		if name, said := saved.next(".txt"); name != "roller.txt" || string(said) != "before" {
+			t.Errorf("%s, %q was saved with %q in it", how, name, said)
 		}
 	}
 
@@ -333,7 +264,7 @@ func TestTickedFilesOfATicketAreSavedTogether(t *testing.T) {
 
 	want := map[string]string{"roller.txt": "before", "report 10.txt": "The roller is worn."}
 
-	if _, said, _ := archiveIn(t, into); !maps.Equal(said, want) {
+	if _, said, _ := saved.archive(); !maps.Equal(said, want) {
 		t.Errorf("two ticked files are saved as %q, want %q", said, want)
 	}
 

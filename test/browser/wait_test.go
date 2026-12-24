@@ -3,16 +3,9 @@
 package browser
 
 import (
-	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
 	"time"
 
 	"github.com/chromedp/chromedp"
-
-	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // waitFor polls a condition until it holds or the patience runs out.
@@ -30,95 +23,6 @@ func (p *page) waitFor(what string, holds func() bool) {
 	}
 
 	p.t.Fatalf("waited for %s and it never came; the log says:\n%s", what, p.app.Log())
-}
-
-// waitForDownload waits for a finished file of the wanted kind to appear.
-//
-// Two things make this more than "wait for the directory to have something in
-// it". Chrome writes a .crdownload file while it is still writing and renames it
-// when it is done, so a file that exists is not a download that has finished -
-// and now and then a file with nothing in it stands under the finished name for a
-// moment first, which read as an archive that was broken. And the directory is not
-// ours: SetDownloadBehavior sets it for the browser, which drops its own things
-// there - a run of this failed on "downloads.htm", a Chrome component, whose
-// contents are quite reasonably not the file asked for.
-//
-// So it waits for the kind of file that was asked for to hold something, and says
-// what else was there if it never does.
-func waitForDownload(t *testing.T, into, kind string) string {
-	t.Helper()
-
-	deadline := time.Now().Add(waitPatience)
-
-	var seen []string
-
-	for time.Now().Before(deadline) {
-		entries, err := os.ReadDir(into)
-		if err != nil {
-			t.Fatalf("looking in the download directory: %v", err)
-		}
-
-		seen = seen[:0]
-
-		for _, entry := range entries {
-			if entry.IsDir() {
-				continue
-			}
-
-			info, err := entry.Info()
-			if err != nil {
-				continue // renamed or gone since the directory was read
-			}
-
-			seen = append(seen, fmt.Sprintf("%s (%d bytes)", entry.Name(), info.Size()))
-
-			if strings.HasSuffix(entry.Name(), kind) && info.Size() > 0 {
-				return filepath.Join(into, entry.Name())
-			}
-		}
-
-		time.Sleep(200 * time.Millisecond)
-	}
-
-	t.Fatalf("no %s file was downloaded within %s; the directory holds %v",
-		kind, waitPatience, seen)
-
-	return ""
-}
-
-// A download is there once it holds something: its name alone may stand in the folder
-// before it does.
-func TestADownloadIsWaitedForUntilItHoldsSomething(t *testing.T) {
-	t.Parallel()
-
-	into := tempdir.New(t)
-	saved := filepath.Join(into, "list.csv")
-
-	if err := os.WriteFile(saved, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	// As the browser does it: written under a name of its own, and put in the place of the empty one.
-	written := make(chan error, 1)
-
-	time.AfterFunc(700*time.Millisecond, func() {
-		if err := os.WriteFile(saved+".crdownload", []byte("Number"), 0o600); err != nil {
-			written <- err
-
-			return
-		}
-
-		written <- os.Rename(saved+".crdownload", saved)
-	})
-
-	said, err := os.ReadFile(waitForDownload(t, into, ".csv"))
-	if err != nil || string(said) != "Number" {
-		t.Errorf("the download that was waited for says %q, %v, want what was written into it", said, err)
-	}
-
-	if err := <-written; err != nil {
-		t.Fatal(err)
-	}
 }
 
 // reload loads the page again and waits until the interface has opened the

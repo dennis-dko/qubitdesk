@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/chromedp"
 
 	"github.com/dennis-dko/qubitdesk/test/tempdir"
@@ -57,21 +56,13 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 		t.Errorf("after the article was written the form still names %q", left)
 	}
 
-	into := tempdir.New(t)
+	saved := p.takeDownloads()
 
-	p.run("take downloads here", browser.SetDownloadBehavior(browser.SetDownloadBehaviorBehaviorAllow).
-		WithDownloadPath(filepath.FromSlash(into)).WithEventsEnabled(true))
 	p.run("save the report", chromedp.Evaluate(`[...document.querySelectorAll('#ticket-articles .file-marks button')]
 		.find((button) => button.textContent.startsWith('jam report.txt')).click()`, nil))
 
-	saved := waitForDownload(t, into, ".txt")
-
-	if name := filepath.Base(saved); name != "jam report.txt" {
-		t.Errorf("the report was saved as %q, want the name it came with", name)
-	}
-
-	if content, err := os.ReadFile(saved); err != nil || string(content) != "The roller is worn." {
-		t.Errorf("the saved report reads %q, %v", content, err)
+	if name, content := saved.next(".txt"); name != "jam report.txt" || string(content) != "The roller is worn." {
+		t.Errorf("the report was saved as %q and reads %q, want the name and the words it came with", name, content)
 	}
 }
 

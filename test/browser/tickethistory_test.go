@@ -3,16 +3,11 @@
 package browser
 
 import (
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/chromedp/cdproto/browser"
 	"github.com/chromedp/chromedp"
-
-	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
 // drawAHistoryOfEveryKind draws four articles into the agent's open ticket and an entry
@@ -189,6 +184,8 @@ func TestAListIsSavedAsSeparatedValues(t *testing.T) {
 		t.Errorf("values are written as %q, want %q", values, want)
 	}
 
+	saved := p.takeDownloads()
+
 	for _, reads := range []struct{ language, ticket, name, renamed, head, between string }{
 		{"en", "tickets/1", "History", "Title changed", `"Action","Comment","Created","Created by","Article"`, `","`},
 		{"de", "tickets/2", "Historie", "Titel geändert", `"Aktion";"Kommentar";"Erstellt am";"Erstellt von";"Artikel"`, `";"`},
@@ -198,10 +195,6 @@ func TestAListIsSavedAsSeparatedValues(t *testing.T) {
 		p.waitShown("#ticket-detail")
 		p.atRest()
 
-		into := tempdir.New(t)
-
-		p.run("take downloads here", browser.SetDownloadBehavior(browser.SetDownloadBehaviorBehaviorAllow).
-			WithDownloadPath(filepath.FromSlash(into)).WithEventsEnabled(true))
 		p.run("draw what happened to it", chromedp.Evaluate(drawTheHistory, nil))
 		p.showTabOf("#ticket-history")
 		p.run("the renamings, ten a page", p.chooseOption("#ticket-history .pager-choice", reads.renamed),
@@ -217,13 +210,13 @@ func TestAListIsSavedAsSeparatedValues(t *testing.T) {
 
 		p.run("save it", p.click("#ticket-history-export"))
 
-		saved := waitForDownload(t, into, ".csv")
+		name, content := saved.next(".csv")
 
 		var said struct{ Name, At string }
 
 		p.evalJSON(`JSON.stringify({ Name: openTicketShown.number + '-`+reads.name+`-' + todayISO() + '.csv', At: fmtMoment('2026-08-03T10:00:00Z') })`, &said)
 
-		if name := filepath.Base(saved); name != said.Name {
+		if name != said.Name {
 			t.Errorf("in %q the file is called %q, want %q", reads.language, name, said.Name)
 		}
 
@@ -232,8 +225,8 @@ func TestAListIsSavedAsSeparatedValues(t *testing.T) {
 			want += `"` + strings.Join([]string{reads.renamed, "'=" + was + " → Lampe", said.At, `Jörg ""Jo"" Agent`, ""}, reads.between) + "\"\r\n"
 		}
 
-		if content, err := os.ReadFile(saved); err != nil || string(content) != want {
-			t.Errorf("in %q the file holds\n%s\nwant\n%s\n%v", reads.language, content, want, err)
+		if string(content) != want {
+			t.Errorf("in %q the file holds\n%s\nwant\n%s", reads.language, content, want)
 		}
 	}
 }
