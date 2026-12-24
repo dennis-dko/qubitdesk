@@ -17,9 +17,9 @@ import (
 // from and to the addresses it names, under its subject, with its own id and
 // the one it answers - as In-Reply-To and References both, which is what keeps
 // a conversation together in the customer's mail - its text as plain text and,
-// where somebody formatted it, as a page as well, and its files, where it has
-// any, each a part of its own under its name and type. Its blind copies are no
-// part of it: the envelope carries them.
+// where somebody formatted it, as a page as well with the pictures standing in it,
+// and its files, where it has any, each a part of its own under its name and type.
+// Its blind copies are no part of it: the envelope carries them.
 //
 // automatic marks a message no person wrote, a receipt or a notification, as
 // RFC 3834 has it, so that whoever receives it answers nothing automatically -
@@ -66,12 +66,20 @@ func Compose(article *model.Article, automatic bool) ([]byte, error) {
 		header.Set("Auto-Submitted", kind)
 	}
 
-	pieces := []piece{textOf(article.Body, article.BodyHTML)}
+	var pictures, beside []piece
+
 	for _, file := range article.Files {
-		pieces = append(pieces, attached(file))
+		// A text that goes out in words alone has no place to show a picture in.
+		if file.ContentID != "" && article.BodyHTML != "" {
+			pictures = append(pictures, shown(file))
+		} else {
+			beside = append(beside, attached(file))
+		}
 	}
 
-	return written(header, several("mixed", pieces...))
+	whole := append([]piece{textOf(article.Body, article.BodyHTML, pictures...)}, beside...)
+
+	return written(header, several("mixed", whole...))
 }
 
 // piece is one part of a message: what it says about itself, and what it holds - its
@@ -95,14 +103,30 @@ func worded(kind, text string) piece {
 
 // attached is a file beside the text, under its name and type.
 func attached(file *model.Attachment) piece {
+	return fileAs("attachment", file)
+}
+
+// shown is a picture standing in the page it goes out with, which calls it by its id.
+func shown(file *model.Attachment) piece {
+	picture := fileAs("inline", file)
+	picture.header.Set("Content-Id", "<"+file.ContentID+">")
+
+	return picture
+}
+
+func fileAs(disposition string, file *model.Attachment) piece {
 	var header message.Header
 
 	header.SetContentType(file.ContentType, nil)
-	header.SetContentDisposition("attachment", map[string]string{"filename": file.Filename})
+	header.SetContentDisposition(disposition, map[string]string{"filename": file.Filename})
 	header.Set("Content-Transfer-Encoding", "base64")
 
 	return piece{header: header, content: file.Content}
 }
+
+// related is the kind of multipart a page and the pictures it shows are, which has to
+// say the type of the one the others belong to (RFC 2387).
+const related = `related; type="text/html"`
 
 // several is what the pieces given are together, in the way the kind of multipart
 // has them belong to each other; one alone needs nothing around it.
@@ -119,15 +143,17 @@ func several(kind string, pieces ...piece) piece {
 }
 
 // textOf is a text in every type it goes out in: its words and, where somebody
-// formatted it, the page it is - the one that shows most of it last, where RFC 2046
-// has a mail program look first.
-func textOf(words, markup string) piece {
+// formatted it, the page it is with the pictures it shows - the one that shows most of
+// it last, where RFC 2046 has a mail program look first.
+func textOf(words, markup string, pictures ...piece) piece {
 	said := worded("text/plain", words)
 	if markup == "" {
 		return said
 	}
 
-	return several("alternative", said, worded("text/html", richtext.Parse(markup).Mail()))
+	page := append([]piece{worded("text/html", richtext.Parse(markup).Mail())}, pictures...)
+
+	return several("alternative", said, several(related, page...))
 }
 
 // written is a message as it goes out: under the header given, holding the piece.

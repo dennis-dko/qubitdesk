@@ -163,6 +163,67 @@ func TestAFormattedAnswerGoesOutInWordsAndAsAPage(t *testing.T) {
 	}
 }
 
+// A picture standing in an answer goes out with the page that shows it, by the id the
+// page calls it by, and is no file of the answer's: those stand beside the text, as a
+// picture does where the text goes out in words and has no place to show one.
+func TestAPictureGoesOutWithThePageItStandsIn(t *testing.T) {
+	const page = `<p>See <img src="cid:the%25jam@example.com" alt="the jam">.</p>`
+
+	picture := &model.Attachment{
+		Filename: "jam.png", ContentType: "image/png", ContentID: "the%jam@example.com", Content: []byte("points"),
+	}
+	report := &model.Attachment{Filename: "a.pdf", ContentType: "application/pdf", Content: []byte("pages")}
+
+	for name, tc := range map[string]struct {
+		markup string
+		files  []*model.Attachment
+		types  []string
+		shown  bool
+	}{
+		"alone": {page, []*model.Attachment{picture},
+			[]string{"multipart/alternative", "text/plain", "multipart/related", "text/html", "image/png"}, true},
+		"with a file beside the text": {page, []*model.Attachment{report, picture},
+			[]string{"multipart/mixed", "multipart/alternative", "text/plain", "multipart/related", "text/html", "image/png", "application/pdf"}, true},
+		"in words alone": {"", []*model.Attachment{picture},
+			[]string{"multipart/mixed", "text/plain", "image/png"}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw, err := mailbox.Compose(&model.Article{
+				From: "desk@example.com", To: "carl@example.com", Subject: "Printer", Body: "See [the jam].", BodyHTML: tc.markup,
+				MessageID: "1@example.com", CreatedAt: time.Date(2026, 12, 24, 9, 30, 0, 0, time.UTC), Files: tc.files,
+			}, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if read := readBack(t, raw); read.Body != "See [the jam]." || len(read.Files) != len(tc.files) {
+				t.Errorf("it reads %q, with %d files", read.Body, len(read.Files))
+			}
+
+			types := make([]string, 0)
+			for _, said := range regexp.MustCompile(`(?m)^Content-Type: ([a-z/]+)`).FindAllStringSubmatch(string(raw), -1) {
+				types = append(types, said[1])
+			}
+
+			if !slices.Equal(types, tc.types) {
+				t.Errorf("it is put together of %v, want %v", types, tc.types)
+			}
+
+			// The page calls the picture by an address, which writes a percent sign as one
+			// escaped; the picture says its id as it is. RFC 2387 has what holds the two
+			// say which type of the two is looked at.
+			for _, line := range []string{
+				`Content-Id: <the%jam@example.com>`, `Content-Disposition: inline; filename=jam.png`, `type="text/html"`,
+				`src=3D"cid:the%25jam@example.com"`,
+			} {
+				if strings.Contains(string(raw), line) != tc.shown {
+					t.Errorf("that %s stands in the message is %t, want %t:\n%s", line, !tc.shown, tc.shown, raw)
+				}
+			}
+		})
+	}
+}
+
 // A message no person wrote says so, so that the help desk receiving it answers
 // nothing automatically - the mark this one reads on what arrives - and says
 // which: RFC 3834's auto-replied where it answers a message, a receipt, and
