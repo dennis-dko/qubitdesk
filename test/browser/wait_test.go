@@ -122,7 +122,8 @@ func (p *page) settled() {
 		time.Sleep(150 * time.Millisecond)
 	}
 
-	p.t.Fatalf("the interface never finished loading; the log says:\n%s", p.app.Log())
+	p.t.Fatalf("the interface never finished loading\n\npage: %s%s\n\napplication log:\n%s",
+		p.state(), p.thrown(), p.app.Log())
 }
 
 // waitGone polls until an element is no longer visible.
@@ -255,7 +256,8 @@ func (p *page) waitEvaluates(what, js, want string) {
 		time.Sleep(50 * time.Millisecond)
 	}
 
-	p.t.Fatalf("%s is %q after %s, want %q", what, got, waitPatience, want)
+	p.t.Fatalf("%s is %q after %s, want %q\n\npage: %s%s\n\napplication log:\n%s",
+		what, got, waitPatience, want, p.state(), p.thrown(), p.app.Log())
 }
 
 // atRest waits until nothing is in flight and the loading strip has been put away.
