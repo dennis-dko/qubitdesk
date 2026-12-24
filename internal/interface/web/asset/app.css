@@ -1627,6 +1627,11 @@ td.short { white-space: nowrap; }
 
 table.claiming td.claims { min-width: var(--claim); }
 
+/* A word longer than a column of text claims - an address, a file's name - is broken
+   where its line ends. A column is no narrower than its longest word: one of two hundred
+   letters in a title pushed every column after it past the edge. */
+td.long-word { overflow-wrap: anywhere; }
+
 /* The actions fold between one another and never inside one: "Passwort
    zurücksetzen" broken over two lines reads as two buttons. */
 td.actions > * { white-space: nowrap; }
@@ -2453,10 +2458,6 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 @media (min-width: 901px) {
   .read-down :is([data-column="created"], [data-column="action"], [data-column="by"]) { width: calc(var(--claim) + 16px); }
 }
-
-/* A file's name is one word however long it is, and a column is no narrower than its
-   longest word: one of two hundred letters stood the history twice as wide as its card. */
-.read-down td[data-column="comment"] { min-width: 9em; overflow-wrap: anywhere; }
 
 /* An icon that stands for its words rather than before them, over its column and
    in it. */

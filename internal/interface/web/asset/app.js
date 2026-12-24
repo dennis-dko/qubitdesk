@@ -2757,9 +2757,9 @@ const ICON_MEASURE = 3;
  * sizeColumnsToTheirValues works out the room each column of a table asks for, as
  * the maintainer asked on 2026-12-02: a column of short values keeps each on one
  * line, and a column whose longest value wraps claims that value's length, up to
- * a readable measure. Every row is read rather than the page on screen, so a
- * column keeps its width from page to page. Whether the claims are made is
- * fitOrClaim's to say.
+ * a readable measure - which is also where a single word starts to wrap. Every
+ * row is read rather than the page on screen, so a column keeps its width from
+ * page to page. Whether the claims are made is fitOrClaim's to say.
  */
 function sizeColumnsToTheirValues(table, rows) {
   const columns = table.tHead?.rows[0]?.cells.length ?? 0;
@@ -2772,10 +2772,12 @@ function sizeColumnsToTheirValues(table, rows) {
     [...row.cells].forEach((cell, i) => {
       if (cell.matches('.actions, .pick') || (cell.querySelector('input, select, textarea, button') && !opensItsRecord(cell))) return;
 
-      const value = widestLine(cell);
+      const lines = linesOf(cell);
+      const value = lines.reduce((widest, line) => (line.length > widest.length ? line : widest));
       const room = value.length + (cell.querySelector('.sign') ? ICON_MEASURE : 0);
 
       if (room > longest[i].room) longest[i] = { value, room };
+      cell.classList.toggle('long-word', lines.some((line) => line.split(/\s+/).some((word) => word.length > TEXT_MEASURE)));
     });
   }
 
@@ -2784,7 +2786,7 @@ function sizeColumnsToTheirValues(table, rows) {
   for (const row of whole) {
     [...row.cells].forEach((cell, i) => {
       const { value, room } = longest[i];
-      const text = value.length > SHORT_VALUE && /\s/.test(value);
+      const text = value.length > SHORT_VALUE && /\s/.test(value) || room > TEXT_MEASURE;
 
       cell.classList.toggle('claims', text);
       if (text) cell.style.setProperty('--claim', `${Math.min(room, TEXT_MEASURE)}ch`);
@@ -2796,13 +2798,12 @@ function sizeColumnsToTheirValues(table, rows) {
   requestAnimationFrame(() => fitOrClaim(table));
 }
 
-/** What a cell asks for room by: its value, or the line that stands under it where that is the longer. */
-function widestLine(cell) {
+/** What a cell says, line by line: its value, and the line that stands under it where there is one. */
+function linesOf(cell) {
   const said = cell.textContent.trim();
   const under = cell.querySelector(':scope > .under')?.textContent.trim() ?? '';
-  const value = under ? said.slice(0, -under.length).trim() : said;
 
-  return under.length > value.length ? under : value;
+  return under ? [said.slice(0, -under.length).trim(), under] : [said];
 }
 
 /**

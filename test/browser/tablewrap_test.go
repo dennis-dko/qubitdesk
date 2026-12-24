@@ -308,18 +308,18 @@ func TestAPageTurnedIsMeasuredAgain(t *testing.T) {
 	p.readyAdmin()
 
 	for i := 1; i <= 26; i++ {
-		name := fmt.Sprintf("Organisation %02d", i)
+		name, number := fmt.Sprintf("Organisation %02d", i), ""
 		if i == 26 {
-			name = "Organisation 26 " + strings.Repeat("unbroken", 9)
+			name, number = "Organisation 26 "+strings.Repeat("unbroken", 4), strings.Repeat("unbroken", 3)
 		}
 
-		if status := p.askThePage("POST", "/organisations", fmt.Sprintf(`JSON.stringify({ name: %q })`, name)); status != "201" {
+		if status := p.askThePage("POST", "/organisations", fmt.Sprintf(`JSON.stringify({ name: %q, number: %q })`, name, number)); status != "201" {
 			t.Fatalf("creating organisation %d answered %s", i, status)
 		}
 	}
 
-	p.run("open the organisations", chromedp.EmulateViewport(920, 900),
-		p.click(`.tab[data-view="customers"]`), chromedp.Evaluate(`refreshAll()`, nil))
+	p.run("open the organisations", chromedp.EmulateViewport(640, 900),
+		chromedp.Evaluate(`switchView('customers'); refreshAll()`, nil))
 	p.waitForRows("#table-organisation tbody tr", 25)
 
 	const table = `.table-wrap:has(> #table-organisation) + .pager`

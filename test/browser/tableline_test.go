@@ -29,14 +29,15 @@ func TestTheLineUnderARowGoesOnUnderItsPinnedActions(t *testing.T) {
 	p.readyAdmin()
 
 	for i := 1; i <= 14; i++ {
-		name := fmt.Sprintf(`JSON.stringify({ name: 'Organisation %02d %s' })`, i, strings.Repeat("unbroken", 8))
+		organisation := fmt.Sprintf(`JSON.stringify({ name: 'Organisation %02d %s', number: '%02d%s' })`,
+			i, strings.Repeat("unbroken", 4), i, strings.Repeat("unbroken", 3))
 
-		if status := p.askThePage("POST", "/organisations", name); status != "201" {
+		if status := p.askThePage("POST", "/organisations", organisation); status != "201" {
 			t.Fatalf("creating organisation %d answered %s", i, status)
 		}
 	}
 
-	p.run("open the organisations", chromedp.EmulateViewport(860, 700),
+	p.run("open the organisations", chromedp.EmulateViewport(640, 700),
 		chromedp.Evaluate(`switchView('customers'); refreshAll()`, nil))
 	p.waitForRows("#table-organisation tbody tr", 14)
 	p.waitEvaluates("whether the table scrolls",

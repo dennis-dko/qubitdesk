@@ -3,6 +3,8 @@
 package browser
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
@@ -189,5 +191,70 @@ func TestACellOfTwoLinesHasTheRoomOfTheLongerOne(t *testing.T) {
 	if longer := max(got.First, got.Second); got.Cell < longer || got.Cell > 1.5*longer {
 		t.Errorf("a cell saying one thing under another stands %.0f pixels wide, over lines of %.0f and %.0f",
 			got.Cell, got.First, got.Second)
+	}
+}
+
+// TestAWordLongerThanItsColumnLeavesTheListAsWideAsItWas holds a list to the width it has
+// without one. A column is no narrower than its longest word, so a title that is an address
+// pushed every column after it past the edge, and the other titles lost the room their words
+// ask for - in the ticket list, and in the knowledge base, where a title is a button.
+func TestAWordLongerThanItsColumnLeavesTheListAsWideAsItWas(t *testing.T) {
+	t.Parallel()
+
+	const ordinary = "What to do when the printer on the second floor keeps asking for a toner it already has"
+
+	address := "https://intranet.example.com/" + strings.Repeat("reporting", 20)
+
+	for _, list := range []struct {
+		screen, table, make string
+		window              []chromedp.EmulateViewportOption
+		width               int64
+	}{
+		{"tickets", "#table-tickets", `const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+			await send('/tickets', { title, queueId: desk.id, body: 'It keeps asking.' });`, nil, 1280},
+		{"faq", "#table-faq", `const misc = (await api('/faq/categories')).items[0];
+			await send('/faq/articles', { categoryId: misc.id, title, body: 'Take it out and put it back.', visibility: 'internal' });`,
+			[]chromedp.EmulateViewportOption{chromedp.EmulateMobile, chromedp.EmulateTouch}, 390},
+	} {
+		t.Run(list.screen, func(t *testing.T) {
+			t.Parallel()
+
+			p := open(t)
+			p.readyAdmin()
+			p.run("a window its list is too wide for", chromedp.EmulateViewport(list.width, 844, list.window...))
+
+			measured := func(title string) (seen struct{ Box, List, Ordinary, Over float64 }) {
+				p.makeThroughTheAPI(fmt.Sprintf("const title = '%s'; %s", title, list.make))
+				p.run("open the list", chromedp.Evaluate(fmt.Sprintf("switchView('%s')", list.screen), nil))
+				p.waitForText(list.table+" tbody", title)
+				p.awaitJSON(fmt.Sprintf(`(async () => {
+					await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+
+					const table = document.querySelector('%s');
+					const cellOf = (said) => [...table.querySelectorAll('tbody td')].find((cell) => cell.textContent.trim() === said);
+					const words = document.createRange();
+					const cell = cellOf('%s');
+					words.selectNodeContents(cell);
+
+					return { Box: table.parentElement.clientWidth, List: table.parentElement.scrollWidth,
+						Ordinary: cellOf('%s').getBoundingClientRect().width,
+						Over: words.getBoundingClientRect().right - cell.getBoundingClientRect().right };
+				})()`, list.table, title, ordinary), &seen)
+
+				return seen
+			}
+
+			before, after := measured(ordinary), measured(address)
+
+			if before.List <= before.Box {
+				t.Fatalf("the list takes %.0f of its box's %.0f pixels, so nothing in it claims room and this case measures nothing", before.List, before.Box)
+			}
+
+			// A few pixels are the other record's own number, whose digits are not all as wide.
+			if after.List > before.List+10 || after.Ordinary < before.Ordinary-1 || after.Over > 0 {
+				t.Errorf("with a title of one word of %d letters the list takes %.0f pixels after %.0f, and an ordinary title %.0f after %.0f; "+
+					"the word ends %.0f pixels past its cell", len(address), after.List, before.List, after.Ordinary, before.Ordinary, after.Over)
+			}
+		})
 	}
 }
