@@ -435,6 +435,7 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261230010000: {UP: func(d migration.Datasource) error { return addUserReadUntil(d, dialect) }},
 		20261230020000: {UP: func(d migration.Datasource) error { return countAsReadSoFar(d, dialect) }},
 		20261230030000: {UP: func(d migration.Datasource) error { return createArticleReads(d, dialect) }},
+		20261231010000: {UP: addAttachmentContentID},
 	})
 }
 
@@ -3963,4 +3964,11 @@ func createArticleReads(d migration.Datasource, dialect string) error {
 		read_at %[2]s NOT NULL,
 		PRIMARY KEY (article_id, user_id)
 	)`, foreignKeyID(dialect), timestamp(dialect)))
+}
+
+// addAttachmentContentID keeps what an article's text calls a file by, for a picture
+// that stands in it. A file kept so far stands beside its article, which is what an
+// empty one says.
+func addAttachmentContentID(d migration.Datasource) error {
+	return exec(d, `ALTER TABLE attachments ADD COLUMN content_id VARCHAR(255) NOT NULL DEFAULT ''`)
 }

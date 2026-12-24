@@ -524,8 +524,8 @@ func insertArticle(ctx context.Context, tx base, article *model.Article) (uint, 
 		file.ArticleID = id
 
 		if file.ID, err = tx.insert(ctx,
-			"INSERT INTO attachments (article_id, filename, content_type, size, content) VALUES (?, ?, ?, ?, ?)",
-			id, file.Filename, file.ContentType, file.Size, file.Content); err != nil {
+			"INSERT INTO attachments (article_id, filename, content_type, size, content_id, content) VALUES (?, ?, ?, ?, ?, ?)",
+			id, file.Filename, file.ContentType, file.Size, file.ContentID, file.Content); err != nil {
 			return 0, apperror.Internal(err)
 		}
 	}

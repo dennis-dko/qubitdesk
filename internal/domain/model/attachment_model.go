@@ -32,7 +32,12 @@ type Attachment struct {
 	Filename    string
 	ContentType string
 	Size        int
-	Content     []byte
+
+	// ContentID is what the article's text calls the file by where it is a picture
+	// standing in the text, and empty for one that came beside it.
+	ContentID string
+
+	Content []byte
 }
 
 // AttachmentName is the name a file is kept under: the last part of what was

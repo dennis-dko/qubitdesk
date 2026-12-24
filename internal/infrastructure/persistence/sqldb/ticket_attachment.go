@@ -33,8 +33,9 @@ func (r *TicketRepository) AddAttachment(
 		}
 
 		id, err = tx.insert(ctx,
-			"INSERT INTO attachments (article_id, filename, content_type, size, content) VALUES (?, ?, ?, ?, ?)",
-			attachment.ArticleID, attachment.Filename, attachment.ContentType, attachment.Size, attachment.Content)
+			"INSERT INTO attachments (article_id, filename, content_type, size, content_id, content) VALUES (?, ?, ?, ?, ?, ?)",
+			attachment.ArticleID, attachment.Filename, attachment.ContentType, attachment.Size, attachment.ContentID,
+			attachment.Content)
 		if err != nil {
 			return apperror.Internal(err)
 		}
@@ -56,7 +57,7 @@ func (r *TicketRepository) AddAttachment(
 // without their content, which a listing has no use for.
 func (r *TicketRepository) Attachments(ctx context.Context, ticketID uint) ([]*model.Attachment, error) {
 	rows, err := r.db.QueryContext(ctx, r.rebind(
-		"SELECT a.id, a.article_id, ar.ticket_id, a.filename, a.content_type, a.size "+
+		"SELECT a.id, a.article_id, ar.ticket_id, a.filename, a.content_type, a.size, a.content_id "+
 			"FROM attachments a JOIN articles ar ON ar.id = a.article_id WHERE ar.ticket_id = ? ORDER BY a.id"),
 		ticketID)
 	if err != nil {
@@ -68,7 +69,7 @@ func (r *TicketRepository) Attachments(ctx context.Context, ticketID uint) ([]*m
 
 	for rows.Next() {
 		var a model.Attachment
-		if err := rows.Scan(&a.ID, &a.ArticleID, &a.TicketID, &a.Filename, &a.ContentType, &a.Size); err != nil {
+		if err := rows.Scan(&a.ID, &a.ArticleID, &a.TicketID, &a.Filename, &a.ContentType, &a.Size, &a.ContentID); err != nil {
 			return nil, apperror.Internal(err)
 		}
 
@@ -87,9 +88,9 @@ func (r *TicketRepository) Attachment(ctx context.Context, id uint) (*model.Atta
 	var a model.Attachment
 
 	err := r.db.QueryRowContext(ctx, r.rebind(
-		"SELECT a.id, a.article_id, ar.ticket_id, a.filename, a.content_type, a.size, a.content "+
+		"SELECT a.id, a.article_id, ar.ticket_id, a.filename, a.content_type, a.size, a.content_id, a.content "+
 			"FROM attachments a JOIN articles ar ON ar.id = a.article_id WHERE a.id = ?"), id).
-		Scan(&a.ID, &a.ArticleID, &a.TicketID, &a.Filename, &a.ContentType, &a.Size, &a.Content)
+		Scan(&a.ID, &a.ArticleID, &a.TicketID, &a.Filename, &a.ContentType, &a.Size, &a.ContentID, &a.Content)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, apperror.NotFound("attachment", strconv.FormatUint(uint64(id), 10))
 	}

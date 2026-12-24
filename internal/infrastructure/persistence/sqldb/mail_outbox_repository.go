@@ -94,7 +94,7 @@ func (r *TicketRepository) AutomaticMailsTo(ctx context.Context, address string,
 
 func (r *MailOutboxRepository) Files(ctx context.Context, articleID uint) ([]*model.Attachment, error) {
 	rows, err := r.db.QueryContext(ctx, r.rebind(
-		"SELECT a.id, a.article_id, ar.ticket_id, a.filename, a.content_type, a.size, a.content "+
+		"SELECT a.id, a.article_id, ar.ticket_id, a.filename, a.content_type, a.size, a.content_id, a.content "+
 			"FROM attachments a JOIN articles ar ON ar.id = a.article_id WHERE a.article_id = ? ORDER BY a.id"),
 		articleID)
 	if err != nil {
@@ -108,7 +108,7 @@ func (r *MailOutboxRepository) Files(ctx context.Context, articleID uint) ([]*mo
 		var file model.Attachment
 
 		if err := rows.Scan(&file.ID, &file.ArticleID, &file.TicketID, &file.Filename, &file.ContentType,
-			&file.Size, &file.Content); err != nil {
+			&file.Size, &file.ContentID, &file.Content); err != nil {
 			return nil, apperror.Internal(err)
 		}
 
