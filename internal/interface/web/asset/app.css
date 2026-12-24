@@ -2633,20 +2633,23 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 
 .conversation { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
 .conversation > li { padding-inline-start: 44px; }
-.conversation > li > details { background: var(--field-bg); border-radius: 12px; margin: 0; padding-inline: 16px; }
+.conversation > li > details { --inset: 16px; background: var(--field-bg); border-radius: 12px; margin: 0; padding-inline: var(--inset); }
 .conversation > [data-tinted] > details { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
 .conversation > [data-unread] > details { box-shadow: inset 4px 0 var(--accent); }
 
+/* As wide as its card, so that the ring of the keyboard's focus is drawn round the
+   words rather than through the first of them. */
 .conversation summary {
   align-items: baseline;
   color: var(--text);
   display: grid;
   gap: 2px 12px;
   grid-template: 'subject came fold' 'by by .' / minmax(0, 1fr) auto auto;
-  padding-block: 12px;
+  padding: 12px var(--inset);
 }
 
-.conversation details[open] > summary { margin: 0; }
+.conversation details > summary { margin: 0 calc(-1 * var(--inset)); }
+.conversation summary:focus-visible { border-radius: 12px; outline: 2px solid var(--accent); outline-offset: -2px; }
 .conversation summary::before { grid-area: fold; }
 .conversation summary > strong { grid-area: subject; overflow-wrap: anywhere; }
 .article-came, .article-by { color: var(--muted); display: flex; flex-wrap: wrap; font-size: 13px; font-weight: 400; gap: 2px 10px; }
@@ -2660,7 +2663,7 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
   border-radius: 50%;
   display: grid;
   height: 34px;
-  inset-inline-start: -60px;
+  inset-inline-start: -44px;
   place-items: center;
   position: absolute;
   top: 6px;
@@ -2674,7 +2677,7 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
    the card, and its subject a line of its own. */
 @media (max-width: 600px) {
   .conversation > li { padding-inline-start: 0; }
-  .conversation > li > details { padding-inline: 12px; }
+  .conversation > li > details { --inset: 12px; }
 
   .conversation summary {
     gap: 6px 8px;

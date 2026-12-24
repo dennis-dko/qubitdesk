@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 )
 
 // drawArticlesOfEveryKind draws six articles into the agent's open ticket: a customer's
@@ -234,6 +235,47 @@ func TestAnAgentNarrowsWhatIsReadOfATicket(t *testing.T) {
 		p.click(`#form-article button[type="submit"]`))
 	p.waitForText("#ticket-articles", "A new roller is in.")
 	p.waitEvaluates("the bar once something was written", held+` + document.querySelector('#ticket-conversation .conversation-count').textContent`, "(2)")
+}
+
+// The ring round the heading the keyboard is on stands clear of what the heading says and
+// of the arrow at its end, and within its card. It was drawn through the first letters.
+func TestTheRingOfAnArticlesHeadingStandsRoundItsWords(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.openTicketWith(drawArticlesOfEveryKind)
+	p.run("unfold one of them", chromedp.Evaluate(`document.querySelector('[data-article="21"] details').open = true`, nil))
+
+	for _, window := range []int64{1280, 360} {
+		for _, article := range []string{"21", "22"} {
+			var seen struct {
+				Keyboard, Open     bool
+				Before, After, Out float64
+			}
+
+			// A key first, so that the focus counts as the keyboard's.
+			p.run("the heading of article "+article, chromedp.EmulateViewport(window, 900), chromedp.KeyEvent(kb.Tab),
+				chromedp.Evaluate(`document.querySelector('[data-article="`+article+`"] summary').focus()`, nil))
+			p.evalJSON(`JSON.stringify((() => {
+				const heading = document.activeElement;
+				const style = getComputedStyle(heading);
+				const [before, after, offset, width] = [style.paddingLeft, style.paddingRight, style.outlineOffset, style.outlineWidth].map(parseFloat);
+				const [ring, card] = [heading, heading.parentElement].map((part) => part.getBoundingClientRect());
+				return { Keyboard: heading.matches('summary:focus-visible') && style.outlineStyle !== 'none', Open: heading.parentElement.open,
+					Before: before + offset, After: after + offset,
+					Out: offset + width + Math.max(card.left - ring.left, ring.right - card.right, card.top - ring.top) };
+			})())`, &seen)
+
+			if !seen.Keyboard || seen.Open != (article == "21") {
+				t.Fatalf("the heading of article %s has the keyboard's ring: %t, and its card is open: %t", article, seen.Keyboard, seen.Open)
+			}
+
+			if seen.Before < 6 || seen.After < 6 || seen.Out > 0 {
+				t.Errorf("in a window %d pixels wide the ring of article %s stands %g pixels before its words, %g behind its arrow and %g past its card",
+					window, article, seen.Before, seen.After, seen.Out)
+			}
+		}
+	}
 }
 
 // On a telephone the bar over a ticket's articles is the search and what folds and turns
