@@ -247,6 +247,7 @@ func holdsAnInstallation(ctx context.Context, ds Datasource, chain Chain) bool {
 // on the settings card or in the installer - which first refuses one the driver
 // would read otherwise than it was typed. No query can show that: the probe
 // writes the connection the way GoFr does, so it reaches whatever GoFr would.
+// Then one the start could use but for its account; see mayCreateTables.
 func ChooseDatasource(ctx context.Context, ds Datasource, chain Chain) (Contents, error) {
 	if err := ds.Validate(); err != nil {
 		return "", err
@@ -256,7 +257,53 @@ func ChooseDatasource(ctx context.Context, ds Datasource, chain Chain) (Contents
 		return "", err
 	}
 
-	return InspectDatasource(ctx, ds, chain)
+	contents, err := InspectDatasource(ctx, ds, chain)
+	if err != nil || contents.Refusal() != nil {
+		return contents, err
+	}
+
+	return contents, mayCreateTables(ctx, ds)
+}
+
+// mayCreateTables refuses a PostgreSQL account that cannot make a table in its
+// database. GoFr makes its own at every start if it is not there, and PostgreSQL
+// refuses that even where it is, so the start ends on a connection that has
+// answered everything else - and since version 15 only the owner of a database
+// may, as it ships.
+//
+// Tried the way GoFr does it and taken back, rather than asked for as a right,
+// because a server that only follows another refuses it as well. The other two are
+// not asked: SQLite has no accounts, and MySQL would keep the table, because it
+// commits every schema statement by itself.
+func mayCreateTables(ctx context.Context, ds Datasource) error {
+	if !strings.EqualFold(ds.Dialect, "postgres") {
+		return nil
+	}
+
+	db, err := openAndProbe(ctx, ds)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = db.Close() }()
+
+	tryCtx, cancel := context.WithTimeout(ctx, testTimeout)
+	defer cancel()
+
+	tx, err := db.BeginTx(tryCtx, nil)
+	if err != nil {
+		return err
+	}
+
+	defer func() { _ = tx.Rollback() }()
+
+	if _, err := tx.ExecContext(tryCtx, "CREATE TABLE IF NOT EXISTS gofr_migrations (version BIGINT)"); err != nil {
+		return apperror.Conflictf("the account %q cannot create tables in the database, and every start "+
+			"ends on that; make it the database's owner, or grant it CREATE on the schema: %s", ds.User, err).
+			WithCode("datasourceMayNotCreate", ds.User, err.Error())
+	}
+
+	return nil
 }
 
 // contentsOf reads which of the kinds a database is.

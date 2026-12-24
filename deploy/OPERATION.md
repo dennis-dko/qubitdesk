@@ -697,10 +697,12 @@ failed migration back and need nothing.
 The installer tests the connection before writing it down, so a database that
 does not exist yet is reported on that screen rather than discovered at the next
 start. It reads what the database holds as well, and refuses another
-application's tables and a newer version of QubitDesk there, while there is a
-screen to say so: once the connection is written down every start opens it, and
-a start that ends on it never shows the installer again. A database that already
-holds an installation is started on as it is. The compose files here create the
+application's tables and a newer version of QubitDesk there - and on PostgreSQL
+an account that cannot create tables, the grant above that is easily left out -
+while there is a screen to say so: once the connection is written down every
+start opens it, and a start that ends on it never shows the installer again. A
+database that already holds an installation is started on as it is, and *Settings
+→ Database* asks the same of a changed connection. The compose files here create the
 database themselves, through the official image's `POSTGRES_DB` and
 `MYSQL_DATABASE` — which is the same act, done by the container instead of by
 you.
