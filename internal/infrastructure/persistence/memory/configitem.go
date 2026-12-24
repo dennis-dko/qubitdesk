@@ -13,16 +13,19 @@ import (
 // ConfigItemRepository keeps the configuration items and their versions in
 // memory, carrying the newest version onto its item as the database does.
 type ConfigItemRepository struct {
-	mu       sync.Mutex
-	items    *store[model.ConfigItem]
-	versions *store[model.ConfigItemVersion]
+	mu          sync.Mutex
+	items       *store[model.ConfigItem]
+	versions    *store[model.ConfigItemVersion]
+	definitions *ClassDefinitionRepository
 }
 
-// NewConfigItemRepository creates a store holding no item.
-func NewConfigItemRepository() *ConfigItemRepository {
+// NewConfigItemRepository creates a store holding no item, which reads what an
+// item names under the definitions given.
+func NewConfigItemRepository(definitions *ClassDefinitionRepository) *ConfigItemRepository {
 	return &ConfigItemRepository{
-		items:    newStore[model.ConfigItem]("configitem"),
-		versions: newStore[model.ConfigItemVersion]("configitemversion"),
+		items:       newStore[model.ConfigItem]("configitem"),
+		versions:    newStore[model.ConfigItemVersion]("configitemversion"),
+		definitions: definitions,
 	}
 }
 
@@ -39,8 +42,13 @@ func (r *ConfigItemRepository) List(
 			return true
 		}
 
-		return search != "" && !strings.Contains(strings.ToLower(item.Name), search) &&
-			!strings.Contains(item.Number, search)
+		if search != "" && !strings.Contains(strings.ToLower(item.Name), search) && !strings.Contains(item.Number, search) {
+			return true
+		}
+
+		return (filter.ContactID != 0 || filter.OrganisationID != 0) &&
+			!r.names(item, model.AttributeContact, filter.ContactID) &&
+			!r.names(item, model.AttributeOrganisation, filter.OrganisationID)
 	})
 
 	slices.SortStableFunc(items, func(a, b *model.ConfigItem) int { return strings.Compare(a.Name, b.Name) })
@@ -51,6 +59,18 @@ func (r *ConfigItemRepository) List(
 	to := min(from+filter.Limit, len(items))
 
 	return items[from:to], total, nil
+}
+
+// names says whether the version an item stands at names a record of that type.
+func (r *ConfigItemRepository) names(item *model.ConfigItem, kind model.AttributeType, id uint) bool {
+	version, err := r.versions.get(item.VersionID)
+	if err != nil {
+		return false
+	}
+
+	definition, err := r.definitions.definitions.get(version.DefinitionID)
+
+	return err == nil && definition.Names(version.Data, kind, id)
 }
 
 func (r *ConfigItemRepository) GetByID(_ context.Context, id uint) (*model.ConfigItem, error) {

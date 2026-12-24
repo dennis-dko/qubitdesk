@@ -60,8 +60,13 @@ func NewConfigItemApplicationService(
 type ConfigItemListFilter struct {
 	ClassIDs []uint
 	Search   string
-	Limit    int
-	Page     int
+
+	// ContactID and OrganisationID ask for the items naming either of them.
+	ContactID      uint
+	OrganisationID uint
+
+	Limit int
+	Page  int
 }
 
 // ConfigItemVersionCommand is one version of an item as somebody writes it.
@@ -105,7 +110,8 @@ func (s *ConfigItemApplicationService) List(
 	}
 
 	return s.items.List(ctx, repository.ConfigItemFilter{
-		ClassIDs: classes, Search: filter.Search, Limit: limit, Page: filter.Page,
+		ClassIDs: classes, Search: filter.Search, ContactID: filter.ContactID, OrganisationID: filter.OrganisationID,
+		Limit: limit, Page: filter.Page,
 	})
 }
 

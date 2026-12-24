@@ -119,7 +119,8 @@ func (h *ConfigItemHandler) detail(c *gofr.Context, item *service.ConfigItemWith
 }
 
 // List handles GET /api/v1/cmdb/items: a page of the items, narrowed by
-// ?class= - one class or several, comma-separated - and ?q=, by name.
+// ?class= - one class or several, comma-separated - ?q=, and ?contact= and
+// ?organisation=, by name.
 func (h *ConfigItemHandler) List(c *gofr.Context) (any, error) {
 	principal, err := h.authz.Require(c, model.PermAssetRead)
 	if err != nil {
@@ -141,6 +142,16 @@ func (h *ConfigItemHandler) List(c *gofr.Context) (any, error) {
 		classes = append(classes, class)
 	}
 
+	contact, err := queryUint(c, "contact")
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	organisation, err := queryUint(c, "organisation")
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	limit, err := strictInt(c.Param("limit"), "limit")
 	if err != nil {
 		return nil, toHTTPError(err)
@@ -152,7 +163,8 @@ func (h *ConfigItemHandler) List(c *gofr.Context) (any, error) {
 	}
 
 	items, total, err := h.items.List(c, principal, service.ConfigItemListFilter{
-		ClassIDs: classes, Search: c.Param("q"), Limit: limit, Page: page,
+		ClassIDs: classes, Search: c.Param("q"), ContactID: contact, OrganisationID: organisation,
+		Limit: limit, Page: page,
 	})
 	if err != nil {
 		return nil, toHTTPError(err)

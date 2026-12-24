@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"slices"
+	"strconv"
+	"time"
+)
 
 // CatalogCIClass lists the classes a configuration item can be of, as QubitDesk
 // keeps them in the general catalog: computer, hardware, location and the rest.
@@ -106,6 +110,43 @@ type ClassAttribute struct {
 	// Sub are the attributes that belong to each occurrence of this one: the
 	// IP addresses of one network interface, the version of one product.
 	Sub []ClassAttribute `json:"sub,omitempty"`
+}
+
+// KeysOf are the keys the definition's attributes of one type stand under, at
+// whatever level, each once.
+func (d *ClassDefinition) KeysOf(kind AttributeType) []string {
+	var keys []string
+
+	var collect func(attributes []ClassAttribute)
+
+	collect = func(attributes []ClassAttribute) {
+		for _, attribute := range attributes {
+			if attribute.Type == kind && !slices.Contains(keys, attribute.Key) {
+				keys = append(keys, attribute.Key)
+			}
+
+			collect(attribute.Sub)
+		}
+	}
+
+	collect(d.Attributes)
+
+	return keys
+}
+
+// Names says whether what an item written under the definition holds names a
+// record - a contact, an organisation - in an attribute of that type, at whatever
+// level.
+func (d *ClassDefinition) Names(data AttributeData, kind AttributeType, id uint) bool {
+	return namedIn(d.Attributes, data, kind, strconv.FormatUint(uint64(id), 10))
+}
+
+func namedIn(attributes []ClassAttribute, data AttributeData, kind AttributeType, id string) bool {
+	return slices.ContainsFunc(attributes, func(attribute ClassAttribute) bool {
+		return slices.ContainsFunc(data[attribute.Key], func(occurrence AttributeValue) bool {
+			return attribute.Type == kind && occurrence.Value == id || namedIn(attribute.Sub, occurrence.Sub, kind, id)
+		})
+	})
 }
 
 // The bounds a definition is held to: generous for anything a class describes,

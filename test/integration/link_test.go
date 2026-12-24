@@ -34,50 +34,8 @@ func TestRecordsAreLinkedOverHTTP(t *testing.T) {
 		"title": "Printer", "queueId": desk, "body": "It jams.",
 	}), http.StatusCreated).Data(t, &ticket)
 
-	item := func(name string) uint {
-		var classes struct {
-			Items []ciClass `json:"items"`
-		}
-
-		admin.must(admin.api(http.MethodGet, "/cmdb/classes", nil), http.StatusOK).Data(t, &classes)
-
-		var place ciClass
-
-		for _, class := range classes.Items {
-			if class.Name == "location" {
-				place = class
-			}
-		}
-
-		var definitions struct {
-			Items []classDefinition `json:"items"`
-		}
-
-		admin.must(admin.api(http.MethodGet, path("/cmdb/classes/", place.ID)+"/definitions", nil),
-			http.StatusOK).Data(t, &definitions)
-
-		listed := func(class string) uint {
-			var values struct {
-				Items []catalogItem `json:"items"`
-			}
-
-			admin.must(admin.api(http.MethodGet, "/general-catalog?class="+class, nil), http.StatusOK).Data(t, &values)
-
-			return values.Items[0].ID
-		}
-
-		var made configItem
-
-		admin.must(admin.api(http.MethodPost, "/cmdb/items", map[string]any{
-			"classId": place.ID, "name": name, "deploymentStateId": listed("ITSM::ConfigItem::DeploymentState"),
-			"incidentStateId": listed("ITSM::Core::IncidentState"),
-			"data":            leastData(t, definitions.Items[0].Attributes, listed),
-		}), http.StatusCreated, http.StatusOK).Data(t, &made)
-
-		return made.ID
-	}
-
-	office, depot := item("Head office"), item("Depot")
+	office := itemOf(t, admin, "location", "Head office", nil).ID
+	depot := itemOf(t, admin, "location", "Depot", nil).ID
 
 	var link linkedRecord
 

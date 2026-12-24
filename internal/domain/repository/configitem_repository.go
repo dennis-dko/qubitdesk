@@ -15,6 +15,13 @@ type ConfigItemFilter struct {
 	// Search narrows it to items whose name or number holds the words.
 	Search string
 
+	// ContactID and OrganisationID narrow it to items that name the contact or the
+	// organisation - either of them, where both are given - as the version they
+	// stand at says, in an attribute of that type of the definition it was written
+	// under.
+	ContactID      uint
+	OrganisationID uint
+
 	// Limit and Page choose the page: Limit items, the first page being 1.
 	Limit int
 	Page  int

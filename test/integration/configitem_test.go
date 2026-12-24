@@ -4,6 +4,7 @@ package integration
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"testing"
 )
@@ -70,6 +71,49 @@ func leastData(t *testing.T, attributes []classAttribute, listed func(class stri
 	}
 
 	return data
+}
+
+// itemOf makes an item of a shipped class, holding the least its definition asks
+// for and what say adds to that.
+func itemOf(t *testing.T, c *client, class, name string, say func(data map[string][]attributeValue)) configItem {
+	t.Helper()
+
+	var classes listOf[ciClass]
+
+	c.must(c.api(http.MethodGet, "/cmdb/classes", nil), http.StatusOK).Data(t, &classes)
+
+	at := slices.IndexFunc(classes.Items, func(shipped ciClass) bool { return shipped.Name == class })
+	if at < 0 {
+		t.Fatalf("no class %q ships: %+v", class, classes.Items)
+	}
+
+	var definitions listOf[classDefinition]
+
+	c.must(c.api(http.MethodGet, path("/cmdb/classes/", classes.Items[at].ID)+"/definitions", nil), http.StatusOK).
+		Data(t, &definitions)
+
+	listed := func(list string) uint {
+		var values listOf[catalogItem]
+
+		c.must(c.api(http.MethodGet, "/general-catalog?class="+list, nil), http.StatusOK).Data(t, &values)
+
+		return values.Items[0].ID
+	}
+
+	data := leastData(t, definitions.Items[0].Attributes, listed)
+	if say != nil {
+		say(data)
+	}
+
+	var made configItem
+
+	c.must(c.api(http.MethodPost, "/cmdb/items", map[string]any{
+		"classId": classes.Items[at].ID, "name": name, "data": data,
+		"deploymentStateId": listed("ITSM::ConfigItem::DeploymentState"),
+		"incidentStateId":   listed("ITSM::Core::IncidentState"),
+	}), http.StatusCreated, http.StatusOK).Data(t, &made)
+
+	return made
 }
 
 // Every shipped class takes an item under the definition it ships with, on

@@ -85,7 +85,7 @@ func newItemWorld(t *testing.T) itemWorld {
 		}
 	}
 
-	world.items = service.NewConfigItemApplicationService(memory.NewConfigItemRepository(), service.ConfigItemSources{
+	world.items = service.NewConfigItemApplicationService(memory.NewConfigItemRepository(definitions), service.ConfigItemSources{
 		Definitions: definitions, Catalog: catalog, Contacts: contacts,
 		Organisations: memory.NewOrganisationRepository(), Users: memory.NewUserRepository(),
 	})

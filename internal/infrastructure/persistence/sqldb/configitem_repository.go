@@ -88,6 +88,21 @@ func (r *ConfigItemRepository) List(
 	}
 
 	condition := strings.Join(where, " AND ")
+	skipped := (max(filter.Page, 1) - 1) * filter.Limit
+
+	if filter.ContactID != 0 || filter.OrganisationID != 0 {
+		named, err := r.naming(ctx, filter, condition, args)
+		if err != nil {
+			return nil, 0, err
+		}
+
+		first := min(skipped, len(named))
+		page := named[first:min(first+filter.Limit, len(named))]
+
+		items, err := r.selected(ctx, "id IN "+marks(len(page))+" ORDER BY name, id", arguments(page)...)
+
+		return items, uint(len(named)), err
+	}
 
 	var total uint
 
@@ -96,33 +111,35 @@ func (r *ConfigItemRepository) List(
 		return nil, 0, apperror.Internal(err)
 	}
 
-	page := max(filter.Page, 1)
-	args = append(args, filter.Limit, (page-1)*filter.Limit)
+	items, err := r.selected(ctx, condition+" ORDER BY name, id LIMIT ? OFFSET ?", append(args, filter.Limit, skipped)...)
 
-	rows, err := r.db.QueryContext(ctx, r.rebind(
-		"SELECT "+configItemColumns+" FROM config_items WHERE "+condition+" ORDER BY name, id LIMIT ? OFFSET ?"),
-		args...)
+	return items, total, err
+}
+
+// selected are the items a condition takes, in the order it says.
+func (r *ConfigItemRepository) selected(ctx context.Context, condition string, args ...any) ([]*model.ConfigItem, error) {
+	rows, err := r.db.QueryContext(ctx, r.rebind("SELECT "+configItemColumns+" FROM config_items WHERE "+condition), args...)
 	if err != nil {
-		return nil, 0, apperror.Internal(err)
+		return nil, apperror.Internal(err)
 	}
 	defer func() { _ = rows.Close() }()
 
-	items := make([]*model.ConfigItem, 0, filter.Limit)
+	items := make([]*model.ConfigItem, 0)
 
 	for rows.Next() {
 		item, scanErr := scanConfigItem(rows)
 		if scanErr != nil {
-			return nil, 0, apperror.Internal(scanErr)
+			return nil, apperror.Internal(scanErr)
 		}
 
 		items = append(items, item)
 	}
 
 	if err := rows.Err(); err != nil {
-		return nil, 0, apperror.Internal(err)
+		return nil, apperror.Internal(err)
 	}
 
-	return items, total, nil
+	return items, nil
 }
 
 func (r *ConfigItemRepository) GetByID(ctx context.Context, id uint) (*model.ConfigItem, error) {

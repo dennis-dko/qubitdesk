@@ -10950,7 +10950,7 @@
           "assets"
         ],
         "summary": "List the configuration items",
-        "description": "Needs `assets:read`. A page of the items by name, narrowed to a class with `class` and to those whose name or number holds `q`; `totalCount` is how many the filter allows.",
+        "description": "Needs `assets:read`. A page of the items by name, narrowed to a class with `class`, to those whose name or number holds `q`, and to those of somebody with `contact` and `organisation`; `totalCount` is how many the filter allows.",
         "parameters": [
           {
             "name": "class",
@@ -10967,6 +10967,22 @@
               "type": "string"
             },
             "description": "Words in the name or the number"
+          },
+          {
+            "name": "contact",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A contact the item names, by id, in an attribute of its class that holds a contact"
+          },
+          {
+            "name": "organisation",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "An organisation the item names likewise; asked for beside a `contact`, an item naming either is listed"
           },
           {
             "name": "limit",
