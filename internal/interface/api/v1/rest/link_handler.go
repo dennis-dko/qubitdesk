@@ -36,13 +36,17 @@ type LinkRequest struct {
 
 // LinkedRecordResponse is a link as the record asked about sees it: the link's
 // id and type, the record at its other end, and whether the record asked about
-// is the source, which decides how a directed type reads.
+// is the source, which decides how a directed type reads. Label is the other
+// end's number and name in one, for whoever read a link while it said nothing
+// else.
 type LinkedRecordResponse struct {
 	ID        uint      `json:"id"`
 	Type      string    `json:"type"`
 	Outward   bool      `json:"outward"`
 	Object    string    `json:"object"`
 	ObjectID  uint      `json:"objectId"`
+	Number    string    `json:"number"`
+	Name      string    `json:"name"`
 	Label     string    `json:"label"`
 	CreatedAt time.Time `json:"createdAt"`
 }
@@ -50,7 +54,8 @@ type LinkedRecordResponse struct {
 func newLinkedRecordResponse(record *service.LinkedRecord) LinkedRecordResponse {
 	return LinkedRecordResponse{
 		ID: record.Link.ID, Type: string(record.Link.Type), Outward: record.Outward, Object: string(record.Object),
-		ObjectID: record.ID, Label: record.Label, CreatedAt: record.Link.CreatedAt,
+		ObjectID: record.ID, Number: record.Number, Name: record.Name, Label: record.Number + " " + record.Name,
+		CreatedAt: record.Link.CreatedAt,
 	}
 }
 

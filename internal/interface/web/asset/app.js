@@ -2970,8 +2970,9 @@ function searchTextOf(row) {
 }
 
 /**
- * What a cell shows, which is what a search, a filter and a sort read: a picker
- * in it shows the one value chosen, where its text is every value it offers.
+ * What a cell shows, which is what a search, a filter and a sort read: a sign
+ * shows the words it stands for, and a picker the one value chosen, where its
+ * text is every value it offers.
  * Read as its text, the role picker in an administrator's accounts table was
  * every role run together, so the role filter offered that as one choice, a
  * search for a role found every account and sorting by role changed nothing.
@@ -2980,6 +2981,7 @@ function shownText(node) {
   if (!node) return '';
   if (node instanceof HTMLSelectElement) return node.selectedOptions[0]?.textContent ?? '';
   if (node.nodeType !== Node.ELEMENT_NODE) return node.textContent;
+  if (node.getAttribute('role') === 'img') return node.getAttribute('aria-label') ?? '';
 
   return [...node.childNodes].map(shownText).join('');
 }
@@ -12022,7 +12024,6 @@ async function openConfigItem(id) {
   drawItemVersions();
 
   const linked = $('#configitem-links');
-  offerLinkKinds($('#form-configitem-link'));
   linked.hidden = false;
   await drawLinks(linked, 'configitem', item.id, can('assets:write'));
 }
@@ -12447,202 +12448,6 @@ function wireConfigItems() {
   wireTicketMerge();
 }
 
-// --------------------------------------------------------------------- links
-
-/**
- * How a link reads, by its type: from the record that is its source and from
- * the one that is its target. Normal reads the same both ways.
- */
-const LINK_WORDS = {
-  Normal: { out: () => t('link.normal', 'relevant to'), in: () => t('link.normal', 'relevant to') },
-  ParentChild: { out: () => t('link.parentOf', 'parent of'), in: () => t('link.childOf', 'child of') },
-  DependsOn: { out: () => t('link.dependsOn', 'depends on'), in: () => t('link.requiredFor', 'required for') },
-};
-
-/**
- * The kinds of record a link reaches: how one is searched for and with which
- * right, how it is written, and how it is opened - by its address where it has
- * one.
- */
-const LINK_KINDS = {
-  ticket: {
-    path: '/tickets',
-    right: 'tickets:read',
-    describe: (ticket) => `${ticket.number} ${ticket.title}`,
-    name: () => t('link.aTicket', 'a ticket'),
-    address: (id) => `tickets/${id}`,
-  },
-  configitem: {
-    path: '/cmdb/items',
-    right: 'assets:read',
-    describe: (item) => `${item.number} ${item.name}`,
-    name: () => t('link.anItem', 'a configuration item'),
-    open: (id) => { switchView('assets'); return openConfigItem(id); },
-  },
-  change: {
-    path: '/changes',
-    right: 'changes:read',
-    describe: (change) => `${change.number} ${change.title}`,
-    name: () => t('link.aChange', 'a change'),
-    open: (id) => { switchView('changes'); return openItsmChange(id); },
-  },
-};
-
-/**
- * Offers a link form only the kinds of record its reader may search for - the
- * right a link to one is made with - and chooses the first of them where the
- * one chosen is not offered, taking what was found of that one with it.
- */
-function offerLinkKinds(form) {
-  const select = form.elements.object;
-
-  for (const option of select.options) option.hidden = !can(LINK_KINDS[option.value].right);
-
-  if (select.selectedOptions[0]?.hidden) {
-    select.value = [...select.options].find((option) => !option.hidden)?.value ?? '';
-    forgetLinkChoice(form);
-  }
-}
-
-/**
- * Draws a record's links into its section: how each reads from here, the record
- * at its other end, which opens it, and - where the reader may change this
- * record - the way to undo it and to link another.
- */
-async function drawLinks(section, object, id, canChange) {
-  const newest = beginLoad(section);
-  const links = (await api(`/links?object=${object}&record=${id}`))?.items ?? [];
-  if (!newest()) return;
-
-  const list = section.querySelector('.link-list');
-
-  section.dataset.object = object;
-  section.dataset.record = String(id);
-
-  list.replaceChildren(...links.map((link) => el('li', {},
-    el('span', { class: 'muted', text: LINK_WORDS[link.type]?.[link.outward ? 'out' : 'in']() ?? link.type }),
-    ' ',
-    linkToRecord(link),
-    canChange ? ' ' : null,
-    canChange ? el('button', {
-      type: 'button',
-      class: 'link',
-      text: t('link.undo', 'undo'),
-      onclick: () => mutate(() => api(`/links/${link.id}?object=${object}&record=${id}`, { method: 'DELETE' }),
-        t('msg.unlinked', 'Link undone'), () => drawLinks(section, object, id, canChange)),
-    }) : null)));
-
-  if (!links.length) list.append(el('li', { class: 'muted', text: t('link.none', 'Nothing linked yet.') }));
-  countOnTheTab(section, links.length);
-
-  const form = section.querySelector('form');
-  if (form) {
-    form.hidden = !canChange;
-    form.dataset.canChange = canChange ? 'yes' : '';
-  }
-}
-
-/** What a link names, pressed to open it. */
-function linkToRecord(link) {
-  const kind = LINK_KINDS[link.object];
-
-  return kind?.address
-    ? el('a', { class: 'link', href: `#${kind.address(link.objectId)}`, text: link.label })
-    : el('button', {
-      type: 'button',
-      class: 'link',
-      text: link.label,
-      onclick: () => kind?.open(link.objectId)?.catch((err) => toastFailure(err)),
-    });
-}
-
-/** Empties a record's links, for a record closed or a reader gone. */
-function forgetLinks(section) {
-  section.querySelector('.link-list').replaceChildren();
-  delete section.dataset.object;
-  delete section.dataset.record;
-  dropLoads(section);
-  countOnTheTab(section, null);
-
-  const form = section.querySelector('form');
-  if (form) {
-    form.reset();
-    forgetLinkChoice(form);
-  }
-}
-
-/**
- * Puts a link form's choice of record back to nothing, with whatever a search
- * is still bringing for it. What was found is of the kind the form named when
- * it was asked for, and once the form names another, a record chosen from it
- * would link the record of that kind that happens to have its id.
- */
-function forgetLinkChoice(form) {
-  form.elements.record.replaceChildren(el('option', { value: '', text: '–' }));
-  dropLoads(form.elements.record);
-}
-
-/**
- * Wires a section's form: the types in the words they read with from here, a
- * search for the record to link, which fills the choice, and the link made from
- * the record the section shows.
- */
-function wireLinkForm(section) {
-  const form = section.querySelector('form');
-  if (!form) return;
-
-  const kind = () => form.elements.object.value;
-  let pending;
-
-  const offer = async () => {
-    const asked = kind();
-    const query = new URLSearchParams({ q: form.elements.find.value.trim(), limit: String(SEARCH_OFFERS) });
-    const newest = beginLoad(form.elements.record);
-    const found = (await api(`${LINK_KINDS[asked].path}?${query}`))?.items ?? [];
-    if (!newest()) return;
-
-    form.elements.record.replaceChildren(el('option', { value: '', text: '–' }),
-      ...found
-        .filter((record) => !(asked === section.dataset.object && String(record.id) === section.dataset.record))
-        .map((record) => el('option', { value: String(record.id), text: LINK_KINDS[asked].describe(record) })));
-  };
-
-  const types = () => fillSelect(form.elements.type, Object.keys(LINK_WORDS)
-    .map((type) => ({ value: type, label: LINK_WORDS[type].out() })), { labelKey: 'label', valueKey: 'value' });
-
-  types();
-  redrawable(`linkTypes:${section.getAttribute('id')}`, types);
-
-  forgetLinkChoice(form);
-  form.elements.find.addEventListener('input', () => {
-    clearTimeout(pending);
-    pending = setTimeout(() => offer().catch((err) => toastFailure(err)), 250);
-  });
-  form.elements.object.addEventListener('change', () => {
-    forgetLinkChoice(form);
-    offer().catch((err) => toastFailure(err));
-  });
-
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-
-    const object = section.dataset.object;
-    const id = Number(section.dataset.record);
-    const body = {
-      sourceObject: object, sourceId: id, targetObject: kind(),
-      targetId: Number(form.elements.record.value) || 0, type: form.elements.type.value,
-    };
-
-    mutate(() => api('/links', { method: 'POST', body: JSON.stringify(body) }), t('msg.linked', 'Linked'),
-      async () => {
-        form.reset();
-        types();
-        forgetLinkChoice(form);
-        await drawLinks(section, object, id, form.dataset.canChange === 'yes');
-      });
-  });
-}
-
 // ------------------------------------------------------------------ changes
 
 /**
@@ -12860,7 +12665,6 @@ async function openItsmChange(id) {
   drawWorkOrders(orders?.items ?? []);
 
   const linked = $('#itsmchange-links');
-  offerLinkKinds($('#form-itsmchange-link'));
   linked.hidden = false;
   await drawLinks(linked, 'change', change.id, can('changes:write'));
 }

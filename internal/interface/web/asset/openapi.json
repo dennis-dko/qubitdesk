@@ -11193,7 +11193,7 @@
           "assets"
         ],
         "summary": "The links of one record",
-        "description": "Every link of the record whose other end the caller can read: a ticket takes tickets:read and its queue, a configuration item assets:read. What the caller may not see is left out.",
+        "description": "Every link of the record whose other end the caller can read: a ticket takes `tickets:read` and its queue, a configuration item `assets:read` and its class, a change `changes:read`. What the caller may not see is left out, and so is a ticket that was merged into another or removed. A link names the record at its other end by its kind, id, number and name, and says with `outward` whether the record asked about is the link's source, which decides how a directed type reads: the target of a ParentChild is the child, the target of a DependsOn what the source depends on.",
         "parameters": [
           {
             "name": "object",
@@ -11203,10 +11203,11 @@
               "type": "string",
               "enum": [
                 "ticket",
-                "configitem"
+                "configitem",
+                "change"
               ]
             },
-            "description": "The kind of record: ticket or configitem"
+            "description": "The kind of record: ticket, configitem or change"
           },
           {
             "name": "record",
@@ -11248,7 +11249,8 @@
                     "type": "string",
                     "enum": [
                       "ticket",
-                      "configitem"
+                      "configitem",
+                      "change"
                     ]
                   },
                   "sourceId": {
@@ -11258,7 +11260,8 @@
                     "type": "string",
                     "enum": [
                       "ticket",
-                      "configitem"
+                      "configitem",
+                      "change"
                     ]
                   },
                   "targetId": {
@@ -11315,10 +11318,11 @@
               "type": "string",
               "enum": [
                 "ticket",
-                "configitem"
+                "configitem",
+                "change"
               ]
             },
-            "description": "The kind of record: ticket or configitem"
+            "description": "The kind of record: ticket, configitem or change"
           },
           {
             "name": "record",

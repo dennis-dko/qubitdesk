@@ -2531,7 +2531,7 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
   .read-down tr > td[data-column]:is(:empty, .nobody) { display: none; }
 
   .read-down tr > td[data-column]:is([data-column="priority"], [data-column="unread"], [data-column="watching"],
-  [data-column="number"], [data-column="locked"], [data-column="preview"], [data-column="action"], [data-column="article"]) {
+  [data-column="number"], [data-column="locked"], [data-column="kind"], [data-column="action"], [data-column="article"], .actions) {
     color: inherit;
     order: 0;
   }
@@ -2553,7 +2553,8 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
   .read-down .under::before { content: ', '; }
 
   .read-down tr.opens > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
-  [data-column="age"], [data-column="contact"], [data-column="created"])::before { content: attr(data-label) ': '; }
+  [data-column="age"], [data-column="contact"], [data-column="created"])::before,
+  .read-down td[data-column="as"]::before { content: attr(data-label) ': '; }
 }
 
 /* A record's heading takes the focus as its screen opens, which is where reading
@@ -3600,9 +3601,7 @@ fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
 .ci-choice > * { flex: 1 1 160px; min-width: 0; }
 .ci-sub { flex: 1 1 100%; padding-left: 12px; }
 
-/* A record's links, one a line: how the link reads, the record it reaches, and
-   the way to undo it. */
-.link-list { display: grid; gap: 4px; list-style: none; margin: 0 0 10px; padding: 0; }
+.links > form { margin-top: var(--line-space); }
 
 /* Never wider than what holds it: a window on a 320-pixel telephone leaves a
    form 208 pixels, and a column of 220 dragged the notification's, the plan's

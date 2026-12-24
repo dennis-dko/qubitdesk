@@ -82,7 +82,6 @@ async function openTicket(id, how) {
 async function drawTicketLinks(ticket) {
   if (!can('assets:read', 'changes:read')) return;
 
-  offerLinkKinds($('#form-ticket-link'));
   await drawLinks($('#ticket-links'), 'ticket', ticket.id, canWorkOn(ticket));
 }
 

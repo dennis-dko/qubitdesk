@@ -1460,13 +1460,24 @@
            opening where it is kept, and the way to link another where the reader works
            the ticket. -->
       <div class="card links" id="ticket-links" data-tab="links" hidden>
-        <ul class="link-list"></ul>
+        <div class="table-wrap">
+          <table id="table-ticket-link" class="read-down">
+            <thead><tr>
+              <th data-column="kind" data-filter data-i18n="field.type">Type</th>
+              <th data-column="number" data-i18n="field.number">Number</th>
+              <th data-column="title" data-i18n="field.name">Name</th>
+              <th data-column="as" data-i18n="link.as">Linked as</th>
+              <th data-column="undo" class="actions" data-i18n="field.action">Action</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
         <form method="post" class="form" id="form-ticket-link" hidden>
           <div class="grid">
-            <label data-i18n="link.type">Link<select name="type"></select></label>
-            <label data-i18n="link.kind">To<select name="object"><option value="configitem" data-i18n="link.anItem">a configuration item</option><option value="change" data-i18n="link.aChange">a change</option></select></label>
+            <label data-i18n="link.with">Link with<select name="object"><option value="configitem" data-i18n="entity.configitem">Configuration item</option><option value="change" data-i18n="entity.change">Change</option></select></label>
             <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.findHint" placeholder="name or number"></label>
             <label data-i18n="link.record">Record<select name="record" required></select></label>
+            <label data-i18n="link.as">Linked as<select name="type"></select></label>
           </div>
           <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
         </form>
@@ -2768,13 +2779,24 @@
         </div>
         <section class="links" id="configitem-links" hidden>
           <h3 data-i18n="link.title">Linked objects</h3>
-          <ul class="link-list"></ul>
+          <div class="table-wrap">
+            <table id="table-configitem-link" class="read-down">
+              <thead><tr>
+                <th data-column="kind" data-filter data-i18n="field.type">Type</th>
+                <th data-column="number" data-i18n="field.number">Number</th>
+                <th data-column="title" data-i18n="field.name">Name</th>
+                <th data-column="as" data-i18n="link.as">Linked as</th>
+                <th data-column="undo" class="actions" data-i18n="field.action">Action</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
           <form method="post" class="form" id="form-configitem-link" hidden>
             <div class="grid">
-              <label data-i18n="link.type">Link<select name="type"></select></label>
-              <label data-i18n="link.kind">To<select name="object"><option value="ticket" data-i18n="link.aTicket">a ticket</option><option value="configitem" data-i18n="link.anItem">a configuration item</option><option value="change" data-i18n="link.aChange">a change</option></select></label>
+              <label data-i18n="link.with">Link with<select name="object"><option value="ticket" data-i18n="entity.ticket">Ticket</option><option value="configitem" data-i18n="entity.configitem">Configuration item</option><option value="change" data-i18n="entity.change">Change</option></select></label>
               <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.findHint" placeholder="name or number"></label>
               <label data-i18n="link.record">Record<select name="record" required></select></label>
+              <label data-i18n="link.as">Linked as<select name="type"></select></label>
             </div>
             <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
           </form>
@@ -2989,13 +3011,24 @@
         </section>
         <section class="links" id="itsmchange-links" hidden>
           <h3 data-i18n="link.title">Linked objects</h3>
-          <ul class="link-list"></ul>
+          <div class="table-wrap">
+            <table id="table-itsmchange-link" class="read-down">
+              <thead><tr>
+                <th data-column="kind" data-filter data-i18n="field.type">Type</th>
+                <th data-column="number" data-i18n="field.number">Number</th>
+                <th data-column="title" data-i18n="field.name">Name</th>
+                <th data-column="as" data-i18n="link.as">Linked as</th>
+                <th data-column="undo" class="actions" data-i18n="field.action">Action</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
           <form method="post" class="form" id="form-itsmchange-link" hidden>
             <div class="grid">
-              <label data-i18n="link.type">Link<select name="type"></select></label>
-              <label data-i18n="link.kind">To<select name="object"><option value="ticket" data-i18n="link.aTicket">a ticket</option><option value="configitem" data-i18n="link.anItem">a configuration item</option><option value="change" data-i18n="link.aChange">a change</option></select></label>
+              <label data-i18n="link.with">Link with<select name="object"><option value="ticket" data-i18n="entity.ticket">Ticket</option><option value="configitem" data-i18n="entity.configitem">Configuration item</option><option value="change" data-i18n="entity.change">Change</option></select></label>
               <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.findHint" placeholder="name or number"></label>
               <label data-i18n="link.record">Record<select name="record" required></select></label>
+              <label data-i18n="link.as">Linked as<select name="type"></select></label>
             </div>
             <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
           </form>
@@ -4269,6 +4302,7 @@
   <script src="/ticketcounter.js"></script>
   <script src="/record.js"></script>
   <script src="/csv.js"></script>
+  <script src="/link.js"></script>
   <script src="/conversation.js"></script>
   <script src="/tickethistory.js"></script>
   <script src="/ticket.js"></script>

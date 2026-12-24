@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
@@ -65,7 +66,8 @@ func TestALinkJoinsATicketAndAnItemSeenFromBothEnds(t *testing.T) {
 		t.Fatalf("the agent linking the printer's ticket to the laptop: %v", err)
 	}
 
-	if made.Object != model.LinkConfigItem || made.ID != w.laptop || !made.Outward || made.Label == "" {
+	if made.Object != model.LinkConfigItem || made.ID != w.laptop || !made.Outward || made.Number == "" ||
+		made.Name != "Erika's laptop" {
 		t.Errorf("the link was answered as %+v", made)
 	}
 
@@ -76,7 +78,7 @@ func TestALinkJoinsATicketAndAnItemSeenFromBothEnds(t *testing.T) {
 
 	fromItem, err := w.links.Of(ctx, w.f.agent, model.LinkConfigItem, w.laptop)
 	if err != nil || len(fromItem) != 1 || fromItem[0].ID != w.desk.ID || fromItem[0].Outward ||
-		fromItem[0].Label != w.desk.Number+" Printer" {
+		fromItem[0].Number != w.desk.Number || fromItem[0].Name != "Printer" {
 		t.Errorf("from the item the links read %+v (%v)", fromItem, err)
 	}
 }
@@ -112,6 +114,43 @@ func TestALinkToWhatTheCallerMayNotSeeIsLeftOut(t *testing.T) {
 	if _, err := w.links.Of(ctx, w.f.agent, model.LinkTicket, w.board.ID); apperror.KindOf(err) !=
 		apperror.KindNotFound {
 		t.Errorf("the agent reading the links of a ticket they do not reach was answered %v, want not found", err)
+	}
+}
+
+// A ticket that was merged into another or removed is one nobody works on any more, and a
+// record's links lead to none: ten merged into one would stand among them with nothing in
+// them. From the merged ticket itself they lead where they led.
+func TestNoLinkLeadsToATicketThatWasMergedOrRemoved(t *testing.T) {
+	ctx := context.Background()
+	w := newLinkWorld(t)
+
+	removed, err := w.f.stateRepo.Save(ctx, &model.TicketState{Name: "removed", Type: model.StateTypeRemoved, Valid: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	again, spam := w.f.open(t, w.f.admin, w.f.desk, "Printer again"), w.f.open(t, w.f.admin, w.f.desk, "You have won")
+
+	for _, ticket := range []*model.Ticket{w.desk, again, spam} {
+		if _, err := w.link(w.f.admin, model.LinkTicket, ticket.ID, model.LinkConfigItem, w.laptop, model.LinkNormal); err != nil {
+			t.Fatalf("linking %q to the laptop: %v", ticket.Title, err)
+		}
+	}
+
+	if _, err := w.f.tickets.MergeTicket(ctx, w.f.admin, again.ID, command.MergeTicketCommand{IntoID: w.desk.ID}); err != nil {
+		t.Fatalf("merging the second into the first: %v", err)
+	}
+
+	if _, err := w.f.tickets.UpdateTicket(ctx, w.f.admin, spam.ID, command.UpdateTicketCommand{StateID: &removed.ID}); err != nil {
+		t.Fatalf("removing the third: %v", err)
+	}
+
+	if seen, err := w.links.Of(ctx, w.f.admin, model.LinkConfigItem, w.laptop); err != nil || len(seen) != 1 || seen[0].ID != w.desk.ID {
+		t.Errorf("the laptop is linked to %+v (%v), want the first ticket alone", seen, err)
+	}
+
+	if from, err := w.links.Of(ctx, w.f.admin, model.LinkTicket, again.ID); err != nil || len(from) != 1 || from[0].ID != w.laptop {
+		t.Errorf("the merged ticket is linked to %+v (%v), want the laptop", from, err)
 	}
 }
 

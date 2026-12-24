@@ -13,6 +13,8 @@ type linkedRecord struct {
 	Outward  bool   `json:"outward"`
 	Object   string `json:"object"`
 	ObjectID uint   `json:"objectId"`
+	Number   string `json:"number"`
+	Name     string `json:"name"`
 	Label    string `json:"label"`
 }
 
@@ -84,7 +86,7 @@ func TestRecordsAreLinkedOverHTTP(t *testing.T) {
 		"type": "Normal",
 	}), http.StatusCreated, http.StatusOK).Data(t, &link)
 
-	if link.ObjectID != office || !link.Outward || link.Label == "" {
+	if link.ObjectID != office || !link.Outward || link.Name != "Head office" || link.Label != link.Number+" Head office" {
 		t.Errorf("the link was answered as %+v", link)
 	}
 

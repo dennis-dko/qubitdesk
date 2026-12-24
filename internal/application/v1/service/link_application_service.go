@@ -18,8 +18,9 @@ import (
 // able to change, to one the caller can read. Reading a record's links leaves
 // out every end the caller may not see, as that record would be not found to
 // them: a link to a ticket in a queue they do not reach says nothing about it,
-// not even that it is there. Undoing a link takes the right to change the
-// record it is undone through. The rights themselves are the handler's to ask,
+// not even that it is there. It leaves out a ticket nobody works on any more as
+// well, merged into another or removed. Undoing a link takes the right to change
+// the record it is undone through. The rights themselves are the handler's to ask,
 // because which ones depends on the kinds a request names; here a record the
 // caller lacks the right to read is simply one they do not see.
 type LinkApplicationService struct {
@@ -59,25 +60,29 @@ type LinkCommand struct {
 }
 
 // LinkedRecord is a link as one of its ends sees it: the record at the other
-// end and what it is called, and whether the end asked about is the link's
-// source, which decides how a directed link reads.
+// end, by its number and what it is called, and whether the end asked about is
+// the link's source, which decides how a directed link reads.
 type LinkedRecord struct {
 	Link    *model.Link
 	Object  model.LinkObject
 	ID      uint
-	Label   string
+	Number  string
+	Name    string
 	Outward bool
+
+	// over is what linkEnd says of it.
+	over bool
 }
 
 // Of is the links of a record the caller can read, each to a record the caller
-// can read as well.
+// can read as well, and to no ticket that was merged into another or removed.
 func (s *LinkApplicationService) Of(
 	ctx context.Context,
 	caller *Principal,
 	object model.LinkObject,
 	id uint,
 ) ([]*LinkedRecord, error) {
-	if _, err := s.label(ctx, caller, object, id, false); err != nil {
+	if _, err := s.end(ctx, caller, object, id, false); err != nil {
 		return nil, err
 	}
 
@@ -98,7 +103,9 @@ func (s *LinkApplicationService) Of(
 			return nil, err
 		}
 
-		records = append(records, &record)
+		if !record.over {
+			records = append(records, &record)
+		}
 	}
 
 	return records, nil
@@ -128,11 +135,11 @@ func (s *LinkApplicationService) Create(ctx context.Context, caller *Principal, 
 		return nil, apperror.Invalidf("a record is not linked to itself").WithCode("linkToItself")
 	}
 
-	if _, err := s.label(ctx, caller, cmd.SourceObject, cmd.SourceID, true); err != nil {
+	if _, err := s.end(ctx, caller, cmd.SourceObject, cmd.SourceID, true); err != nil {
 		return nil, err
 	}
 
-	if _, err := s.label(ctx, caller, cmd.TargetObject, cmd.TargetID, false); err != nil {
+	if _, err := s.end(ctx, caller, cmd.TargetObject, cmd.TargetID, false); err != nil {
 		return nil, err
 	}
 
@@ -184,7 +191,7 @@ func (s *LinkApplicationService) Delete(
 		return apperror.NotFound("link", strconv.FormatUint(uint64(linkID), 10))
 	}
 
-	if _, err := s.label(ctx, caller, object, id, true); err != nil {
+	if _, err := s.end(ctx, caller, object, id, true); err != nil {
 		return err
 	}
 
@@ -205,22 +212,30 @@ func (s *LinkApplicationService) seenFrom(
 		record = LinkedRecord{Link: link, Object: link.SourceObject, ID: link.SourceID}
 	}
 
-	label, err := s.label(ctx, caller, record.Object, record.ID, false)
-	record.Label = label
+	end, err := s.end(ctx, caller, record.Object, record.ID, false)
+	record.Number, record.Name, record.over = end.number, end.name, end.over
 
 	return record, err
 }
 
-// label is what a record is called, where the caller may read it - or change
+// linkEnd is a record a link can name: its number, what it is called, and
+// whether it is a ticket nobody works on any more, merged into another or
+// removed.
+type linkEnd struct {
+	number, name string
+	over         bool
+}
+
+// end is a record at an end of a link, where the caller may read it - or change
 // it, where change is asked. A record that is not there, or not there for the
 // caller, is not found.
-func (s *LinkApplicationService) label(
+func (s *LinkApplicationService) end(
 	ctx context.Context,
 	caller *Principal,
 	object model.LinkObject,
 	id uint,
 	change bool,
-) (string, error) {
+) (linkEnd, error) {
 	switch object {
 	case model.LinkTicket:
 		right := model.PermTicketRead
@@ -229,15 +244,21 @@ func (s *LinkApplicationService) label(
 		}
 
 		if !caller.Can(right) {
-			return "", apperror.NotFound("ticket", strconv.FormatUint(uint64(id), 10))
+			return linkEnd{}, apperror.NotFound("ticket", strconv.FormatUint(uint64(id), 10))
 		}
 
 		ticket, _, err := s.tickets.reached(ctx, caller, id, change)
 		if err != nil {
-			return "", err
+			return linkEnd{}, err
 		}
 
-		return ticket.Number + " " + ticket.Title, nil
+		state, err := s.tickets.states.GetByID(ctx, ticket.StateID)
+		if err != nil {
+			return linkEnd{}, err
+		}
+
+		return linkEnd{number: ticket.Number, name: ticket.Title,
+			over: state.Type == model.StateTypeMerged || state.Type == model.StateTypeRemoved}, nil
 	case model.LinkConfigItem:
 		right := model.PermAssetRead
 		if change {
@@ -245,15 +266,15 @@ func (s *LinkApplicationService) label(
 		}
 
 		if !caller.Can(right) {
-			return "", apperror.NotFound("configitem", strconv.FormatUint(uint64(id), 10))
+			return linkEnd{}, apperror.NotFound("configitem", strconv.FormatUint(uint64(id), 10))
 		}
 
 		item, err := s.items.reached(ctx, caller, id, change)
 		if err != nil {
-			return "", err
+			return linkEnd{}, err
 		}
 
-		return item.Number + " " + item.Name, nil
+		return linkEnd{number: item.Number, name: item.Name}, nil
 	case model.LinkChange:
 		right := model.PermChangeRead
 		if change {
@@ -261,16 +282,16 @@ func (s *LinkApplicationService) label(
 		}
 
 		if s.changes == nil || !caller.Can(right) {
-			return "", apperror.NotFound("change", strconv.FormatUint(uint64(id), 10))
+			return linkEnd{}, apperror.NotFound("change", strconv.FormatUint(uint64(id), 10))
 		}
 
 		found, err := s.changes.Get(ctx, id)
 		if err != nil {
-			return "", err
+			return linkEnd{}, err
 		}
 
-		return found.Number + " " + found.Title, nil
+		return linkEnd{number: found.Number, name: found.Title}, nil
 	}
 
-	return "", apperror.InvalidFields("object")
+	return linkEnd{}, apperror.InvalidFields("object")
 }
