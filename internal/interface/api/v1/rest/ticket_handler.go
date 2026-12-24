@@ -79,7 +79,8 @@ type TicketResponse struct {
 }
 
 // TicketDetailResponse is one ticket with what is read about it beside: the
-// time noted on it, where an answer by mail goes and its dynamic fields.
+// time noted on it, where an answer by mail goes, its dynamic fields and how the
+// promises of its service level stand.
 type TicketDetailResponse struct {
 	TicketResponse
 
@@ -93,6 +94,10 @@ type TicketDetailResponse struct {
 	// Fields are the values of the ticket's dynamic fields, by field name, as
 	// they are kept; read with one ticket rather than with a list.
 	Fields map[string][]string `json:"fields"`
+
+	// Promises are what its service level promises it, as they stand at the
+	// moment it is read; none for a ticket under no level.
+	Promises []PromiseResponse `json:"promises"`
 }
 
 // CreateTicketRequest opens a ticket with the article it starts from.
@@ -448,9 +453,14 @@ func (h *TicketHandler) detail(c *gofr.Context, caller *service.Principal, id ui
 		return nil, toHTTPError(err)
 	}
 
+	promises, err := h.tickets.Promises(c, ticket)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	return TicketDetailResponse{
 		TicketResponse: newTicketResponse(ticket, names, marks[id]), AccountedMinutes: minutes,
-		ContactAddress: address, Fields: fields,
+		ContactAddress: address, Fields: fields, Promises: newPromiseResponses(promises),
 	}, nil
 }
 

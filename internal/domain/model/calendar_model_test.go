@@ -210,6 +210,74 @@ func TestBeforeIsTheDeadlineTurnedRound(t *testing.T) {
 	}
 }
 
+// Between is the service time from one moment to another, counted in the working
+// hours only, and turned round where the second comes first.
+func TestTheTimeBetweenTwoMomentsIsCountedInWorkingHoursOnly(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	at := func(month time.Month, day, hour, minute int) time.Time {
+		return time.Date(2026, month, day, hour, minute, 0, 0, berlin)
+	}
+
+	calendar := Calendar{Hours: officeHours(), FreeDays: []FreeDay{
+		{Day: time.Date(2026, time.November, 17, 0, 0, 0, 0, time.UTC), Name: "Works outing"},
+	}}
+
+	for _, tc := range []struct {
+		name     string
+		from, to time.Time
+		place    string
+		want     time.Duration
+	}{
+		{"within the morning", at(time.November, 16, 10, 0), at(time.November, 16, 11, 0), "", time.Hour},
+		{"across the lunch break", at(time.November, 16, 11, 30), at(time.November, 16, 13, 30), "", time.Hour},
+		{"within the lunch break", at(time.November, 16, 12, 10), at(time.November, 16, 12, 40), "", 0},
+		{"across the weekend", at(time.November, 20, 16, 0), at(time.November, 23, 9, 0), "", 2 * time.Hour},
+		{"over a Saturday", at(time.November, 21, 9, 0), at(time.November, 21, 15, 0), "", 0},
+		{"across a free day of its own", at(time.November, 16, 16, 30), at(time.November, 18, 8, 30), "", time.Hour},
+		{"across Christmas in Bavaria", at(time.December, 24, 16, 0), at(time.December, 28, 9, 0),
+			HolidayPlace("DE", "BY"), 2 * time.Hour},
+		{"no time at all", at(time.November, 16, 10, 0), at(time.November, 16, 10, 0), "", 0},
+		{"backwards across the weekend", at(time.November, 23, 9, 0), at(time.November, 20, 16, 0), "", -2 * time.Hour},
+	} {
+		if got := calendar.Between(tc.from, tc.to, berlin, tc.place); got != tc.want {
+			t.Errorf("%s: %v passed, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// What Deadline adds, Between finds again, from any moment of a week in which the
+// clocks change - in the office's hours and around the clock.
+func TestTheTimeBetweenAStartAndItsDeadlineIsWhatWasCounted(t *testing.T) {
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var always []WorkingHours
+	for day := time.Sunday; day <= time.Saturday; day++ {
+		always = append(always, WorkingHours{Weekday: day, From: 0, To: MinutesPerDay})
+	}
+
+	for name, calendar := range map[string]Calendar{"office": {Hours: officeHours()}, "always": {Hours: always}} {
+		for hour := 0; hour < 24*9; hour += 5 {
+			start := time.Date(2026, time.March, 23, 0, 7, 0, 0, berlin).Add(time.Duration(hour) * time.Hour)
+
+			for _, minutes := range []int{1, 45, 240, 600, 3000} {
+				due, _ := calendar.Deadline(start, minutes, berlin, "")
+
+				if got := calendar.Between(start, due, berlin, ""); got != time.Duration(minutes)*time.Minute {
+					t.Errorf("%s: %v passed from %v to %v, want the %d minutes it was counted by",
+						name, got, start, due.In(berlin), minutes)
+				}
+			}
+		}
+	}
+}
+
 // Where the clocks go forward at midnight, that day has no midnight to start
 // from: in Santiago and on the Azores the Sunday begins at one. A deadline and
 // its opposite are found across it all the same, the hours of the Sunday itself

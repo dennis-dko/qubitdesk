@@ -172,6 +172,44 @@ func (c Calendar) Before(end time.Time, minutes int, zone *time.Location, holida
 	return time.Time{}, false
 }
 
+// Between is how much service time passes from one moment to another, counted in
+// the calendar's working hours as Deadline counts it, and less than nothing where
+// the second moment comes first.
+func (c Calendar) Between(from, to time.Time, zone *time.Location, holidayPlace string) time.Duration {
+	if to.Before(from) {
+		return -c.Between(to, from, zone, holidayPlace)
+	}
+
+	var passed time.Duration
+
+	last := CalendarDay(to.In(zone))
+	free := freeDays{calendar: c, place: holidayPlace}
+
+	for day := CalendarDay(from.In(zone)); !day.After(last); day = day.AddDate(0, 0, 1) {
+		if free.holds(day) {
+			continue
+		}
+
+		for _, stretch := range c.stretchesOf(day.Weekday()) {
+			begins, ends := wallClock(day, stretch.From, zone), wallClock(day, stretch.To, zone)
+
+			if begins.Before(from) {
+				begins = from
+			}
+
+			if ends.After(to) {
+				ends = to
+			}
+
+			if ends.After(begins) {
+				passed += ends.Sub(begins)
+			}
+		}
+	}
+
+	return passed
+}
+
 // stretchesOf is a weekday's working hours, earliest first.
 func (c Calendar) stretchesOf(weekday time.Weekday) []WorkingHours {
 	var stretches []WorkingHours

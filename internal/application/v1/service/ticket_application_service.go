@@ -61,6 +61,9 @@ type TicketService interface {
 	// ContactAddress is the address an answer by mail is offered to where the
 	// customer has not written by mail.
 	ContactAddress(ctx context.Context, ticket *model.Ticket) (string, error)
+	// Promises are the promises the ticket's service level makes it, as they
+	// stand now.
+	Promises(ctx context.Context, ticket *model.Ticket) ([]model.Promise, error)
 }
 
 // TicketListFilter is what a listing asks for: a page, and what narrows it.
