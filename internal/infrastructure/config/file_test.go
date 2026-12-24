@@ -86,6 +86,32 @@ func TestAFolderInTheConfigurationFilesPlaceIsSaid(t *testing.T) {
 	}
 }
 
+// An APP_ENV written in the file chooses no file to lay over it, however often the files are
+// read: GoFr asks for it before it opens any, and answers the start with what that one read
+// found. The files are read several times before GoFr's own, and from the second time on the
+// file it names was laid over the settings .env does not hold, and over those alone.
+func TestAnEnvironmentNamedInTheFileItselfChoosesNothing(t *testing.T) {
+	configurationFile(t, ".env", "APP_ENV=other\n")
+
+	if err := os.Unsetenv("APP_ENV"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(filepath.Join("configs", ".other.env"), []byte("LAID_OVER=yes\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if err := config.CheckFiles(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if laid, there := os.LookupEnv("LAID_OVER"); there {
+		t.Errorf("the file APP_ENV names in .env was laid over it: LAID_OVER is %q", laid)
+	}
+}
+
 // Files in order are no complaint, nor is there being none: a container is given everything
 // by its environment.
 func TestConfigurationFilesInOrderAreNoComplaint(t *testing.T) {

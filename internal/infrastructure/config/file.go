@@ -55,6 +55,12 @@ func readFiles() (Provider, error) {
 		location = configLocation
 	}
 
+	// GoFr asks for APP_ENV before it opens a file, so one written in a file chooses none -
+	// once. Left in the environment, it would choose the files of the next read.
+	if _, given := os.LookupEnv("APP_ENV"); !given {
+		defer func() { _ = os.Unsetenv("APP_ENV") }()
+	}
+
 	var said complaint
 
 	provider := gofrconfig.NewEnvFile(location, &said)
