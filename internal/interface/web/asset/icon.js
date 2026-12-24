@@ -49,6 +49,11 @@ function iconOf(icon) {
   return drawing;
 }
 
+/** An icon that stands for words of its own, which a pointer and a screen reader are told. */
+function signInWords(icon, words, ...beside) {
+  return el('span', { class: 'sign-alone', role: 'img', 'aria-label': words, title: words }, iconOf(icon), ...beside);
+}
+
 /** What a drawing is called, in the reader's language. */
 function drawingName(name) {
   return t(`drawing.${name}`, $(`#sign-${name}`)?.dataset.name ?? name);

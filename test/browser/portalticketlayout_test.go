@@ -92,7 +92,9 @@ func (p *page) theHeadStaysAndCoversNothing(head, within string) {
 			if (document.activeElement !== each) continue;
 
 			seen.Focused += 1;
-			if (each.getBoundingClientRect().top < box(named).bottom) seen.Covered.push(each.textContent.trim() || each.name);
+
+			const [there, over] = [each.getBoundingClientRect(), box(named)];
+			if (there.top < over.bottom && there.left < over.right) seen.Covered.push(each.textContent.trim() || each.name);
 		}
 
 		return seen;

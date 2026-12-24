@@ -9936,11 +9936,13 @@ async function openFAQArticle(id) {
   $('#faq-article').scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
-/** Puts the open article away, with an open of one still on its way. */
+/** Puts the open article away, with the window it is read in over a ticket and with an open of one still on its way. */
 function closeFAQArticle() {
   dropLoads($('#faq-article'));
+  closeFormPopup($('#faq-article'));
   faqArticleShown = null;
   $('#faq-article').hidden = true;
+  $('#faq-article-insert').hidden = true;
   $('#faq-article-title').textContent = '';
   $('#faq-article-facts').replaceChildren();
   $('#faq-article-body').textContent = '';
@@ -25871,7 +25873,7 @@ function arrangeScreenTabs() {
     const view = strip.closest('.view');
     if (!view) continue;
 
-    const cards = $$(':scope > [data-tab]', view);
+    const cards = $$('[data-tab]', view);
 
     for (const card of cards) {
       $(`[role="tabpanel"][data-card-panel="${card.dataset.tab}"]`, view)?.append(card);
@@ -27241,6 +27243,7 @@ async function init() {
     trackHeight('.topbar', '--topbar-height');
     trackHeight('#site-footer', '--footer-height');
     for (const head of ['#ticket-detail', '#portal-ticket']) trackHeight(head, '--record-head-height');
+    trackHeight('#ticket-aside', '--record-aside-height');
     placeFooter();
     wireInstall();
     wireFileButtons();

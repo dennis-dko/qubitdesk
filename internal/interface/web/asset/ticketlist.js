@@ -53,6 +53,9 @@ let ticketTeams = [];
 /** Whether a mouse is over the list's rows, about to press one. */
 let mouseOnTickets = false;
 
+/** Whose tickets are listed, where the list was asked for one contact's or one organisation's. */
+let customerListed = '';
+
 /**
  * What the list shows until somebody chooses: what is still to do in the reader's
  * own teams, or in every team they reach where they chose none as theirs.
@@ -161,6 +164,7 @@ function askForTickets(query, { refined = false } = {}) {
 
   orderLike(table, asked);
   ticketsAsked = query === null ? null : asked.toString();
+  customerListed = '';
   if (!refined) takeInHand();
 
   firstPage(table);
@@ -341,6 +345,7 @@ async function loadTicketPage() {
   backUnderTheirLines();
   pagedOnServer(table, total);
   backToTheRow();
+  customerListed = customerOf(tickets[0]) || customerListed;
   sayWhatIsListed(total);
   sayWhatIsAskedOf('tickets');
 }
@@ -353,15 +358,16 @@ function nothingListed() {
 }
 
 /**
- * Remembers which link or button of a list the focus is on, by the data it carries,
- * and hands back how it is put there again - or back on what held it, where that was
- * put back itself. The list is drawn anew by itself whenever tickets change, which
- * would send somebody going through it by the keyboard back to the top of the page.
+ * Remembers which link or button of a list the focus is on, by the data it carries and
+ * where it leads, and hands back how it is put there again - or back on what held it,
+ * where that was put back itself. The list is drawn anew by itself whenever tickets
+ * change, which would send somebody going through it by the keyboard back to the top
+ * of the page.
  */
 function keepFocusIn(list) {
   const held = list.contains(document.activeElement) ? document.activeElement : null;
-  const said = JSON.stringify(held?.dataset);
-  const drawnAnew = () => $$('a, button', list).find((control) => JSON.stringify(control.dataset) === said);
+  const said = (control) => JSON.stringify([control.dataset, control.getAttribute('href')]);
+  const drawnAnew = () => $$('a, button', list).find((control) => said(control) === said(held));
 
   return () => {
     if (held) (held.isConnected ? held : drawnAnew())?.focus({ preventScroll: true });
@@ -428,11 +434,6 @@ function ticketRow(ticket, headings, queues) {
   return el('tr', {
     class: ['opens', ...kinds].join(' '), onclick: (e) => openFromTheRow(e, () => openTicket(ticket.id)),
   }, ...cellsUnder(headings, TICKET_CELLS, ticket, queues));
-}
-
-/** An icon that stands for words of its own, which a pointer and a screen reader are told. */
-function signInWords(icon, words, ...beside) {
-  return el('span', { class: 'sign-alone', role: 'img', 'aria-label': words, title: words }, iconOf(icon), ...beside);
 }
 
 /**
@@ -512,6 +513,15 @@ function sayWhatIsListed(total) {
   $('#ticket-search-wider').hidden = !(asked.has('text') && asked.has('queue') && teamListAsked());
 }
 
+/** The contact or the organisation the list was asked for, by the name a ticket of theirs says, or nothing where it was asked for neither or has none. */
+function customerOf(ticket) {
+  const asked = askedTickets();
+
+  if (asked.has('contact')) return ticket?.contactName ?? '';
+
+  return asked.has('organisation') ? ticket?.organisationName ?? '' : '';
+}
+
 /** How many tickets there are, in words. */
 function ticketsCounted(total) {
   return total === 1 ? t('ticket.countOne', '1 ticket') : fillIn(t('ticket.count', '{0} tickets'), [fmtCount(total)]);
@@ -519,18 +529,17 @@ function ticketsCounted(total) {
 
 /**
  * What the list shows, in words: the team, the kept search, the counter on the bar
- * or the overview's tile that asks for it, or that it was searched for and in which
- * team.
+ * or the overview's tile that asks for it, or that it was searched for, for whom and in
+ * which team.
  */
 function listedAs() {
   const asked = [...teamLists(), ...cache.savedSearches, ...COUNTED_LISTS, ...OVERVIEW_TILES]
     .find(({ query }) => listShows(query));
   if (asked) return asked.name ?? asked.label();
 
-  const found = t('ticket.found', 'Search result');
   const team = askedTickets().has('queue') ? teamListAsked() : undefined;
 
-  return team ? `${found} · ${team.name}` : found;
+  return [t('ticket.found', 'Search result'), customerListed, team?.name].filter(Boolean).join(' · ');
 }
 
 // ------------------------------------------------------------------ the teams
@@ -748,6 +757,7 @@ function ticketListChanged() {
 function forgetTheTicketList() {
   ticketsAsked = null;
   ticketTeams = [];
+  customerListed = '';
   previewsOut.clear();
 
   $('#ticket-teams').replaceChildren();

@@ -825,9 +825,11 @@ nav { display: flex; gap: 4px; flex-wrap: wrap; }
    covered both. Below 1,929 pixels 56 per cent is less than 1,080, so every
    screen laid out at a laptop's or a desktop's width stays as it was. */
 main {
+  --measure: clamp(1080px, 56vw, 1440px);
+
   flex: 1 0 auto;
   margin: 0 auto;
-  max-width: clamp(1080px, 56vw, 1440px);
+  max-width: var(--measure);
   padding: 20px;
   width: 100%;
 }
@@ -2568,9 +2570,9 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
   .read-down td[data-column="as"]::before { content: attr(data-label) ': '; }
 }
 
-/* A record's heading takes the focus as its screen opens, which is where reading
-   goes on from and no control to draw a ring round. */
-.view h2[tabindex="-1"]:focus { outline: none; }
+/* A record's heading takes the focus as its screen or its window opens, which is where
+   reading goes on from and no control to draw a ring round. */
+:is(.view, .form-popup) h2[tabindex="-1"]:focus { outline: none; }
 
 /* What is said of an article beside its text, as pairs of a word and its value, which is
    broken anywhere, because an address has nowhere to break: whom an answer by mail went
@@ -2615,10 +2617,91 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
     z-index: 3;
   }
 
-  html:has(.view:not([hidden]) > .record-head) {
+  html:has(.view:not([hidden]) .record-head) {
     scroll-padding-top: calc(var(--topbar-height, 76px) + var(--record-head-height, 90px) + 8px);
   }
 }
+
+/* What stands beside a record, in a column of its own: the screen is wider by the column,
+   so that the record keeps the measure it has without one. Where the window has no room
+   for that the cards stand in the record, as many in a row as it holds; see placeTheAside. */
+.record-lanes { align-items: start; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.record-main { min-width: 0; }
+
+.record-aside {
+  align-items: start;
+  display: grid;
+  font-size: 14px;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  margin-bottom: 20px;
+}
+
+.record-aside > .card { margin: 0; }
+
+@media (min-width: 1201px) {
+  main:has(> .view:not([hidden]) .record-aside:not([hidden])) { max-width: calc(var(--measure) + 320px); }
+  .record-lanes:has(> .record-aside:not([hidden])) { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+
+/* It stays while the record is read, as the head does: under the bar, or, higher than the
+   window, once its last line is in it. */
+@media (min-width: 1201px) and (min-height: 700px) {
+  body:not(:has(#standing-notices > :not([hidden]))) .record-aside {
+    position: sticky;
+    top: min(var(--topbar-height, 76px), calc(100dvh - var(--record-aside-height, 0px) - 20px));
+  }
+}
+
+/* The way to put the column away stands at the end of the tabs, on glass as they are:
+   both are read over the backdrop itself. */
+.tabs-row { align-items: start; display: flex; gap: 12px; }
+
+.tabs-row > .link {
+  --link-ground: color-mix(in srgb, var(--accent) 10%, var(--glass));
+
+  backdrop-filter: blur(14px) saturate(1.4);
+  flex: none;
+  margin-inline-start: auto;
+  min-height: 40px;
+}
+
+/* The lines of a card beside a record: what each is about, and at its end what is said of
+   it - or under it, where what it is about would be left too little. What leads on is read
+   as the words it is, and tinted only under the pointer. */
+.beside-list { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
+.beside-list > li { align-items: baseline; display: flex; flex-wrap: wrap; gap: 2px 10px; justify-content: space-between; }
+.beside-list > li > :is(:first-child, .sign-alone + *) { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
+.beside-list .link { --link-ground: transparent; margin: -2px -8px; padding: 2px 8px; text-align: start; text-wrap: wrap; }
+.beside-held > * + * { margin-top: 12px; }
+
+/* A sign stands before its line, which goes on under itself, and as every drawing here on
+   the line of the words beside it. */
+.beside-list > li:has(> .sign-alone) { padding-inline-start: calc(1.3em + 10px); }
+.beside-list > li > .sign-alone { color: var(--muted); flex: none; margin-inline-start: calc(-1.3em - 10px); }
+.beside-list [data-insert] > svg { height: 18px; width: 18px; }
+.beside-list :is(.sign-alone, [data-insert]) > svg { position: relative; top: 0.3em; }
+
+/* Whom a ticket is for: their initials in a round, as an account has them, and beside it
+   what they are called and where they are from. */
+.contact-who { align-items: center; display: flex; gap: 12px; overflow-wrap: anywhere; }
+
+.contact-round {
+  align-items: center;
+  background: var(--neon);
+  border-radius: 50%;
+  color: #fff;
+  display: flex;
+  flex: none;
+  font-weight: 600;
+  height: 44px;
+  justify-content: center;
+  letter-spacing: 0.02em;
+  width: 44px;
+}
+
+/* Nothing to do with an article is no line to keep room for. */
+#faq-article-actions:not(:has(> :not([hidden]))) { display: none; }
 
 /* What a record is: each of its facts under a small word for it, as many beside one
    another as there is room for, and below them all when it was made. */
@@ -5970,7 +6053,8 @@ input[readonly]:focus, textarea[readonly]:focus {
   .lane-row > .row-more,
   .help-mark { width: 44px; }
   .lane-list, td.actions { --line-button: 44px; }
-  .lane-pick, .list-narrow :is(input, select), .conversation-bar :is(.switch, .link) { min-height: 44px; }
+  .lane-pick, .list-narrow :is(input, select), .conversation-bar :is(.switch, .link), .tabs-row > .link { min-height: 44px; }
+  .beside-list [data-insert] { min-width: 44px; }
 
   /* A summary is pressed to open what it heads, and is a line of text. The 44
      pixels a finger needs are drawn round it by nothing rather than added to

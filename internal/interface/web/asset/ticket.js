@@ -66,7 +66,7 @@ async function openTicket(id, how) {
   $('#ticket-detail').hidden = false;
   showRecord('tickets', ticket.id, how);
 
-  await Promise.all([readWhatIsOpen(), drawTicketLinks(ticket)]);
+  await Promise.all([readWhatIsOpen(), drawTicketLinks(ticket), drawTicketAside(ticket, articlesShown)]);
 }
 
 /**
@@ -95,8 +95,8 @@ function canWorkOn(ticket) {
 }
 
 /**
- * Empties what stands under a ticket's head, with what was asked of it and begun beside it:
- * for another ticket, and for whoever signs in next.
+ * Empties what stands under a ticket's head and beside it, with what was asked of it and
+ * begun there: for another ticket, and for whoever signs in next.
  */
 function forgetWhatATicketHolds() {
   forgetConversation($('#ticket-conversation'));
@@ -104,6 +104,7 @@ function forgetWhatATicketHolds() {
   forgetTicketFiles();
   forgetLinks($('#ticket-links'));
   forgetMergeChoice();
+  forgetTicketAside();
 }
 
 /**
@@ -390,6 +391,7 @@ function wireTickets() {
   wireArticles();
   wireTicketHistory();
   wireTicketFiles();
+  wireTicketAside();
 
   offerArticleChannels();
   article.elements.channel.addEventListener('change', () => {

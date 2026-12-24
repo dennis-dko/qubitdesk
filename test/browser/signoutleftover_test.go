@@ -413,20 +413,22 @@ func TestASignOutTakesTheOpenTicketWithIt(t *testing.T) {
 
 	p.awaitJSON(`(async () => {
 		const queue = (await api('/queues')).items[0];
+		const ann = await api('/contacts', { method: 'POST', body: JSON.stringify({ name: 'Ann Anders', phone: '030 1234' }) });
 		await api('/tickets', { method: 'POST', body: JSON.stringify(
-			{ title: 'Printer', queueId: queue.id, body: 'It jams on page two.' }) });
+			{ title: 'Printer', queueId: queue.id, body: 'It jams on page two.', contactId: ann.id }) });
 		await refreshAll();
 		return true;
 	})()`, &made)
 
 	p.openTicketTitled("Printer")
 	p.waitForText("#ticket-articles", "It jams on page two.")
+	p.waitForText("#ticket-contact", "030 1234")
 	p.searchFor(`#form-ticket-conversation [name="text"]`, "page two")
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if left := p.text("#view-ticket"); strings.Contains(left, "Printer") || strings.Contains(left, "It jams") ||
-		strings.Contains(left, "Ticket created") {
+		strings.Contains(left, "Ticket created") || strings.Contains(left, "030 1234") {
 		t.Errorf("the open ticket is still in the document under the sign-in screen: %q", left)
 	}
 

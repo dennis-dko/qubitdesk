@@ -262,6 +262,10 @@
       <symbol id="icon-plus" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/>
       </symbol>
+      <!-- Something put into the lines of a text. -->
+      <symbol id="icon-insert" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5.5h16M4 18.5h16M4 12h4M20 12h-8m3-3-3 3 3 3"/>
+      </symbol>
       <!-- A row's ⋯, and the marks of the actions its menu holds: filled, in the
            colour of the word beside them, with what they show cut out. -->
       <symbol id="icon-row-more" viewBox="0 0 24 24">
@@ -1417,162 +1421,190 @@
          head with what can be done with it, what it is sorted into tabs, and under
          them, whichever is chosen, what was written in it. -->
     <section id="view-ticket" class="view" hidden>
-      <div class="card record-head" id="ticket-detail" hidden>
-        <div class="record-name">
-          <h2 id="ticket-heading" tabindex="-1"></h2>
-        </div>
-        <a class="link" id="ticket-close" href="#tickets" data-i18n="ticket.close">back to the list</a>
-        <div class="row record-actions" id="ticket-actions">
-          <button type="button" id="ticket-edit" data-action="edit" data-i18n="ticket.change">Edit</button>
-          <button type="button" class="secondary" id="ticket-write" data-action="write" data-i18n="ticket.write">New article</button>
-          <button type="button" class="secondary" id="ticket-lock"></button>
-          <button type="button" class="secondary" id="ticket-watch" data-action="watch"></button>
-          <button type="button" class="secondary" id="ticket-link" data-action="link" data-i18n="link.edit">Edit links</button>
-          <button type="button" class="secondary" id="ticket-merge" data-action="merge" data-i18n="ticket.merge">Merge</button>
-          <button type="button" class="secondary danger" id="ticket-delete" data-action="delete" data-i18n="ticket.delete">Delete</button>
-        </div>
-      </div>
-
-      <div id="ticket-tabs" class="screen-tabs" role="tablist" aria-label="Parts of the ticket"
-           data-i18n-aria="ticket.tabs">
-        <button type="button" role="tab" id="ticket-tab-information" class="screen-tab" data-card-tab="information"
-                aria-controls="ticket-panel-information" aria-selected="true"
-                data-i18n="ticket.information">Ticket information</button>
-        <button type="button" role="tab" id="ticket-tab-links" class="screen-tab" data-card-tab="links"
-                aria-controls="ticket-panel-links" aria-selected="false" tabindex="-1"><span data-i18n="link.title">Linked objects</span> <span class="tab-count"></span></button>
-        <button type="button" role="tab" id="ticket-tab-history" class="screen-tab" data-card-tab="history"
-                aria-controls="ticket-panel-history" aria-selected="false" tabindex="-1"
-                data-i18n="ticket.history">History</button>
-        <button type="button" role="tab" id="ticket-tab-files" class="screen-tab" data-card-tab="files"
-                aria-controls="ticket-panel-files" aria-selected="false" tabindex="-1"><span data-i18n="ticket.files">Attachments</span> <span class="tab-count"></span></button>
-      </div>
-      <div id="ticket-panel-information" class="screen-panel" role="tabpanel"
-           aria-labelledby="ticket-tab-information" data-card-panel="information"></div>
-      <div id="ticket-panel-links" class="screen-panel" role="tabpanel"
-           aria-labelledby="ticket-tab-links" data-card-panel="links" hidden></div>
-      <div id="ticket-panel-history" class="screen-panel" role="tabpanel"
-           aria-labelledby="ticket-tab-history" data-card-panel="history" hidden></div>
-      <div id="ticket-panel-files" class="screen-panel" role="tabpanel"
-           aria-labelledby="ticket-tab-files" data-card-panel="files" hidden></div>
-
-      <div class="card" id="ticket-information" data-tab="information">
-        <div id="ticket-facts"></div>
-        <p class="record-foot" id="ticket-foot"></p>
-      </div>
-
-      <!-- What the ticket is linked with: the items and the changes it concerns, each
-           opening where it is kept, and the way to link another where the reader works
-           the ticket. -->
-      <div class="card links" id="ticket-links" data-tab="links" hidden>
-        <div class="table-wrap">
-          <table id="table-ticket-link" class="read-down">
-            <thead><tr>
-              <th data-column="kind" data-filter data-i18n="field.type">Type</th>
-              <th data-column="number" data-i18n="field.number">Number</th>
-              <th data-column="title" data-i18n="field.name">Name</th>
-              <th data-column="as" data-i18n="link.as">Linked as</th>
-              <th data-column="undo" class="actions" data-i18n="field.action">Action</th>
-            </tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <form method="post" class="form" id="form-ticket-link" hidden>
-          <div class="grid">
-            <label data-i18n="link.with">Link with<select name="object"><option value="configitem" data-i18n="entity.configitem">Configuration item</option><option value="change" data-i18n="entity.change">Change</option></select></label>
-            <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.findHint" placeholder="name or number"></label>
-            <label data-i18n="link.record">Record<select name="record" required></select></label>
-            <label data-i18n="link.as">Linked as<select name="type"></select></label>
-          </div>
-          <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
-        </form>
-      </div>
-
-      <!-- Every change of it, the latest first. -->
-      <div class="card list-card" id="ticket-history" data-tab="history">
-        <div class="row"><button type="button" class="secondary" id="ticket-history-export" data-i18n="table.csv">CSV export</button></div>
-        <div class="table-wrap">
-          <table id="table-ticket-history" class="read-down">
-            <thead><tr>
-              <th data-column="action" data-filter data-i18n="field.action">Action</th>
-              <th data-column="comment" data-i18n="field.comment">Comment</th>
-              <th data-column="created" data-i18n="ticket.created">Created</th>
-              <th data-column="by" data-i18n="history.by">Created by</th>
-              <th data-column="article" data-i18n="field.article">Article</th>
-            </tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- The files of all its articles, those of the latest article first. -->
-      <div class="card list-card" id="ticket-files" data-tab="files">
-        <div class="table-wrap">
-          <table id="table-ticket-file" class="read-down">
-            <thead><tr>
-              <th data-column="file" data-i18n="file.name">File name</th>
-              <th data-column="size" data-i18n="file.size">File size</th>
-              <th data-column="created" data-i18n="ticket.created">Created</th>
-              <th data-column="article" data-i18n="field.article">Article</th>
-            </tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- What was written in it, read from the top: a card that is opened is read. -->
-      <details class="card fold-card" id="ticket-conversation" data-begins="folded" open>
-        <summary><h2><span data-i18n="ticket.conversation">Communication history</span> <span class="conversation-count" aria-live="polite"></span></h2></summary>
-        <form method="post" id="form-ticket-conversation" class="form list-narrow conversation-bar" role="search" data-no-draft>
-          <label><span class="visually-hidden" data-i18n="conversation.search">Search the communication history</span><input type="search" name="text" maxlength="255" data-not-an-edit data-i18n-placeholder="conversation.searchHint" placeholder="words, a name or a file"></label>
-          <button type="button" class="link" data-more aria-controls="ticket-conversation-more" aria-expanded="false" data-i18n="ticket.searchMore">More criteria</button>
-          <div class="conversation-more" id="ticket-conversation-more">
-            <label class="switch"><input type="checkbox" name="outside" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.outside">From outside</span></label>
-            <label class="switch"><input type="checkbox" name="inside" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.inside">From inside</span></label>
-            <label class="switch"><input type="checkbox" name="customer" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">Visible in the customer portal</span></label>
-            <label class="switch"><input type="checkbox" name="unread" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.unread">Unread</span></label>
-            <div class="conversation-days">
-              <label data-i18n="field.from">From<input type="date" name="from" data-not-an-edit></label>
-              <label data-i18n="field.to">To<input type="date" name="to" data-not-an-edit></label>
+      <div class="record-lanes">
+        <div class="record-main">
+          <div class="card record-head" id="ticket-detail" hidden>
+            <div class="record-name">
+              <h2 id="ticket-heading" tabindex="-1"></h2>
+            </div>
+            <a class="link" id="ticket-close" href="#tickets" data-i18n="ticket.close">back to the list</a>
+            <div class="row record-actions" id="ticket-actions">
+              <button type="button" id="ticket-edit" data-action="edit" data-i18n="ticket.change">Edit</button>
+              <button type="button" class="secondary" id="ticket-write" data-action="write" data-i18n="ticket.write">New article</button>
+              <button type="button" class="secondary" id="ticket-lock"></button>
+              <button type="button" class="secondary" id="ticket-watch" data-action="watch"></button>
+              <button type="button" class="secondary" id="ticket-link" data-action="link" data-i18n="link.edit">Edit links</button>
+              <button type="button" class="secondary" id="ticket-merge" data-action="merge" data-i18n="ticket.merge">Merge</button>
+              <button type="button" class="secondary danger" id="ticket-delete" data-action="delete" data-i18n="ticket.delete">Delete</button>
             </div>
           </div>
-          <div class="conversation-does">
-            <button type="button" class="link" data-read-all hidden data-i18n="conversation.readEvery">Mark all as read</button>
-            <button type="button" class="link" data-fold data-i18n="conversation.foldEvery">Fold all</button>
-            <button type="button" class="link" data-order="oldest" data-i18n="ticket.created">Created</button>
-          </div>
-        </form>
-        <ol class="conversation" id="ticket-articles"></ol>
-        <p class="muted conversation-nothing" hidden></p>
-      </details>
 
-      <form method="post" id="form-article" class="card form" hidden>
-        <h2 data-i18n="ticket.write">New article</h2>
-        <!-- Which article an answer by mail forwards, with the files going along. -->
-        <input type="hidden" name="forwards">
-        <p class="muted" id="article-forwarding" hidden><span></span> <button type="button" class="link" id="article-dont-forward" data-i18n="article.dontForward">Don't forward</button></p>
-        <div class="grid">
-          <label class="wide" data-i18n="ticket.template">Start from a text module<select name="template"></select></label>
-          <label data-i18n="field.channel">Channel<select name="channel" required></select></label>
-          <label data-i18n="field.minutes">Minutes<input type="number" name="minutes" min="0" max="1440" value="0"></label>
-          <!-- Whom an answer by mail goes to, shown while the channel is email. -->
-          <label class="wide mail-only" data-i18n="field.recipient" hidden>To<input type="text" name="to" maxlength="2000" autocomplete="off"></label>
-          <label class="mail-only" data-i18n="field.cc" hidden>Cc<input type="text" name="cc" maxlength="2000" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-          <label class="mail-only" data-i18n="field.bcc" hidden>Bcc<input type="text" name="bcc" maxlength="2000" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-          <label class="wide" data-i18n="field.subject">Subject<input type="text" name="subject" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-          <label class="wide" data-i18n="field.body">Text<text-editor name="body" rows="5" required></text-editor></label>
-          <div class="wide row">
-            <button type="button" class="secondary" data-file="article-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
-            <input type="file" id="article-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
-            <span class="muted" data-files-of="article-attach"></span>
+          <div class="tabs-row">
+            <div id="ticket-tabs" class="screen-tabs" role="tablist" aria-label="Parts of the ticket"
+                 data-i18n-aria="ticket.tabs">
+              <button type="button" role="tab" id="ticket-tab-information" class="screen-tab" data-card-tab="information"
+                      aria-controls="ticket-panel-information" aria-selected="true"
+                      data-i18n="ticket.information">Ticket information</button>
+              <button type="button" role="tab" id="ticket-tab-links" class="screen-tab" data-card-tab="links"
+                      aria-controls="ticket-panel-links" aria-selected="false" tabindex="-1"><span data-i18n="link.title">Linked objects</span> <span class="tab-count"></span></button>
+              <button type="button" role="tab" id="ticket-tab-history" class="screen-tab" data-card-tab="history"
+                      aria-controls="ticket-panel-history" aria-selected="false" tabindex="-1"
+                      data-i18n="ticket.history">History</button>
+              <button type="button" role="tab" id="ticket-tab-files" class="screen-tab" data-card-tab="files"
+                      aria-controls="ticket-panel-files" aria-selected="false" tabindex="-1"><span data-i18n="ticket.files">Attachments</span> <span class="tab-count"></span></button>
+            </div>
+            <button type="button" class="link" id="ticket-aside-turn" aria-controls="ticket-aside" hidden></button>
           </div>
+          <div id="ticket-panel-information" class="screen-panel" role="tabpanel"
+               aria-labelledby="ticket-tab-information" data-card-panel="information"></div>
+          <div id="ticket-panel-links" class="screen-panel" role="tabpanel"
+               aria-labelledby="ticket-tab-links" data-card-panel="links" hidden></div>
+          <div id="ticket-panel-history" class="screen-panel" role="tabpanel"
+               aria-labelledby="ticket-tab-history" data-card-panel="history" hidden></div>
+          <div id="ticket-panel-files" class="screen-panel" role="tabpanel"
+               aria-labelledby="ticket-tab-files" data-card-panel="files" hidden></div>
+
+          <div class="card" id="ticket-information" data-tab="information">
+            <div id="ticket-facts"></div>
+            <p class="record-foot" id="ticket-foot"></p>
+          </div>
+
+          <!-- What the ticket is linked with: the items and the changes it concerns, each
+               opening where it is kept, and the way to link another where the reader works
+               the ticket. -->
+          <div class="card links" id="ticket-links" data-tab="links" hidden>
+            <div class="table-wrap">
+              <table id="table-ticket-link" class="read-down">
+                <thead><tr>
+                  <th data-column="kind" data-filter data-i18n="field.type">Type</th>
+                  <th data-column="number" data-i18n="field.number">Number</th>
+                  <th data-column="title" data-i18n="field.name">Name</th>
+                  <th data-column="as" data-i18n="link.as">Linked as</th>
+                  <th data-column="undo" class="actions" data-i18n="field.action">Action</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <form method="post" class="form" id="form-ticket-link" hidden>
+              <div class="grid">
+                <label data-i18n="link.with">Link with<select name="object"><option value="configitem" data-i18n="entity.configitem">Configuration item</option><option value="change" data-i18n="entity.change">Change</option></select></label>
+                <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.findHint" placeholder="name or number"></label>
+                <label data-i18n="link.record">Record<select name="record" required></select></label>
+                <label data-i18n="link.as">Linked as<select name="type"></select></label>
+              </div>
+              <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
+            </form>
+          </div>
+
+          <!-- Every change of it, the latest first. -->
+          <div class="card list-card" id="ticket-history" data-tab="history">
+            <div class="row"><button type="button" class="secondary" id="ticket-history-export" data-i18n="table.csv">CSV export</button></div>
+            <div class="table-wrap">
+              <table id="table-ticket-history" class="read-down">
+                <thead><tr>
+                  <th data-column="action" data-filter data-i18n="field.action">Action</th>
+                  <th data-column="comment" data-i18n="field.comment">Comment</th>
+                  <th data-column="created" data-i18n="ticket.created">Created</th>
+                  <th data-column="by" data-i18n="history.by">Created by</th>
+                  <th data-column="article" data-i18n="field.article">Article</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- The files of all its articles, those of the latest article first. -->
+          <div class="card list-card" id="ticket-files" data-tab="files">
+            <div class="table-wrap">
+              <table id="table-ticket-file" class="read-down">
+                <thead><tr>
+                  <th data-column="file" data-i18n="file.name">File name</th>
+                  <th data-column="size" data-i18n="file.size">File size</th>
+                  <th data-column="created" data-i18n="ticket.created">Created</th>
+                  <th data-column="article" data-i18n="field.article">Article</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- What was written in it, read from the top: a card that is opened is read. -->
+          <details class="card fold-card" id="ticket-conversation" data-begins="folded" open>
+            <summary><h2><span data-i18n="ticket.conversation">Communication history</span> <span class="conversation-count" aria-live="polite"></span></h2></summary>
+            <form method="post" id="form-ticket-conversation" class="form list-narrow conversation-bar" role="search" data-no-draft>
+              <label><span class="visually-hidden" data-i18n="conversation.search">Search the communication history</span><input type="search" name="text" maxlength="255" data-not-an-edit data-i18n-placeholder="conversation.searchHint" placeholder="words, a name or a file"></label>
+              <button type="button" class="link" data-more aria-controls="ticket-conversation-more" aria-expanded="false" data-i18n="ticket.searchMore">More criteria</button>
+              <div class="conversation-more" id="ticket-conversation-more">
+                <label class="switch"><input type="checkbox" name="outside" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.outside">From outside</span></label>
+                <label class="switch"><input type="checkbox" name="inside" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.inside">From inside</span></label>
+                <label class="switch"><input type="checkbox" name="customer" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">Visible in the customer portal</span></label>
+                <label class="switch"><input type="checkbox" name="unread" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.unread">Unread</span></label>
+                <div class="conversation-days">
+                  <label data-i18n="field.from">From<input type="date" name="from" data-not-an-edit></label>
+                  <label data-i18n="field.to">To<input type="date" name="to" data-not-an-edit></label>
+                </div>
+              </div>
+              <div class="conversation-does">
+                <button type="button" class="link" data-read-all hidden data-i18n="conversation.readEvery">Mark all as read</button>
+                <button type="button" class="link" data-fold data-i18n="conversation.foldEvery">Fold all</button>
+                <button type="button" class="link" data-order="oldest" data-i18n="ticket.created">Created</button>
+              </div>
+            </form>
+            <ol class="conversation" id="ticket-articles"></ol>
+            <p class="muted conversation-nothing" hidden></p>
+          </details>
+
+          <form method="post" id="form-article" class="card form" hidden>
+            <h2 data-i18n="ticket.write">New article</h2>
+            <!-- Which article an answer by mail forwards, with the files going along. -->
+            <input type="hidden" name="forwards">
+            <p class="muted" id="article-forwarding" hidden><span></span> <button type="button" class="link" id="article-dont-forward" data-i18n="article.dontForward">Don't forward</button></p>
+            <div class="grid">
+              <label class="wide" data-i18n="ticket.template">Start from a text module<select name="template"></select></label>
+              <label data-i18n="field.channel">Channel<select name="channel" required></select></label>
+              <label data-i18n="field.minutes">Minutes<input type="number" name="minutes" min="0" max="1440" value="0"></label>
+              <!-- Whom an answer by mail goes to, shown while the channel is email. -->
+              <label class="wide mail-only" data-i18n="field.recipient" hidden>To<input type="text" name="to" maxlength="2000" autocomplete="off"></label>
+              <label class="mail-only" data-i18n="field.cc" hidden>Cc<input type="text" name="cc" maxlength="2000" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label class="mail-only" data-i18n="field.bcc" hidden>Bcc<input type="text" name="bcc" maxlength="2000" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label class="wide" data-i18n="field.subject">Subject<input type="text" name="subject" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label class="wide" data-i18n="field.body">Text<text-editor name="body" rows="5" required></text-editor></label>
+              <div class="wide row">
+                <button type="button" class="secondary" data-file="article-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
+                <input type="file" id="article-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
+                <span class="muted" data-files-of="article-attach"></span>
+              </div>
+            </div>
+            <div class="grid not-by-mail">
+              <label class="switch"><input type="checkbox" name="customerVisible"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">Visible in the customer portal</span></label>
+            </div>
+            <div class="row">
+              <button type="submit" data-i18n="ticket.writeSubmit">Write</button>
+            </div>
+          </form>
         </div>
-        <div class="grid not-by-mail">
-          <label class="switch"><input type="checkbox" name="customerVisible"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">Visible in the customer portal</span></label>
-        </div>
-        <div class="row">
-          <button type="submit" data-i18n="ticket.writeSubmit">Write</button>
-        </div>
-      </form>
+
+        <!-- What stands beside it while it is worked on: whom it is for, what assets are
+             theirs, what else is open for them, and what the knowledge base says about it. -->
+        <aside class="record-aside" id="ticket-aside" aria-label="Beside the ticket" data-i18n-aria="ticket.aside" hidden>
+          <details class="card fold-card" id="ticket-contact" open>
+            <summary><h2 data-i18n="ticket.contactInformation">Contact information</h2></summary>
+            <div class="beside-held"></div>
+          </details>
+          <details class="card fold-card" id="ticket-assets" open>
+            <summary><h2><span data-i18n="ticket.assignedAssets">Assigned assets</span> <span class="beside-count"></span></h2></summary>
+            <div class="beside-held"></div>
+          </details>
+          <details class="card fold-card" id="ticket-others" open>
+            <summary><h2><span data-i18n="ticket.forContact">Tickets for contact</span> <span class="beside-count"></span></h2></summary>
+            <div class="beside-held"></div>
+          </details>
+          <details class="card fold-card" id="ticket-suggestions" open>
+            <summary><h2><span data-i18n="ticket.suggestedArticles">Suggested FAQ</span> <span class="beside-count"></span></h2></summary>
+            <div class="beside-held"></div>
+          </details>
+        </aside>
+      </div>
 
       <!-- Folding this ticket into another, in a window: offered where the reader works
            the ticket, and refused by the server where they do not work the other. -->
@@ -1788,13 +1820,14 @@
 
       <div class="card" id="faq-article" hidden>
         <div class="card-head">
-          <h2 id="faq-article-title"></h2>
+          <h2 id="faq-article-title" tabindex="-1"></h2>
           <button type="button" class="link" id="faq-article-close" data-i18n="faq.close">close</button>
         </div>
         <dl class="ticket-facts" id="faq-article-facts"></dl>
         <div class="ticket-article-body" id="faq-article-body"></div>
-        <div class="row" id="faq-article-actions" data-perm="faq:write">
-          <button type="button" class="secondary" id="faq-article-edit" data-i18n="action.edit">edit</button>
+        <div class="row" id="faq-article-actions">
+          <button type="button" id="faq-article-insert" data-i18n="faq.insert" hidden>Insert into the article</button>
+          <button type="button" class="secondary" id="faq-article-edit" data-perm="faq:write" data-i18n="action.edit">edit</button>
         </div>
       </div>
 
@@ -4326,6 +4359,7 @@
   <script src="/conversation.js"></script>
   <script src="/tickethistory.js"></script>
   <script src="/ticketfile.js"></script>
+  <script src="/ticketaside.js"></script>
   <script src="/ticket.js"></script>
   <script src="/ticketform.js"></script>
   <script src="/ticketarticle.js"></script>

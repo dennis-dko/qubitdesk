@@ -14,6 +14,10 @@ var besideTheTabs = map[string]string{
 	"ticket-detail":       "the head: what the ticket is called and what can be done with it",
 	"ticket-conversation": "what was written in the ticket, read beside any of its parts",
 	"form-article":        "the article being written, under the ones it goes with",
+	"ticket-contact":      "whom the ticket is for, in the column beside all of it",
+	"ticket-assets":       "the assets of whom it is for, in the same column",
+	"ticket-others":       "what else is open for them, in the same column",
+	"ticket-suggestions":  "what the knowledge base says about it, in the same column",
 }
 
 // Every card on a screen with tabs names a tab that screen has, and every tab has
