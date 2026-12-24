@@ -2822,9 +2822,11 @@ function opensItsRecord(cell) {
  * than its window stands every column at its narrowest, its longest word: the
  * check of a file of roles stood each description in a hundred pixels beside
  * twenty columns of yes and no. Its pinned actions stand on a ground of their
- * own then, because the other columns pass beneath them. Asked again whenever
- * the box it scrolls in changes width, which is also when a table on a hidden
- * tab comes into view, and whenever another page of it is shown.
+ * own then, because the other columns pass beneath them; how much of the box
+ * they and the headings cover is noted for what is gone to from the keyboard,
+ * which has to stand clear of them. Asked again whenever the box it scrolls in
+ * changes width, which is also when a table on a hidden tab comes into view, and
+ * whenever another page of it is shown.
  */
 function fitOrClaim(table) {
   const wrap = table.closest('.table-wrap');
@@ -2832,6 +2834,10 @@ function fitOrClaim(table) {
 
   table.classList.remove('claiming');
   table.classList.toggle('claiming', table.scrollWidth > wrap.clientWidth + 1);
+
+  const headings = table.tHead?.rows[0];
+  table.style.setProperty('--pinned-top', `${headings?.offsetHeight ?? 0}px`);
+  table.style.setProperty('--pinned-end', `${headings?.querySelector('.actions')?.offsetWidth ?? 0}px`);
 }
 
 /** The width each table's box was last asked about at, so a change of height alone asks nothing. */
@@ -2854,6 +2860,16 @@ function watchTableWidth(table) {
   const wrap = table.closest('.table-wrap');
   if (wrap) tableWidthWatch.observe(wrap);
 }
+
+/**
+ * Brings what was gone to from the keyboard clear of the cells its table pins.
+ * Chrome leaves what has the focus where it is as long as some of it lies in its
+ * box from side to side, and beneath a pinned cell is in the box. Not for a press,
+ * which would find that what it is on has moved away under it.
+ */
+document.addEventListener('focusin', ({ target }) => {
+  if (target.closest('.table-wrap') && target.matches(':focus-visible')) target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
 
 // ------------------------------------------------------------------ long tables
 

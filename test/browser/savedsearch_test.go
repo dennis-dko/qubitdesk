@@ -54,8 +54,11 @@ func TestASearchIsSavedAndRunAgainFromTheTicketList(t *testing.T) {
 		t.Errorf("the list shows the search just kept, and %q is marked as what it shows", marked)
 	}
 
-	p.run("ask for everything again, the newest first", p.click("#ticket-search-clear"),
-		p.click(`#table-tickets th[data-sort="age"] .sort-toggle`))
+	// At rest between the two: the rows that come give the columns other widths,
+	// and a press meant for a heading goes to where the heading stood before them.
+	p.run("ask for everything again", p.click("#ticket-search-clear"))
+	p.atRest()
+	p.run("the newest first", p.click(`#table-tickets th[data-sort="age"] .sort-toggle`))
 	p.waitEvaluates("every ticket again", listedTitles, "Server down|Printer jams|Paper stuck|Scanner blank|Copier")
 
 	p.run("run the kept search", p.click(savedSearch("text=paper")+" .lane-pick"))
