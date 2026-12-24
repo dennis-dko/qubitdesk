@@ -532,7 +532,7 @@ const FIELD_NAMES = {
   contactId: 'Contact',
   country: 'Country',
   createdTo: 'Opened until',
-  customerVisible: 'The customer sees it',
+  customerVisible: 'Visible in the customer portal',
   defaultRole: 'Default role',
   deploymentStateId: 'Deployment state',
   description: 'Description',
