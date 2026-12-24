@@ -18,8 +18,9 @@ import (
 // to the finish. Five tickets are opened at nine under a level promising an
 // answer within the hour and a solution within eight: one answered after half an
 // hour and finished after two, one answered after an hour and a half, one never
-// answered, and two finished without an answer - one after twenty minutes, before
-// it was owed any, and one once the hour was over; the report is read at noon.
+// answered, and two finished without an answer - one after twenty minutes, which
+// keeps the promise of an answer as finishing it in time keeps the solution's, and
+// one once the hour was over; the report is read at noon.
 func TestAReportCountsWhatASpanOpenedAndFinished(t *testing.T) {
 	ctx := context.Background()
 	f := newTicketFixture(t)
@@ -81,7 +82,7 @@ func TestAReportCountsWhatASpanOpenedAndFinished(t *testing.T) {
 	}
 
 	want := service.ReportRow{
-		Opened: 5, Closed: 3, ResponseOwed: 4, ResponseKept: 1, SolutionOwed: 3, SolutionKept: 3,
+		Opened: 5, Closed: 3, ResponseOwed: 5, ResponseKept: 2, SolutionOwed: 3, SolutionKept: 3,
 		Answered: 2, ResponseMinutes: 30 + 90, ResolutionMinutes: 20 + 100 + 120,
 	}
 

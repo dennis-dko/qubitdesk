@@ -107,6 +107,17 @@ func (t Ticket) Escalated(now time.Time) bool {
 		(t.SolutionDue != nil && now.After(*t.SolutionDue)))
 }
 
+// ResponseMetAt is when the promise of a first answer was met: with the first
+// answer the customer saw, or with the ticket finished without one, which leaves
+// nobody waiting for it. Nil while the answer is still owed.
+func (t Ticket) ResponseMetAt() *time.Time {
+	if t.FirstResponseAt != nil {
+		return t.FirstResponseAt
+	}
+
+	return t.ClosedAt
+}
+
 // UpdateFrom is the moment the time between answers is counted from, read from
 // a ticket's articles oldest first: the customer's first article since the last
 // answer they were shown, or that answer where the agent wrote last. A note

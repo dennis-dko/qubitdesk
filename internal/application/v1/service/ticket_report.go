@@ -64,10 +64,11 @@ type TicketReport struct {
 // tickets that name no value - no owner, no organisation, no service level.
 //
 // What a promise owed counts the tickets it can be judged for: a first answer
-// given, or run out ungiven, for a ticket opened in the span; a solution, for a
-// ticket finished in it. A promise still running is owed nothing yet. The
-// minutes are wall-clock minutes, summed, so that the average is the sum over
-// what was counted - the first answers given, and the tickets finished.
+// given, settled by finishing the ticket, or run out ungiven, for a ticket opened
+// in the span; a solution, for a ticket finished in it. A promise still running is
+// owed nothing yet. The minutes are wall-clock minutes, summed, so that the
+// average is the sum over what was counted - the first answers given, and the
+// tickets finished.
 type ReportRow struct {
 	ID                uint
 	Name              string
@@ -249,16 +250,14 @@ func countOpened(row *ReportRow, ticket *model.Ticket, now time.Time) {
 		row.ResponseMinutes += minutesBetween(ticket.CreatedAt, *ticket.FirstResponseAt)
 	}
 
-	switch due := ticket.FirstResponseDue; {
+	switch due, met := ticket.FirstResponseDue, ticket.ResponseMetAt(); {
 	case due == nil:
-	case ticket.FirstResponseAt != nil:
+	case met != nil:
 		row.ResponseOwed++
 
-		if !ticket.FirstResponseAt.After(*due) {
+		if !met.After(*due) {
 			row.ResponseKept++
 		}
-	case ticket.ClosedAt != nil && !ticket.ClosedAt.After(*due):
-		// Finished before an answer was owed, and owed none since.
 	case now.After(*due):
 		row.ResponseOwed++
 	}
