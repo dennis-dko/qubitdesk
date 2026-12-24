@@ -100,13 +100,20 @@ async function drawLinks(section, object, id, canChange) {
         'data-action': 'undo',
         text: t('link.undo', 'undo'),
         onclick: () => mutate(() => api(`/links/${link.id}?object=${object}&record=${id}`, { method: 'DELETE' }),
-          t('msg.unlinked', 'Link undone'), () => drawLinks(section, object, id, canChange)),
+          t('msg.unlinked', 'Link undone'), async () => {
+            if (listsLinksOf(section, object, id)) await drawLinks(section, object, id, canChange);
+          }),
       })),
     }));
   });
 
   fillTable(table.tBodies[0], rows, headings.length, t('link.none', 'Nothing linked yet.'));
   countOnTheTab(section, links.length);
+}
+
+/** Whether a section still lists this record's links: by the time a request is answered another one may be open in it. */
+function listsLinksOf(section, object, id) {
+  return section.dataset.object === object && section.dataset.record === String(id);
 }
 
 /** What a link names, pressed to open it. */
@@ -171,7 +178,7 @@ function wireLinkForm(section) {
 
     form.elements.record.replaceChildren(el('option', { value: '', text: '–' }),
       ...found
-        .filter((record) => !(asked === section.dataset.object && String(record.id) === section.dataset.record))
+        .filter((record) => !listsLinksOf(section, asked, record.id))
         .map((record) => el('option', { value: String(record.id), text: LINK_KINDS[asked].describe(record) })));
   };
 
@@ -203,6 +210,8 @@ function wireLinkForm(section) {
 
     mutate(() => api('/links', { method: 'POST', body: JSON.stringify(body) }), t('msg.linked', 'Linked'),
       async () => {
+        if (!listsLinksOf(section, object, id)) return;
+
         form.reset();
         types();
         forgetLinkChoice(form);

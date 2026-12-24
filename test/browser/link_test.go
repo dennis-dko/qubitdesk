@@ -229,3 +229,60 @@ func TestOnATelephoneARecordsLinksAreReadDown(t *testing.T) {
 
 	p.saveShot(t, "links-phone.png")
 }
+
+// What a link made or undone sets off belongs to the record it was pressed at: another one
+// opened before the answer came keeps its own list and what was begun in its form. The
+// first one's links were drawn into the second's screen, and whatever was linked there
+// next was linked with the first.
+func TestAnAnswerAboutALinkLeavesTheRecordOpenedSinceItsOwn(t *testing.T) {
+	t.Parallel()
+
+	const (
+		find    = `#form-ticket-link [name="find"]`
+		offered = `String(document.querySelector('#form-ticket-link [name="record"]').options.length)`
+	)
+
+	for _, change := range []struct {
+		request string
+		press   func(p *page)
+	}{
+		{"DELETE /links/", func(p *page) { p.run("undo it", p.click(`#table-ticket-link [data-action="undo"]`)) }},
+		{"POST /links", func(p *page) {
+			p.searchFor(find, "depot")
+			p.waitEvaluates("the depot offered", offered, "2")
+			p.run("link it", p.chooseOption(`#form-ticket-link [name="record"]`, "2"), p.click(`#form-ticket-link button[type="submit"]`))
+		}},
+	} {
+		t.Run(change.request, func(t *testing.T) {
+			t.Parallel()
+
+			p := open(t)
+			p.readyAdmin()
+			p.makeThroughTheAPI(makeAPlace + `const [office, depot] = [await makeAPlace('Head office'), await makeAPlace('Depot')];
+				await link('ticket', await openTicketCalled('Alpha screen'), 'Normal', 'configitem', office);
+				await link('ticket', await openTicketCalled('Beta printer'), 'Normal', 'configitem', depot);`)
+			p.openTicketTitled("Alpha screen")
+			p.showTabOf("#ticket-links")
+			p.waitForText("#table-ticket-link tbody", "Head office")
+
+			p.holdTheAnswerTo(change.request)
+			change.press(p)
+			p.awaitTheHeldAnswer()
+
+			p.goToAddress("#tickets/2")
+			p.waitForText("#ticket-heading", "Beta printer")
+			p.showTabOf("#ticket-links")
+			p.waitForText("#table-ticket-link tbody", "Depot")
+			p.searchFor(find, "office")
+			p.waitEvaluates("the office offered", offered, "2")
+			p.answerTheHeldRequest()
+
+			p.waitEvaluates("the second ticket's own links and what was begun beside them", `(() => {
+				const section = document.querySelector('#ticket-links');
+				const { find, record } = section.querySelector('form').elements;
+				return [section.dataset.record, ...[...section.querySelectorAll('tbody .link:not([data-action])')].map((name) => name.textContent),
+					find.value, record.options.length].join(' ');
+			})()`, "2 Depot office 2")
+		})
+	}
+}
