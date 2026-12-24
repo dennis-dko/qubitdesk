@@ -39,10 +39,8 @@ func (j Job) DueOn(plan ExecPlan, now time.Time, zone *time.Location) bool {
 		return false
 	}
 
-	midnight := time.Date(wall.Year(), wall.Month(), wall.Day(), 0, 0, 0, 0, zone)
-
 	for _, minute := range plan.Times {
-		at := wallClock(midnight, minute, zone)
+		at := wallClock(wall, minute, zone)
 
 		switch {
 		case at.After(now):

@@ -94,7 +94,7 @@ func (c Calendar) Deadline(start time.Time, minutes int, zone *time.Location, ho
 
 	remaining := time.Duration(minutes) * time.Minute
 	cursor := start.In(zone)
-	day := time.Date(cursor.Year(), cursor.Month(), cursor.Day(), 0, 0, 0, 0, zone)
+	day := CalendarDay(cursor)
 	free := freeDays{calendar: c, place: holidayPlace}
 
 	for range deadlineHorizon {
@@ -120,7 +120,7 @@ func (c Calendar) Deadline(start time.Time, minutes int, zone *time.Location, ho
 			}
 		}
 
-		day = time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, zone)
+		day = day.AddDate(0, 0, 1)
 	}
 
 	return time.Time{}, false
@@ -138,7 +138,7 @@ func (c Calendar) Before(end time.Time, minutes int, zone *time.Location, holida
 
 	remaining := time.Duration(minutes) * time.Minute
 	cursor := end.In(zone)
-	day := time.Date(cursor.Year(), cursor.Month(), cursor.Day(), 0, 0, 0, 0, zone)
+	day := CalendarDay(cursor)
 	free := freeDays{calendar: c, place: holidayPlace}
 
 	for range deadlineHorizon {
@@ -166,7 +166,7 @@ func (c Calendar) Before(end time.Time, minutes int, zone *time.Location, holida
 			}
 		}
 
-		day = time.Date(day.Year(), day.Month(), day.Day()-1, 0, 0, 0, 0, zone)
+		day = day.AddDate(0, 0, -1)
 	}
 
 	return time.Time{}, false
@@ -188,14 +188,20 @@ func (c Calendar) stretchesOf(weekday time.Weekday) []WorkingHours {
 }
 
 // wallClock is the moment a number of minutes after midnight reads on the wall
-// that day, which on the day the clocks change is not midnight plus that many
-// minutes - eight o'clock is eight o'clock either side of it.
+// on a calendar day, which on the day the clocks change is not midnight plus that
+// many minutes - eight o'clock is eight o'clock either side of it - and never a
+// moment of another day.
 func wallClock(day time.Time, minutes int, zone *time.Location) time.Time {
 	if minutes >= MinutesPerDay {
-		return time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, zone)
+		return DayStart(CalendarDay(day).AddDate(0, 0, 1), zone)
 	}
 
-	return time.Date(day.Year(), day.Month(), day.Day(), minutes/60, minutes%60, 0, 0, zone)
+	at, start := time.Date(day.Year(), day.Month(), day.Day(), minutes/60, minutes%60, 0, 0, zone), DayStart(day, zone)
+	if at.Before(start) {
+		return start
+	}
+
+	return at
 }
 
 // freeDays answers whether a day is free in a calendar: one of its own free

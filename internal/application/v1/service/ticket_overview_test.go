@@ -142,6 +142,35 @@ func TestTheOverviewCountsDaysOnTheAgentsCalendar(t *testing.T) {
 	}
 }
 
+// The overview's days end today whatever the first of them is: in Santiago,
+// where the 6th of September 2026 has no midnight to count from, the two weeks
+// beginning with it still end on the 19th.
+func TestTheOverviewEndsTodayWhereItsFirstDayHasNoMidnight(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	opened := time.Date(2026, time.September, 19, 15, 0, 0, 0, time.UTC)
+
+	f.tickets.WithClock(func() time.Time { return opened })
+	f.open(t, f.agent, f.desk, "Opened today")
+
+	santiago := *f.agentUser
+	santiago.Timezone = "America/Santiago"
+
+	overview, err := f.tickets.Overview(ctx, &service.Principal{
+		User: &santiago, Role: f.agent.Role, Permissions: f.agent.Permissions,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	first, today := overview.Days[0], overview.Days[service.OverviewDays-1]
+	if !first.Day.Equal(time.Date(2026, time.September, 6, 0, 0, 0, 0, time.UTC)) ||
+		!today.Day.Equal(model.CalendarDay(opened)) || today.Opened != 1 {
+		t.Errorf("the overview runs from %v to %+v; want the 6th to the 19th, with the ticket opened on it",
+			first.Day.Format(time.DateOnly), today)
+	}
+}
+
 // An installation without a waiting state counts nothing as waiting. The
 // states are the installation's to delete, and a list of states left empty
 // asks for every state - which counted every ticket in the queue as waiting.

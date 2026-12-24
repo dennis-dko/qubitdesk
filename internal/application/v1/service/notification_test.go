@@ -27,6 +27,7 @@ type notifying struct {
 	bob           *model.User
 	builtIn       *model.User
 	clock         *time.Time
+	zone          *string
 	sent          *memory.NotificationRepository
 }
 
@@ -53,13 +54,13 @@ func newNotifying(t *testing.T) notifying {
 		t.Fatal(err)
 	}
 
-	clock := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
+	clock, zone := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC), "Europe/Berlin"
 	definitions := memory.NewNotificationDefinitionRepository()
 	refs := service.MacroReferences{Catalog: f.catalog, Customers: f.customers, Queues: f.queues, Users: f.users}
 	sent := memory.NewNotificationRepository()
 	notifications := service.NewNotificationService(service.NotificationSources{
 		Definitions: definitions, Sent: sent, Tickets: f.repo, Roles: f.roles, Refs: refs,
-	}, func(context.Context) string { return "Europe/Berlin" }).WithClock(func() time.Time { return clock })
+	}, func(context.Context) string { return zone }).WithClock(func() time.Time { return clock })
 
 	f.tickets.WithNotifications(func(ctx context.Context, ticketID uint, events []model.TicketEvent, by uint,
 		article *model.Article,
@@ -72,7 +73,7 @@ func newNotifying(t *testing.T) notifying {
 	return notifying{
 		ticketFixture: f, notifications: notifications,
 		definitions: service.NewNotificationDefinitionApplicationService(definitions, refs),
-		bob:         bob, builtIn: builtIn, clock: &clock, sent: sent,
+		bob:         bob, builtIn: builtIn, clock: &clock, zone: &zone, sent: sent,
 	}
 }
 
@@ -179,6 +180,41 @@ func TestANotificationTellsOnlyWhatItIsSetUpFor(t *testing.T) {
 
 	if told := n.told(t); len(told) != 4 {
 		t.Errorf("a new title the next day left the told as %v; want the daily notification again", told)
+	}
+}
+
+// A daily notification told late on the evening before a day without a midnight
+// is told again on that day: in Santiago the clocks go forward over the Sunday's,
+// and half past eleven on the Saturday is still the Saturday.
+func TestADailyNotificationComesAgainOnADayWithoutAMidnight(t *testing.T) {
+	ctx := context.Background()
+	n := newNotifying(t)
+	printer := n.open(t, n.agent, n.desk, "Printer")
+
+	n.define(t, command.NotificationDefinitionCommand{Name: ptr("Daily"), Events: &[]string{"TicketTitleUpdate"},
+		Recipients: &[]string{"AgentWritePermissions"}, OncePerDay: ptr(true)})
+
+	santiago, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	*n.zone = santiago.String()
+
+	for i, at := range []time.Time{
+		time.Date(2026, time.September, 5, 23, 30, 0, 0, santiago),
+		time.Date(2026, time.September, 6, 8, 0, 0, 0, santiago),
+	} {
+		*n.clock = at
+
+		if _, err := n.tickets.UpdateTicket(ctx, n.agent, printer.ID,
+			command.UpdateTicketCommand{Title: ptr(at.String())}); err != nil {
+			t.Fatal(err)
+		}
+
+		if told := n.told(t); len(told) != 2*(i+1) {
+			t.Errorf("by %v %d were told; want both agents once on each of the days so far", at, len(told))
+		}
 	}
 }
 

@@ -67,6 +67,40 @@ func TestASearchReadsItsDaysOnTheCallersCalendar(t *testing.T) {
 	}
 }
 
+// The hour before a day without a midnight belongs to the day it ends: a ticket
+// opened in Santiago at half past eleven on the Saturday whose midnight the
+// clocks go forward over is found on that Saturday and not on the Sunday.
+func TestASearchKeepsTheLastHourBeforeADayWithoutAMidnight(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+
+	zone, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f.tickets.WithClock(func() time.Time { return time.Date(2026, time.September, 5, 23, 30, 0, 0, zone) })
+	f.open(t, f.agent, f.desk, "Opened at half past eleven at night")
+
+	santiago := *f.agentUser
+	santiago.Timezone = "America/Santiago"
+	reader := &service.Principal{User: &santiago, Role: f.agent.Role, Permissions: f.agent.Permissions}
+
+	for day, want := range map[int]int{4: 0, 5: 1, 6: 0} {
+		at := time.Date(2026, time.September, day, 0, 0, 0, 0, time.UTC)
+
+		listed, _, err := f.tickets.ListTickets(ctx, reader,
+			service.TicketListFilter{Created: service.Days{First: &at, Last: &at}})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if len(listed) != want {
+			t.Errorf("on the %dth %d tickets were opened, want %d", day, len(listed), want)
+		}
+	}
+}
+
 // A ticket is overdue once a promise its service level made has run out
 // unkept, judged at the moment the listing is read.
 func TestASearchForOverdueTicketsJudgesThemNow(t *testing.T) {

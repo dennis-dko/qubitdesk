@@ -201,15 +201,14 @@ func (s *TicketApplicationService) dayLoads(
 	now time.Time,
 ) ([]DayLoad, error) {
 	zone := s.readerZone(ctx, caller)
-	wall := now.In(zone)
-	first := time.Date(wall.Year(), wall.Month(), wall.Day()-(OverviewDays-1), 0, 0, 0, 0, zone)
+	first := model.CalendarDay(now.In(zone)).AddDate(0, 0, 1-OverviewDays)
 
 	days := make([]DayLoad, OverviewDays)
 	for i := range days {
-		days[i].Day = model.CalendarDay(first.AddDate(0, 0, i))
+		days[i].Day = first.AddDate(0, 0, i)
 	}
 
-	since := &repository.Span{From: &first}
+	since := spanOf(Days{First: &first}, zone)
 
 	for _, counted := range []struct {
 		moment repository.TicketMoment

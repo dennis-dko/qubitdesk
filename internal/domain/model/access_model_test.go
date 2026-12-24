@@ -35,20 +35,27 @@ func TestAnAccountStandsAsItsAccessSays(t *testing.T) {
 
 // A lock set by its last day lasts the whole of that day where the account keeps
 // its days, and is shown by that day again - east of Greenwich, at it, and west
-// of it, where an end read in UTC would have let somebody back in hours early.
+// of it, where an end read in UTC would have let somebody back in hours early,
+// and in Santiago on the Saturday before a Sunday that has no midnight.
 func TestALockLastsItsWholeLastDayWhereTheAccountIs(t *testing.T) {
-	lastDay := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	december := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
 
-	for _, name := range []string{"Europe/Berlin", "UTC", "America/New_York", "Pacific/Auckland"} {
+	for name, lastDay := range map[string]time.Time{
+		"Europe/Berlin": december, "UTC": december, "America/New_York": december, "Pacific/Auckland": december,
+		"America/Santiago": time.Date(2026, 9, 5, 0, 0, 0, 0, time.UTC),
+	} {
 		zone, err := time.LoadLocation(name)
 		if err != nil {
 			t.Fatalf("load %s: %v", name, err)
 		}
 
 		end := model.LockEnd(lastDay, zone)
+		last := end.Add(-time.Nanosecond)
 
-		if want := time.Date(2026, 12, 21, 0, 0, 0, 0, zone); !end.Equal(want) {
-			t.Errorf("%s: a lock until the 20th ends %v, want the start of the 21st there, %v", name, end, want)
+		if !model.CalendarDay(end.In(zone)).Equal(lastDay.AddDate(0, 0, 1)) ||
+			!model.CalendarDay(last.In(zone)).Equal(lastDay) {
+			t.Errorf("%s: a lock until the %s ends %v, want the start of the day after it there",
+				name, lastDay.Format(time.DateOnly), end)
 		}
 
 		if got := model.LastLockedDay(end, zone); !got.Equal(lastDay) {

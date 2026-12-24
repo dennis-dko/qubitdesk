@@ -361,9 +361,9 @@ func (s *TicketApplicationService) readerZone(ctx context.Context, caller *Princ
 	return model.EffectiveTimezone("", s.zone(ctx))
 }
 
-// spanOf turns calendar days into the moments they take in zone: from the
-// first day's midnight up to the midnight after the last, so that the last day
-// is included whole, however long the day is.
+// spanOf turns calendar days into the moments they take in zone: from the start
+// of the first day up to the start of the one after the last, so that the last
+// day is included whole, however long the day is.
 func spanOf(days Days, zone *time.Location) *repository.Span {
 	if days.First == nil && days.Last == nil {
 		return nil
@@ -372,12 +372,12 @@ func spanOf(days Days, zone *time.Location) *repository.Span {
 	span := &repository.Span{}
 
 	if first := days.First; first != nil {
-		from := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, zone)
+		from := model.DayStart(*first, zone)
 		span.From = &from
 	}
 
 	if last := days.Last; last != nil {
-		before := time.Date(last.Year(), last.Month(), last.Day()+1, 0, 0, 0, 0, zone)
+		before := model.DayStart(model.CalendarDay(*last).AddDate(0, 0, 1), zone)
 		span.Before = &before
 	}
 

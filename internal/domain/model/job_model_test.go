@@ -45,6 +45,29 @@ func TestATimeBasedPlanOwesARunOnceItsTimeHasCome(t *testing.T) {
 
 func ptrTo(at time.Time) *time.Time { return &at }
 
+// A plan's time comes on a day without a midnight as on any other: in Santiago
+// the clocks go forward over the Sunday's, and a job that ran on the Saturday is
+// owed its run at eight on the Sunday, not at the Saturday's eight again.
+func TestAPlansTimeComesOnADayWithoutAMidnight(t *testing.T) {
+	santiago, err := time.LoadLocation("America/Santiago")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mornings := ExecPlan{Type: PlanTimeBased, Valid: true,
+		Weekdays: []time.Weekday{time.Saturday, time.Sunday}, Times: []int{8 * 60}}
+	at := func(day, hour int) time.Time { return time.Date(2026, time.September, day, hour, 0, 0, 0, santiago) }
+	ran := Job{LastRunAt: ptrTo(at(5, 8))}
+
+	if ran.DueOn(mornings, at(6, 7), santiago) {
+		t.Error("before eight on the Sunday the job is owed a run")
+	}
+
+	if !ran.DueOn(mornings, at(6, 8), santiago) {
+		t.Error("at eight on the Sunday the job is owed no run")
+	}
+}
+
 // A change raises the events its history lines say, each once and in the order
 // a form offers them; the time noted raises none.
 func TestAChangeRaisesTheEventsItsHistorySays(t *testing.T) {

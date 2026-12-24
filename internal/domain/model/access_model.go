@@ -39,9 +39,7 @@ func (u *User) AccessAt(now time.Time) Access {
 // "locked until the 20th", and that means the whole of the 20th where its owner
 // works rather than in UTC, which would end it hours early west of Greenwich.
 func LockEnd(lastDay time.Time, location *time.Location) time.Time {
-	day := CalendarDay(lastDay)
-
-	return time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, location)
+	return DayStart(CalendarDay(lastDay).AddDate(0, 0, 1), location)
 }
 
 // LastLockedDay is the last day of the lock that ends at end, read where the

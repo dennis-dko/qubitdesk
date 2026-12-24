@@ -209,3 +209,64 @@ func TestBeforeIsTheDeadlineTurnedRound(t *testing.T) {
 		t.Errorf("a calendar without hours answered %v", got)
 	}
 }
+
+// Where the clocks go forward at midnight, that day has no midnight to start
+// from: in Santiago and on the Azores the Sunday begins at one. A deadline and
+// its opposite are found across it all the same, the hours of the Sunday itself
+// are counted, off the wall as any day's are, and hours given all day long begin
+// and end with their own day rather than an hour early.
+func TestADayWithoutAMidnightIsCountedLikeAnyOther(t *testing.T) {
+	var everyDay []WorkingHours
+	for day := time.Sunday; day <= time.Saturday; day++ {
+		everyDay = append(everyDay, WorkingHours{Weekday: day, From: 8 * 60, To: 17 * 60})
+	}
+
+	allDay := func(day time.Weekday) []WorkingHours {
+		return []WorkingHours{{Weekday: day, From: 0, To: MinutesPerDay}}
+	}
+
+	for name, sunday := range map[string]time.Time{
+		"America/Santiago": time.Date(2026, time.September, 6, 0, 0, 0, 0, time.UTC),
+		"Atlantic/Azores":  time.Date(2026, time.March, 29, 0, 0, 0, 0, time.UTC),
+	} {
+		zone, err := time.LoadLocation(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		at := func(days, hour int) time.Time {
+			return time.Date(sunday.Year(), sunday.Month(), sunday.Day()+days, hour, 0, 0, 0, zone)
+		}
+
+		if midnight := at(0, 0); midnight.Hour() == 0 && midnight.Day() == sunday.Day() {
+			t.Fatalf("%s: %v has a midnight, so the case measures nothing", name, sunday.Format(time.DateOnly))
+		}
+
+		for _, tc := range []struct {
+			what       string
+			hours      []WorkingHours
+			start, due time.Time
+			minutes    int
+		}{
+			{"past the weekend", officeHours(), at(-2, 16), at(1, 10), 180},
+			{"into the Sunday", everyDay, at(-1, 16), at(0, 10), 180},
+			{"past the Sunday", everyDay, at(-1, 16), at(1, 9), 11 * 60},
+			{"to the end of a Saturday given whole", allDay(time.Saturday), at(-1, 23), at(0, 1), 60},
+		} {
+			calendar := Calendar{Hours: tc.hours}
+
+			if got, ok := calendar.Deadline(tc.start, tc.minutes, zone, ""); !ok || !got.Equal(tc.due) {
+				t.Errorf("%s, %s: due at %v, %t; want %v", name, tc.what, got.In(zone), ok, tc.due)
+			}
+
+			if got, ok := calendar.Before(tc.due, tc.minutes, zone, ""); !ok || !got.Equal(tc.start) {
+				t.Errorf("%s, %s, backwards: from %v, %t; want %v", name, tc.what, got.In(zone), ok, tc.start)
+			}
+		}
+
+		if got, ok := (Calendar{Hours: allDay(time.Sunday)}).Deadline(at(-1, 16), 60, zone, ""); !ok || !got.Equal(at(0, 2)) {
+			t.Errorf("%s: an hour of a Sunday given whole, counted from the Saturday, ends %v, %t; want %v",
+				name, got.In(zone), ok, at(0, 2))
+		}
+	}
+}

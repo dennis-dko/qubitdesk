@@ -127,14 +127,12 @@ func (s *NotificationService) toldBy(
 	return told, nil
 }
 
-// dayBegun is the midnight the day of now began at, in the installation's zone.
+// dayBegun is the moment the day of now began in the installation's zone.
 func (s *NotificationService) dayBegun(ctx context.Context, now time.Time) time.Time {
 	zone, err := time.LoadLocation(s.zone(ctx))
 	if err != nil {
 		zone = time.UTC
 	}
 
-	wall := now.In(zone)
-
-	return time.Date(wall.Year(), wall.Month(), wall.Day(), 0, 0, 0, 0, zone)
+	return model.DayStart(now.In(zone), zone)
 }
