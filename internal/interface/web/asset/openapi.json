@@ -8741,22 +8741,22 @@
       }
     },
     "/notification-definitions/usual": {
-        "post": {
-          "tags": [
-            "communication"
-          ],
-          "summary": "Set up the usual notifications",
-          "description": "Takes `communication:write`. Sets up the notifications a help desk's agents are told from their first day - a new ticket in their queues, a customer's answer to a locked or an unlocked ticket, a new internal note, a ticket given to them or made their responsibility, a ticket moved into their queues, a lock run out, a reminder, and a service level about to run out or run out - each named in the caller's language and saying its subject and text in every language there are words for, and switched off by any agent for themselves. A notification whose name is taken already is left as it is, so asking twice sets up nothing twice. Answers the notifications it set up.",
-          "responses": {
-            "201": {
-              "description": "The notifications set up, none where every name was taken"
-            },
-            "403": {
-              "description": "The caller does not set up the communication"
-            }
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "summary": "Set up the usual notifications",
+        "description": "Takes `communication:write`. Sets up the notifications a help desk's agents are told from their first day - a new ticket in their queues, a customer's answer to a locked or an unlocked ticket, a new internal note, a ticket given to them or made their responsibility, a ticket moved into their queues, a lock run out, a reminder, and a service level about to run out or run out - each named in the caller's language and saying its subject and text in every language there are words for, and switched off by any agent for themselves. A notification whose name is taken already is left as it is, so asking twice sets up nothing twice. Answers the notifications it set up.",
+        "responses": {
+          "201": {
+            "description": "The notifications set up, none where every name was taken"
+          },
+          "403": {
+            "description": "The caller does not set up the communication"
           }
         }
-      },
+      }
+    },
     "/notification-definitions/{id}": {
       "get": {
         "tags": [
