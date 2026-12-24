@@ -142,18 +142,28 @@ func standsStill(expression string) chromedp.Action {
 // A row's action that waits behind the row's ⋯ is pressed as a person presses
 // it: the ⋯ first, with a click of its own, and then the action in the menu
 // it opened. See foldRowActions; a table whose rows offer one action keeps it
-// in the row, where this clicks it as it clicks anything else.
+// in the row, where this clicks it as it clicks anything else. One of a record's
+// own actions its line had no room for is pressed by the line standing for it in
+// that line's menu; see keepOnOneLine.
 func (p *page) click(selector string) chromedp.Action {
 	return chromedp.ActionFunc(func(ctx context.Context) error {
-		var behind, open bool
+		var (
+			behind, open bool
+			stoodFor     string
+		)
 
 		named := fmt.Sprintf(`document.querySelector(%q)`, selector)
 
 		if err := chromedp.Run(ctx,
 			chromedp.WaitReady(selector, chromedp.ByQuery),
 			chromedp.Evaluate(`Boolean(`+named+`.closest('.row-menu'))`, &behind),
+			chromedp.Evaluate(named+`.matches('.behind') ? `+named+`.id : ''`, &stoodFor),
 		); err != nil {
 			return err
+		}
+
+		if stoodFor != "" {
+			return p.click(fmt.Sprintf(`[data-for=%q]`, stoodFor)).Do(ctx)
 		}
 
 		if !behind {

@@ -214,7 +214,7 @@ func TestTheLinkFormOffersOnlyTheKindItNames(t *testing.T) {
 		await send('/changes', { title: 'Alpha swap' });`)
 
 	p.openTicketTitled("Gamma lamp")
-	p.run("its links", chromedp.WaitVisible("#form-ticket-link", chromedp.ByID))
+	p.run("its links", p.click("#ticket-link"), chromedp.WaitVisible("#form-ticket-link", chromedp.ByID))
 
 	const choice = `#form-ticket-link [name="record"]`
 
@@ -292,6 +292,7 @@ func TestTheMergeOffersWhatItsNewestSearchFound(t *testing.T) {
 
 	p.run("open the tickets", p.openScreen("tickets"))
 	p.openTicketTitled("Gamma lamp")
+	p.run("ask to merge it", p.click("#ticket-merge"), chromedp.WaitVisible("#form-ticket-merge", chromedp.ByID))
 
 	const choice = `#form-ticket-merge [name="intoId"]`
 	const box = `#form-ticket-merge [name="find"]`
@@ -310,7 +311,9 @@ func TestTheMergeOffersWhatItsNewestSearchFound(t *testing.T) {
 	p.holdTheAnswerTo("q=Alpha")
 	p.searchFor(box, "Alpha")
 	p.awaitTheHeldRequest()
+	p.run("think better of it", p.click("#ticket-merge-cancel"))
 	p.openTicketTitled("Delta fan")
+	p.run("ask to merge the other", p.click("#ticket-merge"), chromedp.WaitVisible("#form-ticket-merge", chromedp.ByID))
 	p.answerTheHeldRequest()
 
 	if offered := p.text(choice); strings.Contains(offered, "Alpha") {

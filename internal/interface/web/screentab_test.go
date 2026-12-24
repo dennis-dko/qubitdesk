@@ -7,6 +7,15 @@ import (
 	"testing"
 )
 
+// besideTheTabs names the cards of a record's own screen that stand on it whichever
+// of its tabs is chosen, each with the reason. On any other screen every card is on
+// a tab.
+var besideTheTabs = map[string]string{
+	"ticket-detail":       "the head: what the ticket is called and what can be done with it",
+	"ticket-conversation": "what was written in the ticket, read beside any of its parts",
+	"form-article":        "the article being written, under the ones it goes with",
+}
+
 // Every card on a screen with tabs names a tab that screen has, and every tab has
 // a panel and something on it.
 //
@@ -18,6 +27,8 @@ import (
 // the other way round, so it is reported too.
 func TestEveryCardOnATabbedScreenNamesATabItHas(t *testing.T) {
 	markup := readAsset(t, "index.html")
+	places := placesLedTo(markup)
+	beside := map[string]bool{}
 
 	cardTab := regexp.MustCompile(`\sdata-tab="([^"]+)"`)
 	tabs := regexp.MustCompile(`<button [^>]*role="tab"[^>]*>`)
@@ -26,7 +37,7 @@ func TestEveryCardOnATabbedScreenNamesATabItHas(t *testing.T) {
 
 	screens := 0
 
-	for _, section := range regexp.MustCompile(`(?s)<section id="view-[a-z]+".*?</section>`).FindAllString(markup, -1) {
+	for _, section := range regexp.MustCompile(`(?s)<section id="view-[a-z-]+".*?</section>`).FindAllString(markup, -1) {
 		id := elementID.FindStringSubmatch(section)[1]
 
 		if !strings.Contains(section, `class="screen-tabs"`) {
@@ -73,7 +84,13 @@ func TestEveryCardOnATabbedScreenNamesATabItHas(t *testing.T) {
 		for _, card := range cardOpening.FindAllString(section, -1) {
 			name := cardTab.FindStringSubmatch(card)
 			if name == nil {
-				t.Errorf("a card on %s names no tab, so it is on none of them: %s", id, card)
+				named := elementID.FindStringSubmatch(card)
+
+				if !places[id] && named != nil && besideTheTabs[named[1]] != "" {
+					beside[named[1]] = true
+				} else {
+					t.Errorf("a card on %s names no tab, so it is on none of them: %s", id, card)
+				}
 
 				continue
 			}
@@ -92,13 +109,21 @@ func TestEveryCardOnATabbedScreenNamesATabItHas(t *testing.T) {
 		}
 	}
 
+	for id := range besideTheTabs {
+		if !beside[id] {
+			t.Errorf("besideTheTabs names %s, which is no card beside the tabs of a record's own screen", id)
+		}
+	}
+
 	// My account and Settings, as the time recording this was cloned from sorted
 	// them on 2026-11-18 - its other four tabbed screens are its own - and the
 	// overview, whose second tab the statistics became on 2026-11-23: a point of
 	// their own in the navigation spread it over two lines of a 1600-pixel
-	// window, which holds no more points than it has. Counted, so a fourth is a
+	// window, which holds no more points than it has. And a ticket, since
+	// 2026-12-24: what it is, what it is linked with and what happened to it are
+	// read one at a time, over what was written in it. Counted, so a fifth is a
 	// decision somebody writes down here rather than one that happens.
-	if screens != 3 {
-		t.Errorf("%d screens have tabs, want My account, Settings and the overview", screens)
+	if screens != 4 {
+		t.Errorf("%d screens have tabs, want My account, Settings, the overview and a ticket", screens)
 	}
 }

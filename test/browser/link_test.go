@@ -36,7 +36,7 @@ func TestATicketIsLinkedToAnItemOnItsScreen(t *testing.T) {
 	})()`, &seeded)
 
 	p.openTicketTitled("Printer")
-	p.run("its links", chromedp.WaitVisible("#form-ticket-link", chromedp.ByID))
+	p.run("its links", p.click("#ticket-link"), chromedp.WaitVisible("#form-ticket-link", chromedp.ByID))
 	p.waitForText("#ticket-links .link-list", "Nothing linked yet.")
 
 	p.run("find the office", chromedp.Evaluate(`(() => {
@@ -52,6 +52,7 @@ func TestATicketIsLinkedToAnItemOnItsScreen(t *testing.T) {
 		form.elements.record.selectedIndex = 1;
 	})()`, nil), p.click(`#form-ticket-link button[type="submit"]`))
 	p.waitForText("#ticket-links .link-list", "depends on 00000001 Head office")
+	p.waitForText("#ticket-tab-links", "Linked objects (1)")
 
 	p.run("open the office from the link", p.click(`#ticket-links .link-list li button.link`),
 		chromedp.WaitVisible("#configitem-detail", chromedp.ByID))

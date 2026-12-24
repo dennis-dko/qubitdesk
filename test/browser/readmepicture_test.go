@@ -86,8 +86,7 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 	p.run("a desktop again", chromedp.EmulateViewport(1440, 900))
 	p.pressRowOf("#table-tickets", "The VPN connection drops")
 	p.waitShown("#ticket-articles")
-	p.shootCard(into, "ticket", "#ticket-detail",
-		"#form-article", "#ticket-history", "#ticket-links", "#form-ticket-merge")
+	p.shootCard(into, "ticket", "#view-ticket", "#form-article")
 	p.startFromTheTemplate("Ask for details")
 	p.shootCard(into, "answer", "#form-article")
 
@@ -310,9 +309,8 @@ func (p *page) shootAt(into, name, selector string) {
 }
 
 // shootCard saves one card as name.png in into, with a margin of the page around
-// it, and without the parts of it that hide names, every one a selector finds: a
-// ticket's conversation is the picture, and the form to write in it, its history
-// and its links would make it three times as tall.
+// it, and without the parts of it that hide names, every one a selector finds: what a
+// ticket says is one picture, and the form to write in it is another.
 func (p *page) shootCard(into, name, card string, hide ...string) {
 	p.t.Helper()
 

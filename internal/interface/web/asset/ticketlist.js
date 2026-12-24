@@ -471,9 +471,8 @@ function fmtRecently(iso) {
     : `${new Intl.RelativeTimeFormat(activeLocale(), { numeric: 'auto' }).format(-1, 'day')}, ${time}`;
 }
 
-/** How long ago a moment was, in the two largest units it fills. */
-function fmtAge(iso) {
-  const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso)) / 60_000));
+/** Minutes in the two largest units they fill. */
+function fmtSpan(minutes) {
   const parts = [
     [Math.floor(minutes / 1440), t('unit.days', 'd')],
     [Math.floor((minutes % 1440) / 60), t('unit.hours', 'h')],
@@ -484,6 +483,18 @@ function fmtAge(iso) {
   return (largest < 0 ? parts.slice(-1) : parts.slice(largest, largest + 2))
     .map(([count, unit]) => `${fmtCount(count)} ${unit}`)
     .join(' ');
+}
+
+/** How long ago a moment was. */
+function fmtAge(iso) {
+  return fmtSpan(Math.max(0, Math.floor((Date.now() - new Date(iso)) / 60_000)));
+}
+
+/** How far off a moment is, or how long ago it was. */
+function fmtDistance(iso) {
+  const minutes = Math.round((new Date(iso) - Date.now()) / 60_000);
+
+  return fillIn(minutes < 0 ? t('moment.ago', '{0} ago') : t('moment.ahead', 'in {0}'), [fmtSpan(Math.abs(minutes))]);
 }
 
 /**

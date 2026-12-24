@@ -33,45 +33,55 @@ async function showTicketAt(record, how) {
  * one, a link made went to a ticket nobody was looking at.
  */
 async function openTicket(id, how) {
-  const answered = await readRecord('tickets', Number(id), () => Promise.all([
-    api(`/tickets/${id}`), api(`/tickets/${id}/articles`), api(`/tickets/${id}/history`),
-    // Asked only of whoever may write in tickets, the right the server hands
-    // them out to; anybody else would turn the whole ticket into a refusal.
-    can('tickets:write') ? api(`/tickets/${id}/templates`) : { items: [] },
-    can('tickets:write') ? api(`/tickets/${id}/signature`) : { signature: '' },
-  ]), how);
+  const answered = await readRecord('tickets', Number(id), async () => {
+    const asked = await Promise.all([
+      api(`/tickets/${id}`), api(`/tickets/${id}/articles`), api(`/tickets/${id}/history`),
+      // Asked only of whoever may write in tickets, the right the server hands
+      // them out to; anybody else would turn the whole ticket into a refusal.
+      can('tickets:write') ? api(`/tickets/${id}/templates`) : { items: [] },
+      can('tickets:write') ? api(`/tickets/${id}/signature`) : { signature: '' },
+    ]);
+    const [{ mergedInto }] = asked;
+
+    // Named to whoever may open it as well, which asking for it finds out.
+    return [...asked, mergedInto ? await api(`/tickets/${mergedInto}`).catch(() => null) : null];
+  }, how);
   if (!answered) return;
 
-  const [ticket, articles, history, templates, signed] = answered;
-  const works = worksIn(ticket.queueId) && can('tickets:write');
+  const [ticket, articles, history, templates, signed, into] = answered;
   const linked = $('#ticket-links');
-  if (openTicketShown?.id !== ticket.id) forgetLinks(linked);
+
+  if (openTicketShown?.id !== ticket.id) {
+    forgetLinks(linked);
+    forgetMergeChoice();
+  }
 
   openTicketShown = ticket;
   signatureShown = signed ?? {};
-  drawTicketDetail(ticket, articles?.items ?? [], history?.items ?? []);
+  drawTicketDetail(ticket, articles?.items ?? [], history?.items ?? [], into);
   offerTemplates(templates?.items ?? []);
 
-  // Merged only where it is worked, and only once.
-  $('#form-ticket-merge').hidden = !works || Boolean(ticket.mergedInto);
-  forgetMergeChoice();
+  // Its parts before the screen is shown, on the tab this ticket was left on.
+  const view = $('#view-ticket');
+  view.dataset.record = String(ticket.id);
+  linked.hidden = !can('assets:read', 'changes:read');
+  offerTheTabsThatHoldSomething(view);
 
   $('#ticket-detail').hidden = false;
   showRecord('tickets', ticket.id, how);
 
-  await Promise.all([readWhatIsShown(ticket, articles?.items ?? []), drawTicketLinks(linked, ticket, works)]);
+  await Promise.all([readWhatIsShown(ticket, articles?.items ?? []), drawTicketLinks(ticket)]);
 }
 
 /**
  * The items and the changes a ticket concerns, for whoever may read either. A
  * link is made where the reader works the ticket, as any change to it is.
  */
-async function drawTicketLinks(section, ticket, works) {
-  section.hidden = !can('assets:read', 'changes:read');
-  if (section.hidden) return;
+async function drawTicketLinks(ticket) {
+  if (!can('assets:read', 'changes:read')) return;
 
   offerLinkKinds($('#form-ticket-link'));
-  await drawLinks(section, 'ticket', ticket.id, works);
+  await drawLinks($('#ticket-links'), 'ticket', ticket.id, canWorkOn(ticket));
 }
 
 /**
@@ -95,11 +105,13 @@ function worksIn(queueID) {
 }
 
 /**
- * Shows a control of the open ticket where the reader works in its queue and
- * holds the right the control names, and hides it otherwise.
+ * Whether the reader may change a ticket. One merged into another is worked on in that
+ * one, and is offered nothing but to be watched and to be deleted.
  */
-function showWhereWorked(node, works) {
-  node.hidden = !works || (node.dataset.perm ? !can(...node.dataset.perm.split(',')) : false);
+function canWorkOn(ticket) {
+  const state = cache.states.find((candidate) => candidate.id === ticket.stateId);
+
+  return can('tickets:write') && worksIn(ticket.queueId) && state?.type !== 'merged';
 }
 
 /**
@@ -120,9 +132,8 @@ function forgetTheOpenTicket() {
   signatureShown = {};
 
   $('#ticket-detail').hidden = true;
-  for (const part of ['#ticket-heading', '#ticket-facts', '#ticket-articles', '#ticket-history-list']) {
-    $(part)?.replaceChildren();
-  }
+  delete $('#view-ticket').dataset.record;
+  for (const part of ['heading', 'facts', 'foot', 'articles', 'history-list']) $(`#ticket-${part}`).replaceChildren();
 
   forgetLinks($('#ticket-links'));
   forgetMergeChoice();
@@ -174,53 +185,117 @@ function deleteOpenTicket() {
   });
 }
 
-/** What a ticket is, what was written in it and what happened to it. */
-function drawTicketDetail(ticket, articles, history) {
+/** The dynamic fields a ticket's facts have a place of their own for, by the names they ship under. */
+const PLACED_FIELDS = ['WorkOrder', 'PlanBegin', 'PlanEnd'];
+
+/**
+ * What a ticket is, sorted into groups. What it does not have is left out, and so is a
+ * group left with nothing - but that nobody owns a ticket is said, being the first thing
+ * to know about one. `into` is the ticket it was merged into, or null where there is none
+ * or the reader may not open it.
+ */
+function drawTicketFacts(ticket, into) {
   const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
-  const state = cache.states.find((candidate) => candidate.id === ticket.stateId);
-  const priority = cache.priorities.find((candidate) => candidate.id === ticket.priorityId);
-  const type = cache.types.find((candidate) => candidate.id === ticket.typeId);
+  const of = (values, id) => values.find((value) => value.id === id);
+  const state = of(cache.states, ticket.stateId);
+  const priority = of(cache.priorities, ticket.priorityId);
+  const type = of(cache.types, ticket.typeId);
   const queue = byId.get(ticket.queueId);
+  const fields = ticketFieldFacts(ticket);
+  const owed = (term, due, kept) => (due ? recordFact(term, kept
+    ? fillIn(t('sla.answeredAt', '{0} - answered {1}'), [fmtMoment(due), fmtMoment(kept)])
+    : fmtMoment(due)) : null);
 
+  $('#ticket-facts').replaceChildren(...[
+    factGroup(t('ticket.summary', 'Summary'), [
+      recordFact(t('field.organisationId', 'Organisation'), ticket.organisationName),
+      recordFact(t('field.type', 'Type'), iconOf(type?.icon), type ? ticketTypeName(type.name) : null),
+      recordFact(t('field.contactId', 'Contact'), ticket.contactName),
+      recordFact(t('field.priority', 'Priority'), iconOf(priority?.icon), priority ? priorityName(priority.name) : null),
+      recordFact(t('field.state', 'State'), state ? statusBadge(state) : `#${ticket.stateId}`),
+    ]),
+    factGroup(t('field.description', 'Description'), [fields.get('WorkOrder')]),
+    factGroup(t('ticket.responsibilities', 'Responsibilities'), [
+      recordFact(t('field.queue', 'Team'), iconOf(queue?.icon), queue ? queuePath(queue, byId) : `#${ticket.queueId}`),
+      recordFact(t('ticket.lockStatus', 'Lock status'), ...ticket.locked
+        ? [iconOf({ name: 'lock', tone: 'orange' }), t('ticket.lockedOnly', 'locked')]
+        : [iconOf({ name: 'unlock', tone: 'grey' }), t('ticket.freeOnly', 'free')]),
+      recordFact(t('ticket.owner', 'Owner'), ticket.ownerName || t('ticket.nobody', 'nobody')),
+      recordFact(t('field.responsibleId', 'Responsible'), ticket.responsibleName),
+    ]),
+    factGroup(t('ticket.references', 'References'), [
+      ticket.mergedInto ? longFact(t('ticket.mergedInto', 'Merged into'), into
+        ? ticketLink(into.id, `${ticketName(into.number)} – ${into.title}`)
+        : t('ticket.mergedOutOfSight', 'a ticket you cannot open')) : null,
+    ]),
+    factGroup(t('ticket.schedule', 'Schedule'), [
+      recordFact(t('ticket.accounted', 'Time noted'), fmtTimeNoted(ticket.accountedMinutes ?? 0)),
+      recordFact(t('field.pendingUntil', 'Pending until'),
+        ticket.pendingUntil ? `${fmtMoment(ticket.pendingUntil)} (${fmtDistance(ticket.pendingUntil)})` : null),
+      recordFact(t('ticket.plan', 'Plan'), plannedFor(ticket.fields ?? {})),
+      recordFact(t('field.serviceLevelId', 'Service level'), ticket.serviceLevelId ? levelName(ticket.serviceLevelId) : null,
+        ticket.escalated ? el('span', { class: 'escalated', text: t('sla.overdue', 'overdue') }) : null),
+      owed(t('sla.firstResponseDue', 'First answer owed by'), ticket.firstResponseDue, ticket.firstResponseAt),
+      owed(t('sla.updateDue', 'Next answer owed by'), ticket.updateDue),
+      owed(t('sla.solutionDue', 'Solution owed by'), ticket.solutionDue),
+    ]),
+    factGroup(t('ticket.furtherInformation', 'Further information'),
+      [...fields].filter(([name]) => !PLACED_FIELDS.includes(name)).map(([, fact]) => fact)),
+  ].filter(Boolean));
+}
+
+/** Time noted, in hours and minutes - not in days, which it would be read as working ones - or nothing where there is none. */
+function fmtTimeNoted(minutes) {
+  return [[Math.floor(minutes / 60), t('unit.hours', 'h')], [minutes % 60, t('unit.minutes', 'min')]]
+    .filter(([count]) => count > 0)
+    .map(([count, unit]) => `${fmtCount(count)} ${unit}`)
+    .join(' ');
+}
+
+/** What a ticket is planned for: from one moment to another, or as much of that as is said. */
+function plannedFor({ PlanBegin: [begin] = [], PlanEnd: [end] = [] }) {
+  if (begin && end) return `${fmtMoment(begin)} – ${fmtMoment(end)}`;
+  if (begin) return fillIn(t('ticket.plannedFrom', 'from {0}'), [fmtMoment(begin)]);
+
+  return end ? fillIn(t('ticket.plannedUntil', 'until {0}'), [fmtMoment(end)]) : null;
+}
+
+/**
+ * Who did what a line of a ticket's history tells of: the application, an account by its
+ * name - or by its number once it is erased - or whom a message came from, as the article
+ * written at that moment names them.
+ */
+function whoDid(entry, articles) {
+  if (entry.actor === 'system') return t('history.bySystem', 'the system');
+  if (entry.actorName) return entry.actorName;
+
+  const from = articles.find((article) => article.createdAt === entry.at)?.from ?? '';
+
+  return from.replace(/\s*<[^>]*>$/, '') || (entry.actorId ? `#${entry.actorId}` : '–');
+}
+
+/** Says under a ticket's facts who opened it and who changed it last, and when. */
+function drawTicketFoot(history, articles) {
+  const said = (words, entry) => fillIn(words, [whoDid(entry, articles), fmtMoment(entry.at)]);
+
+  $('#ticket-foot').textContent = history.length ? [
+    said(t('ticket.createdBy', 'Created by {0} on {1}.'), history[0]),
+    said(t('ticket.changedBy', 'Last changed by {0} on {1}.'), history.at(-1)),
+  ].join(' ') : '';
+}
+
+/** What a ticket is, what was written in it and what happened to it. */
+function drawTicketDetail(ticket, articles, history, into = null) {
   $('#ticket-heading').textContent = `${ticketName(ticket.number)} – ${ticket.title}`;
-
-  const fact = (term, ...description) => [el('dt', { text: term }), el('dd', {}, ...description)];
-  const facts = [
-    ...fact(t('field.queue', 'Team'), iconOf(queue?.icon), queue ? queuePath(queue, byId) : `#${ticket.queueId}`),
-    ...fact(t('field.state', 'State'), state ? statusBadge(state) : `#${ticket.stateId}`),
-    ...fact(t('field.priority', 'Priority'), iconOf(priority?.icon), priority ? priorityName(priority.name) : ''),
-    ...fact(t('field.type', 'Type'), iconOf(type?.icon), type ? ticketTypeName(type.name) : ''),
-    ...fact(t('field.serviceLevelId', 'Service level'), levelName(ticket.serviceLevelId),
-      ticket.escalated ? el('span', { class: 'escalated', text: t('sla.overdue', 'overdue') }) : null),
-    ...(ticket.firstResponseDue ? fact(t('sla.firstResponseDue', 'First answer owed by'),
-      ticket.firstResponseAt
-        ? fillIn(t('sla.answeredAt', '{0} - answered {1}'), [fmtMoment(ticket.firstResponseDue), fmtMoment(ticket.firstResponseAt)])
-        : fmtMoment(ticket.firstResponseDue)) : []),
-    ...(ticket.updateDue ? fact(t('sla.updateDue', 'Next answer owed by'), fmtMoment(ticket.updateDue)) : []),
-    ...(ticket.solutionDue ? fact(t('sla.solutionDue', 'Solution owed by'), fmtMoment(ticket.solutionDue)) : []),
-    ...fact(t('ticket.owner', 'Owner'), ticket.ownerName || t('ticket.nobody', 'nobody')),
-    ...fact(t('field.responsibleId', 'Responsible'), ticket.responsibleName || t('ticket.nobody', 'nobody')),
-    ...fact(t('field.contactId', 'Contact'), ticket.contactName || t('ticket.nobody', 'nobody')),
-    ...fact(t('field.organisationId', 'Organisation'), ticket.organisationName || t('ticket.nobody', 'nobody')),
-    ...fact(t('ticket.locked', 'Locked'), ticket.locked ? t('catalog.validYes', 'yes') : t('catalog.validNo', 'no')),
-    ...(ticket.pendingUntil ? fact(t('field.pendingUntil', 'Pending until'), fmtMoment(ticket.pendingUntil)) : []),
-    ...(ticket.mergedInto ? fact(t('ticket.mergedInto', 'Merged into'),
-      ticketLink(ticket.mergedInto, t('ticket.openMergedInto', 'the ticket it went into'))) : []),
-    ...ticketFieldFacts(ticket, fact),
-    ...fact(t('ticket.opened', 'Opened'),
-      `${fmtMoment(ticket.createdAt)}${ticket.createdByName ? ` – ${ticket.createdByName}` : ''}`),
-    ...fact(t('ticket.accounted', 'Time noted'),
-      fillIn(t('ticket.minutes', '{0} minutes'), [ticket.accountedMinutes ?? 0])),
-  ];
-
-  $('#ticket-facts').replaceChildren(...facts);
   nameTheTab();
+  drawTicketFacts(ticket, into);
+  drawTicketFoot(history, articles);
 
-  const works = worksIn(ticket.queueId);
+  const works = canWorkOn(ticket);
 
-  for (const node of [$('#ticket-edit'), $('#ticket-lock'), $('#form-article'), $('#ticket-delete')]) {
-    showWhereWorked(node, works);
-  }
+  for (const part of ['#ticket-edit', '#ticket-write', '#ticket-lock', '#ticket-merge', '#form-article']) $(part).hidden = !works;
+  $('#ticket-link').hidden = !works || !can('assets:read', 'changes:read');
+  $('#ticket-delete').hidden = !can('tickets:delete') || !worksIn(ticket.queueId);
 
   // Before the form is given to the ticket, because a draft put back chooses
   // its channel among those offered and is shown this ticket's address.
@@ -233,6 +308,7 @@ function drawTicketDetail(ticket, articles, history) {
 
   const lock = $('#ticket-lock');
   lock.textContent = ticket.locked ? t('ticket.unlock', 'Unlock') : t('ticket.lockIt', 'Lock');
+  lock.dataset.action = ticket.locked ? 'unlock' : 'lock';
   lock.onclick = () => changeOpenTicket({ locked: !ticket.locked });
 
   const watch = $('#ticket-watch');
@@ -242,8 +318,9 @@ function drawTicketDetail(ticket, articles, history) {
     ticket.watching ? t('msg.ticketUnwatched', 'No longer watching') : t('msg.ticketWatched', 'Watching'),
     () => readTheTicketAgain(ticket.id),
   );
+  keepOnOneLine($('#ticket-actions'));
 
-  const forwards = works && me?.sendsMail && can('tickets:write');
+  const forwards = works && me?.sendsMail;
 
   $('#ticket-articles').replaceChildren(...articles.map((article) => el('li', {},
     el('p', { class: 'muted', text: [
@@ -268,7 +345,7 @@ function drawTicketDetail(ticket, articles, history) {
   )));
 
   $('#ticket-history-list').replaceChildren(...history.map((entry) => el('li', {
-    text: `${fmtMoment(entry.at)} ${entry.actor === 'system' ? t('history.bySystem', 'the system') : (entry.actorName || '–')}: ${describeHistory(entry)}`,
+    text: `${fmtMoment(entry.at)} ${whoDid(entry, articles)}: ${describeHistory(entry)}`,
   })));
 }
 
@@ -328,8 +405,8 @@ function describeHistory(entry) {
 }
 
 /**
- * Empties the merge form's search and its choices, for a ticket opened or
- * closed, with whatever a search made for the last one is still bringing.
+ * Closes the merge's window and empties its search and its choices, with whatever a
+ * search is still bringing, once it is given up or another ticket is open.
  */
 function forgetMergeChoice() {
   const form = $('#form-ticket-merge');
@@ -337,6 +414,7 @@ function forgetMergeChoice() {
   form.reset();
   form.elements.intoId.replaceChildren(el('option', { value: '', text: '–' }));
   dropLoads(form.elements.intoId);
+  closeFormPopup(form);
 }
 
 /**
@@ -393,11 +471,25 @@ function wireTickets() {
   wireTicketSearch();
   wireReport();
 
+  const article = $('#form-article');
+
   $('#ticket-edit').addEventListener('click', () => correctTicket(openTicketShown.id));
+  $('#ticket-write').addEventListener('click', () => {
+    // The form whole: the editor brings no more than itself into sight, and what sends
+    // the article stands below it.
+    article.scrollIntoView();
+    article.elements.body.focus({ preventScroll: true });
+  });
+  $('#ticket-link').addEventListener('click', () => {
+    openTheTabOf($('#ticket-links'));
+    $('#form-ticket-link').elements.type.focus();
+  });
+  $('#ticket-merge').addEventListener('click', () =>
+    startCreating($('#form-ticket-merge'), forgetMergeChoice, $('#ticket-merge-cancel')));
+  $('#ticket-merge-cancel').addEventListener('click', forgetMergeChoice);
   $('#ticket-delete').addEventListener('click', deleteOpenTicket);
   wireTicketForm();
 
-  const article = $('#form-article');
   offerArticleChannels();
   article.elements.channel.addEventListener('change', () => {
     showMailFields(article);

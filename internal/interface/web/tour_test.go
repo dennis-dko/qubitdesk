@@ -203,6 +203,17 @@ func screenCards(t *testing.T, html string) []screenCard {
 	return cards
 }
 
+// placesLedTo is every screen a place on the bar, in the dock or in a menu leads
+// to. Any other is one record's own, shown only once the record is opened.
+func placesLedTo(html string) map[string]bool {
+	places := map[string]bool{}
+	for _, place := range regexp.MustCompile(`data-view="([^"]+)"`).FindAllStringSubmatch(html, -1) {
+		places["view-"+place[1]] = true
+	}
+
+	return places
+}
+
 // Every card on a screen is in the walk through, or is named in notInTheTour
 // with the reason it is not.
 //
@@ -218,10 +229,7 @@ func screenCards(t *testing.T, html string) []screenCard {
 // a screen no place leads to needs neither: that is one record's own, shown only
 // once it is opened from its list, whose step says how.
 func TestEveryCardIsInTheTour(t *testing.T) {
-	places := map[string]bool{}
-	for _, place := range regexp.MustCompile(`data-view="([^"]+)"`).FindAllStringSubmatch(asset(t, "/"), -1) {
-		places["view-"+place[1]] = true
-	}
+	places := placesLedTo(asset(t, "/"))
 
 	targets := map[string]bool{}
 	for _, match := range tourTargetPattern.FindAllStringSubmatch(tourSection(t), -1) {
@@ -404,15 +412,17 @@ func tabStrips(t *testing.T, html string) map[string]tabStrip {
 // sorted after them and given none: the walk opened their tabs one after the
 // other without a word about why the screen had changed under the bubble.
 // TestEveryCardIsInTheTour could not notice, because a row of tabs is not a
-// card.
+// card. One on a record's own screen needs no step, as its cards need none.
 func TestEveryTabStripIsInTheTour(t *testing.T) {
+	places := placesLedTo(asset(t, "/"))
+
 	targets := map[string]bool{}
 	for _, match := range tourTargetPattern.FindAllStringSubmatch(tourSection(t), -1) {
 		targets[strings.TrimPrefix(match[1], "#")] = true
 	}
 
 	for view, strip := range tabStrips(t, asset(t, "/")) {
-		if !targets[strip.id] {
+		if places[view] && !targets[strip.id] {
 			t.Errorf("%s is sorted into tabs, and no step of the tour points at #%s to say so", view, strip.id)
 		}
 	}

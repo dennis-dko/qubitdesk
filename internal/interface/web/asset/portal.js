@@ -250,17 +250,16 @@ async function openPortalTicket(id, how) {
  * to answer with gives way to a sentence where the ticket takes no answer.
  */
 function drawPortalTicket(ticket, articles) {
-  const fact = (term, ...said) => el('div', {}, el('dt', { text: term }), el('dd', {}, ...said));
   const fields = ticket.fields ?? [];
 
   $('#portal-ticket-title').textContent = ticket.title;
   $('#portal-ticket-number').textContent = ticketName(ticket.number);
 
   $('#portal-ticket-facts').replaceChildren(
-    fact(t('field.priority', 'Priority'), iconOf(ticket.priorityIcon), priorityName(ticket.priority)),
-    fact(t('field.state', 'State'), statusBadge({ name: ticket.state, icon: ticket.stateIcon })),
-    fact(t('field.contactId', 'Contact'), ticket.contactName || t('ticket.nobody', 'nobody')),
-    ...ticket.mergedInto ? [fact(t('ticket.mergedInto', 'Merged into'), el('a', {
+    recordFact(t('field.priority', 'Priority'), iconOf(ticket.priorityIcon), priorityName(ticket.priority)),
+    recordFact(t('field.state', 'State'), statusBadge({ name: ticket.state, icon: ticket.stateIcon })),
+    recordFact(t('field.contactId', 'Contact'), ticket.contactName || t('ticket.nobody', 'nobody')),
+    ...ticket.mergedInto ? [recordFact(t('ticket.mergedInto', 'Merged into'), el('a', {
       class: 'link', href: `#portal/${ticket.mergedInto}`, text: t('ticket.openMergedInto', 'the ticket it went into'),
     }))] : [],
   );
@@ -268,7 +267,7 @@ function drawPortalTicket(ticket, articles) {
 
   $('#portal-ticket-more').hidden = fields.length === 0;
   $('#portal-ticket-fields').replaceChildren(...fields.map((field) =>
-    fact(field.label, shownFieldValues({ type: field.type, options: [] }, field.values))));
+    recordFact(field.label, shownFieldValues({ type: field.type, options: [] }, field.values))));
 
   drawConversation($('#portal-conversation'), articles, (article) => ({
     own: article.own,

@@ -3404,6 +3404,12 @@ const ROW_ACTION_ICONS = {
   'portal-password': 'icon-action-key',
   'portal-take': 'icon-action-portal-take',
   download: 'icon-action-download',
+  write: 'sign-chat',
+  lock: 'sign-lock',
+  unlock: 'sign-unlock',
+  watch: 'sign-eye',
+  link: 'sign-network',
+  merge: 'sign-merge',
   delete: 'icon-action-delete',
 };
 
@@ -3439,19 +3445,24 @@ function foldRowActions(rows) {
 }
 
 /**
+ * What a row is called: read off its delete where there is one - which already says the
+ * row in words, "Robin Keller <robin@example.com>" - and else its first cell.
+ */
+function rowName(row, actions) {
+  return actions.find((button) => button.deletes)?.deletes.label
+    ?? cellsOf(row).find((cell) => !cell.classList.contains('actions'))?.textContent.trim();
+}
+
+/**
  * A row's ⋯ and the menu it opens: the actions in the order the row offered them,
  * the destructive one last and apart, each with its mark and its word. The menu
  * stands in the top layer the page draws popovers in, over the card and past the
  * edge of the table's box, which cut a menu under the last row in half.
  *
- * Named after the row, read off the delete where there is one - which already
- * says the row in words, "Robin Keller <robin@example.com>" - so that a screen
- * reader going down the column hears whose actions each ⋯ opens.
+ * Named after the row, so that a screen reader going down the column hears whose
+ * actions each ⋯ opens.
  */
-function rowMenu(row, actions) {
-  const said = actions.find((button) => button.deletes)?.deletes.label
-    ?? cellsOf(row).find((cell) => !cell.classList.contains('actions'))?.textContent.trim();
-
+function rowMenu(row, actions, said = rowName(row, actions)) {
   const more = el('button', {
     type: 'button',
     class: 'row-more',
@@ -10682,19 +10693,20 @@ function shownFieldValues(field, values) {
 }
 
 /**
- * The facts a ticket's dynamic fields add to its detail: every one it holds a
- * value of, by its label, in the fields' order - and by its name where the
+ * What a ticket's dynamic fields hold, as facts by the fields' names: every one it
+ * holds a value of, by its label, in the fields' order - and by its name where the
  * reader's list does not have it.
  */
-function ticketFieldFacts(ticket, fact) {
+function ticketFieldFacts(ticket) {
   const held = ticket.fields ?? {};
   const known = cache.dynamicFields.filter((field) => field.object === 'ticket' && held[field.name]?.length);
   const unknown = Object.keys(held).filter((name) => !known.some((field) => field.name === name)).sort();
 
-  return [
-    ...known.flatMap((field) => fact(fieldLabel(field), shownFieldValues(field, held[field.name]))),
-    ...unknown.flatMap((name) => fact(name, held[name].join(', '))),
-  ];
+  return new Map([
+    ...known.map((field) => [field.name,
+      (field.type === 'textarea' ? longFact : recordFact)(fieldLabel(field), shownFieldValues(field, held[field.name]))]),
+    ...unknown.map((name) => [name, recordFact(name, held[name].join(', '))]),
+  ]);
 }
 
 // -------------------------------------------------------- searched choices
@@ -12513,6 +12525,7 @@ async function drawLinks(section, object, id, canChange) {
     }) : null)));
 
   if (!links.length) list.append(el('li', { class: 'muted', text: t('link.none', 'Nothing linked yet.') }));
+  countOnTheTab(section, links.length);
 
   const form = section.querySelector('form');
   if (form) {
@@ -12541,6 +12554,7 @@ function forgetLinks(section) {
   delete section.dataset.object;
   delete section.dataset.record;
   dropLoads(section);
+  countOnTheTab(section, null);
 
   const form = section.querySelector('form');
   if (form) {
@@ -26070,7 +26084,7 @@ function showScreenTab(view, key, { focus = false, remember = true } = {}) {
   if (!remember) return;
 
   try {
-    sessionStorage.setItem(`qubitdesk.tab.${view.id}`, key);
+    sessionStorage.setItem(tabKey(view), key);
   } catch {
     // Private browsing refuses storage; the screen then opens on its first tab.
   }
@@ -26097,12 +26111,17 @@ function chooseScreenTab(view, key, options) {
   else stopLogPolling();
 }
 
+/** Where the session keeps the tab chosen on a screen: on a screen that shows one record, for that record alone. */
+function tabKey(view) {
+  return ['qubitdesk.tab', view.id, view.dataset.record].filter(Boolean).join('.');
+}
+
 /** The tab a screen last showed in this session, if it still has it. */
 function rememberedScreenTab(view) {
   let key = null;
 
   try {
-    key = sessionStorage.getItem(`qubitdesk.tab.${view.id}`);
+    key = sessionStorage.getItem(tabKey(view));
   } catch {
     return null;
   }
@@ -26178,6 +26197,14 @@ function openTheTabOf(node) {
   const view = panel?.closest('.view');
 
   if (panel?.hidden && view) chooseScreenTab(view, panel.dataset.cardPanel);
+}
+
+/** Says on the tab a card is on how many things the card holds, or nothing once it holds nobody's. */
+function countOnTheTab(card, count) {
+  const panel = card.closest('[role="tabpanel"]');
+  const said = panel && $(`[aria-controls="${panel.id}"] .tab-count`);
+
+  if (said) said.textContent = count === null ? '' : `(${fmtCount(count)})`;
 }
 
 /** Whether an element is on a tab of its screen that is not the chosen one. */
@@ -27133,6 +27160,7 @@ function wireForms() {
   $('#role-reset').addEventListener('click', resetRoleForm);
   $('#role-done').addEventListener('click', resetRoleForm);
 
+  wireRecordActions();
   wireTickets();
   wireCustomers();
   wirePortal();
@@ -27378,7 +27406,7 @@ async function init() {
     wireBarFitting();
     trackHeight('.topbar', '--topbar-height');
     trackHeight('#site-footer', '--footer-height');
-    trackHeight('#portal-ticket', '--record-head-height');
+    for (const head of ['#ticket-detail', '#portal-ticket']) trackHeight(head, '--record-head-height');
     placeFooter();
     wireInstall();
     wireFileButtons();

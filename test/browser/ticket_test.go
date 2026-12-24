@@ -4,6 +4,7 @@ package browser
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -66,9 +67,7 @@ func TestATicketIsOpenedAndWorkedOnTheScreen(t *testing.T) {
 		t.Errorf("locking a ticket nobody owned left it without an owner: %q", facts)
 	}
 
-	if !p.visible("#ticket-history-list") {
-		t.Error("a ticket's history starts folded away, where every fold starts open")
-	}
+	p.showTabOf("#ticket-history")
 
 	for _, want := range []string{"Opened the ticket", "Wrote a note", "Noted 15 minutes", "Locked it"} {
 		p.waitForText("#ticket-history-list", want)
@@ -191,10 +190,9 @@ func TestATicketInAQueueOnlyReadIsShownAndNotOfferedForChange(t *testing.T) {
 			p.text("#ticket-articles"))
 	}
 
-	for _, control := range []string{"#ticket-edit", "#ticket-lock", "#form-article"} {
-		if p.visible(control) {
-			t.Errorf("%s is offered on a ticket of a queue the agents only read, and the server refuses it", control)
-		}
+	if offered := p.actionsOffered("#ticket-actions"); !slices.Equal(offered, []string{"Watch"}) || p.visible("#form-article") {
+		t.Errorf("a ticket of a queue the agents only read offers %q, and to write in it: %t; want nothing but to watch it",
+			offered, p.visible("#form-article"))
 	}
 
 	// Its correction has an address all the same, which leads to the ticket.

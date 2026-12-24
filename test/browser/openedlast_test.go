@@ -200,8 +200,8 @@ func TestASaveAnsweredOnceAnotherTicketIsOpenLeavesThatOneShown(t *testing.T) {
 	p.awaitTheHeldRequest()
 	answered("correct Alpha")
 
-	held("unlock Alpha", ticket, chromedp.WaitVisible("#ticket-links .link-list a.link", chromedp.ByQuery),
-		p.click("#ticket-lock"))
+	held("unlock Alpha", ticket, p.click("#ticket-tab-links"),
+		chromedp.WaitVisible("#ticket-links .link-list a.link", chromedp.ByQuery), p.click("#ticket-lock"))
 	p.awaitTheHeldAnswer()
 	p.run("ask for Beta as the answer lands", chromedp.Evaluate(`(() => {
 		document.querySelector('#ticket-links .link-list a.link').click();

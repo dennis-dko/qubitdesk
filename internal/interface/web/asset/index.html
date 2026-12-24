@@ -1413,80 +1413,116 @@
       </div>
     </section>
 
-    <!-- The ticket that is open, on a screen of its own whose address names it. -->
+    <!-- The ticket that is open, on a screen of its own whose address names it: its
+         head with what can be done with it, what it is sorted into tabs, and under
+         them, whichever is chosen, what was written in it. -->
     <section id="view-ticket" class="view" hidden>
-      <div class="card" id="ticket-detail" hidden>
-        <h2 id="ticket-heading" tabindex="-1"></h2>
-        <dl class="ticket-facts" id="ticket-facts"></dl>
-        <div class="row">
-          <button type="button" id="ticket-edit" data-perm="tickets:write" data-i18n="ticket.change">Edit</button>
-          <button type="button" class="secondary" id="ticket-lock" data-perm="tickets:write"></button>
-          <button type="button" class="secondary" id="ticket-watch"></button>
-          <button type="button" class="secondary danger" id="ticket-delete" data-perm="tickets:delete" data-i18n="ticket.delete">Delete</button>
-          <a class="link" id="ticket-close" href="#tickets" data-i18n="ticket.close">back to the list</a>
+      <div class="card record-head" id="ticket-detail" hidden>
+        <div class="record-name">
+          <h2 id="ticket-heading" tabindex="-1"></h2>
         </div>
-        <h3 data-i18n="ticket.articles">What was written</h3>
-        <ol class="ticket-articles" id="ticket-articles"></ol>
-        <form method="post" id="form-article" class="form" data-perm="tickets:write">
-          <h3 data-i18n="ticket.write">Write in the ticket</h3>
-          <!-- Which article an answer by mail forwards, with the files going along. -->
-          <input type="hidden" name="forwards">
-          <p class="muted" id="article-forwarding" hidden><span></span> <button type="button" class="link" id="article-dont-forward" data-i18n="article.dontForward">Don't forward</button></p>
+        <a class="link" id="ticket-close" href="#tickets" data-i18n="ticket.close">back to the list</a>
+        <div class="row record-actions" id="ticket-actions">
+          <button type="button" id="ticket-edit" data-action="edit" data-i18n="ticket.change">Edit</button>
+          <button type="button" class="secondary" id="ticket-write" data-action="write" data-i18n="ticket.write">New article</button>
+          <button type="button" class="secondary" id="ticket-lock"></button>
+          <button type="button" class="secondary" id="ticket-watch" data-action="watch"></button>
+          <button type="button" class="secondary" id="ticket-link" data-action="link" data-i18n="link.edit">Edit links</button>
+          <button type="button" class="secondary" id="ticket-merge" data-action="merge" data-i18n="ticket.merge">Merge</button>
+          <button type="button" class="secondary danger" id="ticket-delete" data-action="delete" data-i18n="ticket.delete">Delete</button>
+        </div>
+      </div>
+
+      <div id="ticket-tabs" class="screen-tabs" role="tablist" aria-label="Parts of the ticket"
+           data-i18n-aria="ticket.tabs">
+        <button type="button" role="tab" id="ticket-tab-information" class="screen-tab" data-card-tab="information"
+                aria-controls="ticket-panel-information" aria-selected="true"
+                data-i18n="ticket.information">Ticket information</button>
+        <button type="button" role="tab" id="ticket-tab-links" class="screen-tab" data-card-tab="links"
+                aria-controls="ticket-panel-links" aria-selected="false" tabindex="-1"><span data-i18n="link.title">Linked objects</span> <span class="tab-count"></span></button>
+        <button type="button" role="tab" id="ticket-tab-history" class="screen-tab" data-card-tab="history"
+                aria-controls="ticket-panel-history" aria-selected="false" tabindex="-1"
+                data-i18n="ticket.history">History</button>
+      </div>
+      <div id="ticket-panel-information" class="screen-panel" role="tabpanel"
+           aria-labelledby="ticket-tab-information" data-card-panel="information"></div>
+      <div id="ticket-panel-links" class="screen-panel" role="tabpanel"
+           aria-labelledby="ticket-tab-links" data-card-panel="links" hidden></div>
+      <div id="ticket-panel-history" class="screen-panel" role="tabpanel"
+           aria-labelledby="ticket-tab-history" data-card-panel="history" hidden></div>
+
+      <div class="card" id="ticket-information" data-tab="information">
+        <div id="ticket-facts"></div>
+        <p class="record-foot" id="ticket-foot"></p>
+      </div>
+
+      <!-- What the ticket is linked with: the items and the changes it concerns, each
+           opening where it is kept, and the way to link another where the reader works
+           the ticket. -->
+      <div class="card links" id="ticket-links" data-tab="links" hidden>
+        <ul class="link-list"></ul>
+        <form method="post" class="form" id="form-ticket-link" hidden>
           <div class="grid">
-            <label class="wide" data-i18n="ticket.template">Start from a text module<select name="template"></select></label>
-            <label data-i18n="field.channel">Channel<select name="channel" required></select></label>
-            <label data-i18n="field.minutes">Minutes<input type="number" name="minutes" min="0" max="1440" value="0"></label>
-            <!-- Whom an answer by mail goes to, shown while the channel is email. -->
-            <label class="wide mail-only" data-i18n="field.recipient" hidden>To<input type="text" name="to" maxlength="2000" autocomplete="off"></label>
-            <label class="mail-only" data-i18n="field.cc" hidden>Cc<input type="text" name="cc" maxlength="2000" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label class="mail-only" data-i18n="field.bcc" hidden>Bcc<input type="text" name="bcc" maxlength="2000" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label class="wide" data-i18n="field.subject">Subject<input type="text" name="subject" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label class="wide" data-i18n="field.body">Text<text-editor name="body" rows="5" required></text-editor></label>
-            <div class="wide row">
-              <button type="button" class="secondary" data-file="article-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
-              <input type="file" id="article-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
-              <span class="muted" data-files-of="article-attach"></span>
-            </div>
+            <label data-i18n="link.type">Link<select name="type"></select></label>
+            <label data-i18n="link.kind">To<select name="object"><option value="configitem" data-i18n="link.anItem">a configuration item</option><option value="change" data-i18n="link.aChange">a change</option></select></label>
+            <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.findHint" placeholder="name or number"></label>
+            <label data-i18n="link.record">Record<select name="record" required></select></label>
           </div>
-          <div class="grid not-by-mail">
-            <label class="switch"><input type="checkbox" name="customerVisible"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">The customer sees it</span></label>
-          </div>
-          <div class="row">
-            <button type="submit" data-i18n="ticket.writeSubmit">Write</button>
-          </div>
-        </form>
-        <details class="ticket-history" id="ticket-history" open>
-          <summary data-i18n="ticket.history">What happened</summary>
-          <ol id="ticket-history-list"></ol>
-        </details>
-        <!-- What the ticket is linked with: the items it concerns, each opening
-             where it is kept, and the way to link another where the reader
-             works the ticket. -->
-        <section class="links" id="ticket-links" hidden>
-          <h3 data-i18n="link.title">Linked</h3>
-          <ul class="link-list"></ul>
-          <form method="post" class="form" id="form-ticket-link" hidden>
-            <div class="grid">
-              <label data-i18n="link.type">Link<select name="type"></select></label>
-              <label data-i18n="link.kind">To<select name="object"><option value="configitem" data-i18n="link.anItem">a configuration item</option><option value="change" data-i18n="link.aChange">a change</option></select></label>
-              <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.findHint" placeholder="name or number"></label>
-              <label data-i18n="link.record">Record<select name="record" required></select></label>
-            </div>
-            <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
-          </form>
-        </section>
-        <!-- Folding this ticket into another: offered where
-             the reader works the ticket, and refused by the server where they do
-             not work the other. -->
-        <form method="post" class="form" id="form-ticket-merge" hidden>
-          <h3 data-i18n="ticket.mergeTitle">Merge into another ticket</h3>
-          <div class="grid">
-            <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="ticket.mergeHint" placeholder="number or title"></label>
-            <label data-i18n="field.intoId">Merge into<select name="intoId" required></select></label>
-          </div>
-          <div class="row"><button type="submit" data-i18n="ticket.merge">Merge</button></div>
+          <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
         </form>
       </div>
+
+      <div class="card" id="ticket-history" data-tab="history">
+        <ol id="ticket-history-list"></ol>
+      </div>
+
+      <details class="card fold-card" id="ticket-conversation" open>
+        <summary><h2 data-i18n="ticket.conversation">Communication history</h2></summary>
+        <ol class="ticket-articles" id="ticket-articles"></ol>
+      </details>
+
+      <form method="post" id="form-article" class="card form" hidden>
+        <h2 data-i18n="ticket.write">New article</h2>
+        <!-- Which article an answer by mail forwards, with the files going along. -->
+        <input type="hidden" name="forwards">
+        <p class="muted" id="article-forwarding" hidden><span></span> <button type="button" class="link" id="article-dont-forward" data-i18n="article.dontForward">Don't forward</button></p>
+        <div class="grid">
+          <label class="wide" data-i18n="ticket.template">Start from a text module<select name="template"></select></label>
+          <label data-i18n="field.channel">Channel<select name="channel" required></select></label>
+          <label data-i18n="field.minutes">Minutes<input type="number" name="minutes" min="0" max="1440" value="0"></label>
+          <!-- Whom an answer by mail goes to, shown while the channel is email. -->
+          <label class="wide mail-only" data-i18n="field.recipient" hidden>To<input type="text" name="to" maxlength="2000" autocomplete="off"></label>
+          <label class="mail-only" data-i18n="field.cc" hidden>Cc<input type="text" name="cc" maxlength="2000" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+          <label class="mail-only" data-i18n="field.bcc" hidden>Bcc<input type="text" name="bcc" maxlength="2000" autocomplete="off" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+          <label class="wide" data-i18n="field.subject">Subject<input type="text" name="subject" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+          <label class="wide" data-i18n="field.body">Text<text-editor name="body" rows="5" required></text-editor></label>
+          <div class="wide row">
+            <button type="button" class="secondary" data-file="article-attach" data-i18n="ticket.chooseFiles">Attach files…</button>
+            <input type="file" id="article-attach" name="files" class="file-input" tabindex="-1" aria-hidden="true" multiple>
+            <span class="muted" data-files-of="article-attach"></span>
+          </div>
+        </div>
+        <div class="grid not-by-mail">
+          <label class="switch"><input type="checkbox" name="customerVisible"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">The customer sees it</span></label>
+        </div>
+        <div class="row">
+          <button type="submit" data-i18n="ticket.writeSubmit">Write</button>
+        </div>
+      </form>
+
+      <!-- Folding this ticket into another, in a window: offered where the reader works
+           the ticket, and refused by the server where they do not work the other. -->
+      <form method="post" class="form popup-form" id="form-ticket-merge" data-popup="narrow" data-no-draft>
+        <h2 id="ticket-merge-title" data-i18n="ticket.mergeTitle">Merge into another ticket</h2>
+        <div class="grid">
+          <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="ticket.mergeHint" placeholder="number or title"></label>
+          <label data-i18n="field.intoId">Merge into<select name="intoId" required></select></label>
+        </div>
+        <div class="row">
+          <button type="submit" data-i18n="ticket.merge">Merge</button>
+          <button type="button" class="link" id="ticket-merge-cancel" hidden data-i18n="action.cancel">Cancel</button>
+        </div>
+      </form>
     </section>
 
     <!-- The form a ticket is opened with and corrected in. -->
@@ -2697,7 +2733,7 @@
           </table>
         </div>
         <section class="links" id="configitem-links" hidden>
-          <h3 data-i18n="link.title">Linked</h3>
+          <h3 data-i18n="link.title">Linked objects</h3>
           <ul class="link-list"></ul>
           <form method="post" class="form" id="form-configitem-link" hidden>
             <div class="grid">
@@ -2918,7 +2954,7 @@
           </form>
         </section>
         <section class="links" id="itsmchange-links" hidden>
-          <h3 data-i18n="link.title">Linked</h3>
+          <h3 data-i18n="link.title">Linked objects</h3>
           <ul class="link-list"></ul>
           <form method="post" class="form" id="form-itsmchange-link" hidden>
             <div class="grid">
@@ -4197,6 +4233,7 @@
   <script src="/ticketpreview.js"></script>
   <script src="/ticketsearch.js"></script>
   <script src="/ticketcounter.js"></script>
+  <script src="/record.js"></script>
   <script src="/conversation.js"></script>
   <script src="/ticket.js"></script>
   <script src="/ticketform.js"></script>

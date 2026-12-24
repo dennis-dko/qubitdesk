@@ -2144,11 +2144,12 @@ body:has(.form-overlay) { overflow: hidden; }
 }
 
 /* The ⋯ itself: round, in the accent, and tinted while its menu is open, which
-   says whose menu it is - in a table's row, at the head of a widget and beside a
-   kept search. */
+   says whose menu it is - in a table's row, at the head of a widget, beside a
+   kept search and at the end of a record's actions. */
 td.actions > .row-more,
 .widget-head > .row-more,
-.lane-row > .row-more {
+.lane-row > .row-more,
+.record-actions > .row-more {
   background: none;
   border-radius: 50%;
   color: var(--accent);
@@ -2162,7 +2163,8 @@ td.actions > .row-more,
 
 td.actions > .row-more > svg,
 .widget-head > .row-more > svg,
-.lane-row > .row-more > svg {
+.lane-row > .row-more > svg,
+.record-actions > .row-more > svg {
   fill: currentColor;
   height: 18px;
   width: 18px;
@@ -2170,12 +2172,14 @@ td.actions > .row-more > svg,
 
 td.actions > .row-more[aria-expanded="true"],
 .widget-head > .row-more[aria-expanded="true"],
-.lane-row > .row-more[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 17%, transparent); }
+.lane-row > .row-more[aria-expanded="true"],
+.record-actions > .row-more[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 17%, transparent); }
 
 @media (hover: hover) {
   td.actions > .row-more:hover,
   .widget-head > .row-more:hover,
-  .lane-row > .row-more:hover {
+  .lane-row > .row-more:hover,
+  .record-actions > .row-more:hover {
     background: color-mix(in srgb, var(--accent) 17%, transparent);
     filter: none;
   }
@@ -2183,7 +2187,8 @@ td.actions > .row-more[aria-expanded="true"],
 
 td.actions > .row-more:active,
 .widget-head > .row-more:active,
-.lane-row > .row-more:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.lane-row > .row-more:active,
+.record-actions > .row-more:active { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 
 /* No box at all while there is nothing to count. An empty flex box is still a
    box the margins round it cannot collapse through, and it stood every card's
@@ -2547,6 +2552,20 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 .record-name > h2 { font-size: 20px; margin: 0 0 2px; overflow-wrap: anywhere; }
 .card.record-head > .row { align-items: center; flex: 1 1 auto; justify-content: space-between; margin: 0; }
 
+/* A record with more to do than fits beside its name has a line of its own for it, and
+   only the one: what that has no room for waits behind the ⋯; see keepOnOneLine. */
+.card.record-head > .record-actions { flex: 1 1 100%; flex-wrap: nowrap; justify-content: flex-start; min-width: 0; }
+.record-actions > * { flex: none; }
+.record-actions > .behind { display: none; }
+.record-actions > .row-more { height: var(--control); width: var(--control); }
+
+/* As high as the bar's own controls rather than a form's where there is a mouse to aim
+   with: it is pinned under the bar, and takes its height from what is read below. */
+@media (min-width: 901px) and (pointer: fine) {
+  .record-head > .row > button { min-height: 40px; padding: 0 16px; }
+  .record-actions > .row-more { height: 40px; padding: 0; width: 40px; }
+}
+
 /* Where the window has the height for it, the head stays while what is under it is read,
    and what is scrolled to comes to stand below it. Not under a notice: the two would
    share one place. */
@@ -2574,7 +2593,11 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 
 .record-facts dt { color: var(--muted); font-size: 12px; margin-bottom: 2px; }
 .record-facts dd { margin: 0; overflow-wrap: anywhere; }
-.record-foot { color: var(--muted); font-size: 12px; font-style: italic; }
+.record-facts > .long { grid-column: 1 / -1; }
+.record-facts > .long > dd { white-space: pre-line; }
+.record-group + .record-group { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px; }
+.record-group > h3 { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+.card > .record-foot { color: var(--muted); font-size: 12px; font-style: italic; margin-bottom: 0; }
 
 /* What was written in a ticket: a card for each article, with a sign beside it for the
    side it came from, whose heading folds the rest of it away. */
@@ -2967,7 +2990,7 @@ icon-field { display: flex; padding: 0; }
 ::highlight(text-held) { background-color: Highlight; color: HighlightText; }
 .escalated { background: var(--danger); border-radius: 4px; color: #fff; font-size: 0.8em; margin-right: 6px; padding: 1px 6px; }
 dd > .escalated { margin: 0 0 0 8px; }
-.ticket-history ol { margin: 8px 0 0; padding-left: 20px; }
+#ticket-history-list { margin: 0; padding-inline-start: 20px; }
 
 /* Notices at the foot of the window, the newest nearest the edge: on the right
  * of a wide screen and across a telephone.

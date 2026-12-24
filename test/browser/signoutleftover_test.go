@@ -424,7 +424,8 @@ func TestASignOutTakesTheOpenTicketWithIt(t *testing.T) {
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
-	if left := p.text("#ticket-detail"); strings.Contains(left, "Printer") || strings.Contains(left, "It jams") {
+	if left := p.text("#view-ticket"); strings.Contains(left, "Printer") || strings.Contains(left, "It jams") ||
+		strings.Contains(left, "Opened the ticket") {
 		t.Errorf("the open ticket is still in the document under the sign-in screen: %q", left)
 	}
 

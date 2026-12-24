@@ -38,7 +38,8 @@ func TestATicketIsMergedFromItsCard(t *testing.T) {
 
 	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`))
 	p.awaitJSON(fmt.Sprintf(`(async () => { await openTicket(%d); return true; })()`, made.Again), &opened)
-	p.run("find the one to merge into", chromedp.WaitVisible("#form-ticket-merge", chromedp.ByID),
+	p.run("find the one to merge into", p.click("#ticket-merge"),
+		chromedp.WaitVisible("#form-ticket-merge", chromedp.ByID),
 		chromedp.SendKeys(`#form-ticket-merge input[name="find"]`, "Printer", chromedp.ByQuery))
 	p.waitEvaluates("the printer's ticket offered", fmt.Sprintf(
 		`String(Boolean(document.querySelector('#form-ticket-merge [name="intoId"] option[value="%d"]')))`,
@@ -62,7 +63,7 @@ func TestATicketIsMergedFromItsCard(t *testing.T) {
 		t.Errorf("the merged ticket's facts read %q; want them to say where it went", facts)
 	}
 
-	if p.visible("#form-ticket-merge") {
+	if p.visible("#form-ticket-merge") || p.visible("#ticket-merge") {
 		t.Error("the merged ticket offers to be merged again")
 	}
 }

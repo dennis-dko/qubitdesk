@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -38,39 +39,73 @@ func TestATicketsHeadStaysWhileItIsReadAndCoversNothing(t *testing.T) {
 	p.goToAddress(p.portalAddressOf("Alpha printer"))
 	p.waitForText("#portal-ticket-title", "Alpha printer")
 	p.run("a long conversation", chromedp.Evaluate(drawALongConversation, nil, awaitPromise))
+	p.theHeadStaysAndCoversNothing("#portal-ticket", "#portal-thread")
+}
+
+// The same of the ticket an agent reads, whose head has a line of its own for what can be
+// done with it, over its tabs, the conversation and the form to write in it.
+func TestTheHeadOfAnAgentsTicketStaysWhileItIsReadAndCoversNothing(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'The projector in the large meeting room shows nothing. '.repeat(4), queueId: desk.id, body: 'It broke.' });`)
+	p.run("a window with the height for it", chromedp.EmulateViewport(1280, 800))
+	p.goToAddress("tickets/1")
+	p.waitForText("#ticket-heading", "The projector")
+	p.run("a long conversation", chromedp.Evaluate(`(async () => {
+		drawTicketDetail(openTicketShown, Array.from({ length: 20 }, (_, i) => ({
+			id: i + 1, sender: 'customer', authorName: 'Ann Anders', channel: 'web', subject: 'It is dark.', body: 'Dark.\n'.repeat(9),
+			createdAt: '2026-08-03T10:00:00Z', attachments: [{ id: i + 1, filename: 'projector.jpg', size: 9 }],
+		})), []);
+		await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+	})()`, nil, awaitPromise))
+	p.theHeadStaysAndCoversNothing("#ticket-detail", "#view-ticket")
+}
+
+// theHeadStaysAndCoversNothing measures the head of the record that is open, with more
+// under it than the window holds, and what within under it has the focus.
+func (p *page) theHeadStaysAndCoversNothing(head, within string) {
+	p.t.Helper()
 
 	// Under is how far the head stands below the bar's lower edge at the end of the
-	// page, and Covered what of the conversation it lies over once that has the focus,
-	// from the last up.
+	// page, and Covered what it lies over once that has the focus, from the last up.
 	var seen struct {
-		Under   int
-		Shown   bool
-		Covered []string
+		Under, Focused int
+		Shown          bool
+		Covered        []string
 	}
 
-	const measured = `JSON.stringify((() => {
+	measured := fmt.Sprintf(`JSON.stringify((() => {
+		const [named, within] = [%q, %q];
 		const box = (selector) => document.querySelector(selector).getBoundingClientRect();
 		window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
-		const head = box('#portal-ticket');
-		const seen = { Under: Math.round(head.top - box('.topbar').bottom), Covered: [],
-			Shown: Boolean(document.elementFromPoint(head.left + 40, head.top + 30)?.closest('#portal-ticket')) };
+		const head = box(named);
+		const seen = { Under: Math.round(head.top - box('.topbar').bottom), Focused: 0, Covered: [],
+			Shown: Boolean(document.elementFromPoint(head.left + 40, head.top + 30)?.closest(named)) };
 
-		for (const each of [...document.querySelectorAll('#portal-thread :is(summary, button)')].reverse()) {
+		for (const each of [...document.querySelectorAll(within + ' :is(summary, button, a[href], input, select, [contenteditable])')].reverse()) {
+			if (each.closest(named) || !each.checkVisibility()) continue;
+
 			each.focus();
-			if (each.getBoundingClientRect().top < box('#portal-ticket').bottom) seen.Covered.push(each.textContent.trim());
+			if (document.activeElement !== each) continue;
+
+			seen.Focused += 1;
+			if (each.getBoundingClientRect().top < box(named).bottom) seen.Covered.push(each.textContent.trim() || each.name);
 		}
 
 		return seen;
-	})())`
+	})())`, head, within)
 
 	p.evalJSON(measured, &seen)
 
 	if seen.Under != 0 || !seen.Shown {
-		t.Errorf("at the end of a long conversation the ticket's head stands %d pixels below the bar, to be seen: %t", seen.Under, seen.Shown)
+		p.t.Errorf("at the end of a long conversation the ticket's head stands %d pixels below the bar, to be seen: %t", seen.Under, seen.Shown)
 	}
 
-	if len(seen.Covered) > 0 {
-		t.Errorf("the ticket's head lies over %d of 40 controls that have the focus, the first of them %q", len(seen.Covered), seen.Covered[0])
+	if len(seen.Covered) > 0 || seen.Focused < 20 {
+		p.t.Errorf("the ticket's head lies over %d of %d controls that have the focus: %q", len(seen.Covered), seen.Focused, seen.Covered)
 	}
 
 	for _, place := range []struct {
@@ -86,7 +121,7 @@ func TestATicketsHeadStaysWhileItIsReadAndCoversNothing(t *testing.T) {
 		p.evalJSON(measured, &seen)
 
 		if seen.Under > -1000 {
-			t.Errorf("%s the ticket's head stands %d pixels below the bar at the end of a long conversation; want it gone with the page",
+			p.t.Errorf("%s the ticket's head stands %d pixels below the bar at the end of a long conversation; want it gone with the page",
 				place.name, seen.Under)
 		}
 	}
