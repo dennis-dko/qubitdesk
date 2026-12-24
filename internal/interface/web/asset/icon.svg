@@ -314,6 +314,9 @@
     </symbol>
 
     <!-- Who works on it -->
+    <symbol id="sign-clip" data-name="Paper clip" viewBox="0 0 24 24">
+      <path d="M17.4 7.4v8a5.4 5.4 0 0 1-10.8 0V6.2a3.7 3.7 0 0 1 7.4 0v8.9a2 2 0 0 1-4 0V8" transform="rotate(38 12 12)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
     <symbol id="sign-folder" data-name="Folder" viewBox="0 0 24 24">
       <path d="M5 4.6h4.3c.6 0 1.1.2 1.5.7l1.5 1.7H19a2.4 2.4 0 0 1 2.4 2.4v7.8a2.4 2.4 0 0 1-2.4 2.4H5a2.4 2.4 0 0 1-2.4-2.4V7A2.4 2.4 0 0 1 5 4.6z" fill="currentColor"/>
     </symbol>

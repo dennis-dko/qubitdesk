@@ -49,6 +49,7 @@ func IconNames() []string {
 		// What it is about.
 		"question", "exclamation", "info", "warning", "fire", "bug", "wrench", "gear", "phone", "chat", "headset",
 		"cart", "exchange", "bolt", "shield", "key", "coin", "calendar", "bulb", "book", "document",
+		"clip",
 		// Who has it.
 		"folder", "person", "people", "pulse", "briefcase", "truck", "globe",
 		// What a service desk looks after.
