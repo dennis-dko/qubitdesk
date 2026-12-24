@@ -16,7 +16,7 @@ type TicketRepository interface {
 	// article's sender - and its number, worked out by numberOf from the id the
 	// row is given. One transaction, so nobody reads a ticket without a number or
 	// without the article it was opened with.
-	Create(ctx context.Context, ticket *model.Ticket, first *model.Article, minutes int,
+	Create(ctx context.Context, ticket *model.Ticket, first *model.Article,
 		numberOf func(id uint) string) (*model.Ticket, error)
 
 	GetByID(ctx context.Context, id uint) (*model.Ticket, error)
@@ -61,7 +61,7 @@ type TicketRepository interface {
 	// renewsLock starts the time a locked ticket's lock runs for again, at the
 	// article's moment; a ticket not locked has none to start. updateDue is when
 	// the next answer is owed once the article is written, written with it.
-	AddArticle(ctx context.Context, article *model.Article, minutes int,
+	AddArticle(ctx context.Context, article *model.Article,
 		history []model.HistoryEntry, firstResponse *time.Time, renewsLock bool,
 		updateDue *time.Time) (*model.Article, error)
 

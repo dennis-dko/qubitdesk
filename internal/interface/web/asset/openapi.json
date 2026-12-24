@@ -6188,7 +6188,7 @@
           "tickets"
         ],
         "summary": "Read a ticket's articles",
-        "description": "Takes `tickets:read`, oldest first. The `body` is what an article says in plain text and `bodyHtml` the same as it was formatted, empty where it was not. An article is `unread` until the caller says they have read it, `/tickets/{id}/read` - not one they wrote themselves, nor one from before their account was made. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
+        "description": "Takes `tickets:read`, oldest first. The `body` is what an article says in plain text and `bodyHtml` the same as it was formatted, empty where it was not; `minutes` is the time noted with it. An article is `unread` until the caller says they have read it, `/tickets/{id}/read` - not one they wrote themselves, nor one from before their account was made. A ticket is reached through its queue, and one in a queue the caller's roles do not reach is not found rather than refused.",
         "responses": {
           "200": {
             "description": "Articles"

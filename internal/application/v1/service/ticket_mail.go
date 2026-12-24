@@ -376,7 +376,7 @@ func (s *TicketApplicationService) answerAutomatically(
 	change := historyBySystem(ticket.ID, now)
 	change.add(model.HistoryArticle, "", string(model.ChannelEmail))
 
-	if _, err = s.tickets.AddArticle(ctx, receipt, 0, change.entries, nil, false, ticket.UpdateDue); err != nil {
+	if _, err = s.tickets.AddArticle(ctx, receipt, change.entries, nil, false, ticket.UpdateDue); err != nil {
 		return false, err
 	}
 

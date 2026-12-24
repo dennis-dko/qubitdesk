@@ -30,7 +30,7 @@ func TestAnArticleWaitsInTheOutboxUntilItIsSent(t *testing.T) {
 			Subject: subject, Body: "It is fixed.", From: "desk@example.com", To: "carl@example.com",
 			MessageID: "<" + subject + "@example.com>", CreatedAt: at,
 			Sending: &model.ArticleSending{Bcc: "boss@example.com", NextAttemptAt: &due},
-		}, 0, nil, nil, false, nil)
+		}, nil, nil, false, nil)
 		if err != nil {
 			t.Fatalf("write %q: %v", subject, err)
 		}
@@ -119,7 +119,7 @@ func TestTheAutomaticMailsToAnAddressAreCountedSinceAMoment(t *testing.T) {
 		if _, err := tables.tickets.AddArticle(ctx, &model.Article{
 			TicketID: ticket.ID, Sender: sender, Channel: model.ChannelEmail, CustomerVisible: true,
 			Body: "Received.", To: to, CreatedAt: when, Sending: &model.ArticleSending{NextAttemptAt: &due},
-		}, 0, nil, nil, false, nil); err != nil {
+		}, nil, nil, false, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

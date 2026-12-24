@@ -92,7 +92,7 @@ func (s *TicketApplicationService) openForCustomer(
 		return nil, err
 	}
 
-	opened, err := s.tickets.Create(ctx, ticket, article, 0, s.numbered(ctx, now))
+	opened, err := s.tickets.Create(ctx, ticket, article, s.numbered(ctx, now))
 	if err != nil {
 		return nil, err
 	}

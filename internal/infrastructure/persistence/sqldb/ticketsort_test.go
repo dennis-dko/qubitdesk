@@ -93,7 +93,7 @@ func TestAListingIsOrderedByEveryKey(t *testing.T) {
 
 		if _, err := tables.tickets.Create(ctx, ticket, &model.Article{
 			Sender: model.SenderAgent, Channel: model.ChannelPhone, Body: "What was said.", CreatedAt: now,
-		}, 0, func(uint) string { return ticket.Title }); err != nil {
+		}, func(uint) string { return ticket.Title }); err != nil {
 			t.Fatalf("create %q: %v", ticket.Title, err)
 		}
 	}

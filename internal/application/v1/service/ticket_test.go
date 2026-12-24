@@ -208,7 +208,11 @@ func TestATicketStartsWithWhatShips(t *testing.T) {
 	articles, _ := f.tickets.Articles(ctx, f.agent, ticket.ID)
 	if len(articles) != 1 || articles[0].Body != "It jams on every page." || !articles[0].CustomerVisible ||
 		articles[0].AuthorID == nil || *articles[0].AuthorID != f.agentUser.ID {
-		t.Errorf("the ticket carries %+v; want the article it was opened with", articles)
+		t.Fatalf("the ticket carries %+v; want the article it was opened with", articles)
+	}
+
+	if articles[0].Minutes != 12 {
+		t.Errorf("the article says %d minutes were noted with it, want the 12 the ticket was opened with", articles[0].Minutes)
 	}
 
 	if minutes, _ := f.tickets.AccountedMinutes(ctx, f.agent, ticket.ID); minutes != 12 {

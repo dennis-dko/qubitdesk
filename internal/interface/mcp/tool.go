@@ -129,7 +129,7 @@ func tools() []tool {
 			name:  "read_ticket_articles",
 			title: "Read a ticket's conversation",
 			description: "Reads what was written in one ticket, oldest first: who wrote each article, by which " +
-				"channel, whether the customer sees it, its subject and its text.",
+				"channel, whether the customer sees it, the time noted with it, its subject and its text.",
 			input: object([]string{"id"}, map[string]any{
 				"id": idProperty("The ticket, by its id from list_tickets."),
 			}),

@@ -19,7 +19,7 @@ func TestAChangeCarryingAnOlderTicketLeavesWhatTheHousekeepingWrote(t *testing.T
 	r := memory.NewTicketRepository()
 	until := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 
-	ticket, err := r.Create(ctx, &model.Ticket{Title: "Printer", PendingUntil: &until}, &model.Article{}, 0,
+	ticket, err := r.Create(ctx, &model.Ticket{Title: "Printer", PendingUntil: &until}, &model.Article{},
 		func(uint) string { return "1" })
 	if err != nil {
 		t.Fatal(err)

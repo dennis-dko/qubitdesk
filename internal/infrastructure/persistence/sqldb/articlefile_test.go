@@ -36,7 +36,7 @@ func TestAnArticleIsWrittenWithItsFilesInOneGo(t *testing.T) {
 	}
 
 	written, err := tables.tickets.AddArticle(ctx, article(file("jam.log", "page 3"), file("note.txt", "roller")),
-		0, nil, nil, false, nil)
+		nil, nil, false, nil)
 	if err != nil {
 		t.Fatalf("write an article with two files: %v", err)
 	}
@@ -57,7 +57,7 @@ func TestAnArticleIsWrittenWithItsFilesInOneGo(t *testing.T) {
 
 	broken := &model.Attachment{TicketID: ticket.ID, Filename: "broken.bin", ContentType: "application/octet-stream"}
 
-	if _, err := tables.tickets.AddArticle(ctx, article(file("fine.txt", "x"), broken), 0, nil, nil, false, nil); err == nil {
+	if _, err := tables.tickets.AddArticle(ctx, article(file("fine.txt", "x"), broken), nil, nil, false, nil); err == nil {
 		t.Fatal("an article with a file that cannot be written was written")
 	}
 

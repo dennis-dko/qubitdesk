@@ -191,14 +191,14 @@ func TestALockIsFreedOnlyOnceItHasRunItsTime(t *testing.T) {
 	if _, err := tables.tickets.AddArticle(ctx, &model.Article{
 		TicketID: scanner.ID, Sender: model.SenderAgent, Channel: model.ChannelNote, CustomerVisible: true,
 		Body: "A new one is on its way.", CreatedAt: answered,
-	}, 0, nil, nil, true, nil); err != nil {
+	}, nil, nil, true, nil); err != nil {
 		t.Fatal(err)
 	}
 
 	if _, err := tables.tickets.AddArticle(ctx, &model.Article{
 		TicketID: keyboard.ID, Sender: model.SenderAgent, Channel: model.ChannelNote, CustomerVisible: true,
 		Body: "Which one?", CreatedAt: answered,
-	}, 0, nil, nil, true, nil); err != nil {
+	}, nil, nil, true, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -209,7 +209,7 @@ func TestALockIsFreedOnlyOnceItHasRunItsTime(t *testing.T) {
 	if _, err := tables.tickets.AddArticle(ctx, &model.Article{
 		TicketID: scanner.ID, Sender: model.SenderAgent, Channel: model.ChannelNote,
 		Body: "Ordered.", CreatedAt: answered.Add(10 * time.Minute),
-	}, 0, nil, nil, false, nil); err != nil {
+	}, nil, nil, false, nil); err != nil {
 		t.Fatal(err)
 	}
 

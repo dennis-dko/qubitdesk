@@ -77,7 +77,7 @@ func newSearchTables(t *testing.T) searchTables {
 		created, err := tables.tickets.Create(ctx, ticket, &model.Article{
 			Sender: model.SenderAgent, Channel: model.ChannelPhone, Body: seed.says, CreatedAt: seed.at,
 			CustomerVisible: true,
-		}, 0, func(id uint) string { return fmt.Sprintf("20261114%08d", id) })
+		}, func(id uint) string { return fmt.Sprintf("20261114%08d", id) })
 		if err != nil {
 			t.Fatalf("create %q: %v", seed.title, err)
 		}
@@ -89,7 +89,7 @@ func newSearchTables(t *testing.T) searchTables {
 		TicketID: tables.byTitle["Held"].ID, Sender: model.SenderAgent, Channel: model.ChannelNote,
 		Subject: "Between us", Body: "The supplier owes us a refund.",
 		CreatedAt: time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC),
-	}, 0, nil, nil, false, nil); err != nil {
+	}, nil, nil, false, nil); err != nil {
 		t.Fatalf("note the supplier: %v", err)
 	}
 

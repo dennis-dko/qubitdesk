@@ -5,6 +5,7 @@ package integration
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -107,7 +108,7 @@ func TestACustomerFollowsTheirTicketsInThePortalOverHTTP(t *testing.T) {
 	}
 
 	agent.must(agent.api(http.MethodPost, "/tickets/"+ticket+"/articles", map[string]any{
-		"body": "Please try another cable.", "customerVisible": true,
+		"body": "Please try another cable.", "customerVisible": true, "minutes": 20,
 	}), http.StatusCreated).Data(t, &answer)
 	agent.must(agent.api(http.MethodPost, "/tickets/"+ticket+"/articles", map[string]any{
 		"body": "Probably the graphics card.",
@@ -124,8 +125,12 @@ func TestACustomerFollowsTheirTicketsInThePortalOverHTTP(t *testing.T) {
 		Items []portalArticle `json:"items"`
 	}
 
-	customer.must(customer.api(http.MethodGet, "/portal/tickets/"+ticket+"/articles", nil), http.StatusOK).
-		Data(t, &articles)
+	told := customer.must(customer.api(http.MethodGet, "/portal/tickets/"+ticket+"/articles", nil), http.StatusOK)
+	told.Data(t, &articles)
+
+	if strings.Contains(string(told.Body), "minutes") {
+		t.Errorf("Carl is told what time was noted with an answer: %s", told.Body)
+	}
 
 	if len(articles.Items) != 2 || articles.Items[1].ID != answer.ID || len(articles.Items[1].Attachments) != 1 {
 		t.Fatalf("Carl is shown %+v; want his words and the agent's answer with its file, and no note", articles.Items)

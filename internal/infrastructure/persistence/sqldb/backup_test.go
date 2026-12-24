@@ -69,8 +69,8 @@ func filled(t *testing.T) (*sql.DB, *model.User) {
 		Title: "Printer jams", QueueID: queue, StateID: state, PriorityID: priority, TypeID: kind,
 		OwnerID: &wera.ID, Channel: model.ChannelPhone, CreatedAt: at, UpdatedAt: at,
 	}, &model.Article{
-		Sender: model.SenderAgent, Channel: model.ChannelPhone, Body: "It jams at page two.", CreatedAt: at,
-	}, 15, func(id uint) string { return fmt.Sprintf("20261119%08d", id) }); err != nil {
+		Sender: model.SenderAgent, Channel: model.ChannelPhone, Body: "It jams at page two.", Minutes: 15, CreatedAt: at,
+	}, func(id uint) string { return fmt.Sprintf("20261119%08d", id) }); err != nil {
 		t.Fatalf("open a ticket: %v", err)
 	}
 

@@ -3,6 +3,7 @@ package sqldb_test
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"testing"
 	"time"
 
@@ -96,6 +97,10 @@ func TestAMergeMovesWhatTheMergedTicketHeld(t *testing.T) {
 		if want.got != want.want {
 			t.Errorf("%s: %d, want %d", what, want.got, want.want)
 		}
+	}
+
+	if noted, want := tables.minutesNoted(t, into.ID), []int{5, 10}; !slices.Equal(noted, want) {
+		t.Errorf("after the merge the articles say %v minutes were noted with them, want %v", noted, want)
 	}
 
 	stored, err := tables.tickets.GetByID(ctx, merged.ID)

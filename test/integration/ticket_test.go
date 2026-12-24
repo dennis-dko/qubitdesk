@@ -99,19 +99,29 @@ func TestATicketIsWorkedOverHTTP(t *testing.T) {
 		t.Errorf("locking a ticket nobody owned left it as %+v; want it the caller's", changed)
 	}
 
+	type written struct {
+		Body    string `json:"body"`
+		Minutes int    `json:"minutes"`
+	}
+
+	var answered written
+
 	admin.must(admin.api(http.MethodPost, ticketPath(ticket.ID, "articles"), map[string]any{
 		"body": "Replaced the roller.", "minutes": 25,
-	}), http.StatusCreated)
+	}), http.StatusCreated).Data(t, &answered)
+
+	if answered.Minutes != 25 {
+		t.Errorf("an article written with 25 minutes noted was answered as %+v", answered)
+	}
 
 	var articles struct {
-		Items []struct {
-			Body string `json:"body"`
-		} `json:"items"`
+		Items []written `json:"items"`
 	}
 
 	admin.must(admin.api(http.MethodGet, ticketPath(ticket.ID, "articles"), nil), http.StatusOK).Data(t, &articles)
 
-	if len(articles.Items) != 2 || articles.Items[1].Body != "Replaced the roller." {
+	if len(articles.Items) != 2 || articles.Items[0].Minutes != 10 ||
+		articles.Items[1] != (written{Body: "Replaced the roller.", Minutes: 25}) {
 		t.Errorf("the ticket's articles read as %+v", articles.Items)
 	}
 

@@ -21,7 +21,7 @@ func (s *TicketApplicationService) AddArticle(
 		return nil, err
 	}
 
-	article, minutes, invalid := s.article(cmd.ArticleContent, model.ArticleChannels())
+	article, invalid := s.article(cmd.ArticleContent, model.ArticleChannels())
 	if len(invalid) > 0 {
 		return nil, apperror.InvalidFields(invalid...)
 	}
@@ -69,8 +69,8 @@ func (s *TicketApplicationService) AddArticle(
 		change.add(model.HistoryAttachment, "", file.Filename)
 	}
 
-	if minutes > 0 {
-		change.add(model.HistoryTime, "", strconv.Itoa(minutes))
+	if article.Minutes > 0 {
+		change.add(model.HistoryTime, "", strconv.Itoa(article.Minutes))
 	}
 
 	// The first article of an agent the customer sees answers the ticket, and
@@ -85,8 +85,7 @@ func (s *TicketApplicationService) AddArticle(
 		return nil, err
 	}
 
-	written, err := s.tickets.AddArticle(ctx, article, minutes, change.entries, answered, article.CustomerVisible,
-		updateDue)
+	written, err := s.tickets.AddArticle(ctx, article, change.entries, answered, article.CustomerVisible, updateDue)
 	if err != nil {
 		return nil, err
 	}

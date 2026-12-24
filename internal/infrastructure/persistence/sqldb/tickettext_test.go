@@ -39,7 +39,7 @@ func TestWhatTicketsSayIsFoundAlikeInBothStores(t *testing.T) {
 				Title: []string{"Paper jam", "Toner"}[i], QueueID: tables.desk, StateID: tables.open,
 				PriorityID: tables.normal, TypeID: tables.unsorted, Channel: article.Channel,
 				CreatedAt: article.CreatedAt, UpdatedAt: article.CreatedAt,
-			}, &article, 0, func(id uint) string { return fmt.Sprintf("20261221%08d", id) }); err != nil {
+			}, &article, func(id uint) string { return fmt.Sprintf("20261221%08d", id) }); err != nil {
 				t.Fatalf("%s: %v", store, err)
 			}
 		}

@@ -35,7 +35,6 @@ func (r *TicketRepository) Create(
 	ctx context.Context,
 	ticket *model.Ticket,
 	first *model.Article,
-	minutes int,
 	numberOf func(id uint) string,
 ) (*model.Ticket, error) {
 	var id uint
@@ -67,7 +66,7 @@ func (r *TicketRepository) Create(
 			return err
 		}
 
-		if _, err := insertArticle(ctx, tx, first, minutes); err != nil {
+		if _, err := insertArticle(ctx, tx, first); err != nil {
 			return err
 		}
 
@@ -138,7 +137,6 @@ func (r *TicketRepository) Update(
 func (r *TicketRepository) AddArticle(
 	ctx context.Context,
 	article *model.Article,
-	minutes int,
 	history []model.HistoryEntry,
 	firstResponse *time.Time,
 	renewsLock bool,
@@ -168,7 +166,7 @@ func (r *TicketRepository) AddArticle(
 			}
 		}
 
-		if id, err = insertArticle(ctx, tx, article, minutes); err != nil {
+		if id, err = insertArticle(ctx, tx, article); err != nil {
 			return err
 		}
 
@@ -251,7 +249,7 @@ func (r *TicketRepository) AddFollowUp(
 			}
 		}
 
-		if id, err = insertArticle(ctx, tx, article, 0); err != nil {
+		if id, err = insertArticle(ctx, tx, article); err != nil {
 			return err
 		}
 
@@ -339,11 +337,49 @@ func (r *TicketRepository) Articles(ctx context.Context, ticketID uint) ([]*mode
 		return nil, err
 	}
 
+	noted, err := r.minutesNoted(ctx, ticketID)
+	if err != nil {
+		return nil, err
+	}
+
 	for _, article := range articles {
 		article.Sending = sendings[article.ID]
+		article.Minutes = noted[article.ID]
 	}
 
 	return articles, nil
+}
+
+// minutesNoted is the time noted with each of a ticket's articles that has any.
+func (r *TicketRepository) minutesNoted(ctx context.Context, ticketID uint) (map[uint]int, error) {
+	rows, err := r.db.QueryContext(ctx, r.rebind(
+		"SELECT article_id, SUM(minutes) FROM time_accounting WHERE ticket_id = ? AND article_id IS NOT NULL "+
+			"GROUP BY article_id"), ticketID)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	noted := map[uint]int{}
+
+	for rows.Next() {
+		var (
+			article uint
+			minutes int
+		)
+
+		if err := rows.Scan(&article, &minutes); err != nil {
+			return nil, apperror.Internal(err)
+		}
+
+		noted[article] = minutes
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return noted, nil
 }
 
 func (r *TicketRepository) History(ctx context.Context, ticketID uint) ([]model.HistoryEntry, error) {
@@ -466,7 +502,7 @@ func (r *TicketRepository) Watchers(ctx context.Context, ticketID uint) ([]uint,
 // insertArticle stores an article, the files it is written with and the time
 // noted with it, and answers the article's id. The files are given their ids
 // and the article's where they are.
-func insertArticle(ctx context.Context, tx base, article *model.Article, minutes int) (uint, error) {
+func insertArticle(ctx context.Context, tx base, article *model.Article) (uint, error) {
 	id, err := tx.insert(ctx,
 		"INSERT INTO articles (ticket_id, sender, channel, customer_visible, subject, body, body_html, author_id, "+
 			"contact_id, from_address, to_addresses, cc_addresses, message_id, in_reply_to, created_at) "+
@@ -494,10 +530,10 @@ func insertArticle(ctx context.Context, tx base, article *model.Article, minutes
 		}
 	}
 
-	if minutes > 0 {
+	if article.Minutes > 0 {
 		_, err := tx.exec(ctx,
 			"INSERT INTO time_accounting (ticket_id, article_id, minutes, created_by, created_at) VALUES (?, ?, ?, ?, ?)",
-			article.TicketID, id, minutes, article.AuthorID, article.CreatedAt)
+			article.TicketID, id, article.Minutes, article.AuthorID, article.CreatedAt)
 		if err != nil {
 			return 0, apperror.Internal(err)
 		}

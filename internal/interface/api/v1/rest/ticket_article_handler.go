@@ -46,6 +46,7 @@ type ArticleResponse struct {
 	BodyHTML        string    `json:"bodyHtml"`
 	AuthorID        *uint     `json:"authorId"`
 	AuthorName      string    `json:"authorName"`
+	Minutes         int       `json:"minutes"`
 	CreatedAt       time.Time `json:"createdAt"`
 
 	// From is the sender a message that arrived by mail named, which is who
@@ -212,8 +213,8 @@ func newArticleResponse(article *model.Article, names map[uint]string) ArticleRe
 	return ArticleResponse{
 		ID: article.ID, Sender: string(article.Sender), Channel: string(article.Channel),
 		CustomerVisible: article.CustomerVisible, Subject: article.Subject, Body: article.Body, BodyHTML: article.BodyHTML,
-		AuthorID: article.AuthorID, AuthorName: nameIn(names, article.AuthorID), From: article.From,
-		To: article.To, Cc: article.Cc, Sending: newArticleSendingResponse(article.Sending),
+		AuthorID: article.AuthorID, AuthorName: nameIn(names, article.AuthorID), Minutes: article.Minutes,
+		From: article.From, To: article.To, Cc: article.Cc, Sending: newArticleSendingResponse(article.Sending),
 		CreatedAt: article.CreatedAt, Attachments: []AttachmentResponse{},
 	}
 }

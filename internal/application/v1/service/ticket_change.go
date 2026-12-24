@@ -40,12 +40,12 @@ func (s *TicketApplicationService) workable(ctx context.Context, caller *Princip
 	return queue, nil
 }
 
-// article is the article a request describes, the time noted with it, and the
-// fields it cannot be stored with.
+// article is the article a request describes, and the fields it cannot be stored
+// with.
 func (s *TicketApplicationService) article(
 	said command.ArticleContent,
 	channels []model.Channel,
-) (*model.Article, int, []string) {
+) (*model.Article, []string) {
 	var invalid []string
 
 	article := &model.Article{
@@ -53,6 +53,7 @@ func (s *TicketApplicationService) article(
 		Channel:         model.Channel(strings.TrimSpace(valueOf(said.Channel))),
 		CustomerVisible: said.CustomerVisible,
 		Subject:         strings.TrimSpace(valueOf(said.Subject)),
+		Minutes:         said.Minutes,
 	}
 
 	if said.Channel == nil {
@@ -73,7 +74,7 @@ func (s *TicketApplicationService) article(
 		invalid = append(invalid, "minutes")
 	}
 
-	return article, said.Minutes, invalid
+	return article, invalid
 }
 
 // articleText reads what a request writes in an article, an agent's and a

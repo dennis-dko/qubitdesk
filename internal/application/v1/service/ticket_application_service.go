@@ -410,7 +410,7 @@ func (s *TicketApplicationService) CreateTicket(
 		invalid = append(invalid, "queueId")
 	}
 
-	article, minutes, articleInvalid := s.article(cmd.ArticleContent, model.AgentChannels())
+	article, articleInvalid := s.article(cmd.ArticleContent, model.AgentChannels())
 	invalid = append(invalid, articleInvalid...)
 
 	if len(invalid) > 0 {
@@ -482,7 +482,7 @@ func (s *TicketApplicationService) CreateTicket(
 		return nil, err
 	}
 
-	opened, err := s.tickets.Create(ctx, ticket, article, minutes, s.numbered(ctx, now))
+	opened, err := s.tickets.Create(ctx, ticket, article, s.numbered(ctx, now))
 	if err != nil {
 		return nil, err
 	}

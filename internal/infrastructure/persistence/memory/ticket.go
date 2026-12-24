@@ -47,7 +47,6 @@ func (r *TicketRepository) Create(
 	_ context.Context,
 	ticket *model.Ticket,
 	first *model.Article,
-	minutes int,
 	numberOf func(id uint) string,
 ) (*model.Ticket, error) {
 	r.mu.Lock()
@@ -62,7 +61,7 @@ func (r *TicketRepository) Create(
 
 	article := *first
 	article.TicketID = stored.ID
-	r.addArticle(&article, minutes)
+	r.addArticle(&article)
 
 	r.addHistory(model.OpeningHistory(stored.ID, ticket, first))
 
@@ -356,7 +355,6 @@ func (r *TicketRepository) Update(
 func (r *TicketRepository) AddArticle(
 	_ context.Context,
 	article *model.Article,
-	minutes int,
 	history []model.HistoryEntry,
 	firstResponse *time.Time,
 	renewsLock bool,
@@ -385,7 +383,7 @@ func (r *TicketRepository) AddArticle(
 	r.tickets[ticket.ID] = ticket
 
 	stored := *article
-	r.addArticle(&stored, minutes)
+	r.addArticle(&stored)
 	r.addHistory(history)
 
 	return &stored, nil
@@ -447,7 +445,7 @@ func (r *TicketRepository) AddFollowUp(
 	r.tickets[ticket.ID] = ticket
 
 	stored := *article
-	r.addArticle(&stored, 0)
+	r.addArticle(&stored)
 	r.addHistory(entries)
 
 	return &stored, entries, nil
@@ -584,7 +582,7 @@ func (r *TicketRepository) Watchers(_ context.Context, ticketID uint) ([]uint, e
 
 // addArticle stores an article and the time noted with it; the caller holds the
 // lock.
-func (r *TicketRepository) addArticle(article *model.Article, minutes int) {
+func (r *TicketRepository) addArticle(article *model.Article) {
 	article.ID = r.nextArticle
 	r.nextArticle++
 
@@ -604,10 +602,10 @@ func (r *TicketRepository) addArticle(article *model.Article, minutes int) {
 		r.attachments = append(r.attachments, stored)
 	}
 
-	if minutes > 0 {
+	if article.Minutes > 0 {
 		id := article.ID
 		r.time = append(r.time, model.TimeEntry{
-			TicketID: article.TicketID, ArticleID: &id, Minutes: minutes,
+			TicketID: article.TicketID, ArticleID: &id, Minutes: article.Minutes,
 			CreatedBy: article.AuthorID, CreatedAt: article.CreatedAt,
 		})
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -56,8 +57,8 @@ func (tables ticketTables) create(t *testing.T, title string, at time.Time, minu
 		Title: title, QueueID: tables.desk, StateID: tables.open, PriorityID: tables.normal,
 		TypeID: tables.unsorted, Channel: model.ChannelPhone, CreatedAt: at, UpdatedAt: at,
 	}, &model.Article{
-		Sender: model.SenderAgent, Channel: model.ChannelPhone, Body: "What was said.", CreatedAt: at,
-	}, minutes, func(id uint) string { return fmt.Sprintf("20261114%08d", id) })
+		Sender: model.SenderAgent, Channel: model.ChannelPhone, Body: "What was said.", Minutes: minutes, CreatedAt: at,
+	}, func(id uint) string { return fmt.Sprintf("20261114%08d", id) })
 	if err != nil {
 		t.Fatalf("create %q: %v", title, err)
 	}
@@ -93,6 +94,47 @@ func TestATicketIsCreatedWithItsNumberArticleTimeAndHistory(t *testing.T) {
 	if err != nil || len(history) != 1 || history[0].Event != model.HistoryCreated {
 		t.Errorf("the ticket's history reads as %+v, %v", history, err)
 	}
+}
+
+// Each article says the time noted with it: its own, as another of its ticket or an
+// article of another ticket noted some as well, and none where nobody noted any.
+func TestEachArticleSaysTheTimeNotedWithIt(t *testing.T) {
+	ctx := context.Background()
+	tables := newTicketTables(t)
+	at := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+
+	tables.create(t, "Another ticket", at, 40)
+	ticket := tables.create(t, "Printer jams", at, 15)
+
+	for i, minutes := range []int{0, 7} {
+		if _, err := tables.tickets.AddArticle(ctx, &model.Article{
+			TicketID: ticket.ID, Sender: model.SenderAgent, Channel: model.ChannelNote, Body: "Looked at it.",
+			Minutes: minutes, CreatedAt: at.Add(time.Duration(i+1) * time.Hour),
+		}, nil, nil, false, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if noted, want := tables.minutesNoted(t, ticket.ID), []int{15, 0, 7}; !slices.Equal(noted, want) {
+		t.Errorf("the articles say %v minutes were noted with them, want %v", noted, want)
+	}
+}
+
+// minutesNoted is the time each article of a ticket says was noted with it, in their order.
+func (tables ticketTables) minutesNoted(t *testing.T, ticketID uint) []int {
+	t.Helper()
+
+	articles, err := tables.tickets.Articles(context.Background(), ticketID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	noted := make([]int, 0, len(articles))
+	for _, article := range articles {
+		noted = append(noted, article.Minutes)
+	}
+
+	return noted
 }
 
 // One page of the tickets a filter allows, the most recently changed first, and
@@ -173,8 +215,8 @@ func TestATicketChangesAndGoesWithEverythingWrittenInIt(t *testing.T) {
 
 	if _, err := tables.tickets.AddArticle(ctx, &model.Article{
 		TicketID: ticket.ID, Sender: model.SenderAgent, Channel: model.ChannelNote, Body: "Rebooted the switch.",
-		CreatedAt: latest,
-	}, 20, nil, nil, false, &owed); err != nil {
+		Minutes: 20, CreatedAt: latest,
+	}, nil, nil, false, &owed); err != nil {
 		t.Fatalf("add an article: %v", err)
 	}
 
@@ -254,7 +296,7 @@ func TestAnArticleKeepsWhatItsMessageSaid(t *testing.T) {
 	ticket, err := tables.tickets.Create(ctx, &model.Ticket{
 		Title: "Printer", QueueID: tables.desk, StateID: tables.open, PriorityID: tables.normal,
 		TypeID: tables.unsorted, Channel: model.ChannelEmail, CreatedAt: at, UpdatedAt: at,
-	}, &sent, 0, func(id uint) string { return fmt.Sprintf("20261123%08d", id) })
+	}, &sent, func(id uint) string { return fmt.Sprintf("20261123%08d", id) })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -50,7 +50,7 @@ func TestTheDatabaseCountsAsUnreadWhatTheRuleMisses(t *testing.T) {
 			AuthorID: written.author, CreatedAt: since.Add(written.at),
 		}
 
-		stored, err := tables.tickets.AddArticle(ctx, article, 0, nil, nil, false, nil)
+		stored, err := tables.tickets.AddArticle(ctx, article, nil, nil, false, nil)
 		if err != nil {
 			t.Fatalf("write %s: %v", written.what, err)
 		}

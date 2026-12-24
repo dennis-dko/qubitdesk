@@ -30,7 +30,7 @@ func (f ticketFixture) heard(t *testing.T, ticket *model.Ticket, subject, messag
 		TicketID: ticket.ID, Sender: model.SenderCustomer, Channel: model.ChannelEmail, CustomerVisible: true,
 		Subject: subject, Body: "It still jams.", From: "Carl <carl@example.com>", MessageID: messageID,
 		CreatedAt: time.Now().UTC(),
-	}, 0, nil, nil, false, nil); err != nil {
+	}, nil, nil, false, nil); err != nil {
 		t.Fatalf("hear %q: %v", subject, err)
 	}
 }

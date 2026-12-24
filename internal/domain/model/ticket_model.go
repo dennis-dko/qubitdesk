@@ -252,6 +252,10 @@ type Article struct {
 	// that has come; none for an article that goes nowhere.
 	Sending *ArticleSending
 
+	// Minutes is the time noted with the article, zero where none was; read back
+	// where a ticket's articles are.
+	Minutes int
+
 	// Files are the files an article is written with, kept with it in the
 	// transaction that writes it, so that an answer by mail never goes out
 	// without them. Written only: an article read back names its files through
