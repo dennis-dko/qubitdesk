@@ -391,9 +391,7 @@ func TestOnAShortWindowTheFooterComesAfterTheSignInForm(t *testing.T) {
 
 	for _, size := range []struct{ w, h int64 }{{568, 320}, {667, 375}, {844, 390}, {320, 568}} {
 		p.run(fmt.Sprintf("%dx%d", size.w, size.h), chromedp.EmulateViewport(size.w, size.h))
-		p.run("let the page draw", chromedp.Evaluate(
-			`new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn(true))))`,
-			nil, awaitPromise))
+		p.drawn()
 
 		top := read("0")
 

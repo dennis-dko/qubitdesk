@@ -305,6 +305,16 @@ func (p *page) waitEvaluates(what, js, want string) {
 		what, got, waitPatience, want, p.state(), p.thrown(), p.app.Log())
 }
 
+// drawn waits until the page has drawn itself twice, by when it has answered a new width
+// of its window: a bar has been fitted to it, a card moved.
+func (p *page) drawn() {
+	p.t.Helper()
+
+	p.run("let the page draw", chromedp.Evaluate(
+		`new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn(true))))`,
+		nil, awaitPromise))
+}
+
 // atRest waits until nothing is in flight and the loading strip has been put away.
 //
 // Necessary because the screen has just been filled. A strip showing while a request

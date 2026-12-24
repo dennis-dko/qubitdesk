@@ -25,9 +25,7 @@ func (p *page) readBar() barReading {
 
 	var reading barReading
 
-	p.run("let the page draw", chromedp.Evaluate(
-		`new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn(true))))`,
-		nil, awaitPromise))
+	p.drawn()
 
 	p.evalJSON(`JSON.stringify((() => {
 		const visible = (node) => node && node.getBoundingClientRect().width > 0;

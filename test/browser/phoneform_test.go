@@ -231,9 +231,7 @@ func (p *page) reportWhatDoesNotFit(t *testing.T, who, language string, width in
 
 	var found []string
 
-	p.run("let the page draw", chromedp.Evaluate(
-		`new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn(true))))`,
-		nil, awaitPromise))
+	p.drawn()
 	p.run("define the measure", chromedp.Evaluate(fitsOnAPhone, nil))
 	p.evalJSON("JSON.stringify("+expression+")", &found)
 

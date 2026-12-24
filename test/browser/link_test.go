@@ -10,18 +10,24 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// makeAPlace gives a script of makeThroughTheAPI the way to add a configuration item - a
-// location of the name given, with as little said of it as its class allows - to open a
-// ticket in a team, and to link two records.
+// makeAPlace gives a script of makeThroughTheAPI the way to add a configuration item of a
+// class - and a location for short - with as little said of it as its class allows and what
+// say adds to that, to open a ticket in a team, and to link two records.
 const makeAPlace = `
-	const place = (await api('/cmdb/classes')).items.find((entry) => entry.name === 'location');
-	const definition = (await api('/cmdb/classes/' + place.id + '/definitions')).items[0];
+	const classes = (await api('/cmdb/classes')).items;
 	const least = (attributes) => Object.fromEntries(attributes.filter((a) => a.countMin > 0).map((a) => [a.key,
-		Array.from({ length: a.countMin }, () => (a.sub && a.sub.length ? { sub: least(a.sub) } : {}))]));
+		Array.from({ length: a.countMin }, () => ({
+			...(a.required && a.type === 'Date' ? { value: '2026-11-21' } : {}), ...(a.sub?.length ? { sub: least(a.sub) } : {}) }))]));
 	const offered = async (list) => (await api('/general-catalog?class=' + list)).items.find((v) => v.valid).id;
-	const makeAPlace = async (name) => send('/cmdb/items', { classId: place.id, name,
-		deploymentStateId: await offered('ITSM::ConfigItem::DeploymentState'),
-		incidentStateId: await offered('ITSM::Core::IncidentState'), data: least(definition.attributes) });
+	const makeAnItem = async (kind, name, say = () => {}) => {
+		const { id } = classes.find((entry) => entry.name === kind);
+		const data = least((await api('/cmdb/classes/' + id + '/definitions')).items[0].attributes);
+		say(data);
+		return send('/cmdb/items', { classId: id, name, data,
+			deploymentStateId: await offered('ITSM::ConfigItem::DeploymentState'),
+			incidentStateId: await offered('ITSM::Core::IncidentState') });
+	};
+	const makeAPlace = (name) => makeAnItem('location', name);
 	const openTicketCalled = async (title, team = 'Service Desk') => send('/tickets', { title, body: 'It broke.',
 		queueId: (await api('/queues')).items.find((queue) => queue.name === team).id });
 	const link = (sourceObject, source, type, targetObject, target) =>
