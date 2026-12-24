@@ -20,6 +20,7 @@
   "action.generate": "Erzeugen",
   "action.reload": "Neu laden",
   "action.save": "Speichern",
+  "action.toTop": "Nach oben",
   "action.view": "anzeigen",
   "admin.activeConnection": "Aktuell verbunden über",
   "admin.banner": "Banner-Text (leer = ausgeblendet)",

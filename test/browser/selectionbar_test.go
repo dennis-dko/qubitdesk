@@ -49,6 +49,11 @@ func TestTickingARowLeavesTheTableWhereItWas(t *testing.T) {
 		return at[0], at[1]
 	}
 
+	// Pressing scrolls what it presses to the middle of the window first, which is
+	// not what is measured here.
+	p.run("bring the row to where it is pressed", chromedp.Evaluate(`document.querySelector('`+box+`').scrollIntoView({ block: 'center' })`, nil))
+	p.drawn()
+
 	tableBefore, rowBefore := where()
 
 	p.run("tick a row", p.click(box))

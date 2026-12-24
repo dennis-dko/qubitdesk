@@ -230,7 +230,10 @@
  * app.js keeps --topbar-height in step with the real bar. The fallback is the old
  * number, for the moment before the script runs.
  */
-html { scroll-padding-top: var(--topbar-height, 76px); }
+html {
+  scroll-padding-bottom: calc(var(--control) + 28px);
+  scroll-padding-top: var(--topbar-height, 76px);
+}
 
 /* A tap leaves no box of the browser's own behind. On a touch screen it tints
    whatever was tapped - blue in the Android app - over controls that answer a
@@ -2562,7 +2565,7 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 
 /* A record's heading takes the focus as its screen or its window opens, which is where
    reading goes on from and no control to draw a ring round. */
-:is(.view, .form-popup) h2[tabindex="-1"]:focus { outline: none; }
+:is(.view, .form-popup) h2[tabindex="-1"]:focus, main:focus { outline: none; }
 
 /* What is said of an article beside its text, as pairs of a word and its value, which is
    broken anywhere, because an address has nowhere to break: whom an answer by mail went
@@ -4368,6 +4371,31 @@ tr.self td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .crop-use figcaption { font-size: 12px; }
 
 
+/* The way back to the top of a page that has been scrolled, on the glass of what else
+   floats: at the left for the staff and at the right for a customer, as in other help desks.
+   Its margins add up to its height, so it takes no room of its own, and at the end of a page
+   it comes to rest in the strip that is free between the last card and the footer. */
+#to-top {
+  align-self: flex-start;
+  backdrop-filter: blur(18px) saturate(1.5);
+  background: var(--glass);
+  border-color: var(--glass-line);
+  bottom: 16px;
+  box-shadow: var(--float);
+  margin: -34px 16px -14px;
+  padding: 0;
+  position: sticky;
+  width: var(--control);
+  z-index: 4;
+}
+
+#to-top > svg { height: 20px; width: 20px; }
+
+body:has(#tabs [data-view="portal"]:not([hidden])) #to-top { align-self: flex-end; }
+
+/* While rows are ticked, the bar that acts on them has the foot of the window. */
+body:has(.bulk-bar.shown:not([hidden] *, details:not([open]) *)) #to-top { display: none; }
+
 /* A pill of glass floating at the foot of the page, under a line of light in the
    backdrop's colours - the maintainer's choice on 2026-11-30. It was a strip
    with a rule across its top and no ground of its own, which over the backdrop
@@ -5564,10 +5592,17 @@ a.tab {
   /* Clear of the dock: the end of a screen scrolls up from under it, what the
      page scrolls to by itself - the next control the keyboard reaches - comes to
      rest above it, and a notice stands above it rather than on it. */
-  html { scroll-padding-bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
+  html { scroll-padding-bottom: calc(var(--dock-height) + 28px + var(--control) + 12px + env(safe-area-inset-bottom, 0px)); }
   body { padding-bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
   .toast-stack { bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
   .bulk-bar { bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px)); }
+
+  #to-top {
+    bottom: calc(var(--dock-height) + 28px + env(safe-area-inset-bottom, 0px));
+    transition: opacity 220ms ease;
+  }
+
+  body:has(#dock.faded) #to-top { opacity: 0; pointer-events: none; }
 
   /* The points, folded away until asked for.
 

@@ -18543,7 +18543,7 @@ function placeFooter() {
   if (!screen.hidden) {
     if (footer.parentElement !== screen) screen.append(footer);
   } else if (footer.parentElement === screen) {
-    $('main').after(footer);
+    $('#to-top').after(footer);
   }
 }
 
@@ -25688,6 +25688,32 @@ function wireDockFading() {
   }, { passive: true });
 }
 
+/** WAY_UP_PX is how far a page is scrolled before the way back to its top is offered. */
+const WAY_UP_PX = 200;
+
+/**
+ * wireTheWayUp offers the way back to the top of a page that has been scrolled.
+ *
+ * The focus goes there too, to the screen as a whole and only while it has it: the button
+ * goes as the page arrives, and the next Tab would go on from where it stood, at the footer.
+ */
+function wireTheWayUp() {
+  const up = $('#to-top');
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  window.addEventListener('scroll', () => { up.hidden = window.scrollY < WAY_UP_PX; }, { passive: true });
+
+  up.addEventListener('click', () => {
+    const screen = $('main');
+
+    screen.tabIndex = -1;
+    screen.addEventListener('blur', () => screen.removeAttribute('tabindex'), { once: true });
+    screen.focus({ preventScroll: true });
+
+    window.scrollTo({ top: 0, behavior: calm.matches ? 'instant' : 'smooth' });
+  });
+}
+
 /**
  * The account's name opens its own places - My account, and Settings where the
  * role may open them - and the way out.
@@ -27222,6 +27248,7 @@ async function init() {
     wireNavigationMenu();
     wireDock();
     wireDockFading();
+    wireTheWayUp();
     wireAccountMenu();
     wireAccountPlacing();
     wireBannerSentences();

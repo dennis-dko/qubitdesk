@@ -354,6 +354,9 @@
       <symbol id="icon-next" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M9.2 5.2 16 12l-6.8 6.8"/>
       </symbol>
+      <symbol id="icon-to-top" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 19.2V5M5.4 11.4 12 4.8l6.6 6.6"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -4370,6 +4373,10 @@
       </div>
     </section>
   </main>
+
+  <!-- The way back to the top, once the page has been scrolled. Between the last card and
+       the footer, where it comes to rest at the end of a page. -->
+  <button type="button" id="to-top" class="secondary" data-i18n-title="action.toTop" title="Back to top" data-i18n-aria="action.toTop" aria-label="Back to top" hidden><svg aria-hidden="true" focusable="false"><use href="#icon-to-top"/></svg></button>
 
   <!-- No longer hidden by default: the build version is always there to show,
        even on an installation that has configured no branding at all. -->
