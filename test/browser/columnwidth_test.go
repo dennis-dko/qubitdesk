@@ -4,6 +4,7 @@ package browser
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -112,7 +113,8 @@ func TestATableOnATelephoneGivesItsTextRoom(t *testing.T) {
 // TestATitleThatOpensItsRecordHasTheRoomOfItsWords holds the same of a title
 // pressed to open what it names: a knowledge base article's is a button, and a
 // cell holding a control claimed nothing, so on a telephone the title stood a
-// word to a line.
+// word to a line. Each of its lines starts where the first does, as every other
+// title's: a button centres its words.
 func TestATitleThatOpensItsRecordHasTheRoomOfItsWords(t *testing.T) {
 	t.Parallel()
 
@@ -141,6 +143,18 @@ func TestATitleThatOpensItsRecordHasTheRoomOfItsWords(t *testing.T) {
 
 	if got.Width < got.Wanted*0.9 {
 		t.Errorf("the knowledge base stands an article's title in %.0f pixels, where its words ask for %.0f", got.Width, got.Wanted)
+	}
+
+	var starts []int
+
+	p.evalJSON(`JSON.stringify((() => {
+		const words = document.createRange();
+		words.selectNodeContents([...document.querySelectorAll('#table-faq td button')].find((title) => title.textContent.includes('second floor')));
+		return [...words.getClientRects()].map((line) => Math.round(line.left));
+	})())`, &starts)
+
+	if len(starts) < 2 || slices.Min(starts) != slices.Max(starts) {
+		t.Errorf("the lines of an article's title start at %v, want several, each where the first does", starts)
 	}
 }
 

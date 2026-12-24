@@ -1632,6 +1632,10 @@ table.claiming td.claims { min-width: var(--claim); }
    letters in a title pushed every column after it past the edge. */
 td.long-word { overflow-wrap: anywhere; }
 
+/* A name pressed to open what it names is read from its left edge like every other in its
+   column. A button centres its words, which shows as soon as they take a second line. */
+td > button.link { text-align: start; }
+
 /* The actions fold between one another and never inside one: "Passwort
    zurücksetzen" broken over two lines reads as two buttons. */
 td.actions > * { white-space: nowrap; }
