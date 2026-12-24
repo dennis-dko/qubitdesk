@@ -5,7 +5,6 @@ package firefox
 import (
 	"encoding/json"
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
+	"github.com/dennis-dko/qubitdesk/test/harness"
 	"github.com/dennis-dko/qubitdesk/test/tempdir"
 )
 
@@ -78,7 +78,7 @@ func openBrowser(t *testing.T) *browser {
 	}
 
 	b := &browser{t: t}
-	port := freePort(t)
+	port := harness.FreePort(t)
 
 	// Its own profile, thrown away with the test: a shared one carries cookies,
 	// a remembered window size and a session store, and this suite is about what
@@ -165,21 +165,6 @@ func (b *browser) end(started *os.Process) {
 
 	_ = started.Kill()
 	<-gone
-}
-
-// freePort asks the operating system for one nobody is using, so two packages
-// running at once do not collide on a hard-coded number.
-func freePort(t *testing.T) int {
-	t.Helper()
-
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	defer func() { _ = listener.Close() }()
-
-	return listener.Addr().(*net.TCPAddr).Port
 }
 
 // call sends one command and returns the reply to it.

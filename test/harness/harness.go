@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -339,16 +338,14 @@ func (a *App) Stop(t *testing.T) int {
 
 // start launches an instance, trying again if it lost a race for its port.
 //
-// FreePort asks the operating system for a port, closes the listener and hands
-// the number over - so between that close and the application's bind there is a
-// window in which anything else on the machine can take it. With one instance per
-// test and a suite that starts dozens, that window is hit: the application logs
-// "address already in use", listens to nothing, and the test waits out its whole
-// start-up deadline before failing for what looks like a slow machine.
-//
-// Nothing can close that window from here; a port cannot be reserved and handed
-// to a child process. What can be done is to notice and try another one, which is
-// what a person would do.
+// A port cannot be handed to a child process while something listens on it, so
+// between FreePort letting it go and the application's bind there is a window in
+// which anything else on the machine can take it. Nobody asking for any port is
+// given one of FreePort's, and a program that asks for the very one still can have
+// it: the application logs "address already in use", listens to nothing, and the
+// test waits out its whole start-up deadline before failing for what looks like a
+// slow machine. So that is noticed and another port tried, which is what a person
+// would do.
 func start(t *testing.T, withDatabase bool, env ...string) *App {
 	t.Helper()
 
@@ -661,82 +658,6 @@ func askServer(dialect, adminDSN, statement string, patience time.Duration) erro
 			"look at who listens on the port %s names - WSL's relay may stand in front of Docker, and "+
 			"stays away where the port is published on 127.0.0.1 alone", patience, DSNEnv)
 	}
-}
-
-// handedOut is every port this process has already given to an instance.
-//
-// The operating system will hand the same number out again once the listener
-// below is closed, and it does: a suite that starts dozens of instances asks
-// dozens of times, and the numbers repeat. Two instances on one port is the
-// whole failure this file guards against, so the cheapest half of the guard is
-// simply not to suggest a port twice.
-var handedOut sync.Map
-
-// FreePort asks the operating system for a port nothing is using.
-//
-// Nothing else in this process, at least. The listener has to be closed before
-// the number can be handed to a child, and in that window anything on the
-// machine may take it - which is what start's retry and waitUntilReady's
-// identity check are for.
-//
-// Two details of how ports are handed out decide the shape of this, and both
-// were measured on the machine this failed on rather than assumed.
-//
-// Windows walks its dynamic range in order - ask twenty times and you are given
-// twenty consecutive numbers - and wraps at the end. Every outbound socket on
-// the machine moves the same cursor, and a browser run makes thousands of them,
-// so the cursor laps the range several times while the suite is running. The
-// numbers this function has already given out are therefore not scattered: they
-// sit in long consecutive blocks, and a lap that re-enters one is offered the
-// whole block, one number at a time. Twenty attempts inside a block a hundred
-// long is a run that gives up with sixteen thousand ports free - in whichever
-// test happened to ask at that moment, which is why this read as flakiness.
-//
-// So the walk has to be able to leave a block: enough attempts to cross one,
-// and a rejected suggestion held open rather than closed, which is what
-// guarantees the next attempt is a different number on any system rather than
-// only on one that counts upwards.
-func FreePort(t *testing.T) int {
-	t.Helper()
-
-	// Longer than any block this can walk into. A run hands out a few hundred
-	// ports; a block is at most as long as the run, and in practice far shorter,
-	// because everything else on the machine is moving the same cursor between
-	// one instance starting and the next.
-	const attempts = 250
-
-	// Closed on the way out, not before. While they are open the operating
-	// system will not offer them again, so each attempt looks at a port the
-	// earlier attempts in this call did not.
-	var rejected []net.Listener
-
-	defer func() {
-		for _, listener := range rejected {
-			_ = listener.Close()
-		}
-	}()
-
-	for range attempts {
-		listener, err := net.Listen("tcp", "127.0.0.1:0")
-		if err != nil {
-			t.Fatalf("cannot find a free port: %v", err)
-		}
-
-		port := listener.Addr().(*net.TCPAddr).Port
-
-		if _, seen := handedOut.LoadOrStore(port, struct{}{}); !seen {
-			_ = listener.Close()
-
-			return port
-		}
-
-		rejected = append(rejected, listener)
-	}
-
-	t.Fatalf("could not find a port this run has not already used, after %d tries",
-		attempts)
-
-	return 0
 }
 
 func copyConfigs(t *testing.T, from, to string) {
