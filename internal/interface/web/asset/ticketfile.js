@@ -6,18 +6,18 @@
 
 /**
  * Lists the files of a ticket's articles, those of the latest article first, each with the
- * way to its article. A press on a name saves that file, and those that are ticked are
- * saved together.
+ * way to its article. One is opened among all of them, and those that are ticked are saved
+ * together.
  */
 function drawTicketFiles(ticket, articles) {
   const table = $('#table-ticket-file');
   const headings = cellsOf(table.tHead.rows[0]);
-  const rows = articles.map((article, place) => filesOf(article).map((file) => {
+  const shelf = shelfOf(ticket);
+  const filed = articles.map(filesOf);
+  const every = [...filed].reverse().flat();
+  const rows = articles.map((article, place) => filed[place].map((file) => {
     const row = el('tr', {}, ...cellsUnder(headings, {
-      file: () => el('td', {}, el('button', {
-        type: 'button', class: 'link', text: file.filename,
-        onclick: (e) => turnOffWhile(e.currentTarget, () => saveAttachments(ticket, [file])),
-      })),
+      file: () => el('td', {}, fileMark(shelf, file, every, { sized: false })),
       size: () => el('td', { text: fmtFileSize(file.size) }),
       created: () => el('td', { text: fmtMoment(file.came) }),
       article: () => el('td', {}, wayToArticle($('#ticket-conversation'), article, place + 1)),
@@ -45,6 +45,6 @@ function wireTicketFiles() {
   $('#table-ticket-file').forTicked = {
     word: () => t('ticket.filesTogether', 'Bulk download'),
     kind: '',
-    run: (files, button) => turnOffWhile(button, () => saveAttachments(openTicketShown, files)),
+    run: (files, button) => turnOffWhile(button, () => saveFiles(shelfOf(openTicketShown), files)),
   };
 }

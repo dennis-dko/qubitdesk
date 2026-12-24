@@ -6875,6 +6875,52 @@
         }
       }
     },
+    "/tickets/{id}/attachments/{attachment}/{name}": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Show a file",
+        "description": "For a browser that shows the file itself, under its name: a picture made of points - PNG, JPEG, GIF, WebP or BMP - and a PDF under their own type, told by their first bytes and not by what the sender called them, and anything else as application/octet-stream, as the download is. `name` is what the browser calls the file and is not compared with the one it is kept under. Takes `tickets:read` and a queue the caller reaches.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The ticket"
+          },
+          {
+            "name": "attachment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A file of that ticket"
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "What to call the file, such as invoice.pdf"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file's bytes"
+          },
+          "404": {
+            "description": "A ticket the caller does not reach, or a file not in it"
+          }
+        }
+      }
+    },
     "/calendars": {
       "get": {
         "tags": [
@@ -10564,6 +10610,52 @@
         "responses": {
           "200": {
             "description": "The file"
+          },
+          "404": {
+            "description": "Not a file the caller is shown"
+          }
+        }
+      }
+    },
+    "/portal/tickets/{id}/attachments/{attachment}/{name}": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Show a file",
+        "description": "For a browser that shows the file itself, a picture or a PDF under its own type and anything else as application/octet-stream, as the staff's is shown. Only a file of an article the customer is shown; any other is not found. Takes `portal:use`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A ticket the caller follows"
+          },
+          {
+            "name": "attachment",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A file of an article the caller is shown"
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "What to call the file, such as invoice.pdf"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file's bytes"
           },
           "404": {
             "description": "Not a file the caller is shown"

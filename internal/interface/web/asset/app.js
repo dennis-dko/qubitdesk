@@ -6128,13 +6128,7 @@ let chosenPicture = null;
 
 /** Reads a file of a picture as a copy small enough to send, no larger than side either way. */
 async function pictureToSend(file, side = PICTURE_SEND_SIDE) {
-  const read = await new Promise((done, fail) => {
-    const reader = new FileReader();
-
-    reader.onload = () => done(String(reader.result));
-    reader.onerror = () => fail(reader.error);
-    reader.readAsDataURL(file);
-  });
+  const read = await dataURLOf(file);
 
   const image = await new Promise((done, fail) => {
     const img = new Image();
@@ -18006,8 +18000,8 @@ const patch = (path, body, msg, after) => mutate(
 const remove = (path, msg, after) => mutate(
   () => api(path, { method: 'DELETE' }), msg, after);
 
-/** The questions confirmDialog has open, each by the way it is withdrawn. */
-const openQuestions = new Set();
+/** What stands open over the page and is no form - confirmDialog's questions, the pictures being looked at - each by the way it is withdrawn. */
+const openWindows = new Set();
 
 /**
  * Asks a yes-or-no question, and resolves to the answer.
@@ -18112,7 +18106,7 @@ function confirmDialog({
     const overlay = el('div', { class: 'overlay confirm-overlay', 'data-escape': '' }, card);
 
     const close = (answer, { giveFocusBack = true } = {}) => {
-      openQuestions.delete(withdraw);
+      openWindows.delete(withdraw);
       document.removeEventListener('keydown', onKey);
       overlay.remove();
 
@@ -18125,7 +18119,7 @@ function confirmDialog({
     // screen being put away behind the sign-in.
     const withdraw = () => close(false, { giveFocusBack: false });
 
-    openQuestions.add(withdraw);
+    openWindows.add(withdraw);
 
     // Escape cancels, which is what a dialog with a destructive option should
     // do with an ambiguous keypress.
@@ -19208,7 +19202,8 @@ function handBackTheScreen(message) {
   // so the next account's first Escape answered the last account's question and
   // its caller went on under somebody else. Withdrawn, it is answered no, which
   // every caller takes as a cancel.
-  for (const withdraw of [...openQuestions]) withdraw();
+  for (const withdraw of [...openWindows]) withdraw();
+  closePDFs();
   for (const overlay of $$('.overlay')) overlay.hidden = true;
   for (const history of $$('.history-overlay')) history.remove();
 
@@ -23014,13 +23009,21 @@ async function downloadFile(url, name, extension, request = {}) {
   saveBlob(await fetchFile(url, request), `${name}-${todayISO()}.${extension}`);
 }
 
+/** Fetches a file; see reachFile for one that is refused. */
+async function fetchFile(url, request) {
+  const res = await reachFile(url, request);
+
+  return res.blob();
+}
+
 /**
- * Fetches a file, and throws what is refused as api() does.
+ * Asks for a file and answers with the response, whose content is still to be read, and
+ * throws what is refused as api() does.
  *
  * Not api() itself: that one decodes JSON and would have to be taught about blobs,
  * and about not aborting a read that is a download.
  */
-async function fetchFile(url, request = {}) {
+async function reachFile(url, request = {}) {
   const res = await reach(url, { credentials: 'same-origin', ...request });
 
   // Everything api() reads off an answer that is not its body. Only the body is
@@ -23039,7 +23042,7 @@ async function fetchFile(url, request = {}) {
     throw refusalFrom(res, body);
   }
 
-  return res.blob();
+  return res;
 }
 
 /** Hands a file the page holds to the browser, to be saved under this name. */

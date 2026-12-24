@@ -250,7 +250,7 @@ func TestTickedFilesOfATicketAreSavedTogether(t *testing.T) {
 	p.goToAddress("tickets/1")
 	p.waitForText("#ticket-articles", "The photos")
 	p.showTabOf("#ticket-files")
-	p.run("press the name of one of an article's three", chromedp.Click(`//table[@id="table-ticket-file"]//button[text()="roller.txt"]`, chromedp.BySearch))
+	p.run("press the name of one of an article's three", chromedp.Click(`//table[@id="table-ticket-file"]//button[normalize-space()="roller.txt"]`, chromedp.BySearch))
 	theRoller("with a press on its name")
 
 	p.run("tick two of them", p.click(`[aria-label="Select: roller.txt"]`), p.click(`[aria-label="Select: report 10.txt"]`))

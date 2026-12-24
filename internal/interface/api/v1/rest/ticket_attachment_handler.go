@@ -3,6 +3,7 @@ package rest
 import (
 	"io"
 	"mime/multipart"
+	"net/http"
 
 	"gofr.dev/pkg/gofr"
 	"gofr.dev/pkg/gofr/http/response"
@@ -90,14 +91,20 @@ func readUpload(c *gofr.Context) (command.AttachedFile, error) {
 	}, nil
 }
 
-// DownloadAttachment handles GET /api/v1/tickets/{id}/attachments/{attachment}.
-//
-// Always as bytes, whatever type the file was sent under. GoFr keeps the headers
-// to itself, so no Content-Disposition can say "save this", and a page or a
-// script served from this origin under its own type would run as this
-// application - script-src 'self' would let in a script somebody uploaded. The
-// page names the file and its type when it saves it.
+// DownloadAttachment handles GET /api/v1/tickets/{id}/attachments/{attachment},
+// see toBeSaved.
 func (h *TicketHandler) DownloadAttachment(c *gofr.Context) (any, error) {
+	return toBeSaved(h.attachment(c))
+}
+
+// ShowAttachment handles GET /api/v1/tickets/{id}/attachments/{attachment}/{name},
+// see toBeShown.
+func (h *TicketHandler) ShowAttachment(c *gofr.Context) (any, error) {
+	return toBeShown(h.attachment(c))
+}
+
+// attachment reads the file a request names, of a ticket the caller reaches.
+func (h *TicketHandler) attachment(c *gofr.Context) (*model.Attachment, error) {
 	caller, err := h.authz.Require(c, model.PermTicketRead)
 	if err != nil {
 		return nil, err
@@ -118,7 +125,44 @@ func (h *TicketHandler) DownloadAttachment(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return response.File{Content: attachment.Content, ContentType: "application/octet-stream"}, nil
+	return attachment, nil
+}
+
+// plainBytes is the type of a file nothing is said of but that it is one.
+const plainBytes = "application/octet-stream"
+
+// toBeSaved answers with a file to be kept: always as bytes, whatever type it was
+// sent under. GoFr keeps the headers to itself, so no Content-Disposition can say
+// "save this", and a page or a script served from this origin under its own type
+// would run as this application - script-src 'self' would let in a script somebody
+// uploaded. The page names the file when it saves it.
+func toBeSaved(attachment *model.Attachment, err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+
+	return response.File{Content: attachment.Content, ContentType: plainBytes}, nil
+}
+
+// toBeShown answers with a file the browser is to show itself: a picture or a PDF
+// under its own type, read off its first bytes and not off what its sender called it,
+// and anything else as the bytes toBeSaved gives. SVG is among the rest, because it is
+// a page that can carry a script.
+//
+// The route ends on a name nothing here reads. A browser calls what it shows by the
+// last part of the address, in the window's title and when it is saved from there, and
+// that would be the attachment's id.
+func toBeShown(attachment *model.Attachment, err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+
+	switch shown := http.DetectContentType(attachment.Content); shown {
+	case "image/bmp", "image/gif", "image/jpeg", "image/png", "image/webp", "application/pdf":
+		return response.File{Content: attachment.Content, ContentType: shown}, nil
+	default:
+		return toBeSaved(attachment, nil)
+	}
 }
 
 // attachmentsByArticle lists a ticket's files under the article each came with.

@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"gofr.dev/pkg/gofr"
-	"gofr.dev/pkg/gofr/http/response"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
@@ -350,8 +349,19 @@ func (h *PortalHandler) Upload(c *gofr.Context) (any, error) {
 }
 
 // Download handles GET /api/v1/portal/tickets/{id}/attachments/{attachment},
-// always as bytes for the reason DownloadAttachment gives.
+// see toBeSaved.
 func (h *PortalHandler) Download(c *gofr.Context) (any, error) {
+	return toBeSaved(h.attachment(c))
+}
+
+// Show handles GET /api/v1/portal/tickets/{id}/attachments/{attachment}/{name},
+// see toBeShown.
+func (h *PortalHandler) Show(c *gofr.Context) (any, error) {
+	return toBeShown(h.attachment(c))
+}
+
+// attachment reads the file a request names, of an article the caller is shown.
+func (h *PortalHandler) attachment(c *gofr.Context) (*model.Attachment, error) {
 	caller, err := h.authz.Require(c, model.PermPortalUse)
 	if err != nil {
 		return nil, err
@@ -372,5 +382,5 @@ func (h *PortalHandler) Download(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	return response.File{Content: attachment.Content, ContentType: "application/octet-stream"}, nil
+	return attachment, nil
 }

@@ -181,6 +181,7 @@ function writerOf(article) {
 /** Draws what was written in a ticket as the staff reads it, a note on a ground of its own among what went out and came in. */
 function drawArticles(ticket, articles) {
   const section = $('#ticket-conversation');
+  const shelf = shelfOf(ticket);
   const forwards = canWorkOn(ticket) && me?.sendsMail;
 
   drawConversation(section, articles, (article, place) => {
@@ -201,19 +202,41 @@ function drawArticles(ticket, articles) {
         article.customerVisible ? articleSign({ name: 'people' }, t('ticket.customerVisible', 'Visible in the customer portal')) : null,
         channelSign(article),
         article.sending?.state === 'failed' ? articleSign({ name: 'warning', tone: 'red' }, sendingWords(article.sending)) : null,
-        files ? articleSign({ name: 'clip' }, fillIn(t('conversation.files', 'Attached files: {0}'), [fmtCount(files)]), fmtCount(files)) : null,
+        files ? clipOf(article, shelf) : null,
       ],
       noted: article.minutes ? `${t('ticket.accounted', 'Time noted')}: ${fmtTimeNoted(article.minutes)}` : '',
       facts: mailFacts(article),
+      shelf,
+      layout: files > 1 ? fileLayoutButton() : null,
       does: forwards ? [el('button', {
         type: 'button', class: 'link', text: t('article.forward', 'Forward'), onclick: () => forwardArticle(article),
       })] : [],
-      save: (chosen) => saveAttachments(ticket, chosen),
     };
   });
 
   $('.conversation-bar', section).hidden = articles.length === 0;
   offerToReadAll();
+}
+
+/**
+ * How many files came with an article, in its heading, where a press saves them all. That
+ * is the mouse's shortcut: a finger folds the card there, as on the rest of its heading,
+ * and the card has a button for everybody else.
+ */
+function clipOf(article, shelf) {
+  const files = filesOf(article);
+  const sign = articleSign({ name: 'clip' }, fillIn(t('conversation.files', 'Attached files: {0}'), [fmtCount(files.length)]), fmtCount(files.length));
+
+  sign.dataset.saves = '';
+  sign.title = t('ticket.allFiles', 'Download all attachments');
+  sign.addEventListener('click', (e) => {
+    if (e.pointerType === 'touch') return;
+
+    e.preventDefault();
+    saveFiles(shelf, files);
+  });
+
+  return sign;
 }
 
 /** Offers to mark a ticket's articles read while one of them is not. */
@@ -308,16 +331,8 @@ function saveArticle(form) {
 }
 
 /** A file as the API takes it with an article: its name, its type and its content in base64. */
-function fileInBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => resolve({
-      filename: file.name, contentType: file.type, content: String(reader.result).replace(/^data:[^,]*,/, ''),
-    });
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
+async function fileInBase64(file) {
+  return { filename: file.name, contentType: file.type, content: (await dataURLOf(file)).replace(/^data:[^,]*,/, '') };
 }
 
 /**
@@ -343,27 +358,4 @@ async function uploadAttachment(ticketID, articleID, file, area = 'tickets') {
   form.append('file', file);
 
   await api(`/${area}/${ticketID}/articles/${articleID}/attachments`, { method: 'POST', body: form });
-}
-
-/**
- * Saves files of a ticket: one under the name it came with, which is what tells the
- * reader's computer what it is, and several as an archive named after the ticket. One that
- * is refused is named, and nothing is saved that would lack it.
- */
-async function saveAttachments(ticket, files, area = 'tickets') {
-  const fetched = [];
-
-  for (const file of files) {
-    try {
-      const content = await fetchFile(`${API}/${area}/${ticket.id}/attachments/${file.id}`);
-      fetched.push({ name: file.filename, came: file.came, content });
-    } catch (err) {
-      toastFailure(err, file.filename);
-
-      return;
-    }
-  }
-
-  if (files.length === 1) saveBlob(fetched[0].content, fetched[0].name);
-  else saveBlob(await archiveOf(fetched), `${ticket.number}-${t('ticket.files', 'Attachments')}-${todayISO()}.zip`);
 }

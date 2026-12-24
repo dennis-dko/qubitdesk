@@ -63,9 +63,8 @@ func AttachmentName(sent string) string {
 
 // AttachmentType is the media type a file is kept under: the one sent if it
 // reads as one, without its parameters, and otherwise plain bytes. It is what
-// the file is called, never how it is served - every file goes back as bytes,
-// because a page or a script served from this origin would run as this
-// application.
+// the file is called and never how it is served, because a page or a script
+// served from this origin would run as this application.
 func AttachmentType(sent string) string {
 	media, _, err := mime.ParseMediaType(sent)
 	if err != nil || !strings.Contains(media, "/") || len(media) > MaxAttachmentNameLength {

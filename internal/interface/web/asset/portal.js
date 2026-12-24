@@ -258,7 +258,7 @@ function drawPortalTicket(ticket, articles) {
     is: article.own ? ['own'] : [],
     tinted: article.sender !== 'customer',
     signs: [channelSign(article)],
-    save: (chosen) => saveAttachments(ticket, chosen, 'portal/tickets'),
+    shelf: shelfOf(ticket, 'portal/tickets'),
   }));
 
   $('#portal-ticket-answer').hidden = !ticket.answerable;

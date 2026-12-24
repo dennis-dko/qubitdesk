@@ -1813,12 +1813,7 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
   width: var(--control);
 }
 
-.bulk-clear svg {
-  fill: none;
-  height: 18px;
-  stroke: currentColor;
-  width: 18px;
-}
+.bulk-clear svg { height: 18px; width: 18px; }
 
 .bulk-count { font-size: 14px; font-weight: 600; margin-right: auto; }
 
@@ -2851,16 +2846,58 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
    a telephone a second thing to scroll is in the way of the page. */
 @media (min-width: 901px) { .conversation .ticket-article-body { max-height: 900px; overflow-y: auto; } }
 
-.file-marks {
-  border-top: 1px solid var(--border);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  list-style: none;
-  margin: 0;
-  overflow-wrap: anywhere;
-  padding: 12px 0 14px;
+/* The files of an article, side by side or one under the other as the reader has it, and
+   the button that turns the one into the other - which a telephone goes without, because
+   a line there has room for one file either way. */
+.files { align-items: flex-start; border-top: 1px solid var(--border); display: flex; gap: 12px; padding: 12px 0 14px; }
+.file-marks { display: flex; flex: 1; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; min-width: 0; padding: 0; }
+[data-files="under"] .file-marks { flex-direction: column; }
+[data-files="under"] [data-layout] > :first-child, [data-files="beside"] [data-layout] > :last-child { display: none; }
+:is(.file-mark, .picture-card, [data-layout]) .sign { margin: 0; }
+
+/* One file: what opens it and the arrow that saves it, a chip in two parts. */
+.file-mark { display: inline-flex; gap: 1px; max-width: 100%; }
+.file-mark > .link { align-items: center; display: inline-flex; gap: 6px; overflow-wrap: anywhere; text-align: start; }
+.file-mark > :first-child { border-end-end-radius: 0; border-start-end-radius: 0; min-width: 0; }
+.file-mark > [data-save] { border-end-start-radius: 0; border-start-start-radius: 0; flex: none; padding-inline: 10px; }
+
+/* Pictures over the page, in a frame that stays as it is from one to the next, so that
+   the arrows stay under the pointer. A picture that lets the ground through stands on
+   white, as on the paper it was drawn for. */
+body:has(.picture-overlay) { overflow: hidden; }
+
+.overlay-card.picture-card {
+  display: grid;
+  gap: 12px 16px;
+  grid-template: 'head head head' auto 'previous picture next' minmax(0, 1fr) / auto minmax(0, 1fr) auto;
+  height: calc(100dvh - 40px);
+  max-width: 1400px;
+  overflow: hidden;
+  padding: 18px;
 }
+
+.picture-card > header { align-items: flex-start; display: flex; gap: 8px; grid-area: head; }
+.picture-card > header > div { flex: 1; min-width: 0; }
+.picture-card h2 { font-size: 17px; margin: 0; overflow-wrap: anywhere; }
+.picture-card > .link { align-self: center; }
+.picture-card > [data-step="-1"] { grid-area: previous; }
+.picture-card > [data-step="1"] { grid-area: next; }
+.picture-stage { display: grid; grid: minmax(0, 1fr) / minmax(0, 1fr); grid-area: picture; min-height: 0; place-items: center; }
+.picture-stage > img { background: #fff; border-radius: 8px; cursor: pointer; max-height: 100%; max-width: 100%; }
+
+@media (max-width: 600px) {
+  [data-layout] { display: none; }
+  .picture-overlay { padding: 10px; }
+
+  .overlay-card.picture-card {
+    grid-template: 'head head' auto 'picture picture' minmax(0, 1fr) 'previous next' auto / 1fr 1fr;
+    height: calc(100dvh - 20px);
+    padding: 12px;
+  }
+
+  .picture-card > .link { justify-self: center; }
+}
+
 .calendar-day { align-items: flex-end; flex-wrap: wrap; }
 
 /* A list a form keeps in order - a macro's steps, a job's macros - numbered,
@@ -3287,14 +3324,7 @@ body:has(#login-screen:not([hidden])) .toast-stack { bottom: calc(var(--footer-h
   width: 24px;
 }
 
-.toast-close svg {
-  fill: none;
-  height: 16px;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-width: 2;
-  width: 16px;
-}
+.toast-close svg { height: 16px; width: 16px; }
 
 .toast-close:focus-visible { background: var(--bg); color: var(--text); }
 

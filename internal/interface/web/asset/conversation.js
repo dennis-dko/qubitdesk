@@ -22,12 +22,6 @@ function readsNewestFirst() {
   return rememberedHere('conversation') === 'newest';
 }
 
-/** The files that came with an article, by their names, each with the moment it came. */
-function filesOf(article) {
-  return (article.attachments ?? []).map((file) => ({ ...file, came: article.createdAt }))
-    .sort((a, b) => a.filename.localeCompare(b.filename, activeLocale(), { numeric: true, sensitivity: 'base' }));
-}
-
 /** A sign in an article's heading: a drawing, with a figure beside it where one is told, and what the two stand for over them and in the ears. */
 function articleSign(icon, words, figure = '') {
   return el('span', { title: words },
@@ -43,22 +37,22 @@ function channelSign(article) {
 
 /**
  * One article as a card. Its heading says what it is about, how and when it came and
- * whom it is by, and folds away what it says and the files that came with it, which
- * `save` saves: one that is pressed, or all of them at once where there are several. The
- * sign beside it is the customer's or the service desk's, and says nothing the heading
- * does not.
+ * whom it is by, and folds away what it says and the files that came with it, which lie
+ * on `shelf` and are saved all at once as well where there are several. The sign beside
+ * it is the customer's or the service desk's, and says nothing the heading does not.
  *
  * What a screen tells of it besides: its `number` in the ticket, the `signs` of its
- * heading, what was `noted` with it, the `facts` over its text, the buttons for what else
- * it `does`, and the ticks of the bar it answers to (`is`). An `is` of "unread" marks it.
+ * heading, what was `noted` with it, the `facts` over its text, what lays its files out
+ * the other way (`layout`), the buttons for what else it `does`, and the ticks of the bar
+ * it answers to (`is`). An `is` of "unread" marks it.
  */
-function articleCard(article, { by, is, tinted, number, signs, noted, facts, does = [], save }) {
+function articleCard(article, { by, is, tinted, number, signs, noted, facts, shelf, layout, does = [] }) {
   const customer = article.sender === 'customer';
   const files = filesOf(article);
   const named = [number ? `[#${number}]` : '', article.subject || channelName(article.channel)].filter(Boolean).join(' ');
   const buttons = files.length > 1 ? [el('button', {
     type: 'button', class: 'link', text: t('ticket.allFiles', 'Download all attachments'),
-    onclick: (e) => turnOffWhile(e.currentTarget, () => save(files)),
+    onclick: (e) => turnOffWhile(e.currentTarget, () => saveFiles(shelf, files)),
   }), ...does] : does;
 
   const card = el('li', {
@@ -72,9 +66,8 @@ function articleCard(article, { by, is, tinted, number, signs, noted, facts, doe
       el('span', { class: 'article-by' }, el('span', { text: by }), noted ? el('span', { text: noted }) : null)),
     facts,
     showText(el('div', { class: 'ticket-article-body' }), article.body, article.bodyHtml),
-    files.length ? el('ul', { class: 'file-marks' }, ...files.map((file) => el('li', {}, el('button', {
-      type: 'button', class: 'link', onclick: (e) => turnOffWhile(e.currentTarget, () => save([file])),
-    }, file.filename, ' ', el('small', { text: fmtFileSize(file.size) }))))) : null,
+    files.length ? el('div', { class: 'files' },
+      el('ul', { class: 'file-marks' }, ...files.map((file) => el('li', {}, fileMark(shelf, file, files)))), layout) : null,
     buttons.length ? el('div', { class: 'row' }, ...buttons) : null));
 
   saidInCard.set(card, {
@@ -101,6 +94,7 @@ function drawConversation(section, articles, said) {
   const cards = articles.map((article, place) => articleCard(article, said(article, place)));
 
   if (readsNewestFirst()) cards.reverse();
+  list.dataset.files = rememberedHere('files') ?? 'beside';
 
   for (const [place, card] of cards.entries()) {
     $('details', card).open = stood.get(card.dataset.article)
@@ -110,6 +104,25 @@ function drawConversation(section, articles, said) {
   list.replaceChildren(...cards);
   sayTheOrder(section, readsNewestFirst());
   narrowConversation(section);
+}
+
+/**
+ * The button that lays the files of every article out the other way: side by side, or
+ * one under the other, which this browser remembers of the account. It holds the drawing
+ * of either, and shows the one a press leads to.
+ */
+function fileLayoutButton() {
+  const words = t('conversation.fileLayout', 'Change the layout of the attachments');
+
+  return el('button', {
+    type: 'button', class: 'link', 'data-layout': '', title: words, 'aria-label': words,
+    onclick: (e) => {
+      const list = e.currentTarget.closest('.conversation');
+
+      list.dataset.files = list.dataset.files === 'under' ? 'beside' : 'under';
+      rememberHere('files', list.dataset.files);
+    },
+  }, spriteIcon('icon-files-under', 'sign'), spriteIcon('icon-files-beside', 'sign'));
 }
 
 /** Empties a conversation and what was asked of it: for another ticket, and for whoever signs in next. */

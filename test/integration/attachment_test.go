@@ -9,6 +9,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"strconv"
 	"testing"
 )
@@ -98,6 +99,77 @@ func TestAFileIsAttachedListedAndDownloadedOverHTTP(t *testing.T) {
 
 	// Its files go with a ticket, before the articles they hang from.
 	admin.must(admin.api(http.MethodDelete, ticketPath(printer), nil), http.StatusNoContent, http.StatusOK)
+}
+
+// A picture and a PDF are shown under their own type and name, told by their first
+// bytes and by nothing the sender said of them: a page called a picture, and a
+// picture that can carry a script, go back as bytes there as well. What is shown is
+// reached as what is downloaded is.
+func TestAFileIsShownUnderItsOwnTypeOnlyWhereItIsAPictureOrAPDF(t *testing.T) {
+	t.Parallel()
+
+	a := start(t)
+	admin := a.signInAsAdmin("a-much-better-password")
+	desk := theDesk(t, admin)
+
+	files := []struct {
+		name, sentAs string
+		content      []byte
+		want         string
+	}{
+		{"photo.png", "text/html", []byte("\x89PNG\r\n\x1a\n and what follows"), "image/png"},
+		{"photo.jpg", "image/jpeg", []byte("\xff\xd8\xff\xe0 and what follows"), "image/jpeg"},
+		{"drawn.gif", "image/gif", []byte("GIF89a and what follows"), "image/gif"},
+		{"small.webp", "image/webp", []byte("RIFF\x00\x00\x00\x00WEBPVP8 and what follows"), "image/webp"},
+		{"old.bmp", "image/bmp", []byte("BM and what follows"), "image/bmp"},
+		{"what #1? 100 %.pdf", "", []byte("%PDF-1.7 and what follows"), "application/pdf"},
+		{"page.png", "image/png", []byte("<html><script>alert(1)</script></html>"), "application/octet-stream"},
+		{"plan.svg", "image/svg+xml", []byte("<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"), "application/octet-stream"},
+		{"notes.txt", "text/plain", []byte("page 3"), "application/octet-stream"},
+	}
+
+	sent := make([]map[string]any, 0, len(files))
+	for _, file := range files {
+		sent = append(sent, map[string]any{"filename": file.name, "contentType": file.sentAs, "content": file.content})
+	}
+
+	var printer, scanner ticketResponse
+
+	admin.must(admin.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "Printer", "queueId": desk, "body": "It jams.",
+	}), http.StatusCreated).Data(t, &printer)
+	admin.must(admin.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "Scanner", "queueId": desk, "body": "It hums.",
+	}), http.StatusCreated).Data(t, &scanner)
+
+	var written struct {
+		Attachments []attachmentResponse `json:"attachments"`
+	}
+
+	admin.must(admin.api(http.MethodPost, ticketPath(printer.ID, "articles"), map[string]any{
+		"channel": "note", "body": "What was sent.", "attachments": sent,
+	}), http.StatusCreated).Data(t, &written)
+
+	shownAt := func(ticket uint, file attachmentResponse) string {
+		return ticketPath(ticket, "attachments", strconv.FormatUint(uint64(file.ID), 10), url.PathEscape(file.Filename))
+	}
+
+	for i, file := range files {
+		kept := written.Attachments[i]
+		if kept.Filename != file.name {
+			t.Fatalf("the file %q was kept as %+v", file.name, kept)
+		}
+
+		shown := admin.api(http.MethodGet, shownAt(printer.ID, kept), nil)
+
+		if got := shown.Header.Get("Content-Type"); shown.Status != http.StatusOK || !bytes.Equal(shown.Body, file.content) || got != file.want {
+			t.Errorf("%s was shown with %d as %q and %q; want its bytes as %q", file.name, shown.Status, got, shown.Body, file.want)
+		}
+	}
+
+	if elsewhere := admin.api(http.MethodGet, shownAt(scanner.ID, written.Attachments[0]), nil); elsewhere.Status != http.StatusNotFound {
+		t.Errorf("a picture shown through another ticket was answered %d, want 404", elsewhere.Status)
+	}
 }
 
 // An article is written with its files in the request that writes it, their

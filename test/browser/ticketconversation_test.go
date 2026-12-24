@@ -63,7 +63,7 @@ func TestAnArticlesHeadingSaysWhoseItIsAndHowItCame(t *testing.T) {
 		const drawn = (where) => where.querySelector('use').getAttribute('href').slice('#sign-'.length);
 		const sign = (sign) => sign.matches('.unread-mark') ? sign.textContent
 			: [drawn(sign), sign.querySelector('svg').dataset.tone, sign.querySelector('span[aria-hidden]')?.textContent,
-				sign.title === sign.querySelector('.visually-hidden').textContent ? '"' + sign.title + '"' : 'said otherwise'].filter(Boolean).join(' ');
+				...new Set([sign.querySelector('.visually-hidden').textContent, sign.title].map((words) => '"' + words + '"'))].filter(Boolean).join(' ');
 
 		return [
 			drawn(card.querySelector('.article-side')) + ('tinted' in card.dataset ? ' on its own ground' : ''),
@@ -78,7 +78,7 @@ func TestAnArticlesHeadingSaysWhoseItIsAndHowItCame(t *testing.T) {
 	const seen = `people "Visible in the customer portal"`
 
 	want := []string{
-		`person / [#1] Blue screen / ` + seen + `, letter "email", clip 2 "Attached files: 2" / Mia Moss <mia@example.com> / ` +
+		`person / [#1] Blue screen / ` + seen + `, letter "email", clip 2 "Attached files: 2" "Download all attachments" / Mia Moss <mia@example.com> / ` +
 			`To desk@example.com Cc lab@example.com / 2026-08-03T10:00:00Z`,
 		`headset on its own ground / [#2] note / document "note" / Ann Agent, Time noted: 1 h 15 min / 2026-08-04T10:00:00Z`,
 		`headset / [#3] Called back / ` + seen + `, phone "phone call" / #91 / 2026-08-04T11:00:00Z`,

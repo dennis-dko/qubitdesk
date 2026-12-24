@@ -319,6 +319,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.GET(base+"/tickets", h.Tickets.List)
 	app.POST(base+"/tickets/{id}/articles/{article}/attachments", h.Tickets.UploadAttachment)
 	app.GET(base+"/tickets/{id}/attachments/{attachment}", h.Tickets.DownloadAttachment)
+	app.GET(base+"/tickets/{id}/attachments/{attachment}/{name}", h.Tickets.ShowAttachment)
 
 	// The customer's side, reached with portal:use: the tickets of the contact
 	// the account signs in as, whatever queue they are in.
@@ -329,6 +330,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.POST(base+"/portal/tickets/{id}/articles", h.Portal.Answer)
 	app.POST(base+"/portal/tickets/{id}/articles/{article}/attachments", h.Portal.Upload)
 	app.GET(base+"/portal/tickets/{id}/attachments/{attachment}", h.Portal.Download)
+	app.GET(base+"/portal/tickets/{id}/attachments/{attachment}/{name}", h.Portal.Show)
 	app.GET(base+"/portal/queues", h.Portal.Queues)
 	app.GET(base+"/tickets/assignees", h.Tickets.Assignees)
 	app.GET(base+"/tickets/overview", h.Tickets.Overview)

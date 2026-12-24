@@ -114,10 +114,12 @@ func TestACustomerFollowsTheirTicketsInThePortalOverHTTP(t *testing.T) {
 		"body": "Probably the graphics card.",
 	}), http.StatusCreated).Data(t, &note)
 
-	var shown, internal attachmentResponse
+	var shown, picture, internal attachmentResponse
 
 	agent.must(agent.upload(path("/tickets/", opened.ID, "/articles/", answer.ID, "/attachments"), "file",
 		"cable.txt", []byte("how to"), nil), http.StatusCreated).Data(t, &shown)
+	agent.must(agent.upload(path("/tickets/", opened.ID, "/articles/", answer.ID, "/attachments"), "file",
+		"cable.png", []byte("\x89PNG\r\n\x1a\n"), nil), http.StatusCreated).Data(t, &picture)
 	agent.must(agent.upload(path("/tickets/", opened.ID, "/articles/", note.ID, "/attachments"), "file",
 		"card.txt", []byte("suspicion"), nil), http.StatusCreated).Data(t, &internal)
 
@@ -132,8 +134,8 @@ func TestACustomerFollowsTheirTicketsInThePortalOverHTTP(t *testing.T) {
 		t.Errorf("Carl is told what time was noted with an answer: %s", told.Body)
 	}
 
-	if len(articles.Items) != 2 || articles.Items[1].ID != answer.ID || len(articles.Items[1].Attachments) != 1 {
-		t.Fatalf("Carl is shown %+v; want his words and the agent's answer with its file, and no note", articles.Items)
+	if len(articles.Items) != 2 || articles.Items[1].ID != answer.ID || len(articles.Items[1].Attachments) != 2 {
+		t.Fatalf("Carl is shown %+v; want his words and the agent's answer with its two files, and no note", articles.Items)
 	}
 
 	if his, desks := articles.Items[0], articles.Items[1]; his.Sender != "customer" || his.Channel != "web" ||
@@ -149,6 +151,16 @@ func TestACustomerFollowsTheirTicketsInThePortalOverHTTP(t *testing.T) {
 
 	if got := customer.api(http.MethodGet, path("/portal/tickets/", opened.ID, "/attachments/", internal.ID), nil); got.Status != http.StatusNotFound {
 		t.Errorf("the internal note's file answered %d, want 404", got.Status)
+	}
+
+	// Shown under its name as well, and that way no file of a note either.
+	if got := customer.api(http.MethodGet, path("/portal/tickets/", opened.ID, "/attachments/", picture.ID, "/cable.png"), nil); got.Status != http.StatusOK ||
+		string(got.Body) != "\x89PNG\r\n\x1a\n" || got.Header.Get("Content-Type") != "image/png" {
+		t.Errorf("the answer's picture was shown with %d as %q: %q", got.Status, got.Header.Get("Content-Type"), got.Body)
+	}
+
+	if got := customer.api(http.MethodGet, path("/portal/tickets/", opened.ID, "/attachments/", internal.ID, "/card.txt"), nil); got.Status != http.StatusNotFound {
+		t.Errorf("the internal note's file was shown with %d, want 404", got.Status)
 	}
 
 	var states catalogList
