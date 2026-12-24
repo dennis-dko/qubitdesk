@@ -220,7 +220,7 @@ func TestALongTablePagesAndSearches(t *testing.T) {
 	// The page size is kept for the next visit, by this account.
 	var kept string
 
-	p.evalJSON(`JSON.stringify(localStorage.getItem('qubitdesk_pagesize_' + me.user.id + '_table-users'))`, &kept)
+	p.evalJSON(`JSON.stringify(localStorage.getItem('qubitdesk_pagesize_table-users_' + me.user.id))`, &kept)
 
 	if kept != "50" {
 		t.Errorf("the chosen page size was kept as %q, want 50", kept)

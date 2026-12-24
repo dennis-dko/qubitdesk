@@ -17,18 +17,9 @@ const CHANNEL_SIGNS = { note: 'document', phone: 'phone', web: 'globe', email: '
 /** The sides an article can come from, as a bar asks for them: both of them ticked are every article, not one from both. */
 const SIDES = ['outside', 'inside'];
 
-/** Where this browser keeps which way round an account reads, as it keeps a table's page size. */
-function readingOrderKey() {
-  return `qubitdesk_conversation_${me.user?.id ?? 0}`;
-}
-
 /** Whether what was written is read the newest first, which this browser remembers of the account. */
 function readsNewestFirst() {
-  try {
-    return localStorage.getItem(readingOrderKey()) === 'newest';
-  } catch {
-    return false;
-  }
+  return rememberedHere('conversation') === 'newest';
 }
 
 /** The files that came with an article, by their names, each with the moment it came. */
@@ -189,12 +180,7 @@ function turnConversation(section) {
 
   list.append(...[...list.children].reverse());
   sayTheOrder(section, newestFirst);
-
-  try {
-    localStorage.setItem(readingOrderKey(), newestFirst ? 'newest' : 'oldest');
-  } catch {
-    // Storage that refuses costs the next ticket the order.
-  }
+  rememberHere('conversation', newestFirst ? 'newest' : 'oldest');
 }
 
 /** The cards on show, whether they are out or folded. */

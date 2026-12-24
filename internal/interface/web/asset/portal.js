@@ -53,20 +53,9 @@ async function loadPortal() {
  */
 let portalAsked = null;
 
-/** Where this browser keeps the list's two switches as they were left, per account as a table's page size is. */
-function portalSwitchesKey() {
-  return `qubitdesk_portallist_${me.user?.id ?? 0}`;
-}
-
-/** What the list opens with: the switches as the reader left them, both on the first time. */
+/** What the list opens with: the switches as the reader left them in this browser, both on the first time. */
 function usualPortalList() {
-  let left = null;
-
-  try {
-    left = JSON.parse(localStorage.getItem(portalSwitchesKey()));
-  } catch {
-    // Storage that refuses costs the next visit the choice.
-  }
+  const left = JSON.parse(rememberedHere('portallist'));
 
   return { text: '', mine: left?.mine !== false, open: left?.open !== false };
 }
@@ -93,12 +82,7 @@ function askAsTheSearchSays() {
 
   askThePortalList({ text: text.value.trim(), mine: mine.checked, open: open.checked });
 
-  try {
-    localStorage.setItem(portalSwitchesKey(), JSON.stringify({ mine: mine.checked, open: open.checked }));
-  } catch {
-    // Storage that refuses costs the next visit the choice.
-  }
-
+  rememberHere('portallist', JSON.stringify({ mine: mine.checked, open: open.checked }));
   loadPortalTickets().catch((err) => toastFailure(err));
 }
 

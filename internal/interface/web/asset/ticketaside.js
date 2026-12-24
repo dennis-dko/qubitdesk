@@ -26,18 +26,9 @@ const CARDS_BESIDE = {
   '#ticket-suggestions': readSuggestedArticles,
 };
 
-/** Per account, so two people sharing a browser keep their own. */
-function asideKey() {
-  return `qubitdesk_ticket_aside_${me.user?.id ?? 0}`;
-}
-
 /** Whether the account has put the column away in this browser. */
 function asideIsAway() {
-  try {
-    return localStorage.getItem(asideKey()) === 'away';
-  } catch {
-    return false;
-  }
+  return rememberedHere('ticket_aside') === 'away';
 }
 
 /**
@@ -318,13 +309,7 @@ function placeTheAside() {
 /** Wires the column's place, the way to put it away and bring it back, and the way to insert an article read over the ticket. */
 function wireTicketAside() {
   $('#ticket-aside-turn').addEventListener('click', () => {
-    try {
-      if (asideIsAway()) localStorage.removeItem(asideKey());
-      else localStorage.setItem(asideKey(), 'away');
-    } catch {
-      // A browser that keeps nothing keeps the column in sight.
-    }
-
+    rememberHere('ticket_aside', asideIsAway() ? null : 'away');
     drawTicketAside(openTicketShown, articlesShown).catch((err) => toastFailure(err));
   });
 

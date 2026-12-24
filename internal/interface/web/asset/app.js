@@ -1310,6 +1310,38 @@ function openTheVersionCard() {
   bringIntoView('admin', $('#update-card'), 'center');
 }
 
+/**
+ * What this browser remembers of the account that is signed in, or null: the screen it
+ * was on, how it likes something laid out. Per account, so that two people sharing a
+ * browser do not inherit each other's; and it outlives the sign-out, or coming back
+ * tomorrow would begin at the start.
+ *
+ * A browser can refuse to keep anything, as some do in private browsing, which costs the
+ * choice and nothing else.
+ */
+function rememberedHere(name) {
+  try {
+    return localStorage.getItem(keyHere(name));
+  } catch {
+    return null;
+  }
+}
+
+/** What this browser keeps something of the account under; see rememberedHere. */
+function keyHere(name) {
+  return `qubitdesk_${name}_${me.user?.id ?? 0}`;
+}
+
+/** Has this browser remember something of the account, or forget it for null; see rememberedHere. */
+function rememberHere(name, value) {
+  try {
+    if (value === null) localStorage.removeItem(keyHere(name));
+    else localStorage.setItem(keyHere(name), value);
+  } catch {
+    // The choice holds for as long as the page is open.
+  }
+}
+
 // --------------------------------------------------------------- announcements
 
 /**
@@ -2956,23 +2988,11 @@ function pagerOf(table) {
   return pager;
 }
 
-/**
- * The page size this reader chose for a table, per account like the screen they
- * were last on, so two people sharing a browser do not inherit each other's.
- * Storage that refuses costs nothing but the choice.
- */
+/** The page size this reader chose for a table. */
 function storedPageSize(table) {
-  try {
-    const size = Number(localStorage.getItem(pageSizeKey(table)));
+  const size = Number(rememberedHere(`pagesize_${table.id}`));
 
-    return PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE;
-  } catch {
-    return DEFAULT_PAGE_SIZE;
-  }
-}
-
-function pageSizeKey(table) {
-  return `qubitdesk_pagesize_${me.user?.id ?? 0}_${table.id}`;
+  return PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZE;
 }
 
 /** Text as a search compares it: lower case, and without accents. */
@@ -5200,11 +5220,7 @@ function ensurePagerControls(table, pager) {
         pager.size = Number(event.target.value);
         pager.page = 0;
 
-        try {
-          localStorage.setItem(pageSizeKey(table), String(pager.size));
-        } catch {
-          // The choice holds for this page; storage that refuses keeps no more.
-        }
+        rememberHere(`pagesize_${table.id}`, String(pager.size));
       }),
     }, ...PAGE_SIZES.map((n) => el('option', { value: String(n), text: String(n) })));
 
@@ -26282,18 +26298,9 @@ function searchForTheSlash() {
     ?? null;
 }
 
-/** Per account, so two people sharing a browser keep their own. */
-function shortcutsKey() {
-  return `qubitdesk_shortcuts_${me.user?.id ?? 0}`;
-}
-
 /** Whether the keys of their own act, which they do until the account switches them off here. */
 function singleKeysOn() {
-  try {
-    return localStorage.getItem(shortcutsKey()) !== 'off';
-  } catch {
-    return true;
-  }
+  return rememberedHere('shortcuts') !== 'off';
 }
 
 /**
@@ -26358,12 +26365,14 @@ function wireShortcutsCard() {
     const on = form.elements.singleKeys.checked;
     const always = form.elements.keyCapsAlways.checked;
 
+    // Not by rememberHere: a browser that keeps nothing has not saved them, and the card
+    // has to say so.
     saveForm(form, async () => {
-      if (on) localStorage.removeItem(shortcutsKey());
-      else localStorage.setItem(shortcutsKey(), 'off');
+      if (on) localStorage.removeItem(keyHere('shortcuts'));
+      else localStorage.setItem(keyHere('shortcuts'), 'off');
 
-      if (always) localStorage.setItem(keyCapsKey(), 'always');
-      else localStorage.removeItem(keyCapsKey());
+      if (always) localStorage.setItem(keyHere('key_caps'), 'always');
+      else localStorage.removeItem(keyHere('key_caps'));
     }, t('keys.saved', 'Keyboard shortcuts saved'), drawShortcuts);
   });
 }
@@ -26403,18 +26412,9 @@ const keyCaps = { always: false, shown: false, timer: 0, frame: 0, watching: nul
  */
 const FINGER_ONLY = matchMedia('(hover: none) and (pointer: coarse)');
 
-/** Per account, as the keys of a single character are. */
-function keyCapsKey() {
-  return `qubitdesk_key_caps_${me.user?.id ?? 0}`;
-}
-
 /** Whether the account asked at the legend for the keys to stand on the controls always. */
 function keyCapsAlways() {
-  try {
-    return localStorage.getItem(keyCapsKey()) === 'always';
-  } catch {
-    return false;
-  }
+  return rememberedHere('key_caps') === 'always';
 }
 
 /** Puts the keys on the controls for good, or takes them away until Ctrl is held. */
@@ -26719,24 +26719,9 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   }
 }
 
-/**
- * Where this person's last visit left off, if it was recorded.
- *
- * Per account and in localStorage rather than in the session: the point is to
- * survive signing out, closing the browser and coming back tomorrow. Keyed by
- * user id so two people sharing a machine do not inherit each other's screen.
- *
- * Storage can be refused outright in private browsing, which costs nothing here -
- * the first permitted tab is a perfectly good answer.
- */
+/** Where this person's last visit left off, or nothing where it was not recorded. */
 function rememberedView() {
-  if (!me.user) return '';
-
-  try {
-    return localStorage.getItem(`qubitdesk_view_${me.user.id}`) ?? '';
-  } catch {
-    return '';
-  }
+  return rememberedHere('view') ?? '';
 }
 
 /** Records the screen somebody is on, for the next time they sign in. */
@@ -26749,11 +26734,7 @@ function rememberView(name) {
   // start - recording it would make "carry on where you were" lead here.
   if (name === 'welcome') return;
 
-  try {
-    localStorage.setItem(`qubitdesk_view_${me.user.id}`, name);
-  } catch {
-    // Nothing to do about a storage that will not take it.
-  }
+  rememberHere('view', name);
 }
 
 /**

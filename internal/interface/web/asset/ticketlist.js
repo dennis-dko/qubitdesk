@@ -649,31 +649,16 @@ function teamNumbers({ free, all }) {
     el('span', { class: 'visually-hidden', text: words }));
 }
 
-/** Where this browser keeps which teams the reader folded away, per account as a table's page size is. */
-function foldedTeamsKey() {
-  return `qubitdesk_foldedteams_${me.user?.id ?? 0}`;
-}
-
-/** The teams whose teams below are folded away. */
+/** The teams whose teams below the reader folded away in this browser. */
 function foldedTeams() {
-  try {
-    const kept = JSON.parse(localStorage.getItem(foldedTeamsKey()));
-
-    return Array.isArray(kept) ? kept : [];
-  } catch {
-    return [];
-  }
+  return JSON.parse(rememberedHere('foldedteams')) ?? [];
 }
 
 /** Folds the teams below some away, or out again, and keeps it so for the next visit. */
 function foldTeams(ids, away) {
   const folded = foldedTeams().filter((id) => !ids.includes(id));
 
-  try {
-    localStorage.setItem(foldedTeamsKey(), JSON.stringify(away ? [...folded, ...ids] : folded));
-  } catch {
-    // Storage that refuses costs the next visit the choice.
-  }
+  rememberHere('foldedteams', JSON.stringify(away ? [...folded, ...ids] : folded));
 
   for (const id of ids) {
     $(`#teams-below-${id}`).hidden = away;
