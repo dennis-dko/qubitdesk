@@ -117,7 +117,7 @@ var entityNouns = map[string]string{
 	"role":              "role",
 	"search":            "saved search",
 	"session":           "session",
-	"sla":               "service level",
+	"sla":               "SLA",
 	"state":             "state",
 	"systemaddress":     "system address",
 	"template":          "text module",

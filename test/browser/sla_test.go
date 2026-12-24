@@ -48,7 +48,7 @@ func TestAServiceLevelIsMadeNamedByAQueueAndShownOnATicket(t *testing.T) {
 	}
 
 	p.run("put the correction away", p.click("#sla-cancel"))
-	p.waitForText("#sla-form-title", "Add a service level")
+	p.waitForText("#sla-form-title", "Add an SLA")
 
 	if row := p.text("#table-sla tbody"); !strings.Contains(row, "around the clock") {
 		t.Errorf("a level with no calendar reads %q; want it counting around the clock", row)
@@ -81,8 +81,8 @@ func TestAServiceLevelIsMadeNamedByAQueueAndShownOnATicket(t *testing.T) {
 	p.openTicketTitled("Printer")
 	p.waitForText("#ticket-facts", "Gold")
 
-	if facts := p.text("#ticket-facts"); !strings.Contains(facts, "First answer owed by") ||
-		!strings.Contains(facts, "Next answer owed by") || !strings.Contains(facts, "Solution owed by") {
+	if facts := p.text("#ticket-facts"); !strings.Contains(facts, "First response owed by") ||
+		!strings.Contains(facts, "Next response owed by") || !strings.Contains(facts, "Solution owed by") {
 		t.Errorf("the ticket's facts read %q; want when its first answer, its next answer and its solution are owed",
 			facts)
 	}

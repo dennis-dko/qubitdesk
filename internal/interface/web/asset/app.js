@@ -646,8 +646,8 @@ const FIELD_NAMES = {
   scope: 'Scope',
   searchId: 'Saved search',
   security: 'Encryption',
-  serviceLevel: 'Service level',
-  serviceLevelId: 'Service level',
+  serviceLevel: 'SLA/service agreement',
+  serviceLevelId: 'SLA/service agreement',
   sessionIdleMinutes: 'Sign out after inactivity (minutes)',
   sessionLifetimeHours: 'Session lifetime (hours)',
   set: 'What it does',
@@ -682,7 +682,7 @@ const FIELD_NAMES = {
   typeId: 'Type',
   types: 'State types',
   unlockMinutes: 'Unlock after (minutes)',
-  updateMinutes: 'Between answers (minutes)',
+  updateMinutes: 'Between responses (minutes)',
   url: 'Website',
   usageContext: 'Usage context',
   userFilter: 'User filter',
@@ -3374,7 +3374,7 @@ const THINGS = {
   priorities: () => t('things.priorities', 'Priorities'),
   types: () => t('things.types', 'Types'),
   calendars: () => t('things.calendars', 'Calendars'),
-  serviceLevels: () => t('things.serviceLevels', 'Service levels'),
+  serviceLevels: () => t('things.serviceLevels', 'SLAs'),
   macros: () => t('things.macros', 'Macros'),
   plans: () => t('things.plans', 'Execution plans'),
   jobs: () => t('things.jobs', 'Jobs'),
@@ -3777,7 +3777,7 @@ const PERMISSION_DETAILS = {
   'roles:read': 'The roles on this screen and what each grants.',
   'roles:write': 'Make a role, change what it grants, remove one nobody holds. Superuser, System Admin, Agent User and Customer stay as they are; every other role that ships can be changed.',
   'settings:manage': 'The installation itself: the database connection, the directory, appearance, fields of its own, the backups, maintenance mode, telemetry, the log and the restart. This is the right that makes somebody an administrator.',
-  'queues:write': 'Make and change teams and decide which role reaches each - and with them the states, priorities and types tickets are sorted by, the calendars and the service levels. Whoever holds it reaches every team.',
+  'queues:write': 'Make and change teams and decide which role reaches each - and with them the states, priorities and types tickets are sorted by, the calendars and the SLAs. Whoever holds it reaches every team.',
   'automation:write': 'Make and change the macros and what runs them. A macro acts as the application on every ticket it is given, in any team and deleting included - so this reaches further than any right on tickets.',
   'communication:write': 'Make and change the notifications the agents around a ticket are told, and set up the mail: the mailboxes, the system addresses, the outgoing server and the mail filters.',
   'textmodules:write': 'Make and change the text modules an article starts from, offered in one team or in every team.',
@@ -7722,13 +7722,13 @@ function loadSlaCard() {
     el('td', { class: 'actions' },
       el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editSla(level) }),
       deleteButton({
-        label: `${t('entity.sla', 'Service level')} "${level.name}"`,
+        label: `${t('entity.sla', 'SLA')} "${level.name}"`,
         path: `/service-levels/${level.id}`,
-        message: t('msg.slaDeleted', 'Service level deleted'),
+        message: t('msg.slaDeleted', 'SLA deleted'),
         after: refreshAll,
         things: THINGS.serviceLevels,
       })),
-  )), 6, t('sla.empty', 'No service levels yet.'));
+  )), 6, t('sla.empty', 'No SLAs yet.'));
 
   const form = $('#form-sla');
   if (form && !beingEdited(form) && !form.elements.id.value) fillSlaCalendars(form, null);
@@ -7764,7 +7764,7 @@ function editSla(level) {
   delete heading.dataset.i18nSource;
 
   redrawable('slaFormTitle', () => {
-    heading.textContent = t('sla.edit', 'Edit the service level {0}').replace('{0}', level.name);
+    heading.textContent = t('sla.edit', 'Edit the SLA {0}').replace('{0}', level.name);
   });
 
   swapTheLabel($('#sla-submit'), 'action.save', 'Save');
@@ -7782,7 +7782,7 @@ function resetSlaForm() {
   fillSlaCalendars(form, null);
 
   stopRedrawing('slaFormTitle');
-  swapTheLabel($('#sla-form-title'), 'sla.create', 'Add a service level');
+  swapTheLabel($('#sla-form-title'), 'sla.create', 'Add an SLA');
   swapTheLabel($('#sla-submit'), 'action.create', 'Create');
   $('#sla-cancel').hidden = true;
   closeFormPopup(form);
@@ -7808,7 +7808,7 @@ function saveSla(form) {
 
   mutate(
     () => (id ? api(`/service-levels/${id}`, { method: 'PUT', body }) : api('/service-levels', { method: 'POST', body })),
-    id ? t('msg.slaSaved', 'Service level saved') : t('msg.slaCreated', 'Service level created'),
+    id ? t('msg.slaSaved', 'SLA saved') : t('msg.slaCreated', 'SLA created'),
     async () => { resetSlaForm(); await refreshAll(); },
   );
 }
@@ -8552,10 +8552,10 @@ const PLAN_EVENT_TITLES = {
   ArticleCreate: 'Article added',
   TicketPendingReminderReached: 'Reminder due',
   TicketLockTimeout: 'Lock ran out',
-  TicketFirstResponseWarning: 'First answer due soon',
-  TicketFirstResponseOverdue: 'First answer overdue',
-  TicketUpdateWarning: 'Next answer due soon',
-  TicketUpdateOverdue: 'Next answer overdue',
+  TicketFirstResponseWarning: 'First response due soon',
+  TicketFirstResponseOverdue: 'First response overdue',
+  TicketUpdateWarning: 'Next response due soon',
+  TicketUpdateOverdue: 'Next response overdue',
   TicketSolutionWarning: 'Solution due soon',
   TicketSolutionOverdue: 'Solution overdue',
 };
@@ -8808,7 +8808,7 @@ const FILTER_FIELD_TITLES = {
   ownerSubstitute: 'Owner\'s substitute',
   responsibleOutOfOffice: 'Responsible agent away',
   responsibleSubstitute: 'Responsible agent\'s substitute',
-  serviceLevel: 'Service level',
+  serviceLevel: 'SLA/service agreement',
   channel: 'Way in',
   locked: 'Locked',
   title: 'Title',
@@ -13958,7 +13958,7 @@ const REPORT_BY = {
   type: ['field.type', 'Type'],
   owner: ['ticket.owner', 'Owner'],
   organisation: ['field.organisationId', 'Organisation'],
-  serviceLevel: ['field.serviceLevelId', 'Service level'],
+  serviceLevel: ['field.serviceLevelId', 'SLA/service agreement'],
 };
 
 /** The days a period choice covers, as the report's from and to. */
@@ -14034,9 +14034,9 @@ function drawReport(report, form) {
   $('#report-tiles').replaceChildren(...[
     [fmtCount(total.opened), t('overview.opened', 'Opened'), ''],
     [fmtCount(total.closed), t('overview.closed', 'Finished'), ''],
-    [answers.value, t('report.responseKept', 'First answers in time'), answers.of],
+    [answers.value, t('report.responseKept', 'First responses in time'), answers.of],
     [solutions.value, t('report.solutionKept', 'Solutions in time'), solutions.of],
-    [fmtMinutesTaken(total.averageResponseMinutes), t('report.responseAverage', 'Average first answer'), ''],
+    [fmtMinutesTaken(total.averageResponseMinutes), t('report.responseAverage', 'Average first response'), ''],
     [fmtMinutesTaken(total.averageResolutionMinutes), t('report.resolutionAverage', 'Average time to finish'), ''],
   ].map(([value, label, detail]) => el('div', { class: 'report-tile' },
     el('span', { class: 'overview-value', text: value }),
@@ -17186,9 +17186,9 @@ const CHANGE_SENTENCES = {
   'calendar.created': () => t('change.calendarCreated', 'Created the calendar {0}'),
   'calendar.updated': () => t('change.calendarUpdated', 'Changed the calendar {0}'),
   'calendar.deleted': () => t('change.calendarDeleted', 'Deleted the calendar {0}'),
-  'serviceLevel.created': () => t('change.serviceLevelCreated', 'Created the service level {0}'),
-  'serviceLevel.updated': () => t('change.serviceLevelUpdated', 'Changed the service level {0}'),
-  'serviceLevel.deleted': () => t('change.serviceLevelDeleted', 'Deleted the service level {0}'),
+  'serviceLevel.created': () => t('change.serviceLevelCreated', 'Created the SLA {0}'),
+  'serviceLevel.updated': () => t('change.serviceLevelUpdated', 'Changed the SLA {0}'),
+  'serviceLevel.deleted': () => t('change.serviceLevelDeleted', 'Deleted the SLA {0}'),
   'unlockStateTypes.changed': () => t('change.unlockStateTypesChanged', 'Changed where a lock runs out'),
   'macro.created': () => t('change.macroCreated', 'Created the macro {0}'),
   'macro.updated': () => t('change.macroUpdated', 'Changed the macro {0}'),
@@ -19536,7 +19536,7 @@ const TOUR_STEPS = [
     title: () => t('tour.reportSpan.title', 'Statistics over a span'),
     text: () => t('tour.reportSpan.text',
       'Choose a span of days and what to count by. The figures say how many tickets were opened and finished in it, '
-      + 'how many first answers and solutions came in time, and how long they took.'),
+      + 'how many first responses and solutions came in time, and how long they took.'),
   },
   {
     target: '#report-days-card',
@@ -19553,7 +19553,7 @@ const TOUR_STEPS = [
     permission: 'reports:read',
     title: () => t('tour.reportRows.title', 'Broken down by what you chose'),
     text: () => t('tour.reportRows.text',
-      'The same figures for each team, priority, type, owner, organisation or service level the span\'s tickets carry.'),
+      'The same figures for each team, priority, type, owner, organisation or SLA the span\'s tickets carry.'),
   },
   {
     target: '#ticket-teams-card',
@@ -20024,7 +20024,7 @@ const TOUR_STEPS = [
     permission: 'queues:write',
     title: () => t('tour.calendars.title', 'When the service is given'),
     text: () => t('tour.calendars.text',
-      'The hours of each weekday, less public holidays and free days of its own, in which a service level\'s '
+      'The hours of each weekday, less public holidays and free days of its own, in which an SLA\'s '
       + 'minutes are counted. A calendar that names no timezone or public holidays follows the installation\'s.'),
   },
   {
@@ -20033,9 +20033,9 @@ const TOUR_STEPS = [
     permission: 'queues:write',
     title: () => t('tour.sla.title', 'What a ticket is owed'),
     text: () => t('tour.sla.text',
-      'Minutes until the first answer and until the solution, counted in the level\'s calendar, in the installation\'s '
+      'Minutes until the first response and until the solution, counted in the SLA\'s calendar, in the installation\'s '
       + 'where it names none, or around the clock. A team '
-      + 'names the level its new tickets start with, and a ticket past its moment is marked overdue.'),
+      + 'names the SLA its new tickets start with, and a ticket past its moment is marked overdue.'),
   },
   {
     target: '#notification-card',

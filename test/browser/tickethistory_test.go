@@ -71,7 +71,7 @@ func TestTheHistorySaysWhatWasDoneInTheReadersWords(t *testing.T) {
 		{"en", []string{
 			"Field changed | Floor: 2 → 3 | Ann Agent | ", "Field changed | On site: – → yes | Ann Agent | ",
 			"Field changed | Plan Begin: then → – | Ann Agent | ", "Field changed | Work Order: – → Change the lamp: both | Ann Agent | ",
-			"Merged | 2026080300000002 → 2026080300000001 | Ann Agent | ", "Service level changed | – → Gold | Ann Agent | ",
+			"Merged | 2026080300000002 → 2026080300000001 | Ann Agent | ", "SLA changed | – → Gold | Ann Agent | ",
 			"Pending time changed | not waiting → then | the system | ", "File attached | photo 9.jpg | – | #1",
 			"State changed | pending reminder → new | Dora Drake | ",
 			"Written in the customer portal | The new lamp | Dora Drake | #4", "Call taken down |  | #91 | ",
@@ -87,7 +87,7 @@ func TestTheHistorySaysWhatWasDoneInTheReadersWords(t *testing.T) {
 		{"de", []string{
 			"Feld geändert | Floor: 2 → 3 | Ann Agent | ", "Feld geändert | On site: – → ja | Ann Agent | ",
 			"Feld geändert | Plan Beginn: then → – | Ann Agent | ", "Feld geändert | Arbeitsanweisung: – → Change the lamp: both | Ann Agent | ",
-			"Zusammengefasst | 2026080300000002 → 2026080300000001 | Ann Agent | ", "Service-Level geändert | – → Gold | Ann Agent | ",
+			"Zusammengefasst | 2026080300000002 → 2026080300000001 | Ann Agent | ", "SLA geändert | – → Gold | Ann Agent | ",
 			"Wartezeit geändert | wartet nicht → then | das System | ", "Datei angehängt | photo 9.jpg | – | #1",
 			"Status geändert | warten zur Erinnerung → neu | Dora Drake | ",
 			"Im Kundenportal geschrieben | The new lamp | Dora Drake | #4", "Anruf festgehalten |  | #91 | ",

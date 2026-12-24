@@ -119,7 +119,7 @@ func (s *CalendarApplicationService) Delete(ctx context.Context, id uint) error 
 	}
 
 	if levels > 0 {
-		return apperror.Conflictf("%d service levels count in the calendar %q", levels, calendar.Name).
+		return apperror.Conflictf("%d SLAs count in the calendar %q", levels, calendar.Name).
 			WithCode("calendarInUse", calendar.Name, levels)
 	}
 

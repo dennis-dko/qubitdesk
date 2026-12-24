@@ -33,10 +33,20 @@ func TestOneWordForATeamInEnglish(t *testing.T) {
 	technical := regexp.MustCompile(`<QBD_[A-Za-z_]+>|[A-Za-z]+(?:::[A-Za-z]+)+`)
 	queue := regexp.MustCompile(`(?i)\bqueues?\b`)
 
+	for key, sentence := range englishOfThePage(t) {
+		if queue.MatchString(technical.ReplaceAllString(sentence, "")) {
+			t.Errorf("%s says queue in English, where every other sentence says team: %s", key, sentence)
+		}
+	}
+}
+
+// englishOfThePage is englishOfTheKeys with the script's tables of English
+// titles, which it does not see because their keys are built at run time.
+func englishOfThePage(t *testing.T) map[string]string {
+	t.Helper()
+
 	english := englishOfTheKeys(t)
 
-	// The script's tables of English titles are looked up by a key built at run
-	// time, so englishOfTheKeys does not see them.
 	for _, table := range []string{"PERMISSION_TITLES", "PERMISSION_DETAILS", "PERMISSION_GROUPS",
 		"MACRO_STEP_TITLES", "PLAN_EVENT_TITLES", "RECIPIENT_TITLES", "FIELD_NAMES"} {
 		for key, title := range scriptWords(t, table) {
@@ -44,9 +54,29 @@ func TestOneWordForATeamInEnglish(t *testing.T) {
 		}
 	}
 
-	for key, sentence := range english {
-		if queue.MatchString(technical.ReplaceAllString(sentence, "")) {
-			t.Errorf("%s says queue in English, where every other sentence says team: %s", key, sentence)
+	return english
+}
+
+// One word for an SLA, and one for each of its promises.
+//
+// German called it der Service-Level on one screen and das Service-Level on the
+// next, and the time to the first answer was promised as a first response in the
+// form and owed as a first answer on the ticket. The help desk QubitDesk follows
+// says SLA, spelled out once where it is explained, and Reaktionszeit.
+func TestOneWordForAnSLA(t *testing.T) {
+	spelledOut := regexp.MustCompile(`(?i)\bservice[ -]level[ -]agreements?\b`)
+
+	for language, tc := range map[string]struct {
+		sentences map[string]string
+		other     *regexp.Regexp
+	}{
+		"German":  {i18n.Dictionary("de"), regexp.MustCompile(`\bService-Levels?\b|\bErste Antwort`)},
+		"English": {englishOfThePage(t), regexp.MustCompile(`(?i)\bservice levels?\b|\b(?:first|next) answers?\b`)},
+	} {
+		for key, sentence := range tc.sentences {
+			if said := tc.other.FindString(spelledOut.ReplaceAllString(sentence, "")); said != "" {
+				t.Errorf("%s says %q in %s, which goes by another name on every other screen: %s", key, said, language, sentence)
+			}
 		}
 	}
 }

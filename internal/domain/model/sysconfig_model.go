@@ -113,7 +113,7 @@ func ConfigOptions() []ConfigOption {
 		{
 			Name: ConfigTimeWorkingHours, Group: "Framework", Type: ConfigCalendar, Access: ConfigInternal,
 			Description: "The calendar the installation works in: a team's unlock time is counted in it, and so " +
-				"is a service level that names no calendar of its own. Around the clock while none is named.",
+				"is an SLA that names no calendar of its own. Around the clock while none is named.",
 		},
 	}
 }

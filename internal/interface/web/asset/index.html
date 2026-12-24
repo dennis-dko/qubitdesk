@@ -1192,7 +1192,7 @@
               <option value="type" data-i18n="field.type">Type</option>
               <option value="owner" data-i18n="ticket.owner">Owner</option>
               <option value="organisation" data-i18n="field.organisationId">Organisation</option>
-              <option value="serviceLevel" data-i18n="field.serviceLevelId">Service level</option>
+              <option value="serviceLevel" data-i18n="field.serviceLevelId">SLA/service agreement</option>
             </select></label>
           </div>
         </form>
@@ -1233,9 +1233,9 @@
                 <th id="report-rows-by" data-i18n="field.queue">Team</th>
                 <th class="num" data-i18n="overview.opened">Opened</th>
                 <th class="num" data-i18n="overview.closed">Finished</th>
-                <th class="num" data-i18n="report.responseKept">First answers in time</th>
+                <th class="num" data-i18n="report.responseKept">First responses in time</th>
                 <th class="num" data-i18n="report.solutionKept">Solutions in time</th>
-                <th class="num" data-i18n="report.responseAverage">Average first answer</th>
+                <th class="num" data-i18n="report.responseAverage">Average first response</th>
                 <th class="num" data-i18n="report.resolutionAverage">Average time to finish</th>
               </tr>
             </thead>
@@ -1288,7 +1288,7 @@
                   <label data-i18n="field.state">State<select name="state"></select></label>
                   <label data-i18n="field.priority">Priority<select name="priority"></select></label>
                   <label data-i18n="field.type">Type<select name="type"></select></label>
-                  <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevel"></select></label>
+                  <label data-i18n="field.serviceLevelId">SLA/service agreement<select name="serviceLevel"></select></label>
                   <label data-i18n="ticket.lock">Lock<select name="locked">
                     <option value="" data-i18n="ticket.any">any</option>
                     <option value="true" data-i18n="ticket.lockedOnly">locked</option>
@@ -1629,7 +1629,7 @@
         <div class="grid">
           <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="255" required></label>
           <label data-i18n="field.queue">Team<select name="queueId" required></select></label>
-          <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevelId"></select></label>
+          <label data-i18n="field.serviceLevelId">SLA/service agreement<select name="serviceLevelId"></select></label>
           <label data-i18n="field.type">Type<select name="typeId"></select></label>
           <label data-i18n="field.priority">Priority<select name="priorityId"></select></label>
           <label class="ticket-edit-only" data-i18n="field.state" hidden>State<select name="stateId"></select></label>
@@ -2111,7 +2111,7 @@
             <label data-i18n="field.parentId">Under<select name="parentId"></select></label>
             <label data-i18n="field.followUp">Answer to a closed ticket<select name="followUp" required></select></label>
             <label data-i18n="field.unlockMinutes">Unlock after (minutes)<input type="number" name="unlockMinutes" min="0" max="10080" value="0" required></label>
-            <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevelId"></select></label>
+            <label data-i18n="field.serviceLevelId">SLA/service agreement<select name="serviceLevelId"></select></label>
             <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
             <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
           </div>
@@ -2293,7 +2293,7 @@
             <button type="button" id="calendar-new" data-i18n="calendar.new">+ New calendar</button>
           </div>
         </div>
-        <p class="muted" data-i18n="calendar.hint">When the service is given, which a service level's minutes are counted in: the hours of each weekday, less the public holidays of a place and free days of its own.</p>
+        <p class="muted" data-i18n="calendar.hint">When the service is given, which an SLA's minutes are counted in: the hours of each weekday, less the public holidays of a place and free days of its own.</p>
         <div class="table-wrap">
           <table id="table-calendar">
             <thead>
@@ -2338,9 +2338,9 @@
            around the clock. -->
       <div class="card" id="sla-card" data-perm="queues:write">
         <div class="card-head">
-          <h2 data-i18n="sla.title">Service levels</h2>
+          <h2 data-i18n="sla.title">Service level agreements (SLA)</h2>
           <div class="row">
-            <button type="button" id="sla-new" data-i18n="sla.new">+ New service level</button>
+            <button type="button" id="sla-new" data-i18n="sla.new">+ New SLA</button>
           </div>
         </div>
         <p class="muted" data-i18n="sla.hint">What a ticket is owed, in minutes of service time counted in a calendar, or around the clock where none is named. Zero minutes make no promise.</p>
@@ -2360,13 +2360,13 @@
           </table>
         </div>
         <form method="post" id="form-sla" class="form popup-form">
-          <h3 id="sla-form-title" data-i18n="sla.create">Add a service level</h3>
+          <h3 id="sla-form-title" data-i18n="sla.create">Add an SLA</h3>
           <input type="hidden" name="id">
           <div class="grid">
             <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
             <label data-i18n="field.calendarId">Calendar<select name="calendarId"></select></label>
             <label data-i18n="field.firstResponseMinutes">First response (minutes)<input type="number" name="firstResponseMinutes" min="0" max="527040" step="1" value="0" required></label>
-            <label data-i18n="field.updateMinutes">Between answers (minutes)<input type="number" name="updateMinutes" min="0" max="527040" step="1" value="0" required></label>
+            <label data-i18n="field.updateMinutes">Between responses (minutes)<input type="number" name="updateMinutes" min="0" max="527040" step="1" value="0" required></label>
             <label data-i18n="field.solutionMinutes">Solution (minutes)<input type="number" name="solutionMinutes" min="0" max="527040" step="1" value="0" required></label>
             <label data-i18n="field.warnPercent">Warn after (% of the time)<input type="number" name="warnPercent" min="0" max="99" step="1" value="0" required></label>
             <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
@@ -2666,7 +2666,7 @@
             <label data-i18n="field.contactId">Contact<select name="contactId"></select></label>
             <label data-i18n="customer.organisationSearch">Find the organisation<input type="search" name="organisationSearch" maxlength="255" data-not-an-edit data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
             <label data-i18n="field.organisationId">Organisation<select name="organisationId"></select></label>
-            <label data-i18n="field.serviceLevelId">Service level<select name="serviceLevelId"></select></label>
+            <label data-i18n="field.serviceLevelId">SLA/service agreement<select name="serviceLevelId"></select></label>
           </div>
           <div class="grid">
             <label class="switch"><input type="checkbox" name="stopAfterMatch"><span class="switch-track"></span><span class="switch-label" data-i18n="mailfilter.stop">No filter after this one when it takes a message</span></label>

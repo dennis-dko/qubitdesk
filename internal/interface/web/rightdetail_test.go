@@ -26,7 +26,7 @@ func TestARightIsDescribedByWhatItOpens(t *testing.T) {
 	rights := rightsByConstant(t)
 
 	for _, subject := range []struct{ handler, method, english, german string }{
-		{"service_level_handler.go", "Create", "service levels", "Service-Level"},
+		{"service_level_handler.go", "Create", "SLAs", "SLAs"},
 		{"calendar_handler.go", "Create", "calendars", "Kalender"},
 		{"response_template_handler.go", "Create", "text modules", "Textbausteine"},
 		{"mail_account_handler.go", "Create", "mailboxes", "E-Mail-Konten"},

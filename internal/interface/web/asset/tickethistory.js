@@ -33,7 +33,7 @@ const HISTORY_WORDS = {
   article: (entry) => WRITTEN_WORDS[entry.newValue]?.() ?? entry.newValue,
   time: () => t('history.time', 'Time noted'),
   attachment: () => t('history.attachment', 'File attached'),
-  sla: () => t('history.sla', 'Service level changed'),
+  sla: () => t('history.sla', 'SLA changed'),
   merged: () => t('history.merged', 'Merged'),
   field: () => t('history.field', 'Field changed'),
 };

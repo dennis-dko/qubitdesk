@@ -71,7 +71,7 @@ func (r *ServiceLevelRepository) Save(_ context.Context, level *model.ServiceLev
 	defer r.mu.Unlock()
 
 	if r.taken(level.Name, 0) {
-		return nil, apperror.Conflictf("a service level named %q already exists", level.Name).
+		return nil, apperror.Conflictf("an SLA named %q already exists", level.Name).
 			WithCode("serviceLevelNameTaken", level.Name)
 	}
 
@@ -92,7 +92,7 @@ func (r *ServiceLevelRepository) Update(_ context.Context, level *model.ServiceL
 	}
 
 	if r.taken(level.Name, level.ID) {
-		return nil, apperror.Conflictf("a service level named %q already exists", level.Name).
+		return nil, apperror.Conflictf("an SLA named %q already exists", level.Name).
 			WithCode("serviceLevelNameTaken", level.Name)
 	}
 

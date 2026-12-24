@@ -145,7 +145,7 @@ func (r *ServiceLevelRepository) CountUses(ctx context.Context, id uint) (int, i
 
 func translateServiceLevelErr(err error, name string) error {
 	if isUniqueViolation(err) {
-		return apperror.Conflictf("a service level named %q already exists", name).
+		return apperror.Conflictf("an SLA named %q already exists", name).
 			WithCode("serviceLevelNameTaken", name)
 	}
 
