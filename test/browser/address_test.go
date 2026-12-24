@@ -215,6 +215,10 @@ func TestTheTicketListsAddressSaysWhatItShows(t *testing.T) {
 // An address opened by somebody not signed in waits for them: what a link sent
 // to them names is what they see once they are, whether the page was loaded with
 // it or had the sign-in form up already.
+//
+// The ticket is asked for once the list has been signed out of. The screen that was
+// left stood on under the sign-in form, and the ticket list, read for whoever signed
+// in next, took itself for shown and wrote its own address over the ticket's.
 func TestAnAddressOpenedSignedOutIsLedToAfterSigningIn(t *testing.T) {
 	t.Parallel()
 
@@ -228,20 +232,20 @@ func TestAnAddressOpenedSignedOutIsLedToAfterSigningIn(t *testing.T) {
 		how  string
 		wait func()
 	}{{"typed over the sign-in form", p.atRest}, {"loaded", p.reloadSignedOut}} {
-		for address, leads := range map[string]struct{ view, shows, words string }{
-			"tickets/1":          {"view-ticket", "#ticket-heading", "Alpha printer"},
-			"tickets?text=alpha": {"view-tickets", "#ticket-list-said", "Search result · 1 ticket"},
+		for _, leads := range []struct{ address, view, shows, words string }{
+			{"tickets?text=alpha", "view-tickets", "#ticket-list-said", "Search result · 1 ticket"},
+			{"tickets/1", "view-ticket", "#ticket-heading", "Alpha printer"},
 		} {
 			p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 			p.waitEvaluates("what is left of the last account on the tab and in its address", "document.title + location.hash", "QubitDesk")
-			p.goToAddress(address)
+			p.goToAddress(leads.address)
 			arrival.wait()
 			p.signIn(workerEmail, workerPassword)
 			p.waitGone("#login-screen")
 			p.settled()
 			p.settleWelcome()
 			p.waitEvaluates("where the address "+arrival.how+" leads",
-				`document.querySelector('.view:not([hidden])').id + ' ' + location.hash`, leads.view+" #"+address)
+				`document.querySelector('.view:not([hidden])').id + ' ' + location.hash`, leads.view+" #"+leads.address)
 			p.waitForText(leads.shows, leads.words)
 		}
 	}

@@ -18,7 +18,7 @@ const (
 	// where they are: the screen, its address, what has the focus there and what
 	// the browser's tab is called after.
 	portalAnswer = `document.querySelector('#form-portal-answer [name="body"]').value`
-	portalStands = `[document.querySelector('.view:not([hidden])').id, location.hash,
+	portalStands = `[document.querySelector('.view:not([hidden])')?.id, location.hash,
 		document.activeElement.id || document.activeElement.hash, document.title.split(' – Ticket#')[0]].join(' ')`
 
 	// conversationShown is what a conversation shows: the articles its bar leaves,
@@ -34,9 +34,10 @@ const (
 
 // A customer's ticket has a screen and an address of its own, as an agent's has:
 // the browser's tab is called after it, a reload comes back to it, and Back and the
-// screen's own way back lead to the list, on the link that was pressed. What names
-// no ticket leads to the list, and so does a ticket this customer does not follow,
-// of which nothing more is said than of one that never was.
+// screen's own way back lead to the list, on the link that was pressed. Asked for
+// over the sign-in form, it opens once the customer has signed in. What names no
+// ticket leads to the list, and so does a ticket this customer does not follow, of
+// which nothing more is said than of one that never was.
 func TestACustomersTicketHasAScreenAndAnAddressOfItsOwn(t *testing.T) {
 	t.Parallel()
 
@@ -59,6 +60,13 @@ func TestACustomersTicketHasAScreenAndAnAddressOfItsOwn(t *testing.T) {
 	p.waitEvaluates("where a reload comes back to", portalStands, ticket)
 	p.run("back to his tickets", p.click("#portal-ticket-close"))
 	p.waitEvaluates("where its own way back leads", portalStands, list)
+
+	p.run("sign out on the list", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.goToAddress(address)
+	p.signIn("carl@example.com", "a-customers-own-password")
+	p.waitGone("#login-screen")
+	p.waitEvaluates("where the address typed over the sign-in form leads", portalStands, ticket)
+	p.settled()
 
 	const place = "document.querySelector('.view:not([hidden])').id + ' ' + location.hash"
 

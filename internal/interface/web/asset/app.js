@@ -19024,7 +19024,7 @@ function forgetTheLastAppearance() {
 /**
  * Drops everything on screen and in hand that belonged to whoever just left.
  *
- * Two things survived a sign-out, and the second is the one that matters.
+ * Three things survived a sign-out, and the last is the one that matters.
  *
  * The address bar keeps the screen somebody was on - writeTheAddress writes it there
  * so a reload comes back to the same place and a link can be sent to somebody.
@@ -19033,6 +19033,11 @@ function forgetTheLastAppearance() {
  * previous person's screen. Signing in as the *same* account hid it, because
  * both answers agreed.
  *
+ * The screen itself stood on under the sign-in form, and the next account's loaders
+ * took it for the one on show: the ticket list wrote its own address over that of the
+ * ticket somebody had been sent and had typed there, and they landed on the list. So
+ * none is on show until openTheStartingView shows one, as on a page just loaded.
+ *
  * And the tables kept their rows. Every loader begins by checking a right and
  * returning if it is absent, which is correct for loading and wrong for what was
  * already loaded: an ordinary account signing in after an administrator found
@@ -19040,12 +19045,13 @@ function forgetTheLastAppearance() {
  * the document underneath a tab that is merely hidden. The API never answered
  * them anything - the rows were already there.
  *
- * So both are cleared here rather than at the next sign-in. Sign-out is the
+ * So all of it is cleared here rather than at the next sign-in. Sign-out is the
  * moment this stops being anybody's data, and leaving it to the next arrival
  * means it sits on the sign-in screen in the meantime.
  */
 function forgetTheLastAccount() {
   forgetTheAddress();
+  $$('.view').forEach((view) => { view.hidden = true; });
 
   cache.users = [];
   cache.roles = [];
