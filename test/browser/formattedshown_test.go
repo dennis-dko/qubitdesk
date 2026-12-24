@@ -54,6 +54,7 @@ func TestATextIsShownAsItWasFormatted(t *testing.T) {
 	p.run("open the ticket", p.click(`#table-told td.actions button.link`), chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
 	p.waitForText("#ticket-articles", "as typed")
 	p.expectFormatted("#ticket-articles > li:first-child .ticket-article-body", "lid")
+	p.run("open the second article", p.click("#ticket-articles > li:last-child summary"))
 
 	if typed := p.shown("#ticket-articles > li:last-child .ticket-article-body"); typed.Formatted || typed.Spaces != "pre-wrap" ||
 		typed.Words != "1 < 2\n  as typed" {

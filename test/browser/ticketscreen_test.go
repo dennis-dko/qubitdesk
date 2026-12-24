@@ -187,8 +187,9 @@ func TestATicketOpensOnItsFirstTabAndComesBackOnTheOneItWasLeftOn(t *testing.T) 
 }
 
 // A ticket offers what its reader may do with it. One merged into another is worked on
-// in that one and offers nothing but to be watched and to be deleted, and says where it
-// went by its name - to whoever may open it, and in words to anybody else.
+// in that one and offers nothing but to be watched and to be deleted, says that nothing is
+// written in it any more, with nothing to narrow, and says where it went by its name - to
+// whoever may open it, and in words to anybody else.
 func TestAMergedTicketIsNotWorkedOnAndSaysWhereItWent(t *testing.T) {
 	t.Parallel()
 
@@ -214,6 +215,10 @@ func TestAMergedTicketIsNotWorkedOnAndSaysWhereItWent(t *testing.T) {
 	if offered := p.actionsOffered("#ticket-actions"); !slices.Equal(offered, []string{"Watch", "Delete"}) || p.visible("#form-article") {
 		t.Errorf("a merged ticket offers %q, and to write in it: %t; want nothing but to watch it and to delete it",
 			offered, p.visible("#form-article"))
+	}
+
+	if said := p.text("#ticket-conversation .conversation-nothing"); said != "This ticket has no articles." || p.visible("#form-ticket-conversation") {
+		t.Errorf("of what was written in it a merged ticket says %q, and offers to narrow it: %t", said, p.visible("#form-ticket-conversation"))
 	}
 
 	p.run("the ticket it went into", p.click(`#ticket-facts a[href="#tickets/1"]`))

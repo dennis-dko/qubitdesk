@@ -52,6 +52,7 @@ async function openTicket(id, how) {
   const linked = $('#ticket-links');
 
   if (openTicketShown?.id !== ticket.id) {
+    forgetConversation($('#ticket-conversation'));
     forgetLinks(linked);
     forgetMergeChoice();
   }
@@ -70,7 +71,7 @@ async function openTicket(id, how) {
   $('#ticket-detail').hidden = false;
   showRecord('tickets', ticket.id, how);
 
-  await Promise.all([readWhatIsShown(ticket, articles?.items ?? []), drawTicketLinks(ticket)]);
+  await Promise.all([readWhatIsOpen(), drawTicketLinks(ticket)]);
 }
 
 /**
@@ -82,21 +83,6 @@ async function drawTicketLinks(ticket) {
 
   offerLinkKinds($('#form-ticket-link'));
   await drawLinks($('#ticket-links'), 'ticket', ticket.id, canWorkOn(ticket));
-}
-
-/**
- * Marks the articles on the ticket's card read, so that neither its line in the
- * list nor a counter on the bar goes on calling them new. By name, because one
- * written since the card was filled has been seen by nobody, and only where the
- * card can be seen, which an initial password still to be replaced keeps it from.
- */
-async function readWhatIsShown(ticket, articles) {
-  if (!ticket.unread || !$('#ticket-detail').checkVisibility()) return;
-
-  await api(`/tickets/${ticket.id}/read`, {
-    method: 'PUT', body: JSON.stringify({ articles: articles.map((article) => article.id) }),
-  });
-  await loadTicketCounters();
 }
 
 /** Whether the reader's role works in the queue - creates and changes its tickets. */
@@ -133,8 +119,9 @@ function forgetTheOpenTicket() {
 
   $('#ticket-detail').hidden = true;
   delete $('#view-ticket').dataset.record;
-  for (const part of ['heading', 'facts', 'foot', 'articles', 'history-list']) $(`#ticket-${part}`).replaceChildren();
+  for (const part of ['heading', 'facts', 'foot', 'history-list']) $(`#ticket-${part}`).replaceChildren();
 
+  forgetConversation($('#ticket-conversation'));
   forgetLinks($('#ticket-links'));
   forgetMergeChoice();
 
@@ -320,29 +307,7 @@ function drawTicketDetail(ticket, articles, history, into = null) {
   );
   keepOnOneLine($('#ticket-actions'));
 
-  const forwards = works && me?.sendsMail;
-
-  $('#ticket-articles').replaceChildren(...articles.map((article) => el('li', {},
-    el('p', { class: 'muted', text: [
-      article.authorName || article.from || '–',
-      channelName(article.channel),
-      fmtMoment(article.createdAt),
-      article.customerVisible ? t('ticket.seenByCustomer', 'the customer sees it') : t('ticket.internal', 'internal'),
-    ].join(' · ') }),
-    article.sending ? el('p', { class: 'muted', text: mailSentLine(article) }) : null,
-    article.subject ? el('strong', { text: article.subject }) : null,
-    showText(el('div', { class: 'ticket-article-body' }), article.body, article.bodyHtml),
-    article.attachments?.length ? el('ul', { class: 'ticket-attachments' }, ...article.attachments.map((file) => el('li', {},
-      el('button', {
-        type: 'button',
-        class: 'link',
-        text: `${file.filename} (${fmtFileSize(file.size)})`,
-        onclick: () => downloadAttachment(ticket.id, file).catch((err) => toastFailure(err)),
-      })))) : null,
-    forwards ? el('div', { class: 'row' }, el('button', {
-      type: 'button', class: 'link', text: t('article.forward', 'Forward'), onclick: () => forwardArticle(article),
-    })) : null,
-  )));
+  drawArticles(ticket, articles);
 
   $('#ticket-history-list').replaceChildren(...history.map((entry) => el('li', {
     text: `${fmtMoment(entry.at)} ${whoDid(entry, articles)}: ${describeHistory(entry)}`,
@@ -489,6 +454,7 @@ function wireTickets() {
   $('#ticket-merge-cancel').addEventListener('click', forgetMergeChoice);
   $('#ticket-delete').addEventListener('click', deleteOpenTicket);
   wireTicketForm();
+  wireArticles();
 
   offerArticleChannels();
   article.elements.channel.addEventListener('change', () => {

@@ -119,9 +119,9 @@ func TestACustomersTicketSaysWhereItStandsAndWhoseWordsAreWhose(t *testing.T) {
 	p.evalJSON(`JSON.stringify({
 		Facts: [...document.querySelectorAll('#portal-ticket-facts > div')].map((fact) =>
 			fact.querySelector('dt').textContent + ': ' + fact.querySelector('dd').textContent.trim()),
-		Words: [...document.querySelectorAll('#portal-thread > li')].map((card) => [card.dataset.side,
+		Words: [...document.querySelectorAll('#portal-thread > li')].map((card) => ['tinted' in card.dataset ? 'desk' : 'customer',
 			card.querySelector('.article-by').textContent, card.querySelector('strong').textContent,
-			card.querySelector('.article-came').title, card.querySelector('.ticket-article-body').textContent].join(' / ')),
+			card.querySelector('.article-came > span').title, card.querySelector('.ticket-article-body').textContent].join(' / ')),
 		Number: document.querySelector('#portal-ticket-number').textContent,
 		Created: document.querySelector('#portal-ticket-created').textContent,
 		Reveal: document.querySelector('#view-portal-ticket').textContent,

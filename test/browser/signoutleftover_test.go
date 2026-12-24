@@ -421,12 +421,17 @@ func TestASignOutTakesTheOpenTicketWithIt(t *testing.T) {
 
 	p.openTicketTitled("Printer")
 	p.waitForText("#ticket-articles", "It jams on page two.")
+	p.searchFor(`#form-ticket-conversation [name="text"]`, "page two")
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	if left := p.text("#view-ticket"); strings.Contains(left, "Printer") || strings.Contains(left, "It jams") ||
 		strings.Contains(left, "Opened the ticket") {
 		t.Errorf("the open ticket is still in the document under the sign-in screen: %q", left)
+	}
+
+	if left := p.value(`#form-ticket-conversation [name="text"]`); left != "" {
+		t.Errorf("under the sign-in screen the search of the open ticket still says %q", left)
 	}
 
 	// Agents work in the shipped queue, so a ticket remembered across the

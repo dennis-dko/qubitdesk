@@ -2425,7 +2425,7 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
   width: 100cqi;
 }
 
-.ticket-preview .ticket-facts { align-content: start; margin: 0; overflow-wrap: anywhere; }
+.ticket-preview .ticket-facts { align-content: start; margin: 0; }
 
 .ticket-preview .ticket-article-body {
   background: var(--field-bg);
@@ -2531,19 +2531,16 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
    goes on from and no control to draw a ring round. */
 .view h2[tabindex="-1"]:focus { outline: none; }
 
-/* One ticket: what it is as pairs of a word and its value, and what was written
-   in it as it was written - its own line breaks kept, and a long word broken
-   rather than pushing the card wider than the screen. */
+/* What is said of an article beside its text, as pairs of a word and its value, which is
+   broken anywhere, because an address has nowhere to break: whom an answer by mail went
+   to ran past the card on a telephone. */
 .ticket-facts { display: grid; gap: 4px 16px; grid-template-columns: max-content 1fr; margin: 0 0 12px; }
 .ticket-facts dt { color: var(--muted); }
-.ticket-facts dd { margin: 0; }
-.ticket-articles { list-style: none; margin: 0 0 16px; padding: 0; }
-/* Anywhere, because an address has nowhere to break: the line naming whom an
-   answer by mail went to ran past the card on a telephone. */
-.ticket-articles > li { border-top: 1px solid var(--border); overflow-wrap: anywhere; padding: 10px 0; }
-.ticket-articles > li > p { margin: 0 0 4px; }
+.ticket-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* What was written in a ticket, as it was written: its own line breaks kept, and a long
+   word broken rather than pushing the card wider than the screen. */
 .ticket-article-body { overflow-wrap: anywhere; white-space: pre-wrap; }
-.ticket-attachments { margin: 6px 0 0; padding-left: 20px; }
 
 /* The head of a record on its own screen: what it is called and its number, and beside
    them, or under them where there is no room, the way back and what can be done with it. */
@@ -2601,33 +2598,38 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
 
 /* What was written in a ticket: a card for each article, with a sign beside it for the
    side it came from, whose heading folds the rest of it away. */
-.conversation-bar { align-items: flex-end; margin-bottom: 16px; }
-.conversation-bar > label:has(input[type="date"]) { flex: 0 1 160px; }
-.conversation-bar > .switch, .conversation-bar > .link { flex: none; min-height: 40px; }
-.conversation-bar > .link { margin-inline-start: auto; }
-.conversation-bar > .link::after { content: '\2191'; margin-inline-start: 6px; }
-.conversation-bar > [data-order="newest"]::after { content: '\2193'; }
+.conversation-bar { align-items: flex-end; gap: 8px 12px; margin-bottom: 16px; }
+.conversation-bar label:has(input[type="date"]) { flex: 0 1 160px; }
+.conversation-bar :is(.switch, .link) { flex: none; min-height: 40px; }
+.conversation-bar > .conversation-more { display: contents; }
+.conversation-days, .conversation-does { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.conversation-does, .conversation-bar > [data-order] { margin-inline-start: auto; }
+.conversation-bar [data-order]::after { content: '\2191'; margin-inline-start: 6px; }
+.conversation-bar [data-order="newest"]::after { content: '\2193'; }
 
 .conversation { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
 .conversation > li { padding-inline-start: 44px; }
 .conversation > li > details { background: var(--field-bg); border-radius: 12px; margin: 0; padding-inline: 16px; }
-.conversation > [data-side="desk"] > details { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.conversation > [data-tinted] > details { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.conversation > [data-unread] > details { box-shadow: inset 4px 0 var(--accent); }
 
 .conversation summary {
   align-items: baseline;
   color: var(--text);
   display: grid;
   gap: 2px 12px;
-  grid-template: 'subject came fold' 'by by by' / minmax(0, 1fr) auto auto;
+  grid-template: 'subject came fold' 'by by .' / minmax(0, 1fr) auto auto;
   padding-block: 12px;
 }
 
 .conversation details[open] > summary { margin: 0; }
 .conversation summary::before { grid-area: fold; }
 .conversation summary > strong { grid-area: subject; overflow-wrap: anywhere; }
-.article-came, .article-by { color: var(--muted); font-size: 13px; font-weight: 400; }
+.article-came, .article-by { color: var(--muted); display: flex; flex-wrap: wrap; font-size: 13px; font-weight: 400; gap: 2px 10px; }
 .article-came { grid-area: came; }
-.article-by { grid-area: by; }
+.article-came .sign { margin: 0; }
+.article-came .sign + [aria-hidden] { margin-inline-start: 2px; }
+.article-by { grid-area: by; justify-content: space-between; overflow-wrap: anywhere; }
 
 .article-side {
   background: var(--quiet);
@@ -2658,8 +2660,19 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
   .conversation summary > span { align-self: center; }
   .article-side { grid-area: side; height: 26px; position: static; width: 26px; }
   .article-side > .sign { height: 14px; width: 14px; }
-  .conversation-bar > label:has(input[type="date"]) { flex: 1 1 130px; }
+  .conversation-bar label:has(input[type="date"]) { flex: 1 1 130px; }
+
+  /* The staff is told more of an article: its signs and its moment take a line of their
+     own. And a bar that asks for more keeps the most of it behind a button, or the first
+     article begins a screen further down. */
+  #ticket-articles summary { grid-template: 'subject subject fold' 'side by by' '. came came' / auto minmax(0, 1fr) auto; }
+  .conversation-bar > .conversation-more { display: flex; flex: 1 1 100%; flex-wrap: wrap; gap: 8px 12px; }
+  .conversation-bar > [data-more][aria-expanded="false"] + .conversation-more { display: none; }
+  .conversation-days { flex: 1 1 100%; }
+  .conversation-does { display: contents; }
 }
+
+@media (min-width: 601px) { .conversation-bar > [data-more] { display: none; } }
 
 /* A long text scrolls within its card, so that the next article is not a walk away; on
    a telephone a second thing to scroll is in the way of the page. */
@@ -5916,7 +5929,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   .lane-row > .row-more,
   .help-mark { width: 44px; }
   .lane-list, td.actions { --line-button: 44px; }
-  .lane-pick, .list-narrow :is(input, select), .conversation-bar > :is(.switch, .link) { min-height: 44px; }
+  .lane-pick, .list-narrow :is(input, select), .conversation-bar :is(.switch, .link) { min-height: 44px; }
 
   /* A summary is pressed to open what it heads, and is a line of text. The 44
      pixels a finger needs are drawn round it by nothing rather than added to

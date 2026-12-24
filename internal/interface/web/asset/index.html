@@ -1476,9 +1476,30 @@
         <ol id="ticket-history-list"></ol>
       </div>
 
-      <details class="card fold-card" id="ticket-conversation" open>
-        <summary><h2 data-i18n="ticket.conversation">Communication history</h2></summary>
-        <ol class="ticket-articles" id="ticket-articles"></ol>
+      <!-- What was written in it, read from the top: a card that is opened is read. -->
+      <details class="card fold-card" id="ticket-conversation" data-begins="folded" open>
+        <summary><h2><span data-i18n="ticket.conversation">Communication history</span> <span class="conversation-count" aria-live="polite"></span></h2></summary>
+        <form method="post" id="form-ticket-conversation" class="form list-narrow conversation-bar" role="search" data-no-draft>
+          <label><span class="visually-hidden" data-i18n="conversation.search">Search the communication history</span><input type="search" name="text" maxlength="255" data-not-an-edit data-i18n-placeholder="conversation.searchHint" placeholder="words, a name or a file"></label>
+          <button type="button" class="link" data-more aria-controls="ticket-conversation-more" aria-expanded="false" data-i18n="ticket.searchMore">More criteria</button>
+          <div class="conversation-more" id="ticket-conversation-more">
+            <label class="switch"><input type="checkbox" name="outside" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.outside">From outside</span></label>
+            <label class="switch"><input type="checkbox" name="inside" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.inside">From inside</span></label>
+            <label class="switch"><input type="checkbox" name="customer" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">Visible in the customer portal</span></label>
+            <label class="switch"><input type="checkbox" name="unread" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.unread">Unread</span></label>
+            <div class="conversation-days">
+              <label data-i18n="field.from">From<input type="date" name="from" data-not-an-edit></label>
+              <label data-i18n="field.to">To<input type="date" name="to" data-not-an-edit></label>
+            </div>
+          </div>
+          <div class="conversation-does">
+            <button type="button" class="link" data-read-all hidden data-i18n="conversation.readEvery">Mark all as read</button>
+            <button type="button" class="link" data-fold data-i18n="conversation.foldEvery">Fold all</button>
+            <button type="button" class="link" data-order="oldest" data-i18n="ticket.created">Created</button>
+          </div>
+        </form>
+        <ol class="conversation" id="ticket-articles"></ol>
+        <p class="muted conversation-nothing" hidden></p>
       </details>
 
       <form method="post" id="form-article" class="card form" hidden>

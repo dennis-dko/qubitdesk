@@ -49,7 +49,7 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 		p.click(`#form-article button[type="submit"]`))
 	p.waitForText("#ticket-articles", "jam report.txt")
 
-	if listed := p.text(".ticket-attachments"); listed != "jam report.txt (1 kB)" {
+	if listed := p.text("#ticket-articles .file-marks"); listed != "jam report.txt 1 kB" {
 		t.Errorf("the report is listed as %q, want its name and a kilobyte", listed)
 	}
 
@@ -61,7 +61,7 @@ func TestAFileChosenWithAnArticleIsListedAndSavedUnderItsName(t *testing.T) {
 
 	p.run("take downloads here", browser.SetDownloadBehavior(browser.SetDownloadBehaviorBehaviorAllow).
 		WithDownloadPath(filepath.FromSlash(into)).WithEventsEnabled(true))
-	p.run("save the report", chromedp.Evaluate(`[...document.querySelectorAll('.ticket-attachments button')]
+	p.run("save the report", chromedp.Evaluate(`[...document.querySelectorAll('#ticket-articles .file-marks button')]
 		.find((button) => button.textContent.startsWith('jam report.txt')).click()`, nil))
 
 	saved := waitForDownload(t, into, ".txt")

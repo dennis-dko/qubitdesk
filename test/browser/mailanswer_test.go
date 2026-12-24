@@ -106,9 +106,17 @@ func TestAnAnswerByMailIsWrittenOnTheTicket(t *testing.T) {
 		p.click(`#form-article button[type="submit"]`))
 	p.waitForText("#ticket-articles", "It is fixed.")
 
-	if got := p.text("#ticket-articles"); !strings.Contains(got, "to Carl Customer <carl@example.com>") ||
-		!strings.Contains(got, "waiting to go out") || !strings.Contains(got, "jam report.txt") {
-		t.Errorf("the answer written reads %q; want whom it goes to, that it waits to go out and its file", got)
+	var answer struct{ Signs, Facts, Files string }
+
+	p.evalJSON(`JSON.stringify(((card) => ({
+		Signs: [...card.querySelectorAll('.article-came use')].map((sign) => sign.getAttribute('href')).join(' '),
+		Facts: [...card.querySelectorAll('.ticket-facts > *')].map((said) => said.textContent).join(' '),
+		Files: card.querySelector('.file-marks').textContent,
+	}))(document.querySelector('#ticket-articles > li:last-child')))`, &answer)
+
+	if answer.Facts != "To Carl Customer <carl@example.com> Sending waiting to go out" || answer.Files != "jam report.txt 1 kB" ||
+		answer.Signs != "#sign-people #sign-letter #sign-clip" {
+		t.Errorf("the answer written says %+v; want whom it goes to, that it waits to go out, its file and no warning", answer)
 	}
 }
 
@@ -116,7 +124,9 @@ func TestAnAnswerByMailIsWrittenOnTheTicket(t *testing.T) {
 // address. An address has nowhere to break, and the line naming whom an answer
 // by mail went to ran past the edge of its card - measured at 360 pixels, as
 // a line wider than its box rather than a page wider than the screen, which
-// is why the page's own width said nothing.
+// is why the page's own width said nothing. A card grows with a line it cannot
+// break, so each is held against the list it stands in as well as against its
+// own box. The card is open for it: folded, it says nothing of where it went.
 func TestAnAnswerByMailToALongAddressFitsATelephone(t *testing.T) {
 	t.Parallel()
 
@@ -136,15 +146,22 @@ func TestAnAnswerByMailToALongAddressFitsATelephone(t *testing.T) {
 	p.openTicketTitled("Printer jams")
 	p.waitForText("#ticket-articles", "waiting to go out")
 	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.run("open the answer", p.click("#ticket-articles > li:last-child summary"))
 
-	var over []string
+	var seen struct {
+		Told string
+		Over []string
+	}
 
-	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#ticket-articles > li')]
-		.filter((entry) => entry.scrollWidth > entry.clientWidth + 1)
-		.map((entry) => entry.scrollWidth + ' in ' + entry.clientWidth + ': ' + entry.textContent.slice(0, 80)))`, &over)
+	p.evalJSON(`JSON.stringify(((card) => ({
+		Told: card.querySelector('.ticket-facts').innerText.replace(/\s+/g, ' '),
+		Over: [card, ...card.querySelectorAll('details, .ticket-facts, dd')].filter((part) => part.scrollWidth > part.clientWidth + 1 ||
+				part.getBoundingClientRect().right > card.parentElement.getBoundingClientRect().right + 1)
+			.map((part) => part.scrollWidth + ' in ' + part.clientWidth + ': ' + part.textContent.slice(0, 80)),
+	}))(document.querySelector('#ticket-articles > li:last-child')))`, &seen)
 
-	if len(over) > 0 {
-		t.Errorf("on a telephone, articles run past their card: %q", over)
+	if !strings.Contains(seen.Told, carl) || len(seen.Over) > 0 {
+		t.Errorf("on a telephone the answer says %q, and past their boxes run %q", seen.Told, seen.Over)
 	}
 }
 
@@ -219,13 +236,13 @@ func TestAnArticleIsForwardedOnTheTicket(t *testing.T) {
 	}
 
 	p.run("forward it to the vendor", p.click(`#form-article button[type="submit"]`))
-	p.waitForText("#ticket-articles", "to vendor@example.com")
+	p.waitForText("#ticket-articles", "vendor@example.com")
 
 	var forward string
 
 	p.evalJSON(`JSON.stringify(document.querySelector('#ticket-articles > li:last-child').textContent)`, &forward)
 
-	if !strings.Contains(forward, "jam.png") || !strings.Contains(forward, "internal") ||
+	if !strings.Contains(forward, "jam.png") || strings.Contains(forward, "Visible in the customer portal") ||
 		!strings.Contains(forward, "Fwd: Photo of the jam") {
 		t.Errorf("the forward reads %q; want it with the file, kept from the customer, under Fwd:", forward)
 	}

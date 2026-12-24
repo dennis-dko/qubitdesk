@@ -270,8 +270,10 @@ function drawPortalTicket(ticket, articles) {
     recordFact(field.label, shownFieldValues({ type: field.type, options: [] }, field.values))));
 
   drawConversation($('#portal-conversation'), articles, (article) => ({
-    own: article.own,
     by: whoseWords(article),
+    is: article.own ? ['own'] : [],
+    tinted: article.sender !== 'customer',
+    signs: [channelSign(article)],
     download: (file) => downloadAttachment(ticket.id, file, 'portal/tickets'),
   }));
 

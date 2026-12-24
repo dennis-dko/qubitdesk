@@ -2,9 +2,10 @@
 
 /*
  * What was written in a ticket, as it is read: every article a card that folds to its
- * heading, and over the cards a bar that narrows them and turns their order. A
- * conversation is a section holding a .conversation-bar, a .conversation and the words
- * that stand there where nothing does; what its bar can ask is the markup's to say.
+ * heading, and over the cards a bar that narrows them, folds them and turns their order.
+ * A conversation is a section holding a .conversation-bar, a .conversation and the words
+ * that stand there where nothing does; what its bar can ask is the markup's to say, and
+ * so is whether its cards begin folded.
  */
 
 /** What an article's card is found by, for as long as there is the card. */
@@ -12,6 +13,9 @@ const saidInCard = new WeakMap();
 
 /** The drawing for the way an article came. */
 const CHANNEL_SIGNS = { note: 'document', phone: 'phone', web: 'globe', email: 'letter' };
+
+/** The sides an article can come from, as a bar asks for them: both of them ticked are every article, not one from both. */
+const SIDES = ['outside', 'inside'];
 
 /** Where this browser keeps which way round an account reads, as it keeps a table's page size. */
 function readingOrderKey() {
@@ -33,35 +37,54 @@ function filesOf(article) {
     .sort((a, b) => a.filename.localeCompare(b.filename, activeLocale(), { numeric: true, sensitivity: 'base' }));
 }
 
+/** A sign in an article's heading: a drawing, with a figure beside it where one is told, and what the two stand for over them and in the ears. */
+function articleSign(icon, words, figure = '') {
+  return el('span', { title: words },
+    iconOf(icon),
+    figure ? el('span', { 'aria-hidden': 'true', text: figure }) : null,
+    el('span', { class: 'visually-hidden', text: words }));
+}
+
+/** The sign for the way an article came. */
+function channelSign(article) {
+  return articleSign({ name: CHANNEL_SIGNS[article.channel] }, channelName(article.channel));
+}
+
 /**
  * One article as a card. Its heading says what it is about, how and when it came and
  * whom it is by, and folds away what it says and the files that came with it, each of
  * which `download` fetches. The sign beside it is the customer's or the service desk's,
  * and says nothing the heading does not.
+ *
+ * What a screen tells of it besides: its `number` in the ticket, the `signs` of its
+ * heading, what was `noted` with it, the `facts` over its text, what it `does` below its
+ * files, and the ticks of the bar it answers to (`is`). An `is` of "unread" marks it.
  */
-function articleCard(article, { by, own, download }) {
+function articleCard(article, { by, is, tinted, number, signs, noted, facts, does, download }) {
   const customer = article.sender === 'customer';
   const files = filesOf(article);
+  const named = [number ? `[#${number}]` : '', article.subject || channelName(article.channel)].filter(Boolean).join(' ');
 
-  const card = el('li', { 'data-article': String(article.id), 'data-side': customer ? 'customer' : 'desk' },
-    el('details', { open: true },
-      el('summary', {},
-        el('span', { class: 'article-side' }, spriteIcon(customer ? 'sign-person' : 'sign-headset', 'sign')),
-        el('strong', { text: article.subject || channelName(article.channel) }),
-        el('span', { class: 'article-came', title: channelName(article.channel) },
-          spriteIcon(`sign-${CHANNEL_SIGNS[article.channel]}`, 'sign'),
-          el('span', { class: 'visually-hidden', text: channelName(article.channel) }),
-          el('time', { datetime: article.createdAt, text: fmtMoment(article.createdAt) })),
-        el('span', { class: 'article-by', text: by })),
-      showText(el('div', { class: 'ticket-article-body' }), article.body, article.bodyHtml),
-      files.length ? el('ul', { class: 'file-marks' }, ...files.map((file) => el('li', {}, el('button', {
-        type: 'button', class: 'link', onclick: () => download(file).catch((err) => toastFailure(err)),
-      }, file.filename, ' ', el('small', { text: fmtFileSize(file.size) }))))) : null));
+  const card = el('li', {
+    'data-article': String(article.id), 'data-tinted': tinted ? '' : null, 'data-unread': is.includes('unread') ? '' : null,
+  },
+  el('details', {},
+    el('summary', {},
+      el('span', { class: 'article-side' }, spriteIcon(customer ? 'sign-person' : 'sign-headset', 'sign')),
+      el('strong', { text: named }),
+      el('span', { class: 'article-came' }, ...signs, el('time', { datetime: article.createdAt, text: fmtMoment(article.createdAt) })),
+      el('span', { class: 'article-by' }, el('span', { text: by }), noted ? el('span', { text: noted }) : null)),
+    facts,
+    showText(el('div', { class: 'ticket-article-body' }), article.body, article.bodyHtml),
+    files.length ? el('ul', { class: 'file-marks' }, ...files.map((file) => el('li', {}, el('button', {
+      type: 'button', class: 'link', onclick: () => download(file).catch((err) => toastFailure(err)),
+    }, file.filename, ' ', el('small', { text: fmtFileSize(file.size) }))))) : null,
+    does));
 
   saidInCard.set(card, {
-    words: folded([article.subject, by, article.body, ...files.map((file) => file.filename)].join('\n')),
+    words: folded([named, by, facts?.textContent, article.body, ...files.map((file) => file.filename)].join('\n')),
     day: dayAndTimeIn(article.createdAt, readerZone()).day,
-    own,
+    is: new Set(is),
   });
 
   return card;
@@ -69,17 +92,26 @@ function articleCard(article, { by, own, download }) {
 
 /**
  * Draws the articles of a ticket, which come the oldest first, in the order the reader
- * keeps to and as far as the bar asks for them. `said` answers of each what articleCard
- * is told beside it. A card folded away stays so when its ticket is read again.
+ * keeps to and as far as the bar asks for them. `said` answers of each, and of its place
+ * among them, what articleCard is told beside it.
+ *
+ * A card stands as it stood when its ticket is read again. One that was not there before
+ * is out - or, where the cards begin folded, only the one on top at first, and later one
+ * the reader has just written.
  */
 function drawConversation(section, articles, said) {
   const list = $('.conversation', section);
-  const away = $$('li:has(> details:not([open]))', list).map((card) => card.dataset.article);
-  const cards = articles.map((article) => articleCard(article, said(article)));
+  const stood = new Map([...list.children].map((card) => [card.dataset.article, $('details', card).open]));
+  const cards = articles.map((article, place) => articleCard(article, said(article, place)));
 
-  for (const card of cards) if (away.includes(card.dataset.article)) $('details', card).open = false;
+  if (readsNewestFirst()) cards.reverse();
 
-  list.replaceChildren(...readsNewestFirst() ? cards.reverse() : cards);
+  for (const [place, card] of cards.entries()) {
+    $('details', card).open = stood.get(card.dataset.article)
+      ?? (section.dataset.begins !== 'folded' || (stood.size ? saidInCard.get(card).is.has('own') : place === 0));
+  }
+
+  list.replaceChildren(...cards);
   sayTheOrder(section, readsNewestFirst());
   narrowConversation(section);
 }
@@ -108,14 +140,17 @@ function holdsTheWords(text, words) {
 /** Leaves of a conversation what its bar asks for, and says beside the heading how much of it that is. */
 function narrowConversation(section) {
   const cards = [...$('.conversation', section).children];
-  const { text, from, to, own } = $('.conversation-bar', section).elements;
+  const bar = $('.conversation-bar', section);
+  const { text, from, to } = bar.elements;
   const words = folded(text.value).split(/\s+/);
+  const ticked = $$('input[type="checkbox"]:checked', bar).map((tick) => tick.name);
+  const asked = SIDES.every((side) => ticked.includes(side)) ? ticked.filter((name) => !SIDES.includes(name)) : ticked;
   let left = 0;
 
   for (const card of cards) {
     const said = saidInCard.get(card);
 
-    card.hidden = !(holdsTheWords(said.words, words) && (!own.checked || said.own)
+    card.hidden = !(holdsTheWords(said.words, words) && asked.every((name) => said.is.has(name))
       && (!from.value || said.day >= from.value) && (!to.value || said.day <= to.value));
     if (!card.hidden) left += 1;
   }
@@ -127,6 +162,8 @@ function narrowConversation(section) {
   nothing.hidden = left > 0;
   nothing.textContent = cards.length ? t('portal.noneFound', 'Nothing was found.')
     : t('ticket.noArticle', 'This ticket has no articles.');
+
+  sayWhatFoldsEveryCard(section);
 }
 
 /** Says on the button that turns a conversation which way round it stands. */
@@ -155,10 +192,39 @@ function turnConversation(section) {
   }
 }
 
+/** The cards on show, whether they are out or folded. */
+function cardsOnShow(section) {
+  return $$('.conversation > li:not([hidden]) > details', section);
+}
+
+/** Folds every card on show with one press, and out again once none of them is out. */
+function foldEveryCard(section) {
+  const cards = cardsOnShow(section);
+  const out = cards.some((card) => card.open);
+
+  for (const card of cards) card.open = !out;
+}
+
+/** Says on the button that folds every card, where there is one, what a press does. */
+function sayWhatFoldsEveryCard(section) {
+  const every = $('[data-fold]', section);
+  if (!every) return;
+
+  if (cardsOnShow(section).some((card) => card.open)) swapTheLabel(every, 'conversation.foldEvery', 'Fold all');
+  else swapTheLabel(every, 'conversation.unfoldEvery', 'Unfold all');
+}
+
 /** Wires the bar over a conversation. It narrows as it is filled in and sends nothing. */
 function wireConversation(section) {
   const bar = $('.conversation-bar', section);
 
   bar.addEventListener('input', () => narrowConversation(section));
   $('[data-order]', bar).addEventListener('click', () => turnConversation(section));
+  $('[data-fold]', bar)?.addEventListener('click', () => foldEveryCard(section));
+
+  const more = $('[data-more]', bar);
+  more?.addEventListener('click', () => more.setAttribute('aria-expanded', String(more.getAttribute('aria-expanded') !== 'true')));
+
+  // On its way down, because a card that opens says so to nobody above it.
+  section.addEventListener('toggle', () => sayWhatFoldsEveryCard(section), true);
 }

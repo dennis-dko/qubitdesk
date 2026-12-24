@@ -149,24 +149,127 @@ function signTheAnswer(form) {
   if (channel.value === 'email' && said && !body.value.includes(said)) body.putBelow(signature);
 }
 
-/**
- * Whom an answer by mail went to and how far its sending has come: waiting to
- * go out, sent, or not sent with what the server said.
- */
-function mailSentLine(article) {
-  const sending = article.sending;
-  const state = {
+/** How far the sending of an answer by mail has come: waiting to go out, sent, or not sent with what the server said. */
+function sendingWords({ state, lastError }) {
+  return {
     waiting: () => t('article.sendingWaiting', 'waiting to go out'),
     sent: () => t('article.sendingSent', 'sent'),
-    failed: () => fillIn(t('article.sendingFailed', 'not sent: {0}'), [sending.lastError]),
-  }[sending.state]?.() ?? sending.state;
+    failed: () => fillIn(t('article.sendingFailed', 'not sent: {0}'), [lastError]),
+  }[state]?.() ?? state;
+}
 
-  return [
-    fillIn(t('article.mailTo', 'to {0}'), [article.to]),
-    article.cc ? fillIn(t('article.mailCc', 'cc {0}'), [article.cc]) : null,
-    sending.bcc ? fillIn(t('article.mailBcc', 'bcc {0}'), [sending.bcc]) : null,
-    state,
-  ].filter(Boolean).join(' · ');
+/** Whom an article went to by mail and how far its sending has come, or null for one that went to nobody. */
+function mailFacts(article) {
+  const facts = [
+    [fieldName('recipient'), article.to],
+    [fieldName('cc'), article.cc],
+    [fieldName('bcc'), article.sending?.bcc],
+    [t('article.sending', 'Sending'), article.sending && sendingWords(article.sending)],
+  ].filter(([, value]) => value);
+
+  return facts.length ? el('dl', { class: 'ticket-facts' },
+    ...facts.flatMap(([term, value]) => [el('dt', { text: term }), el('dd', { text: value })])) : null;
+}
+
+/** Whom an article is by, as the staff is told: the application, whom a message came from, or an account by its name - or by its number once it is erased. */
+function writerOf(article) {
+  if (article.sender === 'system') return t('history.bySystem', 'the system');
+
+  return article.from || article.authorName || (article.authorId ? `#${article.authorId}` : '–');
+}
+
+/** Draws what was written in a ticket as the staff reads it, a note on a ground of its own among what went out and came in. */
+function drawArticles(ticket, articles) {
+  const section = $('#ticket-conversation');
+  const forwards = canWorkOn(ticket) && me?.sendsMail;
+
+  drawConversation(section, articles, (article, place) => {
+    const files = article.attachments?.length ?? 0;
+
+    return {
+      by: writerOf(article),
+      is: [
+        article.sender === 'customer' ? 'outside' : 'inside',
+        ...article.customerVisible ? ['customer'] : [],
+        ...article.unread ? ['unread'] : [],
+        ...article.authorId === me.user?.id ? ['own'] : [],
+      ],
+      tinted: article.channel === 'note',
+      number: place + 1,
+      signs: [
+        article.unread ? el('span', { class: 'unread-mark', text: t('conversation.unread', 'Unread') }) : null,
+        article.customerVisible ? articleSign({ name: 'people' }, t('ticket.customerVisible', 'Visible in the customer portal')) : null,
+        channelSign(article),
+        article.sending?.state === 'failed' ? articleSign({ name: 'warning', tone: 'red' }, sendingWords(article.sending)) : null,
+        files ? articleSign({ name: 'clip' }, fillIn(t('conversation.files', 'Attached files: {0}'), [fmtCount(files)]), fmtCount(files)) : null,
+      ],
+      noted: article.minutes ? `${t('ticket.accounted', 'Time noted')}: ${fmtTimeNoted(article.minutes)}` : '',
+      facts: mailFacts(article),
+      does: forwards ? el('div', { class: 'row' }, el('button', {
+        type: 'button', class: 'link', text: t('article.forward', 'Forward'), onclick: () => forwardArticle(article),
+      })) : null,
+      download: (file) => downloadAttachment(ticket.id, file),
+    };
+  });
+
+  $('.conversation-bar', section).hidden = articles.length === 0;
+  offerToReadAll();
+}
+
+/** Offers to mark a ticket's articles read while one of them is not. */
+function offerToReadAll() {
+  $('#ticket-conversation [data-read-all]').hidden = !$('#ticket-articles > [data-unread]');
+}
+
+/**
+ * Marks read what stands open in the ticket's conversation, so that neither the ticket's
+ * line in the list nor a counter on the bar goes on calling it new. Open is what can be
+ * seen: nothing while the whole conversation is folded away, nor on a screen that an
+ * initial password still to be replaced keeps the reader from.
+ */
+function readWhatIsOpen() {
+  return countAsRead($$('#ticket-articles > [data-unread]').filter((card) => $('details', card).open && card.checkVisibility()));
+}
+
+/**
+ * Takes the mark off the cards and tells the server that their articles are read - by
+ * name, because one written since they were drawn has been seen by nobody. A card the bar
+ * shows because it was unread stays until the bar is asked again, or it would be gone from
+ * under whoever just opened it.
+ */
+async function countAsRead(cards) {
+  if (!cards.length) return;
+
+  for (const card of cards) {
+    delete card.dataset.unread;
+    $('.unread-mark', card).remove();
+    saidInCard.get(card).is.delete('unread');
+  }
+
+  offerToReadAll();
+
+  await api(`/tickets/${openTicketShown.id}/read`, {
+    method: 'PUT', body: JSON.stringify({ articles: cards.map((card) => Number(card.dataset.article)) }),
+  });
+  await loadTicketCounters();
+}
+
+/** Wires the conversation of the ticket that is open. An article is read as its card is opened, or the conversation it stands open in. */
+function wireArticles() {
+  const section = $('#ticket-conversation');
+  const bar = $('.conversation-bar', section);
+
+  wireConversation(section);
+  section.addEventListener('toggle', () => readWhatIsOpen().catch((err) => toastFailure(err)), true);
+
+  $('[data-read-all]', bar).addEventListener('click', () => {
+    countAsRead($$('#ticket-articles > [data-unread]')).catch((err) => toastFailure(err));
+
+    // Nothing is left to ask for, and the button that is gone had the focus.
+    bar.elements.unread.checked = false;
+    narrowConversation(section);
+    $('[data-fold]', bar).focus();
+  });
 }
 
 /** Writes the article form's text in the ticket that is open. */
@@ -197,6 +300,9 @@ function saveArticle(form) {
   }), t('msg.articleWritten', 'Written'),
   async () => {
     if (emptyTheFormOf(form, id)) showMailFields(form);
+
+    // Or a bar that asks for something else hides what was just written.
+    if (openTicketShown?.id === id) $('#form-ticket-conversation').reset();
     await readTheTicketAgain(id);
   });
 }
