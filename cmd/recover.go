@@ -27,6 +27,12 @@ const recoverTimeout = time.Minute
 // from the directory it starts in. In the image that is what docker compose exec
 // does by itself.
 func recoverSystemUser() int {
+	if err := appconfig.CheckFiles(); err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+
+		return 1
+	}
+
 	ds, configured := appconfig.LoadDatasource(appconfig.DatasourceFile)
 	if !configured {
 		ds, configured = appconfig.DatasourceFromEnvironment()

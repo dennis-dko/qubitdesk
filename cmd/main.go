@@ -329,6 +329,10 @@ func main() {
 	// go of it.
 	selfupdate.Cleanup()
 
+	if err := appconfig.CheckFiles(); err != nil {
+		die(restoreOutput, "cannot start: %v", err)
+	}
+
 	// An administered database connection is exported into the environment
 	// before GoFr reads its configuration: GoFr lets real environment
 	// variables win over its .env files, so this overrides them without

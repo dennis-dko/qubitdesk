@@ -64,9 +64,9 @@ func TestCLAUDEmdStillPointsAtWhatItSaysItDoes(t *testing.T) {
 			contains:  "netip.MustParsePrefix(",
 		},
 		{
-			reference: "internal/infrastructure/config/datasource.go:143",
-			resolved:  "internal/infrastructure/config/datasource.go",
-			line:      143,
+			reference: "internal/infrastructure/config/file.go:24",
+			resolved:  "internal/infrastructure/config/file.go",
+			line:      24,
 			contains:  "const configLocation",
 		},
 		{

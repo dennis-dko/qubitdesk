@@ -329,6 +329,10 @@ its default, and the start says so in a warning beginning `configuration:`,
 naming the setting, what it held and what applies instead. That is the line to
 look for when a setting seems to have no effect.
 
+A file that cannot be read as settings at all ends the start: a line that is not
+`NAME=value`, a quote that is never closed, a byte order mark an editor put in
+front. The start names the file and the line, and nothing of what stands in it.
+
 `APP_ENV` selects layer 2, and it has to come from the **real environment**: GoFr
 reads it before it opens any file, so setting `APP_ENV` inside `configs/.env`
 cannot select an overlay. With it unset, layer 2 falls back to

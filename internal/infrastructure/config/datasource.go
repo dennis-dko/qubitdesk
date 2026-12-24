@@ -12,9 +12,6 @@ import (
 	"strings"
 	"time"
 
-	gofrconfig "gofr.dev/pkg/gofr/config"
-	"gofr.dev/pkg/gofr/logging"
-
 	// Registered for the connection test only. GoFr opens the application's
 	// own connection; these let the settings screen probe a target before
 	// anyone restarts into it. They are the same drivers GoFr uses, so a
@@ -130,18 +127,6 @@ func (d Datasource) Validate() error {
 	}
 }
 
-// configLocation is where GoFr looks for its .env files, and therefore where
-// DatasourceFromEnvironment has to look too.
-//
-// Named exactly as GoFr names it, and unexported for the same reason it is a
-// constant at all: it mirrors an internal decision of a dependency, it is
-// resolved from the process working directory rather than from the binary, and
-// nothing outside this package has any business asking. It was ConfigLocation,
-// which was the tree's one instance of the stutter this project's own naming
-// rule forbids - config.ConfigLocation - and it had no caller to justify being
-// exported.
-const configLocation = "./configs"
-
 // DatasourceFromEnvironment reads the connection GoFr would assemble from its
 // configuration, password included.
 //
@@ -212,19 +197,6 @@ func InstallerSettings() Installer {
 			SSLMode: strings.TrimSpace(cfg.Get("DB_SSL_MODE")),
 		},
 	}
-}
-
-// gofrConfig reads the .env layering the way GoFr will, with a logger that
-// discards: this runs before the application has said anything, and "Loaded
-// config from file" twice in the first two lines invites the reader to look for
-// a bug that is not there.
-func gofrConfig() Provider {
-	location := ""
-	if _, err := os.Stat(configLocation); err == nil {
-		location = configLocation
-	}
-
-	return gofrconfig.NewEnvFile(location, logging.NewFileLogger(""))
 }
 
 // LoadDatasource reads the administered connection, if one has been saved.
