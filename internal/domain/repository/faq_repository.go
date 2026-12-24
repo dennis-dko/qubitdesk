@@ -25,6 +25,12 @@ type FAQCategoryRepository interface {
 type FAQArticleRepository interface {
 	// Search is the articles a filter takes, the latest written first.
 	Search(ctx context.Context, filter FAQFilter) ([]*model.FAQArticle, error)
+
+	// Suggest is at most limit of the articles still offered that hold any of the
+	// words, given in lower case: the one whose words count for most first, each
+	// word once at model.FAQWordInTitle or else at model.FAQWordInText, and the
+	// latest written first among equals.
+	Suggest(ctx context.Context, words []string, limit int) ([]*model.FAQSuggestion, error)
 	GetByID(ctx context.Context, id uint) (*model.FAQArticle, error)
 	Save(ctx context.Context, article *model.FAQArticle) (*model.FAQArticle, error)
 	Update(ctx context.Context, article *model.FAQArticle) (*model.FAQArticle, error)

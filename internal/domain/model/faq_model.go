@@ -49,6 +49,30 @@ type FAQArticle struct {
 	UpdatedBy *uint
 }
 
+// FAQSuggestion is an article suggested for what somebody writes about, by its
+// name: what it says is read once it is opened.
+type FAQSuggestion struct {
+	ID    uint
+	Title string
+}
+
+// What a word counts for where articles are suggested by the words they hold: an
+// article is about the words in its title and its keywords, and only mentions
+// those in its text.
+const (
+	FAQWordInTitle = 3
+	FAQWordInText  = 1
+)
+
+// The bounds of a suggestion: how many articles are suggested at once, and how
+// many words of what somebody writes about are looked for. The second is chosen
+// rather than derived: a title has fewer, and a page of text says what it is about
+// in its first.
+const (
+	MaxFAQSuggestions  = 100
+	MaxSuggestionWords = 20
+)
+
 // FAQVisibility is who may read an article, one of three.
 type FAQVisibility string
 

@@ -10588,6 +10588,33 @@
         }
       }
     },
+    "/faq/suggestions": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Suggest articles for what somebody writes about",
+        "description": "The articles still offered that hold any of the words of `about` - a ticket's title, the subject of a message - in their title, their keywords or their text, by `id` and `title`: the one that says most of them first, a word in the title or the keywords counting for more than one in the text, and the latest written first among equals; at most a hundred. Words of fewer than three letters and those every sentence is made of, `the` and `und` among them, are not looked for, nor is any after the first twenty, and a text of nothing else is suggested nothing. Takes `faq:read`.",
+        "parameters": [
+          {
+            "name": "about",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "What is written about"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The articles suggested"
+          },
+          "403": {
+            "description": "Missing permission"
+          }
+        }
+      }
+    },
     "/portal/faq/articles": {
       "get": {
         "tags": [

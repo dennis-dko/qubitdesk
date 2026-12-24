@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -120,6 +121,37 @@ func TestEveryLanguageWritesItsFigures(t *testing.T) {
 	} {
 		if got := i18n.For(tc.language).Number(tc.value); got != tc.want {
 			t.Errorf("%v in %s is %q, want %q", tc.value, tc.language, got, tc.want)
+		}
+	}
+}
+
+// Every language names its fillers - this package's filler.words, each in lower
+// case, as a word is asked about, and once, in order - and a word is a filler
+// whichever language calls it one, because a text does not say which it is in.
+func TestEveryLanguageNamesItsFillers(t *testing.T) {
+	for _, language := range i18n.Languages()[1:] {
+		words := strings.Split(i18n.Dictionary(language)["filler.words"], " ")
+
+		if len(words) < 100 {
+			t.Errorf("%s names %d fillers", language, len(words))
+		}
+
+		if !slices.IsSorted(words) || len(slices.Compact(slices.Clone(words))) != len(words) {
+			t.Errorf("the fillers of %s are not in order, each of them once", language)
+		}
+
+		for _, word := range words {
+			if strings.ToLower(word) != word || !i18n.Filler(word) {
+				t.Errorf("%s names the filler %q, which is not one as it is asked about", language, word)
+			}
+		}
+	}
+
+	for word, want := range map[string]bool{
+		"the": true, "not": true, "und": true, "über": true, "printer": false, "drucker": false, "": false,
+	} {
+		if got := i18n.Filler(word); got != want {
+			t.Errorf("that %q is a filler was answered %v, want %v", word, got, want)
 		}
 	}
 }

@@ -428,6 +428,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.POST(base+"/faq/articles", h.FAQ.CreateArticle)
 	app.PUT(base+"/faq/articles/{id}", h.FAQ.UpdateArticle)
 	app.DELETE(base+"/faq/articles/{id}", h.FAQ.DeleteArticle)
+	app.GET(base+"/faq/suggestions", h.FAQ.Suggestions)
 
 	// What is published of the knowledge base, to anybody who asks: a customer
 	// signed in to the portal reads what is meant for customers, and everybody

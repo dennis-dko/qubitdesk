@@ -1,7 +1,9 @@
 package memory
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -192,6 +194,37 @@ func (a faqArticles) Search(_ context.Context, filter repository.FAQFilter) ([]*
 	}
 
 	return found, nil
+}
+
+func (a faqArticles) Suggest(_ context.Context, words []string, limit int) ([]*model.FAQSuggestion, error) {
+	a.r.mu.Lock()
+	defer a.r.mu.Unlock()
+
+	counted := map[uint]int{}
+
+	for id, article := range a.r.articles {
+		for _, word := range words {
+			switch {
+			case !article.Valid:
+			case strings.Contains(strings.ToLower(article.Title), word), strings.Contains(strings.ToLower(article.Keywords), word):
+				counted[id] += model.FAQWordInTitle
+			case strings.Contains(strings.ToLower(article.Body), word):
+				counted[id] += model.FAQWordInText
+			}
+		}
+	}
+
+	found := slices.SortedFunc(maps.Keys(counted), func(x, y uint) int {
+		return cmp.Or(counted[y]-counted[x], a.r.articles[y].UpdatedAt.Compare(a.r.articles[x].UpdatedAt), int(y)-int(x))
+	})
+
+	suggested := make([]*model.FAQSuggestion, 0, limit)
+
+	for _, id := range found[:min(limit, len(found))] {
+		suggested = append(suggested, &model.FAQSuggestion{ID: id, Title: a.r.articles[id].Title})
+	}
+
+	return suggested, nil
 }
 
 func (a faqArticles) GetByID(_ context.Context, id uint) (*model.FAQArticle, error) {

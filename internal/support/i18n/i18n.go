@@ -110,6 +110,35 @@ func Name(language string) string {
 	return language
 }
 
+// englishFillers are English's fillers; every other language names its own as
+// filler.words.
+const englishFillers = "about above after again against all also and another any are because been before being below between " +
+	"both but can cannot could did does doing during each few for from further get gets getting had has " +
+	"have having hello her here hers him his how into its just may might more most must not now off once " +
+	"only other our out over own please same she should since some such than thanks that the their them " +
+	"then there these they this those through too under until very was were what when where which while " +
+	"who whom why will with within without working works would you your yours"
+
+var fillers = sync.OnceValue(func() map[string]bool {
+	all := map[string]bool{}
+
+	for _, language := range Languages() {
+		for _, word := range strings.Fields(For(language).Text("filler.words", englishFillers)) {
+			all[word] = true
+		}
+	}
+
+	return all
+})
+
+// Filler says whether a word, in lower case, says nothing about what a text is
+// about: the words that hold a sentence together - the, not, und - and those most
+// tickets say whatever they are about, works among them. A word any language names
+// is one, because a text does not say which language it is in.
+func Filler(word string) bool {
+	return fillers()[word]
+}
+
 // Fill puts values into a sentence where it says {0}, {1} ..., as the web
 // interface's fillIn does; a place there is no value for is left as it stands.
 func Fill(sentence string, values ...string) string {

@@ -16,9 +16,10 @@
 // workbook.* the spreadsheets, demo.* the demo data the installer can put in a
 // new database, the rest the web interface, whose words the others borrow where
 // they say the same thing - a notification says nothing else - and
-// this package's own: language.name, number.* for how a figure is written, and
+// this package's own: language.name, number.* for how a figure is written,
 // layout.* for how a day and a time are, each a Go layout written with the
-// reference day, 2 January 2006 at 15:04. Each reader's tests hold its own part
-// of every dictionary to what it says. A sentence takes its values where it says
-// {0}, {1} ...
+// reference day, 2 January 2006 at 15:04, and filler.words, the words of the
+// language that say nothing about what a text is about. Each reader's tests hold
+// its own part of every dictionary to what it says. A sentence takes its values
+// where it says {0}, {1} ...
 package i18n

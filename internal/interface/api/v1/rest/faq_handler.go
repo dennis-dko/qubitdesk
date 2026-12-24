@@ -73,6 +73,12 @@ type FAQArticleListResponse struct {
 	Visibilities []string             `json:"visibilities"`
 }
 
+// FAQSuggestionResponse is an article suggested for what somebody writes about.
+type FAQSuggestionResponse struct {
+	ID    uint   `json:"id"`
+	Title string `json:"title"`
+}
+
 // FAQArticleRequest creates or changes an article. On a change an absent field
 // stays as it was.
 type FAQArticleRequest struct {
@@ -220,6 +226,23 @@ func (h *FAQHandler) Articles(c *gofr.Context) (any, error) {
 	}
 
 	return FAQArticleListResponse{Items: items, TotalCount: uint(len(items)), Visibilities: visibilities}, nil
+}
+
+// Suggestions handles GET /api/v1/faq/suggestions?about=: the articles about
+// what is written about, by their names.
+func (h *FAQHandler) Suggestions(c *gofr.Context) (any, error) {
+	if _, err := h.authz.Require(c, model.PermFAQRead); err != nil {
+		return nil, err
+	}
+
+	suggested, err := h.faq.Suggestions(c, c.Param("about"))
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	return listOf(suggested, func(suggestion *model.FAQSuggestion) FAQSuggestionResponse {
+		return FAQSuggestionResponse{ID: suggestion.ID, Title: suggestion.Title}
+	}), nil
 }
 
 // Article handles GET /api/v1/faq/articles/{id}.

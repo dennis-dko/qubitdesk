@@ -245,6 +245,54 @@ func (r *FAQArticleRepository) Search(ctx context.Context, filter repository.FAQ
 	return articles, nil
 }
 
+// faqWordCounted is what one word counts for in an article.
+const faqWordCounted = "CASE WHEN LOWER(title) LIKE ? ESCAPE '!' OR LOWER(keywords) LIKE ? ESCAPE '!' THEN ? " +
+	"WHEN LOWER(body) LIKE ? ESCAPE '!' THEN ? ELSE 0 END"
+
+func (r *FAQArticleRepository) Suggest(
+	ctx context.Context,
+	words []string,
+	limit int,
+) ([]*model.FAQSuggestion, error) {
+	if len(words) == 0 {
+		return []*model.FAQSuggestion{}, nil
+	}
+
+	args := make([]any, 0, 5*len(words)+2)
+
+	for _, word := range words {
+		pattern := "%" + likeLiteral(word) + "%"
+		args = append(args, pattern, pattern, model.FAQWordInTitle, pattern, model.FAQWordInText)
+	}
+
+	args = append(args, true, limit)
+
+	rows, err := r.db.QueryContext(ctx, r.rebind("SELECT id, title FROM (SELECT id, title, updated_at, "+
+		faqWordCounted+strings.Repeat(" + "+faqWordCounted, len(words)-1)+" AS counted FROM faq_articles WHERE valid = ?) "+
+		"AS weighed WHERE counted > 0 ORDER BY counted DESC, updated_at DESC, id DESC LIMIT ?"), args...)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	suggested := make([]*model.FAQSuggestion, 0)
+
+	for rows.Next() {
+		var suggestion model.FAQSuggestion
+		if err := rows.Scan(&suggestion.ID, &suggestion.Title); err != nil {
+			return nil, apperror.Internal(err)
+		}
+
+		suggested = append(suggested, &suggestion)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return suggested, nil
+}
+
 func (r *FAQArticleRepository) GetByID(ctx context.Context, id uint) (*model.FAQArticle, error) {
 	article, err := scanFAQArticle(r.db.QueryRowContext(ctx,
 		r.rebind("SELECT "+faqArticleColumns+" FROM faq_articles WHERE id = ?"), id))
