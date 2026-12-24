@@ -85,16 +85,9 @@ func (s *ConfigItemApplicationService) List(
 	caller *Principal,
 	filter ConfigItemListFilter,
 ) ([]*model.ConfigItem, uint, error) {
-	if filter.Limit == 0 {
-		filter.Limit = DefaultTicketPage
-	}
-
-	if filter.Limit < 0 || filter.Limit > MaxTicketPage {
-		return nil, 0, apperror.InvalidFields("limit")
-	}
-
-	if filter.Page < 0 {
-		return nil, 0, apperror.InvalidFields("page")
+	limit, err := pageAsked(filter.Limit, filter.Page)
+	if err != nil {
+		return nil, 0, err
 	}
 
 	classes := filter.ClassIDs
@@ -112,7 +105,7 @@ func (s *ConfigItemApplicationService) List(
 	}
 
 	return s.items.List(ctx, repository.ConfigItemFilter{
-		ClassIDs: classes, Search: filter.Search, Limit: filter.Limit, Page: filter.Page,
+		ClassIDs: classes, Search: filter.Search, Limit: limit, Page: filter.Page,
 	})
 }
 

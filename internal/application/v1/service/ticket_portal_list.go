@@ -108,25 +108,16 @@ func (s *TicketApplicationService) portalSearched(
 	caller *Principal,
 	filter PortalTicketFilter,
 ) (repository.TicketFilter, error) {
-	narrowed := repository.TicketFilter{Limit: filter.Limit, Page: filter.Page}
+	limit, err := pageAsked(filter.Limit, filter.Page)
+	narrowed := repository.TicketFilter{Limit: limit, Page: filter.Page}
 
-	if narrowed.Limit == 0 {
-		narrowed.Limit = DefaultTicketPage
-	}
-
-	if narrowed.Limit < 0 || narrowed.Limit > MaxTicketPage {
-		return narrowed, apperror.InvalidFields("limit")
-	}
-
-	if narrowed.Page < 0 {
-		return narrowed, apperror.InvalidFields("page")
+	if err != nil {
+		return narrowed, err
 	}
 
 	if !slices.Contains(portalSortKeys, filter.Sort.By) {
 		return narrowed, apperror.InvalidFields("sort")
 	}
-
-	var err error
 
 	if narrowed.Sort, err = s.sorted(ctx, caller, filter.Sort); err != nil {
 		return narrowed, err

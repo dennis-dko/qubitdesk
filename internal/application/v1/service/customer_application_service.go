@@ -767,20 +767,13 @@ func otherEmails(own string, sent []string) []string {
 // customerPage is a listing's page as the repositories take it, the same bounds
 // as a page of tickets.
 func customerPage(filter CustomerListFilter) (repository.CustomerFilter, error) {
-	if filter.Limit == 0 {
-		filter.Limit = DefaultTicketPage
-	}
-
-	if filter.Limit < 0 || filter.Limit > MaxTicketPage {
-		return repository.CustomerFilter{}, apperror.InvalidFields("limit")
-	}
-
-	if filter.Page < 0 {
-		return repository.CustomerFilter{}, apperror.InvalidFields("page")
+	limit, err := pageAsked(filter.Limit, filter.Page)
+	if err != nil {
+		return repository.CustomerFilter{}, err
 	}
 
 	page := repository.CustomerFilter{
-		Search: filter.Search, ValidOnly: filter.ValidOnly, Limit: filter.Limit, Page: filter.Page,
+		Search: filter.Search, ValidOnly: filter.ValidOnly, Limit: limit, Page: filter.Page,
 	}
 
 	if filter.OrganisationID != 0 {

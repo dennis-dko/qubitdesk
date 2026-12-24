@@ -61,15 +61,13 @@ func pageOf(c *gofr.Context) (limit, offset uint, err error) {
 // because it reads ids, and there zero is how "not given" arrives. An offset of
 // zero is what every first page sends, so a listing answered its own opening
 // request with "invalid parameter(s): offset".
-//
-// Read at the destination's width for the same reason parseUint gives.
 func queryCount(c *gofr.Context, name string) (uint, error) {
 	raw := strings.TrimSpace(c.Param(name))
 	if raw == "" {
 		return 0, nil
 	}
 
-	v, err := strconv.ParseUint(raw, 10, strconv.IntSize)
+	v, err := strconv.ParseUint(raw, 10, numberBits)
 	if err != nil {
 		return 0, apperror.InvalidFields(name)
 	}

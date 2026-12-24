@@ -125,22 +125,16 @@ func queryInt(c *gofr.Context, name string, fallback int) int {
 	return v
 }
 
+// numberBits is how wide a number of a request is read: as wide as an id can be,
+// which PostgreSQL and MySQL keep in thirty-two bits with a sign. A larger one
+// names no row, and handed on it came back as the server's own failure, "out of
+// range for type integer". It fits a uint on every platform as well, so nothing
+// wraps on the way in and is answered about another row.
+const numberBits = 31
+
+// parseUint reads an id, refusing by the name it was sent as what cannot be one.
 func parseUint(raw, field string) (uint, error) {
-	// Read at the size it is being put into, rather than at sixty-four and
-	// checked afterwards.
-	//
-	// This returns a uint, which is sixty-four bits on everything this ships for
-	// and thirty-two on something it does not - and there a value read at
-	// sixty-four wraps on the way in, so an id past four billion arrives as a
-	// different, valid-looking id and the request is answered about the wrong
-	// row. strconv.IntSize is exactly the destination's width, so the refusal
-	// happens in the reading and there is nothing left to check.
-	//
-	// The first attempt at this compared against math.MaxUint afterwards, which
-	// is the same value as MaxUint64 on a sixty-four bit build: a comparison that
-	// cannot be true, and so no bound at all. It read like a guard and was not
-	// one.
-	v, err := strconv.ParseUint(strings.TrimSpace(raw), 10, strconv.IntSize)
+	v, err := strconv.ParseUint(strings.TrimSpace(raw), 10, numberBits)
 	if err != nil || v == 0 {
 		return 0, apperror.InvalidFields(field)
 	}

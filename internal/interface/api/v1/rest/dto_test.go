@@ -8,30 +8,17 @@ import (
 	"time"
 )
 
-// An id too large to hold is refused rather than wrapped.
-//
-// parseUint returns a uint, which is 64 bits on everything this ships for and
-// 32 on something it does not. Read at 64 and converted afterwards, a value past
-// four billion would arrive there as a different, valid-looking id and the
-// request would be answered - about the wrong row. It is read at the
-// destination's own width now, so the refusal happens in the reading.
+// An id no row can have is refused as it is read, the first past the largest one
+// a database keeps as well as one that would wrap where a uint is narrower; the
+// largest itself is an id like any other.
 func TestAnIdTooLargeToHoldIsRefused(t *testing.T) {
-	// Only where it can be: on a 64-bit platform a uint holds everything a
-	// 64-bit read can produce, so there is no number to refuse and nothing to
-	// prove. The guard exists for the platform where there is - and saying so
-	// here is better than an assertion that quietly cannot fail, which is
-	// precisely what the first version of the guard itself turned out to be.
-	if strconv.IntSize < 64 {
-		tooLarge := strconv.FormatUint(math.MaxUint64, 10)
-
+	for _, tooLarge := range []string{"2147483648", "4294967297", strconv.FormatUint(math.MaxUint64, 10)} {
 		if _, err := parseUint(tooLarge, "id"); err == nil {
-			t.Errorf("%s was accepted, which on this platform is a different row",
-				tooLarge)
+			t.Errorf("%s was accepted, which no row has", tooLarge)
 		}
 	}
 
-	// And the ordinary ones still work, so this is a ceiling rather than a wall.
-	for _, ok := range []string{"1", "42", "4294967295"} {
+	for _, ok := range []string{"1", "42", "2147483647"} {
 		if got, err := parseUint(ok, "id"); err != nil {
 			t.Errorf("%s was refused: %v", ok, err)
 		} else if strconv.FormatUint(uint64(got), 10) != ok {

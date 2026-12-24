@@ -17,16 +17,10 @@ func (s *TicketApplicationService) ListTickets(
 	caller *Principal,
 	filter TicketListFilter,
 ) ([]*model.Ticket, uint, error) {
-	if filter.Limit == 0 {
-		filter.Limit = DefaultTicketPage
-	}
+	var err error
 
-	if filter.Limit < 0 || filter.Limit > MaxTicketPage {
-		return nil, 0, apperror.InvalidFields("limit")
-	}
-
-	if filter.Page < 0 {
-		return nil, 0, apperror.InvalidFields("page")
+	if filter.Limit, err = pageAsked(filter.Limit, filter.Page); err != nil {
+		return nil, 0, err
 	}
 
 	narrowed, finds, err := s.listed(ctx, caller, filter)

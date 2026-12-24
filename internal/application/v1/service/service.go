@@ -1,6 +1,7 @@
 package service
 
 import (
+	"math"
 	"regexp"
 	"strings"
 
@@ -33,6 +34,12 @@ func paginate[T any](items []T, page, limit int) []T {
 		page = 1
 	}
 
+	// Counted in pages first: a page far enough on is past the end before its
+	// first entry is multiplied out to a number that has come round.
+	if page-1 > len(items)/limit {
+		return []T{}
+	}
+
 	start := (page - 1) * limit
 	if start >= len(items) {
 		return []T{}
@@ -41,6 +48,30 @@ func paginate[T any](items []T, page, limit int) []T {
 	end := min(start+limit, len(items))
 
 	return items[start:end]
+}
+
+// lastPage is the largest number a page is asked for by: more pages than any
+// listing has, and few enough that what stands before the last of them can be
+// counted. A number past that came round to less than none, which SQLite answers
+// with the first page and the other databases with an error of the server's.
+const lastPage = math.MaxInt32
+
+// pageAsked is how many entries a page of a listing holds, DefaultTicketPage
+// where nobody says; a size or a number no page has is refused.
+func pageAsked(limit, page int) (int, error) {
+	if limit == 0 {
+		limit = DefaultTicketPage
+	}
+
+	if limit < 0 || limit > MaxTicketPage {
+		return 0, apperror.InvalidFields("limit")
+	}
+
+	if page < 0 || page > lastPage {
+		return 0, apperror.InvalidFields("page")
+	}
+
+	return limit, nil
 }
 
 // missingOr answers a lookup that failed: with refused where the record is not

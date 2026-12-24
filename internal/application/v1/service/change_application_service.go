@@ -82,20 +82,13 @@ const normal = "3-normal"
 // List is one page of the changes the filter allows, the most recently changed
 // first, and how many it allows altogether.
 func (s *ChangeApplicationService) List(ctx context.Context, filter ChangeListFilter) ([]*model.Change, uint, error) {
-	if filter.Limit == 0 {
-		filter.Limit = DefaultTicketPage
-	}
-
-	if filter.Limit < 0 || filter.Limit > MaxTicketPage {
-		return nil, 0, apperror.InvalidFields("limit")
-	}
-
-	if filter.Page < 0 {
-		return nil, 0, apperror.InvalidFields("page")
+	limit, err := pageAsked(filter.Limit, filter.Page)
+	if err != nil {
+		return nil, 0, err
 	}
 
 	return s.changes.List(ctx, repository.ChangeFilter{
-		StateIDs: filter.StateIDs, Search: filter.Search, Limit: filter.Limit, Page: filter.Page,
+		StateIDs: filter.StateIDs, Search: filter.Search, Limit: limit, Page: filter.Page,
 	})
 }
 
