@@ -37,11 +37,13 @@ type Attachment struct {
 
 // AttachmentName is the name a file is kept under: the last part of what was
 // sent, without a folder a client put in front of it or anything unprintable,
-// bounded to its column, and "attachment" where nothing is left of it.
+// bounded to its column, and "attachment" where nothing is left of it. A sign that
+// turns the letters after it round goes as well: with one in it, a program sent as
+// "invoice", the sign and "fdp.exe" reads as "invoiceexe.pdf" wherever it is listed.
 func AttachmentName(sent string) string {
 	name := sent[strings.LastIndexAny(sent, `/\`)+1:]
 	name = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
 			return -1
 		}
 
