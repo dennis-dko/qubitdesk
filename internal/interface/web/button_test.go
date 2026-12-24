@@ -47,7 +47,7 @@ func TestEveryRowDeletionGoesThroughTheSharedButton(t *testing.T) {
 	// The derivation itself, in both directions: the button records what it would
 	// delete, and the column reads it back.
 	for _, needed := range []string{"button.deletes = { label, path, message, after, things }",
-		"row.querySelectorAll('button.danger')", "box.deletes = deletes"} {
+		"$$('button.danger', row).find((button) => button.deletes)?.deletes", "box.picks = picks"} {
 		if !strings.Contains(js, needed) {
 			t.Errorf("app.js no longer contains %q, so the checkbox column and the delete "+
 				"buttons are no longer the same decision", needed)

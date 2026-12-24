@@ -381,16 +381,23 @@ func TestTheAccountTableOffersTheSameSelection(t *testing.T) {
 			"must not be one of them", got)
 	}
 
-	// Select all reaches exactly those two, rather than the row it cannot delete.
-	p.run("select all", p.click(`#table-users thead input.pick-all`),
-		chromedp.WaitVisible(".bulk-bar.shown", chromedp.ByQuery))
+	// Select all reaches exactly those two, rather than the row it cannot delete, and the
+	// bar says how many they are and what a press does in the language chosen last.
+	for _, reads := range []struct{ language, count, press string }{
+		{"de", "2 ausgewählt", "Ausgewählte löschen"},
+		{"en", "2 selected", "Delete selected"},
+	} {
+		p.chooseLanguage(reads.language)
+		p.run("select all", p.click(`#table-users thead input.pick-all`),
+			chromedp.WaitVisible(".bulk-bar.shown", chromedp.ByQuery))
 
-	if got := p.count("#table-users tbody input.row-pick:checked"); got != 2 {
-		t.Errorf("select all ticked %d rows, want 2", got)
-	}
+		if got := p.count("#table-users tbody input.row-pick:checked"); got != 2 {
+			t.Errorf("select all ticked %d rows, want 2", got)
+		}
 
-	if count := p.text(".bulk-bar.shown .bulk-count"); !strings.Contains(count, "2") {
-		t.Errorf("the bar says %q, which does not name the two rows that are ticked", count)
+		if count, press := p.text(".bulk-bar.shown .bulk-count"), p.text(".bulk-bar.shown button.danger"); count != reads.count || press != reads.press {
+			t.Errorf("in %q the bar says %q and offers %q, want %q and %q", reads.language, count, press, reads.count, reads.press)
+		}
 	}
 }
 

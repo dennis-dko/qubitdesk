@@ -2694,7 +2694,7 @@ const fmtHours = (n) => `${fmtNumber(n)} ${t('unit.hours', 'h')}`;
  */
 function fillTable(tbody, rows, columnCount, emptyText) {
   // Before the rows go in, while they can still be read for delete buttons.
-  const picking = prepareBulkDelete(tbody, rows);
+  const picking = prepareSelection(tbody, rows);
 
   const kept = rowMenuToKeep(tbody);
   foldRowActions(rows);
@@ -3113,34 +3113,32 @@ function bulkBarOf(table) {
 }
 
 /**
- * Gives a table a leading column of checkboxes, when any of its rows offers
- * deletion, plus the bar that acts on them.
+ * Gives a table a leading column of checkboxes, when any of its rows can be
+ * ticked, plus the bar that acts on them.
  *
  * Driven entirely by what the rows contain, so there is no list anywhere of which
- * tables have this. A table of rows nobody may delete - the preview of a file about
- * to be imported, the runs of the directory synchronisation - is left exactly as it
- * was, and a table that grows a delete button later gets this without being told.
+ * tables have this: a row can be ticked where it offers its deletion, or where it
+ * says itself what ticking it takes - its `picks`, with a label at the least - in a
+ * table whose ticked rows are for something else. A table of rows nobody may delete -
+ * the preview of a file about to be imported, the runs of the directory
+ * synchronisation - is left exactly as it was, and a table that grows a delete button
+ * later gets this without being told.
  *
  * Returns whether the column is there, because the empty row's colspan has to
  * know.
  */
-function prepareBulkDelete(tbody, rows) {
+function prepareSelection(tbody, rows) {
   const table = tbody.closest('table');
   if (!table) return false;
 
-  // Which rows carry a deletion, and what it is. Every .danger button is
+  // Which rows can be ticked, and what that takes. Every .danger button is
   // considered, not just the first: a row may offer more than one dangerous
   // thing, and only one of them is the deletion.
-  const deletions = new Map();
+  const pickable = new Map();
   for (const row of rows) {
-    if (!row.querySelectorAll) continue;
+    const picks = row.picks ?? $$('button.danger', row).find((button) => button.deletes)?.deletes;
 
-    for (const button of row.querySelectorAll('button.danger')) {
-      if (button.deletes) {
-        deletions.set(row, button.deletes);
-        break;
-      }
-    }
+    if (picks) pickable.set(row, picks);
   }
 
   // This selection's column is the one holding its select-all box. An import's
@@ -3150,8 +3148,8 @@ function prepareBulkDelete(tbody, rows) {
   const head = table.tHead && table.tHead.rows[0];
   const column = head?.querySelector('.pick-all')?.closest('th') ?? null;
 
-  if (deletions.size === 0) {
-    // Nothing deletable this time round - a filter that matched only other
+  if (pickable.size === 0) {
+    // Nothing to tick this time round - a filter that matched only other
     // people's entries, say. The column goes rather than standing there with
     // nothing in it.
     if (column) column.remove();
@@ -3163,21 +3161,21 @@ function prepareBulkDelete(tbody, rows) {
   }
 
   for (const row of rows) {
-    const deletes = deletions.get(row);
+    const picks = pickable.get(row);
 
-    // A row nobody may delete still gets the cell, so the columns line up. It
+    // A row that cannot be ticked still gets the cell, so the columns line up. It
     // simply has nothing in it to tick.
     const cell = el('td', { class: 'pick' });
 
-    if (deletes) {
+    if (picks) {
       const box = el('input', {
         type: 'checkbox',
         class: 'row-pick',
-        'aria-label': `${t('bulk.pick', 'Select')}: ${deletes.label}`,
+        'aria-label': `${t('bulk.pick', 'Select')}: ${picks.label}`,
         onchange: () => refreshBulkBar(table),
       });
 
-      box.deletes = deletes;
+      box.picks = picks;
 
       // In a label, which passes a tap on to its box: the room around the box is
       // what makes it something a finger can hit, and the box keeps its size.
@@ -3215,7 +3213,24 @@ function prepareBulkDelete(tbody, rows) {
   return true;
 }
 
-/** The bar that says how many rows are ticked and offers to delete them. */
+/**
+ * What ticked rows are for in a table that says nothing else as its `forTicked`: the word
+ * on the bar's button, the button's class, and what a press runs, given what the ticked
+ * rows take and the button.
+ */
+const DELETE_TICKED = { word: () => t('bulk.delete', 'Delete selected'), kind: 'danger', run: deleteTicked };
+
+/** What the ticked rows of a table are for. */
+const forTicked = (table) => table.forTicked ?? DELETE_TICKED;
+
+/** Does with a table's ticked rows what they are for. */
+function useTicked(table, button) {
+  const picked = $$('tbody .row-pick', table).filter((box) => box.checked).map((box) => box.picks);
+
+  if (picked.length > 0) forTicked(table).run(picked, button);
+}
+
+/** The bar that says how many rows are ticked and offers what they are for. */
 function ensureBulkBar(table) {
   const existing = bulkBarOf(table);
   if (existing) return existing;
@@ -3231,8 +3246,9 @@ function ensureBulkBar(table) {
       spriteIcon('icon-close')),
     el('span', { class: 'bulk-count' }));
 
-  // The destructive answer last, at the end of the bar, away from the way out.
-  bar.append(el('button', { type: 'button', class: 'danger', onclick: () => runBulkDelete(table) }));
+  // What they are for last, at the end of the bar, away from the way out.
+  const { kind } = forTicked(table);
+  bar.append(el('button', { type: 'button', class: kind, 'data-for-ticked': '', onclick: (e) => useTicked(table, e.currentTarget) }));
 
   // Under the table rather than above it. Above, it came in with the first tick
   // and pushed the table down under the pointer that had just ticked a row, which
@@ -3270,7 +3286,7 @@ function refreshBulkBar(table) {
   bar.querySelector('.bulk-clear').setAttribute('aria-label', t('bulk.clear', 'Clear the selection'));
   bar.querySelector('.bulk-count').textContent = t('bulk.count', '{n} selected')
     .replace('{n}', String(picked.length));
-  bar.querySelector('button.danger').textContent = t('bulk.delete', 'Delete selected');
+  bar.querySelector('[data-for-ticked]').textContent = forTicked(table).word();
 
   const all = table.querySelector('thead .pick-all');
   if (all) {
@@ -3283,7 +3299,7 @@ function refreshBulkBar(table) {
 }
 
 /**
- * Deletes every ticked row, one after another.
+ * Deletes what the ticked rows take, one after another.
  *
  * Sequentially, and through the ordinary single-row endpoint. There is no bulk
  * endpoint on purpose: each row goes through the same rules, ownership check and
@@ -3294,13 +3310,7 @@ function refreshBulkBar(table) {
  * A refusal partway does not stop the rest. Eight of ten deleted, with the two
  * refusals named, is more use than eight silently undone.
  */
-async function runBulkDelete(table) {
-  const picked = [...table.querySelectorAll('tbody .row-pick')]
-    .filter((box) => box.checked)
-    .map((box) => box.deletes);
-
-  if (picked.length === 0) return;
-
+async function deleteTicked(picked) {
   const shown = picked.slice(0, 5).map((item) => item.label);
   if (picked.length > shown.length) shown.push('…');
 
