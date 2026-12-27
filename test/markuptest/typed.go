@@ -42,7 +42,7 @@ var Typed = []struct {
 	{"a sign ahead", `<p>a|bc</p>`, "<Delete>", `<p>a|c</p>`},
 	{"the last sign, and one for it", `<p>a<strong>b|</strong></p>`, "<Backspace>c", `<p>a<strong>c|</strong></p>`},
 	{"a sign and one more", `<p>a<strong>b|</strong></p>`, "<Backspace><Backspace>c", `<p>c|</p>`},
-	{"a word at once", `<p>ab |cd ef</p>`, "<Ctrl+Delete>x", `<p>ab x|ef</p>`},
+	{"a word at once", `<p>ab |cd</p><p>ef</p>`, "<Ctrl+Delete>x", `<p>ab x|</p><p>ef</p>`}, // one in a line takes the space behind it along on some systems
 	{"a word in bold at once", `<p>ab <strong>|cd</strong></p>`, "<Ctrl+Delete>e", `<p>ab <strong>e|</strong></p>`},
 	{"the end of the line above", `<p>a</p><p>|b</p>`, "<Backspace>", `<p>a|b</p>`},
 	{"the line below", `<p>a|</p><p>b</p>`, "<Delete>", `<p>a|b</p>`},
