@@ -154,6 +154,79 @@ func TestAFileTheTextHasNoPlaceForStandsBesideIt(t *testing.T) {
 	}
 }
 
+// A forward takes the pictures of the article's text along where it quotes them, each to
+// its place in the quote, and leaves behind what somebody took out of it before sending -
+// or never quoted, as the text itself - while the files beside the text always go.
+func TestAForwardTakesThePicturesItQuotes(t *testing.T) {
+	const (
+		page   = `<p>See <img src="cid:jam@page" alt="the jam">.</p>`
+		quoted = `<p>Can you have a look?</p><blockquote><p>See <img src="cid:jam@page" alt="the jam">.</p></blockquote>`
+	)
+
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	tickets := f.tickets.WithOutgoing(aServer)
+
+	for name, tc := range map[string]struct {
+		words, markup *string
+		says          string
+		files, ids    []string
+	}{
+		"quoted with its picture": {nil, ptr(quoted), quoted, []string{"jam.log", "jam.png"}, []string{"", "jam@page"}},
+		"the picture taken out": {
+			nil, ptr(`<blockquote><p>See it.</p></blockquote>`), `<blockquote><p>See it.</p></blockquote>`, []string{"jam.log"}, []string{""},
+		},
+		"nothing quoted": {ptr("Can you have a look?"), nil, "", []string{"jam.log"}, []string{""}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ticket := f.open(t, f.agent, f.desk, "Printer")
+
+			original, err := tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+				BodyHTML: ptr(page), Files: []command.AttachedFile{
+					{Name: "jam.log", Type: "text/plain", Content: []byte("page 3")}, pictured("jam.png", "jam@page", pngSign),
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			before := len(filesNamed(t, f.repo.History, ticket.ID))
+
+			forwarded, err := tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+				Channel: ptr("email"), To: ptr("vendor@example.com"), Forwards: &original.ID, Body: tc.words, BodyHTML: tc.markup,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if forwarded.BodyHTML != tc.says {
+				t.Errorf("the forward says %q, want %q", forwarded.BodyHTML, tc.says)
+			}
+
+			kept, err := f.repo.Attachments(ctx, ticket.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var files, ids []string
+
+			for _, file := range kept {
+				if file.ArticleID == forwarded.ID {
+					files, ids = append(files, file.Filename), append(ids, file.ContentID)
+				}
+			}
+
+			if !slices.Equal(files, tc.files) || !slices.Equal(ids, tc.ids) {
+				t.Errorf("the forward keeps %v called %q, want %v called %q", files, ids, tc.files, tc.ids)
+			}
+
+			if named := filesNamed(t, f.repo.History, ticket.ID)[before:]; !slices.Equal(named, []string{"jam.log"}) {
+				t.Errorf("the history names %v as sent along, want the log alone", named)
+			}
+		})
+	}
+}
+
 // A picture is a file like any other to the bounds of what an article may bring, and
 // one that is refused is said so rather than read as a text with nothing in it.
 func TestAPictureIsBoundedAsAnyFileIs(t *testing.T) {

@@ -105,6 +105,17 @@ func readWhole(field, words, markup string, longest int) (readWords, readMarkup 
 	return valueOf(text.words), valueOf(text.markup), refused
 }
 
+// picturesOf is what a text's markup calls its pictures by, asked before the files it
+// comes with are known. Markup longer than any may be names none: the text is refused for
+// it where it is read, and that bound is there so that nobody has it parsed.
+func picturesOf(markup *string) []string {
+	if len(valueOf(markup)) > model.MaxMarkupLength {
+		return nil
+	}
+
+	return richtext.Parse(valueOf(markup)).Pictures()
+}
+
 // into writes the text over the one kept in words and markup.
 func (t writtenText) into(words, markup *string) {
 	if t.words != nil {

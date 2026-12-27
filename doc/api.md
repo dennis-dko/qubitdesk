@@ -79,6 +79,10 @@ WebP or a BMP can stand in a text; any other file, and a picture the markup
 does not name, stands beside it. The article answers with the same `contentId`
 on the file, whose bytes are where every file's are.
 
+An article that forwards another takes its files along without their being sent
+again - but a picture of its text only where the forward's own `bodyHtml` shows
+it as well, by the same `contentId`.
+
 ## Connecting an AI assistant
 
 `/api/v1/mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io),

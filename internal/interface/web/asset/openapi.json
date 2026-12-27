@@ -12986,7 +12986,7 @@
           },
           "forwards": {
             "type": "integer",
-            "description": "With the channel email: an article of the same ticket this forwards - its files go along, the message answers nothing, and the customer sees it only with customerVisible"
+            "description": "With the channel email: an article of the same ticket this forwards - its files go along, a picture of its text only where the `bodyHtml` shows it too, the message answers nothing, and the customer sees it only with customerVisible"
           }
         }
       },

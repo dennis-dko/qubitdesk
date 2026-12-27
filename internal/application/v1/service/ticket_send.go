@@ -225,7 +225,9 @@ func forwardSubject(forwarded *model.Article, ticket *model.Ticket) string {
 // forwarding is the article of the ticket's a request forwards, none where it
 // forwards none, and the files it is written with: those it was given, and the
 // forwarded article's, read whole from where they are kept rather than sent again.
-// Only mail forwards.
+// A picture of that article's text goes along only where the forward shows it: one
+// taken out of the quote is one whoever forwards it does not want to pass on, and
+// nothing on their screen would say that it went. Only mail forwards.
 func (s *TicketApplicationService) forwarding(
 	ctx context.Context,
 	ticketID uint,
@@ -249,10 +251,10 @@ func (s *TicketApplicationService) forwarding(
 		return nil, nil, err
 	}
 
-	files := slices.Clone(cmd.Files)
+	files, shown := slices.Clone(cmd.Files), picturesOf(cmd.BodyHTML)
 
 	for _, listed := range kept {
-		if listed.ArticleID != forwarded.ID {
+		if listed.ArticleID != forwarded.ID || (listed.ContentID != "" && !slices.Contains(shown, listed.ContentID)) {
 			continue
 		}
 
@@ -261,7 +263,9 @@ func (s *TicketApplicationService) forwarding(
 			return nil, nil, err
 		}
 
-		files = append(files, command.AttachedFile{Name: file.Filename, Type: file.ContentType, Content: file.Content})
+		files = append(files, command.AttachedFile{
+			Name: file.Filename, Type: file.ContentType, ContentID: file.ContentID, Content: file.Content,
+		})
 	}
 
 	return forwarded, files, nil
