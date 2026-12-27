@@ -12,11 +12,13 @@ import (
 
 // articleRequests are the requests that write an article, each in a ticket Carl
 // follows; they answer the ticket it was written in.
-var articleRequests = map[string]func(f portalTickets, ticket uint, words, markup *string) (uint, error){
-	"an agent opening a ticket": func(f portalTickets, _ uint, words, markup *string) (uint, error) {
+var articleRequests = map[string]func(
+	f portalTickets, ticket uint, words, markup *string, files ...command.AttachedFile,
+) (uint, error){
+	"an agent opening a ticket": func(f portalTickets, _ uint, words, markup *string, files ...command.AttachedFile) (uint, error) {
 		opened, err := f.tickets.CreateTicket(context.Background(), f.agent, command.CreateTicketCommand{
 			Title: ptr("Printer"), QueueID: &f.desk.ID, ContactID: &f.carl.ID,
-			CustomerVisible: true, Body: words, BodyHTML: markup,
+			CustomerVisible: true, Body: words, BodyHTML: markup, Files: files,
 		})
 		if err != nil {
 			return 0, err
@@ -24,16 +26,16 @@ var articleRequests = map[string]func(f portalTickets, ticket uint, words, marku
 
 		return opened.ID, nil
 	},
-	"an agent answering": func(f portalTickets, ticket uint, words, markup *string) (uint, error) {
+	"an agent answering": func(f portalTickets, ticket uint, words, markup *string, files ...command.AttachedFile) (uint, error) {
 		_, err := f.tickets.AddArticle(context.Background(), f.agent, ticket, command.AddArticleCommand{
-			CustomerVisible: true, Body: words, BodyHTML: markup,
+			CustomerVisible: true, Body: words, BodyHTML: markup, Files: files,
 		})
 
 		return ticket, err
 	},
-	"a customer opening a ticket": func(f portalTickets, _ uint, words, markup *string) (uint, error) {
+	"a customer opening a ticket": func(f portalTickets, _ uint, words, markup *string, files ...command.AttachedFile) (uint, error) {
 		opened, err := f.tickets.OpenFromPortal(context.Background(), f.customer, command.PortalTicketCommand{
-			Title: ptr("Printer"), Body: words, BodyHTML: markup,
+			Title: ptr("Printer"), Body: words, BodyHTML: markup, Files: files,
 		})
 		if err != nil {
 			return 0, err
@@ -41,9 +43,9 @@ var articleRequests = map[string]func(f portalTickets, ticket uint, words, marku
 
 		return opened.ID, nil
 	},
-	"a customer answering": func(f portalTickets, ticket uint, words, markup *string) (uint, error) {
+	"a customer answering": func(f portalTickets, ticket uint, words, markup *string, files ...command.AttachedFile) (uint, error) {
 		_, err := f.tickets.AnswerFromPortal(context.Background(), f.customer, ticket, command.PortalAnswerCommand{
-			Body: words, BodyHTML: markup,
+			Body: words, BodyHTML: markup, Files: files,
 		})
 
 		return ticket, err

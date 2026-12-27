@@ -4259,7 +4259,7 @@
                   },
                   "bodyHtml": {
                     "type": "string",
-                    "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same"
+                    "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code - and with the pictures among its `attachments`, each where an `<img src=\"cid:...\">` names it by its `contentId`; any other picture is said in its words. What it says becomes the `body`; sent beside one it has to say the same"
                   },
                   "minutes": {
                     "type": "integer",
@@ -10394,7 +10394,7 @@
                   },
                   "bodyHtml": {
                     "type": "string",
-                    "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same"
+                    "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code - and with the pictures among its `attachments`, each where an `<img src=\"cid:...\">` names it by its `contentId`; any other picture is said in its words. What it says becomes the `body`; sent beside one it has to say the same"
                   },
                   "attachments": {
                     "type": "array",
@@ -10518,7 +10518,7 @@
                   },
                   "bodyHtml": {
                     "type": "string",
-                    "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same"
+                    "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code - and with the pictures among its `attachments`, each where an `<img src=\"cid:...\">` names it by its `contentId`; any other picture is said in its words. What it says becomes the `body`; sent beside one it has to say the same"
                   },
                   "attachments": {
                     "type": "array",
@@ -12958,7 +12958,7 @@
           },
           "bodyHtml": {
             "type": "string",
-            "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code. What it says becomes the `body`; sent beside one it has to say the same"
+            "description": "The `body` as somebody formatted it, in HTML. Kept, and answered, with the formatting QubitDesk knows and nothing else: paragraphs, headings, lists, quotes, tables, links, alignment, colours and what is bold, italic, underlined, struck through, raised, lowered or code - and with the pictures among its `attachments`, each where an `<img src=\"cid:...\">` names it by its `contentId`; any other picture is said in its words. What it says becomes the `body`; sent beside one it has to say the same"
           },
           "minutes": {
             "type": "integer",
@@ -13005,6 +13005,11 @@
           "contentType": {
             "type": "string",
             "maxLength": 255
+          },
+          "contentId": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "What `bodyHtml` calls the file by where it is a picture standing in the text, as in `<img src=\"cid:jam@example.com\">` - a PNG, a JPEG, a GIF, a WebP or a BMP. A file the text has no place for, and anything that is no such picture, stands beside the text instead"
           },
           "content": {
             "type": "string",

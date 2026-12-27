@@ -21,7 +21,17 @@ func (s *TicketApplicationService) AddArticle(
 		return nil, err
 	}
 
-	article, invalid := s.article(cmd.ArticleContent, model.ArticleChannels())
+	forwarded, sent, err := s.forwarding(ctx, ticket.ID, cmd)
+	if err != nil {
+		return nil, err
+	}
+
+	files, err := writtenFiles(ticket.ID, sent)
+	if err != nil {
+		return nil, err
+	}
+
+	article, invalid := s.article(cmd.ArticleContent, model.ArticleChannels(), files)
 	if len(invalid) > 0 {
 		return nil, apperror.InvalidFields(invalid...)
 	}
@@ -35,37 +45,16 @@ func (s *TicketApplicationService) AddArticle(
 		article.Sender = model.SenderSystem
 	}
 
-	var forwarded *model.Article
-
-	if cmd.Forwards != nil {
-		if article.Channel != model.ChannelEmail {
-			return nil, apperror.InvalidFields("forwards")
-		}
-
-		if forwarded, err = s.articleOf(ctx, ticket.ID, *cmd.Forwards); err != nil {
-			return nil, err
-		}
-	}
-
 	if article.Channel == model.ChannelEmail {
 		if err := s.readyToSend(ctx, ticket, article, cmd, forwarded, now); err != nil {
 			return nil, err
 		}
 	}
 
-	files, err := s.withForwardedFiles(ctx, ticket.ID, forwarded, cmd.Files)
-	if err != nil {
-		return nil, err
-	}
-
-	if article.Files, err = writtenFiles(ticket.ID, files); err != nil {
-		return nil, err
-	}
-
 	change := historyOf(ticket.ID, now, caller)
 	change.add(model.HistoryArticle, "", string(article.Channel))
 
-	for _, file := range article.Files {
+	for _, file := range article.FilesBeside() {
 		change.add(model.HistoryAttachment, "", file.Filename)
 	}
 

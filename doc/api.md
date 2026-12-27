@@ -61,6 +61,24 @@ mailbox or a telephone, and the usual marks of words, colours among them.
 Whatever else the markup holds is left out, its words kept - for a picture its
 `alt`, in brackets - so an answer may read differently from what was sent.
 
+A ticket's article shows the pictures that come with it. Each is one of its
+`attachments` with a `contentId`, and stands where the markup names it:
+
+```json
+{
+  "bodyHtml": "<p>It stops here: <img src=\"cid:jam@example.com\" alt=\"the jam\"></p>",
+  "attachments": [
+    {"filename": "jam.png", "contentId": "jam@example.com", "content": "iVBORw0KGgo..."}
+  ]
+}
+```
+
+It may say how wide it is shown, as `width="400"`, and that the words go on
+beside it, as `class="align-left"` or `align-right`. A PNG, a JPEG, a GIF, a
+WebP or a BMP can stand in a text; any other file, and a picture the markup
+does not name, stands beside it. The article answers with the same `contentId`
+on the file, whose bytes are where every file's are.
+
 ## Connecting an AI assistant
 
 `/api/v1/mcp` speaks the [Model Context Protocol](https://modelcontextprotocol.io),

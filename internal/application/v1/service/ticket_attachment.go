@@ -2,11 +2,14 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strconv"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/support/imaging"
+	"github.com/dennis-dko/qubitdesk/internal/support/richtext"
 )
 
 // AddAttachment keeps a file with an article of a ticket the caller works on.
@@ -78,9 +81,29 @@ func writtenFiles(ticketID uint, files []command.AttachedFile) ([]*model.Attachm
 	return written, nil
 }
 
+// placed are the files an article came with, each where it stands: in the text, where
+// one of the pictures it holds is called by the file's id, and beside it otherwise. Of
+// two under one id the text shows the first.
+func placed(files []*model.Attachment, pictures []string) []*model.Attachment {
+	shown := make([]string, 0, len(pictures))
+
+	for _, file := range files {
+		if !slices.Contains(pictures, file.ContentID) || slices.Contains(shown, file.ContentID) {
+			file.ContentID = ""
+
+			continue
+		}
+
+		shown = append(shown, file.ContentID)
+	}
+
+	return files
+}
+
 // boundedAttachment is the file to keep with the article, refused where there is
 // nothing in it or more than a file may hold, with its name and type made
-// plain.
+// plain. Only a picture made of points keeps the id a text would call it by, and is
+// kept as what its first bytes say it is: it is shown to whoever opens the text.
 func boundedAttachment(ticketID, articleID uint, file command.AttachedFile) (*model.Attachment, error) {
 	if len(file.Content) == 0 {
 		return nil, apperror.Invalidf("no file was uploaded").WithCode("noFileUploaded")
@@ -91,11 +114,19 @@ func boundedAttachment(ticketID, articleID uint, file command.AttachedFile) (*mo
 			WithCode("attachmentTooLarge", model.MaxAttachmentBytes>>20)
 	}
 
-	return &model.Attachment{
+	kept := &model.Attachment{
 		ArticleID: articleID, TicketID: ticketID,
 		Filename: model.AttachmentName(file.Name), ContentType: model.AttachmentType(file.Type),
 		Size: len(file.Content), Content: file.Content,
-	}, nil
+	}
+
+	if shown := imaging.TypeOf(file.Content); shown != "" {
+		if kept.ContentID = richtext.ContentID(file.ContentID); kept.ContentID != "" {
+			kept.ContentType = shown
+		}
+	}
+
+	return kept, nil
 }
 
 // Attachments lists the files of a ticket the caller reaches, without content.

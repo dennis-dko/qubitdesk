@@ -222,25 +222,34 @@ func forwardSubject(forwarded *model.Article, ticket *model.Ticket) string {
 	return "Fwd: " + subject
 }
 
-// withForwardedFiles are the files an article is written with: those it was
-// given, and the files of the article it forwards, read whole from where they
-// are kept rather than sent again.
-func (s *TicketApplicationService) withForwardedFiles(
+// forwarding is the article of the ticket's a request forwards, none where it
+// forwards none, and the files it is written with: those it was given, and the
+// forwarded article's, read whole from where they are kept rather than sent again.
+// Only mail forwards.
+func (s *TicketApplicationService) forwarding(
 	ctx context.Context,
 	ticketID uint,
-	forwarded *model.Article,
-	given []command.AttachedFile,
-) ([]command.AttachedFile, error) {
-	if forwarded == nil {
-		return given, nil
+	cmd command.AddArticleCommand,
+) (*model.Article, []command.AttachedFile, error) {
+	if cmd.Forwards == nil {
+		return nil, cmd.Files, nil
+	}
+
+	if strings.TrimSpace(valueOf(cmd.Channel)) != string(model.ChannelEmail) {
+		return nil, nil, apperror.InvalidFields("forwards")
+	}
+
+	forwarded, err := s.articleOf(ctx, ticketID, *cmd.Forwards)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	kept, err := s.tickets.Attachments(ctx, ticketID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	files := slices.Clone(given)
+	files := slices.Clone(cmd.Files)
 
 	for _, listed := range kept {
 		if listed.ArticleID != forwarded.ID {
@@ -249,13 +258,13 @@ func (s *TicketApplicationService) withForwardedFiles(
 
 		file, err := s.tickets.Attachment(ctx, listed.ID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 
 		files = append(files, command.AttachedFile{Name: file.Filename, Type: file.ContentType, Content: file.Content})
 	}
 
-	return files, nil
+	return forwarded, files, nil
 }
 
 // hooked is the subject an answer goes out under: the one written, or "Re:" and

@@ -40,11 +40,12 @@ func (s *TicketApplicationService) workable(ctx context.Context, caller *Princip
 	return queue, nil
 }
 
-// article is the article a request describes, and the fields it cannot be stored
-// with.
+// article is the article a request describes, with the files it came with, and the
+// fields it cannot be stored with.
 func (s *TicketApplicationService) article(
 	said command.ArticleContent,
 	channels []model.Channel,
+	files []*model.Attachment,
 ) (*model.Article, []string) {
 	var invalid []string
 
@@ -68,7 +69,7 @@ func (s *TicketApplicationService) article(
 		invalid = append(invalid, "subject")
 	}
 
-	invalid = append(invalid, articleText(article, said.Body, said.BodyHTML)...)
+	invalid = append(invalid, articleText(article, said.Body, said.BodyHTML, files)...)
 
 	if said.Minutes < 0 || said.Minutes > model.MaxArticleMinutes {
 		invalid = append(invalid, "minutes")
@@ -78,11 +79,12 @@ func (s *TicketApplicationService) article(
 }
 
 // articleText reads what a request writes in an article, an agent's and a
-// customer's alike, and answers what of it cannot be kept: an article has to say
-// something.
-func articleText(article *model.Article, words, markup *string) []string {
-	said, invalid := readText("body", words, markup, model.MaxArticleLength)
+// customer's alike, with the files it came with, and answers what of it cannot be
+// kept: an article has to say something.
+func articleText(article *model.Article, words, markup *string, files []*model.Attachment) []string {
+	said, invalid := readText("body", words, markup, model.MaxArticleLength, files...)
 	said.into(&article.Body, &article.BodyHTML)
+	article.Files = placed(files, said.pictures)
 
 	if invalid == nil && article.Body == "" {
 		invalid = []string{"body"}

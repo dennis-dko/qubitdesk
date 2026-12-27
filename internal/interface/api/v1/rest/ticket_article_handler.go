@@ -27,10 +27,12 @@ type ArticleRequest struct {
 }
 
 // ArticleFileRequest is a file an article is written with, its content in
-// base64, so that an article and its files are one request and one transaction.
+// base64, so that an article and its files are one request and one transaction. A
+// picture standing in the text says what the text calls it.
 type ArticleFileRequest struct {
 	Filename    string `json:"filename"`
 	ContentType string `json:"contentType"`
+	ContentID   string `json:"contentId"`
 	Content     []byte `json:"content"`
 }
 
@@ -38,7 +40,9 @@ type ArticleFileRequest struct {
 func attachedFiles(sent []ArticleFileRequest) []command.AttachedFile {
 	files := make([]command.AttachedFile, 0, len(sent))
 	for _, file := range sent {
-		files = append(files, command.AttachedFile{Name: file.Filename, Type: file.ContentType, Content: file.Content})
+		files = append(files, command.AttachedFile{
+			Name: file.Filename, Type: file.ContentType, ContentID: file.ContentID, Content: file.Content,
+		})
 	}
 
 	return files

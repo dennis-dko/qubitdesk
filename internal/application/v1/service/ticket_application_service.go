@@ -398,6 +398,11 @@ func (s *TicketApplicationService) CreateTicket(
 	caller *Principal,
 	cmd command.CreateTicketCommand,
 ) (*model.Ticket, error) {
+	files, err := writtenFiles(0, cmd.Files)
+	if err != nil {
+		return nil, err
+	}
+
 	var invalid []string
 
 	title := strings.TrimSpace(valueOf(cmd.Title))
@@ -413,16 +418,11 @@ func (s *TicketApplicationService) CreateTicket(
 		invalid = append(invalid, "queueId")
 	}
 
-	article, articleInvalid := s.article(cmd.ArticleContent, model.AgentChannels())
+	article, articleInvalid := s.article(cmd.ArticleContent, model.AgentChannels(), files)
 	invalid = append(invalid, articleInvalid...)
 
 	if len(invalid) > 0 {
 		return nil, apperror.InvalidFields(invalid...)
-	}
-
-	var err error
-	if article.Files, err = writtenFiles(0, cmd.Files); err != nil {
-		return nil, err
 	}
 
 	queue, err := s.workable(ctx, caller, *cmd.QueueID)

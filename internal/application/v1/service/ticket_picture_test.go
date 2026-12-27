@@ -1,0 +1,169 @@
+package service_test
+
+import (
+	"context"
+	"slices"
+	"testing"
+
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+)
+
+// pictured is a file sent as a picture of the text, which calls it by the id given.
+func pictured(name, id, content string) command.AttachedFile {
+	return command.AttachedFile{Name: name, Type: "application/octet-stream", ContentID: id, Content: []byte(content)}
+}
+
+const (
+	pngSign = "\x89PNG\r\n\x1a\n"
+	drawing = `<svg xmlns="http://www.w3.org/2000/svg"/>`
+)
+
+// A picture sent with an article stands where the text has it, whoever writes the
+// article and on whatever road: kept under the type its first bytes say, and part of
+// what the article says rather than one of its files, so the history names the files
+// beside the text alone.
+func TestAPictureStandsWhereTheTextHasIt(t *testing.T) {
+	const (
+		sent   = `<p>See <img src="cid:jam@page" width="400"> here.</p>`
+		kept   = `<p>See <img src="cid:jam@page" alt="jam.png" width="400"> here.</p>`
+		spoken = "See [jam.png] here."
+	)
+
+	ctx := context.Background()
+
+	for name, write := range articleRequests {
+		t.Run(name, func(t *testing.T) {
+			f := newPortalTickets(t)
+
+			id, err := write(f, f.forContact(t, f.carl, "Printer").ID, nil, ptr(sent),
+				command.AttachedFile{Name: "jam.log", Type: "text/plain", Content: []byte("page 3")}, pictured("jam.png", "jam@page", pngSign))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			articles, err := f.repo.Articles(ctx, id)
+			if err != nil || len(articles) == 0 {
+				t.Fatalf("the ticket holds %d articles, %v", len(articles), err)
+			}
+
+			if last := articles[len(articles)-1]; last.Body != spoken || last.BodyHTML != kept {
+				t.Errorf("it says %q, formatted %q; want %q and %q", last.Body, last.BodyHTML, spoken, kept)
+			}
+
+			files, err := f.repo.Attachments(ctx, id)
+			if err != nil || len(files) != 2 {
+				t.Fatalf("it keeps %d files, %v; want two", len(files), err)
+			}
+
+			if files[0].ContentID != "" || files[1].ContentID != "jam@page" || files[1].ContentType != "image/png" {
+				t.Errorf("it keeps %+v and %+v; want the log beside the text and the picture in it, as the PNG it is",
+					files[0], files[1])
+			}
+
+			if named := filesNamed(t, f.repo.History, id); !slices.Equal(named, []string{"jam.log"}) {
+				t.Errorf("the history names the files %v; want the log alone", named)
+			}
+		})
+	}
+}
+
+// filesNamed are the files a ticket's history says were attached.
+func filesNamed(t *testing.T, history func(context.Context, uint) ([]model.HistoryEntry, error), ticket uint) []string {
+	t.Helper()
+
+	entries, err := history(context.Background(), ticket)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var named []string
+
+	for _, entry := range entries {
+		if entry.Event == model.HistoryAttachment {
+			named = append(named, entry.NewValue)
+		}
+	}
+
+	return named
+}
+
+// A file stands in the text only where the text has a place for it and it is a picture
+// the page shows: every other one stands beside it, as one sent under no id does. A
+// picture nobody sent leaves its words, and nothing of it is kept.
+func TestAFileTheTextHasNoPlaceForStandsBesideIt(t *testing.T) {
+	const (
+		page = `<p>See <img src="cid:jam@page" alt="the jam">.</p>`
+		said = `<p>See [the jam].</p>`
+	)
+
+	ctx := context.Background()
+	f := newTicketFixture(t)
+
+	for name, tc := range map[string]struct {
+		page  string
+		files []command.AttachedFile
+		// markup is what the text is kept as - none where it is words alone - and ids what it
+		// calls each file by.
+		markup string
+		ids    []string
+	}{
+		"the text names another":                    {page, []command.AttachedFile{pictured("tray.png", "tray@page", pngSign)}, "", []string{""}},
+		"the text is words":                         {said, []command.AttachedFile{pictured("jam.png", "jam@page", pngSign)}, "", []string{""}},
+		"nobody sent it":                            {page, nil, "", nil},
+		"it is no picture":                          {page, []command.AttachedFile{pictured("jam.png", "jam@page", "page 3 jams")}, "", []string{""}},
+		"it is a drawing, which can carry a script": {page, []command.AttachedFile{pictured("jam.svg", "jam@page", drawing)}, "", []string{""}},
+		"another came under its id": {page, []command.AttachedFile{pictured("jam.png", "jam@page", pngSign), pictured("again.png", "jam@page", pngSign)},
+			page, []string{"jam@page", ""}},
+		"its id is written as a header writes it": {page, []command.AttachedFile{pictured("jam.png", " <jam@page> ", pngSign)}, page, []string{"jam@page"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ticket := f.open(t, f.agent, f.desk, "Printer")
+
+			written, err := f.tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{BodyHTML: &tc.page, Files: tc.files})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if written.Body != "See [the jam]." || written.BodyHTML != tc.markup {
+				t.Errorf("it says %q, formatted %q; want the picture's words, formatted %q", written.Body, written.BodyHTML, tc.markup)
+			}
+
+			files, err := f.repo.Attachments(ctx, ticket.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			ids := make([]string, 0, len(files))
+			beside := make([]string, 0, len(files))
+
+			for _, file := range files {
+				if ids = append(ids, file.ContentID); file.ContentID == "" {
+					beside = append(beside, file.Filename)
+				}
+			}
+
+			if !slices.Equal(ids, tc.ids) {
+				t.Errorf("its files are called %q, want %q", ids, tc.ids)
+			}
+
+			if named := filesNamed(t, f.repo.History, ticket.ID); !slices.Equal(named, beside) {
+				t.Errorf("the history names %v, want the files beside the text: %v", named, beside)
+			}
+		})
+	}
+}
+
+// A picture is a file like any other to the bounds of what an article may bring, and
+// one that is refused is said so rather than read as a text with nothing in it.
+func TestAPictureIsBoundedAsAnyFileIs(t *testing.T) {
+	f := newTicketFixture(t)
+	ticket := f.open(t, f.agent, f.desk, "Printer")
+
+	_, err := f.tickets.AddArticle(context.Background(), f.agent, ticket.ID, command.AddArticleCommand{
+		BodyHTML: ptr(`<p><img src="cid:jam@page"></p>`), Files: []command.AttachedFile{pictured("jam.png", "jam@page", "")},
+	})
+	if errorCode(err) != "noFileUploaded" {
+		t.Errorf("an article showing a picture with nothing in it answered %v, want the file refused", err)
+	}
+}

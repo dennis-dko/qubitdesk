@@ -346,7 +346,7 @@ func HistoryEvents() []HistoryEvent {
 }
 
 // OpeningHistory is what the history says of a ticket opened with its first
-// article: that it was opened, and each file the article came with.
+// article: that it was opened, and each file that came beside what the article says.
 func OpeningHistory(ticketID uint, ticket *Ticket, first *Article) []HistoryEntry {
 	opened := HistoryEntry{
 		TicketID: ticketID, At: ticket.CreatedAt, Actor: first.Sender, ActorID: ticket.CreatedBy,
@@ -355,7 +355,7 @@ func OpeningHistory(ticketID uint, ticket *Ticket, first *Article) []HistoryEntr
 
 	entries := []HistoryEntry{opened}
 
-	for _, file := range first.Files {
+	for _, file := range first.FilesBeside() {
 		opened.Event, opened.NewValue = HistoryAttachment, file.Filename
 		entries = append(entries, opened)
 	}

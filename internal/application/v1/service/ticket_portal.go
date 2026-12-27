@@ -303,6 +303,11 @@ func (s *TicketApplicationService) OpenFromPortal(
 		return nil, err
 	}
 
+	files, err := writtenFiles(0, cmd.Files)
+	if err != nil {
+		return nil, err
+	}
+
 	title := strings.TrimSpace(valueOf(cmd.Title))
 	article := &model.Article{
 		Sender: model.SenderCustomer, Channel: model.ChannelWeb, CustomerVisible: true,
@@ -315,12 +320,8 @@ func (s *TicketApplicationService) OpenFromPortal(
 		invalid = append(invalid, "title")
 	}
 
-	if invalid = append(invalid, articleText(article, cmd.Body, cmd.BodyHTML)...); len(invalid) > 0 {
+	if invalid = append(invalid, articleText(article, cmd.Body, cmd.BodyHTML, files)...); len(invalid) > 0 {
 		return nil, apperror.InvalidFields(invalid...)
-	}
-
-	if article.Files, err = writtenFiles(0, cmd.Files); err != nil {
-		return nil, err
 	}
 
 	queue, err := s.portalQueue(ctx, cmd.QueueID)
@@ -401,6 +402,11 @@ func (s *TicketApplicationService) AnswerFromPortal(
 			WithCode("ticketMergedAlready", answered)
 	}
 
+	files, err := writtenFiles(ticket.ID, cmd.Files)
+	if err != nil {
+		return nil, err
+	}
+
 	subject := strings.TrimSpace(valueOf(cmd.Subject))
 	if subject == "" {
 		subject = ticket.Title
@@ -417,12 +423,8 @@ func (s *TicketApplicationService) AnswerFromPortal(
 		invalid = append(invalid, "subject")
 	}
 
-	if invalid = append(invalid, articleText(article, cmd.Body, cmd.BodyHTML)...); len(invalid) > 0 {
+	if invalid = append(invalid, articleText(article, cmd.Body, cmd.BodyHTML, files)...); len(invalid) > 0 {
 		return nil, apperror.InvalidFields(invalid...)
-	}
-
-	if article.Files, err = writtenFiles(ticket.ID, cmd.Files); err != nil {
-		return nil, err
 	}
 
 	return s.answerAsCustomer(ctx, caller, ticket, contact, article)
@@ -487,7 +489,7 @@ func (s *TicketApplicationService) answerAsCustomer(
 	change := historyByCustomer(ticket.ID, now, caller)
 	change.add(model.HistoryArticle, "", string(article.Channel))
 
-	for _, file := range article.Files {
+	for _, file := range article.FilesBeside() {
 		change.add(model.HistoryAttachment, "", file.Filename)
 	}
 

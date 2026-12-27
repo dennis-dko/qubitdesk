@@ -1,6 +1,7 @@
 package service
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -13,6 +14,9 @@ import (
 type writtenText struct {
 	words  *string
 	markup *string
+
+	// pictures are the ids the markup calls the pictures standing in it by.
+	pictures []string
 }
 
 // readText reads what a request sends for the text it calls field: its words,
@@ -24,7 +28,11 @@ type writtenText struct {
 // one of the two would be a text nobody was shown. Words alone take away the
 // formatting there was, which was another text's, and markup sent empty takes
 // away nothing else.
-func readText(field string, words, markup *string, longest int) (writtenText, []string) {
+//
+// files are what the text came with: a picture stands in it where one of them is
+// called by its id, under the file's name where nobody said what it shows. Every other
+// one is said in its words, as each is in a text that has no files.
+func readText(field string, words, markup *string, longest int, files ...*model.Attachment) (writtenText, []string) {
 	var (
 		text writtenText
 		said string
@@ -47,8 +55,16 @@ func readText(field string, words, markup *string, longest int) (writtenText, []
 			return text, []string{field + "Html"}
 		}
 
-		document := richtext.Parse(*markup).WithoutPictures()
-		said = document.Text()
+		document := richtext.Parse(*markup).Keeping(func(id string) (string, bool) {
+			at := slices.IndexFunc(files, func(file *model.Attachment) bool { return file.ContentID == id })
+			if at < 0 {
+				return "", false
+			}
+
+			return files[at].Filename, true
+		})
+
+		said, text.pictures = document.Text(), document.Pictures()
 
 		if words != nil && strings.Join(strings.Fields(*words), " ") != strings.Join(strings.Fields(said), " ") {
 			return text, []string{field + "Html"}

@@ -107,8 +107,13 @@ type UpdateTicketCommand struct {
 // AttachedFile is a file as it arrived, with the name and the type it was sent
 // under, which the ticket service makes plain before it keeps them.
 type AttachedFile struct {
-	Name    string
-	Type    string
+	Name string
+	Type string
+
+	// ContentID is what the text the file comes with calls it by, where it is a
+	// picture standing in the text.
+	ContentID string
+
 	Content []byte
 }
 

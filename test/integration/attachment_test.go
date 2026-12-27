@@ -21,6 +21,7 @@ type attachmentResponse struct {
 	Filename    string `json:"filename"`
 	ContentType string `json:"contentType"`
 	Size        int    `json:"size"`
+	ContentID   string `json:"contentId"`
 }
 
 // A file is attached to an article over HTTP, listed with it, and downloaded
@@ -320,6 +321,82 @@ func TestATicketAndACustomersAnswerTakeTheirFilesAlongOverHTTP(t *testing.T) {
 		"body": "Too much.", "attachments": []map[string]any{{"filename": "big.bin", "content": make([]byte, 26<<20)}},
 	}); got.Status != http.StatusRequestEntityTooLarge {
 		t.Errorf("an answer carrying 26 MB was answered %d, want 413", got.Status)
+	}
+}
+
+// A picture sent with an article, an agent's or a customer's, stands in its text for
+// both of them: its file says what the text calls it, and is shown under its own type
+// where every picture is. A file beside the text is called nothing.
+func TestAPictureStandsInItsArticleOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	a, admin, agent := startWithWorker(t)
+	desk := theDesk(t, admin)
+
+	var carl struct {
+		ID uint `json:"id"`
+	}
+
+	agent.must(agent.api(http.MethodPost, "/contacts", map[string]any{"name": "Carl", "email": "carl@example.com"}),
+		http.StatusCreated, http.StatusOK).Data(t, &carl)
+
+	customer := portalCustomer(t, a, agent, carl.ID, "carl@example.com")
+
+	var ticket ticketResponse
+
+	agent.must(agent.api(http.MethodPost, "/tickets", map[string]any{
+		"title": "Printer", "queueId": desk, "contactId": carl.ID, "customerVisible": true, "body": "It jams.",
+	}), http.StatusCreated).Data(t, &ticket)
+
+	const kept = `<p>See <img src="cid:jam@page" alt="the jam">.</p>`
+
+	picture := []byte("\x89PNG\r\n\x1a\n and what follows")
+	sent := map[string]any{
+		"bodyHtml":        `<p onclick="x()">See <img src="cid:jam@page" alt="the jam" onload="x()">.</p>`,
+		"customerVisible": true,
+		"attachments": []map[string]any{
+			{"filename": "jam.log", "content": []byte("page 3")},
+			{"filename": "jam.png", "content": picture, "contentId": "jam@page"},
+		},
+	}
+
+	type article struct {
+		BodyHTML    string               `json:"bodyHtml"`
+		Attachments []attachmentResponse `json:"attachments"`
+	}
+
+	readers := map[*client]string{agent: ticketPath(ticket.ID), customer: path("/portal/tickets/", ticket.ID)}
+
+	stands := func(when string, reader *client, read article) {
+		t.Helper()
+
+		if len(read.Attachments) != 2 || read.BodyHTML != kept || read.Attachments[0].ContentID != "" ||
+			read.Attachments[1].ContentID != "jam@page" {
+			t.Fatalf("%s it reads %+v; want the picture in the text, called by its file, and the log beside it", when, read)
+		}
+
+		shown := reader.api(http.MethodGet, readers[reader]+"/attachments/"+
+			strconv.FormatUint(uint64(read.Attachments[1].ID), 10)+"/jam.png", nil)
+
+		if got := shown.Header.Get("Content-Type"); shown.Status != http.StatusOK || got != "image/png" || !bytes.Equal(shown.Body, picture) {
+			t.Errorf("%s the picture is shown with %d as %q", when, shown.Status, got)
+		}
+	}
+
+	for writer, root := range readers {
+		var written article
+
+		writer.must(writer.api(http.MethodPost, root+"/articles", sent), http.StatusCreated).Data(t, &written)
+		stands("written at "+root, writer, written)
+
+		for reader, theirs := range readers {
+			var articles struct {
+				Items []article `json:"items"`
+			}
+
+			reader.must(reader.api(http.MethodGet, theirs+"/articles", nil), http.StatusOK).Data(t, &articles)
+			stands("written at "+root+" and read at "+theirs, reader, articles.Items[len(articles.Items)-1])
+		}
 	}
 }
 

@@ -21,6 +21,10 @@ type AttachmentResponse struct {
 	Filename    string `json:"filename"`
 	ContentType string `json:"contentType"`
 	Size        int    `json:"size"`
+
+	// ContentID is what the article's text calls the file by where it is a picture
+	// standing in it, and empty for one beside it.
+	ContentID string `json:"contentId"`
 }
 
 // AttachmentRequest is the upload of one file.
@@ -31,7 +35,7 @@ type AttachmentRequest struct {
 func newAttachmentResponse(attachment *model.Attachment) AttachmentResponse {
 	return AttachmentResponse{
 		ID: attachment.ID, ArticleID: attachment.ArticleID, Filename: attachment.Filename,
-		ContentType: attachment.ContentType, Size: attachment.Size,
+		ContentType: attachment.ContentType, Size: attachment.Size, ContentID: attachment.ContentID,
 	}
 }
 

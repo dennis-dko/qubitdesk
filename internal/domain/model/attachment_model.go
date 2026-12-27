@@ -2,6 +2,7 @@ package model
 
 import (
 	"mime"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -38,6 +39,13 @@ type Attachment struct {
 	ContentID string
 
 	Content []byte
+}
+
+// FilesBeside are the files an article is written with that stand beside its text. A
+// picture standing in the text is part of what the article says, so the history does
+// not name it.
+func (a *Article) FilesBeside() []*Attachment {
+	return slices.DeleteFunc(slices.Clone(a.Files), func(file *Attachment) bool { return file.ContentID != "" })
 }
 
 // AttachmentName is the name a file is kept under: the last part of what was
