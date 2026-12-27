@@ -237,7 +237,6 @@ function saveTicket(form) {
       priorityId: value('priorityId'),
       channel: form.elements.channel.value,
       customerVisible: form.elements.customerVisible.checked,
-      ...form.elements.body.written(),
       minutes: Number(form.elements.minutes.value) || 0,
       ...(can('customers:read') && value('contactId') ? { contactId: value('contactId') } : {}),
       ...(value('serviceLevelId') ? { serviceLevelId: value('serviceLevelId') } : {}),
@@ -248,7 +247,7 @@ function saveTicket(form) {
     // nothing opened and everything in the form.
     mutate(async () => api('/tickets', {
       method: 'POST',
-      body: JSON.stringify({ ...fields, attachments: await Promise.all(files.map(fileInBase64)) }),
+      body: JSON.stringify({ ...fields, ...await textAndFiles(form.elements.body, files) }),
     }), t('msg.ticketOpened', 'Ticket opened'), (opened) => saved(opened.id, resetTicketForm));
 
     return;

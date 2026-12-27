@@ -3578,13 +3578,13 @@ function rowMenu(row, actions, said = rowName(row, actions)) {
 /** The row menu that is open, with the ⋯ that opened it, or null. */
 let rowMenuOpen = null;
 
-function openRowMenu(more, menu, index = 0, focus = true) {
+function openRowMenu(more, menu, index = 0, focus = true, spot = () => more.getBoundingClientRect()) {
   closeRowMenu();
 
   menu.hidden = false;
   if (typeof menu.showPopover === 'function') menu.showPopover();
   more.setAttribute('aria-expanded', 'true');
-  rowMenuOpen = { more, menu };
+  rowMenuOpen = { more, menu, spot };
   placeRowMenu();
 
   if (focus) rowMenuItems(menu).at(index)?.focus({ preventScroll: true });
@@ -3648,16 +3648,16 @@ function rowMenuItems(menu) {
 /**
  * Puts the open menu under its ⋯, its right edge on the ⋯'s - or its left edge on
  * that of a tool over a text or of the field an icon is chosen in, which begin at
- * the start of their row - or over it where only there is room for it. Where
- * neither side has any it takes the larger one and scrolls. It closes once the ⋯
- * is out of sight, which a menu left standing in the top layer would no longer
- * point at.
+ * the start of their row, or on the spot a picture in a text was pressed at - or over
+ * it where only there is room for it. Where neither side has any it takes the larger
+ * one and scrolls. It closes once what it was opened at is out of sight, which a menu
+ * left standing in the top layer would no longer point at.
  */
 function placeRowMenu() {
   if (!rowMenuOpen) return;
 
-  const { more, menu } = rowMenuOpen;
-  const at = more.isConnected && more.checkVisibility() ? more.getBoundingClientRect() : null;
+  const { more, menu, spot } = rowMenuOpen;
+  const at = more.isConnected && more.checkVisibility() ? spot() : null;
 
   if (!at || at.bottom < 0 || at.top > window.innerHeight) {
     closeRowMenu();
@@ -4191,8 +4191,10 @@ function forgetDraft(form, record) {
   }
 }
 
-/** Throws away every draft in this tab. */
+/** Throws away every draft in this tab, with the pictures that were put into them. */
 function forgetEveryDraft() {
+  forgetPictures();
+
   try {
     for (const key of Object.keys(window.sessionStorage)) {
       if (key.startsWith(DRAFT_PREFIX)) window.sessionStorage.removeItem(key);

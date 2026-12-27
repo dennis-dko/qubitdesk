@@ -63,8 +63,10 @@ func TestEveryToolOfTheEditorDoesWhatItIsCalled(t *testing.T) {
 		{"rule", `<p>a|</p><p>b</p>`, "", "", `<p>a</p><hr><p>|</p><p>b</p>`},
 		{"clear", `<h2 class="align-right">a <strong>[b]</strong></h2>`, "", "", `<p>a [b]</p>`},
 
-		// In a table of its own rather than here: what it opens is written in.
+		// In cases of their own rather than here: what the first opens is written in, the
+		// second needs a field that takes pictures, and the third shows the text otherwise.
 		{"link", "", "", "", ""},
+		{"picture", "", "", "", ""},
 		{"source", "", "", "", ""},
 	}
 

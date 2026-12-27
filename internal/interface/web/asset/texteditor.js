@@ -7,6 +7,9 @@
  * How the text changes is textchange.js's and texttable.js's. Here is who asks for
  * it: a tool, a key, or the browser, which says what it is about to do in a
  * beforeinput and is let through where that stays within a run of words.
+ *
+ * One whose form sends files says so, with `pictures`: pictures stand in its text then,
+ * and any other file brought to it joins those chosen beside it.
  */
 
 /** How many changes an editor can take back. */
@@ -24,9 +27,10 @@ class TextEditor extends TextField {
     this.tools = new TextTools(this);
     this.surface = el('div', { class: 'text-surface prose', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', tabindex: '0' });
     this.source = el('textarea', { class: 'text-source', form: '', spellcheck: 'false', hidden: true });
+    this.chooser = el('input', { type: 'file', form: '', accept: Object.keys(PICTURE_STARTS).join(','), multiple: true, hidden: true });
     this.surface.style.setProperty('--rows', this.getAttribute('rows') ?? '4');
 
-    this.append(this.tools.row, this.surface, this.source, this.tools.menu);
+    this.append(this.tools.row, this.surface, this.source, this.chooser, this.tools.menu);
     this.write('');
     this.listen();
   }
@@ -59,14 +63,42 @@ class TextEditor extends TextField {
     return this.kept;
   }
 
-  /** Selects what stands between two places, and scrolls to the second. */
-  select(from, to) {
+  /** Selects what stands between two places, and scrolls to the second unless it is in sight. */
+  select(from, to, inSight = false) {
     this.kept = { from, to };
     if (document.activeElement !== this.surface) this.surface.focus({ preventScroll: true });
 
     document.getSelection().setBaseAndExtent(...pointAt(from), ...pointAt(to));
-    this.reveal(to);
+    if (!inSight) this.reveal(to);
     this.tools.draw();
+  }
+
+  /** Selects a picture, and answers whether it still stands in the text. */
+  selectPicture(picture) {
+    if (!this.surface.contains(picture)) return false;
+
+    const { parentNode } = picture;
+    const from = placeOf(this.surface, parentNode, [...parentNode.childNodes].indexOf(picture));
+
+    this.select(from, { ...from, at: from.at + 1 }, true);
+
+    return true;
+  }
+
+  /** Opens the menu of a picture that is pressed, where it is pressed, for as long as that spot is in sight. */
+  pressPicture({ target, clientX, clientY, shiftKey }) {
+    if (target.localName !== 'img' || shiftKey || this.disabled) return;
+
+    const pressed = target.getBoundingClientRect();
+
+    this.selectPicture(target);
+    this.tools.open({ ...textTool('picture'), menu: pictureMenu }, false, () => {
+      const { left, top } = target.getBoundingClientRect();
+      const box = this.surface.getBoundingClientRect();
+      const height = top + clientY - pressed.top;
+
+      return height < box.top || height > box.bottom ? null : new DOMRect(left + clientX - pressed.left, height, 0, 0);
+    });
   }
 
   /** Scrolls the text as far as a place in it, and the page as far as the text. */
@@ -97,6 +129,7 @@ class TextEditor extends TextField {
       entry: entryAround(from.line),
       cell: cellAround(surface, from.line),
       quote: surface.contains(blocksBetween(surface, from, to)[0].parentElement.closest('blockquote')),
+      picture: pictureBetween(from, to),
     };
   }
 
@@ -110,7 +143,7 @@ class TextEditor extends TextField {
 
   /** Listens to what somebody does to the text, and to what the browser is about to do for them. */
   listen() {
-    const { surface, source } = this;
+    const { surface, source, chooser } = this;
     const keepIn = (e) => e.stopPropagation();
 
     // A press on the label is one on the field; a press in the field is none on the label, nor on a link in the text.
@@ -130,6 +163,7 @@ class TextEditor extends TextField {
       if (!this.pressed) this.select(this.kept.from, this.kept.to);
     });
 
+    surface.addEventListener('click', (e) => this.pressPicture(e));
     surface.addEventListener('keydown', (e) => this.press(e));
     surface.addEventListener('beforeinput', (e) => this.answer(e));
     surface.addEventListener('input', (e) => {
@@ -158,7 +192,15 @@ class TextEditor extends TextField {
       if (!e.dataTransfer.types.includes('Files')) return;
 
       e.preventDefault();
-      e.dataTransfer.dropEffect = 'none';
+      e.dataTransfer.dropEffect = this.hasAttribute('pictures') ? 'copy' : 'none';
+    });
+
+    // The press that opens the files to choose from is none in the field either, which would undo it.
+    chooser.addEventListener('click', keepIn);
+    chooser.addEventListener('change', (e) => {
+      keepIn(e);
+      this.takeFiles([...chooser.files]);
+      chooser.value = '';
     });
 
     source.addEventListener('input', (e) => {
@@ -180,7 +222,24 @@ class TextEditor extends TextField {
       if (!e.repeat || tool.run) this.tools.use(tool, true);
     } else if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && this.tab(e.shiftKey)) {
       e.preventDefault();
+    } else if (/^Arrow(Left|Right)$/.test(e.key) && !e.altKey && !e.metaKey && isWrapped(this.surface)) {
+      e.preventDefault();
+      this.walk(e);
     }
+  }
+
+  /** Answers an arrow to the side where words go on beside a picture, at which the browser would stop. */
+  walk({ key, shiftKey, ctrlKey }) {
+    const { from, to } = this.places();
+    const way = key.slice('Arrow'.length);
+    const end = way === 'Left' ? from : to;
+
+    if (isBare(from, to) || shiftKey || ctrlKey) this.move(shiftKey ? 'extend' : 'move', way, ctrlKey ? 'word' : 'character');
+    else this.select(end, end);
+
+    const { focusNode, focusOffset } = document.getSelection();
+
+    this.reveal(placeOf(this.surface, focusNode, focusOffset));
   }
 
   /**
@@ -212,7 +271,11 @@ class TextEditor extends TextField {
    * taken in, and mended, once it is there.
    */
   answer(e) {
-    if (!e.cancelable || this.composing) return;
+    if (!e.cancelable || this.composing) {
+      this.leaveToWrite();
+
+      return;
+    }
 
     const tool = textTool(TOOLS_ASKED_FOR[e.inputType]);
     const said = e.data ?? e.dataTransfer?.getData('text/plain') ?? '';
@@ -243,8 +306,20 @@ class TextEditor extends TextField {
 
   /** The places a browser would change the text between, or those of the selection where it does not say. */
   asked(e) {
+    const { from, to } = this.places();
+    const [, unit, way] = /^delete(Content|Word)(Backward|Forward)$/.exec(e.inputType) ?? [];
+
+    // What it says of a sign or a word beside a picture that words go on beside is wrong; see standAmong.
+    if (way && isBare(from, to) && isWrapped(this.surface)) {
+      const reached = this.move('extend', way, unit === 'Word' ? 'word' : 'character');
+
+      this.select(from, to, true);
+
+      return reached;
+    }
+
     const [range] = e.getTargetRanges();
-    if (!range) return this.places();
+    if (!range) return { from, to };
 
     return {
       from: placeOf(this.surface, range.startContainer, range.startOffset),
@@ -279,6 +354,25 @@ class TextEditor extends TextField {
     if (!this.goesOn(kind)) this.keep(this.step());
 
     this.typing = { kind, place: this.kept.from, time: Date.now() };
+    this.leaveToWrite();
+  }
+
+  /** Has the browser write what it is about to with every picture among the words, until it draws the page next. */
+  leaveToWrite() {
+    if (isWrapped(this.surface)) requestAnimationFrame(standAmong(this.surface));
+  }
+
+  /** Moves the cursor by a sign or a word, or that end of what is selected, past a picture as well, and answers what is selected then. */
+  move(how, way, unit) {
+    const back = standAmong(this.surface);
+
+    document.getSelection().modify(how, way, unit);
+
+    // The browser says where that is by how the text looks as it is asked first.
+    const reached = this.places();
+    back();
+
+    return reached;
   }
 
   /** Whether a sign typed or deleted here and now belongs to the same step as the one before it. */
@@ -401,9 +495,9 @@ class TextEditor extends TextField {
   }
 
   /**
-   * Puts in what somebody pastes or drops: signs in a listing, an address as a link -
-   * of the words it is meant for, where some are selected - and anything else as the
-   * text it is.
+   * Puts in what somebody pastes or drops: files, signs in a listing, an address as a
+   * link - of the words it is meant for, where some are selected - and anything else as
+   * the text it is.
    */
   paste(data) {
     const words = data.getData('text/plain').replace(/\r\n?/g, '\n');
@@ -411,16 +505,79 @@ class TextEditor extends TextField {
     const address = /^\S+$/.test(words.trim()) && linkAddress(words);
     const { from, to } = this.places();
     const listing = from.line.localName === 'pre';
+    const { files, said } = filesMeant(data, markup, words);
+    const folder = folderAmong(data);
 
-    if (address && !listing && from.line === to.line && !(isBare(from, to) && linkAround(from))) {
+    if (folder) {
+      toast(cannotBeRead(folder), 'error');
+    } else if (files.length) {
+      this.takeFiles(files, said);
+    } else if (address && !listing && from.line === to.line && !(isBare(from, to) && linkAround(from))) {
       this.apply((...at) => setLink(...at, address));
     } else if (words && (listing || !(markup || words.includes('\n')))) {
       this.type(words);
     } else {
-      const given = pastedText(markup, words);
+      const given = pastedText(this.hasAttribute('pictures') ? takePictures(markup, this.pictures) : markup, words, this.pictures);
 
       if (given.hasChildNodes()) this.apply((...at) => insertInto(...at, given));
     }
+  }
+
+  /** Takes files in as bring does. `reading` is over once they are there, for whoever sends the text before that. */
+  takeFiles(files, said) {
+    this.reading = Promise.all([this.reading, this.bring(files, said)]);
+  }
+
+  /**
+   * Puts files where the cursor is once they are read: pictures into the text, one below
+   * the other, and what a text cannot show, or a listing hold, to the files that go along
+   * with it. `said` are the words for a picture that came with some.
+   */
+  async bring(files, said) {
+    if (!this.hasAttribute('pictures')) {
+      toast(t('editor.noFiles', 'This text takes neither pictures nor files.'), 'error');
+
+      return;
+    }
+
+    const { past } = this;
+    let read;
+
+    try {
+      read = await Promise.all(files.map(pictureRead));
+    } catch (err) {
+      toastFailure(err);
+
+      return;
+    }
+
+    // By now the field may have been given another text, which they were not meant for.
+    if (this.past !== past) return;
+
+    if (!this.source.hidden) this.toggleSource();
+    if (this.places().from.line.localName === 'pre') read = [];
+
+    const pictures = read.filter(Boolean);
+    const others = files.filter((file, at) => !read[at]);
+
+    if (pictures.length) {
+      this.learn(pictures);
+      this.apply((...at) => insertInto(...at, el('div', {}, ...pictures.map(([id, picture]) => el('p', {}, pictureShown(id, picture, said))))));
+    }
+
+    if (others.length) this.attach(others);
+  }
+
+  /** Puts files to those chosen beside the text, and says so: the names of these may be out of sight. */
+  attach(files) {
+    const { files: chooser } = this.form.elements;
+    const chosen = new DataTransfer();
+
+    for (const file of [...chooser.files, ...files]) chosen.items.add(file);
+
+    chooser.files = chosen.files;
+    chooser.dispatchEvent(new Event('change', { bubbles: true }));
+    toast(fillIn(t('editor.attached', 'Attached as a file: {0}'), [files.map(({ name }) => name).join(', ')]));
   }
 
   /** Puts in a text somebody has chosen, where the cursor is or was left, to go on writing behind it. */
@@ -547,8 +704,10 @@ class TextEditor extends TextField {
     this.changed();
   }
 
-  /** Says that somebody has changed the text, as a field of the browser's says it. */
+  /** Says that somebody has changed the text, as a field of the browser's says it. A menu that is open is about the text as it was. */
   changed() {
+    if (rowMenuOpen?.menu === this.tools.menu) closeRowMenu();
+
     this.given = null;
     this.check();
     this.tools.draw();
@@ -608,6 +767,9 @@ function wireTextEditors() {
 
     (anchorNode?.closest ? anchorNode : anchorNode?.parentElement)?.closest('.text-surface')?.parentElement.follow();
   });
+
+  // Before the text itself hears of it, which cuts out of itself what is cut.
+  for (const event of ['copy', 'cut']) document.addEventListener(event, notePicturesCopied, true);
 
   redrawable('text-editors', () => $$('text-editor').forEach((editor) => editor.nameItself()), { installation: true });
 }

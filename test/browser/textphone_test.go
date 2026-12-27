@@ -39,31 +39,7 @@ func TestTheEditorIsWorkedOnATelephone(t *testing.T) {
 			for _, name := range []string{"kind", "tone", "align", "table", "link"} {
 				p.run("open "+name, p.click(tool(name)), chromedp.WaitVisible(theEditor+" .text-menu", chromedp.ByQuery))
 
-				var found []string
-
-				p.evalJSON(fmt.Sprintf(`JSON.stringify((() => {
-					const found = [];
-					const menu = document.querySelector(%q);
-					const box = menu.getBoundingClientRect();
-
-					if (box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight) {
-						found.push('stands from ' + [box.left, box.top] + ' to ' + [box.right, box.bottom]);
-					}
-
-					if (menu.scrollWidth > menu.clientWidth) found.push('scrolls sideways');
-
-					for (const entry of menu.querySelectorAll('button, input')) {
-						const least = entry.matches('.size-cell') ? 32 : 44;
-						const { height } = entry.getBoundingClientRect();
-						if (height < least) found.push((entry.textContent || entry.className || entry.type) + ' is ' + height + ' high');
-					}
-
-					if (!menu.querySelector('input') && !document.activeElement.matches('.text-surface')) found.push('takes the focus from the text');
-
-					return found.slice(0, 3);
-				})())`, theEditor+" .text-menu"), &found)
-
-				for _, problem := range found {
+				for _, problem := range p.menuFaults(theEditor) {
 					t.Errorf("in %s at %dpx the menu of %s %s", language, width, name, problem)
 				}
 
@@ -79,4 +55,37 @@ func TestTheEditorIsWorkedOnATelephone(t *testing.T) {
 			p.waitGone("#form-template")
 		}
 	}
+}
+
+// menuFaults is what is wrong with the menu an editor has open for whoever works it with a
+// finger: that it stands off the screen or scrolls sideways, that an entry is too low to be
+// pressed, or that it takes the focus from the text where nothing is written in it.
+func (p *page) menuFaults(editor string) []string {
+	p.t.Helper()
+
+	var found []string
+
+	p.evalJSON(fmt.Sprintf(`JSON.stringify((() => {
+		const found = [];
+		const menu = document.querySelector(%q);
+		const box = menu.getBoundingClientRect();
+
+		if (box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight) {
+			found.push('stands from ' + [box.left, box.top] + ' to ' + [box.right, box.bottom]);
+		}
+
+		if (menu.scrollWidth > menu.clientWidth) found.push('scrolls sideways');
+
+		for (const entry of menu.querySelectorAll('button, input')) {
+			const least = entry.matches('.size-cell') ? 32 : 44;
+			const { height } = entry.getBoundingClientRect();
+			if (height < least) found.push((entry.textContent || entry.className || entry.type) + ' is ' + height + ' high');
+		}
+
+		if (!menu.querySelector('input') && !document.activeElement.matches('.text-surface')) found.push('takes the focus from the text');
+
+		return found.slice(0, 3);
+	})())`, editor+" .text-menu"), &found)
+
+	return found
 }

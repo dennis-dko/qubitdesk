@@ -4,9 +4,9 @@
  * The tools over a formatted text: what each is called and drawn as, the key that
  * does the same, what it does, and the menus some of them open.
  *
- * A tool changes a text through textchange.js and texttable.js, asked with the two
- * places something is selected between, and never by itself: the editor it belongs
- * to makes a step of it that can be taken back, see TextEditor.apply.
+ * A tool changes a text through textchange.js, texttable.js and textpicture.js, asked
+ * with the two places something is selected between, and never by itself: the editor it
+ * belongs to makes a step of it that can be taken back, see TextEditor.apply.
  */
 
 /** The kinds of line, by the element each is written in. */
@@ -43,6 +43,20 @@ const LINE_ALIGNMENTS = {
   justify: () => t('editor.justify', 'Justify'),
 };
 
+/** The ways a picture can stand among the words of its line, by the side of it they go on beside. */
+const PICTURE_SIDES = {
+  '': () => t('editor.among', 'In the text'),
+  left: () => t('editor.wrappedLeft', 'Wrapped, on the left'),
+  right: () => t('editor.wrappedRight', 'Wrapped, on the right'),
+};
+
+/** The widths a picture is offered in pixels, the first its own. */
+const PICTURE_WIDTHS = [0, 400, 800];
+
+/** What the boxes of a picture are called. */
+const PICTURE_WORDS = () => t('editor.alternative', 'Alternative text');
+const PICTURE_WIDTH = () => t('editor.width', 'Width in pixels');
+
 /** The rows and columns a new table is offered with. */
 const TABLE_SIZES = { rows: 6, columns: 8 };
 
@@ -54,8 +68,9 @@ const LINK_PATTERN = '(https?://[^\\s\\/?#]|(mailto|tel):\\s*[^\\s?#]).*';
  * icon named after it. `mark` puts what is selected under a mark or takes it off,
  * `change` is a change of the whole selection, `menu` opens one, and `run` does
  * anything else. `on` says when a tool is pressed in and `can` when it does
- * anything, both of what the cursor stands in; see TextEditor.standing. A group
- * that is `rare` waits behind the ⋯ where there is no room for all of them.
+ * anything, both of what the cursor stands in; see TextEditor.standing. One that
+ * `needs` something is there where the field says it has it. A group that is `rare`
+ * waits behind the ⋯ where there is no room for all of them.
  */
 const TEXT_TOOLS = [
   {
@@ -98,7 +113,15 @@ const TEXT_TOOLS = [
       { tool: 'align', name: () => t('editor.align', 'Alignment'), can: ({ kind }) => kind !== 'pre', menu: alignMenu },
     ],
   },
-  { tools: [{ tool: 'link', name: () => t('editor.link', 'Link'), key: 'k', on: ({ marks }) => Boolean(marks.a), can: ({ kind }) => kind !== 'pre', menu: linkBox }] },
+  {
+    tools: [
+      { tool: 'link', name: () => t('editor.link', 'Link'), key: 'k', on: ({ marks }) => Boolean(marks.a), can: ({ kind }) => kind !== 'pre', menu: linkBox },
+      {
+        tool: 'picture', name: () => t('editor.picture', 'Picture'), needs: 'pictures', on: ({ picture }) => Boolean(picture), can: ({ kind }) => kind !== 'pre',
+        run: (editor, byKey) => editor.tools.choosePicture(byKey),
+      },
+    ],
+  },
   {
     rare: true,
     tools: [
@@ -151,7 +174,8 @@ class TextTools {
     this.editor = editor;
     this.more = el('button', { type: 'button', form: '', class: 'text-tool', 'data-more': '', tabindex: '-1', 'aria-expanded': 'false' }, spriteIcon('icon-row-more'));
     this.row = el('div', { class: 'text-tools', role: 'toolbar' },
-      ...TEXT_TOOLS.map(({ rare, tools }) => el('div', { class: rare ? 'text-group rare' : 'text-group' }, ...tools.map(button))), this.more);
+      ...TEXT_TOOLS.map(({ rare, tools }) => el('div', { class: rare ? 'text-group rare' : 'text-group' },
+        ...tools.filter(({ needs }) => !needs || editor.hasAttribute(needs)).map(button))), this.more);
     this.menu = el('div', { class: 'row-menu text-menu', popover: 'manual', hidden: true });
     this.stopTabAt(this.buttonOf('kind'));
     this.listen();
@@ -194,6 +218,9 @@ class TextTools {
         if (shows) button.firstElementChild.replaceChildren(el(pressed ? shows : 'span', { class: at.marks[shows] || '' }, tool.sign));
       }
 
+      // What a browser draws over a picture that is selected goes once the focus is in its menu.
+      for (const picture of $$('img', this.editor.surface)) picture.toggleAttribute('data-chosen', picture === at.picture);
+
       $('.text-kind', this.row).textContent = (LINE_KINDS[at.kind] ?? textTool('kind').name)();
       $('use', this.buttonOf('align')).setAttribute('href', `#icon-text-align-${at.alignment || 'left'}`);
     });
@@ -219,7 +246,13 @@ class TextTools {
     if (tool.menu) this.open(tool, byKey);
     else if (tool.mark) this.editor.mark(tool.mark, !at.marks[tool.mark]);
     else if (tool.change) this.editor.apply(tool.change);
-    else tool.run(this.editor);
+    else tool.run(this.editor, byKey);
+  }
+
+  /** Opens the menu of the picture that is selected, or where none is, has some chosen from the files of whoever writes. */
+  choosePicture(byKey) {
+    if (this.editor.standing().picture) this.open({ ...textTool('picture'), menu: pictureMenu }, byKey);
+    else this.editor.chooser.click();
   }
 
   listen() {
@@ -281,8 +314,11 @@ class TextTools {
     this.stopTabAt(this.more);
   }
 
-  /** Opens the menu of a tool under it, or closes it. The focus goes into it from the keys alone: on a telephone the keyboard would go down with it. */
-  open({ tool, name, menu }, byKey) {
+  /**
+   * Opens the menu of a tool under it, or on a spot in the text, or closes it. The focus
+   * goes into it from the keys alone: on a telephone the keyboard would go down with it.
+   */
+  open({ tool, name, menu }, byKey, spot) {
     const button = this.buttonOf(tool);
 
     if (rowMenuOpen?.more === button) {
@@ -298,7 +334,8 @@ class TextTools {
 
     this.menu.setAttribute('role', box ? 'dialog' : 'menu');
     this.menu.setAttribute('aria-label', name());
-    openRowMenu(button, this.menu, 0, false);
+    openRowMenu(button, this.menu, 0, false, spot);
+    this.spot = spot;
 
     if (box) {
       // What a link is written for goes on looking selected while its address is: a
@@ -445,16 +482,97 @@ function linkBox(editor) {
     editor.apply((...at) => setLink(...at, linkAddress(whole)));
   };
 
+  return writtenBox(box, t('editor.setLink', 'Set the link'), () => set(wholeAddress(box.value)),
+    address && el('button', { type: 'button', form: '', class: 'secondary', onclick: () => set(''), text: t('editor.unlink', 'Remove the link') }));
+}
+
+/** A box something is written in, under what it takes, with what Enter in it and the button beside it do. */
+function writtenBox(box, said, done, ...more) {
   box.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
 
     e.preventDefault();
-    set(wholeAddress(box.value));
+    done();
   });
 
-  return [el('div', { class: 'link-box' }, box,
-    el('button', { type: 'button', form: '', onclick: () => set(wholeAddress(box.value)), text: t('editor.setLink', 'Set the link') }),
-    address && el('button', { type: 'button', form: '', class: 'secondary', onclick: () => set(''), text: t('editor.unlink', 'Remove the link') }))];
+  return [el('div', { class: 'written-box' }, el('span', { 'aria-hidden': 'true', text: box.getAttribute('aria-label') }), box,
+    el('button', { type: 'button', form: '', onclick: done, text: said }), ...more)];
+}
+
+/**
+ * The menu of the picture that is selected: the words under it and those that stand for
+ * it, how it stands among the others of its line, how wide it is drawn, and the way to
+ * take it out.
+ */
+function pictureMenu(editor) {
+  const { picture } = editor.standing();
+  const width = pixelsOf(picture.getAttribute('width'));
+  const beside = runsOf(editor.places().from.line).some((run) => run.picture !== picture && run.said.trim());
+
+  const line = () => el('div', { class: 'row-menu-line', role: 'separator' });
+  const entry = (said, change, more) => toolEntry([said], () => changePicture(editor, picture, change), more);
+  const itself = (said, change, chosen) => toolEntry([said], () => changePictureItself(editor, picture, change), { chosen });
+  const box = (name, menu, chosen) => toolEntry([`${name()}…`], () => editor.tools.open({ tool: 'picture', name, menu }, true, editor.tools.spot), { chosen });
+
+  return [
+    entry(LINE_KINDS.figcaption(), captionPicture),
+    box(PICTURE_WORDS, alternativeBox),
+    line(),
+    ...Object.entries(PICTURE_SIDES).map(([side, said]) => itself(said(), () => wrapPicture(picture, side), picture.className.replace('align-', '') === side)),
+    ...beside ? [entry(t('editor.alone', 'On its own'), standAlone)] : [],
+    line(),
+    ...PICTURE_WIDTHS.map((pixels) => itself(
+      pixels ? fillIn(t('editor.pixels', '{0} pixels wide'), [fmtCount(pixels)]) : t('editor.originalSize', 'Original size'),
+      () => widenPicture(picture, pixels), width === pixels,
+    )),
+    box(PICTURE_WIDTH, widthBox, !PICTURE_WIDTHS.includes(width)),
+    line(),
+    entry(t('editor.removePicture', 'Delete the picture'), deleteSelected, { danger: true }),
+  ];
+}
+
+/** Makes a change to a picture a menu was opened for, unless that has gone from the text meanwhile. */
+function changePicture(editor, picture, change) {
+  if (editor.selectPicture(picture)) editor.apply(change);
+}
+
+/** Changes how such a picture is drawn or what it says, and leaves it selected for the next change. */
+function changePictureItself(editor, picture, change) {
+  changePicture(editor, picture, (text, from, to) => {
+    change();
+
+    return { from, to };
+  });
+}
+
+/** The box for the words that stand for a picture where nobody can see it. Left empty, it is its file's name that does. */
+function alternativeBox(editor) {
+  const { picture } = editor.standing();
+  const { name } = editor.pictures.get(picture.dataset.cid);
+  const box = el('input', { type: 'text', form: '', maxlength: '500', autocomplete: 'off', value: picture.alt, placeholder: name, 'aria-label': PICTURE_WORDS() });
+
+  return writtenBox(box, t('editor.apply', 'Apply'), () => {
+    closeRowMenu();
+    changePictureItself(editor, picture, () => {
+      picture.alt = box.value;
+      picture.alt = pictureSaid(picture) || name;
+    });
+  });
+}
+
+/** The box a picture's width is written in, which begins with the width it is drawn at. */
+function widthBox(editor) {
+  const { picture } = editor.standing();
+  const box = el('input', {
+    type: 'number', form: '', min: '10', max: '2000', required: true, value: Math.round(picture.getBoundingClientRect().width), 'aria-label': PICTURE_WIDTH(),
+  });
+
+  return writtenBox(box, t('editor.apply', 'Apply'), () => {
+    if (!box.reportValidity()) return;
+
+    closeRowMenu();
+    changePictureItself(editor, picture, () => widenPicture(picture, box.valueAsNumber));
+  });
 }
 
 /** What somebody wrote as an address, whole: with what a page's or a mailbox's begins with, where that was left off. */

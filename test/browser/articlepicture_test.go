@@ -223,7 +223,8 @@ func TestAPictureIsAskedForOnceItIsSeen(t *testing.T) {
 // A forward quotes an article with the pictures of its text and says which files go along
 // beside them. The field knows them from then on, whatever was written in it before: a
 // step back and forward again brings them back, and so does a reload with the draft - and
-// in the article that is written they stand where they stood.
+// in the article that is written they stand where they stood. The server has them, so the
+// page sends none of them, but one that somebody puts in above the quote.
 func TestAForwardQuotesThePicturesOfAnArticle(t *testing.T) {
 	t.Parallel()
 
@@ -264,9 +265,24 @@ func TestAForwardQuotesThePicturesOfAnArticle(t *testing.T) {
 	p.waitForText("#ticket-articles", "And the back.")
 	p.waitEvaluates("the pictures of the draft after a reload", picturesIn(quoted), drawn)
 
-	p.run("send it", p.click(`#form-article button[type="submit"]`))
+	p.run("note what is sent", chromedp.Evaluate(`(() => {
+		const real = api;
+		window.api = (path, options) => {
+			if (options?.method === 'POST') window.sentAlong = JSON.parse(options.body).attachments.map(({ filename }) => filename).join();
+			return real(path, options);
+		};
+	})()`, nil))
+	p.run("a picture of one's own above the quote", chromedp.Evaluate(`(({ surface }) => surface.focus())(document.querySelector('#form-article text-editor'))`, nil))
+	p.bring("#form-article text-editor", brought{Files: []string{"picture.png"}})
+	p.waitEvaluates("the pictures with that", picturesIn(quoted), "picture.png 30 30 none, "+drawn)
+
+	// From the keyboard: the articles' own pictures arrive as the page scrolls down to the
+	// button, and move it from under a press.
+	p.run("reach the button", chromedp.Focus(`#form-article button[type="submit"]`, chromedp.ByQuery))
+	p.pressKey(markuptest.Press{Key: "Enter"})
 	p.waitForText("#ticket-articles", "vendor@example.com")
+	p.waitEvaluates("the files the page sent, without the quote's", `window.sentAlong`, "picture.png")
 	p.run("fold it out", chromedp.Evaluate(`document.querySelector('#ticket-articles > li:last-child details').open = true`, nil))
-	p.waitEvaluates("the pictures of the forward", picturesIn("#ticket-articles > li:last-child"), drawn)
+	p.waitEvaluates("the pictures of the forward", picturesIn("#ticket-articles > li:last-child"), "picture.png 30 30 none, "+drawn)
 	p.waitEvaluates("its files", `[...document.querySelectorAll('#ticket-articles > li:last-child .file-mark > :first-child')].map((mark) => mark.textContent).join()`, "log.txt 1 kB")
 }

@@ -82,6 +82,7 @@ func TestATextIsWrittenAsItIsTyped(t *testing.T) {
 	for _, tc := range []struct{ before, after string }{
 		{`<p>ab cd|</p>`, `<p>ab x|</p>`},
 		{`<p>ab <em>cd|</em></p>`, `<p>ab <em>x|</em></p>`},
+		{`<p>ab cd |<img data-cid="1" alt="x" class="align-right"></p>`, `<p>ab x|<img src="cid:1" alt="x" class="align-right"></p>`},
 	} {
 		p.writeInTheEditor(tc.before, "<Ctrl+Backspace>x")
 		p.expectInTheEditor("a word deleted at once", tc.after)

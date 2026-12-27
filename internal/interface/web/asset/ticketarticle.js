@@ -300,13 +300,13 @@ function saveArticle(form) {
   if (!openTicketShown) return;
 
   const id = openTicketShown.id;
-  const files = [...(form.elements.files.files ?? [])];
+  const files = [...form.elements.files.files];
   const mail = form.elements.channel.value === 'email';
+  const forwarded = mail && articlesShown.find((article) => String(article.id) === form.elements.forwards.value);
   const fields = {
     channel: form.elements.channel.value,
     customerVisible: form.elements.customerVisible.checked,
     subject: form.elements.subject.value.trim(),
-    ...form.elements.body.written(),
     minutes: Number(form.elements.minutes.value) || 0,
     ...(mail ? {
       to: form.elements.to.value, cc: form.elements.cc.value, bcc: form.elements.bcc.value,
@@ -316,10 +316,13 @@ function saveArticle(form) {
 
   // The files go with the article, in the request that writes it: a file
   // refused refuses the article, which leaves nothing written and the text in
-  // the form - and an answer by mail takes no file afterwards.
+  // the form - and an answer by mail takes no file afterwards. The pictures a
+  // forward quotes the server takes from the article it forwards.
   mutate(async () => api(`/tickets/${id}/articles`, {
     method: 'POST',
-    body: JSON.stringify({ ...fields, attachments: await Promise.all(files.map(fileInBase64)) }),
+    body: JSON.stringify({
+      ...fields, ...await textAndFiles(form.elements.body, files, forwarded ? picturesIn(forwarded, shelfOf(openTicketShown)) : undefined),
+    }),
   }), t('msg.articleWritten', 'Written'),
   async () => {
     if (emptyTheFormOf(form, id)) showMailFields(form);
@@ -328,6 +331,24 @@ function saveArticle(form) {
     if (openTicketShown?.id === id) $('#form-ticket-conversation').reset();
     await readTheTicketAgain(id);
   });
+}
+
+/**
+ * What a request says of a text and of the files that go with it: those chosen beside it,
+ * and the pictures standing in it but for those `there`, which the server has already. A
+ * picture that was put in a moment ago is waited for, and where the field has been given
+ * another text by then, that of another ticket, nothing is sent.
+ */
+async function textAndFiles(text, files, there) {
+  const { past } = text;
+
+  await text.reading;
+  if (text.past !== past) throw new Error(t('editor.leftUnread', 'The picture was still being read when the text was left. Nothing has been sent.'));
+
+  const said = text.written();
+  const sent = await Promise.all([...files.map(fileInBase64), text.pictureFiles(there)]);
+
+  return { ...said, attachments: sent.flat() };
 }
 
 /** A file as the API takes it with an article: its name, its type and its content in base64. */

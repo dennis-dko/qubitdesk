@@ -134,7 +134,10 @@ class TextField extends HTMLElement {
   }
 
   set draft(markup) {
-    this.begin(textAsWritten(markup, this.pictures));
+    const text = textAsWritten(markup, new Map([...picturesPutIn, ...this.pictures]));
+
+    for (const { dataset: { cid } } of text.querySelectorAll('img')) if (!this.pictures.has(cid)) this.pictures.set(cid, picturesPutIn.get(cid));
+    this.begin(text);
   }
 
   /**
@@ -147,6 +150,26 @@ class TextField extends HTMLElement {
     const markup = this.value && this.markup;
 
     return markup ? { [`${name}Html`]: markup } : { [name]: this.value };
+  }
+
+  /**
+   * The files of the pictures standing in the text, as a request takes them along with
+   * it: each with the id its markup names it by, and none that is among `there`, which
+   * the server has already. One of an article here is fetched, to be this text's as well.
+   */
+  pictureFiles(there = new Map()) {
+    const shown = new Set($$('img', this.surface).map((picture) => picture.dataset.cid));
+
+    return Promise.all([...shown].filter((id) => !there.has(id)).map(async (contentId) => {
+      const { name, address } = this.pictures.get(contentId);
+      const held = address.startsWith('data:');
+      const [head, content] = (held ? address : await dataURLOf(await fetchFile(address))).split(',');
+
+      return {
+        filename: held ? name : decodeURIComponent(address.split('/').at(-1)),
+        contentType: head.slice('data:'.length, head.indexOf(';')), contentId, content,
+      };
+    }));
   }
 
   /**

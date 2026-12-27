@@ -2996,6 +2996,13 @@ tr.unread .told-subject { font-weight: 700; }
 .prose img.align-right { float: right; margin: 4px 0 8px 14px; }
 .prose:has(img) { display: flow-root; }
 
+/* A picture in a text that is being written opens its menu where it is pressed, and is
+   seen while it is: alone, it is outlined rather than drawn over as selected words are. */
+.text-surface img { cursor: pointer; }
+.text-surface img[data-chosen] { outline: 3px solid var(--accent); outline-offset: -1px; }
+.text-surface img[data-chosen]::selection { background: none; }
+.text-surface[data-among] img { float: none; }
+
 .prose mark { background: var(--ground-yellow); border-radius: 3px; color: inherit; padding: 0 2px; }
 .prose mark.tone-green { background: var(--ground-green); }
 .prose mark.tone-blue { background: var(--ground-blue); }
@@ -3125,7 +3132,7 @@ text-editor {
 }
 
 /* The menus under the tools: a kind of line drawn as it looks, a colour as it is
-   seen, a new table by its size, a link by its address. */
+   seen, a new table by its size, a link by its address, a picture where it stands. */
 .text-menu { min-width: 0; }
 .text-menu > button.link { min-height: 36px; }
 .text-menu > button.link[aria-checked="true"] {
@@ -3161,8 +3168,9 @@ text-editor {
 .size-cell.in { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
 .size-said { color: var(--muted); margin: 2px 0 4px; text-align: center; }
 
-.link-box { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; width: min(360px, calc(100vw - 34px)); }
-.link-box > button { flex: 1; white-space: nowrap; }
+.written-box { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px; width: min(360px, calc(100vw - 34px)); }
+.written-box > span { color: var(--muted); flex: 1 0 100%; padding: 0 6px; }
+.written-box > button { flex: 1; white-space: nowrap; }
 
 /* The field an icon is chosen in (icon.js), and under it what there is to choose
    from: the colours, and the drawings in the colour chosen. */
@@ -3223,6 +3231,8 @@ icon-field { display: flex; padding: 0; }
 }
 
 ::highlight(text-held) { background-color: Highlight; color: HighlightText; }
+/* Over a picture that would be a ground nobody sees it through. */
+.text-surface img::highlight(text-held) { background-color: transparent; }
 .escalated { background: var(--danger); border-radius: 4px; color: #fff; font-size: 0.8em; margin-right: 6px; padding: 1px 6px; }
 dd > .escalated { margin: 0 0 0 8px; }
 

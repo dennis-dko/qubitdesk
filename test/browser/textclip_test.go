@@ -133,15 +133,24 @@ func TestWhatIsCopiedIsTheTextAlone(t *testing.T) {
 		p.expectInTheEditor(tc.what+" copied", tc.text)
 	}
 
-	// A picture goes along as it is shown here, and stays where it was.
+	// A picture goes along as it is shown here, with the id it has here, and stays where it was.
 	p.writeInTheEditor(`<p>a[<img data-cid="1" alt="x" class="align-right">b]</p>`, "")
 
-	want := clipboard{`<p><img alt="x" class="align-right" src="` + markuptest.PictureAddress + `" style="float: right;">b</p>`, "[x]b"}
+	want := clipboard{`<p><img data-cid="1" alt="x" class="align-right" src="` + markuptest.PictureAddress + `" style="float: right;">b</p>`, "[x]b"}
 	if copied := p.handOver("ClipboardEvent", "copy", "", clipboard{}); copied != want {
 		t.Errorf("a picture:\ncopied %+v\nwant   %+v", copied, want)
 	}
 
 	p.expectInTheEditor("a picture copied", `<p>a[<img src="cid:1" alt="x" class="align-right">b]</p>`)
+
+	// Alone it is drawn as selected, which is nobody else's.
+	p.writeInTheEditor(`<p>a[<img data-cid="1" alt="x">]b</p>`, "")
+	p.waitEvaluates("how it is drawn", `String(document.querySelector('`+theEditor+` img').hasAttribute('data-chosen'))`, "true")
+
+	want = clipboard{`<p><img data-cid="1" alt="x" src="` + markuptest.PictureAddress + `"></p>`, "[x]"}
+	if copied := p.handOver("ClipboardEvent", "copy", "", clipboard{}); copied != want {
+		t.Errorf("a picture alone:\ncopied %+v\nwant   %+v", copied, want)
+	}
 
 	// Cut out of one place and pasted into another, a text is what it was.
 	p.writeInTheEditor(`<p>a[b</p><ul><li><p><mark class="tone-green">c</mark>]d</p></li></ul>`, "")
@@ -170,9 +179,12 @@ func TestAWordPutTogetherIsTakenIn(t *testing.T) {
 		for _, part := range parts {
 			end := int64(len([]rune(part)))
 			p.run("compose "+part, input.ImeSetComposition(part, end, end))
+			p.drawn() // as slowly as somebody types
 		}
 
-		p.run("take the word", input.InsertText(parts[len(parts)-1]))
+		if word := parts[len(parts)-1]; word != "" {
+			p.run("take the word", input.InsertText(word))
+		}
 	}
 
 	for _, tc := range []struct{ what, before, keys, after string }{
@@ -187,9 +199,24 @@ func TestAWordPutTogetherIsTakenIn(t *testing.T) {
 			`<table><tbody><tr><td><p>ahello|</p></td><td><p>d</p></td></tr></tbody></table><p>e</p>`},
 		{"a word for everything", `<h1>[a</h1><ul><li><p>b]</p></li></ul>`, "", `<p>hello|</p>`},
 		{"a word for a picture", `<p>a[<img data-cid="1" alt="x">]b</p>`, "", `<p>ahello|b</p>`},
+		{"a word before a picture that words go on beside", `<p>a |<img data-cid="1" alt="x" class="align-right"></p>`, "", `<p>a hello|<img src="cid:1" alt="x" class="align-right"></p>`},
+		{"a word behind one", `<p>a<img data-cid="1" alt="x" class="align-right">| b</p>`, "", `<p>a<img src="cid:1" alt="x" class="align-right">hello| b</p>`},
 	} {
 		p.writeInTheEditor(tc.before, tc.keys)
 		compose("h", "hel", "hello")
+		p.expectInTheEditor(tc.what, tc.after)
+	}
+
+	p.waitEvaluates("where that picture stands", `getComputedStyle(document.querySelector('`+theEditor+` img')).float`, "right")
+
+	// One that is given up leaves the text as it was, and the cursor where it stood.
+	for _, tc := range []struct{ what, before, after string }{
+		{"a word given up", `<p>a |b</p>`, `<p>a |b</p>`},
+		{"one before a picture that words go on beside", `<p>|<img data-cid="1" alt="x" class="align-right"></p>`, `<p>|<img src="cid:1" alt="x" class="align-right"></p>`},
+		{"one behind a space before one", `<p>a |<img data-cid="1" alt="x" class="align-right"></p>`, `<p>a |<img src="cid:1" alt="x" class="align-right"></p>`},
+	} {
+		p.writeInTheEditor(tc.before, "")
+		compose("h", "")
 		p.expectInTheEditor(tc.what, tc.after)
 	}
 

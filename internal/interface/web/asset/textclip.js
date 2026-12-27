@@ -52,7 +52,11 @@ function partBetween(text, from, to) {
   return el('div', {}, ...(whole ? [block] : holder.childNodes));
 }
 
-/** A text as markup for any program: what the page says with a class is said as what it stands for, and a picture by where it is shown from. */
+/**
+ * A text as markup for any program: what the page says with a class is said as what it
+ * stands for, and a picture by where it is shown from, whole - with the id a text of this
+ * page knows it by, see takePictures.
+ */
 function markupForOthers(part) {
   const named = (node) => node.className.replace(/^(tone|align)-/, '');
 
@@ -60,9 +64,13 @@ function markupForOthers(part) {
   for (const node of part.querySelectorAll('mark[class]')) node.style.backgroundColor = TEXT_GROUNDS[named(node)];
   for (const node of part.querySelectorAll('[class^="align-"]')) node.style[node.localName === 'img' ? 'float' : 'textAlign'] = named(node);
   for (const node of part.querySelectorAll('td, th')) node.style.border = '1px solid';
-  for (const picture of part.querySelectorAll('img')) delete picture.dataset.cid;
 
-  return markupOf(part);
+  return markupOf(part, (picture) => {
+    picture.setAttribute('src', new URL(picture.getAttribute('src'), window.location.href).href);
+    picture.removeAttribute('data-chosen');
+
+    return picture;
+  });
 }
 
 /** A text's words for a program that takes nothing else: a line of a list or a table on the next line, and any other one below an empty one. */
@@ -77,13 +85,34 @@ function wordsForOthers(part) {
   }).join('');
 }
 
+/** The name of a folder among the files in a clipboard, where there is one: some browsers hand it over as a file that holds nothing. */
+function folderAmong({ items }) {
+  return [...items].map((item) => item.webkitGetAsEntry?.()).find((entry) => entry?.isDirectory)?.name;
+}
+
 /**
- * What somebody pastes or drops, as a text: as it was formatted, or its words where
- * they come alone. The space at either end of a few copied words is one of them,
- * which markup does not say.
+ * The files in a clipboard, where they are what somebody means by it, with the words for
+ * a picture that comes with some. A picture copied on a page comes with markup that only
+ * names where it was, and files may come with their names; cells copied from a table come
+ * with a picture of them, and there it is the cells that are meant.
  */
-function pastedText(markup, words) {
-  const text = textFrom(words, markup);
+function filesMeant({ files }, markup, words) {
+  if (!files.length) return { files: [] };
+
+  const { body, images: [picture] } = new DOMParser().parseFromString(markup, 'text/html');
+  const said = (markup ? body.textContent : words).trim();
+  const names = [...files].map(({ name }) => name).join('\n');
+
+  return { files: said && said !== names ? [] : [...files], said: picture && pictureSaid(picture) };
+}
+
+/**
+ * What somebody pastes or drops, as a text: as it was formatted, with those of its
+ * pictures there are files for, or its words where they come alone. The space at either
+ * end of a few copied words is one of them, which markup does not say.
+ */
+function pastedText(markup, words, pictures) {
+  const text = textFrom(words, markup, pictures);
   const lines = linesIn(text);
 
   if (lines.length && /^[ \u00A0]\S/.test(words)) writeRuns(lines[0], [{ said: ' ', marks: {} }, ...runsOf(lines[0])]);

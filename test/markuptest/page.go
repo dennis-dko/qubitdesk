@@ -257,31 +257,55 @@ func EditorHolds(selector string) string {
 func PageTypes(t *testing.T, selector string, ask func(expression string, into any), press func(Press)) {
 	t.Helper()
 
+	made := func(t *testing.T, keys, before string) string {
+		t.Helper()
+
+		var (
+			ready bool
+			held  struct {
+				Text  string `json:"text"`
+				Sound bool   `json:"sound"`
+			}
+		)
+
+		ask(EditorTakes(selector, before), &ready)
+
+		for _, key := range Presses(keys) {
+			press(key)
+		}
+
+		ask(EditorHolds(selector), &held)
+
+		if !held.Sound {
+			t.Errorf("typing %s\ninto %s\nleft the text out of shape", keys, before)
+		}
+
+		return held.Text
+	}
+
 	for _, tc := range Typed {
 		t.Run(tc.Name, func(t *testing.T) {
-			var (
-				ready bool
-				held  struct {
-					Text  string `json:"text"`
-					Sound bool   `json:"sound"`
-				}
-			)
-
-			ask(EditorTakes(selector, tc.Before), &ready)
-
-			for _, key := range Presses(tc.Keys) {
-				press(key)
-			}
-
-			ask(EditorHolds(selector), &held)
-
-			if held.Text != tc.After {
-				t.Errorf("typing %s\ninto %s\nmade %s\nwant %s", tc.Keys, tc.Before, held.Text, tc.After)
-			}
-
-			if !held.Sound {
-				t.Errorf("typing %s\ninto %s\nleft the text out of shape", tc.Keys, tc.Before)
+			if after := made(t, tc.Keys, tc.Before); after != tc.After {
+				t.Errorf("typing %s\ninto %s\nmade %s\nwant %s", tc.Keys, tc.Before, after, tc.After)
 			}
 		})
 	}
+
+	// To a browser a picture the words go on beside is a block of its own, which it neither
+	// deletes nor sees the spaces beside. To whoever writes it is a sign among the others.
+	t.Run("a picture with words beside it is one among them to every key", func(t *testing.T) {
+		const among, beside = `<img data-cid="1" alt="x">`, `<img data-cid="1" alt="x" class="align-right">`
+
+		for _, keys := range []string{"d", " ", "<Backspace>", "<Delete>"} {
+			for at, signs := 0, "a# b #c ##"; at <= len(signs); at++ {
+				text := "<p>" + signs[:at] + "|" + signs[at:] + "</p>"
+				want := made(t, keys, strings.ReplaceAll(text, "#", among))
+				got := made(t, keys, strings.ReplaceAll(text, "#", beside))
+
+				if plain := strings.NewReplacer(` class="align-right"`, "", "&nbsp;", " "); plain.Replace(got) != plain.Replace(want) {
+					t.Errorf("typing %s\ninto %s\nmade %s\nand with the pictures among the words %s", keys, text, got, want)
+				}
+			}
+		}
+	})
 }

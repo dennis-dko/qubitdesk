@@ -10,7 +10,7 @@ import (
 )
 
 // linkBox is the box the address of a link is written in, once its tool has opened it.
-const linkBox = theEditor + " .link-box input"
+const linkBox = theEditor + " .written-box input"
 
 // openTheLinkBox puts a text into the editor and opens the box of the tool that makes
 // a link of what is selected in it.
@@ -125,11 +125,11 @@ func TestTheBoxOfALinkIsLeftAsItWasOpened(t *testing.T) {
 	p.expectInTheEditor("typed once the box was left", `<p>a x| c</p>`)
 
 	p.openTheLinkBox(text)
-	p.run("take the link off", p.click(theEditor+" .link-box .secondary"))
+	p.run("take the link off", p.click(theEditor+" .written-box .secondary"))
 	p.expectInTheEditor("the link taken off", `<p>a [b] c</p>`)
 	p.run("ask for a link again", p.click(tool("link")), chromedp.WaitVisible(linkBox, chromedp.ByQuery))
 
-	if p.count(theEditor+" .link-box .secondary") > 0 {
+	if p.count(theEditor+" .written-box .secondary") > 0 {
 		t.Error("where there is no link the box offers to take one off")
 	}
 }

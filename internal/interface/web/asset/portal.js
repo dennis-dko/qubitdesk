@@ -291,22 +291,24 @@ function forgetTheOpenPortalTicket() {
 }
 
 /**
- * Opens a ticket from the portal's form, and then sends its files with the
- * article it was opened with - after the form is emptied, as an article's files
- * go on the staff's side, so that a file refused cannot leave the text behind
- * for a second press to send again. It ends on the ticket, unless the customer has
- * gone on meanwhile, to another screen or to another ticket.
+ * Opens a ticket from the portal's form, with the pictures standing in its text, and
+ * then sends the files chosen beside it with the article it was opened with: one by one,
+ * because more of them fit than into one request, and after the form is emptied, so that
+ * a file refused cannot leave the text behind for a second press to send again. It ends
+ * on the ticket, unless the customer has gone on meanwhile, to another screen or to
+ * another ticket.
  */
 function savePortalTicket(form) {
-  const files = [...(form.elements.files.files ?? [])];
+  const files = [...form.elements.files.files];
   const queue = form.elements.queueId.value;
-  const body = JSON.stringify({
+  const fields = {
     title: form.elements.title.value.trim(),
-    ...form.elements.body.written(),
     ...(queue && !$('#portal-queue-choice').hidden ? { queueId: Number(queue) } : {}),
-  });
+  };
 
-  mutate(() => api('/portal/tickets', { method: 'POST', body }), t('msg.portalOpened', 'Ticket opened'),
+  mutate(async () => api('/portal/tickets', {
+    method: 'POST', body: JSON.stringify({ ...fields, ...await textAndFiles(form.elements.body, []) }),
+  }), t('msg.portalOpened', 'Ticket opened'),
     async (ticket) => {
       form.reset();
       if (!ticket?.id) return;
@@ -330,10 +332,11 @@ function savePortalAnswer(form) {
   if (!portalTicketShown) return;
 
   const { id } = portalTicketShown;
-  const files = [...(form.elements.files.files ?? [])];
-  const body = JSON.stringify(form.elements.body.written());
+  const files = [...form.elements.files.files];
 
-  mutate(() => api(`/portal/tickets/${id}/articles`, { method: 'POST', body }), t('msg.portalAnswered', 'Answer sent'),
+  mutate(async () => api(`/portal/tickets/${id}/articles`, {
+    method: 'POST', body: JSON.stringify(await textAndFiles(form.elements.body, [])),
+  }), t('msg.portalAnswered', 'Answer sent'),
     async (article) => {
       const landed = article?.ticketId || id;
 

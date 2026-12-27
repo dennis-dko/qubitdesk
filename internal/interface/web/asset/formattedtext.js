@@ -621,14 +621,15 @@ function isPlain(text) {
 }
 
 /**
- * The markup a text is handed over as. The line break a listing starts with is
+ * The markup a text is handed over as, its pictures written by the ids of their files
+ * unless they are to be `written` otherwise. The line break a listing starts with is
  * none of its own to whoever reads markup, so one that is meant is written twice.
  */
-function markupOf(text) {
+function markupOf(text, written = pictureWritten) {
   const copy = UNSEEN.createElement('div');
 
   copy.append(...UNSEEN.importNode(text, true).childNodes);
-  for (const picture of copy.querySelectorAll('img[data-cid]')) picture.replaceWith(pictureWritten(picture));
+  for (const picture of copy.querySelectorAll('img[data-cid]')) picture.replaceWith(written(picture));
 
   for (const listing of copy.querySelectorAll('pre')) {
     if (listing.textContent.startsWith('\n')) listing.prepend('\n');

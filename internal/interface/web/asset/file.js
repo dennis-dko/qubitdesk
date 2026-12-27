@@ -256,13 +256,18 @@ async function pictureOf(shelf, file) {
   }
 }
 
-/** What a file holds, as an address that is the content itself. */
-function dataURLOf(file) {
+/** What is said of a file that cannot be read. */
+function cannotBeRead(name) {
+  return fillIn(t('file.unreadable', '{0} cannot be read. It may be a folder, or a file that has been moved since.'), [name]);
+}
+
+/** What a file holds, as an address that is the content itself. One that cannot be read is refused by its name, which has to be handed in for a part of one. */
+function dataURLOf(file, name = file.name) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
 
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
+    reader.onerror = () => reject(new Error(cannotBeRead(name)));
     reader.readAsDataURL(file);
   });
 }
