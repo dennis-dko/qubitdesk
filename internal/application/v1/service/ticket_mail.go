@@ -13,6 +13,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/internal/support/richtext"
 )
 
 // defaultTicketHook is the hook every installation starts with, Ticket::Hook's
@@ -182,7 +183,7 @@ func (s *TicketApplicationService) Receive(
 	}
 
 	article := s.mailArticle(mail, contact)
-	article.Files = filesOf(mail)
+	article.Files = placed(filesOf(mail), richtext.Parse(article.BodyHTML).Pictures())
 
 	caller := aCustomerByMail()
 
@@ -250,7 +251,7 @@ func filesOf(mail *model.InboundMail) []*model.Attachment {
 
 	for _, file := range mail.Files {
 		attachment, err := boundedAttachment(0, 0,
-			command.AttachedFile{Name: file.Name, Type: file.ContentType, Content: file.Content})
+			command.AttachedFile{Name: file.Name, Type: file.ContentType, ContentID: file.ContentID, Content: file.Content})
 		if err == nil {
 			files = append(files, attachment)
 		}

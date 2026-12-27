@@ -94,10 +94,12 @@ func AddressList(addresses []MailAddress) string {
 	return strings.Join(written, ", ")
 }
 
-// InboundFile is a file a message carried.
+// InboundFile is a file a message carried. ContentID is what the message calls it by,
+// where it is a picture that could stand in its text.
 type InboundFile struct {
 	Name        string
 	ContentType string
+	ContentID   string
 	Content     []byte
 }
 

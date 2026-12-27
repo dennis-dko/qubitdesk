@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/support/imaging"
 	"github.com/dennis-dko/qubitdesk/internal/support/richtext"
 )
 
@@ -321,20 +322,25 @@ func (p passage) markup() string {
 
 // unpacking is a message being taken apart: the files it brought so far, what
 // was left out of it, how many parts have been looked at, how much of its pages
-// has been read, and what the first text says that goes by a name.
+// has been read, and the texts in it that go by a name.
 type unpacking struct {
 	files []model.InboundFile
 	lost  []string
 	parts int
 	pages int
-	named passage
+	named []telling
 }
 
-// read takes a part apart that lies depth parts deep, and answers what it says.
-// Plain text and a page are said, unless they are sent as files - by saying so,
+// telling answers what a part says. It is asked once every part of the message has been
+// looked at, because a page shows the pictures the message brought, and most programs
+// send those after it.
+type telling func() passage
+
+// read takes a part apart that lies depth parts deep, and answers what tells what it
+// says. Plain text and a page are said, unless they are sent as files - by saying so,
 // or by going by a name, which mail programs give a text somebody attached
 // although it is to be shown; everything else is a file.
-func (u *unpacking) read(p part, depth int) passage {
+func (u *unpacking) read(p part, depth int) telling {
 	if strings.HasPrefix(p.kind, "multipart/") && depth < maxDepth {
 		if said, several := u.several(p, depth); several {
 			return said
@@ -344,26 +350,26 @@ func (u *unpacking) read(p part, depth int) passage {
 	}
 
 	if (p.kind == "text/plain" || p.kind == "text/html") && !p.attached {
+		said := func() passage { return u.said(p) }
+
 		if p.name == "" || depth == 0 {
-			return u.said(p)
+			return said
 		}
 
-		if u.named.words == "" {
-			u.named = u.said(p)
-		}
+		u.named = append(u.named, said)
 	}
 
 	u.keep(p)
 
-	return passage{}
+	return func() passage { return passage{} }
 }
 
-// several reads the parts a part holds and answers what they say, one after the
-// other - or, where they are writings of the same text, what the best of them
+// several reads the parts a part holds and answers what tells what they say, one after
+// the other - or, where they are writings of the same text, what the best of them
 // says; and false where the part holds none.
-func (u *unpacking) several(p part, depth int) (passage, bool) {
+func (u *unpacking) several(p part, depth int) (telling, bool) {
 	var (
-		said        []passage
+		parts       []telling
 		unshown     []part
 		found       bool
 		alternative = p.kind == "multipart/alternative"
@@ -386,22 +392,30 @@ func (u *unpacking) several(p part, depth int) (passage, bool) {
 			continue
 		}
 
-		if one := u.read(inner, depth+1); one.words != "" {
-			said = append(said, one)
+		parts = append(parts, u.read(inner, depth+1))
+	}
+
+	return func() passage {
+		var said []passage
+
+		for _, tell := range parts {
+			if one := tell(); one.words != "" {
+				said = append(said, one)
+			}
 		}
-	}
 
-	if !alternative {
-		return joined(said), found
-	}
-
-	if len(said) == 0 {
-		for _, writing := range unshown {
-			u.keep(writing)
+		if !alternative {
+			return joined(said)
 		}
-	}
 
-	return best(said), found
+		if len(said) == 0 {
+			for _, writing := range unshown {
+				u.keep(writing)
+			}
+		}
+
+		return best(said)
+	}, found
 }
 
 // anotherWriting says a part is the text of the message once more, for a program
@@ -454,7 +468,7 @@ var unshownPictures = regexp.MustCompile(`^(\[[^\[\]]*\]\s*)+$`)
 // best is the writing of a text a ticket keeps: a page before the plain words
 // beside it, which are written out of it or only say that there is one, and
 // those before a page there is no more than the beginning of, or that shows
-// pictures from elsewhere and says nothing itself. Of two alike it is the later,
+// pictures from elsewhere and nothing else. Of two alike it is the later,
 // which RFC 2046 has the better one.
 func best(said []passage) passage {
 	var chosen passage
@@ -463,7 +477,7 @@ func best(said []passage) passage {
 		switch {
 		case one.words == "":
 			return 0
-		case one.page && (one.cut || unshownPictures.MatchString(one.words)):
+		case one.page && (one.cut || len(one.text.Pictures()) == 0 && unshownPictures.MatchString(one.words)):
 			return 1
 		case !one.page:
 			return 2
@@ -501,7 +515,7 @@ func (u *unpacking) said(p part) passage {
 			text = text[:open]
 		}
 
-		said.text = richtext.Parse(text).WithoutPictures()
+		said.text = richtext.Parse(text).Keeping(u.picture)
 		text = said.text.Text()
 	} else {
 		text = strings.TrimSpace(text)
@@ -512,6 +526,17 @@ func (u *unpacking) said(p part) passage {
 	}
 
 	return said.worded(text)
+}
+
+// picture answers with the name of the file a page calls by an id, where the message
+// brought it.
+func (u *unpacking) picture(id string) (string, bool) {
+	at := slices.IndexFunc(u.files, func(file model.InboundFile) bool { return file.ContentID == id })
+	if at < 0 {
+		return "", false
+	}
+
+	return u.files[at].Name, true
 }
 
 // carried is what a part holds, the way it travelled undone.
@@ -565,7 +590,8 @@ var unnamed = map[string]string{
 }
 
 // keep keeps a part as a file, unless it is larger than a file may be or one
-// more than a message may bring.
+// more than a message may bring - with the id the message calls it by only where it is
+// a picture a text can show.
 func (u *unpacking) keep(p part) {
 	name := p.name
 	if name == "" {
@@ -587,7 +613,12 @@ func (u *unpacking) keep(p part) {
 		return
 	}
 
-	u.files = append(u.files, model.InboundFile{Name: name, ContentType: p.kind, Content: content})
+	kept := model.InboundFile{Name: name, ContentType: p.kind, Content: content}
+	if imaging.TypeOf(content) != "" {
+		kept.ContentID = richtext.ContentID(p.header.Get("Content-ID"))
+	}
+
+	u.files = append(u.files, kept)
 }
 
 // lose notes what is left out of a message, once.

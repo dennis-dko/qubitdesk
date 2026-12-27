@@ -242,6 +242,8 @@ func FuzzAMessageIsReadWhateverItIs(f *testing.F) {
 		"Content-Type: multipart/mixed; boundary=b\n\n--b\n\n - x\n\n--b\nContent-Type: text/html\n\n<ul><li><b>x </b><p>y<pre>z",
 		"Content-Type: multipart/mixed; boundary=b\n\n--b\nContent-Type: a/b; name*0*=iso-8859-1''%F6; name*1=\"x\\\"\"\n" +
 			"Content-Transfer-Encoding: base64\n\nQUJD=\n\nQUI=\n--b\nContent-Transfer-Encoding: quoted-printable\n\n=E4=\n=XY\n--b--",
+		"Content-Type: multipart/related; boundary=b\n\n--b\nContent-Type: text/html\n\n<p>a <img src=cid:x%40y align=left> b<img src=cid:z>\n--b\n" +
+			"Content-ID: <x@y>\nContent-Type: image/gif; name=\"a  b.gif\"\n\nGIF89a\n--b--",
 	} {
 		f.Add([]byte(seed))
 	}
@@ -261,7 +263,7 @@ func FuzzAMessageIsReadWhateverItIs(f *testing.F) {
 		}
 
 		for _, file := range message.Files {
-			texts = append(texts, file.Name, file.ContentType)
+			texts = append(texts, file.Name, file.ContentType, file.ContentID)
 
 			if file.Name == "" {
 				t.Error("a file has no name")
@@ -280,8 +282,15 @@ func FuzzAMessageIsReadWhateverItIs(f *testing.F) {
 			t.Errorf("the text %q holds what is no letter", message.Body)
 		}
 
-		if said := richtext.Parse(message.BodyHTML); message.BodyHTML != "" && (said.Markup() != message.BodyHTML || said.Text() != message.Body) {
+		said := richtext.Parse(message.BodyHTML)
+		if message.BodyHTML != "" && (said.Markup() != message.BodyHTML || said.Text() != message.Body) {
 			t.Errorf("it says %q, and formatted as %q it says %q", message.Body, message.BodyHTML, said.Text())
+		}
+
+		for _, id := range said.Pictures() {
+			if !slices.ContainsFunc(message.Files, func(file model.InboundFile) bool { return file.ContentID == id }) {
+				t.Errorf("the text shows %q, which the message did not bring", id)
+			}
 		}
 	})
 }

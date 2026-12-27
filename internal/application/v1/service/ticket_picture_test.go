@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
@@ -65,6 +66,52 @@ func TestAPictureStandsWhereTheTextHasIt(t *testing.T) {
 				t.Errorf("the history names the files %v; want the log alone", named)
 			}
 		})
+	}
+}
+
+// A picture of a message stands where its page has it, also where something the message
+// brought was too much to keep and the text says so. One the page has no place for is a
+// file beside it.
+func TestAMessagesPictureStandsWhereItsPageHasIt(t *testing.T) {
+	const page = `<p>See <img src="cid:jam@page" alt="the jam">.</p>`
+
+	ctx := context.Background()
+	f := newTicketFixture(t)
+
+	mail := mailFrom("carl@example.com", "m1@example.com", "Printer jams")
+	mail.Body, mail.BodyHTML, mail.Cut = "See [the jam].", page, []string{"jam.iso"}
+	mail.Files = []model.InboundFile{
+		{Name: "tray.png", ContentType: "image/png", ContentID: "tray@page", Content: []byte(pngSign)},
+		{Name: "jam.png", ContentType: "application/octet-stream", ContentID: "jam@page", Content: []byte(pngSign)},
+	}
+
+	if _, err := f.tickets.Receive(ctx, mail, f.desk.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	ticket := onlyTicket(t, f)
+
+	articles, err := f.repo.Articles(ctx, ticket.ID)
+	if err != nil || len(articles) != 1 || !strings.HasPrefix(articles[0].BodyHTML, page) || !strings.Contains(articles[0].BodyHTML, "jam.iso") {
+		t.Fatalf("the ticket says %+v, %v; want the page with its picture, and what was cut", articles, err)
+	}
+
+	files, err := f.repo.Attachments(ctx, ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	kept := make([]string, 0, len(files))
+	for _, file := range files {
+		kept = append(kept, file.Filename+" "+file.ContentType+" "+file.ContentID)
+	}
+
+	if !slices.Equal(kept, []string{"tray.png image/png ", "jam.png image/png jam@page"}) {
+		t.Errorf("it keeps %q; want the tray beside the text and the jam in it, as the PNG it is", kept)
+	}
+
+	if named := filesNamed(t, f.repo.History, ticket.ID); !slices.Equal(named, []string{"tray.png"}) {
+		t.Errorf("the history names the files %v; want the tray alone", named)
 	}
 }
 

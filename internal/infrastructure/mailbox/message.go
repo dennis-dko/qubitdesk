@@ -52,10 +52,15 @@ func Parse(raw []byte) *model.InboundMail {
 
 	var taken unpacking
 
-	said := taken.read(whole, 0)
-	if said.words == "" {
-		// Some programs give every text a name, the message itself included.
-		said = taken.named
+	said := taken.read(whole, 0)()
+
+	// Some programs give every text a name, the message itself included.
+	for _, tell := range taken.named {
+		if said.words != "" {
+			break
+		}
+
+		said = tell()
 	}
 
 	message.Body, message.BodyHTML = said.words, said.markup()
