@@ -679,12 +679,12 @@ function wordsOfText(text) {
 }
 
 /**
- * Shows a text in an element: as it was formatted, or its words as they were
- * typed where nobody formatted it. A link to a page opens beside this one rather
- * than in its place, and a table wider than the screen scrolls in a box of its
- * own.
+ * Shows a text in an element: as it was formatted, with the pictures there are files
+ * for, or its words as they were typed where nobody formatted it. A link to a page
+ * opens beside this one rather than in its place, and a table wider than the screen
+ * scrolls in a box of its own.
  */
-function showText(node, words, markup) {
+function showText(node, words, markup, pictures) {
   node.classList.toggle('prose', Boolean(markup));
 
   if (!markup) {
@@ -693,7 +693,7 @@ function showText(node, words, markup) {
     return node;
   }
 
-  const text = formattedText(markup);
+  const text = formattedText(markup, pictures);
 
   for (const link of text.querySelectorAll('a')) {
     if (!/^https?:/i.test(link.getAttribute('href'))) continue;

@@ -88,7 +88,7 @@ function articleOfEntry(entry, articles) {
   const then = articles.filter((article) => article.createdAt === entry.at);
 
   return then.find((article) => article.sender === entry.actor) ?? then[0]
-    ?? articles.find((article) => article.attachments?.some((file) => file.filename === entry.newValue));
+    ?? articles.find((article) => filesOf(article).some((file) => file.filename === entry.newValue));
 }
 
 /**

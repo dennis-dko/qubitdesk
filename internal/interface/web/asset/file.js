@@ -29,10 +29,16 @@ const FILE_KINDS = [
 /** The windows PDFs are open in, each showing what an account was let read. */
 const openPDFs = new Set();
 
-/** The files that came with an article, by their names, each with the moment it came. */
+/** The files that came with an article beside its text, by their names, each with the moment it came. */
 function filesOf(article) {
-  return (article.attachments ?? []).map((file) => ({ ...file, came: article.createdAt }))
+  return (article.attachments ?? []).filter((file) => !file.contentId).map((file) => ({ ...file, came: article.createdAt }))
     .sort((a, b) => a.filename.localeCompare(b.filename, activeLocale(), { numeric: true, sensitivity: 'base' }));
+}
+
+/** The files that stand in an article's text as pictures, by what its markup calls them, each with its name and the address it is shown at. */
+function picturesIn(article, shelf) {
+  return new Map((article.attachments ?? []).filter((file) => file.contentId)
+    .map((file) => [file.contentId, { file, name: file.filename, address: shownAt(shelf, file) }]));
 }
 
 /** The shelf of a ticket's files: the staff's, or the one a customer has them from. */

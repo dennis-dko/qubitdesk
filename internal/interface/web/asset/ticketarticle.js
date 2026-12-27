@@ -90,7 +90,7 @@ function showForwarding(form) {
   note.hidden = !forwarded;
   if (!forwarded) return;
 
-  const files = (forwarded.attachments ?? []).map((file) => file.filename);
+  const files = filesOf(forwarded).map((file) => file.filename);
 
   $('span', note).textContent = files.length
     ? fillIn(t('article.forwardingFiles', 'Forwards the article of {0}, with {1}.'), [fmtMoment(forwarded.createdAt), files.join(', ')])
@@ -132,7 +132,7 @@ function forwardedQuote(article) {
     article.to && `${fieldName('recipient')}: ${article.to}`,
   ].filter(Boolean).join('\n'));
 
-  quote.append(textFrom(article.body, article.bodyHtml));
+  quote.append(textFrom(article.body, article.bodyHtml, picturesIn(article, shelfOf(openTicketShown))));
 
   return quote;
 }
@@ -185,7 +185,7 @@ function drawArticles(ticket, articles) {
   const forwards = canWorkOn(ticket) && me?.sendsMail;
 
   drawConversation(section, articles, (article, place) => {
-    const files = article.attachments?.length ?? 0;
+    const files = filesOf(article).length;
 
     return {
       by: writerOf(article),

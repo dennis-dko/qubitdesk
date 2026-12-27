@@ -62,7 +62,7 @@ func PageReads(t *testing.T, ask func(expression string, into any), parse func(m
 
 		const more = [...text.querySelectorAll('*')].flatMap((node) => [...node.attributes]
 			.filter(({ name, value }) => !(node.localName === 'img' ? /^(data-cid|alt|width)$/ : /^(href|colspan|rowspan)$/).test(name)
-				&& !(name === 'src' && value === 'data:,')
+				&& !(name === 'src' && value === 'data:,') && !(name === 'loading' && value === 'lazy')
 				&& !(name === 'class' && /^(tone|align)-[a-z]+$/.test(value)))
 			.map(({ name, value }) => node.localName + ' ' + name + '=' + value));
 

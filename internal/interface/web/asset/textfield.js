@@ -156,8 +156,13 @@ class TextField extends HTMLElement {
   write(words, markup, pictures = new Map()) {
     const text = textFrom(words, markup, pictures);
 
-    this.pictures = pictures;
+    this.pictures = new Map(pictures);
     this.begin(text, { words: words || wordsOfText(text), markup: markup || '' });
+  }
+
+  /** Tells the field of more pictures: a draft, a step back and the HTML of a text name theirs by the ids alone. */
+  learn(pictures) {
+    for (const [id, picture] of pictures) this.pictures.set(id, picture);
   }
 
   /** Begins with a text in the field nobody can go back behind: one it is given, or one somebody has written. */

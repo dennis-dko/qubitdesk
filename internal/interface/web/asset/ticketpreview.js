@@ -76,15 +76,15 @@ function drawPreview(ticket, article) {
     [t('field.subject', 'Subject'), article.subject],
   ].filter(([, said]) => said) : [];
 
+  const text = el('div', { class: 'ticket-article-body', tabindex: 0, role: 'region', 'aria-label': previewName(ticket) });
+
+  if (article) showArticleText(text, article, shelfOf(ticket));
+  else showText(text, t('ticket.noArticle', 'This ticket has no articles.'));
+
   const row = el('tr', { class: 'ticket-preview', id: `ticket-preview-${ticket.id}` },
     el('td', { colspan: line.cells.length }, el('div', { class: 'ticket-preview-sheet' },
       el('dl', { class: 'ticket-facts' },
-        ...facts.flatMap(([word, said]) => [el('dt', { text: word }), el('dd', { text: said })])),
-      showText(
-        el('div', { class: 'ticket-article-body', tabindex: 0, role: 'region', 'aria-label': previewName(ticket) }),
-        article?.body ?? t('ticket.noArticle', 'This ticket has no articles.'),
-        article?.bodyHtml,
-      ))));
+        ...facts.flatMap(([word, said]) => [el('dt', { text: word }), el('dd', { text: said })])), text)));
 
   previewsOut.get(ticket.id)?.remove();
   previewsOut.set(ticket.id, row);

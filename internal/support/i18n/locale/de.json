@@ -1419,6 +1419,7 @@
   "fieldtype.selection": "Eines aus einer Liste",
   "fieldtype.text": "Einzeiliger Text",
   "fieldtype.textarea": "Mehrzeiliger Text",
+  "file.enlarge": "Vergrößern",
   "file.name": "Dateiname",
   "file.nextPicture": "Nächstes Bild",
   "file.notShown": "Dieses Bild lässt sich hier nicht anzeigen.",

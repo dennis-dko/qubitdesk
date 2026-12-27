@@ -62,13 +62,22 @@ function pictureFrom(node, pictures) {
   const style = styleOf(node);
   const classes = [...node.classList].filter((name) => name.startsWith('align-')).map((name) => name.slice('align-'.length));
   const side = [node.getAttribute('align')?.toLowerCase(), ...classes, style.float].findLast((name) => name === 'left' || name === 'right');
+  // To be loaded once it comes into sight: a ticket's articles are drawn folded, and few
+  // of them are opened.
   const picture = el('img', {
-    'data-cid': id, src: file.address, alt: pictureSaid(node) || (file.name ?? ''), width: pixelsOf(style.width) || pixelsOf(node.getAttribute('width')) || null,
+    'data-cid': id, loading: 'lazy', src: file.address, alt: pictureSaid(node) || (file.name ?? ''),
+    width: pixelsOf(style.width) || pixelsOf(node.getAttribute('width')) || null,
   });
 
   if (side) picture.className = `align-${side}`;
 
   return picture;
+}
+
+/** The pictures a text shows, as pictureFrom is handed them. */
+function picturesShownIn(text) {
+  return [...text.querySelectorAll('img')].map((picture) =>
+    [picture.dataset.cid, { address: picture.getAttribute('src'), name: picture.alt }]);
 }
 
 /** A picture as markup writes it, by the id of its file: the percent sign is what an address escapes others with. */

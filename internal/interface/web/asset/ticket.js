@@ -275,7 +275,13 @@ function drawTicketDetail(ticket, articles, history, into = null) {
     ?? ticket.contactAddress ?? '';
   articlesShown = articles;
   offerArticleChannels();
-  if (giveTheFormTo($('#form-article'), ticket.id)) restoreDraft($('#form-article'));
+
+  if (giveTheFormTo($('#form-article'), ticket.id)) {
+    // A forward that was begun shows the pictures of the article it quotes.
+    $('#form-article').elements.body.learn(articles.flatMap((article) => [...picturesIn(article, shelfOf(ticket))]));
+    restoreDraft($('#form-article'));
+  }
+
   showMailFields($('#form-article'));
 
   const lock = $('#ticket-lock');

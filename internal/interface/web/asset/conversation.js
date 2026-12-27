@@ -36,6 +36,34 @@ function channelSign(article) {
 }
 
 /**
+ * Shows what an article says, with its pictures where they stand in it. A press on one
+ * opens it over the page, among the others of the text; on one that is a link it leads
+ * where the link does.
+ */
+function showArticleText(node, article, shelf) {
+  const pictures = picturesIn(article, shelf);
+  const shown = $$('img', showText(node, article.body, article.bodyHtml, pictures));
+  const files = [...new Set(shown.map((picture) => pictures.get(picture.dataset.cid).file))];
+
+  for (const picture of shown.filter((one) => !one.closest('a'))) {
+    const enlarge = () => showPictures(shelf, files, pictures.get(picture.dataset.cid).file, picture);
+
+    picture.tabIndex = 0;
+    picture.setAttribute('role', 'button');
+    picture.title = t('file.enlarge', 'Enlarge');
+    picture.addEventListener('click', enlarge);
+    picture.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+
+      e.preventDefault();
+      enlarge();
+    });
+  }
+
+  return node;
+}
+
+/**
  * One article as a card. Its heading says what it is about, how and when it came and
  * whom it is by, and folds away what it says and the files that came with it, which lie
  * on `shelf` and are saved all at once as well where there are several. The sign beside
@@ -65,7 +93,7 @@ function articleCard(article, { by, is, tinted, number, signs, noted, facts, she
       el('span', { class: 'article-came' }, ...signs, el('time', { datetime: article.createdAt, text: fmtMoment(article.createdAt) })),
       el('span', { class: 'article-by' }, el('span', { text: by }), noted ? el('span', { text: noted }) : null)),
     facts,
-    showText(el('div', { class: 'ticket-article-body' }), article.body, article.bodyHtml),
+    showArticleText(el('div', { class: 'ticket-article-body' }), article, shelf),
     files.length ? el('div', { class: 'files' },
       el('ul', { class: 'file-marks' }, ...files.map((file) => el('li', {}, fileMark(shelf, file, files)))), layout) : null,
     buttons.length ? el('div', { class: 'row' }, ...buttons) : null));
@@ -91,7 +119,17 @@ function articleCard(article, { by, is, tinted, number, signs, noted, facts, she
 function drawConversation(section, articles, said) {
   const list = $('.conversation', section);
   const stood = new Map([...list.children].map((card) => [card.dataset.article, $('details', card).open]));
+  const loaded = new Map([...list.children].map((card) => [card.dataset.article, $$('img', card)]));
   const cards = articles.map((article, place) => articleCard(article, said(article, place)));
+
+  // The browser keeps nothing of what the server hands out, so a picture drawn anew is asked
+  // for anew, and what stands below it jumps once more: one that is there stays.
+  for (const card of cards) {
+    for (const [place, picture] of $$('img', card).entries()) {
+      const before = loaded.get(card.dataset.article)?.[place];
+      if (before?.isEqualNode(picture)) picture.replaceWith(before);
+    }
+  }
 
   if (readsNewestFirst()) cards.reverse();
   list.dataset.files = rememberedHere('files') ?? 'beside';

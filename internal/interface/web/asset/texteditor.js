@@ -436,6 +436,7 @@ class TextEditor extends TextField {
 
     if (source.hidden) this.keep(this.step());
 
+    this.learn(picturesShownIn(given));
     surface.append(given);
     settleText(surface, this.kept.from, this.kept.to);
     this.typing = null;

@@ -2987,6 +2987,15 @@ tr.unread .told-subject { font-weight: 700; }
 }
 .prose table tr > th { background: var(--quiet); }
 
+/* A picture is drawn on white as it is over the page, because one with nothing behind
+   it - a logo in a signature - was made for white paper. The words go on beside one that
+   stands at a side, but not those of the next article. */
+.prose img { background: #fff; border-radius: 4px; max-width: 100%; }
+.prose img[role="button"] { cursor: zoom-in; }
+.prose img.align-left { float: left; margin: 4px 14px 8px 0; }
+.prose img.align-right { float: right; margin: 4px 0 8px 14px; }
+.prose:has(img) { display: flow-root; }
+
 .prose mark { background: var(--ground-yellow); border-radius: 3px; color: inherit; padding: 0 2px; }
 .prose mark.tone-green { background: var(--ground-green); }
 .prose mark.tone-blue { background: var(--ground-blue); }

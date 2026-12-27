@@ -246,10 +246,10 @@ var Changed = []struct {
 	{"a picture in what is selected", `<p>a[<img data-cid="1" alt="x">b</p><p>c]d</p>`, `deleteBackward(text, from, to)`, `<p>a|d</p>`},
 	{"a text with a picture into a line", `<p>a|b</p>`,
 		`insertInto(text, from, to, formattedText('<p>c<img src="cid:2" alt="y" width="80" align="left"></p>', new Map([['2', { address: 'data:,' }]])))`,
-		`<p>ac<img data-cid="2" src="data:," alt="y" width="80" class="align-left">|b</p>`},
+		`<p>ac<img data-cid="2" loading="lazy" src="data:," alt="y" width="80" class="align-left">|b</p>`},
 	{"a text out of shape, put right with its picture", `<p>|</p><div>a<img data-cid="1" alt="x"></div>`,
 		`((at) => ({ from: at, to: at }))(mendText(text, new Map([['1', { address: 'data:,' }]]), from.line, 0))`,
-		`<p>|</p><p>a<img data-cid="1" src="data:," alt="x"></p>`},
+		`<p>|</p><p>a<img data-cid="1" loading="lazy" src="data:," alt="x"></p>`},
 	{"a text with a picture into a listing", "<pre>a|d</pre><p>e</p>",
 		`insertInto(text, from, to, formattedText('b<img src="cid:2" alt="y">c', new Map([['2', { address: 'data:,' }]])))`, "<pre>ab[y]c|d</pre><p>e</p>"},
 
