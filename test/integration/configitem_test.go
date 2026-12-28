@@ -327,3 +327,26 @@ func TestConfigItemsAreKeptInVersionsOverHTTP(t *testing.T) {
 		t.Errorf("the deleted computer was answered %d, want 404", gone.Status)
 	}
 }
+
+// With authentication switched off the assets are open as everything else is.
+//
+// Every request holds every right then, but which assets somebody reads is asked of
+// their roles, and the principal such an installation hands to its handlers holds
+// none: an asset was refused as one of a class that is not there, and the list of
+// them stayed empty.
+func TestWithAuthenticationOffEveryAssetClassIsReached(t *testing.T) {
+	t.Parallel()
+
+	a := start(t, "AUTH_ENABLED=false")
+	anybody := a.newClient()
+
+	made := itemOf(t, anybody, "computer", "Front desk", nil)
+
+	var listed listOf[configItem]
+
+	anybody.must(anybody.api(http.MethodGet, "/cmdb/items", nil), http.StatusOK).Data(t, &listed)
+
+	if len(listed.Items) != 1 || listed.Items[0].ID != made.ID {
+		t.Errorf("with authentication off the assets are listed as %+v, want the one just made", listed.Items)
+	}
+}

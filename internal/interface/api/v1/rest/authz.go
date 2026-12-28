@@ -67,14 +67,18 @@ func (e forbiddenError) Response() map[string]any {
 // Principal returns the authenticated caller.
 //
 // With enforcement off there is no caller, so a synthetic principal holding
-// every permission of the staff is returned; that keeps handlers free of special
-// cases. Not the customer's: without anybody signed in there is no contact the
-// portal could show the tickets of.
+// every permission of the staff, in every team and asset class, is returned; that
+// keeps handlers free of special cases. Not the customer's: without anybody signed
+// in there is no contact the portal could show the tickets of.
 func (a *Authorizer) Principal(c *gofr.Context) (*service.Principal, error) {
 	if a.open {
 		return &service.Principal{
 			User:        &model.User{Name: "anonymous"},
 			Permissions: model.AdminPermissions(),
+
+			// Which asset classes somebody reaches is asked of the roles they hold, and
+			// of no right.
+			Roles: []*model.Role{{AllTeams: model.AccessWrite, AllClasses: model.AccessWrite}},
 		}, nil
 	}
 
