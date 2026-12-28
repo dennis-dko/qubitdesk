@@ -5742,11 +5742,13 @@ a.tab {
      bar unfolded to the height of the window, which on a telephone covered the
      screen and left nowhere beside the menu to press.
 
-     Never taller than the room between the bar and the dock: what does not fit
+     Never taller than the room between the bar and the dock less a thumb's height
+     to press above it, which a short window cannot spare: what does not fit
      scrolls inside the card rather than the page under it. Above the page's own
      layers whether the bar stays at the top or goes with the page, as it does
      on a short window. */
   .topbar.nav-open ~ .frame > #tabs {
+    --above: 48px;
     backdrop-filter: blur(18px);
     background: color-mix(in srgb, var(--surface) 88%, transparent);
     border: 1px solid var(--glass-line);
@@ -5758,13 +5760,18 @@ a.tab {
     flex-wrap: nowrap;
     gap: 2px;
     left: 12px;
-    max-height: calc(100dvh - var(--topbar-height, 0px) - var(--dock-height) - 40px - env(safe-area-inset-bottom, 0px));
+    max-height: calc(100dvh - var(--topbar-height, 0px) - var(--dock-height) - 28px - var(--above)
+      - env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 12px;
     position: fixed;
     right: 12px;
     z-index: 6;
+  }
+
+  @media (max-height: 599px) {
+    .topbar.nav-open ~ .frame > #tabs { --above: 12px; }
   }
 
   /* What the dock holds is not repeated behind More - where the dock shows it.

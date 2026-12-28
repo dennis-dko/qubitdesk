@@ -463,41 +463,44 @@ func TestTheOpenMenuIsACardThatAPressBesideCloses(t *testing.T) {
 
 	p := open(t)
 	p.readyWorker()
-	p.run("a telephone", chromedp.EmulateViewport(390, 844))
-	p.run("open the menu", p.click("#nav-toggle"))
 
-	var card struct {
-		Top       float64 `json:"top"`
-		Bottom    float64 `json:"bottom"`
-		Width     float64 `json:"width"`
-		BarBottom float64 `json:"barBottom"`
-		DockTop   float64 `json:"dockTop"`
-	}
+	for _, height := range []int64{844, 640} {
+		p.run("a telephone", chromedp.EmulateViewport(390, height))
+		p.run("open the menu", p.click("#nav-toggle"))
 
-	p.evalJSON(`JSON.stringify((() => {
-		const box = document.querySelector('#tabs').getBoundingClientRect();
+		var card struct {
+			Top       float64 `json:"top"`
+			Bottom    float64 `json:"bottom"`
+			Width     float64 `json:"width"`
+			BarBottom float64 `json:"barBottom"`
+			DockTop   float64 `json:"dockTop"`
+		}
 
-		return {
-			top: box.top,
-			bottom: box.bottom,
-			width: window.innerWidth,
-			barBottom: document.querySelector('header.topbar .topbar-row').getBoundingClientRect().bottom,
-			dockTop: document.querySelector('#dock').getBoundingClientRect().top,
-		};
-	})())`, &card)
+		p.evalJSON(`JSON.stringify((() => {
+			const box = document.querySelector('#tabs').getBoundingClientRect();
 
-	if card.Top < card.BarBottom-1 || card.Bottom > card.DockTop+1 {
-		t.Errorf("the open menu runs from %.0f to %.0f, want it between the bar (%.0f) and the dock (%.0f)",
-			card.Top, card.Bottom, card.BarBottom, card.DockTop)
-	}
+			return {
+				top: box.top,
+				bottom: box.bottom,
+				width: window.innerWidth,
+				barBottom: document.querySelector('header.topbar .topbar-row').getBoundingClientRect().bottom,
+				dockTop: document.querySelector('#dock').getBoundingClientRect().top,
+			};
+		})())`, &card)
 
-	if card.Top-card.BarBottom < 48 {
-		t.Errorf("the open menu leaves %.0fpx above it to press", card.Top-card.BarBottom)
-	}
+		if card.Top < card.BarBottom-1 || card.Bottom > card.DockTop+1 {
+			t.Errorf("%d high: the open menu runs from %.0f to %.0f, want it between the bar (%.0f) and the dock (%.0f)",
+				height, card.Top, card.Bottom, card.BarBottom, card.DockTop)
+		}
 
-	p.run("press above it", chromedp.MouseClickXY(card.Width/2, card.BarBottom+24))
+		if card.Top-card.BarBottom < 47.5 {
+			t.Errorf("%d high: the open menu leaves %.0fpx above it to press", height, card.Top-card.BarBottom)
+		}
 
-	if p.attr("#nav-toggle", "aria-expanded") != "false" {
-		t.Error("a press beside the open menu left it open")
+		p.run("press above it", chromedp.MouseClickXY(card.Width/2, card.BarBottom+24))
+
+		if p.attr("#nav-toggle", "aria-expanded") != "false" {
+			t.Fatalf("%d high: a press beside the open menu left it open", height)
+		}
 	}
 }
