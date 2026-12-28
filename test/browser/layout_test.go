@@ -32,7 +32,7 @@ func TestTheBarIsOneLineAtEveryWidth(t *testing.T) {
 		}
 
 		p.evalJSON(`JSON.stringify((() => {
-			const boxes = ['#brand-mark', '#app-title', '#ticket-counters', '#ticket-create', '#who']
+			const boxes = ['#brand-mark', '#app-title', '#ticket-counters', '#create', '#who']
 				.map((part) => document.querySelector(part).getBoundingClientRect());
 
 			return {

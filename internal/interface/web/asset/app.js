@@ -3551,6 +3551,16 @@ function rowMenu(row, actions, said = rowName(row, actions)) {
     menu.append(button);
   }
 
+  menuBehind(more, menu);
+
+  return [more, menu];
+}
+
+/**
+ * Opens a menu behind its button at a press, or at an arrow key, which goes to the end of
+ * the menu it points at, and closes it once one of its lines was chosen.
+ */
+function menuBehind(more, menu) {
   more.addEventListener('click', () => {
     if (rowMenuOpen?.menu === menu) closeRowMenu({ focus: true });
     else openRowMenu(more, menu);
@@ -3565,14 +3575,12 @@ function rowMenu(row, actions, said = rowName(row, actions)) {
 
   menu.addEventListener('keydown', (e) => walkRowMenu(e, menu));
 
-  // Before the action's own listener, and so before whatever it opens: the menu
-  // goes and the focus goes back to the ⋯, so that a window or a confirmation
-  // the action opens takes the focus from there, and gives it back there.
+  // Before the line's own listener, and so before whatever it opens: the menu
+  // goes and the focus goes back to its button, so that a window or a confirmation
+  // the line opens takes the focus from there, and gives it back there.
   menu.addEventListener('click', (e) => {
     if (e.target.closest('[role="menuitem"]')) closeRowMenu({ focus: true });
   }, true);
-
-  return [more, menu];
 }
 
 /** The row menu that is open, with the ⋯ that opened it, or null. */
@@ -6312,6 +6320,9 @@ async function loadMe() {
   applyAccountTheme();
   applyPermissionVisibility();
   holdForTheInitialPassword();
+
+  // What can be begun after the rights as well, which take places away.
+  redrawable('create', offerWhatToBegin);
 
   // The legend after the rights and the initial password, because the digits
   // count the places those two leave, and again on a change of language, which
@@ -9905,7 +9916,7 @@ async function loadFAQArticles() {
       ? [
         el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editFAQArticle(article) }),
         deleteButton({
-          label: `${t('entity.faqarticle', 'Article')} "${article.title}"`,
+          label: `${t('entity.faqarticle', 'FAQ article')} "${article.title}"`,
           path: `/faq/articles/${article.id}`,
           message: t('msg.faqArticleDeleted', 'Article deleted'),
           after: async () => { closeFAQArticle(); await loadFAQ(); },
@@ -19469,6 +19480,16 @@ const TOUR_STEPS = [
       + 'on one says in how many of them something new was written. Each number opens its tickets.'),
   },
   {
+    target: '#create',
+    view: null,
+    permission: 'tickets:create,assets:write,customers:write,faq:write,changes:write',
+    title: () => t('tour.create.title', 'Begin a record from anywhere'),
+    text: () => t('tour.create.text',
+      'The plus begins a record of the place you are at, and a ticket everywhere else. The arrow '
+      + 'beside it holds every other record you may make; on a telephone the plus itself opens '
+      + 'that choice.'),
+  },
+  {
     target: '#settings-areas',
     view: 'administration',
     permission: 'settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write',
@@ -25733,10 +25754,10 @@ const SHORTCUTS = [
     act: (key) => goToPlace(Number(key)),
   },
   {
-    press: ['n'], keys: ['N'], marks: [['#ticket-create', 'N']],
-    caps: () => [[$('#ticket-create'), 'N']],
-    what: () => t('ticket.create', 'Open a ticket'),
-    act: () => beginATicket(),
+    press: ['n'], keys: ['N'], marks: [['#create-here', 'N']],
+    caps: () => [[$('#create-here'), 'N']],
+    what: () => t('keys.new', 'Create what the + on the bar names'),
+    act: beginWhatTheBarNames,
   },
   {
     press: ['/'], keys: ['/'], marks: [['input[type="search"]', '/']],
@@ -26300,6 +26321,7 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   $('#who')?.classList.toggle('current', ownPlace);
 
   writeTheAddress(address, { instead });
+  offerWhatToBegin();
   rememberView(place);
   Object.keys(RECORD_SCREENS).filter((each) => RECORD_SCREENS[each].screen !== view).forEach(giveUpTheRecord);
   Object.keys(ASKED_PLACES).forEach((asked) => dropLoads($(`#view-${asked}`)));
@@ -26848,6 +26870,7 @@ async function init() {
     wireAccountPlacing();
     wireBannerSentences();
     wireBarFitting();
+    wireQuickBar();
     trackHeight('.topbar', '--topbar-height');
     trackHeight('#site-footer', '--footer-height');
     for (const head of ['#ticket-detail', '#portal-ticket']) trackHeight(head, '--record-head-height');

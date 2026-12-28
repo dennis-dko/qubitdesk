@@ -30,9 +30,8 @@ func TestATranslationNamesWhatItsEnglishNames(t *testing.T) {
 	// Where a German sentence names what its English leaves to the screen around
 	// it, and why.
 	saysMore := map[string]string{
-		"entity.faqarticle": "Artikel alone is a ticket's article as well, and the German word names " +
-			"the record in a refusal read anywhere; the English is read on the knowledge base's screen alone",
-		"entity.faqcategory": "Kategorie alone is a change's as well, for the same reason",
+		"entity.faqcategory": "Kategorie alone is a change's as well, and the German word names the record " +
+			"in a refusal read anywhere; the English is read on the knowledge base's screen alone",
 	}
 
 	compared := 0

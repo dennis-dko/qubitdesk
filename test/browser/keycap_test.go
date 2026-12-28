@@ -186,7 +186,7 @@ func TestHoldingCtrlShowsTheKeysOnTheControls(t *testing.T) {
 		}
 	}
 
-	for key, control := range map[string]string{"0": "#app-title", "N": "#ticket-create"} {
+	for key, control := range map[string]string{"0": "#app-title", "N": "#create-here"} {
 		c, ok := capOn(held, key)
 
 		if x, y := p.cornerOf(control); !ok || !near(c, x, y) {

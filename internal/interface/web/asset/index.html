@@ -406,9 +406,15 @@
              telephone by placeTheAccount. -->
         <div id="ticket-counters" class="ticket-counters" role="group" data-i18n-aria="counter.label" aria-label="Your tickets" hidden></div>
 
-        <!-- The way to a new ticket, from every screen; a telephone's bar has room
-             for its plus alone. -->
-        <a id="ticket-create" class="create-link" href="#tickets/new" data-perm="tickets:create" data-i18n-title="ticket.create" title="Open a ticket" data-i18n-aria="ticket.create" aria-label="Open a ticket" hidden><svg aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg><span data-i18n="ticket.one">Ticket</span></a>
+        <!-- What is begun from every screen: a record of the place on show, and
+             behind the arrow one of any other, filled by quickbar.js with what the
+             account may begin. A telephone's bar has room for a plus alone, which
+             opens the menu where there is something to choose. -->
+        <div id="create" class="create" hidden>
+          <a id="create-here" class="create-link" href="#tickets/new"><svg aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg><span></span></a>
+          <button type="button" id="create-more" class="link" aria-haspopup="menu" aria-expanded="false" data-i18n-aria="create.more" aria-label="Choose what to create"><svg class="create-arrow" aria-hidden="true" focusable="false"><use href="#icon-next"/></svg><svg class="create-plus" aria-hidden="true" focusable="false"><use href="#icon-plus"/></svg></button>
+          <div id="create-menu" class="row-menu" role="menu" popover="manual" hidden></div>
+        </div>
 
         <!-- The account: its name, and behind the name its own places and the
              way out, which open under it when it is pressed, on a wide screen.
@@ -4436,6 +4442,7 @@
   <script src="/portal.js"></script>
   <script src="/address.js"></script>
   <script src="/frame.js"></script>
+  <script src="/quickbar.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

@@ -372,13 +372,15 @@ body {
   .counter-all { min-height: 44px; }
 }
 
-/* The way to a new ticket, in the neon as the one thing on the bar that makes
-   something. A link, so that it opens in a tab of its own for whoever asks the
-   browser for one, drawn as the button it reads like. */
+/* What the bar begins, in the neon as the one thing on it that makes something: one
+   pill, with what belongs to the place on show and behind an arrow whatever else. The
+   first is a link, so that a form opens in a tab of its own for whoever asks the browser
+   for one, drawn as the button it reads like. */
+.create { background: var(--neon); border-radius: var(--pill); display: inline-flex; flex: none; }
+
 .create-link {
   align-items: center;
-  background: var(--neon);
-  border-radius: var(--pill);
+  border-radius: inherit;
   color: #fff;
   display: inline-flex;
   flex: none;
@@ -392,12 +394,32 @@ body {
 
 .create-link > svg { height: 16px; width: 16px; }
 
+.create.many > .create-link { border-end-end-radius: 0; border-start-end-radius: 0; padding-inline-end: 10px; }
+
+#create-more {
+  --link-ground: transparent;
+  align-items: center;
+  border-inline-start: 1px solid rgb(255 255 255 / 40%);
+  border-radius: 0 var(--pill) var(--pill) 0;
+  color: #fff;
+  display: inline-flex;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0;
+  width: 34px;
+}
+
+.create:not(.many) > #create-more, #create-more > .create-plus { display: none; }
+#create-more > svg { height: 16px; width: 16px; }
+#create-more > .create-arrow { rotate: 90deg; }
+
 @media (hover: hover) {
-  .create-link:hover { filter: brightness(1.08); }
+  .create > :is(.create-link, #create-more):hover { background: rgb(255 255 255 / 14%); }
 }
 
 @media (pointer: coarse) {
-  .create-link { min-height: 44px; }
+  .create > :is(.create-link, #create-more) { min-height: 44px; }
+  #create-more { width: 44px; }
 }
 
 /* The appearance, the language and the way out: behind the account's name,
@@ -5566,11 +5588,14 @@ a.tab {
   }
 
   /* The account is in the dock, so the bar holds the mark, the title and the way
-     to a new ticket, whose word there is no room for. */
+     to a new record, whose word there is no room for. */
   .account, .topbar-side-end > .ticket-counters { display: none; }
 
   .create-link { height: 44px; justify-content: center; padding: 0; width: 44px; }
-  .create-link > svg { height: 20px; width: 20px; }
+  .create-link > svg, #create-more > svg { height: 20px; width: 20px; }
+  .create.many > .create-link, #create-more > .create-arrow { display: none; }
+  #create-more { border: 0; border-radius: inherit; min-height: 44px; width: 44px; }
+  #create-more > .create-plus { display: block; }
   .create-link > span { clip-path: inset(50%); height: 1px; overflow: hidden; position: absolute; width: 1px; }
 
   /* Clear of the dock: the end of a screen scrolls up from under it, what the
@@ -6123,7 +6148,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   }
 
   .text-tool { height: 44px; min-width: 38px; }
-  .text-menu > button.link { min-height: 44px; }
+  :is(.row-menu, .export-menu, .text-menu) > button.link { min-height: 44px; }
   .size-grid { grid-template-columns: repeat(8, 32px); }
   .size-cell { height: 32px; }
   .icon-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }

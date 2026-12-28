@@ -14,7 +14,7 @@ import (
 const oneLine = 72
 
 // barReading is whether any of the five things on the bar - the mark, the title, the
-// counters, the way to a new ticket and the account's name - lies over another, how high
+// counters, the way to a new record and the account's name - lies over another, how high
 // the bar is, and how wide the page has become.
 type barReading struct {
 	Overlaps  []string `json:"overlaps"`
@@ -61,7 +61,7 @@ func (p *page) readBar() barReading {
 			'the mark': mark,
 			'the title': title,
 			'the counters': document.querySelector('#ticket-counters'),
-			'a new ticket': document.querySelector('#ticket-create'),
+			'a new record': document.querySelector('#create'),
 			'the name': document.querySelector('#who'),
 		};
 

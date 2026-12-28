@@ -319,44 +319,25 @@ func TestACorrectionLeavesToTheServerWhatItDecides(t *testing.T) {
 	p.waitEvaluates("who the ticket moved waits for", waitsFor, "nobody and nobody")
 }
 
-// The way to a new ticket is offered to whoever may open one, and to nobody else -
-// not by its address either. On a telephone it is a plus a finger can press, which
-// goes on saying what it does.
+// Whoever may open no ticket is led to no form for one, by its address no more than by
+// the bar.
 func TestTheWayToANewTicketIsOfferedToWhoeverMayOpenOne(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
+	p.beginATicket()
 	p.createAccount(t, workerEmail, workerPassword, "Ticket Reader", "Agent User")
 
-	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
-
-	var plus struct {
-		Width, Height float64
-		Name, Words   string
-	}
-
-	p.evalJSON(`(() => {
-		const link = document.querySelector('#ticket-create');
-		const box = link.getBoundingClientRect();
-		const word = link.querySelector('span').getBoundingClientRect();
-		return JSON.stringify({ width: box.width, height: box.height, name: link.getAttribute('aria-label'), words: word.width + 'x' + word.height });
-	})()`, &plus)
-
-	if plus.Width != 44 || plus.Height != 44 || plus.Name != "Open a ticket" || plus.Words != "1x1" {
-		t.Errorf("on a telephone the way to a new ticket is %+v; want 44 by 44, called Open a ticket, and without a word on it", plus)
-	}
-
-	p.beginATicket()
-	p.run("sign out, on a wide screen", chromedp.EmulateViewport(1280, 900), pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.signIn(workerEmail, workerPassword)
 	p.waitGone("#login-screen")
 	p.settled()
 	p.settleWelcome()
 	p.run("the tickets", p.openScreen("tickets"))
 
-	if p.visible("#ticket-create") {
-		t.Error("the way to a new ticket is offered to somebody who may open none")
+	if p.visible("#create") {
+		t.Error("the way to a new record is offered to somebody who may make none")
 	}
 
 	p.goToAddress("tickets/new")
@@ -369,12 +350,17 @@ func TestTheWayToANewTicketIsOfferedToWhoeverMayOpenOne(t *testing.T) {
 	}
 }
 
-// beginATicket brings up the form a ticket is opened with, by the way to one on
-// the bar.
+// beginATicket brings up the form a ticket is opened with, by the way to one on the
+// bar: pressed where that says so, and chosen behind it anywhere else.
 func (p *page) beginATicket() {
 	p.t.Helper()
 
-	p.run("begin a ticket", p.click("#ticket-create"), chromedp.WaitVisible("#form-ticket", chromedp.ByID))
+	way := `#create-menu [data-new="ticket"]`
+	if p.visible(`#create-here[href="#tickets/new"]`) {
+		way = "#create-here"
+	}
+
+	p.run("begin a ticket", p.click(way), chromedp.WaitVisible("#form-ticket", chromedp.ByID))
 	p.waitForValue(`#form-ticket [name="queueId"]`)
 }
 

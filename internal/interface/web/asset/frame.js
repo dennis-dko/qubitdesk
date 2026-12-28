@@ -411,7 +411,7 @@ function wireBarFitting() {
   if (typeof MutationObserver === 'function') {
     const watch = new MutationObserver(ask);
 
-    for (const part of ['#ticket-counters', '#ticket-create', '#who', '#app-title', '#brand-logo']) {
+    for (const part of ['#ticket-counters', '#create-here', '#who', '#app-title', '#brand-logo']) {
       const element = $(part);
 
       if (element) {

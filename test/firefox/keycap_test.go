@@ -61,7 +61,7 @@ func TestHoldingCtrlShowsTheKeysInFirefox(t *testing.T) {
 		t.Errorf("the cap for 1 is %+v, want it on the corner of the first place, %s", one, first)
 	}
 
-	if n, ok := capFor(held, "N"); !ok || !standsOn(n, b.corner(`#ticket-create`)) {
+	if n, ok := capFor(held, "N"); !ok || !standsOn(n, b.corner(`#create-here`)) {
 		t.Errorf("the cap for N is %+v, want it on the corner of the way to a new ticket", n)
 	}
 
