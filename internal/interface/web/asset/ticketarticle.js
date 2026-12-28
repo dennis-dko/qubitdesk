@@ -149,10 +149,11 @@ function signTheAnswer(form) {
   if (channel.value === 'email' && said && !body.value.includes(said)) body.putBelow(signature);
 }
 
-/** How far the sending of an answer by mail has come: waiting to go out, sent, or not sent with what the server said. */
+/** How far the sending of an answer by mail has come: waiting to go out, sent, or not sent - and what the server said that kept it. */
 function sendingWords({ state, lastError }) {
   return {
-    waiting: () => t('article.sendingWaiting', 'waiting to go out'),
+    waiting: () => (lastError ? fillIn(t('article.sendingDelayed', 'waiting to go out, the last try failed: {0}'), [lastError])
+      : t('article.sendingWaiting', 'waiting to go out')),
     sent: () => t('article.sendingSent', 'sent'),
     failed: () => fillIn(t('article.sendingFailed', 'not sent: {0}'), [lastError]),
   }[state]?.() ?? state;

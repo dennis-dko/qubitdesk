@@ -92,6 +92,9 @@ func TestAnArticlesHeadingSaysWhoseItIsAndHowItCame(t *testing.T) {
 		t.Errorf("the articles are headed\n%s\nwant\n%s", strings.Join(said, "\n"), strings.Join(want, "\n"))
 	}
 
+	p.waitEvaluates("what is said of an answer that could not be sent yet", `sendingWords({ state: 'waiting', lastError: '421 come back later' })`,
+		"waiting to go out, the last try failed: 421 come back later")
+
 	for _, step := range []struct {
 		name string
 		do   chromedp.Action
