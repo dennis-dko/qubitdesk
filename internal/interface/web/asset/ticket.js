@@ -403,7 +403,7 @@ function wireTickets() {
   $('#ticket-print').addEventListener('click', (e) => printTicket(e.currentTarget, openTicketShown));
   $('#ticket-link').addEventListener('click', () => {
     openTheTabOf($('#ticket-links'));
-    $('#form-ticket-link').elements.type.focus();
+    $('#form-ticket-link').elements.object.focus();
   });
   $('#ticket-merge').addEventListener('click', () =>
     startCreating($('#form-ticket-merge'), forgetMergeChoice, $('#ticket-merge-cancel')));

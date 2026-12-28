@@ -344,7 +344,7 @@ func TestTheWayToWriteInATicketAndToLinkItIsInItsHead(t *testing.T) {
 	p.waitEvaluates("where that leads", reached, "form-article body true")
 	p.run("link it", p.click("#ticket-link"))
 	p.waitEvaluates("where that leads", `[document.activeElement.closest('form')?.id, document.activeElement.name].join(' ')`,
-		"form-ticket-link type")
+		"form-ticket-link object")
 
 	if !p.visible("#form-ticket-link") {
 		t.Error("the form a ticket is linked with has the focus on a tab that is not shown")
