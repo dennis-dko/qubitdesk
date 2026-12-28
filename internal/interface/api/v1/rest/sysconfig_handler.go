@@ -20,8 +20,8 @@ func NewSysConfigHandler(config *service.SysConfigService, authz *Authorizer) *S
 
 // ConfigResponse is an option as the API hands it out, its value and default in
 // the option's own type, so that a switch reads as true or false. What bounds the
-// value is said where something does: a text's length, what a choice is made
-// among, what a number lies between.
+// value is said where something does: a text's length and an address's, what a
+// choice is made among, what a number lies between.
 type ConfigResponse struct {
 	Name        string   `json:"name"`
 	Group       string   `json:"group"`

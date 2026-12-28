@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
@@ -12,14 +13,15 @@ import (
 type ConfigType string
 
 // The kinds of value an option holds: a line of text, a switch, a calendar by
-// its id - kept as text, and empty for none - one of the values it offers, or a
-// whole number.
+// its id - kept as text, and empty for none - one of the values it offers, a
+// whole number, or an address of the web for each language that has one.
 const (
-	ConfigString   ConfigType = "string"
-	ConfigBool     ConfigType = "bool"
-	ConfigCalendar ConfigType = "calendar"
-	ConfigChoice   ConfigType = "choice"
-	ConfigNumber   ConfigType = "number"
+	ConfigString    ConfigType = "string"
+	ConfigBool      ConfigType = "bool"
+	ConfigCalendar  ConfigType = "calendar"
+	ConfigChoice    ConfigType = "choice"
+	ConfigNumber    ConfigType = "number"
+	ConfigAddresses ConfigType = "addresses"
 )
 
 // ConfigAccess says who may read an option, QubitDesk's distinction: an external
@@ -52,8 +54,9 @@ type ConfigOption struct {
 	Access      ConfigAccess
 	Default     string
 
-	// MaxLength bounds a text, Choices are what a choice is made among, and Least
-	// and Most what a number lies between, both included.
+	// MaxLength bounds a text, and each of an option's addresses; Choices are what
+	// a choice is made among, and Least and Most what a number lies between, both
+	// included.
 	MaxLength   int
 	Choices     []string
 	Least, Most int
@@ -84,6 +87,12 @@ const (
 
 	ConfigPDFPageSize = "PDF::PageSize"
 	ConfigPDFMaxPages = "PDF::MaxPages"
+
+	// The manuals the help leads to: the agents', that of whoever sets the
+	// installation up, and the customers'.
+	ConfigHelpUserManual   = "Help::UserManual"
+	ConfigHelpAdminManual  = "Help::AdminManual"
+	ConfigHelpPortalManual = "Help::PortalManual"
 )
 
 // ConfigOptions are every option there is, in the order a list shows them.
@@ -137,6 +146,24 @@ func ConfigOptions() []ConfigOption {
 			Default: "100", Least: 1, Most: 1000,
 			Description: "How many pages a print has at the most. A longer one ends there, and its last page says so.",
 		},
+		{
+			Name: ConfigHelpUserManual, Group: "Help", Type: ConfigAddresses, Access: ConfigExternal,
+			Default: `{"en":"https://github.com/dennis-dko/qubitdesk/blob/main/doc/feature.md"}`, MaxLength: 500,
+			Description: "The agents' manual, an address for each language it is written in. The help leads " +
+				"there, in the reader's language or else in English.",
+		},
+		{
+			Name: ConfigHelpAdminManual, Group: "Help", Type: ConfigAddresses, Access: ConfigExternal,
+			Default: `{"en":"https://github.com/dennis-dko/qubitdesk/blob/main/deploy/OPERATION.md"}`, MaxLength: 500,
+			Description: "The manual for whoever sets the installation up and runs it, an address for each " +
+				"language it is written in. The help leads there, as it does to the agents' manual.",
+		},
+		{
+			Name: ConfigHelpPortalManual, Group: "Help", Type: ConfigAddresses, Access: ConfigExternal,
+			Default: "{}", MaxLength: 500,
+			Description: "The manual for the customers in the portal, an address for each language it is written " +
+				"in. The help leads customers and agents there, and names none while there is no address.",
+		},
 	}
 }
 
@@ -156,10 +183,13 @@ func ConfigOptionNamed(name string) (ConfigOption, bool) {
 // lines, or anything but text; anything but true or false for a switch; for a
 // calendar, anything but a whole number above nought, as a number or as text,
 // or nothing at all for none; a choice that is not offered; a number that is
-// not whole or out of its bounds. Text is not trimmed, because a space can be
-// the point - a colon and a space.
+// not whole or out of its bounds; an address that is not one of the web, or is
+// for a language the interface does not speak. Text is not trimmed, because a
+// space can be the point - a colon and a space.
 func (o ConfigOption) Canonical(value any) (string, bool) {
 	switch o.Type {
+	case ConfigAddresses:
+		return o.addressesByLanguage(value)
 	case ConfigCalendar:
 		return calendarID(value)
 	case ConfigChoice:
@@ -197,9 +227,16 @@ func (o ConfigOption) Canonical(value any) (string, bool) {
 
 // Typed is a stored value in the option's own type, as the API hands it out: a
 // switch as true or false, a calendar as its id or null for none, a number as
-// one, text and a choice as they are.
+// one, addresses by their language, text and a choice as they are.
 func (o ConfigOption) Typed(stored string) any {
 	switch o.Type {
+	case ConfigAddresses:
+		var addresses map[string]string
+		if err := json.Unmarshal([]byte(stored), &addresses); err != nil {
+			return nil
+		}
+
+		return addresses
 	case ConfigBool:
 		return stored == "true"
 	case ConfigNumber:
@@ -219,6 +256,39 @@ func (o ConfigOption) Typed(stored string) any {
 	}
 
 	return stored
+}
+
+// addressesByLanguage is an address for each language as the option keeps them, an
+// object in the order of the languages, so that addresses equal to the default are
+// stored as it is written. One left empty is none, which is how a form takes one away.
+func (o ConfigOption) addressesByLanguage(value any) (string, bool) {
+	sent, ok := value.(map[string]any)
+	if !ok {
+		return "", false
+	}
+
+	kept := make(map[string]string, len(sent))
+
+	for language, entry := range sent {
+		address, ok := entry.(string)
+		if !ok || !IsSupportedLanguage(language) {
+			return "", false
+		}
+
+		if address = strings.TrimSpace(address); address == "" {
+			continue
+		}
+
+		if TooLong(address, o.MaxLength) || !IsWebAddress(address) {
+			return "", false
+		}
+
+		kept[language] = address
+	}
+
+	stored, err := json.Marshal(kept)
+
+	return string(stored), err == nil
 }
 
 // calendarID is a calendar named by its id as the option keeps it: a JSON

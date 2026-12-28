@@ -111,8 +111,10 @@ func TestAnOptionIsReadInItsOwnType(t *testing.T) {
 		}
 	}
 
-	if _, err := config.String(ctx, model.ConfigPDFMaxPages); err == nil {
-		t.Error("the most pages are read as text")
+	for _, name := range []string{model.ConfigPDFMaxPages, model.ConfigHelpUserManual} {
+		if got, err := config.String(ctx, name); err == nil {
+			t.Errorf("%s is read as the text %q", name, got)
+		}
 	}
 
 	if err := settings.Set(ctx, model.SysConfigPrefix+model.ConfigPDFMaxPages, "many"); err != nil {

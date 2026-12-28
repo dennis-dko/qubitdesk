@@ -50,9 +50,20 @@ func TestEveryConfigOptionIsReadBySomething(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page, err := os.ReadFile(filepath.Join(root, "internal", "interface", "web", "asset", "app.js"))
-	if err != nil {
-		t.Fatal(err)
+	scripts, err := filepath.Glob(filepath.Join(root, "internal", "interface", "web", "asset", "*.js"))
+	if err != nil || len(scripts) == 0 {
+		t.Fatalf("the page's scripts: %v, %v", scripts, err)
+	}
+
+	var page strings.Builder
+
+	for _, script := range scripts {
+		body, err := os.ReadFile(script)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		page.Write(body)
 	}
 
 	options := model.ConfigOptions()
@@ -69,7 +80,7 @@ func TestEveryConfigOptionIsReadBySomething(t *testing.T) {
 		}
 
 		byCode := strings.Contains(code.String(), "model."+constant)
-		byPage := strings.Contains(string(page), "'"+option.Name+"'")
+		byPage := strings.Contains(page.String(), "'"+option.Name+"'")
 
 		if !byCode && !byPage {
 			t.Errorf("%s is read by nothing: neither model.%s in the code nor '%s' on the page", option.Name, constant,

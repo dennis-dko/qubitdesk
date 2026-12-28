@@ -6684,7 +6684,7 @@
           "settings"
         ],
         "summary": "List the system configuration",
-        "description": "Every option with its `value`, its `default` and whether the installation changed it (`modified`), the value in the option's own `type`: text (`string`) of at most `maxLength` letters, a switch (`bool`), a calendar by its id or null for none (`calendar`), one of the `choices` (`choice`), or a whole `number` from `minimum` to `maximum`. Whoever holds `settings:manage` is answered every option; any other account signed in the `external` ones, which the screens show.",
+        "description": "Every option with its `value`, its `default` and whether the installation changed it (`modified`), the value in the option's own `type`: text (`string`) of at most `maxLength` letters, a switch (`bool`), a calendar by its id or null for none (`calendar`), one of the `choices` (`choice`), a whole `number` from `minimum` to `maximum`, or an object with an http or https address of at most `maxLength` letters for each language that has one (`addresses`). Whoever holds `settings:manage` is answered every option; any other account signed in the `external` ones, which the screens show.",
         "responses": {
           "200": {
             "description": "The options"
@@ -6701,7 +6701,7 @@
           "settings"
         ],
         "summary": "Change an option",
-        "description": "Takes {\"value\": ...} in the option's own type; text is not trimmed and may not run across lines or past `maxLength`, a choice is one of the `choices` as they are spelled, and a number is whole and within its bounds. A value equal to the default makes the option the default again rather than a stored copy of it. Needs `settings:manage`.",
+        "description": "Takes {\"value\": ...} in the option's own type; text is not trimmed and may not run across lines or past `maxLength`, a choice is one of the `choices` as they are spelled, a number is whole and within its bounds, and addresses are sent whole, under languages the interface speaks, one left empty being taken away. A value equal to the default makes the option the default again rather than a stored copy of it. Needs `settings:manage`.",
         "parameters": [
           {
             "name": "name",
@@ -6721,7 +6721,7 @@
                 "type": "object",
                 "properties": {
                   "value": {
-                    "description": "Text, true or false, a number or null, as the option holds"
+                    "description": "Text, true or false, a number, an object of addresses by their language or null, as the option holds"
                   }
                 },
                 "required": [

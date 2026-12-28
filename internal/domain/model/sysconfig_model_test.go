@@ -1,8 +1,11 @@
 package model
 
 import (
+	"encoding/json"
+	"maps"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -35,6 +38,13 @@ func TestEveryConfigOptionIsWellFormed(t *testing.T) {
 		case ConfigNumber:
 			number, _ := strconv.ParseFloat(option.Default, 64)
 			sent = number
+		case ConfigAddresses:
+			addresses := map[string]any{}
+			if err := json.Unmarshal([]byte(option.Default), &addresses); err != nil {
+				t.Errorf("%s has no addresses for its default: %v", option.Name, err)
+			}
+
+			sent = addresses
 		}
 
 		if canonical, ok := option.Canonical(sent); !ok || canonical != option.Default {
@@ -115,6 +125,53 @@ func TestAConfigValueIsCheckedAgainstItsOption(t *testing.T) {
 
 	if typed := paper.Typed("A5"); typed != "A5" {
 		t.Errorf("a choice stored as A5 is handed out as %#v", typed)
+	}
+}
+
+// An option of addresses keeps one for each language it is sent one in, whatever order they
+// come in, and hands them out by their language. One left empty is none, so that emptying a
+// field takes its address away. A language the interface does not speak is refused, and so
+// is anything a link may not lead to.
+func TestAnOptionOfAddressesKeepsOneForEachLanguage(t *testing.T) {
+	option := ConfigOption{Name: "Test::Manual", Type: ConfigAddresses, Default: "{}", MaxLength: 30}
+	longest := "https://help.example/" + strings.Repeat("a", 9)
+
+	for _, tc := range []struct {
+		name string
+		sent any
+		want string
+		ok   bool
+	}{
+		{"one in each language", map[string]any{"en": "https://help.example/en", "de": "http://help.example/de"},
+			`{"de":"http://help.example/de","en":"https://help.example/en"}`, true},
+		{"spaces around it", map[string]any{"en": " https://help.example "}, `{"en":"https://help.example"}`, true},
+		{"one left empty", map[string]any{"en": "", "de": "https://help.example"}, `{"de":"https://help.example"}`, true},
+		{"none", map[string]any{}, "{}", true},
+		{"one at the limit", map[string]any{"en": longest}, `{"en":"` + longest + `"}`, true},
+		{"one over the limit", map[string]any{"en": longest + "a"}, "", false},
+		{"a language nobody reads here", map[string]any{"xx": "https://help.example"}, "", false},
+		{"a script", map[string]any{"en": "javascript:alert(1)"}, "", false},
+		{"no scheme", map[string]any{"en": "help.example"}, "", false},
+		{"no host", map[string]any{"en": "https:///manual"}, "", false},
+		{"no text", map[string]any{"en": 5.0}, "", false},
+		{"one for no language", "https://help.example", "", false},
+		{"nothing", nil, "", false},
+	} {
+		if got, ok := option.Canonical(tc.sent); got != tc.want || ok != tc.ok {
+			t.Errorf("%s: %q, %t; want %q, %t", tc.name, got, ok, tc.want, tc.ok)
+		}
+	}
+
+	for stored, want := range map[string]map[string]string{
+		`{"de":"http://help.example/de"}`: {"de": "http://help.example/de"}, "{}": {},
+	} {
+		if got, ok := option.Typed(stored).(map[string]string); !ok || got == nil || !maps.Equal(got, want) {
+			t.Errorf("%s is handed out as %#v, want %#v", stored, option.Typed(stored), want)
+		}
+	}
+
+	if got := option.Typed("no addresses"); got != nil {
+		t.Errorf("what is no object of addresses is handed out as %#v, want null", got)
 	}
 }
 

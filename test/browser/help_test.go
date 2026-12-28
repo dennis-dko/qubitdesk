@@ -9,10 +9,17 @@ import (
 )
 
 // theHelp is what the help offers, a line for each group: what it is called, and each of its
-// lines with where it leads outside and how.
+// lines with where it leads outside, in which language where that is said, and how.
 const theHelp = `[...document.querySelectorAll('#help-groups > .help-group')].map((group) =>
 	group.querySelector('h3').textContent + ': ' + [...group.querySelectorAll('.link')].map((line) => line.textContent
-		+ (line.href ? ' = ' + [line.href, line.target, line.rel].join(' ') : '')).join(', ')).join('\n')`
+		+ (line.href ? ' = ' + [line.href, line.hreflang, line.target, line.rel].filter(Boolean).join(' ') : ''))
+		.join(', ')).join('\n')`
+
+// theManuals is the help's line of the manuals, each with its address and the language that is in.
+const theManuals = `[...document.querySelectorAll('#help-groups > .help-group')]
+	.filter((group) => /^(Manuals|Handbücher)$/.test(group.querySelector('h3').textContent))
+	.flatMap((group) => [...group.querySelectorAll('a')])
+	.map((line) => [line.textContent, line.href, line.hreflang].join(' ')).join('\n')`
 
 // theVersion is what the greeting says of the version that is running, and where that leads.
 const theVersion = `document.querySelector('#welcome-version').checkVisibility()
@@ -21,7 +28,8 @@ const theVersion = `document.querySelector('#welcome-version').checkVisibility()
 	: ''`
 
 // The menu behind the account's picture leads to the help from every screen: the greeting,
-// and under it where the app, the community and the keys are found. What is the page's own
+// and under it where the app, the community, the manuals and the keys are found. What is the
+// page's own
 // is opened there, on its tab, and what is not leads to a tab of its own in the browser.
 func TestTheHelpIsBehindTheAccountsPicture(t *testing.T) {
 	t.Parallel()
@@ -35,6 +43,10 @@ func TestTheHelpIsBehindTheAccountsPicture(t *testing.T) {
 	p.waitEvaluates("what the help offers", theHelp, "App: QubitDesk for Android\n"+
 		"Community: Questions and ideas on GitHub ↗ = "+
 		"https://github.com/dennis-dko/qubitdesk/issues _blank noopener noreferrer\n"+
+		"Manuals: Application ↗ = "+
+		"https://github.com/dennis-dko/qubitdesk/blob/main/doc/feature.md en _blank noopener noreferrer, "+
+		"Administration ↗ = "+
+		"https://github.com/dennis-dko/qubitdesk/blob/main/deploy/OPERATION.md en _blank noopener noreferrer\n"+
 		"Tips: Keyboard shortcuts")
 	p.waitEvaluates("where the reader is, on the bar and in the address",
 		`document.querySelector('#who').classList.contains('current') + ' ' + location.hash`, "true #welcome")
@@ -76,9 +88,45 @@ func TestTheGreetingSaysWhichVersionIsRunning(t *testing.T) {
 	}
 }
 
+// The help leads to the manuals where the installation keeps them, each in the reader's
+// language where it is written in it, else in English, else in whichever it is written in -
+// and then says which. A customer is led to the portal's alone.
+func TestTheHelpLeadsToTheManualsInTheReadersLanguage(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	var kept bool
+
+	p.awaitJSON(`(async () => {
+		const keep = (name, value) => api('/settings/sysconfig/' + name, { method: 'PUT', body: JSON.stringify({ value }) });
+		await keep('Help::UserManual', { en: 'https://help.example/agents', de: 'https://hilfe.example/agenten' });
+		await keep('Help::AdminManual', { en: 'https://help.example/admins' });
+		await keep('Help::PortalManual', { de: 'https://hilfe.example/portal' });
+		await refreshAll();
+		return true;
+	})()`, &kept)
+
+	p.showView("welcome")
+	p.waitEvaluates("the manuals of an English reader", theManuals, "Application ↗ https://help.example/agents en\n"+
+		"Administration ↗ https://help.example/admins en\n"+
+		"Customer portal (Deutsch) ↗ https://hilfe.example/portal de")
+
+	p.chooseLanguage("de")
+	p.showView("welcome")
+	p.waitEvaluates("the manuals of a German reader", theManuals, "Anwendung ↗ https://hilfe.example/agenten de\n"+
+		"Administration (English) ↗ https://help.example/admins en\n"+
+		"Kundenportal ↗ https://hilfe.example/portal de")
+
+	p.becomeCustomer()
+	p.run("open the help", p.openFromTheAccount("welcome"), chromedp.WaitVisible("#view-welcome", chromedp.ByID))
+	p.waitEvaluates("the manuals of a customer", theManuals, "Customer portal (Deutsch) ↗ https://hilfe.example/portal de")
+}
+
 // A customer's help names what is theirs: the app shows them the portal, and the keys act in
 // it. What changed from version to version, and where QubitDesk is asked about, is for those
-// who work with it.
+// who work with it - and so are the manuals that ship, the portal having none of its own.
 func TestACustomersHelpNamesWhatIsTheirs(t *testing.T) {
 	t.Parallel()
 

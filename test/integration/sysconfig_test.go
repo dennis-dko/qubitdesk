@@ -4,6 +4,7 @@ package integration
 
 import (
 	"net/http"
+	"reflect"
 	"strconv"
 	"testing"
 )
@@ -60,6 +61,9 @@ func TestTheSystemConfigurationIsChangedAndPutBackOverHTTP(t *testing.T) {
 		{"/settings/sysconfig/PDF::MaxPages", 0, http.StatusBadRequest},
 		{"/settings/sysconfig/PDF::MaxPages", 1001, http.StatusBadRequest},
 		{"/settings/sysconfig/PDF::MaxPages", "7", http.StatusBadRequest},
+		{"/settings/sysconfig/Help::UserManual", "https://help.example", http.StatusBadRequest},
+		{"/settings/sysconfig/Help::UserManual", map[string]any{"en": "javascript:alert(1)"}, http.StatusBadRequest},
+		{"/settings/sysconfig/Help::UserManual", map[string]any{"xx": "https://help.example"}, http.StatusBadRequest},
 	} {
 		if got := admin.api(http.MethodPut, refused.path, map[string]any{"value": refused.value}); got.Status != refused.want {
 			t.Errorf("%s with %v was answered %d, want %d", refused.path, refused.value, got.Status, refused.want)
@@ -151,6 +155,50 @@ func TestAnOptionSaysWhatItCanBe(t *testing.T) {
 				t.Errorf("%s is %v among %q", item.Name, item.Value, item.Choices)
 			}
 		}
+	}
+}
+
+// Where the manuals are is changed as an object of languages and read as one by every account
+// signed in, because the help leads each of them there. An address left empty is taken away,
+// and one put back as it ships is the default again.
+func TestTheManualsAreKeptByTheirLanguage(t *testing.T) {
+	t.Parallel()
+
+	_, admin, worker := startWithWorker(t)
+
+	const path = "/settings/sysconfig/Help::UserManual"
+
+	read := func() (any, bool) {
+		var seen configList
+
+		worker.must(worker.api(http.MethodGet, "/settings/sysconfig", nil), http.StatusOK).Data(t, &seen)
+
+		value, modified, listed := seen.valueOf("Help::UserManual")
+		if !listed {
+			t.Fatal("an agent is not told where the manuals are")
+		}
+
+		return value, modified
+	}
+
+	shipped, modified := read()
+	if addresses, ok := shipped.(map[string]any); !ok || addresses["en"] == nil || modified {
+		t.Fatalf("the agents' manual ships as %v, modified %t; want its address in English", shipped, modified)
+	}
+
+	admin.must(admin.api(http.MethodPut, path, map[string]any{
+		"value": map[string]any{"de": " https://hilfe.example/agenten ", "en": ""},
+	}), http.StatusOK)
+
+	changed, modified := read()
+	if want := (map[string]any{"de": "https://hilfe.example/agenten"}); !reflect.DeepEqual(changed, want) || !modified {
+		t.Errorf("an agent reads the manual as %v, modified %t; want %v", changed, modified, want)
+	}
+
+	admin.must(admin.api(http.MethodPut, path, map[string]any{"value": shipped}), http.StatusOK)
+
+	if back, modified := read(); !reflect.DeepEqual(back, shipped) || modified {
+		t.Errorf("put back as it ships the manual reads as %v, modified %t; want %v and its default", back, modified, shipped)
 	}
 }
 

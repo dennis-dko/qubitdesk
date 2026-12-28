@@ -150,8 +150,9 @@ func TestTheInstallationsCalendarIsChosenOnTheCard(t *testing.T) {
 
 // An option is changed in the field for what it holds: the paper of a print among the
 // papers there are, its most pages within their bounds, which the form holds itself, a
-// switch by turning it off. A number left empty is refused there, and does not keep the
-// option opened after it from being saved, whose field for a number nobody sees.
+// switch by turning it off, a manual's addresses in a field for each language. A number left
+// empty is refused there, and does not keep the option opened after it from being saved,
+// whose field for a number nobody sees.
 func TestAnOptionIsChangedInTheFieldForWhatItHolds(t *testing.T) {
 	t.Parallel()
 
@@ -214,4 +215,19 @@ func TestAnOptionIsChangedInTheFieldForWhatItHolds(t *testing.T) {
 	p.run("turn it off", p.click(`#form-sysconfig [name="enabled"]`), p.click("#sysconfig-submit"))
 	p.waitGone("#form-sysconfig")
 	p.waitForText("#table-sysconfig tbody", "off · changed")
+
+	p.openTheOption("Help::PortalManual")
+	shown("a field for each language", "address.en= -|address.de= -")
+
+	save("address.de", "ftp://hilfe.example", "")
+
+	var why bool
+
+	p.evalJSON(`JSON.stringify(document.querySelector('#form-sysconfig [name="address.de"]').validity.patternMismatch)`, &why)
+
+	if !why || !p.visible("#form-sysconfig") {
+		t.Errorf("an address that is not one of the web is taken: the pattern refuses it %t", why)
+	}
+
+	save("address.de", "https://hilfe.example/portal", "Deutsch: https://hilfe.example/portal · changed")
 }

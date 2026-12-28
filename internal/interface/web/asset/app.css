@@ -1550,12 +1550,12 @@ kbd {
   margin-top: var(--line-space);
 }
 
-/* The help: its groups beside one another where there is room, and in each the lines
-   under their heading, as wide as their words. */
+/* The help: its groups beside one another where there is room, each as wide as its lines,
+   and in each the lines under their heading. */
 .help-groups {
-  display: grid;
-  gap: var(--line-space);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--line-space) 48px;
 }
 
 .help-group {
@@ -1563,6 +1563,7 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: var(--button-space);
+  max-width: 100%;
 }
 
 .help-group > h3 { color: var(--muted); font-size: 14px; margin: 0; }

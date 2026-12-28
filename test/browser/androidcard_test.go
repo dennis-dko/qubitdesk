@@ -88,5 +88,5 @@ func TestTheInstallCardIsNotInTheAndroidApp(t *testing.T) {
 
 	p.showView("welcome")
 	p.waitEvaluates("the groups of the help inside the app",
-		`[...document.querySelectorAll('#help-groups h3')].map((group) => group.textContent).join(', ')`, "Community, Tips")
+		`[...document.querySelectorAll('#help-groups h3')].map((group) => group.textContent).join(', ')`, "Community, Manuals, Tips")
 }

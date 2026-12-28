@@ -10226,7 +10226,7 @@ function configDescription(option) {
 /**
  * A value of an option as the card shows it: a switch as on or off, a number as
  * the reader writes one, a calendar by its name - none counts around the clock -
- * and nothing as a word.
+ * addresses each after its language, and nothing as a word.
  */
 function configShown(option, value) {
   if (option.type === 'bool') return value ? t('change.on', 'on') : t('change.off', 'off');
@@ -10238,7 +10238,11 @@ function configShown(option, value) {
     return (cache.calendars ?? []).find((calendar) => calendar.id === value)?.name ?? `#${value}`;
   }
 
-  return value === '' ? t('sysconfig.nothing', 'nothing') : value;
+  const said = option.type === 'addresses'
+    ? Object.entries(value ?? {}).map(([language, address]) => `${languageName(language)}: ${address}`).join(' · ')
+    : value;
+
+  return said === '' ? t('sysconfig.nothing', 'nothing') : said;
 }
 
 /** Reads the system configuration, and draws its card for whoever administers. */
@@ -10274,43 +10278,67 @@ function sysconfigRow(option) {
   );
 }
 
-/** The field of the card's form an option is changed in, by the option's type. */
-const CONFIG_FIELDS = { string: 'text', bool: 'enabled', calendar: 'calendar', choice: 'choice', number: 'number' };
-
 /**
- * Opens an option in the card's form, to change it in the field for its type,
- * bounded as the server bounds it.
+ * How an option of each type is changed in the card's form: how its fields - those
+ * marked with the type - take its value, bounded as the server bounds it, and what
+ * they send.
  */
+const CONFIG_FIELDS = {
+  string: {
+    fill: ({ text }, option) => { text.maxLength = option.maxLength; text.value = option.value; },
+    // As it was typed, not trimmed: a colon and a space can be the point.
+    read: ({ text }) => text.value,
+  },
+  bool: {
+    fill: ({ enabled }, option) => { enabled.checked = option.value; },
+    read: ({ enabled }) => enabled.checked,
+  },
+  calendar: {
+    // Around the clock first, then the calendars still offered - and the one the
+    // option names, offered or not, so that opening it does not quietly change it.
+    fill: ({ calendar }, option) => {
+      fillSelect(calendar, (cache.calendars ?? []).filter((entry) => entry.valid || entry.id === option.value),
+        { placeholder: t('sla.aroundTheClock', 'around the clock') });
+      calendar.value = option.value ?? '';
+    },
+    read: ({ calendar }) => calendar.value,
+  },
+  choice: {
+    fill: ({ choice }, option) => {
+      fillSelect(choice, option.choices.map((name) => ({ id: name, name })));
+      choice.value = option.value;
+    },
+    read: ({ choice }) => choice.value,
+  },
+  number: {
+    fill: ({ number }, option) => { number.min = option.minimum; number.max = option.maximum; number.value = option.value; },
+    read: ({ number }) => Number(number.value),
+  },
+  addresses: {
+    fill: (fields, option) => {
+      for (const language of Object.keys(LANGUAGES)) {
+        const field = fields[`address.${language}`];
+        field.maxLength = option.maxLength;
+        field.value = option.value?.[language] ?? '';
+      }
+    },
+    read: (fields) => Object.fromEntries(Object.keys(LANGUAGES)
+      .map((language) => [language, fields[`address.${language}`].value])),
+  },
+};
+
+/** Opens an option in the card's form, to change it in the fields for its type. */
 function editSysConfig(option) {
   const form = $('#form-sysconfig');
-  const field = form.elements[CONFIG_FIELDS[option.type]];
 
   form.elements.id.value = option.name;
 
-  for (const name of Object.values(CONFIG_FIELDS)) {
-    form.elements[name].closest('label').hidden = form.elements[name] !== field;
-  }
+  for (const label of $$('[data-config-type]', form)) label.hidden = label.dataset.configType !== option.type;
 
   // Asked only where it is seen: a hidden field that has to be filled keeps the
   // form from being sent and cannot say so.
   form.elements.number.required = option.type === 'number';
-
-  ({
-    string: () => { field.maxLength = option.maxLength; field.value = option.value; },
-    bool: () => { field.checked = option.value; },
-    // Around the clock first, then the calendars still offered - and the one the
-    // option names, offered or not, so that opening it does not quietly change it.
-    calendar: () => {
-      fillSelect(field, (cache.calendars ?? []).filter((entry) => entry.valid || entry.id === option.value),
-        { placeholder: t('sla.aroundTheClock', 'around the clock') });
-      field.value = option.value ?? '';
-    },
-    choice: () => {
-      fillSelect(field, option.choices.map((name) => ({ id: name, name })));
-      field.value = option.value;
-    },
-    number: () => { field.min = option.minimum; field.max = option.maximum; field.value = option.value; },
-  })[option.type]();
+  CONFIG_FIELDS[option.type].fill(form.elements, option);
 
   $('#sysconfig-default').hidden = !option.modified;
   correctInAWindow(form, resetSysConfigForm, $('#sysconfig-cancel'));
@@ -10326,7 +10354,7 @@ function editSysConfig(option) {
     $('#sysconfig-description').textContent = configDescription(option);
   });
 
-  field.focus();
+  $('[data-config-type]:not([hidden]) :is(input, select)', form).focus();
 }
 
 /** Puts the card's form away, holding no option. */
@@ -10345,17 +10373,12 @@ function resetSysConfigForm() {
   closeFormPopup(form);
 }
 
-/**
- * Sends the option in the card's form. Text goes as it was typed, not trimmed:
- * a colon and a space can be the point.
- */
+/** Sends the option in the card's form. */
 function saveSysConfig(form) {
   const option = cache.sysconfig.find((candidate) => candidate.name === form.elements.id.value);
   if (!option) return;
 
-  const field = form.elements[CONFIG_FIELDS[option.type]];
-  const value = option.type === 'bool' ? field.checked
-    : option.type === 'number' ? Number(field.value) : field.value;
+  const value = CONFIG_FIELDS[option.type].read(form.elements);
 
   mutate(
     () => api(`/settings/sysconfig/${encodeURIComponent(option.name)}`, { method: 'PUT', body: JSON.stringify({ value }) }),
@@ -10379,6 +10402,11 @@ function putSysConfigBack(form) {
 /** Wires the system configuration's form. */
 function wireSysConfig() {
   const form = $('#form-sysconfig');
+
+  // An address for each language there is, which the markup does not know.
+  $('.grid', form).append(...Object.entries(LANGUAGES).map(([language, name]) =>
+    el('label', { class: 'wide', 'data-config-type': 'addresses', hidden: true, text: name },
+      el('input', { type: 'url', name: `address.${language}`, pattern: 'https?://.+', placeholder: 'https://' }))));
 
   form.addEventListener('submit', (e) => { e.preventDefault(); saveSysConfig(form); });
   $('#sysconfig-default').addEventListener('click', () => putSysConfigBack(form));

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -415,7 +414,7 @@ func applyOrganisation(organisation *model.Organisation, cmd command.Organisatio
 		invalid = append(invalid, "country")
 	}
 
-	if model.TooLong(organisation.URL, model.MaxURLLength) || (organisation.URL != "" && !webAddress(organisation.URL)) {
+	if model.TooLong(organisation.URL, model.MaxURLLength) || (organisation.URL != "" && !model.IsWebAddress(organisation.URL)) {
 		invalid = append(invalid, "url")
 	}
 
@@ -782,12 +781,4 @@ func customerPage(filter CustomerListFilter) (repository.CustomerFilter, error) 
 	}
 
 	return page, nil
-}
-
-// webAddress reports whether a website is an http or https address, the only
-// two a link may safely point at.
-func webAddress(raw string) bool {
-	parsed, err := url.Parse(raw)
-
-	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""
 }
