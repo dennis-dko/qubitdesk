@@ -48,7 +48,12 @@ func (h *NotificationHandler) Mine(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	listed, unread, err := h.notifications.Mine(c, caller)
+	limit, err := queryCount(c, "limit")
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	listed, unread, err := h.notifications.Mine(c, caller, limit)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}

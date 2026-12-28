@@ -231,15 +231,25 @@ func (s *NotificationService) OnTicketEvents(
 	return s.sent.Add(ctx, notifications)
 }
 
-// Mine is the caller's latest notifications, the latest first, and how many of
+// Mine is the caller's latest notifications, the latest first and at most limit
+// of them - as many as are listed at once where that is nought - and how many of
 // all of theirs they have not read. A request with no account behind it - where
 // authentication is off - has been told nothing.
-func (s *NotificationService) Mine(ctx context.Context, caller *Principal) ([]model.Notification, int, error) {
+func (s *NotificationService) Mine(ctx context.Context, caller *Principal, limit uint) ([]model.Notification, int, error) {
+	if limit > model.MaxNotificationsListed {
+		return nil, 0, apperror.Invalidf("at most %d notifications are listed at once", model.MaxNotificationsListed).
+			WithCode("pageSizeTooLarge", model.MaxNotificationsListed)
+	}
+
 	if caller == nil || caller.User == nil {
 		return []model.Notification{}, 0, nil
 	}
 
-	return s.sent.ForUser(ctx, caller.User.ID, model.MaxNotificationsListed)
+	if limit == 0 {
+		limit = model.MaxNotificationsListed
+	}
+
+	return s.sent.ForUser(ctx, caller.User.ID, int(limit))
 }
 
 // MarkRead marks one of the caller's notifications read. Somebody else's is

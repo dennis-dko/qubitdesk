@@ -98,7 +98,7 @@ func (n notifying) told(t *testing.T) []string {
 	var told []string
 
 	for _, user := range []*model.User{n.agentUser, n.bob, n.admin.User, n.builtIn, n.customer} {
-		mine, _, err := n.notifications.Mine(context.Background(), &service.Principal{User: user})
+		mine, _, err := n.notifications.Mine(context.Background(), &service.Principal{User: user}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -134,8 +134,8 @@ func TestAnOpenedTicketTellsTheAgentsWhoWorkItsQueue(t *testing.T) {
 		t.Fatalf("opening a ticket told %v; want the two others who work the desk", told)
 	}
 
-	bob, _, _ := n.notifications.Mine(context.Background(), &service.Principal{User: n.bob})
-	ada, _, _ := n.notifications.Mine(context.Background(), n.admin)
+	bob, _, _ := n.notifications.Mine(context.Background(), &service.Principal{User: n.bob}, 0)
+	ada, _, _ := n.notifications.Mine(context.Background(), n.admin, 0)
 
 	if bob[0].Body != "neu" || ada[0].Body != "In Service Desk, new, -" {
 		t.Errorf("the notifications read %q and %q", bob[0].Body, ada[0].Body)
@@ -371,20 +371,29 @@ func TestAnAgentReadsWhatTheyWereTold(t *testing.T) {
 
 	bob := &service.Principal{User: n.bob}
 
-	mine, unread, err := n.notifications.Mine(ctx, bob)
+	mine, unread, err := n.notifications.Mine(ctx, bob, 0)
 	if err != nil || len(mine) != 2 || unread != 2 {
 		t.Fatalf("Bob reads %d notifications, %d unread, %v; want two of each", len(mine), unread, err)
+	}
+
+	latest, unread, err := n.notifications.Mine(ctx, bob, 1)
+	if err != nil || len(latest) != 1 || latest[0].ID != mine[0].ID || unread != 2 {
+		t.Errorf("asked for one, Bob reads %+v and %d unread, %v; want the latest of the two unread", latest, unread, err)
+	}
+
+	if _, _, err := n.notifications.Mine(ctx, bob, model.MaxNotificationsListed+1); errorCode(err) != "pageSizeTooLarge" {
+		t.Errorf("asked for more than are listed at once, Bob was answered %v", err)
 	}
 
 	if err := n.notifications.MarkRead(ctx, bob, mine[0].ID); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, unread, _ = n.notifications.Mine(ctx, bob); unread != 1 {
+	if _, unread, _ = n.notifications.Mine(ctx, bob, 0); unread != 1 {
 		t.Errorf("one marked read leaves %d unread", unread)
 	}
 
-	adas, _, _ := n.notifications.Mine(ctx, n.admin)
+	adas, _, _ := n.notifications.Mine(ctx, n.admin, 0)
 	if err := n.notifications.MarkRead(ctx, bob, adas[0].ID); apperror.KindOf(err) != apperror.KindNotFound {
 		t.Errorf("Bob marking Ada's notification read was answered %v; want not found", err)
 	}
@@ -393,11 +402,11 @@ func TestAnAgentReadsWhatTheyWereTold(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, unread, _ = n.notifications.Mine(ctx, bob); unread != 0 {
+	if _, unread, _ = n.notifications.Mine(ctx, bob, 0); unread != 0 {
 		t.Errorf("all marked read leaves %d unread", unread)
 	}
 
-	if _, unread, _ = n.notifications.Mine(ctx, n.admin); unread != 2 || !strings.HasPrefix(n.admin.User.Name, "Ada") {
+	if _, unread, _ = n.notifications.Mine(ctx, n.admin, 0); unread != 2 || !strings.HasPrefix(n.admin.User.Name, "Ada") {
 		t.Errorf("Bob marking his own read left Ada %d unread", unread)
 	}
 }
@@ -436,7 +445,7 @@ func TestWhatAnAgentIsToldIsPushedOnce(t *testing.T) {
 		t.Fatalf("sending sent %d, %v; want the two told", sent, err)
 	}
 
-	mine, _, _ := n.notifications.Mine(ctx, &service.Principal{User: n.bob})
+	mine, _, _ := n.notifications.Mine(ctx, &service.Principal{User: n.bob}, 0)
 	id := strconv.FormatUint(uint64(mine[0].ID), 10)
 	want := webpush.Message{Title: "New: Printer", Body: "Opened.", Tag: "qubitdesk-notification-" + id,
 		At: n.clock.Format(time.RFC3339), About: id}
@@ -735,7 +744,7 @@ func TestAnAgentMayTakeANotificationOnTheScreenAndNotByMail(t *testing.T) {
 	n.open(t, n.agent, n.desk, "Printer")
 
 	addressed := func(user *model.User) map[string]string {
-		mine, _, err := n.notifications.Mine(ctx, &service.Principal{User: user})
+		mine, _, err := n.notifications.Mine(ctx, &service.Principal{User: user}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}

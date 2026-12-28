@@ -87,7 +87,7 @@ func TestAnAbsentAgentIsCoveredByTheirSubstitute(t *testing.T) {
 		t.Fatalf("an answer while Agnes is away told %v; want her only where told despite it, and Bob both", told)
 	}
 
-	mine, _, err := n.notifications.Mine(ctx, &service.Principal{User: n.bob})
+	mine, _, err := n.notifications.Mine(ctx, &service.Principal{User: n.bob}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestASubstituteIsToldOnceAndOnlyWhatTheyMayRead(t *testing.T) {
 		t.Fatalf("an answer told %v; want Bob once", told)
 	}
 
-	mine, _, err := n.notifications.Mine(ctx, &service.Principal{User: n.bob})
+	mine, _, err := n.notifications.Mine(ctx, &service.Principal{User: n.bob}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

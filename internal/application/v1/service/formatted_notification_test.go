@@ -110,7 +110,7 @@ func TestAnAgentIsToldAsTheNotificationIsFormatted(t *testing.T) {
 		{n.bob, "Du vertrittst Agnes <Agent>.\n\n- In <i>Printer</i>",
 			"<p>Du vertrittst Agnes &lt;Agent&gt;.</p><ul><li>In &lt;i&gt;Printer&lt;/i&gt;</li></ul>"},
 	} {
-		told, _, err := n.notifications.Mine(ctx, &service.Principal{User: want.user})
+		told, _, err := n.notifications.Mine(ctx, &service.Principal{User: want.user}, 0)
 		if err != nil || len(told) != 1 {
 			t.Fatalf("%s was told %+v (%v), want one notification", want.user.Name, told, err)
 		}

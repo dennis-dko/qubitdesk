@@ -112,6 +112,12 @@ func TestAnOpenedTicketIsSentToTheAgentsAroundIt(t *testing.T) {
 	agnes.must(agnes.api(http.MethodPut, "/me/notifications/read", nil), http.StatusOK)
 	agnes.must(agnes.api(http.MethodGet, "/me/export", nil), http.StatusOK)
 
+	for limit, code := range map[string]string{"101": "pageSizeTooLarge", "some": "invalidFields"} {
+		if got := errorCode(t, agnes.api(http.MethodGet, "/me/notifications?limit="+limit, nil)); got != code {
+			t.Errorf("asking for %s notifications was refused as %q, want %s", limit, got, code)
+		}
+	}
+
 	// Once a day is asked of the database, in each dialect's way of comparing a
 	// moment.
 	admin.must(admin.api(http.MethodPost, "/notification-definitions", map[string]any{
@@ -129,6 +135,12 @@ func TestAnOpenedTicketIsSentToTheAgentsAroundIt(t *testing.T) {
 
 	if len(told.Items) != 2 || told.Items[0].Subject != "Daily" {
 		t.Errorf("two new titles told Agnes %+v; want the daily notification once", told.Items)
+	}
+
+	agnes.must(agnes.api(http.MethodGet, "/me/notifications?limit=1", nil), http.StatusOK).Data(t, &told)
+
+	if len(told.Items) != 1 || told.Items[0].Subject != "Daily" || told.Unread != 1 {
+		t.Errorf("asked for one, Agnes reads %+v; want the daily notification, one unread", told)
 	}
 }
 
