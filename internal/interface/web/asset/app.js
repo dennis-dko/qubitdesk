@@ -1523,17 +1523,18 @@ function applyAnnouncement(announcement) {
 let ticketsChangedTimer = null;
 
 /**
- * Counts the reader's tickets again, and asks again what the overview shows, its
- * widgets with it, and what the ticket list does, once tickets stopped changing
- * for a moment - a job that changes a hundred tickets nudges a hundred times, and
- * is answered once. The counters are on every screen, and the two others are asked
- * for while they are the one shown; another asks when it is opened.
+ * Counts the reader's tickets again and asks what they were told, and asks again what
+ * the overview shows, its widgets with it, and what the ticket list does, once tickets
+ * stopped changing for a moment - a job that changes a hundred tickets nudges a hundred
+ * times, and is answered once. The counters and the bell are on every screen, and the
+ * two others are asked for while they are the one shown; another asks when it is opened.
  */
 function ticketsChanged() {
   clearTimeout(ticketsChangedTimer);
 
   ticketsChangedTimer = setTimeout(() => {
     loadTicketCounters().catch((err) => toastFailure(err));
+    loadTold().catch((err) => toastFailure(err));
     if ($('#view-overview')?.hidden === false) loadOverview().catch((err) => toastFailure(err));
     ticketListChanged();
   }, 1500);
@@ -13331,7 +13332,6 @@ async function loadTickets() {
 
   await loadSavedSearches();
   await readTicketList();
-  await loadTold();
   await loadNotifyChoices();
 
   if (!$('#view-ticket').hidden && openTicketShown) await readTheTicketAgain(openTicketShown.id);
@@ -18891,8 +18891,7 @@ function forgetTheLastAccount() {
   $('#form-portal-faq').reset();
   $('#portal-faq-list').replaceChildren();
   publishedCategories.portal = [];
-  cache.told = nothingTold();
-  $('#told-all-read').hidden = true;
+  forgetWhatWasTold();
 
   // Emptied rather than left to the next render, which may never come: a table
   // whose loader returns early keeps whatever it last held.
@@ -19378,11 +19377,12 @@ const TOUR_STEPS = [
     target: '#bar-lists',
     view: null,
     permission: 'tickets:read',
-    title: () => t('tour.counters.title', 'Your searches and your tickets'),
+    title: () => t('tour.counters.title', 'Your searches, your tickets and what is new'),
     text: () => t('tour.counters.text',
       'The star holds the searches you kept and those shared with you. Beside it stands how many tickets '
       + 'you work on, watch and hold locked; the small number on one says in how many of them something '
-      + 'new was written. Each opens its tickets from whatever screen you are on.'),
+      + 'new was written. Each opens its tickets from whatever screen you are on. The bell says how much you '
+      + 'were told and have not read, and holds the latest of it.'),
   },
   {
     target: '#form-quick-search',
@@ -19582,15 +19582,6 @@ const TOUR_STEPS = [
       + 'with their address and follows their own tickets there.'),
   },
   {
-    target: '#told-card',
-    view: 'tickets',
-    permission: 'tickets:read',
-    title: () => t('tour.told.title', 'What you were told'),
-    text: () => t('tour.told.text',
-      'What the notifications tell you about the tickets around you waits here until you have read it. Opening a '
-      + 'ticket from here reads it, and where you let this browser, it is pushed to you as well.'),
-  },
-  {
     target: '#portal-list-card',
     view: 'portal',
     permission: 'portal:use',
@@ -19740,6 +19731,15 @@ const TOUR_STEPS = [
     text: () => t('tour.away.text',
       'The days you are away and the colleague who covers for you meanwhile - entered '
       + 'ahead of a holiday, and taken back if you are back early.'),
+  },
+  {
+    target: '#told-card',
+    view: 'settings',
+    permission: 'tickets:read',
+    title: () => t('tour.told.title', 'Everything you were told'),
+    text: () => t('tour.told.text',
+      'The bell holds the latest of it, and this card everything the notifications told you about '
+      + 'the tickets around you. Opening a ticket reads what you were told about it.'),
   },
   {
     target: '#form-password',
@@ -26185,7 +26185,7 @@ function isSettingsArea(name) {
 /**
  * Shows a screen: a place, or a record of one on a screen of its own, which is
  * then the one named, `record` being what the address calls it after the place.
- * One that is `filled` has been read for this arrival already, and `instead` is
+ * One that is `filled` is read for this arrival by whoever shows it, and `instead` is
  * writeTheAddress's.
  */
 function switchView(name, { filled = false, instead = false, screen = name, record = '' } = {}) {
@@ -26243,12 +26243,11 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   // offers them may have changed since it was last drawn.
   if (view === 'welcome') renderWelcome();
 
-  // And what the reader was told and the tickets themselves, which other people
-  // change while nothing on this page moves.
-  if (view === 'tickets') {
-    loadTold().catch((err) => toastFailure(err));
-    if (arriving && !filled) readTicketList().catch((err) => toastFailure(err));
-  }
+  // And the tickets, which other people change while nothing on this page moves.
+  if (view === 'tickets' && arriving && !filled) readTicketList().catch((err) => toastFailure(err));
+
+  // As everything the reader was told, which the bell holds the latest of alone.
+  if (view === 'settings' && !filled) loadEverythingTold().catch((err) => toastFailure(err));
 
   // The service desk answers and closes a customer's tickets the same way.
   if (view === 'portal' && arriving && !filled) loadPortalTickets().catch((err) => toastFailure(err));
@@ -26437,7 +26436,7 @@ async function refreshAll() {
   }
 
   // On the bar over every screen, so not behind the screens' own loads.
-  const counting = loadTicketCounters().catch((err) => toastFailure(err));
+  const counting = Promise.all([loadTicketCounters(), loadTold()]).catch((err) => toastFailure(err));
 
   // Roles first: the user table renders a role picker from them.
   await loadRoles();

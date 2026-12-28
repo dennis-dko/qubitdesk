@@ -418,15 +418,19 @@
 
       <span class="topbar-side topbar-side-end">
         <!-- The reader's own, from every screen: the searches kept to find tickets
-             with, drawn by ticketsearch.js, and their tickets counted, by
-             ticketcounter.js. Moved into More's sheet together on a telephone, by
-             placeTheAccount. -->
+             with, drawn by ticketsearch.js, their tickets counted, by
+             ticketcounter.js, and what they were told, by notification.js. Moved
+             into More's sheet together on a telephone, by placeTheAccount. -->
         <div id="bar-lists" class="bar-lists">
           <span id="favourites" class="counter" data-perm="tickets:read">
             <button type="button" id="favourites-open" class="counter-all" aria-haspopup="menu" aria-expanded="false"></button>
             <div id="favourites-menu" class="row-menu" role="menu" popover="manual" hidden></div>
           </span>
           <div id="ticket-counters" class="ticket-counters" role="group" data-i18n-aria="counter.label" aria-label="Your tickets" hidden></div>
+          <span id="told" class="counter" data-perm="tickets:read">
+            <button type="button" id="told-open" class="counter-all" aria-haspopup="menu" aria-expanded="false"></button>
+            <div id="told-menu" class="row-menu" role="menu" popover="manual" hidden></div>
+          </span>
         </div>
 
         <!-- What is begun from every screen: a record of the place on show, and
@@ -487,7 +491,7 @@
       <button type="button" class="dock-item" data-view="overview" data-perm="tickets:read,reports:read" data-i18n="nav.overview">Home<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg></button>
       <button type="button" class="dock-item" data-view="tickets" data-perm="tickets:read" data-i18n="nav.tickets">Tickets<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
       <button type="button" class="dock-item" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">FAQ<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
-      <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg><span id="dock-account" class="dock-account" aria-hidden="true"></span><span id="dock-news" class="dock-news" role="img" data-i18n-aria="counter.dockNews" aria-label="New articles in your tickets" hidden></span></button>
+      <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg><span id="dock-account" class="dock-account" aria-hidden="true"></span><span id="dock-news" class="dock-news" role="img" data-i18n-aria="counter.dockNews" aria-label="Something new for you" hidden></span></button>
     </nav>
   </header>
 
@@ -1467,27 +1471,6 @@
               </table>
             </div>
           </div>
-        </div>
-      </div>
-
-      <!-- What the notifications told this agent about the tickets around them. -->
-      <div class="card" id="told-card">
-        <div class="card-head">
-          <h2 data-i18n="told.title">What you were told</h2>
-          <button type="button" class="link" id="told-all-read" hidden data-i18n="told.allRead">mark all as read</button>
-        </div>
-        <p class="muted" data-i18n="told.hint">What the notifications told you about the tickets around you, the latest first. Opening a ticket from here marks it read.</p>
-        <div class="table-wrap">
-          <table id="table-told">
-            <thead>
-              <tr>
-                <th data-i18n="told.when">When</th>
-                <th data-i18n="told.what">What</th>
-                <th class="actions" data-i18n="field.action">Action</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
         </div>
       </div>
     </section>
@@ -3513,6 +3496,28 @@
           <button type="button" class="secondary" id="away-clear" hidden data-i18n="away.clear">I am not away</button>
         </div>
       </form>
+
+      <!-- Everything the notifications told this agent about the tickets around
+           them, of which the bell on the bar holds the latest. -->
+      <div class="card" id="told-card" data-tab="notices" data-perm="tickets:read">
+        <div class="card-head">
+          <h2 data-i18n="told.title">All notifications</h2>
+          <button type="button" class="link" id="told-all-read" hidden data-i18n="told.allRead">mark all as read</button>
+        </div>
+        <p class="muted" data-i18n="told.hint">What the notifications told you about the tickets around you, the latest first. Opening a ticket reads everything they told you about it.</p>
+        <div class="table-wrap">
+          <table id="table-told">
+            <thead>
+              <tr>
+                <th data-i18n="told.when">When</th>
+                <th data-i18n="told.what">What</th>
+                <th class="actions" data-i18n="field.action">Action</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
 
       <!-- The way in, from the plainest to the most particular: the password
            everybody has, the second factor anybody can add, then passkeys and the

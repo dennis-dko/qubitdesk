@@ -57,16 +57,24 @@ async function loadTicketCounters() {
   else forgetTheTicketCounters();
 }
 
-/** Draws the counters, and on a telephone the dot that says on More that something is new in one of them. */
+/** Draws the counters, with the focus kept on the number that had it. */
 function drawTicketCounters(counted) {
   const counters = $('#ticket-counters');
   const backToTheNumber = keepFocusIn(counters);
 
   counters.replaceChildren(...TICKET_COUNTERS.map((list) => ticketCounter(list, counted[list.key])));
   counters.hidden = false;
-  $('#dock-news').hidden = !TICKET_COUNTERS.some(({ key }) => counted[key].unread);
+  sayWhatIsNew();
 
   backToTheNumber();
+}
+
+/**
+ * Says with a dot on a telephone's More that something in its sheet is new: an article in one of
+ * the counted lists, or something the reader was told.
+ */
+function sayWhatIsNew() {
+  $('#dock-news').hidden = !$('#bar-lists :is(.counter-new, .counter-all.unread)');
 }
 
 /**
@@ -104,5 +112,5 @@ function forgetTheTicketCounters() {
   stopRedrawing('ticket-counters');
   counters.hidden = true;
   counters.replaceChildren();
-  $('#dock-news').hidden = true;
+  sayWhatIsNew();
 }

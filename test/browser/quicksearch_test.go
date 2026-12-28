@@ -308,28 +308,31 @@ func TestOnAShortBarTheSearchClosesToItsMark(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
-	p.run("a title that needs the room", p.openScreen("overview"), chromedp.EmulateViewport(960, 800), chromedp.Evaluate(
+	p.run("a title that needs the room", p.openScreen("overview"), chromedp.Evaluate(
 		`void (document.querySelector('#app-title-text').textContent = 'QubitDesk | Service desk of the harbour')`, nil))
 
-	const closed, open = "44 by 40, not open", "340 by 40, in hand"
+	const closed, open = "44 by 40, not open", "wide by 40, in hand"
 
 	field := `(() => {
 		const box = document.querySelector('.search-box').getBoundingClientRect();
 		const { words } = document.querySelector('#form-quick-search').elements;
 		const shown = words.getBoundingClientRect().width > 100;
 
-		return Math.round(box.width) + ' by ' + Math.round(box.height)
+		return (box.width >= 200 ? 'wide' : Math.round(box.width)) + ' by ' + Math.round(box.height)
 			+ (shown && words === document.activeElement ? ', in hand' : shown ? ', open' : ', not open');
 	})()`
 
-	p.waitEvaluates("the search beside that title", field, closed)
-	p.readBar().expectABar(t, "with the search closed")
+	for _, width := range []int64{901, 960} {
+		p.run("a narrow bar, with nobody in the search", chromedp.EmulateViewport(width, 800), chromedp.MouseClickXY(700, 700))
+		p.waitEvaluates("the search beside that title", field, closed)
+		p.readBar().expectABar(t, "with the search closed")
 
-	p.run("press the mark", p.click(`#form-quick-search [type="submit"]`))
-	p.waitEvaluates("the search opened by a press", field, open)
+		p.run("press the mark", p.click(`#form-quick-search [type="submit"]`))
+		p.waitEvaluates("the search opened by a press", field, open)
 
-	if over := p.readBar(); len(over.Overlaps) != 1 || !strings.HasPrefix(over.Overlaps[0], "the title and the search") {
-		t.Errorf("open, the search lies over %v; want over the title alone", over.Overlaps)
+		if over := p.readBar(); len(over.Overlaps) != 1 || !strings.HasPrefix(over.Overlaps[0], "the title and the search") {
+			t.Errorf("%dpx: open, the search lies over %v; want over the title alone", width, over.Overlaps)
+		}
 	}
 
 	p.run("choose another kind", p.click("#search-in"), p.click(`#search-in-menu [data-search="contact"]`))

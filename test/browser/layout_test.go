@@ -13,7 +13,8 @@ import (
 
 // The bar is one line at every width a desktop has, because what it takes is taken from
 // every screen: the title beside the installation's mark, and at the other end the searches
-// an agent kept, their tickets, counted, the way to a new one and the account.
+// an agent kept, their tickets, counted, what they were told, the way to a new ticket and the
+// account.
 func TestTheBarIsOneLineAtEveryWidth(t *testing.T) {
 	t.Parallel()
 
@@ -32,7 +33,7 @@ func TestTheBarIsOneLineAtEveryWidth(t *testing.T) {
 		}
 
 		p.evalJSON(`JSON.stringify((() => {
-			const boxes = ['#brand-mark', '#app-title', '#favourites-open', '#ticket-counters', '#create', '#who']
+			const boxes = ['#brand-mark', '#app-title', '#favourites-open', '#ticket-counters', '#told-open', '#create', '#who']
 				.map((part) => document.querySelector(part).getBoundingClientRect());
 
 			return {
@@ -47,7 +48,7 @@ func TestTheBarIsOneLineAtEveryWidth(t *testing.T) {
 		}
 
 		if slices.Max(bar.Middle)-slices.Min(bar.Middle) > 4 || !slices.IsSorted(bar.Left) {
-			t.Errorf("%dpx: the mark, the title, the star, the counters, a new ticket and the account stand with their middles at %.0f and from %.0f; want one line in that order",
+			t.Errorf("%dpx: the mark, the title, the star, the counters, the bell, a new ticket and the account stand with their middles at %.0f and from %.0f; want one line in that order",
 				width, bar.Middle, bar.Left)
 		}
 	}
@@ -317,7 +318,7 @@ func (p *page) tooSmallToPress(within string) []string {
 			.map((animation) => animation.finished.catch(() => {})));
 
 		return [...document.querySelector(`+jsString(within)+`)
-			.querySelectorAll('button, a.link, .create-link, select, .tab, summary, input:not([type=hidden])')]
+			.querySelectorAll('button, a.link, a[role="menuitem"], .create-link, select, .tab, summary, input:not([type=hidden])')]
 			.filter((el) => !el.hidden && el.offsetParent !== null)
 			.map((el) => (['checkbox', 'radio', 'file'].includes(el.type)
 				? (el.closest('label, td, th') ?? el)

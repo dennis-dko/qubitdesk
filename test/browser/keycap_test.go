@@ -394,7 +394,7 @@ func TestTheKeysCanStandOnTheControlsAlways(t *testing.T) {
 	p.run("the banner goes", chromedp.Evaluate(`document.querySelector('#pushing-down').remove(), true`, nil))
 
 	// A control scrolled under the bar can be seen by nobody, and has no cap.
-	p.run("a lower window", chromedp.EmulateViewport(1280, 600))
+	p.run("a lower window", chromedp.EmulateViewport(1280, 600), chromedp.Evaluate(aLongPage, nil))
 	p.waitFor("the search's key", shown("/"))
 
 	var under bool

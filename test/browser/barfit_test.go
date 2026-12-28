@@ -63,6 +63,7 @@ func (p *page) readBar() barReading {
 			'the search': document.querySelector('.search-box'),
 			'the star': document.querySelector('#favourites-open'),
 			'the counters': document.querySelector('#ticket-counters'),
+			'the bell': document.querySelector('#told-open'),
 			'a new record': document.querySelector('#create'),
 			'the name': document.querySelector('#who'),
 		};
@@ -127,9 +128,9 @@ func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 			for _, name := range []string{"", "Maximiliane Freifrau von und zu Beispielhausen"} {
 				if name != "" {
 					// A name and numbers the installation did not choose and cannot shorten.
-					p.run("a long name, many searches and many tickets", chromedp.Evaluate(fmt.Sprintf(`(() => {
+					p.run("a long name, many searches, many tickets and much to read", chromedp.Evaluate(fmt.Sprintf(`(() => {
 						document.querySelector('#who strong').textContent = %q;
-						document.querySelector('#favourites strong').textContent = '128';
+						for (const list of ['favourites', 'told']) document.querySelector(`+"`#${list} strong`"+`).textContent = '128';
 						for (const count of document.querySelectorAll('#ticket-counters strong')) count.textContent = '1,284';
 					})()`, name), nil))
 				}

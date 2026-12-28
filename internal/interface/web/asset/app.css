@@ -302,8 +302,9 @@ body {
   align-items: center;
   display: flex;
   gap: 16px;
-  min-width: 0;
 }
+
+.topbar-middle { min-width: 0; }
 
 /* A column of a picture is told how wide the picture gets, because it would take the
    width the picture has of its own. The title has no such floor: it folds until fitTheBar
@@ -380,7 +381,8 @@ body {
 .topbar-row.whole.compact > .quick-search { flex-basis: 150px; }
 
 /* Closed to the mark that sends it, which leaves the rest where the keyboard still
-   finds it, and open over the title for as long as somebody is in it. */
+   finds it, and open in the title's place for as long as somebody is in it; how much
+   that is fitTheBar says. */
 .topbar-row.tight > .quick-search { flex: none; min-width: 0; width: 44px; }
 
 .tight > .quick-search:not(:focus-within) :is(#search-in, input) {
@@ -395,7 +397,7 @@ body {
   background: var(--surface);
   position: absolute;
   right: 0;
-  width: 340px;
+  width: clamp(200px, var(--search-open), 340px);
   z-index: 1;
 }
 
@@ -432,6 +434,9 @@ body {
 .counter-all:has(> .counter-word) > .sign { display: none; }
 .counter-name { display: none; }
 
+/* Something to read, which the bell alone says with its number. */
+.counter-all.unread { background: color-mix(in srgb, var(--icon-blue) 15%, transparent); }
+
 .counter-new {
   background: none;
   border-radius: 50%;
@@ -449,7 +454,6 @@ body {
 /* An icon in the place of each word, which a screen reader is still told. */
 .compact .counter-all { padding: 0 12px; }
 .compact .counter-all:has(> .counter-word) > .sign { display: block; }
-.bare > .topbar-middle { flex: none; }
 
 .compact .counter-word, .bare #app-title-text {
   clip-path: inset(50%);
@@ -461,6 +465,7 @@ body {
 
 @media (hover: hover) {
   .counter-all:hover { background: color-mix(in srgb, var(--text) 14%, transparent); filter: none; }
+  .counter-all.unread:hover { background: color-mix(in srgb, var(--icon-blue) 24%, transparent); }
 }
 
 @media (pointer: coarse) {
@@ -2268,6 +2273,60 @@ body:has(.form-overlay) { overflow: hidden; }
 
 #favourites-menu { max-width: min(380px, calc(100vw - 16px)); }
 
+/* What somebody was told, a line each: its subject with the time beside it and the
+   beginning of what it says, the ones not read yet standing out as in a list of mail.
+   What can be done with all of it stays at the menu's foot while the lines pass. */
+#told-menu { width: min(420px, calc(100vw - 16px)); }
+
+.told-line {
+  align-items: baseline;
+  border-radius: 10px;
+  color: var(--muted);
+  column-gap: 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  padding: 8px 12px;
+  text-decoration: none;
+}
+
+.told-line.unread { color: var(--text); }
+.told-line.unread > .told-subject { font-weight: 700; }
+.told-line > .sign { align-self: start; margin: 3px 0 0; }
+.told-line > .told-subject { overflow-wrap: anywhere; }
+.told-line > time { color: var(--muted); font-size: 12px; }
+
+.told-text {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--muted);
+  display: -webkit-box;
+  font-size: 13px;
+  grid-column: 2 / -1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.told-line:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+
+@media (hover: hover) {
+  .told-line:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+}
+
+.told-foot {
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  bottom: -6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--button-space);
+  margin: 4px -6px -6px;
+  padding: 8px;
+  position: sticky;
+}
+
+.told-foot > .link { padding: 0 10px; white-space: nowrap; }
+.told-foot > :last-child { margin-inline-start: auto; }
+
 .row-menu-line {
   background: var(--border);
   height: 1px;
@@ -2372,10 +2431,8 @@ td > .status { white-space: nowrap; }
    lanes in there. As wide as the window, unlike every other screen, as the design
    the maintainer approved on 2026-12-21 has it: a line of the table is all there
    is to know of a ticket at a glance, and one of thirteen columns folds or
-   scrolls in anything less. What stands under the list is read, and keeps to a
-   width that is good for that. */
+   scrolls in anything less. */
 main:has(> #view-tickets:not([hidden])) { max-width: none; }
-#view-tickets > .card { margin-inline: auto; max-width: 1440px; }
 #table-tickets { font-size: 14px; }
 
 .lanes {
@@ -3035,9 +3092,9 @@ body:has(.picture-overlay) { overflow: hidden; }
 .notification-message { border: 0; margin: 0 0 8px; padding: 0; }
 .notification-message legend { font-weight: 600; padding: 0; }
 
-/* What a notification said is read like a line in a list of mail: the ones not
-   read yet stand out, the ones read step back. */
-.told-subject { font-weight: 400; }
+/* And on the card of all of it, the same way: the ones not read yet stand out,
+   the ones read step back. */
+td .told-subject { font-weight: 400; }
 tr.unread .told-subject { font-weight: 700; }
 .told-body { overflow-wrap: anywhere; white-space: pre-wrap; }
 
@@ -5681,7 +5738,8 @@ a.tab {
   .nav-toggle.current .dock-account[data-initials] {
     box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
   }
-  /* Something new in one of the counters behind More: a dot at its round. */
+  /* Something new in one of the counters or at the bell behind More: a dot at its
+     round. */
   .nav-toggle { position: relative; }
   .dock-news {
     background: var(--accent);
@@ -5863,6 +5921,7 @@ a.tab {
     text-align: start;
     white-space: normal;
   }
+  .counter-all.unread { background: none; }
   .counter-all:has(> .counter-word) > .sign { display: block; }
   .counter-all > strong { margin-inline-start: auto; }
   .counter-word { display: none; }

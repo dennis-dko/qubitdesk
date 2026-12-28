@@ -375,7 +375,8 @@ function wireAccountPlacing() {
  * bar is too narrow for everything on it as it is, and the search close to its mark where
  * that is not enough: a title folded or a logo drawn smaller for either would be the worse
  * of the two. A title that then takes a third line closes to its mark as well, because the
- * bar has the height of two, and is read as the mark is pointed at.
+ * bar has the height of two, and is read as the mark is pointed at. The closed search is
+ * told how far it may open without reaching past the title.
  *
  * Measured rather than given a width, because how much room they take depends on the
  * language, on the face the words are set in and on how long the installation's title is,
@@ -399,10 +400,13 @@ function fitTheBar() {
   row.classList.remove('whole');
 
   const words = $('#app-title-text');
-  if (words.offsetHeight < 2.5 * parseFloat(getComputedStyle(words).lineHeight)) return;
+  if (words.offsetHeight >= 2.5 * parseFloat(getComputedStyle(words).lineHeight)) {
+    row.classList.add('bare');
+    title.title = words.textContent;
+  }
 
-  row.classList.add('bare');
-  title.title = words.textContent;
+  const room = $('#form-quick-search').getBoundingClientRect().right - title.getBoundingClientRect().left;
+  row.style.setProperty('--search-open', `${Math.floor(room)}px`);
 }
 
 /** Asks fitTheBar again whenever what decides it may have changed, once a frame. */

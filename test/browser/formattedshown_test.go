@@ -47,11 +47,12 @@ func TestATextIsShownAsItWasFormatted(t *testing.T) {
 	p.settled()
 	p.settleWelcome()
 
-	p.run("open the tickets", p.click(`.tab[data-view="tickets"]`), chromedp.WaitVisible("#told-card", chromedp.ByID))
+	p.run("open what they were told", p.openFromTheAccount("settings"))
+	p.showTabOf("#told-card")
 	p.waitForText("#table-told tbody", "New: Printer")
 	p.expectFormatted("#table-told .told-body", "desk")
 
-	p.run("open the ticket", p.click(`#table-told td.actions button.link`), chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
+	p.run("open the ticket", p.click(`#table-told a.told-subject`), chromedp.WaitVisible("#ticket-detail", chromedp.ByID))
 	p.waitForText("#ticket-articles", "as typed")
 	p.expectFormatted("#ticket-articles > li:first-child .ticket-article-body", "lid")
 	p.run("open the second article", p.click("#ticket-articles > li:last-child summary"))

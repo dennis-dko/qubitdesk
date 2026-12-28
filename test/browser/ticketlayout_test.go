@@ -157,7 +157,7 @@ func TestTheTicketListHasTheWholeWindow(t *testing.T) {
 	p.waitForText("#table-tickets tbody", "Harbour Line")
 
 	type layout struct {
-		Page, Lanes, Side, Main, Box, Table, Under int
+		Page, Lanes, Side, Main, Box, Table int
 	}
 
 	measured := func(width, height int64) (at layout) {
@@ -171,7 +171,7 @@ func TestTheTicketListHasTheWholeWindow(t *testing.T) {
 			return {
 				Page: document.documentElement.scrollWidth, Lanes: Math.round(at('.lanes').width),
 				Side: Math.ceil(at('.lane-side').right), Main: Math.floor(at('.lane-main').left),
-				Box: box.clientWidth, Table: box.scrollWidth, Under: Math.round(at('#told-card').width),
+				Box: box.clientWidth, Table: box.scrollWidth,
 			};
 		})()`, &at)
 
@@ -181,9 +181,6 @@ func TestTheTicketListHasTheWholeWindow(t *testing.T) {
 	if at := measured(1920, 1000); at.Lanes < 1800 || at.Table > at.Box+1 {
 		t.Errorf("in a window 1920 pixels wide the list and the teams have %d of them, and a ticket's line needs %d of %d",
 			at.Lanes, at.Table, at.Box)
-	} else if at.Under > 1440 {
-		t.Errorf("what is read and filled in under the list is %d pixels wide; want it kept to a width that is good for that",
-			at.Under)
 	}
 
 	if at := measured(1280, 900); at.Page > 1280 || at.Side > at.Main || at.Table <= at.Box {

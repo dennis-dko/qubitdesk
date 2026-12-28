@@ -276,11 +276,11 @@ func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 	p.waitUntil("they no longer do", `!(`+theWordsFit+`)`)
 }
 
-// Nobody is given the counters, or the searches kept, who has no tickets to work on: not
-// a customer, who follows theirs in the portal, and not whoever comes to the sign-in
-// screen after an agent has left it - where they would be the last account's. Nor is the
-// server asked for the counters, which refuses a customer, or where sign-in is switched
-// off and no ticket is anybody's own.
+// Nobody is given the counters, the searches kept or the bell who has no tickets to work
+// on: not a customer, who follows theirs in the portal, and not whoever comes to the
+// sign-in screen after an agent has left it - where they would be the last account's. Nor
+// is the server asked for the counters or what was told, which refuses a customer, or where
+// sign-in is switched off and nothing is anybody's own.
 func TestNobodyWithoutTicketsIsGivenTheCounters(t *testing.T) {
 	t.Parallel()
 
@@ -303,15 +303,15 @@ func TestNobodyWithoutTicketsIsGivenTheCounters(t *testing.T) {
 
 	p.recordWhatIsAsked()
 	p.awaitJSON(`(async () => {
-		await loadTicketCounters();
+		await Promise.all([loadTicketCounters(), loadTold()]);
 		me.authEnabled = false;
-		await loadTicketCounters();
+		await Promise.all([loadTicketCounters(), loadTold()]);
 		return true;
 	})()`, &counted)
 
 	for _, request := range p.whatWasAsked() {
-		if strings.Contains(request.URL, "/tickets/counters") {
-			t.Error("the server was asked for the counters of somebody who has none")
+		if strings.Contains(request.URL, "/tickets/counters") || strings.Contains(request.URL, "/me/notifications") {
+			t.Errorf("the server was asked for %s for somebody who has none", request.URL)
 		}
 	}
 
