@@ -20,7 +20,7 @@ func TestTheGeneralCatalogIsKeptOnItsScreen(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the assets", p.click(`.tab[data-view="assets"]`),
+	p.run("open what the assets are set up with", p.openScreen("assetsetup"),
 		chromedp.WaitVisible("#form-catalog-class", chromedp.ByID))
 	p.run("choose the deployment states",
 		p.chooseOption(`#form-catalog-class [name="class"]`, "ITSM::ConfigItem::DeploymentState"))
@@ -67,4 +67,31 @@ func TestTheGeneralCatalogIsKeptOnItsScreen(t *testing.T) {
 	p.run("withdraw it for a while", chromedp.SetValue(`#form-catalog [name="validity"]`, "invalid-temporarily", chromedp.ByQuery),
 		p.click("#catalog-submit"))
 	p.waitForText("#table-catalog tbody", "invalid-temporarily")
+}
+
+// The lists the assets pick from are set up, so they stand under Settings: whoever holds
+// that right alone is led to them from there, and is offered no assets, which they may not
+// see.
+func TestWhoSetsUpTheCatalogAloneIsLedToItUnderSettings(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`await send('/roles', { name: 'cataloguer', permissions: ['catalog:write'] });`)
+	p.createAccount(t, "lists@example.com", "what-there-is-to-pick-1", "cataloguer", "Agent User")
+
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signIn("lists@example.com", "what-there-is-to-pick-1")
+	p.waitGone("#login-screen")
+	p.settled()
+	p.settleWelcome()
+
+	if p.visible(`#tabs > .tab[data-view="assets"]`) {
+		t.Error("somebody who may see no asset is offered the place they are listed at")
+	}
+
+	p.run("open Settings from the menu", p.click("#who"),
+		p.click(`#account-places .tab[data-view="administration"]`))
+	p.waitShown("#catalog-card")
+	p.waitShown("#classdef-card")
 }

@@ -8,17 +8,17 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// A class's definition is written on the Assets screen: the version standing
+// A class's definition is written under Settings: the version standing
 // now is in the box, a change is kept as the next version and listed beside the
 // one before it, and what is not JSON is said on the screen before anything is
 // sent.
-func TestAClassDefinitionIsWrittenOnTheAssetsScreen(t *testing.T) {
+func TestAClassDefinitionIsWrittenUnderSettings(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the assets", p.click(`.tab[data-view="assets"]`),
+	p.run("open what the assets are set up with", p.openScreen("assetsetup"),
 		chromedp.WaitVisible("#form-classdef", chromedp.ByID))
 	p.run("choose the computer",
 		p.chooseOptionByText(`#form-classdef [name="classId"]`, "Computer"))

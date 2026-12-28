@@ -13,6 +13,7 @@ import (
 // menu and then from the strip of its areas.
 var settingsAreas = map[string]bool{
 	"admin": true, "users": true, "roles": true, "ticketsetup": true, "communication": true, "automation": true,
+	"assetsetup": true,
 }
 
 // openFromTheAccount opens a screen the account's menu leads to - My account,

@@ -249,9 +249,6 @@ func TestTheBarSearchesOnlyWhatTheAccountMayRead(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	// Whose rights bring them to the assets' place and let them read none there.
-	p.makeThroughTheAPI(`await send('/roles', { name: 'cataloguer', permissions: ['catalog:write'] });`)
-
 	const password = "what-they-may-read-1"
 
 	for _, account := range []struct {
@@ -263,7 +260,7 @@ func TestTheBarSearchesOnlyWhatTheAccountMayRead(t *testing.T) {
 			"Search Tickets | Search Tickets | Search in: Tickets | *Tickets, Organisations, Contacts"},
 		{"knows@example.com", []string{"Customer Reader", "Agent User"},
 			"Search Organisations | Search Organisations | Search in: Organisations | *Organisations, Contacts"},
-		{"reads@example.com", []string{"FAQ Reader", "cataloguer", "Agent User"}, "Search FAQ | Search FAQ | no choice"},
+		{"reads@example.com", []string{"FAQ Reader", "Agent User"}, "Search FAQ | Search FAQ | no choice"},
 		{"nothing@example.com", []string{"Agent User"}, "nothing"},
 		{"customer@example.com", []string{"Customer"}, "nothing"},
 	} {

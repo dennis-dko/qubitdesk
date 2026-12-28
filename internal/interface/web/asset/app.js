@@ -19509,12 +19509,12 @@ const TOUR_STEPS = [
   {
     target: '#settings-areas',
     view: 'administration',
-    permission: 'settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write',
+    permission: 'settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write,catalog:write',
     title: () => t('tour.settingsAreas.title', 'Setting the installation up'),
     text: () => t('tour.settingsAreas.text',
       "Settings, in your account's menu, holds everything that sets the installation up - the "
-      + 'system, the people and their roles, how tickets are sorted, the mail and the automation - '
-      + 'each an area of its own. You only see the areas your roles allow.'),
+      + 'system, the people and their roles, how tickets are sorted, the mail, the automation and what '
+      + 'an asset holds - each an area of its own. You only see the areas your roles allow.'),
   },
   {
     target: '#user-new',
@@ -20173,24 +20173,6 @@ const TOUR_STEPS = [
       + 'readable as it was written.'),
   },
   {
-    target: '#catalog-card',
-    view: 'assets',
-    permission: 'catalog:write',
-    title: () => t('tour.catalog.title', 'What there is to pick from'),
-    text: () => t('tour.catalog.text',
-      'The general catalog: the classes an asset can be of, where in its life one is and how it is doing, '
-      + 'and the lists its details pick from. A value nobody should pick any more is retired, never deleted.'),
-  },
-  {
-    target: '#classdef-card',
-    view: 'assets',
-    permission: 'catalog:write',
-    title: () => t('tour.classdef.title', 'What an asset holds'),
-    text: () => t('tour.classdef.text',
-      'Each class\'s definition: the attributes an asset of it holds, written as one document. A change is kept '
-      + 'as a new version, so an asset written before it is still read the way it was written.'),
-  },
-  {
     target: '#itsmchange-card',
     view: 'changes',
     permission: 'changes:read',
@@ -20236,6 +20218,24 @@ const TOUR_STEPS = [
     text: () => t('tour.runs.text',
       'Every run is kept for thirty days with the steps it could not take, each with the reason a person would '
       + 'have been given.'),
+  },
+  {
+    target: '#catalog-card',
+    view: 'assetsetup',
+    permission: 'catalog:write',
+    title: () => t('tour.catalog.title', 'What there is to pick from'),
+    text: () => t('tour.catalog.text',
+      'The general catalog: the classes an asset can be of, where in its life one is and how it is doing, '
+      + 'and the lists its details pick from. A value nobody should pick any more is retired, never deleted.'),
+  },
+  {
+    target: '#classdef-card',
+    view: 'assetsetup',
+    permission: 'catalog:write',
+    title: () => t('tour.classdef.title', 'What an asset holds'),
+    text: () => t('tour.classdef.text',
+      'Each class\'s definition: the attributes an asset of it holds, written as one document. A change is kept '
+      + 'as a new version, so an asset written before it is still read the way it was written.'),
   },
   {
     target: '#topbar-controls',

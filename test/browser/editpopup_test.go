@@ -411,7 +411,7 @@ func TestEveryListOpensItsFormInAWindow(t *testing.T) {
 		{"ticketsetup", "queue"}, {"ticketsetup", "state"}, {"ticketsetup", "priority"},
 		{"ticketsetup", "type"}, {"ticketsetup", "calendar"}, {"ticketsetup", "sla"},
 		{"communication", "notification"}, {"communication", "template"},
-		{"assets", "catalog"},
+		{"assetsetup", "catalog"},
 		{"automation", "macro"}, {"automation", "plan"}, {"automation", "job"},
 	} {
 		p.showView(list.view)
@@ -442,7 +442,7 @@ func TestEveryListOpensItsFormInAWindow(t *testing.T) {
 		onATab     bool
 	}{
 		{"ticketsetup", "queue", false}, {"ticketsetup", "state", false}, {"ticketsetup", "priority", false},
-		{"ticketsetup", "type", false}, {"assets", "catalog", false}, {"admin", "sysconfig", true},
+		{"ticketsetup", "type", false}, {"assetsetup", "catalog", false}, {"admin", "sysconfig", true},
 	} {
 		p.showView(row.view)
 

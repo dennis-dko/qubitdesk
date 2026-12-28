@@ -476,7 +476,7 @@
                  firstSettingsArea. -->
             <nav id="account-places" class="account-places" data-i18n-aria="nav.accountPlaces" aria-label="Your account">
               <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
-              <button class="tab" data-view="administration" id="tab-admin" hidden data-perm="settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+              <button class="tab" data-view="administration" id="tab-admin" hidden data-perm="settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write,catalog:write" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
               <button class="tab" data-view="welcome" data-i18n="nav.help">Help<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-help"/></svg></button>
             </nav>
             <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
@@ -744,7 +744,7 @@
       <button type="button" class="tab" data-view="portal" data-perm="portal:use"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg><span class="tab-name" data-i18n="nav.portal">My tickets</span></button>
       <button type="button" class="tab" data-view="overview" data-perm="tickets:read,reports:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg><span class="tab-name" data-i18n="nav.overview">Home</span></button>
       <button type="button" class="tab" data-view="tickets" data-perm="tickets:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg><span class="tab-name" data-i18n="nav.tickets">Tickets</span></button>
-      <button type="button" class="tab" data-view="assets" data-perm="assets:read,catalog:write"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-assets"/></svg><span class="tab-name" data-i18n="nav.assets">Assets</span></button>
+      <button type="button" class="tab" data-view="assets" data-perm="assets:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-assets"/></svg><span class="tab-name" data-i18n="nav.assets">Assets</span></button>
       <button type="button" class="tab" data-view="customers" data-perm="customers:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-customers"/></svg><span class="tab-name" data-i18n="nav.customers">Organisations</span></button>
       <button type="button" class="tab" data-view="faq" data-perm="faq:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg><span class="tab-name" data-i18n="nav.faq">FAQ</span></button>
       <button type="button" class="tab" data-view="changes" data-perm="changes:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-changes"/></svg><span class="tab-name" data-i18n="nav.changes">Changes</span></button>
@@ -869,6 +869,7 @@
       <button class="tab" data-view="ticketsetup" data-perm="queues:write" data-i18n="nav.ticketSetup">Ticket setup<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-ticketsetup"/></svg></button>
       <button class="tab" data-view="communication" data-perm="communication:write,textmodules:write" data-i18n="nav.communication">Communication<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-communication"/></svg></button>
       <button class="tab" data-view="automation" data-perm="automation:write" data-i18n="nav.automation">Automation<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-automation"/></svg></button>
+      <button class="tab" data-view="assetsetup" data-perm="catalog:write" data-i18n="nav.assets">Assets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-assets"/></svg></button>
     </nav>
     <!-- The greeting, as a screen rather than something that interrupts one.
          It used to be a modal on a first sign-in and a card wedged above the
@@ -2846,13 +2847,9 @@
       </div>
     </section>
 
-    <!-- The configuration management database. So far its
-         general catalog - the lists the assets pick from - and
-         what an item of each class holds. -->
+    <!-- The assets: a page of them by class and words, and the one opened below it,
+         in a form drawn from its class's definition. -->
     <section id="view-assets" class="view" hidden>
-      <!-- The assets, for whoever may read them: a page of them by
-           class and words, and the one opened below it, in a form drawn from its
-           class's definition. -->
       <div class="card" id="configitem-card" data-perm="assets:read">
         <h2 data-i18n="asset.title">Assets</h2>
         <p class="muted" data-i18n="asset.hint">The organisation's inventory: every asset of a class holds what the class's definition says it holds. A change is kept as the asset's next version, so what it said before stays readable.</p>
@@ -2942,6 +2939,11 @@
           </form>
         </section>
       </div>
+    </section>
+
+    <!-- What the assets are set up with: the lists they pick from, and what an asset
+         of each class holds. -->
+    <section id="view-assetsetup" class="view" hidden>
       <div class="card" id="catalog-card" data-perm="catalog:write">
         <div class="card-head">
           <h2 data-i18n="gencatalog.title">General catalog</h2>
@@ -2990,7 +2992,7 @@
         </form>
       </div>
 
-      <!-- What an item of each class holds: the
+      <!-- What an asset of each class holds: the
            definition as one document, here JSON, checked whole by the server.
            A save is a new version, never a change of the standing one, which is
            why the form has no id to correct. -->
