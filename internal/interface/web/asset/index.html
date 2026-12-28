@@ -1009,7 +1009,7 @@
                 <th data-sort="number" id="portal-number-heading">Ticket#</th>
                 <th data-sort="title" data-i18n="field.title">Title</th>
                 <th data-sort="contact" id="portal-contact-heading" data-i18n="field.contactId" hidden>Contact</th>
-                <th data-sort="created" data-i18n="ticket.created">Created</th>
+                <th data-sort="created" data-i18n="record.created">Created</th>
                 <th data-sort="state" data-i18n="field.state">State</th>
                 <th data-sort="priority" data-sort-turned data-i18n="ticket.prio">Prio</th>
               </tr>
@@ -1099,7 +1099,7 @@
           <label data-i18n="field.from">From<input type="date" name="from" data-not-an-edit></label>
           <label data-i18n="field.to">To<input type="date" name="to" data-not-an-edit></label>
           <label class="switch"><input type="checkbox" name="own" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.own">Only mine</span></label>
-          <button type="button" class="link" data-order="oldest" data-i18n="ticket.created">Created</button>
+          <button type="button" class="link" data-order="oldest" data-i18n="record.created">Created</button>
         </form>
         <ol class="conversation" id="portal-thread"></ol>
         <p class="muted conversation-nothing" hidden></p>
@@ -1503,16 +1503,16 @@
             <div class="record-name">
               <h2 id="ticket-heading" tabindex="-1"></h2>
             </div>
-            <a class="link" id="ticket-close" href="#tickets" data-i18n="ticket.close">back to the list</a>
+            <a class="link" id="ticket-close" href="#tickets" data-i18n="record.close">back to the list</a>
             <div class="row record-actions" id="ticket-actions">
-              <button type="button" id="ticket-edit" data-action="edit" data-i18n="ticket.change">Edit</button>
+              <button type="button" id="ticket-edit" data-action="edit" data-i18n="record.edit">Edit</button>
               <button type="button" class="secondary" id="ticket-write" data-action="write" data-i18n="ticket.write">New article</button>
               <button type="button" class="secondary" id="ticket-lock"></button>
               <button type="button" class="secondary" id="ticket-watch" data-action="watch"></button>
               <button type="button" class="secondary" id="ticket-print" data-action="print" data-i18n="ticket.print">Print</button>
               <button type="button" class="secondary" id="ticket-link" data-action="link" data-i18n="link.edit">Edit links</button>
               <button type="button" class="secondary" id="ticket-merge" data-action="merge" data-i18n="ticket.merge">Merge</button>
-              <button type="button" class="secondary danger" id="ticket-delete" data-action="delete" data-i18n="ticket.delete">Delete</button>
+              <button type="button" class="secondary danger" id="ticket-delete" data-action="delete" data-i18n="record.delete">Delete</button>
             </div>
           </div>
 
@@ -1526,7 +1526,7 @@
                       aria-controls="ticket-panel-links" aria-selected="false" tabindex="-1"><span data-i18n="link.title">Linked objects</span> <span class="tab-count"></span></button>
               <button type="button" role="tab" id="ticket-tab-history" class="screen-tab" data-card-tab="history"
                       aria-controls="ticket-panel-history" aria-selected="false" tabindex="-1"
-                      data-i18n="ticket.history">History</button>
+                      data-i18n="record.history">History</button>
               <button type="button" role="tab" id="ticket-tab-files" class="screen-tab" data-card-tab="files"
                       aria-controls="ticket-panel-files" aria-selected="false" tabindex="-1"><span data-i18n="ticket.files">Attachments</span> <span class="tab-count"></span></button>
             </div>
@@ -1581,8 +1581,8 @@
                 <thead><tr>
                   <th data-column="action" data-filter data-i18n="field.action">Action</th>
                   <th data-column="comment" data-i18n="field.comment">Comment</th>
-                  <th data-column="created" data-i18n="ticket.created">Created</th>
-                  <th data-column="by" data-i18n="history.by">Created by</th>
+                  <th data-column="created" data-i18n="record.created">Created</th>
+                  <th data-column="by" data-i18n="record.createdBy">Created by</th>
                   <th data-column="article" data-i18n="field.article">Article</th>
                 </tr></thead>
                 <tbody></tbody>
@@ -1597,7 +1597,7 @@
                 <thead><tr>
                   <th data-column="file" data-i18n="file.name">File name</th>
                   <th data-column="size" data-i18n="file.size">File size</th>
-                  <th data-column="created" data-i18n="ticket.created">Created</th>
+                  <th data-column="created" data-i18n="record.created">Created</th>
                   <th data-column="article" data-i18n="field.article">Article</th>
                 </tr></thead>
                 <tbody></tbody>
@@ -1631,7 +1631,7 @@
               <div class="conversation-does">
                 <button type="button" class="link" data-read-all hidden data-i18n="conversation.readEvery">Mark all as read</button>
                 <button type="button" class="link" data-fold data-i18n="conversation.foldEvery">Fold all</button>
-                <button type="button" class="link" data-order="oldest" data-i18n="ticket.created">Created</button>
+                <button type="button" class="link" data-order="oldest" data-i18n="record.created">Created</button>
               </div>
             </form>
             <ol class="conversation" id="ticket-articles"></ol>

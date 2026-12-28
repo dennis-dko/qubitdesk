@@ -136,5 +136,5 @@ function drawTicketHistory(history, articles) {
 /** Wires the list's way out of the page. */
 function wireTicketHistory() {
   $('#ticket-history-export').addEventListener('click', () =>
-    saveAsCSV($('#table-ticket-history'), `${openTicketShown.number}-${t('ticket.history', 'History')}`));
+    saveAsCSV($('#table-ticket-history'), `${openTicketShown.number}-${t('record.history', 'History')}`));
 }

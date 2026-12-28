@@ -168,7 +168,7 @@ func (t *ticketSheet) summary(minutes int, mergedInto string) pdf.Block {
 	}, []printedFact{
 		{say.Text("ticket.accounted", "Time noted"), t.worked(minutes)},
 		{say.Text("ticket.age", "Age"), t.age(t.ticket.CreatedAt)},
-		{say.Text("ticket.created", "Created"), t.moment(t.ticket.CreatedAt)},
+		{say.Text("record.created", "Created"), t.moment(t.ticket.CreatedAt)},
 		{say.Text("field.pendingUntil", "Pending until"), pending},
 		{say.Text("ticket.mergedInto", "Merged into"), mergedInto},
 	})
@@ -310,7 +310,7 @@ func (t *ticketSheet) over(article *model.Article, place int) pdf.Block {
 			}}},
 			t.facts(boxRoom,
 				[]printedFact{{say.Text("field.channel", "Channel"), channelCalled(say, article.Channel)}},
-				[]printedFact{{say.Text("ticket.created", "Created"), t.moment(article.CreatedAt)}},
+				[]printedFact{{say.Text("record.created", "Created"), t.moment(article.CreatedAt)}},
 				printedFact{say.Text("article.from", "From"), t.writer(article)},
 				printedFact{say.Text("field.recipient", "To"), article.To},
 				printedFact{say.Text("field.cc", "Cc"), article.Cc},

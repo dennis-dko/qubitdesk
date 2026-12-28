@@ -202,7 +202,7 @@ function drawTicketFacts(ticket, into) {
   const fields = ticketFieldFacts(ticket);
 
   $('#ticket-facts').replaceChildren(...[
-    factGroup(t('ticket.summary', 'Summary'), [
+    factGroup(t('record.summary', 'Summary'), [
       recordFact(t('field.organisationId', 'Organisation'), ticket.organisationName),
       recordFact(t('field.type', 'Type'), iconOf(type?.icon), type ? ticketTypeName(type.name) : null),
       recordFact(t('field.contactId', 'Contact'), ticket.contactName),
