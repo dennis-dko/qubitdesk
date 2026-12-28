@@ -48,12 +48,18 @@ func TestTheOverviewCountsAnAgentsWorkAndOpensIt(t *testing.T) {
 
 	p.waitEvaluates("the columns drawn", `String(document.querySelectorAll('#overview-chart .chart-bar').length > 0)`,
 		"true")
-	p.run("look at today", chromedp.Evaluate(
-		`document.querySelector('#overview-chart .chart-hit:last-of-type').dispatchEvent(new Event('focus'))`, nil))
-	p.waitEvaluates("today's numbers shown", `String(!document.querySelector('#overview-chart .chart-tip').hidden)`,
-		"true")
 
-	if tip := p.text("#overview-chart .chart-tip"); !strings.Contains(tip, "2") || !strings.Contains(tip, "Opened") {
+	// Read as it is shown: the two tickets just opened have the overview drawn again a
+	// moment later, with nothing pointed at.
+	var tip string
+
+	p.run("look at today", chromedp.Evaluate(`(() => {
+		document.querySelector('#overview-chart .chart-hit:last-of-type').dispatchEvent(new Event('focus'));
+		const shown = document.querySelector('#overview-chart .chart-tip');
+		return shown.hidden ? '' : shown.textContent;
+	})()`, &tip))
+
+	if !strings.Contains(tip, "2") || !strings.Contains(tip, "Opened") {
 		t.Errorf("today's tooltip says %q; want the two tickets opened", tip)
 	}
 
