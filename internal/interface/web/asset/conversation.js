@@ -265,7 +265,24 @@ function showArticle(section, id) {
 
   $('details', card).open = true;
   $('summary', card).focus({ preventScroll: true });
+  holdInPlace(card);
+}
+
+/**
+ * Brings a card to the top of the window and holds it there while the page still grows: a
+ * picture above it has no height until it has come, and pushed an article away that somebody
+ * had just been led to. Whatever its reader does themselves lets go of it.
+ */
+function holdInPlace(card) {
+  const since = performance.now();
+
+  const growth = new ResizeObserver(() => {
+    if (lastTouched > since || !card.isConnected) growth.disconnect();
+    else card.scrollIntoView();
+  });
+
   card.scrollIntoView();
+  growth.observe(document.body);
 }
 
 /** The way to an article from wherever else its ticket tells of it: its number, to be pressed. */

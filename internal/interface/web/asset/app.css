@@ -966,12 +966,16 @@ main {
 /* The blur under a card's glass, on a layer of its own beneath the card, as the
    bar's is. On the card itself it would make every card the frame of anything
    fixed inside it - an import's check opens over the screen from inside its
-   card - and a layer of its own, which the next card would be drawn over. */
+   card - and a layer of its own, which the next card would be drawn over.
+   And it is nothing for a browser to keep in its place while the page grows
+   above it: as high as the card, it begins where the card does, and whatever was
+   being read further down in one was pushed away by a picture that came late. */
 .card::before {
   backdrop-filter: blur(18px) saturate(1.3);
   border-radius: inherit;
   content: '';
   inset: 0;
+  overflow-anchor: none;
   pointer-events: none;
   position: absolute;
   z-index: -1;
