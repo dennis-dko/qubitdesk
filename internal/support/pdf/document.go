@@ -214,17 +214,19 @@ func (d *Document) around(on *page, number int) {
 
 	on.fill(side, edge+band+lineOff, d.wide(), hair, pale)
 
-	foot, look := d.paper.High-edge-footHigh, Look{Size: footSize, Color: quiet}
+	foot, look, left := d.paper.High-edge-footHigh, Look{Size: footSize, Color: quiet}, d.wide()
 
 	if d.options.Foot != nil {
-		said := d.options.Foot(number, len(d.pages))
-		d.set(d.wide(), Paragraph{Align: Right, Words: []Words{{Text: said, Look: look}}}).draw(on, side, foot)
+		said := Paragraph{Align: Right, Words: []Words{{Text: d.options.Foot(number, len(d.pages)), Look: look}}}
+		d.set(left, said).draw(on, side, foot)
+
+		_, taken := said.measure(d.hands)
+		left -= taken + offSide
 	}
 
 	if d.full && number == len(d.pages) {
-		// Beside the page's number, which takes no more than the last fifth.
 		look.Bold = true
-		d.set(d.wide()*4/5, Paragraph{Words: []Words{{Text: d.options.CutShort, Look: look}}}).draw(on, side, foot)
+		d.set(left, Paragraph{Words: []Words{{Text: d.options.CutShort, Look: look}}}).draw(on, side, foot)
 	}
 }
 

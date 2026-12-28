@@ -170,6 +170,35 @@ func TestADocumentEndsWithTheLastPageThereMayBe(t *testing.T) {
 	}
 }
 
+// What the last page says of what is missing stands beside the page's number and never
+// over it, however narrow the paper is and however much there is to say.
+func TestWhatIsMissingIsSaidClearOfThePagesNumber(t *testing.T) {
+	for _, name := range Papers() {
+		paper := PaperCalled(name)
+		file, _ := written(t, Options{
+			Paper: paper, MaxPages: 1, CutShort: strings.Repeat("There was more to say. ", 9),
+			Foot: func(int, int) string { return "Page 1,000 of 1,000 of what was printed" },
+		}, say(strings.Repeat("line\n", 200)))
+
+		// The sentence is bold and takes several lines, and the number is not.
+		ends, begins := 0.0, paper.Wide
+
+		for _, words := range file.Pages[0].Words {
+			switch {
+			case words.Y < paper.High-edge-footHigh:
+			case strings.Contains(words.Font, "Bold"):
+				ends = max(ends, words.X+words.Wide)
+			default:
+				begins = min(begins, words.X)
+			}
+		}
+
+		if ends < paper.Wide/3 || begins-ends < 5 || begins-ends > paper.Wide/5 {
+			t.Errorf("%s: the sentence ends at %v and the number begins at %v", name, ends, begins)
+		}
+	}
+}
+
 func TestADocumentHasOnePageAtTheLeast(t *testing.T) {
 	made, err := New(Options{MaxPages: -3})
 	if err != nil {
