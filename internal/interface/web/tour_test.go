@@ -80,7 +80,6 @@ var notInTheTour = map[string]string{
 	"form-faq-article":               "opens in a window from \"+ New article\" on the knowledge base's card, which a step shows",
 	"the card holding #tour-restart": "the walk through itself, started again from here",
 	"sync-card":                      "the directory's step describes the run below the directory",
-	"configitem-detail":              "one item, shown only once it is opened from the list or added, whose step says how",
 	"itsmchange-detail":              "one change, shown only once it is opened from the list or added, whose step says how",
 	"faq-article":                    "one article, shown only once it is opened from the search, whose step says how",
 }

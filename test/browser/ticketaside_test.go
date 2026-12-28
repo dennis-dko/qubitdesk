@@ -76,7 +76,7 @@ func TestWhoATicketIsForStandsBesideIt(t *testing.T) {
 	want := []string{
 		"Contact information | AA / Ann Anders / Acme Industries | +49 (0)30 123-45 | ann@acme.example | Lange Straße 1, 10115 Berlin | " +
 			"Open tickets of the contact (2) | Open tickets of the organisation (3)",
-		"Assigned assets (2) | Depot / 00000001 / Location | Laptop 7 / 00000002 / Computer",
+		"Assigned assets (2) | Depot / A#00000001 / Location | Laptop 7 / A#00000002 / Computer",
 		"Tickets for contact (1) | Laptop will not start / new",
 		"Suggested FAQ (1) | What a printer needs",
 	}
@@ -90,7 +90,7 @@ func TestWhoATicketIsForStandsBesideIt(t *testing.T) {
 
 	want = []string{
 		"tel:+493012345", "https://www.openstreetmap.org/search?query=Lange%20Stra%C3%9Fe%201%2C%2010115%20Berlin",
-		"#tickets?contact=2&unfinished=true", "#tickets?organisation=1&unfinished=true", "#tickets/2",
+		"#tickets?contact=2&unfinished=true", "#tickets?organisation=1&unfinished=true", "#assets/1", "#assets/2", "#tickets/2",
 	}
 	if !slices.Equal(leads, want) {
 		t.Errorf("the links beside the ticket lead to\n%s\nwant\n%s", strings.Join(leads, "\n"), strings.Join(want, "\n"))
@@ -112,8 +112,8 @@ func TestWhoATicketIsForStandsBesideIt(t *testing.T) {
 	p.goToAddress("tickets/1")
 	p.waitForText("#ticket-heading", "Printer jams")
 	p.run("the depot", p.click(`#ticket-assets li:first-child .link`))
-	p.waitEvaluates("the depot", `document.querySelector('.view:not([hidden])').id + ' ' + document.querySelector('#form-configitem').elements.name.value`,
-		"view-assets Depot")
+	p.waitEvaluates("the depot", `document.querySelector('.view:not([hidden])').id + ' ' + document.querySelector('#asset-heading').textContent`,
+		"view-asset A#00000001 – Depot")
 }
 
 // A card stands beside a ticket for whoever may read what it says: an agent who may read

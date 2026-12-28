@@ -78,6 +78,8 @@ const (
 	// form offers it first.
 	ConfigTicketQueueDefault = "Ticket::Queue::Default"
 
+	ConfigAssetHook = "Asset::Hook"
+
 	// ConfigTimeWorkingHours names the calendar the installation works in, under
 	// the name QubitDesk gives its main calendar's working hours: a queue's unlock
 	// time is counted in it, and so is a service level that names no calendar of
@@ -130,6 +132,11 @@ func ConfigOptions() []ConfigOption {
 			Default: "Service Desk", MaxLength: 255,
 			Description: "The team a ticket is opened in when nobody says where - through the API, and the one " +
 				"the ticket form offers first. Named as the team is; a name no team has leaves the team to be chosen.",
+		},
+		{
+			Name: ConfigAssetHook, Group: "Asset", Type: ConfigString, Access: ConfigExternal,
+			Default: "A#", MaxLength: 20,
+			Description: "The word written before an asset's number, as in A#00000012.",
 		},
 		{
 			Name: ConfigTimeWorkingHours, Group: "Framework", Type: ConfigCalendar, Access: ConfigInternal,

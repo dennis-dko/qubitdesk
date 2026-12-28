@@ -332,12 +332,9 @@ func TestAnItemsReferenceOffersWhatItsNewestSearchFound(t *testing.T) {
 	p.makeThroughTheAPI(`await send('/contacts', { name: 'Alpha Ahrens' });
 		await send('/contacts', { name: 'Beta Berg' });`)
 
-	p.run("open the assets", p.openScreen("assets"), chromedp.WaitVisible("#configitem-card", chromedp.ByID))
-	p.run("add an item", p.click("#configitem-new"), chromedp.WaitVisible("#configitem-detail", chromedp.ByID))
-	p.run("choose the computer", p.chooseOptionByText(`#form-configitem [name="classId"]`, "Computer"),
-		chromedp.WaitVisible(`#configitem-attributes [data-key="OwnerContact"]`, chromedp.ByQuery))
+	p.beginAnAsset("Computer")
 
-	const owner = `#configitem-attributes [data-key="OwnerContact"] .ci-choice`
+	const owner = `#form-asset [data-key="OwnerContact"]`
 
 	p.holdTheAnswerTo("q=Alpha")
 	p.searchFor(owner+` input[type="search"]`, "Alpha")

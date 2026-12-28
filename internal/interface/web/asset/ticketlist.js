@@ -680,7 +680,7 @@ function lanePick(query, name, beside = null, icon = null) {
 function markWhatIsAsked() {
   const team = teamListAsked()?.query;
 
-  for (const pick of $$('.lane-pick')) {
+  for (const pick of $$('#view-tickets .lane-pick')) {
     const { tickets } = pick.dataset;
 
     pick.setAttribute('aria-current', String(tickets === team || listShows(tickets)));

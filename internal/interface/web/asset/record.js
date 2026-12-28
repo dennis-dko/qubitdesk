@@ -21,12 +21,20 @@ function longFact(term, ...said) {
   return fact;
 }
 
-/** The facts that belong together, under what they have in common, or null where none of them has a value. */
-function factGroup(heading, facts) {
+/**
+ * The facts that belong together, under what they have in common - which folds them away where
+ * the group `folds` - or null where none of them has a value.
+ */
+function factGroup(heading, facts, { folds = false } = {}) {
   const held = facts.filter(Boolean);
   if (!held.length) return null;
 
-  return el('div', { class: 'record-group' }, el('h3', { text: heading }), el('dl', { class: 'record-facts' }, ...held));
+  const said = el('h3', { text: heading });
+  const list = el('dl', { class: 'record-facts' }, ...held);
+
+  return folds
+    ? el('details', { class: 'record-group', open: true }, el('summary', {}, said), list)
+    : el('div', { class: 'record-group' }, said, list);
 }
 
 /**

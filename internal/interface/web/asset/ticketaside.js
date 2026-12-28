@@ -190,7 +190,7 @@ async function readTheirAssets({ contactId, organisationId }) {
       const link = linkToRecord({ object: 'configitem', objectId: item.id, name: item.name });
       link.dataset.item = String(item.id);
 
-      return el('li', {}, el('span', {}, link, el('span', { class: 'muted under', text: item.number })),
+      return el('li', {}, el('span', {}, link, el('span', { class: 'muted under', text: assetName(item.number) })),
         el('span', { class: 'muted', text: catalogEntryTitle(assetLists.classes, item.classId) }));
     }),
   };

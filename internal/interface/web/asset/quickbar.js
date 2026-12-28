@@ -20,7 +20,7 @@ const BAR_OBJECTS = [
   },
   {
     kind: 'asset', place: 'assets', search: '#form-configitem-filter',
-    reads: 'assets:read', makes: 'assets:write', button: '#configitem-new',
+    reads: 'assets:read', makes: 'assets:write', address: 'assets/new',
     icon: 'icon-assets', name: () => t('entity.asset', 'Asset'), all: () => t('nav.assets', 'Assets'),
   },
   {

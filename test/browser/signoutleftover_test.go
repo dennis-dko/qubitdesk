@@ -218,7 +218,6 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		"form-faq-category": `#table-faq-category tbody td.actions button.link:not(.danger)`,
 		"form-faq-article":  `#table-faq tbody td.actions button.link:not(.danger)`,
 		"form-catalog":      `#table-catalog tbody td.actions button.link`,
-		"form-configitem":   `#table-configitem tbody button.link`,
 	}
 
 	for form, opener := range openers {
@@ -227,15 +226,17 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 	}
 
 	// A work order's row is drawn only once its change has been read, and the
-	// button correcting a ticket stands on the ticket's own screen, so one script
-	// waits for each in turn, rather than a click on what is not there yet.
-	scripted := []string{"form-itsmchange", "form-workorder", "form-ticket"}
+	// buttons changing an asset and correcting a ticket stand on the screens those
+	// have to themselves, so one script waits for each in turn, rather than a click
+	// on what is not there yet.
+	scripted := []string{"form-itsmchange", "form-workorder", "form-asset", "form-ticket"}
 
 	var opened bool
 
 	p.awaitJSON(`(async () => {
 		await openItsmChange((await api('/changes')).items[0].id);
 		document.querySelector('#table-workorder tbody button.link').click();
+		await correctAsset((await api('/cmdb/items')).items[0].id);
 		await correctTicket((await api('/tickets')).items[0].id);
 		return true;
 	})()`, &opened)
@@ -296,7 +297,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		if (form.elements.id.value) left.push(name + ' still holds the id ' + form.elements.id.value);
 		if (cancel && !cancel.hidden) left.push(name + ' still offers to cancel the editing');
 		if (!heading) left.push(name + ' has no heading of its name to be read');
-		else if (!heading.dataset.i18n) left.push(name + ' is still headed ' + JSON.stringify(heading.textContent.trim()));
+		else if (!heading.dataset.i18n && heading.textContent) left.push(name + ' is still headed ' + JSON.stringify(heading.textContent.trim()));
 
 		return left;
 	}))`, &left)

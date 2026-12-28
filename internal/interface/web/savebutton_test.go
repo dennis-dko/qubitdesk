@@ -13,6 +13,7 @@ var decidesWhatIsShown = map[string]string{
 	"ticket-list-card": "its fields narrow the tickets listed",
 	"report-card":      "its fields are the period evaluated and what it is counted by",
 	"configitem-card":  "its fields filter the items listed",
+	"asset-class-card": "its field narrows the classes beside the form an asset is added with",
 	"itsmchange-card":  "its fields filter the changes listed",
 	"run-card":         "its choice is the job whose runs are listed",
 	"changes-card":     "its fields filter the administration log",

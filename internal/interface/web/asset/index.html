@@ -266,6 +266,9 @@
       <symbol id="icon-plus" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/>
       </symbol>
+      <symbol id="icon-minus" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M5 12h14"/>
+      </symbol>
       <!-- Something put into the lines of a text. -->
       <symbol id="icon-insert" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5.5h16M4 18.5h16M4 12h4M20 12h-8m3-3-3 3 3 3"/>
@@ -2847,8 +2850,7 @@
       </div>
     </section>
 
-    <!-- The assets: a page of them by class and words, and the one opened below it,
-         in a form drawn from its class's definition. -->
+    <!-- The assets: a page of them by class and words, each opened on a screen of its own. -->
     <section id="view-assets" class="view" hidden>
       <div class="card" id="configitem-card" data-perm="assets:read">
         <h2 data-i18n="asset.title">Assets</h2>
@@ -2859,14 +2861,11 @@
             <label data-i18n="asset.search">Search<input type="search" name="q" maxlength="255" data-not-an-edit data-i18n-placeholder="asset.searchHint" placeholder="name or number"></label>
           </div>
         </form>
-        <div class="row" data-perm="assets:write">
-          <button type="button" id="configitem-new" data-i18n="asset.new">New asset</button>
-        </div>
         <div class="table-wrap">
           <table id="table-configitem" data-pager="server">
             <thead>
               <tr>
-                <th data-i18n="asset.number">Number</th>
+                <th id="asset-number-heading">A#</th>
                 <th data-i18n="field.name">Name</th>
                 <th data-i18n="asset.class">Class</th>
                 <th data-i18n="field.deploymentStateId">Deployment state</th>
@@ -2879,65 +2878,114 @@
           </table>
         </div>
       </div>
-      <div class="card" id="configitem-detail" hidden>
-        <h2 id="configitem-form-title" data-i18n="asset.new">New asset</h2>
-        <form method="post" id="form-configitem" class="form">
-          <input type="hidden" name="id">
-          <fieldset id="configitem-fields">
-            <div class="grid">
-              <label data-i18n="asset.class">Class<select name="classId" required></select></label>
-              <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
-              <label data-i18n="field.deploymentStateId">Deployment state<select name="deploymentStateId" required></select></label>
-              <label data-i18n="field.incidentStateId">Incident state<select name="incidentStateId" required></select></label>
-            </div>
-            <div id="configitem-attributes"></div>
-          </fieldset>
-          <p class="muted" id="configitem-version-shown" hidden></p>
-          <div class="row">
-            <button type="submit" id="configitem-submit" data-perm="assets:write" data-i18n="asset.add">Add the asset</button>
-            <button type="button" class="secondary" id="configitem-cancel" data-i18n="asset.close">Close</button>
-            <button type="button" class="danger" id="configitem-delete" hidden data-i18n="asset.delete">Delete the asset</button>
-          </div>
-        </form>
-        <h3 data-i18n="asset.versions">Versions</h3>
+    </section>
+
+    <!-- An asset on a screen of its own: what it is and what it is linked with behind its
+         tabs, and below them, whichever is chosen, what each of its versions held. -->
+    <section id="view-asset" class="view" hidden>
+      <div class="card record-head" id="asset-detail" hidden>
+        <div class="record-name">
+          <h2 id="asset-heading" tabindex="-1"></h2>
+        </div>
+        <a class="link" id="asset-close" href="#assets" data-i18n="record.close">back to the list</a>
+        <div class="row record-actions" id="asset-actions">
+          <button type="button" id="asset-edit" data-action="edit" data-i18n="record.edit">Edit</button>
+          <button type="button" class="secondary" id="asset-copy" data-action="copy" data-i18n="record.duplicate">Duplicate</button>
+          <button type="button" class="secondary" id="asset-link" data-action="link" data-i18n="link.edit">Edit links</button>
+          <button type="button" class="secondary danger" id="asset-delete" data-action="delete" data-i18n="record.delete">Delete</button>
+        </div>
+      </div>
+
+      <div class="tabs-row">
+        <div id="asset-tabs" class="screen-tabs" role="tablist" aria-label="Parts of the asset"
+             data-i18n-aria="asset.tabs">
+          <button type="button" role="tab" id="asset-tab-information" class="screen-tab" data-card-tab="information"
+                  aria-controls="asset-panel-information" aria-selected="true"
+                  data-i18n="asset.information">Asset information</button>
+          <button type="button" role="tab" id="asset-tab-links" class="screen-tab" data-card-tab="links"
+                  aria-controls="asset-panel-links" aria-selected="false" tabindex="-1"><span data-i18n="link.title">Linked objects</span> <span class="tab-count"></span></button>
+        </div>
+      </div>
+      <div id="asset-panel-information" class="screen-panel" role="tabpanel"
+           aria-labelledby="asset-tab-information" data-card-panel="information"></div>
+      <div id="asset-panel-links" class="screen-panel" role="tabpanel"
+           aria-labelledby="asset-tab-links" data-card-panel="links" hidden></div>
+
+      <div class="card" id="asset-information" data-tab="information">
+        <div id="asset-facts"></div>
+      </div>
+
+      <div class="card links" id="asset-links" data-tab="links">
         <div class="table-wrap">
-          <table id="table-configitem-versions">
-            <thead>
-              <tr>
-                <th class="num" data-i18n="classdef.version">Version</th>
-                <th data-i18n="classdef.written">Written</th>
-                <th data-i18n="asset.by">By</th>
-                <th data-i18n="field.name">Name</th>
-                <th class="actions" data-i18n="field.action">Action</th>
-              </tr>
-            </thead>
+          <table id="table-asset-link" class="read-down">
+            <thead><tr>
+              <th data-column="kind" data-filter data-i18n="field.type">Type</th>
+              <th data-column="number" data-i18n="field.number">Number</th>
+              <th data-column="title" data-i18n="field.name">Name</th>
+              <th data-column="as" data-i18n="link.as">Linked as</th>
+              <th data-column="undo" class="actions" data-i18n="field.action">Action</th>
+            </tr></thead>
             <tbody></tbody>
           </table>
         </div>
-        <section class="links" id="configitem-links" hidden>
-          <h3 data-i18n="link.title">Linked objects</h3>
-          <div class="table-wrap">
-            <table id="table-configitem-link" class="read-down">
-              <thead><tr>
-                <th data-column="kind" data-filter data-i18n="field.type">Type</th>
-                <th data-column="number" data-i18n="field.number">Number</th>
-                <th data-column="title" data-i18n="field.name">Name</th>
-                <th data-column="as" data-i18n="link.as">Linked as</th>
-                <th data-column="undo" class="actions" data-i18n="field.action">Action</th>
-              </tr></thead>
-              <tbody></tbody>
-            </table>
+        <form method="post" class="form" id="form-asset-link" hidden>
+          <div class="grid">
+            <label data-i18n="link.with">Link with<select name="object"><option value="ticket" data-i18n="entity.ticket">Ticket</option><option value="configitem" data-i18n="entity.configitem">Asset</option><option value="change" data-i18n="entity.change">Change</option></select></label>
+            <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="asset.findHint" placeholder="name or number"></label>
+            <label data-i18n="link.record">Record<select name="record" required></select></label>
+            <label data-i18n="link.as">Linked as<select name="type"></select></label>
           </div>
-          <form method="post" class="form" id="form-configitem-link" hidden>
-            <div class="grid">
-              <label data-i18n="link.with">Link with<select name="object"><option value="ticket" data-i18n="entity.ticket">Ticket</option><option value="configitem" data-i18n="entity.configitem">Asset</option><option value="change" data-i18n="entity.change">Change</option></select></label>
-              <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="asset.findHint" placeholder="name or number"></label>
-              <label data-i18n="link.record">Record<select name="record" required></select></label>
-              <label data-i18n="link.as">Linked as<select name="type"></select></label>
+          <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
+        </form>
+      </div>
+
+      <details class="card fold-card" id="asset-versions" open>
+        <summary><h2><span data-i18n="asset.versionOverview">Version overview</span> <span class="beside-count"></span></h2></summary>
+        <div class="table-wrap">
+          <table id="table-asset-versions" class="read-down">
+            <thead><tr>
+              <th data-column="version" data-i18n="classdef.version">Version</th>
+              <th data-column="created" data-i18n="record.created">Created</th>
+              <th data-column="createdBy" data-i18n="record.createdBy">Created by</th>
+              <th data-column="definition" data-i18n="asset.definition">Based on class definition</th>
+              <th data-column="says" class="actions"><span class="visually-hidden" data-i18n="asset.says">What it says</span></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <!-- The form an asset is added with and changed in, beside the classes one can be added of. -->
+    <section id="view-asset-form" class="view" hidden>
+      <div class="lanes">
+        <div class="lane-side" id="asset-classes">
+          <details id="asset-class-card" class="card fold-card" open>
+            <summary><h2 data-i18n="classdef.title">Asset classes</h2></summary>
+            <form method="post" id="form-asset-class-narrow" class="list-narrow" role="search" data-no-draft>
+              <label><span class="visually-hidden" data-i18n="ticket.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.narrow" placeholder="Filter in the list"></label>
+            </form>
+            <ul class="lane-list" id="asset-class-list"></ul>
+          </details>
+        </div>
+        <div class="lane-main">
+          <form method="post" id="form-asset" class="card form" data-perm="assets:write">
+            <h2 id="asset-form-title" class="form-name" tabindex="-1"></h2>
+            <input type="hidden" name="id">
+            <div class="form-grid">
+              <label id="asset-form-class" data-i18n="asset.class" hidden>Class<input type="text" disabled></label>
+              <label class="wide" data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
+              <label data-i18n="field.deploymentStateId">Deployment state<select name="deploymentStateId" required></select></label>
+              <label data-i18n="field.incidentStateId">Incident state<select name="incidentStateId" required></select></label>
             </div>
-            <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
+            <!-- What its class asks for; see attributefield.js. -->
+            <attribute-fields name="data" class="form-grid"></attribute-fields>
+            <div class="row form-end">
+              <button type="button" class="secondary" id="asset-cancel" data-i18n="action.cancel">Cancel</button>
+              <button type="submit" id="asset-submit" data-i18n="action.save">Save</button>
+            </div>
           </form>
-        </section>
+        </div>
       </div>
     </section>
 
@@ -4488,6 +4536,11 @@
   <script src="/ticket.js"></script>
   <script src="/ticketform.js"></script>
   <script src="/ticketarticle.js"></script>
+  <script src="/attribute.js"></script>
+  <script src="/attributefield.js"></script>
+  <script src="/assetlist.js"></script>
+  <script src="/asset.js"></script>
+  <script src="/assetform.js"></script>
   <script src="/portal.js"></script>
   <script src="/address.js"></script>
   <script src="/frame.js"></script>

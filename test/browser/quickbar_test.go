@@ -36,7 +36,7 @@ func TestTheBarBeginsARecordOfThePlaceOnShow(t *testing.T) {
 
 	places := []struct{ view, begins, form, away string }{
 		{"overview", "Ticket | New: Ticket | #tickets/new", "#form-ticket", "#ticket-cancel"},
-		{"assets", "Asset | New: Asset | #assets", "#form-configitem", "#configitem-cancel"},
+		{"assets", "Asset | New: Asset | #assets/new", "#form-asset", "#asset-cancel"},
 		{"customers", "Organisation | New: Organisation | #customers", "#form-organisation", "#organisation-cancel"},
 		{"faq", "FAQ article | New: FAQ article | #faq", "#form-faq-article", "#faq-article-cancel"},
 		{"changes", "Change | New: Change | #changes", "#form-itsmchange", "#itsmchange-cancel"},
@@ -207,7 +207,7 @@ func TestOnATelephoneThePlusOpensTheChoice(t *testing.T) {
 			menu.Left, menu.Right, menu.Lines, menu.Lowest)
 	}
 
-	p.run("choose an asset", p.click(`#create-menu [data-new="asset"]`), chromedp.WaitVisible("#form-configitem", chromedp.ByID))
+	p.run("choose an asset", p.click(`#create-menu [data-new="asset"]`), chromedp.WaitVisible("#form-asset", chromedp.ByID))
 
 	p.run("sign out, on a wide screen", chromedp.EmulateViewport(1280, 900), pressSignOut(),
 		chromedp.WaitVisible("#form-login", chromedp.ByID))

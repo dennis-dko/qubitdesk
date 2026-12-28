@@ -73,15 +73,16 @@ func TestATicketIsLinkedToAnItemOnItsScreen(t *testing.T) {
 	}
 
 	p.run("open the office from the link", p.click(`#table-ticket-link [data-column="title"] > .link`),
-		chromedp.WaitVisible("#configitem-detail", chromedp.ByID))
-	p.waitForText("#table-configitem-link", "Printer")
+		chromedp.WaitVisible("#asset-detail", chromedp.ByID))
+	p.showTabOf("#asset-links")
+	p.waitForText("#table-asset-link", "Printer")
 
-	if got := p.linksListed("#configitem-links"); len(got) != 2 || !strings.HasSuffix(got[1], " | Printer | Depends on | undo") {
+	if got := p.linksListed("#asset-links"); len(got) != 2 || !strings.HasSuffix(got[1], " | Printer | Depends on | undo") {
 		t.Errorf("the office's links read %q, want the ticket, which depends on it", got)
 	}
 
-	p.run("undo it from the office", p.click(`#table-configitem-link [data-action="undo"]`))
-	p.waitForText("#table-configitem-link tbody", "Nothing linked yet.")
+	p.run("undo it from the office", p.click(`#table-asset-link [data-action="undo"]`))
+	p.waitForText("#table-asset-link tbody", "Nothing linked yet.")
 }
 
 // Each kind of record has its sign and each way of being linked its word, from both ends
@@ -114,33 +115,35 @@ func TestALinkSaysWhatTheOtherRecordIs(t *testing.T) {
 		t.Helper()
 
 		p.pressRowOf("#table-configitem", name)
-		p.waitEvaluates("the links of "+name, `document.querySelector('#configitem-form-title').textContent + ' ' +
-			document.querySelectorAll('#table-configitem-link tbody .sign').length`, want[0])
+		p.waitForText("#asset-heading", name)
+		p.showTabOf("#asset-links")
+		p.waitEvaluates("the links of "+name, `document.querySelector('#asset-heading').textContent + ' ' +
+			document.querySelectorAll('#table-asset-link tbody .sign').length`, want[0])
 
-		if got := without(p.linksListed("#configitem-links")); !slices.Equal(got, want[1:]) {
+		if got := without(p.linksListed("#asset-links")); !slices.Equal(got, want[1:]) {
 			t.Errorf("the links of %q read %q, want %q", name, got, want[1:])
 		}
 	}
 
 	p.run("open the assets", p.openScreen("assets"))
-	read("Head office", "Asset 00000001 4", "Type | Name | Linked as | Action", "Asset | Depot | Child | undo",
+	read("Head office", "A#00000001 – Head office 4", "Type | Name | Linked as | Action", "Asset | Depot | Child | undo",
 		"Change | Move the desks | Normal | undo", "Ticket | Printer | Depends on | undo", "Ticket | An offer for desks | Normal | undo")
 
 	p.chooseLanguage("de")
 	p.run("back to the assets", p.openScreen("assets"))
-	read("Depot", "Asset 00000002 1", "Typ | Name | Verknüpft als | Aktion", "Asset | Head office | Eltern | aufheben")
+	read("Depot", "A#00000002 – Depot 1", "Typ | Name | Verknüpft als | Aktion", "Asset | Head office | Eltern | aufheben")
 
 	p.chooseLanguage("en")
 	p.becomeWorker()
 	p.run("open the assets as an agent", p.openScreen("assets"))
-	read("Head office", "Asset 00000001 3", "Type | Name | Linked as", "Asset | Depot | Child",
+	read("Head office", "A#00000001 – Head office 3", "Type | Name | Linked as", "Asset | Depot | Child",
 		"Change | Move the desks | Normal", "Ticket | Printer | Depends on")
 
-	if p.visible("#form-configitem-link") {
+	if p.visible("#form-asset-link") {
 		t.Error("an agent who may not change the item is offered the form that links another")
 	}
 
-	p.run("open the ticket from the item", p.click(`#table-configitem-link a.link`))
+	p.run("open the ticket from the item", p.click(`#table-asset-link [href^="#tickets/"]`))
 	p.waitForText("#ticket-heading", "Printer")
 	p.waitEvaluates("the ticket's own address", `location.hash`, "#tickets/1")
 }
@@ -162,22 +165,23 @@ func TestALongListOfLinksIsNarrowedByItsSigns(t *testing.T) {
 			for (const one of [office, depot]) await link('configitem', one, 'ParentChild', 'configitem', room);
 		}`)
 
-	const listed = `[...document.querySelectorAll('#table-configitem-link tbody tr')].length + ' ' +
-		[...new Set([...document.querySelectorAll('#table-configitem-link tbody .sign-alone')].map((sign) => sign.title))].join('+') + ', asked for ' +
-		[...document.querySelectorAll('#configitem-links .list-tools :is(input, select)')].map((field) => field.value).join('/')`
+	const listed = `[...document.querySelectorAll('#table-asset-link tbody tr')].length + ' ' +
+		[...new Set([...document.querySelectorAll('#table-asset-link tbody .sign-alone')].map((sign) => sign.title))].join('+') + ', asked for ' +
+		[...document.querySelectorAll('#asset-links .list-tools :is(input, select)')].map((field) => field.value).join('/')`
 
-	p.run("open the assets", p.openScreen("assets"))
-	p.pressRowOf("#table-configitem", "Head office")
+	p.goToAddress("assets/1")
+	p.waitForText("#asset-heading", "Head office")
+	p.showTabOf("#asset-links")
 	p.waitEvaluates("the office's links", listed, "11 Ticket+Asset, asked for /")
 
-	p.run("the tickets alone", p.chooseOption("#configitem-links .pager-choice", "Ticket"))
+	p.run("the tickets alone", p.chooseOption("#asset-links .pager-choice", "Ticket"))
 	p.waitEvaluates("one kind of record", listed, "7 Ticket, asked for /Ticket")
-	p.run("every kind again", p.chooseOption("#configitem-links .pager-choice", ""))
-	p.searchFor("#configitem-links .pager-query", "asset")
+	p.run("every kind again", p.chooseOption("#asset-links .pager-choice", ""))
+	p.searchFor("#asset-links .pager-query", "asset")
 	p.waitEvaluates("what a sign's words find", listed, "4 Asset, asked for asset/")
 
-	p.pressRowOf("#table-configitem", "Depot")
-	p.waitForText("#configitem-form-title", "Asset 00000002")
+	p.goToAddress("assets/2")
+	p.waitForText("#asset-heading", "Depot")
 	p.waitEvaluates("the depot's links", listed, "11 Ticket+Asset, asked for /")
 }
 

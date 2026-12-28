@@ -1390,12 +1390,14 @@ button:disabled {
    weight. Coloured words on the card were passed over - "Customize dashboard"
    and the way from a tile to its screen among them - and the maintainer asked on
    2026-12-02 for such links to stand out more. Still lighter than any button:
-   no edge and no shadow, only the accent's tint behind the words. */
+   no edge and no shadow, only the accent's tint behind the words. As round as a
+   button of one line and no rounder where a name takes more of them, whose words
+   the ends of a pill as high as that would leave outside. */
 a.link { align-items: center; display: inline-flex; text-decoration: none; }
 
 :is(button, a).link {
   background: var(--link-ground, color-mix(in srgb, var(--accent) 10%, transparent));
-  border-radius: var(--pill);
+  border-radius: calc(var(--control) / 2);
   color: var(--accent);
   font-weight: 600;
   padding: 4px 12px;
@@ -2517,6 +2519,9 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
   .lanes { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* With nothing beside it, what is on show has the whole of it. */
+.lanes:has(> .lane-side[hidden]) { grid-template-columns: minmax(0, 1fr); }
+
 /* A card to pick from folds to its heading, which is one all the same: in the
    text's colour, with the arrow of a fold at its end. Drawn before the words and
    ordered after them, because what stands after a summary's is the finger's. */
@@ -2530,6 +2535,7 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
 .fold-card > summary > h2 { margin: 0; }
 .fold-card[open] > summary { margin-bottom: 10px; }
 .fold-card > :last-child { margin-bottom: 0; }
+.fold-card > .list-narrow { margin-bottom: 10px; }
 
 .fold-card > summary::before,
 .conversation summary::before,
@@ -2771,16 +2777,16 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 
   .read-down tr > td[data-column]:is([data-column="priority"], [data-column="unread"], [data-column="watching"],
   [data-column="number"], [data-column="locked"], [data-column="kind"], [data-column="action"], [data-column="file"],
-  [data-column="article"], .actions) {
+  [data-column="article"], [data-column="version"], .actions) {
     color: inherit;
     order: 0;
   }
 
   .read-down tr > td[data-column="file"] { flex: 1 1 0; font-size: inherit; }
 
-  /* What ends the line a file's name stands on, however short the name, and the next one
-     begins under the name: past the tick box's 44 pixels and the gap. */
-  .read-down tr:has(> td[data-column="file"])::after { content: ''; flex-basis: 100%; order: 1; }
+  /* What ends the line a file's name or a version's number stands on, however short. What
+     follows a file's name begins under it: past the tick box's 44 pixels and the gap. */
+  .read-down tr:has(> td:is([data-column="file"], [data-column="version"]))::after { content: ''; flex-basis: 100%; order: 1; }
   .read-down tr > td[data-column="size"] { margin-inline-start: 56px; }
 
   .read-down tr > td[data-column].actions { position: static; }
@@ -2788,7 +2794,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
   .read-down .fold-out-sheet { padding: 0 0 12px; }
   #table-tickets .fold-out-sheet { grid-template-columns: minmax(0, 1fr); }
 
-  .read-down tr > td[data-column]:is([data-column="number"], [data-column="action"]) { margin-inline-end: auto; }
+  .read-down tr > td[data-column]:is([data-column="number"], [data-column="action"], [data-column="version"]) { margin-inline-end: auto; }
 
   .read-down tr > td[data-column]:is([data-column="title"], [data-column="comment"]) {
     color: inherit;
@@ -2802,7 +2808,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 
   .read-down tr.opens > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
   [data-column="age"], [data-column="contact"], [data-column="created"])::before,
-  .read-down td[data-column="as"]::before { content: attr(data-label) ': '; }
+  .read-down td:is([data-column="as"], [data-column="definition"])::before { content: attr(data-label) ': '; }
 }
 
 /* A record's heading takes the focus as its screen or its window opens, which is where
@@ -2875,7 +2881,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 .record-aside > .card { margin: 0; }
 
 @media (min-width: 1201px) {
-  main:has(> .view:not([hidden]) .record-aside:not([hidden])) { max-width: calc(var(--measure) + 320px); }
+  main:has(> .view:not([hidden]) :is(.record-aside, .lane-side):not([hidden])) { max-width: calc(var(--measure) + 320px); }
   .record-lanes:has(> .record-aside:not([hidden])) { grid-template-columns: minmax(0, 1fr) 300px; }
 }
 
@@ -2951,8 +2957,16 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 .record-facts dd { margin: 0; overflow-wrap: anywhere; }
 .record-facts > .long { grid-column: 1 / -1; }
 .record-facts > .long > dd { white-space: pre-line; }
-.record-group + .record-group { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px; }
+.record-facts dd + dd { margin-top: 4px; }
+.record-facts .record-facts { border-inline-start: 2px solid var(--border); margin-top: 6px; padding-inline-start: 12px; }
+.record-group { margin-bottom: 0; }
+:is(.record-group, .record-facts) + .record-group { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px; }
 .record-group > h3 { color: var(--muted); font-size: 14px; margin: 0 0 10px; }
+
+/* One that folds stands on the line of its arrow. */
+.record-group[open] > summary { margin-bottom: 10px; }
+.record-group > summary { font-size: 14px; }
+.record-group > summary > h3 { display: inline; font-size: inherit; margin: 0; }
 .card > .record-foot { color: var(--muted); font-size: 12px; font-style: italic; margin-bottom: 0; }
 
 /* How the promises of a ticket's SLA stand; see ticketpromise.js. The whole head takes the
@@ -4047,20 +4061,49 @@ fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
 .perms, .queue-access, .queue-mail, .role-reach { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--button-space); padding: 12px 14px; }
 .perms legend, .queue-access legend, .queue-mail legend, .role-reach legend { color: var(--muted); font-size: 12px; padding: 0 6px; text-transform: uppercase; }
 
-/* An asset's attributes, laid out as its class's definition orders
-   them: a section is a bordered group named by its legend, nested as deep as
-   the definition nests it, and an attribute that may occur more than once keeps
-   its occurrences together with the way to add and remove one. */
-.ci-section { border: 1px solid var(--border); border-radius: var(--radius); margin: 0 0 12px; min-width: 0; padding: 10px 12px; }
-.ci-section > legend { color: var(--muted); font-size: 12px; padding: 0 6px; text-transform: uppercase; }
-.ci-attribute { display: grid; gap: 6px; margin-bottom: 10px; }
-.ci-name { color: var(--muted); font-size: 13px; }
-.ci-occurrences { display: grid; gap: 6px; }
-.ci-occurrence { align-items: start; display: flex; flex-wrap: wrap; gap: 6px; }
-.ci-occurrence > .ci-value, .ci-occurrence > .ci-choice, .ci-occurrence > .date-wrap { flex: 1 1 240px; min-width: 0; }
-.ci-choice { display: flex; flex-wrap: wrap; gap: 6px; }
-.ci-choice > * { flex: 1 1 160px; min-width: 0; }
-.ci-sub { flex: 1 1 100%; padding-left: 12px; }
+/* A form on a screen of its own, named as a record is: its fields in columns that every group
+   of it shares, each group under a line that its name stands in, and what is done with it at
+   its end. */
+.card > .form-name { font-size: 20px; overflow-wrap: anywhere; }
+
+.form-grid {
+  align-items: end;
+  display: grid;
+  gap: 14px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+}
+
+form > .form-grid + .form-grid { margin-top: 14px; }
+.form-grid label { gap: 6px; }
+.form-grid .wide { grid-column: 1 / -1; }
+
+.form-group { border-top: 1px solid var(--border); grid-column: 1 / -1; padding-top: 8px; }
+.form-group > legend { color: var(--muted); font-size: 15px; padding-inline: 0 12px; }
+.form-end { justify-content: flex-end; }
+
+/* An attribute of an asset, which is a field for each time it occurs with what adds one and
+   takes one away at its end: cells of the grid its group is. A record is chosen in two boxes,
+   which take two columns where there are two, and what has attributes beneath it holds them
+   beside a line. */
+.attribute { display: contents; }
+.attribute-value { align-items: end; display: flex; gap: 6px; }
+.attribute-value > label { flex: 1 1 0; min-width: 0; }
+.attribute-choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.attribute-choice > * { flex: 1 1 140px; min-width: 0; }
+.attribute-with { border-inline-start: 2px solid var(--border); grid-column: 1 / -1; padding-inline-start: 14px; }
+
+.attribute-does { display: inline-flex; gap: 6px; }
+.attribute-does:not(:has(> :not([hidden]))) { display: none; }
+legend > .attribute-does { margin-inline-start: 10px; vertical-align: middle; }
+
+.attribute-does > button.link { display: grid; height: 36px; padding: 0; place-items: center; width: 36px; }
+.attribute-first { align-items: center; display: inline-flex; gap: 6px; justify-self: start; min-height: 36px; }
+:is(.attribute-value > .attribute-does, .attribute-first) { margin-block-end: calc((var(--control) - 36px) / 2); }
+:is(.attribute-does > button, .attribute-first) > svg { flex: none; height: 16px; width: 16px; }
+
+@media (min-width: 640px) {
+  .form-grid .broad { grid-column: span 2; }
+}
 
 .links > form { margin-top: var(--line-space); }
 
@@ -6428,6 +6471,9 @@ input[readonly]:focus, textarea[readonly]:focus {
   .lane-list, td.actions { --line-button: 44px; }
   .lane-pick, .list-narrow :is(input, select), .conversation-bar :is(.switch, .link), .tabs-row > .link { min-height: 44px; }
   .beside-list [data-insert] { min-width: 44px; }
+  .attribute-does > button.link { width: 44px; }
+  .attribute-first { min-height: 44px; }
+  :is(.attribute-value > .attribute-does, .attribute-first) { margin-block-end: calc((var(--control) - 44px) / 2); }
 
   /* A summary is pressed to open what it heads, and is a line of text. The 44
      pixels a finger needs are drawn round it by nothing rather than added to

@@ -1,8 +1,8 @@
 'use strict';
 
 /*
- * What a record is linked with: the list of it on the screen of a ticket, a configuration
- * item or a change, and the form that links another.
+ * What a record is linked with: the list of it on the screen of a ticket, an asset or a
+ * change, and the form that links another.
  */
 
 /**
@@ -36,7 +36,7 @@ const LINK_KINDS = {
     path: '/cmdb/items',
     right: 'assets:read',
     describe: (item) => `${item.number} ${item.name}`,
-    open: (id) => { switchView('assets'); return openConfigItem(id); },
+    address: (id) => `assets/${id}`,
   },
   change: {
     word: () => t('entity.change', 'Change'),

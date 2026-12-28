@@ -409,6 +409,8 @@ function wireTickets() {
     startCreating($('#form-ticket-merge'), forgetMergeChoice, $('#ticket-merge-cancel')));
   $('#ticket-merge-cancel').addEventListener('click', forgetMergeChoice);
   $('#ticket-delete').addEventListener('click', deleteOpenTicket);
+  wireLinkForm($('#ticket-links'));
+  wireTicketMerge();
   wireTicketForm();
   wireArticles();
   wireTicketHistory();

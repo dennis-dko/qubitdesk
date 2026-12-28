@@ -20,15 +20,16 @@ const leftAt = new Map();
 let goingBack = false;
 
 /**
- * What the browser's tab is called while there is no ticket on it: what theme.js
- * named it before the first answer came, and what drawBranding names it after.
+ * What the browser's tab is called where the screen on show says nothing of its own:
+ * what theme.js named it before the first answer came, and what drawBranding names it
+ * after.
  */
 let tabName = document.title;
 
 /**
  * The places whose records have screens of their own: the screen a record is on, what
- * shows the one an address names after the place, what empties the screen again, and
- * what reads the place's list.
+ * shows the one an address names after the place, on what it asks for behind that, what
+ * empties the screen again, and what reads the place's list.
  */
 const RECORD_SCREENS = {
   tickets: {
@@ -36,6 +37,12 @@ const RECORD_SCREENS = {
     show: (record, how) => showTicketAt(record, how),
     forget: () => forgetTheOpenTicket(),
     list: () => loadTicketPage(),
+  },
+  assets: {
+    screen: 'asset',
+    show: (record, how, query) => showAssetAt(record, how, query),
+    forget: () => forgetTheOpenAsset(),
+    list: () => loadAssetPage(),
   },
   portal: {
     screen: 'portal-ticket',
@@ -100,11 +107,12 @@ function addressOfTheList(place) {
  */
 async function goTo(address, how) {
   const path = pathOf(address);
+  const query = address.slice(path.length + 1);
   const [place, ...record] = path.split('/');
   const offered = viewIsOffered(place);
 
-  if (offered && record.length && RECORD_SCREENS[place]) await RECORD_SCREENS[place].show(record.join('/'), how);
-  else if (offered && !record.length && ASKED_PLACES[place]) await ASKED_PLACES[place].show(address.slice(path.length + 1), how);
+  if (offered && record.length && RECORD_SCREENS[place]) await RECORD_SCREENS[place].show(record.join('/'), how, query);
+  else if (offered && !record.length && ASKED_PLACES[place]) await ASKED_PLACES[place].show(query, how);
   else switchView(startingView(place), how);
 }
 
@@ -279,23 +287,34 @@ function followTheAddressBar() {
 }
 
 /**
- * Names the browser's tab after the ticket on show or in the form, after what the
- * ticket list shows, and after the installation everywhere else. The ticket's
- * title comes first: a tab shows a couple of dozen characters, and the numbers of
- * two tickets of one day begin alike.
+ * What the browser's tab is called while a screen is on show, by the screen's name: a
+ * record's by the record, on show or in its form, and the ticket list by what it shows.
  */
+const SAID_ON_THE_TAB = {
+  tickets: () => `${t('nav.tickets', 'Tickets')}: ${listedAs()}`,
+  ticket: () => ticketOnTheTab(openTicketShown),
+  'ticket-form': () => ticketOnTheTab(ticketCorrected),
+  asset: () => assetOnTheTab(openAssetShown?.item),
+  'asset-form': () => (assetCorrected ? assetOnTheTab(assetCorrected) : t('asset.new', 'New asset')),
+  'portal-ticket': () => ticketOnTheTab(portalTicketShown),
+};
+
+/** A ticket as a tab names it, or nothing: its title first, because a tab shows a couple of dozen characters and the numbers of two tickets of one day begin alike. */
+function ticketOnTheTab(ticket) {
+  return ticket ? `${ticket.title} – ${ticketName(ticket.number)}` : '';
+}
+
+/** An asset as a tab names it, its name first for the same reason, or nothing. */
+function assetOnTheTab(item) {
+  return item ? `${item.name} – ${assetName(item.number)}` : '';
+}
+
+/** Names the browser's tab after what the screen on show says of itself, and after the installation. */
 function nameTheTab() {
-  let ticket = null;
-  let shown = '';
+  const view = $('.view:not([hidden])')?.id.replace('view-', '');
+  const said = addressShown ? SAID_ON_THE_TAB[view]?.() : '';
 
-  if (!$('#view-ticket').hidden) ticket = openTicketShown;
-  else if (!$('#view-ticket-form').hidden) ticket = ticketCorrected;
-  else if (!$('#view-portal-ticket').hidden) ticket = portalTicketShown;
-
-  if (ticket) shown = `${ticket.title} – ${ticketName(ticket.number)} – `;
-  else if (pathOf(addressShown) === 'tickets') shown = `${t('nav.tickets', 'Tickets')}: ${listedAs()} – `;
-
-  document.title = shown + tabName;
+  document.title = said ? `${said} – ${tabName}` : tabName;
 }
 
 /** Listens for the ways an address is asked for. */

@@ -19,6 +19,8 @@ var besideTheTabs = map[string]string{
 	"ticket-assets":       "the assets of whom it is for, in the same column",
 	"ticket-others":       "what else is open for them, in the same column",
 	"ticket-suggestions":  "what the knowledge base says about it, in the same column",
+	"asset-detail":        "the head: what the asset is called and what can be done with it",
+	"asset-versions":      "what each of its versions held, read beside any of its parts",
 }
 
 // Every card on a screen with tabs names a tab that screen has, and every tab has
@@ -126,9 +128,10 @@ func TestEveryCardOnATabbedScreenNamesATabItHas(t *testing.T) {
 	// their own in the navigation spread it over two lines of a 1600-pixel
 	// window, which holds no more points than it has. And a ticket, since
 	// 2026-12-24: what it is, what it is linked with and what happened to it are
-	// read one at a time, over what was written in it. Counted, so a fifth is a
+	// read one at a time, over what was written in it - and an asset, since
+	// 2026-12-28, for the same reason, over its versions. Counted, so a sixth is a
 	// decision somebody writes down here rather than one that happens.
-	if screens != 4 {
-		t.Errorf("%d screens have tabs, want My account, Settings, the overview and a ticket", screens)
+	if screens != 5 {
+		t.Errorf("%d screens have tabs, want My account, Settings, the overview, a ticket and an asset", screens)
 	}
 }
