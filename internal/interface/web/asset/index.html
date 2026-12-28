@@ -1711,17 +1711,16 @@
     <!-- The form a ticket is opened with and corrected in. -->
     <section id="view-ticket-form" class="view" hidden>
       <form method="post" id="form-ticket" class="card form" data-perm="tickets:create,tickets:write">
-        <h2 id="ticket-form-title" tabindex="-1" data-i18n="ticket.create">Open a ticket</h2>
+        <h2 id="ticket-form-title" class="form-name" tabindex="-1" data-i18n="ticket.create">Open a ticket</h2>
         <input type="hidden" name="id">
-        <div class="grid">
+        <div class="form-grid">
           <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="255" required></label>
           <label data-i18n="field.queue">Team<select name="queueId" required></select></label>
           <label data-i18n="field.serviceLevelId">SLA/service agreement<select name="serviceLevelId"></select></label>
           <label data-i18n="field.type">Type<select name="typeId"></select></label>
           <label data-i18n="field.priority">Priority<select name="priorityId"></select></label>
           <label class="ticket-edit-only" data-i18n="field.state" hidden>State<select name="stateId"></select></label>
-          <label class="ticket-edit-only" data-i18n="field.pendingUntil" hidden>Pending until<input type="date" name="pendingDay"></label>
-          <label class="ticket-edit-only" data-i18n="ticket.pendingTime" hidden>at<input type="time" name="pendingTime"></label>
+          <label class="ticket-edit-only" data-i18n="field.pendingUntil" hidden>Pending until<span class="box-pair"><input type="date" name="pendingDay"><input type="time" name="pendingTime"></span></label>
           <label class="ticket-edit-only" data-i18n="ticket.owner" hidden>Owner<select name="ownerId"></select></label>
           <label class="ticket-edit-only" data-i18n="field.responsibleId" hidden>Responsible<select name="responsibleId"></select></label>
           <label class="ticket-customer" data-i18n="ticket.contactSearch" hidden>Find the contact<input type="search" name="contactSearch" maxlength="255" data-i18n-placeholder="ticket.contactSearchHint" placeholder="name or address"></label>
@@ -1741,12 +1740,12 @@
             <span class="muted" data-files-of="ticket-attach"></span>
           </div>
         </div>
-        <div class="grid">
+        <div class="form-grid">
           <label class="switch ticket-new-only"><input type="checkbox" name="customerVisible"><span class="switch-track"></span><span class="switch-label" data-i18n="ticket.customerVisible">Visible in the customer portal</span></label>
         </div>
-        <div class="row">
+        <div class="row form-end">
+          <button type="button" class="secondary" id="ticket-cancel" data-i18n="action.cancel">Cancel</button>
           <button type="submit" id="ticket-submit" data-i18n="ticket.open">Open the ticket</button>
-          <button type="button" class="link" id="ticket-cancel" data-i18n="action.cancel">Cancel</button>
         </div>
       </form>
     </section>
@@ -3110,15 +3109,14 @@
         <form method="post" id="form-itsmchange" class="form">
           <input type="hidden" name="id">
           <fieldset id="itsmchange-fields">
-            <div class="grid">
+            <div class="form-grid">
               <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="250" required></label>
               <label data-i18n="field.categoryId">Category<select name="categoryId"></select></label>
               <label data-i18n="field.impactId">Impact<select name="impactId"></select></label>
               <label data-i18n="field.priorityId">Priority<select name="priorityId"></select></label>
               <label data-i18n="field.managerId">Change manager<select name="managerId"></select></label>
               <label data-i18n="field.builderId">Change builder<select name="builderId"></select></label>
-              <label data-i18n="field.requestedAt">Requested for<input type="date" name="requestedDay"></label>
-              <label data-i18n="itsmchange.at">at<input type="time" name="requestedTime"></label>
+              <label data-i18n="field.requestedAt">Requested for<span class="box-pair"><input type="date" name="requestedDay"><input type="time" name="requestedTime"></span></label>
               <label class="wide" data-i18n="field.description">Description<textarea name="description" rows="4" maxlength="50000"></textarea></label>
               <label class="wide" data-i18n="field.justification">Justification<textarea name="justification" rows="3" maxlength="50000"></textarea></label>
             </div>
@@ -3169,25 +3167,21 @@
             <h4 id="workorder-form-title" data-i18n="workorder.create">Add a work order</h4>
             <input type="hidden" name="id">
             <fieldset id="workorder-plan">
-              <div class="grid">
+              <div class="form-grid">
                 <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="250" required></label>
                 <label data-i18n="field.workOrderTypeId">Work order type<select name="workOrderTypeId"></select></label>
                 <label data-i18n="field.agentId">Agent<select name="agentId"></select></label>
-                <label data-i18n="field.plannedStartAt">Planned start<input type="date" name="plannedStartDay"></label>
-                <label data-i18n="itsmchange.at">at<input type="time" name="plannedStartTime"></label>
-                <label data-i18n="field.plannedEndAt">Planned end<input type="date" name="plannedEndDay"></label>
-                <label data-i18n="itsmchange.at">at<input type="time" name="plannedEndTime"></label>
+                <label data-i18n="field.plannedStartAt">Planned start<span class="box-pair"><input type="date" name="plannedStartDay"><input type="time" name="plannedStartTime"></span></label>
+                <label data-i18n="field.plannedEndAt">Planned end<span class="box-pair"><input type="date" name="plannedEndDay"><input type="time" name="plannedEndTime"></span></label>
                 <label data-i18n="field.plannedMinutes">Planned effort (minutes)<input type="number" name="plannedMinutes" min="0" max="527040" step="1"></label>
                 <label class="wide" data-i18n="field.instruction">Instruction<textarea name="instruction" rows="3" maxlength="50000"></textarea></label>
               </div>
             </fieldset>
             <fieldset id="workorder-report" hidden>
-              <div class="grid">
+              <div class="form-grid">
                 <label data-i18n="field.stateId">State<select name="stateId"></select></label>
-                <label data-i18n="field.actualStartAt">Actual start<input type="date" name="actualStartDay"></label>
-                <label data-i18n="itsmchange.at">at<input type="time" name="actualStartTime"></label>
-                <label data-i18n="field.actualEndAt">Actual end<input type="date" name="actualEndDay"></label>
-                <label data-i18n="itsmchange.at">at<input type="time" name="actualEndTime"></label>
+                <label data-i18n="field.actualStartAt">Actual start<span class="box-pair"><input type="date" name="actualStartDay"><input type="time" name="actualStartTime"></span></label>
+                <label data-i18n="field.actualEndAt">Actual end<span class="box-pair"><input type="date" name="actualEndDay"><input type="time" name="actualEndTime"></span></label>
                 <label data-i18n="workorder.account">Account (minutes)<input type="number" name="minutes" min="0" max="1440" step="1"></label>
                 <label class="wide" data-i18n="field.report">Report<textarea name="report" rows="3" maxlength="50000"></textarea></label>
               </div>

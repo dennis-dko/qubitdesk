@@ -4707,10 +4707,16 @@ function enhanceDateFields(root = document, { kept = true } = {}) {
 
     if (native.required) shown.required = true;
 
+    // A moment's time stands beside its day under the same label, which names the first box alone.
+    const time = wrap.closest('label')?.querySelector('input[type="time"]');
+
     const draw = () => {
+      const called = dateFieldLabel(wrap);
+
       shown.value = native.value ? fmtDate(native.value) : '';
       shown.placeholder = datePattern();
-      shown.setAttribute('aria-label', dateFieldLabel(wrap));
+      shown.setAttribute('aria-label', called);
+      time?.setAttribute('aria-label', fillIn(t('field.timeOf', '{0}, time'), [called]));
     };
 
     native.addEventListener('change', draw);
@@ -8247,7 +8253,7 @@ function showFieldValue(row) {
 
         day.addEventListener('change', write);
         time.addEventListener('change', write);
-        control = el('span', { class: 'row' }, day, time);
+        control = el('span', { class: 'box-pair' }, day, time);
         break;
       }
       case 'textarea':
@@ -10686,10 +10692,8 @@ function fieldControls(field) {
     case 'date':
       return [el('label', {}, label, el('input', { type: 'date', name }))];
     case 'datetime':
-      return [
-        el('label', {}, label, el('input', { type: 'date', name })),
-        el('label', {}, t('ticket.pendingTime', 'at'), el('input', { type: 'time', name: `${name}.time` })),
-      ];
+      return [el('label', {}, label, el('span', { class: 'box-pair' },
+        el('input', { type: 'date', name }), el('input', { type: 'time', name: `${name}.time` })))];
     case 'checkbox':
       return [el('label', { class: 'switch' }, el('input', { type: 'checkbox', name }),
         el('span', { class: 'switch-track' }), el('span', { class: 'switch-label', text: label }))];

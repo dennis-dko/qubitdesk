@@ -1048,9 +1048,13 @@ main {
 .grid > label > input,
 .grid > label > select,
 .grid > label > textarea,
+.grid > label > .date-wrap,
+.grid > label > .box-pair,
 .grid > .grid-passthrough > label > input,
 .grid > .grid-passthrough > label > select,
-.grid > .grid-passthrough > label > textarea { margin-top: auto; }
+.grid > .grid-passthrough > label > textarea,
+.grid > .grid-passthrough > label > .date-wrap,
+.grid > .grid-passthrough > label > .box-pair { margin-top: auto; }
 
 /* Every fold looks alike - in the muted colour, bold, at the size of the text,
    with a pointer - and stands the fold space from what is around it: above,
@@ -1079,6 +1083,29 @@ label {
   gap: 4px;
   color: var(--muted);
 }
+
+/* A field that has to be filled in has a star behind its name, for as long as it has to be.
+   Its label is a grid for that: the words and the star share the first line, on which words
+   that fold leave the star its room, and what else the label holds has the whole width below
+   them. The star is drawn alone, since the field itself says that it is required to whoever
+   listens. The sign-in goes without: it asks for nothing else. */
+label:has(:is(:required, [required])):not(.login-fields > *) {
+  column-gap: 0.25em;
+  display: grid;
+  grid-template-columns: fit-content(calc(100% - 0.75em)) minmax(0, 1fr);
+}
+
+label:has(:is(:required, [required])):not(.login-fields > *)::after { content: "*" / ""; grid-area: 1 / 2; }
+label:has(:is(:required, [required])):not(.login-fields > *) > * { grid-column: 1 / -1; }
+
+/* Two boxes under one name: a search and the choice of what it finds, or the day and the time
+   of a moment, which are drawn closer to what stands in them, so that a column of a form holds
+   both side by side. */
+.box-pair { display: flex; flex-wrap: wrap; gap: 8px; }
+.box-pair > * { flex: 1 1 140px; min-width: 0; }
+.box-pair > .date-wrap { flex-basis: 136px; }
+.box-pair > .date-wrap > .date-shown { padding-inline-start: 14px; }
+.box-pair > [type="time"] { flex-basis: 94px; padding-inline: 14px; }
 
 /* The fields a form is made of: pills on a tint of the text, with a border that
    appears under the pointer, so a field says it can be typed in before it is
@@ -4088,8 +4115,6 @@ form > .form-grid + .form-grid { margin-top: 14px; }
 .attribute { display: contents; }
 .attribute-value { align-items: end; display: flex; gap: 6px; }
 .attribute-value > label { flex: 1 1 0; min-width: 0; }
-.attribute-choice { display: flex; flex-wrap: wrap; gap: 8px; }
-.attribute-choice > * { flex: 1 1 140px; min-width: 0; }
 .attribute-with { border-inline-start: 2px solid var(--border); grid-column: 1 / -1; padding-inline-start: 14px; }
 
 .attribute-does { display: inline-flex; gap: 6px; }

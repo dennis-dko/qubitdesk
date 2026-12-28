@@ -377,16 +377,13 @@ function momentBox(value, required) {
   const time = el('input', { type: 'time', value: was.time });
 
   return {
-    boxes: [el('span', { class: 'attribute-choice' }, day, time)],
+    boxes: [el('span', { class: 'box-pair' }, day, time)],
     said: () => {
       if (day.value === was.day && time.value === was.time) return value;
 
       return day.value ? momentIn(day.value, time.value, readerZone()) : '';
     },
-    call: (called) => {
-      setDateField(day, day.value);
-      time.setAttribute('aria-label', `${called}, ${t('ticket.pendingTime', 'at')}`);
-    },
+    call: () => setDateField(day, day.value),
   };
 }
 
@@ -425,7 +422,7 @@ function recordBox(attribute, value, known) {
   });
 
   return {
-    boxes: [el('span', { class: 'attribute-choice' }, search, choice)],
+    boxes: [el('span', { class: 'box-pair' }, search, choice)],
     said: () => choice.value,
     call: (called) => {
       search.setAttribute('aria-label', fillIn(t('asset.searchFor', 'search for {0}'), [called]));
