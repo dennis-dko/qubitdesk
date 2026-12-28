@@ -240,6 +240,35 @@ func TestAnAssetIsHeldToWhatItsClassRequires(t *testing.T) {
 	p.waitForText("#toast", "Kept as a new version")
 }
 
+// An attribute is called in the reader's language what its class calls it, for as long as that is
+// a name it ships with - the network's interface has two, one in each class that has it - and what
+// the installation calls it once it calls it something else.
+func TestAnAttributeIsCalledWhatItsClassCallsIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`const computer = (await api('/cmdb/classes')).items.find(({ name }) => name === 'computer');
+		const [{ attributes }] = (await api('/cmdb/classes/' + computer.id + '/definitions')).items;
+		attributes[0].sub.find(({ key }) => key === 'Vendor').name = 'Maker';
+		await send('/cmdb/classes/' + computer.id + '/definitions', { attributes });`)
+	p.chooseLanguage("de")
+
+	const called = `[...document.querySelectorAll('#form-asset attribute-fields :is(legend, label, .attribute-first)')].filter((node) => node.checkVisibility())
+		.map((node) => (node.matches('label') ? leadingText(node) : node.textContent).trim()).join(', ')`
+
+	p.beginAnAsset("Computer")
+	p.waitEvaluates("a computer's fields in German", called, "Allgemeine Informationen, Typ, Maker, Modell, Standort, Beschreibung, Notiz, "+
+		"Besitzerinformationen, Zugeordnete Organisation, Zugeordneter Kontakt, Netzwerkinformationen, FQDN, Netzwerkschnittstelle, "+
+		"Hardware-Informationen, Seriennummer, CPU, RAM, Festplatte, Kapazität, Grafikkarte, Sonstige Ausstattung, "+
+		"Software-Informationen, Betriebssystem, Installierte Software, Garantieinformationen, Garantieende, Inbetriebnahme")
+	p.chooseAssetClass("Hardware")
+	p.waitEvaluates("a printer's fields in German", called, "Allgemeine Informationen, Typ, Hersteller, Modell, Standort, Beschreibung, Notiz, "+
+		"Besitzerinformationen, Zugeordnete Organisation, Zugeordneter Kontakt, Netzwerkinformationen, FQDN, "+
+		"Netzwerkadapter, IP via DHCP, IP-Adresse, Netzwerk, Hardware-Informationen, Seriennummer, Firmware-Version, "+
+		"Garantieinformationen, Garantieende, Inbetriebnahme")
+}
+
 // A value no longer offered stays where an asset holds it, and is offered to no other: neither
 // for a new asset, nor in a field added to the one that has it.
 func TestAValueNoLongerOfferedStaysWhereAnAssetHasIt(t *testing.T) {

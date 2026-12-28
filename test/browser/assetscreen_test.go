@@ -208,13 +208,12 @@ func TestWhatAnAssetHoldsIsLaidOutAsItsClassAsksForIt(t *testing.T) {
 	p.chooseLanguage("de")
 	p.goToAddress("assets/2")
 	p.waitEvaluates("the laptop in German", `document.querySelector('#table-asset-versions-2 dt:nth-child(1)')?.closest('dl').children[1].firstChild.textContent`, "Verwendungsstatus")
-
-	german := p.saidUnder(2)
-	for _, want := range []string{"Verwendungsstatus: Abgelaufen, Vorfallsstatus: Störung", "IP over DHCP: Ja", ": 29.02.2028,"} {
-		if !strings.Contains(strings.Join(german, "\n"), want) {
-			t.Errorf("in German the laptop says %q, and %q is not in it", german, want)
-		}
-	}
+	expect("in German", "Name: Erika laptop, Verwendungsstatus: Abgelaufen, Vorfallsstatus: Störung",
+		"Allgemeine Informationen: Typ: Laptop, Hersteller: Acme, Standort: Harbour office, Beschreibung: On the desk.\nMind the lid.",
+		"Besitzerinformationen: Zugeordnete Organisation: Harbourline, Zugeordneter Kontakt: Erika Musterfrau / Max Muster",
+		"Netzwerkinformationen: FQDN: one.example / two.example, Netzwerkschnittstelle: eth0 [IP via DHCP: Ja, IP-Adresse: 192.0.2.7 / 192.0.2.8]",
+		"Hardware-Informationen: Festplatte: SSD [Kapazität: 512 GB]",
+		"Garantieinformationen: Garantieende: 29.02.2028, Inbetriebnahme: 21.11.2026")
 
 	p.run("the office it stands in", p.click(`#table-asset-versions-2 a.link`))
 	p.waitForText("#asset-heading", "Harbour office")

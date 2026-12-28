@@ -71,9 +71,8 @@ func seededNames(t *testing.T, function, name string) map[string]struct{} {
 	return names
 }
 
-// seedList is the list one seeding migration walks, as its source spells it -
-// only the list, because a statement above it has quoted words too.
-func seedList(t *testing.T, function string) []byte {
+// seedSource is one seeding migration, as its source spells it.
+func seedSource(t *testing.T, function string) []byte {
 	t.Helper()
 
 	source, err := os.ReadFile(filepath.Join("..", "..", "..",
@@ -87,7 +86,16 @@ func seedList(t *testing.T, function string) []byte {
 		t.Fatalf("the migrations no longer seed in %s", function)
 	}
 
-	list := regexp.MustCompile(`(?s)range \[\](?:string|struct ?\{.*?\})\{(.*?)\s*\} \{`).FindSubmatch(seed)
+	return seed
+}
+
+// seedList is the list one seeding migration walks - only the list, because a
+// statement above it has quoted words too.
+func seedList(t *testing.T, function string) []byte {
+	t.Helper()
+
+	list := regexp.MustCompile(`(?s)range \[\](?:string|struct ?\{.*?\})\{(.*?)\s*\} \{`).
+		FindSubmatch(seedSource(t, function))
 	if list == nil {
 		t.Fatalf("%s no longer walks a list of what it seeds", function)
 	}
@@ -135,7 +143,7 @@ func TestEveryShippedValueAndStateTypeIsNamedInBothLanguages(t *testing.T) {
 		t.Fatal("there is no German dictionary")
 	}
 
-	words := tableWords()
+	words := tableWords(t)
 	set := func(prefix string) map[string]struct{} {
 		known := map[string]struct{}{}
 		for _, word := range words[prefix] {
@@ -253,10 +261,13 @@ func TestThePageKnowsWhichTypesOfStateFinishATicket(t *testing.T) {
 // to a closed ticket does, how far a role reaches into a queue, the channels an
 // article arrives through, the steps a macro can take, the events a plan can run on,
 // what started a job's run, who a notification is sent to, who may read an article of
-// the knowledge base and what an icon can be drawn as - each as the model has them.
+// the knowledge base and what an icon can be drawn as - each as the model has them -
+// and what an attribute that ships is called, as the migration that seeds them does.
 // The model names the run triggers as constants and lists them nowhere, because
 // nothing but the screen asks for all three.
-func tableWords() map[string][]string {
+func tableWords(t *testing.T) map[string][]string {
+	t.Helper()
+
 	words := map[string][]string{}
 	add := func(prefix string, word string) { words[prefix] = append(words[prefix], word) }
 
@@ -334,6 +345,14 @@ func tableWords() map[string][]string {
 
 	for _, drawing := range model.IconNames() {
 		add("drawing.", drawing)
+	}
+
+	attributes := shippedAttributes(t)
+
+	for word, english := range attributeWords(t) {
+		if key, _, _ := strings.Cut(word, "."); attributes[key][english] {
+			add("attribute.", word)
+		}
 	}
 
 	return words

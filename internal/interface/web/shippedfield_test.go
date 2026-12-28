@@ -66,7 +66,7 @@ func scriptWords(t *testing.T, table string) map[string]string {
 	}
 
 	words := map[string]string{}
-	pair := regexp.MustCompile(`(?m)^\s*(?:'([^']+)'|([A-Za-z-]+)): '([^']*)',`)
+	pair := regexp.MustCompile(`(?m)^\s*(?:'([^']+)'|([A-Za-z0-9-]+)): '([^']*)',`)
 	nested := regexp.MustCompile(`(?s)([A-Za-z]+): \{(.*?)\n  \},`)
 
 	inner := nested.FindAllStringSubmatch(body[1], -1)

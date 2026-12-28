@@ -254,7 +254,7 @@ func TestNoTranslationIsUnused(t *testing.T) {
 	catalogValues := shippedCatalogValues(t)
 	catalogClasses := shippedCatalogClasses(t)
 	fieldLabels, fieldOptions := shippedFields(t)
-	words := tableWords()
+	words := tableWords(t)
 	entities := notFoundEntities(t)
 	rights := permissionRights(t)
 	areas := permissionAreas(t)

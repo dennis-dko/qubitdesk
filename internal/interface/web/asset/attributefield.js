@@ -197,9 +197,9 @@ class AttributePart {
       type: 'button',
       class: 'link attribute-first',
       'data-does': 'add',
-      'aria-label': fillIn(t('asset.addOne', 'Add: {0}'), [attribute.name]),
+      'aria-label': fillIn(t('asset.addOne', 'Add: {0}'), [attributeName(attribute)]),
       onclick: () => this.more(),
-    }, spriteIcon('icon-plus'), el('span', { text: attribute.name }));
+    }, spriteIcon('icon-plus'), el('span', { text: attributeName(attribute) }));
     this.box = el('div', { class: 'attribute', 'data-key': attribute.key }, this.first);
 
     for (const said of given ?? []) this.add(said, kept);
@@ -251,8 +251,9 @@ class AttributePart {
 
   /** Offers one more and one fewer as the class allows it, and tells several of one apart by their numbers. */
   count() {
-    const { name, countMin, countMax } = this.attribute;
+    const { countMin, countMax } = this.attribute;
     const { length } = this.occurrences;
+    const name = attributeName(this.attribute);
 
     this.first.hidden = length > 0;
     this.occurrences.forEach((occurrence, i) => occurrence.stand(length > 1 ? `${name} ${i + 1}` : name, {
@@ -289,7 +290,7 @@ class AttributeOccurrence {
       return;
     }
 
-    this.called = el('label', {}, attribute.name, ...this.value.boxes);
+    this.called = el('label', {}, attributeName(attribute), ...this.value.boxes);
     this.box = el('div', { class: 'attribute-value' }, this.called, does);
 
     // By itself rather than kept for the next language, which these fields are drawn anew in.
@@ -310,7 +311,7 @@ class AttributeOccurrence {
     this.value?.call(called);
 
     for (const [button, offered, words] of [
-      [this.adds, more, fillIn(t('asset.addOne', 'Add: {0}'), [this.attribute.name])],
+      [this.adds, more, fillIn(t('asset.addOne', 'Add: {0}'), [attributeName(this.attribute)])],
       [this.removes, fewer, fillIn(t('asset.removeOne', 'Remove: {0}'), [called])],
     ]) {
       button.hidden = !offered;

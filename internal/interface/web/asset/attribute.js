@@ -7,6 +7,82 @@
  */
 
 /**
+ * What the attributes of the shipped definitions are called in them, by their keys. Where another
+ * class calls the same attribute something else, that name stands behind the key and a word.
+ */
+const SHIPPED_ATTRIBUTE_NAMES = {
+  SectionGeneral: 'General',
+  SectionOwner: 'Owner',
+  SectionNetwork: 'Network',
+  SectionHardware: 'Hardware',
+  SectionSoftware: 'Software',
+  SectionWarranty: 'Warranty',
+  SectionContacts: 'Contacts',
+  SectionAddress: 'Address',
+  SectionLicence: 'Licence',
+  Type: 'Type',
+  Vendor: 'Vendor',
+  Model: 'Model',
+  Location: 'Location',
+  ParentLocation: 'Location',
+  'ParentLocation.building': 'Building',
+  Description: 'Description',
+  Note: 'Note',
+  OwnerOrganisation: 'Owner organisation',
+  OwnerContact: 'Owner contact',
+  FQDN: 'FQDN',
+  NIC: 'Network interface',
+  'NIC.adapter': 'Network adapter',
+  IPoverDHCP: 'IP over DHCP',
+  IPAddress: 'IP address',
+  Network: 'Network',
+  SerialNumber: 'Serial number',
+  CPU: 'CPU',
+  RAM: 'RAM',
+  HardDisk: 'Hard disk',
+  Capacity: 'Capacity',
+  GraphicAdapter: 'Graphic adapter',
+  OtherEquipment: 'Other equipment',
+  FirmwareVersion: 'Firmware version',
+  OperatingSystem: 'Operating system',
+  InstalledSoftware: 'Installed software',
+  WarrantyExpirationDate: 'Warranty expiration date',
+  FirstUsageDate: 'First usage date',
+  ContactRole: 'Contact role',
+  Contact: 'Contact',
+  Street: 'Street',
+  Street2: 'Street 2',
+  City: 'City',
+  ZIP: 'ZIP',
+  Region: 'Region',
+  Country: 'Country',
+  GLN: 'GLN',
+  RoomType: 'Room type',
+  Floor: 'Floor',
+  RoomLabel: 'Room label',
+  NetworkAddress: 'Network address',
+  SubnetMask: 'Subnet mask',
+  Gateway: 'Gateway',
+  Product: 'Product',
+  Version: 'Version',
+  LicenceType: 'Licence type',
+  LicenceKey: 'Licence key',
+  Quantity: 'Quantity',
+  ExpirationDate: 'Expiration date',
+};
+
+/**
+ * What an attribute is called: in the reader's language as long as its class calls it what the
+ * shipped definitions do, and otherwise what whoever wrote the definition called it.
+ */
+function attributeName({ key, name }) {
+  const shipped = Object.keys(SHIPPED_ATTRIBUTE_NAMES)
+    .find((word) => word.split('.')[0] === key && SHIPPED_ATTRIBUTE_NAMES[word] === name);
+
+  return shipped ? t(`attribute.${shipped}`, name) : name;
+}
+
+/**
  * The kind of record an attribute of a type names by its id - where one is read and looked
  * for, the right that takes, and how one is written among others - or nothing for a type that
  * holds its value itself.
@@ -123,8 +199,8 @@ function versionSheet({ version, attributes, lists, names }) {
       recordFact(t('field.deploymentStateId', 'Deployment state'), ...catalogEntryShown(assetLists.deployment, version.deploymentStateId)),
       recordFact(t('field.incidentStateId', 'Incident state'), ...catalogEntryShown(assetLists.incident, version.incidentStateId)),
       ...attributeFacts(attributes.filter((attribute) => !isSection(attribute)), version.data, known)),
-    ...attributes.filter(isSection).map(({ key, name, sub }) =>
-      factGroup(name, attributeFacts(sub ?? [], version.data?.[key]?.[0]?.sub, known), { folds: true })),
+    ...attributes.filter(isSection).map((section) => factGroup(attributeName(section),
+      attributeFacts(section.sub ?? [], version.data?.[section.key]?.[0]?.sub, known), { folds: true })),
   ].filter(Boolean);
 }
 
@@ -134,7 +210,7 @@ function attributeFacts(attributes, data, known) {
     const said = (data?.[attribute.key] ?? []).filter(saysSomething);
     if (!said.length) return null;
 
-    const fact = el('div', {}, el('dt', { text: attribute.name }), ...said.map(({ value, sub }) => {
+    const fact = el('div', {}, el('dt', { text: attributeName(attribute) }), ...said.map(({ value, sub }) => {
       const beneath = attributeFacts(attribute.sub ?? [], sub, known).filter(Boolean);
 
       return el('dd', {}, ...(value ? valueShown(attribute, value, known) : []),

@@ -299,7 +299,7 @@ func TestAnAssetsFormSpeaksTheLanguageChosenWhileItIsBegun(t *testing.T) {
 	p.waitEvaluates("the form in German, while it is not on screen", says, german)
 	p.goToAddress("assets/new")
 	p.waitEvaluates("the form in German", says, german)
-	p.expectAssetFields("in German", "IP over DHCP=Ja", "RAM 1=", "RAM 2=16 GB", "First usage date=21.11.2026")
+	p.expectAssetFields("in German", "IP via DHCP=Ja", "RAM 1=", "RAM 2=16 GB", "Inbetriebnahme=21.11.2026")
 }
 
 // The class chosen last is the one a new asset is of. A class whose fields came later than those
