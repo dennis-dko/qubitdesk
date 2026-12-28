@@ -265,10 +265,10 @@ body {
 
 /* The installation's mark and the title at the left and the reader's own at the
    right, on one line at every width that is no telephone's: a second one would take
-   its height from every screen. The counters give up their words for it first, which
-   fitTheBar decides by measuring, because how wide words are depends on the face they
-   are set in and is not a width anybody can write down; then the title folds and a
-   logo is drawn smaller.
+   its height from every screen. The search narrows for it, the counters give up their
+   words and the search closes, which fitTheBar decides by measuring, because how wide
+   words are depends on the face they are set in and is not a width anybody can write
+   down; then the title folds and a logo is drawn smaller.
 
    Translucent over the backdrop, which shows through it softened. */
 .topbar {
@@ -311,6 +311,98 @@ body {
 .topbar-middle { min-width: 96px; }
 
 .topbar-side-end { flex: none; margin-inline-start: auto; }
+
+/* The search from every screen: one field, with what it looks through chosen at its
+   start and what sends it at its end. The first to give way where the bar is short of
+   room, because what is typed scrolls in it, and a word on the bar does not: by so many
+   times the title's share that the title's rounds to nothing, because a hair less than
+   its words need folds it already. */
+.quick-search {
+  flex: 0 100000 340px;
+  height: 40px;
+  margin-inline-start: auto;
+  min-width: 150px;
+  position: relative;
+}
+
+.quick-search:not([hidden]) + .topbar-side-end { margin-inline-start: 0; }
+
+.search-box {
+  background: var(--field-bg);
+  border: 1px solid var(--glass-line);
+  border-radius: var(--pill);
+  display: flex;
+  height: 100%;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* By the form's id, because a field is given a height of its own on a telephone, and
+   the box round this one is the field. */
+#form-quick-search input {
+  background: none;
+  border: 0;
+  min-height: 0;
+  min-width: 0;
+  padding: 0 4px;
+  text-overflow: ellipsis;
+}
+
+#form-quick-search input:focus { box-shadow: none; }
+
+/* Whoever reads one kind of record has nothing to choose, and the field says which. */
+.quick-search:not(.many) #search-in { display: none; }
+#form-quick-search:not(.many) input { padding-inline-start: 18px; }
+
+.search-box > .link {
+  --link-ground: transparent;
+  align-items: center;
+  color: inherit;
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  padding: 0;
+  width: 38px;
+}
+
+.search-box > .link > svg { height: 18px; width: 18px; }
+.search-box > #search-in { gap: 3px; width: 50px; }
+#search-in > svg { fill: currentColor; }
+#search-in > .menu-arrow { fill: none; height: 11px; rotate: 90deg; width: 11px; }
+#search-in-menu > [aria-checked="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+@media (hover: hover) {
+  .search-box > .link:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+}
+
+/* How narrow it gets before the counters give up their words, and before it closes. */
+.topbar-row.whole > .quick-search { flex-basis: 200px; }
+.topbar-row.whole.compact > .quick-search { flex-basis: 150px; }
+
+/* Closed to the mark that sends it, which leaves the rest where the keyboard still
+   finds it, and open over the title for as long as somebody is in it. */
+.topbar-row.tight > .quick-search { flex: none; min-width: 0; width: 44px; }
+
+.tight > .quick-search:not(:focus-within) :is(#search-in, input) {
+  clip-path: inset(50%);
+  height: 1px;
+  padding: 0;
+  position: absolute;
+  width: 1px;
+}
+
+.tight > .quick-search:focus-within > .search-box {
+  background: var(--surface);
+  position: absolute;
+  right: 0;
+  width: 340px;
+  z-index: 1;
+}
+
+@media (pointer: coarse) {
+  .quick-search { height: var(--control); }
+  .search-box > .link { width: 44px; }
+}
 
 /* The reader's own tickets, counted: a pill for each list with its word and how
    many tickets are in it, and on its corner how many of them hold something new,
@@ -481,8 +573,8 @@ body {
 .dock-news { display: none; }
 
 @media (min-width: 901px) {
-  /* The counters too, for the moment they stand among the places. */
-  #tabs > .ticket-counters { display: none; }
+  /* The search and the counters too, for the moment they stand among the places. */
+  #tabs > :is(.quick-search, .ticket-counters) { display: none; }
 }
 
 .account:has(> .who[data-initials]) .account-head { display: flex; }
@@ -997,7 +1089,7 @@ input, select, textarea, text-editor, icon-field {
 @media (hover: hover) {
   input:hover:not(:focus, :disabled, [readonly]), select:hover:not(:focus, :disabled),
   textarea:hover:not(:focus, :disabled, [readonly]),
-  :is(text-editor, icon-field):hover:not(:focus-within, :disabled) { border-color: var(--field-border-hover); }
+  :is(text-editor, icon-field, .search-box):hover:not(:focus-within, :disabled) { border-color: var(--field-border-hover); }
 }
 
 textarea {
@@ -1193,7 +1285,7 @@ input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible {
    than a hard line round the box. The transparent outline is for forced
    colours, where shadows are not drawn and an outline is given a system colour
    that shows. */
-input:focus, select:focus, textarea:focus, text-editor:focus-within, icon-field:focus-within {
+input:focus, select:focus, textarea:focus, :is(text-editor, icon-field, .search-box):focus-within {
   background: var(--surface);
   border-color: var(--violet);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 24%, transparent);
@@ -5589,7 +5681,7 @@ a.tab {
 
   /* The account is in the dock, so the bar holds the mark, the title and the way
      to a new record, whose word there is no room for. */
-  .account, .topbar-side-end > .ticket-counters { display: none; }
+  .account, .topbar-row > .quick-search, .topbar-side-end > .ticket-counters { display: none; }
 
   .create-link { height: 44px; justify-content: center; padding: 0; width: 44px; }
   .create-link > svg, #create-more > svg { height: 20px; width: 20px; }
@@ -5721,7 +5813,11 @@ a.tab {
   #tabs > .account-head .account-head-mark[data-initials]::before { content: attr(data-initials) / ""; }
   #tabs > .account-head .account-head-mark[data-picture] { background: var(--surface); }
   #tabs > .account-head .account-head-mark[data-picture]::before { content: none; }
-  /* The counters under the name, a line each by the list's whole name: its icon
+  /* The search under the name, as wide as the sheet. */
+  #tabs > .quick-search { height: var(--control); margin: 0 0 8px; }
+  .search-box > .link { width: 44px; }
+
+  /* The counters under that, a line each by the list's whole name: its icon
      where the places have theirs, its number at the end, and behind that, under
      a thumb of its own, how many hold something new. */
   #tabs > .ticket-counters {

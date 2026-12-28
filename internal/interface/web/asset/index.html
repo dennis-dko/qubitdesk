@@ -353,6 +353,9 @@
       <symbol id="icon-unfold" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5.4 6.4 11 12l-5.6 5.6M12.6 6.4 18.2 12l-5.6 5.6"/>
       </symbol>
+      <symbol id="icon-search" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M15.6 15.6 20 20M17.4 10.7a6.7 6.7 0 1 1-13.4 0 6.7 6.7 0 0 1 13.4 0z"/>
+      </symbol>
       <symbol id="icon-to-top" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 19.2V5M5.4 11.4 12 4.8l6.6 6.6"/>
       </symbol>
@@ -399,6 +402,19 @@
                     aria-label="Welcome page"><svg class="app-mark" viewBox="0 0 32 32" aria-hidden="true"
                     focusable="false"><use href="#icon-mark"/></svg><span id="app-title-text">QubitDesk</span></button></h1>
       </span>
+
+      <!-- The search from every screen: for words in whatever the mark at its start
+           says, which is what the place on show keeps until another is chosen. Filled
+           by quickbar.js with what the account may read, and moved into More's sheet
+           on a telephone by placeTheAccount. -->
+      <form method="post" id="form-quick-search" class="quick-search" role="search" data-no-draft hidden>
+        <div class="search-box">
+          <button type="button" id="search-in" class="link" aria-haspopup="menu" aria-expanded="false"></button>
+          <div id="search-in-menu" class="row-menu" role="menu" popover="manual" hidden></div>
+          <input type="search" name="words" maxlength="255" enterkeyhint="search" data-not-an-edit>
+          <button type="submit" class="link" data-i18n-title="ticket.searchNow" title="Search" data-i18n-aria="ticket.searchNow" aria-label="Search"><svg aria-hidden="true" focusable="false"><use href="#icon-search"/></svg></button>
+        </div>
+      </form>
 
       <span class="topbar-side topbar-side-end">
         <!-- The reader's own tickets, counted: drawn by ticketcounter.js for an
@@ -1209,7 +1225,7 @@
         <details class="overview-table" open>
           <summary data-i18n="overview.asTable">As a table</summary>
           <div class="table-wrap">
-            <table id="table-overview-days">
+            <table id="table-overview-days" data-pager="off">
               <thead>
                 <tr>
                   <th data-i18n="overview.day">Day</th>

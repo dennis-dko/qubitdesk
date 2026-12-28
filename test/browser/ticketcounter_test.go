@@ -161,8 +161,8 @@ func TestOnATelephoneTheCountersStandBehindMore(t *testing.T) {
 	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#tabs > *')].filter((part) => part.checkVisibility())
 		.map((part) => part.id || 'place').join(' ').replace(/place( place)*/, 'places'))`, &order)
 
-	if order != "account-head ticket-counters places sheet-account" {
-		t.Errorf("More's sheet holds %q; want whose account it is, its tickets, the places and the account's own", order)
+	if order != "account-head form-quick-search ticket-counters places sheet-account" {
+		t.Errorf("More's sheet holds %q; want whose account it is, the search, its tickets, the places and the account's own", order)
 	}
 
 	p.run("the ones with something new", p.click(`#ticket-counters [title^="My tickets with new articles"]`))
@@ -191,9 +191,10 @@ func TestOnATelephoneTheCountersStandBehindMore(t *testing.T) {
 
 // The counters give up their words before the title folds: an icon with its number and
 // its name in the tooltip still says what it is, and the installation's name is read in
-// one piece. Asked width by width rather than at two somebody measured, because where the
-// words stop fitting is the face's to say - and again when a number has grown in a window
-// nobody touched.
+// one piece. The search narrows before the one, to where words can still be typed in it,
+// and closes to its mark before the other. Asked width by width rather than at two somebody
+// measured, because where the words stop fitting is the face's to say - and again when a
+// number has grown in a window nobody touched.
 func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 	t.Parallel()
 
@@ -213,9 +214,10 @@ func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 		}
 
 		var way struct {
-			Words  bool   `json:"words"`
-			Lines  int    `json:"lines"`
-			Spoken string `json:"spoken"`
+			Words  bool    `json:"words"`
+			Lines  int     `json:"lines"`
+			Spoken string  `json:"spoken"`
+			Search float64 `json:"search"`
 		}
 
 		p.evalJSON(`JSON.stringify((() => {
@@ -225,6 +227,7 @@ func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 			return {
 				words: words.every((word) => word.getBoundingClientRect().width > 8),
 				lines: linesOf(document.querySelector('#app-title')),
+				search: document.querySelector('.search-box').getBoundingClientRect().width,
 				spoken: words.filter((word) => word.checkVisibility()).map((word) => word.textContent).join(' '),
 			};
 		})())`, &way)
@@ -233,12 +236,22 @@ func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 			t.Errorf("%dpx: a screen reader is told %q of the counters", width, way.Spoken)
 		}
 
-		if said := fmt.Sprintf("words %v, title on %d", way.Words, way.Lines); len(ways) == 0 || ways[len(ways)-1] != said {
+		open := way.Search > 45
+
+		if least := map[bool]float64{true: 199, false: 149}[way.Words]; open && way.Search < least {
+			t.Errorf("%dpx: the search is %.0fpx wide while the counters have their words: %v; want %.0f at the least",
+				width, way.Search, way.Words, least)
+		}
+
+		if said := fmt.Sprintf("search open %v, words %v, title on %d", open, way.Words, way.Lines); len(ways) == 0 || ways[len(ways)-1] != said {
 			ways = append(ways, said)
 		}
 	}
 
-	if went, want := strings.Join(ways, " > "), "words true, title on 1 > words false, title on 1 > words false, title on 2"; went != want {
+	const want = "search open true, words true, title on 1 > search open true, words false, title on 1 > " +
+		"search open false, words false, title on 1 > search open false, words false, title on 2"
+
+	if went := strings.Join(ways, " > "); went != want {
 		t.Errorf("from a wide window to a narrow one the bar went through %s; want %s", went, want)
 	}
 

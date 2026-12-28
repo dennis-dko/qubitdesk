@@ -1,54 +1,93 @@
 'use strict';
 
 /*
- * What the bar begins from every screen: a record of the place on show, and behind the
- * arrow beside it a record of any other place.
+ * What the bar begins and looks for from every screen: a record of the place on show, and
+ * behind an arrow one of any other place.
  */
 
 /**
- * BAR_OBJECTS are the kinds of record the bar begins, in the order its menu lists them: the
- * place a record of it is kept at, the right making one takes, the mark and the name it goes
- * by, and the address of the form it is made with - or, while its form has none, the button
- * at its place that brings the form up.
+ * BAR_OBJECTS are the kinds of record the bar begins and looks for, in the order its menus
+ * list them: the place a record of it is kept at with the search over them there, the rights
+ * reading and making one take, the mark and the names it goes by, and the address of the
+ * form one is made with - or, while its form has none, the button at its place that brings
+ * the form up.
  */
 const BAR_OBJECTS = [
   {
-    kind: 'ticket', place: 'tickets', right: 'tickets:create', address: 'tickets/new',
-    icon: 'icon-tickets', name: () => t('entity.ticket', 'Ticket'),
+    kind: 'ticket', place: 'tickets', search: '#form-ticket-filter',
+    reads: 'tickets:read', makes: 'tickets:create', address: 'tickets/new',
+    icon: 'icon-tickets', name: () => t('entity.ticket', 'Ticket'), all: () => t('nav.tickets', 'Tickets'),
   },
   {
-    kind: 'asset', place: 'assets', right: 'assets:write', button: '#configitem-new',
-    icon: 'icon-assets', name: () => t('entity.asset', 'Asset'),
+    kind: 'asset', place: 'assets', search: '#form-configitem-filter',
+    reads: 'assets:read', makes: 'assets:write', button: '#configitem-new',
+    icon: 'icon-assets', name: () => t('entity.asset', 'Asset'), all: () => t('nav.assets', 'Assets'),
   },
   {
-    kind: 'organisation', place: 'customers', right: 'customers:write', button: '#organisation-new',
+    kind: 'organisation', place: 'customers', search: '#form-organisation-filter',
+    reads: 'customers:read', makes: 'customers:write', button: '#organisation-new',
     icon: 'icon-customers', name: () => t('entity.organisation', 'Organisation'),
+    all: () => t('customer.organisations', 'Organisations'),
   },
   {
-    kind: 'contact', place: 'customers', right: 'customers:write', button: '#contact-new',
-    icon: 'icon-account', name: () => t('entity.contact', 'Contact'),
+    kind: 'contact', place: 'customers', search: '#form-contact-filter',
+    reads: 'customers:read', makes: 'customers:write', button: '#contact-new',
+    icon: 'icon-account', name: () => t('entity.contact', 'Contact'), all: () => t('customer.contacts', 'Contacts'),
   },
   {
-    kind: 'article', place: 'faq', right: 'faq:write', button: '#faq-article-new',
-    icon: 'icon-faq', name: () => t('entity.faqarticle', 'FAQ article'),
+    kind: 'article', place: 'faq', search: '#form-faq-search',
+    reads: 'faq:read', makes: 'faq:write', button: '#faq-article-new',
+    icon: 'icon-faq', name: () => t('entity.faqarticle', 'FAQ article'), all: () => t('nav.faq', 'FAQ'),
   },
   {
-    kind: 'change', place: 'changes', right: 'changes:write', button: '#itsmchange-new',
-    icon: 'icon-changes', name: () => t('entity.change', 'Change'),
+    kind: 'change', place: 'changes', search: '#form-itsmchange-filter',
+    reads: 'changes:read', makes: 'changes:write', button: '#itsmchange-new',
+    icon: 'icon-changes', name: () => t('entity.change', 'Change'), all: () => t('nav.changes', 'Changes'),
   },
 ];
 
+/** What was chosen for the bar to look through, by its kind; see followThePlace. */
+let searchChosen = '';
+
+/** The place on show, whichever of its records or lists that is. */
+function placeOnShow() {
+  return pathOf(addressShown).split('/')[0];
+}
+
+/** The first of some kinds of record that the place on show keeps, or else the first of them. */
+function ofThePlaceOnShow(objects) {
+  return objects.find(({ place }) => place === placeOnShow()) ?? objects[0];
+}
+
+/** A line of one of the bar's menus: a kind of record by its mark and a word for it. */
+function barLine(object, word, props) {
+  return el('button', { type: 'button', class: 'link', role: 'menuitem', tabindex: '-1', ...props },
+    spriteIcon(object.icon), el('span', { class: 'row-menu-word', text: word }));
+}
+
+/** Draws what the bar begins and looks for from here. */
+function drawTheQuickBar() {
+  offerWhatToBegin();
+  offerTheSearch();
+}
+
+/** Draws the bar for the place just arrived at, where what was chosen to look through at another is over. */
+function followThePlace() {
+  if (!BAR_OBJECTS.some(({ kind, place }) => kind === searchChosen && place === placeOnShow())) searchChosen = '';
+
+  drawTheQuickBar();
+}
+
+// ------------------------------------------------------------------- begin
+
 /** The kinds of record this account may begin: at a place it is offered, with the right to make one there. */
 function objectsToBegin() {
-  return BAR_OBJECTS.filter(({ place, right }) => can(right) && viewIsOffered(place));
+  return BAR_OBJECTS.filter(({ place, makes }) => can(makes) && viewIsOffered(place));
 }
 
 /** What the bar begins here: a record of the place on show, or else the first this account may begin at all. */
 function objectOnTheBar() {
-  const [place] = pathOf(addressShown).split('/');
-  const objects = objectsToBegin();
-
-  return objects.find((object) => object.place === place) ?? objects[0];
+  return ofThePlaceOnShow(objectsToBegin());
 }
 
 /** Brings up the form a record is made with, at the place it is kept at. */
@@ -86,18 +125,129 @@ function offerWhatToBegin() {
   $('span', link).textContent = here.name();
 
   $('#create').classList.toggle('many', objects.length > 1);
-  $('#create-menu').replaceChildren(...objects.map((object) => el('button', {
-    type: 'button',
-    class: 'link',
-    role: 'menuitem',
-    tabindex: '-1',
+  $('#create-menu').replaceChildren(...objects.map((object) => barLine(object, object.name(), {
     'data-new': object.kind,
     onclick: () => beginARecord(object).catch((err) => toastFailure(err)),
-  }, spriteIcon(object.icon), el('span', { class: 'row-menu-word', text: object.name() }))));
+  })));
 }
 
-/** Wires the bar's own ways to a new record. */
+// ---------------------------------------------------------------- look for
+
+/** The kinds of record this account may look for: at a place it is offered, with the right to read them there. */
+function objectsToSearch() {
+  return BAR_OBJECTS.filter(({ place, reads }) => can(reads) && viewIsOffered(place));
+}
+
+/** What the bar looks through: what was chosen, or else what the place on show keeps, or the first there is. */
+function objectToSearch() {
+  const objects = objectsToSearch();
+
+  return objects.find(({ kind }) => kind === searchChosen) ?? ofThePlaceOnShow(objects);
+}
+
+/** Offers the search on the bar, saying what it looks through, and takes it away from whoever may read nothing. */
+function offerTheSearch() {
+  const form = $('#form-quick-search');
+  const objects = objectsToSearch();
+  const here = objectToSearch();
+
+  form.hidden = !here;
+  if (!here) return;
+
+  const { words } = form.elements;
+  const said = fillIn(t('search.in', 'Search {0}'), [here.all()]);
+  const choice = $('#search-in');
+  const chosen = fillIn(t('search.chosen', 'Search in: {0}'), [here.all()]);
+
+  words.placeholder = said;
+  words.setAttribute('aria-label', said);
+  choice.title = chosen;
+  choice.setAttribute('aria-label', chosen);
+  choice.replaceChildren(spriteIcon(here.icon), spriteIcon('icon-next', 'menu-arrow'));
+
+  form.classList.toggle('many', objects.length > 1);
+  $('#search-in-menu').replaceChildren(...objects.map((object) => barLine(object, object.all(), {
+    role: 'menuitemradio',
+    'aria-checked': String(object === here),
+    'data-search': object.kind,
+    onclick: () => lookThroughAnother(object),
+  })));
+}
+
+/** Has the bar look through another kind of record: at once for words already typed, and else for the next. */
+function lookThroughAnother({ kind }) {
+  const { words } = $('#form-quick-search').elements;
+
+  searchChosen = kind;
+  offerTheSearch();
+
+  if (words.value.trim()) searchFromTheBar().catch((err) => toastFailure(err));
+  else words.focus();
+}
+
+/**
+ * Looks for what was typed on the bar, or opens the ticket whose whole number it is.
+ * Nothing typed asks for nothing and puts the field in hand, which opens it where the bar
+ * has room for its mark alone.
+ */
+async function searchFromTheBar() {
+  const form = $('#form-quick-search');
+  const object = objectToSearch();
+  const typed = form.elements.words.value;
+  const words = typed.trim();
+  if (!words) return form.elements.words.focus();
+
+  const newest = beginLoad(form);
+  const ticket = await ticketNumbered(words);
+  if (!newest()) return;
+
+  // What was looked for is said by the search at its place from here on. Something typed
+  // since is the next question.
+  if (form.elements.words.value === typed) form.reset();
+  showNavigationMenu(false);
+
+  if (ticket) await goTo(`tickets/${ticket.id}`);
+  else lookThrough(object, words);
+}
+
+/** The ticket whose whole number the words are, written as the screen or the subject of a mail writes it. */
+async function ticketNumbered(words) {
+  const hook = ticketName('').toLowerCase();
+  const said = words.toLowerCase().replace(/^\[|\]$/g, '').trim();
+  const number = said.startsWith(hook) ? said.slice(hook.length).trim() : said;
+  if (!/^\d+$/.test(number) || !can('tickets:read')) return undefined;
+
+  const found = await api(`/tickets?${new URLSearchParams({ q: number, limit: '200' })}`);
+
+  return found?.items?.find((ticket) => ticket.number === number);
+}
+
+/** Looks for words in everything there is of one kind, and shows what is found at the place it is kept at. */
+function lookThrough({ place, search }, words) {
+  if (place === 'tickets') {
+    openTicketList(new URLSearchParams({ text: words }).toString());
+    return;
+  }
+
+  const form = $(search);
+
+  form.reset();
+  form.elements.q.value = words;
+  switchView(place);
+  form.requestSubmit();
+  form.closest('.card').scrollIntoView({ block: 'start' });
+}
+
+/** Wires the bar's own ways to a record, new or there already. */
 function wireQuickBar() {
+  const search = $('#form-quick-search');
+
+  menuBehind($('#search-in'), $('#search-in-menu'));
+  search.addEventListener('submit', (e) => {
+    e.preventDefault();
+    searchFromTheBar().catch((err) => toastFailure(err));
+  });
+
   menuBehind($('#create-more'), $('#create-menu'));
 
   // The address of a form is followed as every link is. Where a form has none yet the link

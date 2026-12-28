@@ -11,7 +11,9 @@ import (
 // cannot grow. A table filled through fillTable pages unless it says
 // data-pager="off", so a list nobody expected to grow cannot become an endless
 // card - and a table that says it should have a reason a reader can check.
-var fixedLength = map[string]string{}
+var fixedLength = map[string]string{
+	"table-overview-days": "the last two weeks are fourteen days",
+}
 
 // Every table that is filled from data sits in the box it scrolls in.
 //

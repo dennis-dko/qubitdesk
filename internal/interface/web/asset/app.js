@@ -3579,7 +3579,7 @@ function menuBehind(more, menu) {
   // goes and the focus goes back to its button, so that a window or a confirmation
   // the line opens takes the focus from there, and gives it back there.
   menu.addEventListener('click', (e) => {
-    if (e.target.closest('[role="menuitem"]')) closeRowMenu({ focus: true });
+    if (e.target.closest('[role^="menuitem"]')) closeRowMenu({ focus: true });
   }, true);
 }
 
@@ -3655,8 +3655,9 @@ function rowMenuItems(menu) {
 
 /**
  * Puts the open menu under its ⋯, its right edge on the ⋯'s - or its left edge on
- * that of a tool over a text or of the field an icon is chosen in, which begin at
- * the start of their row, or on the spot a picture in a text was pressed at - or over
+ * that of a tool over a text, of the field an icon is chosen in or of what the bar
+ * looks through, which begin at the start of their row, or on the spot a picture in a
+ * text was pressed at - or over
  * it where only there is room for it. Where neither side has any it takes the larger
  * one and scrolls. It closes once what it was opened at is out of sight, which a menu
  * left standing in the top layer would no longer point at.
@@ -3683,7 +3684,7 @@ function placeRowMenu() {
   menu.style.maxHeight = `${below ? under : over}px`;
   menu.style.top = `${below ? at.bottom + gap : at.top - gap - Math.min(needed, over)}px`;
 
-  const left = menu.matches('.text-menu, .icon-menu') ? at.left : at.right - menu.offsetWidth;
+  const left = menu.matches('.text-menu, .icon-menu, #search-in-menu') ? at.left : at.right - menu.offsetWidth;
   menu.style.left = `${Math.max(margin, Math.min(left, window.innerWidth - margin - menu.offsetWidth))}px`;
 }
 
@@ -6321,8 +6322,8 @@ async function loadMe() {
   applyPermissionVisibility();
   holdForTheInitialPassword();
 
-  // What can be begun after the rights as well, which take places away.
-  redrawable('create', offerWhatToBegin);
+  // What the bar begins and looks for after the rights as well, which take places away.
+  redrawable('quickbar', drawTheQuickBar);
 
   // The legend after the rights and the initial password, because the digits
   // count the places those two leave, and again on a change of language, which
@@ -12490,7 +12491,11 @@ function wireConfigItems() {
 
   SERVER_PAGE_LOADERS['table-configitem'] = reload;
 
-  filter.addEventListener('submit', (e) => e.preventDefault());
+  filter.addEventListener('submit', (e) => {
+    e.preventDefault();
+    clearTimeout(pending);
+    narrowed();
+  });
   filter.elements.class.addEventListener('change', narrowed);
   filter.elements.q.addEventListener('input', () => {
     clearTimeout(pending);
@@ -13083,7 +13088,11 @@ function wireItsmChanges() {
 
   SERVER_PAGE_LOADERS['table-itsmchange'] = reload;
 
-  filter.addEventListener('submit', (e) => e.preventDefault());
+  filter.addEventListener('submit', (e) => {
+    e.preventDefault();
+    clearTimeout(pending);
+    narrowed();
+  });
   filter.elements.state.addEventListener('change', narrowed);
   filter.elements.q.addEventListener('input', () => {
     clearTimeout(pending);
@@ -18962,6 +18971,7 @@ function forgetTheLastAccount() {
   ciClasses = [];
   $('#form-classdef').reset();
   $('#table-classdef-versions tbody').replaceChildren();
+  searchChosen = '';
   assetLists.classes = [];
   assetLists.deployment = [];
   assetLists.incident = [];
@@ -19478,6 +19488,16 @@ const TOUR_STEPS = [
     text: () => t('tour.counters.text',
       'How many tickets you work on, watch and hold locked, whatever screen you are on. The small number '
       + 'on one says in how many of them something new was written. Each number opens its tickets.'),
+  },
+  {
+    target: '#form-quick-search',
+    view: null,
+    media: '(min-width: 901px)',
+    permission: 'tickets:read,assets:read,customers:read,faq:read,changes:read',
+    title: () => t('tour.search.title', 'Look for anything from anywhere'),
+    text: () => t('tour.search.text',
+      'Type a word and press Enter. The mark at the start of the field says what it looks through, '
+      + 'and changes it. A whole ticket number opens the ticket at once.'),
   },
   {
     target: '#create',
@@ -25761,8 +25781,12 @@ const SHORTCUTS = [
   },
   {
     press: ['/'], keys: ['/'], marks: [['input[type="search"]', '/']],
-    caps: () => [[searchForTheSlash(), '/']],
-    what: () => t('keys.search', 'Search on this screen'),
+    caps: () => {
+      const field = searchForTheSlash();
+
+      return [[field?.closest('.search-box') ?? field, '/']];
+    },
+    what: () => t('keys.search', 'Search on this screen, or else from the bar'),
     act: searchThisScreen,
   },
   {
@@ -25914,32 +25938,25 @@ function showTheShortcuts() {
 }
 
 /**
- * Puts the focus in the search of the screen on show, opening its tab where it
- * stands on another. One on show comes first - a table's own search among them -
- * and a search held back by a right is never one.
+ * Puts the focus in the search the screen shows, a table's own among them, or else in
+ * the bar's, which stands in More's sheet where the window is too narrow for it.
  */
 function searchThisScreen() {
   const field = searchForTheSlash();
   if (!field) return false;
 
-  openTheTabOf(field);
+  if (field.closest('#tabs')) showNavigationMenu(true);
   field.focus({ preventScroll: true });
   field.select();
-  field.scrollIntoView({ block: 'center' });
+  if (field.closest('.view')) field.scrollIntoView({ block: 'center' });
 
   return true;
 }
 
 /** The search searchThisScreen puts the focus in, or null. */
 function searchForTheSlash() {
-  const view = $('.view:not([hidden])');
-  if (!view) return null;
-
-  const fields = $$('input[type="search"]', view).filter((field) => !field.disabled);
-
-  return fields.find((node) => node.checkVisibility())
-    ?? fields.find((node) => onAHiddenTab(node) && !node.closest('[hidden]:not([role="tabpanel"])'))
-    ?? null;
+  return $$('.view:not([hidden]) input[type="search"]').find((field) => !field.disabled && field.checkVisibility())
+    ?? $('#form-quick-search:not([hidden]) input');
 }
 
 /** Whether the keys of their own act, which they do until the account switches them off here. */
@@ -26321,7 +26338,7 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   $('#who')?.classList.toggle('current', ownPlace);
 
   writeTheAddress(address, { instead });
-  offerWhatToBegin();
+  followThePlace();
   rememberView(place);
   Object.keys(RECORD_SCREENS).filter((each) => RECORD_SCREENS[each].screen !== view).forEach(giveUpTheRecord);
   Object.keys(ASKED_PLACES).forEach((asked) => dropLoads($(`#view-${asked}`)));

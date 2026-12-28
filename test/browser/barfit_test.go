@@ -13,9 +13,9 @@ import (
 // oneLine is how high the bar may be: its controls and their air, in one line.
 const oneLine = 72
 
-// barReading is whether any of the five things on the bar - the mark, the title, the
-// counters, the way to a new record and the account's name - lies over another, how high
-// the bar is, and how wide the page has become.
+// barReading is whether any of the six things on the bar - the mark, the title, the
+// search, the counters, the way to a new record and the account's name - lies over
+// another, how high the bar is, and how wide the page has become.
 type barReading struct {
 	Overlaps  []string `json:"overlaps"`
 	Height    float64  `json:"height"`
@@ -60,6 +60,7 @@ func (p *page) readBar() barReading {
 		const parts = {
 			'the mark': mark,
 			'the title': title,
+			'the search': document.querySelector('.search-box'),
 			'the counters': document.querySelector('#ticket-counters'),
 			'a new record': document.querySelector('#create'),
 			'the name': document.querySelector('#who'),
@@ -95,9 +96,9 @@ func (p *page) readBar() barReading {
 }
 
 // Nothing on the bar is drawn over anything else, and it stays one line, at any width a
-// desktop has: the counters give up their words, the title folds and a logo is drawn
-// smaller before either. An earlier bar let the account's name hang over the title from
-// 901 to 1,280 pixels, the whole of it inside the title's box at 1,100 in German.
+// desktop has: the search narrows, the counters give up their words, the title folds and a
+// logo is drawn smaller before either. An earlier bar let the account's name hang over the
+// title from 901 to 1,280 pixels, the whole of it inside the title's box at 1,100 in German.
 func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 	t.Parallel()
 

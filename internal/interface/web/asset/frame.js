@@ -47,8 +47,9 @@ function wireNavigationMenu() {
   // The shade around the menu is the bar's own ::after, so a press on it reaches
   // here as a press on the bar: what keeps the menu open is a press in it or on
   // More, not one anywhere in the bar.
+  // Asked of the way the press came, because a line chosen may be drawn anew by it.
   document.addEventListener('click', (e) => {
-    if (!navigationMenuIsOpen() || tabs.contains(e.target) || toggle.contains(e.target)) return;
+    if (!navigationMenuIsOpen() || [tabs, toggle].some((part) => e.composedPath().includes(part))) return;
 
     // Not while the walk through is running. It seals the page and opens this
     // fold itself, to point at something inside it - so the only press that can
@@ -319,8 +320,8 @@ const TELEPHONE = window.matchMedia('(max-width: 900px)');
  * its name at the head of the sheet above the places, its own places and the
  * way out at the foot - so that More, carrying
  * the account's round, opens one sheet with everything the dock does not show.
- * The counters of its tickets go with it, from beside the round to under the name:
- * a telephone's bar has no room beside the title.
+ * The search and the counters of its tickets go with it, from beside the round to
+ * under the name: a telephone's bar has no room beside the title.
  * Variant A of three drawn on the running page, the maintainer's choice on
  * 2026-12-03: the round at the top right was out of a thumb's reach, and a place
  * of its own in the dock would have taken one from the places.
@@ -338,12 +339,14 @@ function placeTheAccount() {
   if (!tabs || !controls || !head || !foot) return;
 
   const parts = ['#account-places', '#logout'].map((part) => $(part)).filter(Boolean);
+  const search = $('#form-quick-search');
   const counters = $('#ticket-counters');
 
   if (TELEPHONE.matches) {
-    tabs.prepend(head, counters);
+    tabs.prepend(head, search, counters);
     foot.append(...parts);
   } else {
+    $('.topbar-side-end').before(search);
     $('.topbar-side-end').prepend(counters);
     controls.prepend(head);
     controls.append(...parts);
@@ -369,27 +372,28 @@ function wireAccountPlacing() {
 
 /**
  * fitTheBar has the counters beside the account give up their words for icons where the
- * bar is too narrow for everything on it as it is: a title folded or a logo drawn smaller
- * for a word would be the worse of the two.
+ * bar is too narrow for everything on it as it is, and the search close to its mark where
+ * that is not enough: a title folded or a logo drawn smaller for either would be the worse
+ * of the two.
  *
  * Measured rather than given a width, because how much room they take depends on the
  * language, on the face the words are set in and on how long the installation's title is,
- * none of which a breakpoint knows. Always measured with the words in and nothing giving
- * way, so that the answer cannot feed itself. On a telephone the counters stand in More's
- * sheet, and there is nothing to ask.
+ * none of which a breakpoint knows. Always measured from the words in and the search open,
+ * with nothing giving way, so that the answer cannot feed itself. On a telephone both stand
+ * in More's sheet, and there is nothing to ask.
  */
 function fitTheBar() {
   const row = $('.topbar-row');
   if (!row) return;
 
-  row.classList.remove('compact');
+  row.classList.remove('compact', 'tight');
   if (window.innerWidth <= 900) return;
 
   row.classList.add('whole');
-  const tooMuch = row.scrollWidth > row.clientWidth + 1;
+  for (const given of ['compact', 'tight']) {
+    if (row.scrollWidth > row.clientWidth + 1) row.classList.add(given);
+  }
   row.classList.remove('whole');
-
-  row.classList.toggle('compact', tooMuch);
 }
 
 /** Asks fitTheBar again whenever what decides it may have changed, once a frame. */
@@ -411,7 +415,7 @@ function wireBarFitting() {
   if (typeof MutationObserver === 'function') {
     const watch = new MutationObserver(ask);
 
-    for (const part of ['#ticket-counters', '#create-here', '#who', '#app-title', '#brand-logo']) {
+    for (const part of ['#form-quick-search', '#ticket-counters', '#create-here', '#who', '#app-title', '#brand-logo']) {
       const element = $(part);
 
       if (element) {
