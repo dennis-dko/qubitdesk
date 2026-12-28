@@ -71,10 +71,10 @@ func (c dataCheck) attributes(
 ) error {
 	for key := range data {
 		if !slices.ContainsFunc(attributes, func(a model.ClassAttribute) bool { return a.Key == key }) {
-			path := parent.to(key).shown
+			path := parent.to(key)
 
-			return apperror.Invalidf("%s is no attribute of the definition", path).
-				WithCode("configItemAttributeUnknown", path)
+			return apperror.Invalidf("%q is no attribute of the definition", path.shown).
+				WithCode("configItemAttributeUnknown", path.shown)
 		}
 	}
 
@@ -83,7 +83,7 @@ func (c dataCheck) attributes(
 		path := parent.to(attribute.Key)
 
 		if len(occurrences) < attribute.CountMin || len(occurrences) > attribute.CountMax {
-			return apperror.Invalidf("%s occurs %d times, where the definition allows %d to %d", path.shown,
+			return apperror.Invalidf("%q occurs %d times, where the definition allows %d to %d", path.shown,
 				len(occurrences), attribute.CountMin, attribute.CountMax).
 				WithCode("configItemCountInvalid", path.shown, attribute.CountMin, attribute.CountMax)
 		}
@@ -118,7 +118,7 @@ func (c dataCheck) value(ctx context.Context, attribute model.ClassAttribute, va
 	}
 
 	if attribute.Required && strings.TrimSpace(value) == "" {
-		return apperror.Invalidf("%s may not be empty", path.shown).WithCode("configItemValueRequired", path.shown)
+		return apperror.Invalidf("%q may not be empty", path.shown).WithCode("configItemValueRequired", path.shown)
 	}
 
 	if value == "" {
@@ -131,7 +131,7 @@ func (c dataCheck) value(ctx context.Context, attribute model.ClassAttribute, va
 	}
 
 	if model.TooLong(value, limit) {
-		return apperror.Invalidf("%s is longer than %d characters", path.shown, limit).
+		return apperror.Invalidf("%q is longer than %d characters", path.shown, limit).
 			WithCode("configItemValueTooLong", path.shown, limit)
 	}
 
@@ -249,12 +249,12 @@ func refuseGone(path valuePath, kept bool) error {
 		return nil
 	}
 
-	return apperror.Invalidf("what %s names is not there", path.shown).WithCode("configItemValueGone", path.shown)
+	return apperror.Invalidf("what %q names is not there", path.shown).WithCode("configItemValueGone", path.shown)
 }
 
 // refuseValue refuses a value that is not of its attribute's type.
 func refuseValue(path valuePath, kind model.AttributeType) error {
-	return apperror.Invalidf("%s holds no value a %s can have", path.shown, kind).
+	return apperror.Invalidf("%q holds no value a %s can have", path.shown, kind).
 		WithCode("configItemValueInvalid", path.shown, string(kind))
 }
 

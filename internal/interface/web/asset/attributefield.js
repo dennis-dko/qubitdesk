@@ -134,25 +134,60 @@ class AttributeFields extends HTMLElement {
 }
 
 /**
- * What of some attributes is said, as the API takes it. An occurrence that says nothing is left
- * out as long as enough of them are left: a box nobody wrote in is an offer to, and kept with the
+ * Which occurrences of an attribute are said, by their places. One that says nothing is left out
+ * as long as enough of them are left: a box nobody wrote in is an offer to, and kept with the
  * asset it would make every untouched save another version.
  */
+function placesSaid({ countMin }, occurrences) {
+  const places = [...occurrences.keys()];
+
+  for (let i = places.length - 1; i >= 0 && places.length > countMin; i -= 1) {
+    if (!saysSomething(occurrences[i])) places.splice(i, 1);
+  }
+
+  return places;
+}
+
+/** What of some attributes is said, as the API takes it. */
 function saidOf(attributes, data) {
   const said = {};
 
-  for (const { key, sub, countMin } of attributes) {
-    const occurrences = (data[key] ?? []).map((occurrence) => (
-      sub?.length ? { ...occurrence, sub: saidOf(sub, occurrence.sub ?? {}) } : occurrence));
+  for (const attribute of attributes) {
+    const { key, sub } = attribute;
+    const occurrences = data[key] ?? [];
+    const kept = placesSaid(attribute, occurrences).map((at) => (
+      sub?.length ? { ...occurrences[at], sub: saidOf(sub, occurrences[at].sub ?? {}) } : occurrences[at]));
 
-    for (let i = occurrences.length - 1; i >= 0 && occurrences.length > countMin; i -= 1) {
-      if (!saysSomething(occurrences[i])) occurrences.splice(i, 1);
-    }
-
-    if (occurrences.length) said[key] = occurrences;
+    if (kept.length) said[key] = kept;
   }
 
   return said;
+}
+
+/**
+ * What an asset's form calls the field a refusal is about. The server names it by the keys that
+ * lead to it, each with which of several it is among those that were said; the form by their
+ * names, numbered as its fields are. A key the form knows nothing of stands for itself: its class
+ * asks for it only since the form was opened.
+ */
+function attributePath(path) {
+  const { data: fields } = $('#form-asset').elements;
+  let { attributes } = fields.known;
+  let data = fields.read();
+
+  return path.split('::').map((step) => {
+    const [key, place] = step.split('[');
+    const attribute = attributes.find((known) => known.key === key);
+    const occurrences = data[key] ?? [];
+    const at = attribute ? placesSaid(attribute, occurrences)[(parseInt(place, 10) || 1) - 1] ?? 0 : 0;
+
+    attributes = attribute?.sub ?? [];
+    data = occurrences[at]?.sub ?? {};
+
+    if (!attribute) return step;
+
+    return occurrences.length > 1 ? `${attributeName(attribute)} ${at + 1}` : attributeName(attribute);
+  }).join(' › ');
 }
 
 /**

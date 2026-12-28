@@ -51,6 +51,12 @@ val refusalValues: Map<String, Map<Int, String>> = mapOf(
     "configItemClassRetired" to mapOf(0 to "catalogValueTitle"),
     "classReadOnly" to mapOf(0 to "catalogValueTitle"),
     "configItemNoDefinition" to mapOf(0 to "catalogValueTitle"),
+    "configItemAttributeUnknown" to mapOf(0 to "attributePath"),
+    "configItemCountInvalid" to mapOf(0 to "attributePath"),
+    "configItemValueRequired" to mapOf(0 to "attributePath"),
+    "configItemValueTooLong" to mapOf(0 to "attributePath"),
+    "configItemValueInvalid" to mapOf(0 to "attributePath"),
+    "configItemValueGone" to mapOf(0 to "attributePath"),
     "changeStateNotAllowed" to mapOf(0 to "catalogValueTitle", 1 to "catalogValueTitle"),
     "workOrderStateNotAllowed" to mapOf(0 to "catalogValueTitle", 1 to "catalogValueTitle"),
 )
@@ -118,7 +124,9 @@ private fun Language.inPageWords(error: JSONObject): String? {
  * valuesOf writes the values of a refusal the way the page's REFUSAL_VALUES and
  * fillIn do: a state, a priority, a ticket type, a role, a kind of record, a
  * field and a value of the general catalog in its words, a day the way the reader writes one, a whole number as it
- * is and a fraction to two places.
+ * is and a fraction to two places. An attribute of an asset keeps the keys it is
+ * named by: the page calls it what the form it stands in does, and the app has no
+ * such form of its own.
  */
 private fun Language.valuesOf(code: String, values: JSONArray?): Array<String> {
     if (values == null) return emptyArray()
@@ -135,6 +143,7 @@ private fun Language.valuesOf(code: String, values: JSONArray?): Array<String> {
                 "entityName" -> pageWord("entity.", value)
                 "fieldName" -> pageWord("field.", value)
                 "catalogValueTitle" -> pageWord("catalogvalue.", value)
+                "attributePath" -> value
                 "fmtDate" -> runCatching { day(LocalDate.parse(value)) }.getOrDefault(value)
                 else -> value
             }

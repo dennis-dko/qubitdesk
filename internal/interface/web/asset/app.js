@@ -897,6 +897,12 @@ const REFUSAL_VALUES = {
   configItemClassRetired: { 0: catalogValueTitle },
   classReadOnly: { 0: catalogValueTitle },
   configItemNoDefinition: { 0: catalogValueTitle },
+  configItemAttributeUnknown: { 0: attributePath },
+  configItemCountInvalid: { 0: attributePath },
+  configItemValueRequired: { 0: attributePath },
+  configItemValueTooLong: { 0: attributePath },
+  configItemValueInvalid: { 0: attributePath },
+  configItemValueGone: { 0: attributePath },
   changeStateNotAllowed: { 0: catalogValueTitle, 1: catalogValueTitle },
   workOrderStateNotAllowed: { 0: catalogValueTitle, 1: catalogValueTitle },
 };

@@ -269,6 +269,65 @@ func TestAnAttributeIsCalledWhatItsClassCallsIt(t *testing.T) {
 		"Garantieinformationen, Garantieende, Inbetriebnahme")
 }
 
+// A refusal names what it is about as the form calls it: section by section, and by the number a
+// field has on screen, which counts the boxes nobody wrote in although none of them is sent. It
+// is asked for an address that is too long, for a contact deleted while the form was open, and for
+// what the class asks for only since then, which the form has no field for.
+func TestARefusedAssetNamesItsFieldsAsTheFormDoes(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`await send('/contacts', { name: 'Max Muster' });`)
+
+	refused := func(words string) {
+		t.Helper()
+
+		p.run("nothing said yet", chromedp.Evaluate(`document.querySelector('#toast').textContent = ''`, nil))
+		p.saveAsset("Erika laptop")
+		p.waitForText("#toast", words)
+	}
+
+	p.beginAnAsset("Computer")
+	p.writeAttribute("FirstUsageDate", 0, "2026-11-21")
+
+	for i, name := range []string{"eth0", "eth1"} {
+		p.pressInTheAssetForm("Add: Network interface")
+		p.writeAttribute("NIC", i, name)
+		p.writeAttribute("IPoverDHCP", i, "Yes")
+	}
+
+	for range 2 {
+		p.run("another address of the second", chromedp.Evaluate(`[...document.querySelectorAll('#form-asset [data-key="IPAddress"]')][1]
+			.querySelector('button[data-does="add"]:not([hidden])').click()`, nil))
+	}
+
+	p.writeAttribute("IPAddress", 0, "192.0.2.7")
+	p.writeAttribute("IPAddress", 1, strings.Repeat("1", 41))
+	refused(`"Network › Network interface 2 › IP address 2" is longer than 40 characters`)
+
+	const second = `#form-asset [data-key="OwnerContact"] .attribute-value:last-child`
+
+	p.writeAttribute("IPAddress", 1, "192.0.2.8")
+	p.pressInTheAssetForm("Add: Owner contact")
+	p.searchFor(second+` input[type="search"]`, "Max")
+	p.waitForText(second+" select", "Max Muster")
+	p.writeAttribute("OwnerContact", 1, "Max Muster")
+	p.makeThroughTheAPI(`const { items: [{ id }] } = await api('/contacts?q=Max'); await api('/contacts/' + id, { method: 'DELETE' });`)
+	refused(`what "Owner › Owner contact 2" names is not there`)
+	p.pressInTheAssetForm("Remove: Owner contact 1")
+	p.chooseLanguage("de")
+	p.goToAddress("assets/new")
+	p.waitForText("#asset-form-title", "Asset (Computer)")
+	refused("Was bei „Besitzerinformationen › Zugeordneter Kontakt“ gewählt ist, gibt es nicht mehr.")
+
+	p.makeThroughTheAPI(`const { classId } = document.querySelector('#form-asset').elements.data;
+		const [{ attributes }] = (await api('/cmdb/classes/' + classId + '/definitions')).items;
+		attributes[0].sub.push({ key: 'Colour', name: 'Colour', type: 'Text', countMin: 1, countMax: 1, countDefault: 1 });
+		await send('/cmdb/classes/' + classId + '/definitions', { attributes });`)
+	refused("„Allgemeine Informationen › Colour“ kommt so oft nicht vor: Die Definition erlaubt 1 bis 1.")
+}
+
 // An asset goes on naming a contact deleted since, and one its reader may not see. The form says
 // of either that it is not available and keeps it, and tells whoever may not see customers why
 // there is none to choose, where it offers everybody else a search.
