@@ -121,6 +121,12 @@ func (p picture) words() string {
 	return "[" + p.alt + "]"
 }
 
+// said is what is written where the picture itself cannot be shown: its words, or
+// what its message calls it where nobody wrote any.
+func (p picture) said() string {
+	return "[" + cmp.Or(p.alt, p.id) + "]"
+}
+
 // Pictures are the ids of the pictures in the text, each once.
 func (d Document) Pictures() []string {
 	var ids []string

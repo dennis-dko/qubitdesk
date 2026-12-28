@@ -1,7 +1,6 @@
 package richtext
 
 import (
-	"cmp"
 	"strconv"
 	"strings"
 )
@@ -100,8 +99,8 @@ func (b *block) said() string {
 
 	for i, each := range b.runs {
 		text := strings.ReplaceAll(string(each.text), "\u00A0", " ")
-		if shown := each.picture; shown.id != "" {
-			text = "[" + cmp.Or(shown.alt, shown.id) + "]"
+		if each.picture.id != "" {
+			text = each.picture.said()
 		}
 
 		said.WriteString(text)

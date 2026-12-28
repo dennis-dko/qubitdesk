@@ -1,5 +1,6 @@
 // Package richtext takes a formatted text apart and writes it again: as the
-// markup the page shows, as what a mail program shows, and as plain text.
+// markup the page shows, as what a mail program shows, as what is printed, and as
+// plain text.
 //
 // What somebody formats reaches others who did not write it - an agent's answer
 // a customer, a customer's mail an agent - so nothing of the markup that came in
