@@ -8,7 +8,9 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// "Carry on where you were" has to land somewhere that exists.
+// "Carry on where you were" has to land somewhere that exists: on the first place
+// to go where that screen does not. The account's own places stand before the
+// places to go in the page, so the first tab there is was My account.
 //
 // The greeting's Continue button goes to onwardView(), which answers with the
 // screen this account was last on - read straight out of localStorage. That value
@@ -59,5 +61,7 @@ func TestCarryingOnFromAViewThatNoLongerExistsLandsSomewhere(t *testing.T) {
 			"the title or a reload")
 	}
 
-	t.Logf("landed on %q", visible)
+	if visible != "view-overview" {
+		t.Errorf("carrying on from a view that no longer exists leads to %q, want Home, the first place to go", visible)
+	}
 }

@@ -21276,7 +21276,7 @@ function wireDashboard() {
  * and left the page blank - and, for a tab the account had merely lost, did
  * nothing at all, because viewTheReaderMayHave sent it straight back here.
  *
- * The first tab this reader does have is the honest answer to both: they were
+ * The first place this reader does have is the honest answer to both: they were
  * somewhere once, that somewhere is gone, and this is where they can go now.
  */
 function onwardView() {
@@ -26426,10 +26426,9 @@ function startingView(wanted) {
   return 'welcome';
 }
 
-/** Picks the first tab the user is actually allowed to see. */
+/** The first place to go that the reader is offered, and My account where there is none. */
 function firstVisibleView() {
-  const tab = $$('.tab').find((candidate) => !candidate.hidden);
-  return tab ? tab.dataset.view : 'settings';
+  return $('#tabs .tab:not([hidden])')?.dataset.view ?? 'settings';
 }
 
 async function refreshAll() {
