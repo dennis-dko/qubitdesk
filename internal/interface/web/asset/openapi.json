@@ -11024,7 +11024,7 @@
           "catalog"
         ],
         "summary": "List the classes of assets",
-        "description": "Every value of the general catalog's ITSM::ConfigItem::Class, retired ones included, each with its `icon`, or null, and the `version` its definition stands at - 0 where it has none yet.",
+        "description": "Every value of the general catalog's ITSM::ConfigItem::Class, retired ones included, each with its `icon`, or null, the `version` its definition stands at - 0 where it has none yet - and how far the caller reaches into it: `reach` is `read`, `write`, or empty where its assets are not found.",
         "responses": {
           "200": {
             "description": "The classes"

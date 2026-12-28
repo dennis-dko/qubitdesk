@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -12,6 +13,7 @@ type ciClass struct {
 	ID      uint   `json:"id"`
 	Name    string `json:"name"`
 	Version int    `json:"version"`
+	Reach   string `json:"reach"`
 }
 
 // classAttribute is an attribute as the API writes it, every field of it: a
@@ -160,5 +162,63 @@ func TestClassDefinitionsAreKeptInVersionsOverHTTP(t *testing.T) {
 	if len(page.Entries) == 0 || page.Entries[0].Action != "classDefinition.created" ||
 		page.Entries[0].Target == nil || page.Entries[0].Target.Name != "computer" {
 		t.Errorf("the administration log's newest entry is %+v; want the computer's new definition", page.Entries)
+	}
+}
+
+// The class list says how far its reader reaches into each class, because whoever
+// reads the assets of one may be refused a change to them, and a screen offering it
+// would offer what the server refuses. The classes themselves are listed for everybody
+// signed in, out of reach or not: an asset out of reach is what is not found.
+func TestTheClassListSaysHowFarItsReaderReaches(t *testing.T) {
+	t.Parallel()
+
+	a, admin, agent := startWithWorker(t)
+
+	reaches := func(c *client) map[string]string {
+		var classes listOf[ciClass]
+
+		c.must(c.api(http.MethodGet, "/cmdb/classes", nil), http.StatusOK).Data(t, &classes)
+
+		said := map[string]string{}
+		for _, class := range classes.Items {
+			said[class.Name] = class.Reach
+		}
+
+		return said
+	}
+
+	var classes listOf[ciClass]
+
+	admin.must(admin.api(http.MethodGet, "/cmdb/classes", nil), http.StatusOK).Data(t, &classes)
+
+	id := func(name string) uint {
+		return classes.Items[slices.IndexFunc(classes.Items, func(class ciClass) bool { return class.Name == name })].ID
+	}
+
+	admin.must(admin.api(http.MethodPost, "/roles", map[string]any{
+		"name": "Room Keeper", "permissions": []string{"assets:read", "assets:write"},
+		"classes": []map[string]any{{"classId": id("room"), "level": "write"}, {"classId": id("building"), "level": "read"}},
+	}), http.StatusCreated, http.StatusOK)
+	admin.must(admin.api(http.MethodPost, "/users", map[string]any{
+		"name": "Rosa", "email": "rosa@example.com", "roles": []string{"Room Keeper"}, "password": "another-password-1",
+	}), http.StatusCreated, http.StatusOK)
+
+	keeper := a.newClient()
+	keeper.signIn("rosa@example.com", "another-password-1")
+
+	all := func(reach string) map[string]string {
+		return map[string]string{
+			"building": reach, "computer": reach, "hardware": reach, "location": reach, "network": reach,
+			"room": reach, "software": reach,
+		}
+	}
+
+	some := all("")
+	some["room"], some["building"] = "write", "read"
+
+	for who, expected := range map[*client]map[string]string{admin: all("write"), agent: all("read"), keeper: some} {
+		if got := reaches(who); !maps.Equal(got, expected) {
+			t.Errorf("the class list says its reader reaches %v, want %v", got, expected)
+		}
 	}
 }

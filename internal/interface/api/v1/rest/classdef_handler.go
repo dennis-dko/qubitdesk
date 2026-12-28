@@ -35,6 +35,10 @@ type CIClassResponse struct {
 	Valid bool   `json:"valid"`
 	ValidityResponse
 	Version int `json:"version"`
+
+	// Reach is how far the caller reaches into the class: read, write, or empty where
+	// its assets are out of reach.
+	Reach string `json:"reach"`
 }
 
 // ClassDefinitionResponse is one version of a class's definition.
@@ -70,7 +74,8 @@ func newClassDefinitionResponse(definition *model.ClassDefinition) ClassDefiniti
 
 // Classes handles GET /api/v1/cmdb/classes.
 func (h *ClassDefinitionHandler) Classes(c *gofr.Context) (any, error) {
-	if _, err := h.authz.permittedPrincipal(c); err != nil {
+	principal, err := h.authz.permittedPrincipal(c)
+	if err != nil {
 		return nil, err
 	}
 
@@ -81,10 +86,12 @@ func (h *ClassDefinitionHandler) Classes(c *gofr.Context) (any, error) {
 
 	page := listResponse[CIClassResponse]{Items: make([]CIClassResponse, 0, len(classes))}
 	for _, entry := range classes {
+		reach, _ := service.ClassReach(principal, entry.Class.ID)
+
 		page.Items = append(page.Items, CIClassResponse{
 			ID: entry.Class.ID, Name: entry.Class.Name, Icon: iconResponse(entry.Class.Icon),
 			Valid: entry.Class.Valid, ValidityResponse: validityResponse(entry.Class.Valid, entry.Class.InvalidForNow),
-			Version: entry.Version,
+			Version: entry.Version, Reach: string(reach),
 		})
 	}
 
