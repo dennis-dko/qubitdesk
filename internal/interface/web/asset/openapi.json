@@ -6928,6 +6928,103 @@
         }
       }
     },
+    "/tickets/{id}/print": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Print a ticket",
+        "description": "The ticket as a PDF file: what it is, whom it is for, and every article from the first on, formatted as its page shows it and with the pictures standing in it; the names of the other files are said. Moments are written in the caller's zone. The contact's and the organisation's addresses take `customers:read` and are left out without it, their names are not. At most a hundred pages, and the last one says where that was not enough. Printing marks nothing as read. Takes `tickets:read` and a queue the caller reaches.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The ticket"
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Language of what the print says around the ticket's own words, e.g. `de`. Unknown or absent means the one chosen for the account, and English where none is."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A ticket the caller does not reach"
+          }
+        }
+      }
+    },
+    "/tickets/{id}/articles/{article}/print": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Print an article",
+        "description": "One article of a ticket as a PDF file, under the ticket's number and title and with its place among the ticket's articles, otherwise as the ticket is printed. Takes `tickets:read` and a queue the caller reaches.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The ticket"
+          },
+          {
+            "name": "article",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "An article of that ticket"
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Language of what the print says around the ticket's own words, e.g. `de`. Unknown or absent means the one chosen for the account, and English where none is."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The PDF file",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "A ticket the caller does not reach, or an article not in it"
+          }
+        }
+      }
+    },
     "/calendars": {
       "get": {
         "tags": [

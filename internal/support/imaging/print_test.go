@@ -372,6 +372,54 @@ func TestAPointStandsForTheMeanOfThoseItIsMadeOf(t *testing.T) {
 	}
 }
 
+// A logo is printed as it was saved, with no more points than the copy the bar draws,
+// and where there is none to print QubitDesk's mark stands there, on white like every
+// picture that can be seen through.
+func TestALogoIsPrintedAndTheMarkWhereThereIsNone(t *testing.T) {
+	made := func(kind string, content []byte) string {
+		return "data:" + kind + ";base64," + base64.StdEncoding.EncodeToString(content)
+	}
+
+	wide := packed(t, func(out *bytes.Buffer) error { return png.Encode(out, quarters(2000, 500, red, green, blue, white)) })
+
+	logo, err := LogoForPrint(made("image/png", wide))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	showsQuarters(t, "a logo", logo.Shown, red, green, blue, white)
+
+	if across := logo.Shown.Bounds().Dx(); across > BannerWidth || across < BannerWidth-4 {
+		t.Errorf("a logo 2000 points wide is printed with %d; want no more than the %d of the bar's copy, and no fewer than it takes",
+			across, BannerWidth)
+	}
+
+	if logo.Photograph || logo.Size != image.Pt(2000, 500) {
+		t.Errorf("a PNG is kept as a photograph: %t, and said to be %v", logo.Photograph, logo.Size)
+	}
+
+	for what, uri := range map[string]string{
+		"none": "", "one that is no picture": made("image/png", []byte("no picture")), "one at an address": "https://example.com/logo.png",
+	} {
+		mark, err := LogoForPrint(uri)
+		if err != nil {
+			t.Fatalf("%s: %v", what, err)
+		}
+
+		if size := mark.Shown.Bounds().Size(); size.X != size.Y || size.X < 200 {
+			t.Errorf("for %s a picture of %v is printed; want the mark, which is square", what, size)
+		}
+
+		if corner := color.RGBAModel.Convert(mark.Shown.At(0, 0)); corner != white {
+			t.Errorf("for %s the mark's corner is %v; want the paper's white", what, corner)
+		}
+
+		if middle := color.RGBAModel.Convert(mark.Shown.At(mark.Shown.Bounds().Dx()/2, 8)); middle == white {
+			t.Errorf("for %s the mark's upper edge is white; want its tile", what)
+		}
+	}
+}
+
 func TestAPictureOfTooManyPointsIsNotPrinted(t *testing.T) {
 	// How large a JPEG says it is stands five bytes into its frame, high before wide.
 	sized := func(frame byte, between string, wide, high uint16) []byte {

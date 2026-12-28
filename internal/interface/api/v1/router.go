@@ -59,6 +59,7 @@ type Handlers struct {
 	Notifications  *rest.NotificationDefinitionHandler
 	Told           *rest.NotificationHandler
 	Templates      *rest.ResponseTemplateHandler
+	Prints         *rest.PrintHandler
 	Addresses      *rest.SystemAddressHandler
 	Widgets        *rest.DashboardWidgetHandler
 	Fields         *rest.DynamicFieldHandler
@@ -320,6 +321,8 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.POST(base+"/tickets/{id}/articles/{article}/attachments", h.Tickets.UploadAttachment)
 	app.GET(base+"/tickets/{id}/attachments/{attachment}", h.Tickets.DownloadAttachment)
 	app.GET(base+"/tickets/{id}/attachments/{attachment}/{name}", h.Tickets.ShowAttachment)
+	app.GET(base+"/tickets/{id}/print", h.Prints.Ticket)
+	app.GET(base+"/tickets/{id}/articles/{article}/print", h.Prints.TicketArticle)
 
 	// The customer's side, reached with portal:use: the tickets of the contact
 	// the account signs in as, whatever queue they are in.

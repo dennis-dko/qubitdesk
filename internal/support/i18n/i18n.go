@@ -201,27 +201,38 @@ func (t Translator) Text(key, english string, values ...string) string {
 // this language: 1,234.50 in English and 1.234,50 in German - with the point
 // and the grouping a dictionary names as number.point and number.group.
 func (t Translator) Number(v float64) string {
-	point := t.Text("number.point", ".")
-	group := t.Text("number.group", ",")
-
 	whole, fraction, _ := strings.Cut(strconv.FormatFloat(math.Abs(v), 'f', 2, 64), ".")
-
-	var grouped strings.Builder
-
-	for i, digit := range whole {
-		if i > 0 && (len(whole)-i)%3 == 0 {
-			grouped.WriteString(group)
-		}
-
-		grouped.WriteRune(digit)
-	}
 
 	sign := ""
 	if v < 0 && (whole != "0" || fraction != "00") {
 		sign = "-"
 	}
 
-	return sign + grouped.String() + point + fraction
+	return sign + t.grouped(whole) + t.Text("number.point", ".") + fraction
+}
+
+// Count writes how many there are of something, grouped as Number groups a
+// figure: 1,234 in English and 1.234 in German.
+func (t Translator) Count(of uint) string {
+	return t.grouped(strconv.FormatUint(uint64(of), 10))
+}
+
+// grouped puts what this language groups a figure with between every three of
+// its digits.
+func (t Translator) grouped(digits string) string {
+	group := t.Text("number.group", ",")
+
+	var out strings.Builder
+
+	for i, digit := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			out.WriteString(group)
+		}
+
+		out.WriteRune(digit)
+	}
+
+	return out.String()
 }
 
 // Day writes a calendar day the way this language writes one: 2026-08-27 in

@@ -2,6 +2,8 @@ package web_test
 
 import (
 	"html"
+	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -25,7 +27,8 @@ import (
 // beside a key wherever the script writes the two together - a t('key', '...')
 // lookup, a swapTheLabel, a table t() is asked from later. Read from the lookups
 // alone, the team form went on offering "Add a queue" and the reports "Queue" when
-// the markup had long said "team".
+// the markup had long said "team". What the services say themselves - on paper, in a
+// notification - borrows the page's words and is read with them.
 func TestOneKeySaysOneThing(t *testing.T) {
 	said := map[string]map[string]bool{}
 
@@ -64,6 +67,16 @@ func TestOneKeySaysOneThing(t *testing.T) {
 		t.Fatalf("read the English of only %d keys; this case is no longer reading the assets", len(said))
 	}
 
+	for channel, words := range scriptWords(t, "CHANNEL_TITLES") {
+		note("channel."+channel, words)
+	}
+
+	for key, englishes := range saidByTheServices(t) {
+		for _, english := range englishes {
+			note(key, english)
+		}
+	}
+
 	var keys []string
 
 	for key, englishes := range said {
@@ -86,4 +99,40 @@ func TestOneKeySaysOneThing(t *testing.T) {
 		t.Errorf("%s is written over %d different Englishes, and translated as one of them "+
 			"in all: %s", key, len(versions), strings.Join(versions, ", "))
 	}
+}
+
+// saidByTheServices is the English of every key the services say something by, in all
+// the places they say it: on paper, and in what a notification adds to its text.
+func saidByTheServices(t *testing.T) map[string][]string {
+	t.Helper()
+
+	sources, err := filepath.Glob(filepath.Join("..", "..", "application", "v1", "service", "*.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	said := map[string][]string{}
+	lookup := regexp.MustCompile(`\.Text\("([a-z]\w*(?:\.[\w-]+)+)",\s*("(?:[^"\\]|\\.)*")`)
+
+	for _, source := range sources {
+		written, err := os.ReadFile(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		for _, m := range lookup.FindAllStringSubmatch(string(written), -1) {
+			english, err := strconv.Unquote(m[2])
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			said[m[1]] = append(said[m[1]], english)
+		}
+	}
+
+	if len(said) < 30 {
+		t.Fatalf("read only %d keys the services say something by; this case is no longer reading them", len(said))
+	}
+
+	return said
 }

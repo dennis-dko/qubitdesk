@@ -2,8 +2,6 @@ package service_test
 
 import (
 	"context"
-	"os"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -11,7 +9,6 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
-	"github.com/dennis-dko/qubitdesk/internal/support/i18n"
 )
 
 // An owner away today is passed over by a notification that does not tell the
@@ -173,53 +170,5 @@ func TestASubstituteIsToldOnceAndOnlyWhatTheyMayRead(t *testing.T) {
 
 	if told := n.told(t); len(told) != 1 {
 		t.Errorf("covered by a customer, who cannot read the ticket, an answer told %v; want nobody new", told)
-	}
-}
-
-// The notifications write their own words to a substitute under substitute.,
-// and every language has them - and nothing else under substitute., which
-// nothing would read.
-func TestTheSubstitutesWordsAreInEveryDictionary(t *testing.T) {
-	written := map[string]bool{}
-	pattern := regexp.MustCompile(`"(substitute\.[A-Za-z]+)"`)
-
-	entries, err := os.ReadDir(".")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, entry := range entries {
-		if !strings.HasSuffix(entry.Name(), ".go") || strings.HasSuffix(entry.Name(), "_test.go") {
-			continue
-		}
-
-		source, err := os.ReadFile(entry.Name())
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		for _, match := range pattern.FindAllStringSubmatch(string(source), -1) {
-			written[match[1]] = true
-		}
-	}
-
-	if len(written) == 0 {
-		t.Fatal("no words for a substitute found in the service; this test is reading nothing")
-	}
-
-	for _, language := range i18n.Languages()[1:] {
-		words := i18n.Dictionary(language)
-
-		for key := range written {
-			if words[key] == "" {
-				t.Errorf("the notifications write %s and %s has no words for it", key, language)
-			}
-		}
-
-		for key := range words {
-			if strings.HasPrefix(key, "substitute.") && !written[key] {
-				t.Errorf("%s has %s, which the notifications no longer write", language, key)
-			}
-		}
 	}
 }

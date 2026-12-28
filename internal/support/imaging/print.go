@@ -26,6 +26,10 @@ const (
 	// printedPoints is how many points are printed for every pixel a picture is wide
 	// on a page: three hundred to the inch, of which there are ninety-six pixels.
 	printedPoints = 300.0 / 96
+
+	// markSide is how many points QubitDesk's mark is printed with, which stands on a
+	// sheet about as large as a thumbnail.
+	markSide = 256
 )
 
 // Printed is a picture made ready for paper.
@@ -88,6 +92,27 @@ func ForPrint(content []byte, wide int) (Printed, error) {
 		Shown: held.upright(onPaper(shown, size, fewer)), Size: upright,
 		Photograph: kind == "image/jpeg" || kind == "image/webp" && bytes.HasPrefix(content[12:], []byte("VP8 ")),
 	}, nil
+}
+
+// LogoForPrint makes an installation's logo ready for paper, inline as its settings
+// keep it, and QubitDesk's mark in its place where there is none or none that can be
+// read. It has no more points than the copy the bar draws, which a logo saved before
+// there were copies would bring along.
+func LogoForPrint(dataURI string) (Printed, error) {
+	wide := BannerWidth / printedPoints
+
+	if content, _, ok := decodeDataURI(dataURI); ok {
+		if logo, err := ForPrint(content, int(wide)); err == nil {
+			return logo, nil
+		}
+	}
+
+	mark, err := MarkPNG(markSide)
+	if err != nil {
+		return Printed{}, err
+	}
+
+	return ForPrint(mark, 0)
 }
 
 // onPaper is a picture on white with as few points as are asked for, each the mean

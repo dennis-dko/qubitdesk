@@ -36,10 +36,10 @@ func asset(t *testing.T, path string) string {
 // otherReaders are the parts of each dictionary the page does not read, each
 // held to its readers by tests of their own: the installer's, the Android
 // app's, the workbooks', the demo's, the usual notifications', what a
-// notification says to a substitute, and the i18n package's own figures, days
-// and fillers.
+// notification says to a substitute, what is said on paper alone, and the i18n
+// package's own figures, days and fillers.
 var otherReaders = []string{
-	"installer.", "mobile.", "workbook.", "demo.", "usual.", "substitute.", "number.", "layout.", "filler.",
+	"installer.", "mobile.", "workbook.", "demo.", "usual.", "substitute.", "print.", "number.", "layout.", "filler.",
 }
 
 // dictionaries are what the page says in each language but English, by

@@ -123,6 +123,21 @@ func TestEveryLanguageWritesItsFigures(t *testing.T) {
 			t.Errorf("%v in %s is %q, want %q", tc.value, tc.language, got, tc.want)
 		}
 	}
+
+	for _, tc := range []struct {
+		language string
+		count    uint
+		want     string
+	}{
+		{"en", 1234567, "1,234,567"},
+		{"de", 1000, "1.000"},
+		{"de", 999, "999"},
+		{"en", 0, "0"},
+	} {
+		if got := i18n.For(tc.language).Count(tc.count); got != tc.want {
+			t.Errorf("%d of something in %s is %q, want %q", tc.count, tc.language, got, tc.want)
+		}
+	}
 }
 
 // Every language names its fillers - this package's filler.words, each in lower

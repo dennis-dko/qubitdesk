@@ -22,25 +22,26 @@ import (
 // carry it.
 const defaultTicketHook = "Ticket#"
 
-// ticketHook is what a ticket's number stands behind in a subject, as the
-// screen writes it: the installation's Ticket::Hook and Ticket::HookDivider -
-// "[Ticket#2026112300000001]" as an installation starts, "[Case#: ...]" where
-// it calls a ticket a case. The screen said the installation's word while the
-// mail said Ticket#, until the mail asked the option too.
-func (s *TicketApplicationService) ticketHook(ctx context.Context) (string, error) {
-	if s.config == nil {
+// ticketHook is what a ticket's number stands behind in a subject and on paper,
+// as the screen writes it: the installation's Ticket::Hook and
+// Ticket::HookDivider - "[Ticket#2026112300000001]" as an installation starts,
+// "[Case#: ...]" where it calls a ticket a case. The screen said the
+// installation's word while the mail said Ticket#, until the mail asked the
+// option too.
+func ticketHook(ctx context.Context, config ConfigReader) (string, error) {
+	if config == nil {
 		hook, _ := model.ConfigOptionNamed(model.ConfigTicketHook)
 		divider, _ := model.ConfigOptionNamed(model.ConfigTicketHookDivider)
 
 		return hook.Default + divider.Default, nil
 	}
 
-	hook, err := s.config.String(ctx, model.ConfigTicketHook)
+	hook, err := config.String(ctx, model.ConfigTicketHook)
 	if err != nil {
 		return "", err
 	}
 
-	divider, err := s.config.String(ctx, model.ConfigTicketHookDivider)
+	divider, err := config.String(ctx, model.ConfigTicketHookDivider)
 	if err != nil {
 		return "", err
 	}
@@ -355,7 +356,7 @@ func (s *TicketApplicationService) answerAutomatically(
 		return false, err
 	}
 
-	hook, err := s.ticketHook(ctx)
+	hook, err := ticketHook(ctx, s.config)
 	if err != nil {
 		return false, err
 	}
@@ -540,7 +541,7 @@ func (s *TicketApplicationService) answeredTicket(ctx context.Context, mail *mod
 		return s.wentOnIn(ctx, ticket)
 	}
 
-	hook, err := s.ticketHook(ctx)
+	hook, err := ticketHook(ctx, s.config)
 	if err != nil {
 		return nil, err
 	}

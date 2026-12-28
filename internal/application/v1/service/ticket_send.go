@@ -115,7 +115,7 @@ func (s *TicketApplicationService) readyToSend(
 		subject = forwardSubject(forwarded, ticket)
 	}
 
-	hook, err := s.ticketHook(ctx)
+	hook, err := ticketHook(ctx, s.config)
 	if err != nil {
 		return err
 	}

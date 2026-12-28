@@ -564,24 +564,12 @@ func namesOf(ctx context.Context, refs MacroReferences, around *ticketSurroundin
 // state, a priority and a type in the words the screen has for them, a shipped
 // one translated as the page translates it, and a person by their name.
 func (a ticketSurroundings) words(language string) map[string]string {
-	person := func(id *uint) string {
-		if id == nil {
-			return ""
-		}
-
-		if at := slices.IndexFunc(a.users, func(user *model.User) bool { return user.ID == *id }); at >= 0 {
-			return a.users[at].Name
-		}
-
-		return ""
-	}
-
 	words := map[string]string{
 		"id": strconv.FormatUint(uint64(a.ticket.ID), 10), "number": a.ticket.Number,
 		"ticketnumber": a.ticket.Number, "title": a.ticket.Title, "queue": a.queue,
 		"state": catalogWord(language, "status.", a.state), "priority": catalogWord(language, "priority.", a.priority),
-		"type": catalogWord(language, "tickettype.", a.kind), "owner": person(a.ticket.OwnerID),
-		"responsible": person(a.ticket.ResponsibleID), "contact": a.contact, "organisation": a.org,
+		"type": catalogWord(language, "tickettype.", a.kind), "owner": a.person(a.ticket.OwnerID),
+		"responsible": a.person(a.ticket.ResponsibleID), "contact": a.contact, "organisation": a.org,
 	}
 
 	for _, field := range a.fields {
@@ -589,6 +577,19 @@ func (a ticketSurroundings) words(language string) map[string]string {
 	}
 
 	return words
+}
+
+// person is the name of an account, or "" where there is none or it is gone.
+func (a ticketSurroundings) person(id *uint) string {
+	if id == nil {
+		return ""
+	}
+
+	if at := slices.IndexFunc(a.users, func(user *model.User) bool { return user.ID == *id }); at >= 0 {
+		return a.users[at].Name
+	}
+
+	return ""
 }
 
 // fieldWords are what a ticket holds of a dynamic field as a placeholder writes

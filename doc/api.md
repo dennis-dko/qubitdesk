@@ -194,6 +194,7 @@ running instance.
 | `POST` | `/api/v1/tickets/{id}/articles/{article}/attachments` | A file for an article that is there already, as multipart/form-data in `file`, at most 20 MB; an article written takes its files along in `attachments`, whoever writes it |
 | `GET` | `/api/v1/tickets/{id}/attachments/{attachment}` | A file's bytes, always as application/octet-stream, and only through its own ticket |
 | `GET` | `/api/v1/tickets/{id}/attachments/{attachment}/{name}` | The same file to be shown by a browser: a picture or a PDF under its own type and the name given, anything else as application/octet-stream |
+| `GET` | `/api/v1/tickets/{id}/print?lang=`, `/tickets/{id}/articles/{article}/print?lang=` | A ticket with everything written in it, or one of its articles, as a PDF file: pictures stand in their text, moments are the caller's, and `lang` is the language of the words around it |
 | `GET` | `/api/v1/tickets/{id}/history` | What happened to a ticket, by the names things had then |
 | `PUT/DELETE` | `/api/v1/tickets/{id}/watch` | Watching a ticket |
 | `GET` | `/api/v1/tickets/assignees?queue=` | Who a ticket in a queue can be given to |

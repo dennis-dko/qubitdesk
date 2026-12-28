@@ -357,11 +357,16 @@ const maxTicketText = 255
 // readerZone is the zone the caller reads a calendar in: their own, or the
 // installation's while they have chosen none.
 func (s *TicketApplicationService) readerZone(ctx context.Context, caller *Principal) *time.Location {
+	return zoneOf(caller, s.zone(ctx))
+}
+
+// zoneOf is readerZone where the installation's zone is known by its name.
+func zoneOf(caller *Principal, installation string) *time.Location {
 	if caller != nil && caller.User != nil {
-		return caller.User.TimezoneOf(s.zone(ctx))
+		return caller.User.TimezoneOf(installation)
 	}
 
-	return model.EffectiveTimezone("", s.zone(ctx))
+	return model.EffectiveTimezone("", installation)
 }
 
 // spanOf turns calendar days into the moments they take in zone: from the start
