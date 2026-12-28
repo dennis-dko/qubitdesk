@@ -159,10 +159,7 @@ function showPictures(shelf, pictures, first, opener) {
     type: 'button', class: 'link', 'data-step': String(by), title: words, 'aria-label': words, onclick: () => turn(by),
   }, spriteIcon(drawing, 'sign')) : null);
 
-  const shut = el('button', {
-    type: 'button', class: 'link', 'data-shut': '', title: t('action.close', 'Close'),
-    'aria-label': t('action.close', 'Close'), onclick: () => close(),
-  }, spriteIcon('icon-close', 'sign'));
+  const shut = shutButton(() => close());
 
   const overlay = el('div', { class: 'overlay picture-overlay', 'data-escape': '' },
     el('div', { class: 'overlay-card picture-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'picture-name' },
@@ -195,30 +192,11 @@ function showPictures(shelf, pictures, first, opener) {
     if (pictures.length > 1) show(at + by);
   };
 
-  const withdraw = () => {
-    openWindows.delete(withdraw);
-    document.removeEventListener('keydown', onKey);
-    overlay.remove();
-  };
-
-  const close = () => {
-    withdraw();
-    opener.focus();
-  };
-
-  const onKey = (e) => {
-    // Alt and an arrow are the browser's way back and forward.
-    if (e.altKey || e.ctrlKey || e.metaKey || overlay !== topmostOverlay()) return;
-
-    if (e.key === 'Escape') close();
-    else if (e.key === 'ArrowLeft') turn(-1);
+  const close = openWindow(overlay, opener, (e) => {
+    if (e.key === 'ArrowLeft') turn(-1);
     else if (e.key === 'ArrowRight') turn(1);
-  };
+  });
 
-  openWindows.add(withdraw);
-  document.addEventListener('keydown', onKey);
-  pressBeside(overlay, close);
-  document.body.append(overlay);
   shut.focus();
   show(at);
 }

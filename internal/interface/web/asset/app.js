@@ -17927,6 +17927,47 @@ const remove = (path, msg, after) => mutate(
 const openWindows = new Set();
 
 /**
+ * Puts a window that is neither a form nor a question over the page, and answers what puts it
+ * away again, as Escape and a press beside it do: the focus goes back to `opener`. `onKey`
+ * hears every other key while it is the window on top.
+ */
+function openWindow(overlay, opener, onKey = () => {}) {
+  const withdraw = () => {
+    openWindows.delete(withdraw);
+    document.removeEventListener('keydown', hear);
+    overlay.remove();
+  };
+
+  const close = () => {
+    withdraw();
+    opener.focus();
+  };
+
+  const hear = (e) => {
+    // Alt and an arrow are the browser's way back and forward.
+    if (e.altKey || e.ctrlKey || e.metaKey || overlay !== topmostOverlay()) return;
+
+    if (e.key === 'Escape') close();
+    else onKey(e);
+  };
+
+  openWindows.add(withdraw);
+  document.addEventListener('keydown', hear);
+  pressBeside(overlay, close);
+  document.body.append(overlay);
+
+  return close;
+}
+
+/** The cross at the head of such a window. */
+function shutButton(shut) {
+  return el('button', {
+    type: 'button', class: 'link', 'data-shut': '', title: t('action.close', 'Close'),
+    'aria-label': t('action.close', 'Close'), onclick: () => shut(),
+  }, spriteIcon('icon-close', 'sign'));
+}
+
+/**
  * Asks a yes-or-no question, and resolves to the answer.
  *
  * Replaces window.confirm, which the browser draws itself: an unstyled box
