@@ -353,7 +353,9 @@ func channelCalled(say i18n.Translator, channel model.Channel) string {
 	}
 }
 
-// sendingOf says that an answer by mail has not gone out, and nothing of one that has.
+// sendingOf says that an answer by mail has not gone out, and nothing of one that has. Why
+// it did not is kept off the paper, which is handed on: the reason names the address that
+// was turned away, and that can be one of the blind copies nobody else is to know of.
 func sendingOf(say i18n.Translator, sending *model.ArticleSending) string {
 	if sending == nil {
 		return ""
@@ -363,7 +365,7 @@ func sendingOf(say i18n.Translator, sending *model.ArticleSending) string {
 	case model.SendingWaiting:
 		return say.Text("article.sendingWaiting", "waiting to go out")
 	case model.SendingFailed:
-		return say.Text("article.sendingFailed", "not sent: {0}", sending.LastError)
+		return say.Text("print.notSent", "not sent")
 	default:
 		return ""
 	}

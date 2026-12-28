@@ -2286,6 +2286,7 @@
   "print.by": "Gedruckt von {0} am {1}",
   "print.customer": "Kundeninformation",
   "print.cutShort": "Nach Seite {0} wird nichts mehr gedruckt.",
+  "print.notSent": "nicht verschickt",
   "priority.1-very-high": "1 sehr hoch",
   "priority.2-high": "2 hoch",
   "priority.3-normal": "3 normal",
