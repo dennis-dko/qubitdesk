@@ -204,17 +204,18 @@ func (a *loginAuth) Next(_ []byte, more bool) ([]byte, error) {
 }
 
 // Temporary reports whether sending failed in a way trying again later can
-// mend: a server that did not answer, or one that answered with a reply of
-// the 4xx class, which RFC 5321 keeps for a failure that may pass.
+// mend: at a server that did not answer or could not be signed in to as it is
+// set up, which turns every message away alike until somebody puts it right, or
+// with a reply of the 4xx class, which RFC 5321 keeps for a failure that may pass.
 func Temporary(err error) bool {
-	var reply *textproto.Error
-	if errors.As(err, &reply) {
-		return reply.Code >= 400 && reply.Code < 500
+	if refusal, ok := apperror.Detail(err); ok &&
+		slices.Contains([]string{"mailUnreachable", "mailTLSFailed", "mailSignInRefused"}, refusal.Code) {
+		return true
 	}
 
-	refusal, ok := apperror.Detail(err)
+	var reply *textproto.Error
 
-	return ok && refusal.Code == "mailUnreachable"
+	return errors.As(err, &reply) && reply.Code >= 400 && reply.Code < 500
 }
 
 func unreachableServer(server model.OutgoingMail, err error) error {

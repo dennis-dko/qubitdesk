@@ -103,25 +103,41 @@ func TestAMessageIsHandedToTheOutgoingServer(t *testing.T) {
 	}
 }
 
-// A recipient the server turns away fails for good, and a server that does not
-// answer fails for now: the one is not worth trying again, the other is.
+// A recipient the server turns away for good is not worth trying again, one it puts off
+// is. So is what fails with every message alike - a server that does not answer, or a
+// password or a certificate somebody has yet to put right - or an evening with the wrong
+// password would have every answer written in it given up.
 func TestAFailedMessageSaysWhetherTryingAgainCanHelp(t *testing.T) {
-	relay := smtptest.Start(t, "", "")
-	relay.Refuse("nobody@example.com")
+	server := smtptest.Start(t, "desk@example.com", "desk-password")
+	server.Refuse("nobody@example.com")
+	server.PutOff("dora@example.com")
 
-	out := model.OutgoingMail{Host: "127.0.0.1", Port: relay.Port, Security: model.MailSecurityNone}
-	message := []byte("Subject: Hello\r\n\r\nIt works.\r\n")
+	for name, tc := range map[string]struct {
+		to, password string
+		set          func(*model.OutgoingMail)
+		code         string
+		again        bool
+	}{
+		"a recipient turned away": {"nobody@example.com", "desk-password", func(*model.OutgoingMail) {}, "mailRecipientRefused", false},
+		"a recipient put off":     {"dora@example.com", "desk-password", func(*model.OutgoingMail) {}, "mailRecipientRefused", true},
+		"a server that is not there": {"carl@example.com", "desk-password", func(out *model.OutgoingMail) {
+			out.Port = nobodyListening(t)
+		}, "mailUnreachable", true},
+		"a password changed there": {"carl@example.com", "the-old-password", func(*model.OutgoingMail) {}, "mailSignInRefused", true},
+		"a server without encryption": {"carl@example.com", "desk-password", func(out *model.OutgoingMail) {
+			out.Security = model.MailSecurityStartTLS
+		}, "mailTLSFailed", true},
+	} {
+		out := model.OutgoingMail{
+			Host: "127.0.0.1", Port: server.Port, Security: model.MailSecurityNone, Username: "desk@example.com",
+		}
+		tc.set(&out)
 
-	err := mailbox.Send(context.Background(), out, "", "desk@example.com", []string{"nobody@example.com"}, message)
-	if codeOf(err) != "mailRecipientRefused" || mailbox.Temporary(err) {
-		t.Errorf("a refused recipient answered %v, temporary %v; want it refused for good", err, mailbox.Temporary(err))
-	}
-
-	out.Port = nobodyListening(t)
-
-	err = mailbox.Send(context.Background(), out, "", "desk@example.com", []string{"carl@example.com"}, message)
-	if codeOf(err) != "mailUnreachable" || !mailbox.Temporary(err) {
-		t.Errorf("a server not there answered %v, temporary %v; want it tried again", err, mailbox.Temporary(err))
+		err := mailbox.Send(context.Background(), out, tc.password, "desk@example.com", []string{tc.to},
+			[]byte("Subject: Hello\r\n\r\nIt works.\r\n"))
+		if codeOf(err) != tc.code || mailbox.Temporary(err) != tc.again {
+			t.Errorf("%s answered %v, worth trying again: %v; want %s and %v", name, err, mailbox.Temporary(err), tc.code, tc.again)
+		}
 	}
 }
 

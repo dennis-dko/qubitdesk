@@ -31,7 +31,7 @@ type Server struct {
 
 	mu       sync.Mutex
 	received []Message
-	refused  map[string]bool
+	refused  map[string]string
 }
 
 // Option changes what a server offers.
@@ -63,7 +63,7 @@ func Start(t testing.TB, username, password string, options ...Option) *Server {
 
 	s := &Server{
 		Port: listener.Addr().(*net.TCPAddr).Port, username: username, password: password,
-		mechanisms: "PLAIN LOGIN", listener: listener, refused: map[string]bool{},
+		mechanisms: "PLAIN LOGIN", listener: listener, refused: map[string]string{},
 	}
 
 	for _, option := range options {
@@ -77,13 +77,23 @@ func Start(t testing.TB, username, password string, options ...Option) *Server {
 	return s
 }
 
-// Refuse makes the server turn a recipient away, as a server does an address
-// it has no mailbox for.
+// Refuse makes the server turn a recipient away for good, as a server does an
+// address it has no mailbox for.
 func (s *Server) Refuse(address string) {
+	s.answer(address, "550-5.1.1 No such user here.\r\n550 5.1.1 Check the address.")
+}
+
+// PutOff makes the server turn a recipient away for now, as a server does one
+// whose mailbox is full.
+func (s *Server) PutOff(address string) {
+	s.answer(address, "452 4.2.2 The mailbox is full.")
+}
+
+func (s *Server) answer(address, reply string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.refused[strings.ToLower(address)] = true
+	s.refused[strings.ToLower(address)] = reply
 }
 
 // Received is every message taken so far.
@@ -183,8 +193,8 @@ func (s *Server) converse(conn net.Conn) {
 			}
 
 			recipient := address(argument)
-			if s.isRefused(recipient) {
-				reply("550-5.1.1 No such user here.\r\n550 5.1.1 Check the address.")
+			if refusal := s.refusalOf(recipient); refusal != "" {
+				reply(refusal)
 
 				continue
 			}
@@ -315,7 +325,7 @@ func bearer(said string) (string, string, bool) {
 	return user, token, ended && cut && named
 }
 
-func (s *Server) isRefused(address string) bool {
+func (s *Server) refusalOf(address string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
