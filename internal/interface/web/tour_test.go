@@ -71,6 +71,7 @@ func TestEveryTourStepTargetsSomethingThatExists(t *testing.T) {
 var notInTheTour = map[string]string{
 	"the card holding #welcome-title": "the welcome screen, which the first step - " +
 		"the title that leads there - describes",
+	"help-card":                      "what the welcome screen helps with, whose way there the last step - the account's menu - names",
 	"glance-version":                 "a tile of the welcome screen, whose tiles the first step describes",
 	"glance-backup":                  "a tile of the welcome screen, whose tiles the first step describes",
 	"glance-changes":                 "a tile of the welcome screen, whose tiles the first step describes",
@@ -203,11 +204,10 @@ func screenCards(t *testing.T, html string) []screenCard {
 	return cards
 }
 
-// placesLedTo is every screen a place at the left, in the dock or in a menu leads to, and
-// the greeting, which the title on the bar does. Any other is one record's own, shown only
-// once the record is opened.
+// placesLedTo is every screen a place at the left, in the dock or in a menu leads to. Any
+// other is one record's own, shown only once the record is opened.
 func placesLedTo(html string) map[string]bool {
-	places := map[string]bool{"view-welcome": true}
+	places := map[string]bool{}
 	for _, place := range regexp.MustCompile(`data-view="([^"]+)"`).FindAllStringSubmatch(html, -1) {
 		places["view-"+place[1]] = true
 	}

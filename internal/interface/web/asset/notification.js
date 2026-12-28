@@ -22,12 +22,8 @@ const BROKE = { name: 'exclamation', tone: 'red' };
 /** What the reader was told before anything was asked, and once they have signed out: nothing. */
 const nothingTold = () => ({ items: [], unread: 0, notSent: [] });
 
-/**
- * Whether the reader has a bell: everybody of the staff, once they may do anything here. The
- * portal has none. Asked of the rights themselves, because can() allows everything for as long
- * as nobody is known to be there.
- */
-const hasTheBell = () => !initialPasswordPending() && me.permissions.some((right) => right !== 'portal:use');
+/** Whether the reader has a bell: everybody of the staff, once they may do anything here. The portal has none. */
+const hasTheBell = () => !initialPasswordPending() && isOfTheStaff();
 
 /** Whether anything is told to the reader about tickets, which takes an account that reads them. */
 const isToldOfTickets = () => me.authEnabled && can('tickets:read');

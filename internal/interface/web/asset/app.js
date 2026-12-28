@@ -967,6 +967,13 @@ function can(...permissions) {
 }
 
 /**
+ * Whether the reader is one of the staff: the portal is a customer's, and any other right
+ * the staff's. Asked of the rights themselves, because can() allows everything for as long
+ * as nobody is known to be there.
+ */
+const isOfTheStaff = () => me.permissions.some((right) => right !== 'portal:use');
+
+/**
  * Whether the account signed in still has the password it was given rather than
  * one of its own: an account created without one, or one whose password an
  * administrator reset.
@@ -5487,10 +5494,11 @@ function applyPermissionVisibility(root = document) {
  * An account signing in on the password somebody gave it was offered every place
  * and card its role opens, and each answered with the refusal that the password
  * has to be changed first. What a right gates goes with can(), which holds none
- * meanwhile. This is for what no right gates: the cards on My account that are
- * refused (a token) or never filled before the password is replaced (the holidays,
- * the managers, the app) - and any card still showing what the account signed in
- * before had. A card that works before the password is replaced says so with
+ * meanwhile. This is for what no right gates: the help, whose screen My account
+ * stands in for until then, and the cards on My account that are refused (a token)
+ * or never filled before the password is replaced (the holidays, the managers, the
+ * app) - and any card still showing what the account signed in before had. A card
+ * that works before the password is replaced says so with
  * data-before-password; one that does not waits, so a card added later is held back
  * until somebody decides otherwise.
  *
@@ -5508,7 +5516,7 @@ function holdForTheInitialPassword() {
     return;
   }
 
-  for (const node of $$('#view-settings [data-tab]')) {
+  for (const node of $$('#account-places [data-view="welcome"], #view-settings [data-tab]')) {
     if (node.hidden || 'beforePassword' in node.dataset) continue;
 
     node.hidden = true;
@@ -20203,7 +20211,7 @@ const TOUR_STEPS = [
     media: '(min-width: 901px)',
     title: () => t('tour.menu.title', 'Your menu'),
     text: () => t('tour.menu.text',
-      'Behind your picture: My account, Settings where your roles allow them, and signing out. '
+      'Behind your picture: My account, Settings where your roles allow them, Help, and signing out. '
       + 'That is everything; enjoy.'),
   },
   // The same on a telephone, where the picture stands in More's place and these
@@ -20214,7 +20222,7 @@ const TOUR_STEPS = [
     media: '(max-width: 900px)',
     title: () => t('tour.menu.title', 'Your menu'),
     text: () => t('tour.menu.text',
-      'Behind your picture: My account, Settings where your roles allow them, and signing out. '
+      'Behind your picture: My account, Settings where your roles allow them, Help, and signing out. '
       + 'That is everything; enjoy.'),
   },
 ];
@@ -20573,7 +20581,7 @@ function wireTour() {
  *
  * Only the walk through is left here. The greeting itself is a screen now, so it
  * needs no arranging - somebody arriving at it sees it, and somebody who wants it
- * again presses the title.
+ * again presses the title, or Help in the account's menu.
  */
 async function greetAfterSignIn() {
   await maybeWelcome();
@@ -20670,7 +20678,7 @@ function renderWelcome() {
 
   $('#welcome-text').textContent = t('welcome.text',
     'This is where requests are taken in, worked on and answered. A short walk through it takes '
-    + 'about a minute, and you can start it again at any time under My account.');
+    + 'about a minute. Help in the menu behind your picture brings you back here at any time.');
 
   // What the application is for, in the order somebody meets it. Only the points
   // this person can actually act on: a list that promises something somebody cannot
@@ -20693,6 +20701,8 @@ function renderWelcome() {
   // nothing left to walk through. Offering it anyway would open an empty tour, which
   // is a worse first impression than not offering one.
   $('#welcome-tour').hidden = applicableTourSteps().length === 0;
+
+  drawTheHelp();
 
   // Where this person put the tiles, before any of them is drawn into it - and
   // not while a tile is in somebody's hand, which this would snap back.

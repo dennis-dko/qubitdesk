@@ -122,8 +122,9 @@ cannot reach, so nobody is shown a tab they do not
 have, and the highlight points at the real control rather than a picture of one.
 
 It is offered once. Declining counts, the same way skipping does, and it can be
-restarted any time from *My account*. "Seen" is stored on the user, so a second
-device does not mean a second introduction.
+restarted any time from *My account*, or from the welcome screen, which *Help* in
+the menu behind your picture leads back to. "Seen" is stored on the user, so a
+second device does not mean a second introduction.
 
 The **built-in administrator** is offered it too, once the setup wizard is done
 and a password chosen - never while the wizard is up, because being walked

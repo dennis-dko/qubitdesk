@@ -149,6 +149,14 @@
         </mask>
         <circle cx="12" cy="12" r="9.4" fill="currentColor" mask="url(#icon-account-cut)"/>
       </symbol>
+      <symbol id="icon-help" viewBox="0 0 24 24">
+        <mask id="icon-help-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+          <rect width="24" height="24" fill="#fff"/>
+          <path d="M9.4 9.5a2.6 2.6 0 1 1 3.7 2.4c-.8.4-1.1.9-1.1 1.7" fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="12" cy="16.7" r="1.2" fill="#000"/>
+        </mask>
+        <circle cx="12" cy="12" r="9.2" fill="currentColor" mask="url(#icon-help-cut)"/>
+      </symbol>
       <symbol id="icon-admin" viewBox="0 0 24 24">
         <mask id="icon-admin-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
           <rect width="24" height="24" fill="#fff"/>
@@ -459,7 +467,8 @@
             <p id="account-head" class="account-head"></p>
             <!-- The account's own places rather than the bar's: My account, and
                  Settings where the role may open them - the maintainer's choice
-                 on 2026-12-03, to keep the bar to the places work is done in.
+                 on 2026-12-03, to keep the bar to the places work is done in -
+                 and the help, which is the greeting with what stands under it.
                  Still tabs, so the screen on show is marked and a right still
                  hides what it gates, wherever they stand. Settings is every
                  area that sets the installation up, and is offered to a role
@@ -468,6 +477,7 @@
             <nav id="account-places" class="account-places" data-i18n-aria="nav.accountPlaces" aria-label="Your account">
               <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
               <button class="tab" data-view="administration" id="tab-admin" hidden data-perm="settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+              <button class="tab" data-view="welcome" data-i18n="nav.help">Help<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-help"/></svg></button>
             </nav>
             <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
           </div>
@@ -864,7 +874,8 @@
          It used to be a modal on a first sign-in and a card wedged above the
          first screen afterwards, which meant the only two ways to read it were
          to be new or to have just arrived - and neither could be gone back to.
-         A screen can: the title in the header leads here from anywhere. -->
+         A screen can: the title in the header leads here from anywhere, and so
+         does Help in the account's menu. -->
     <section id="view-welcome" class="view" hidden>
       <div class="card">
         <h2 id="welcome-title"></h2>
@@ -875,6 +886,12 @@
           <button type="button" id="welcome-continue" data-i18n="welcome.continue">Get started</button>
           <button type="button" class="secondary" id="welcome-tour" data-i18n="welcome.tour">Show me around</button>
         </div>
+        <div class="muted welcome-version" id="welcome-version" hidden></div>
+      </div>
+
+      <div class="card" id="help-card">
+        <h2 data-i18n="help.title">Help, tips and tricks</h2>
+        <div class="help-groups" id="help-groups"></div>
       </div>
 
       <!-- The tiles under the greeting, each a card of its own and each where its
@@ -4472,6 +4489,7 @@
   <script src="/address.js"></script>
   <script src="/frame.js"></script>
   <script src="/quickbar.js"></script>
+  <script src="/help.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

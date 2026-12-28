@@ -50,7 +50,8 @@ func TestTheInstallCardOffersTheAndroidAppAsACode(t *testing.T) {
 	}
 }
 
-// Inside the Android app the card is not there: it offers the app being used.
+// Inside the Android app the card is not there, nor the help's way to it: it offers the app
+// being used.
 func TestTheInstallCardIsNotInTheAndroidApp(t *testing.T) {
 	t.Parallel()
 
@@ -84,4 +85,8 @@ func TestTheInstallCardIsNotInTheAndroidApp(t *testing.T) {
 		t.Errorf("inside the Android app the card is put away %v and its tab offered %v, want the card away and no tab",
 			state.Hidden, state.Tab)
 	}
+
+	p.showView("welcome")
+	p.waitEvaluates("the groups of the help inside the app",
+		`[...document.querySelectorAll('#help-groups h3')].map((group) => group.textContent).join(', ')`, "Community, Tips")
 }
