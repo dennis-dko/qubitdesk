@@ -13,9 +13,9 @@ import (
 // oneLine is how high the bar may be: its controls and their air, in one line.
 const oneLine = 72
 
-// barReading is whether any of the six things on the bar - the mark, the title, the
-// search, the counters, the way to a new record and the account's name - lies over
-// another, how high the bar is, and how wide the page has become.
+// barReading is whether any of the seven things on the bar - the mark, the title, the
+// search, the star, the counters, the way to a new record and the account's name - lies
+// over another, how high the bar is, and how wide the page has become.
 type barReading struct {
 	Overlaps  []string `json:"overlaps"`
 	Height    float64  `json:"height"`
@@ -61,6 +61,7 @@ func (p *page) readBar() barReading {
 			'the mark': mark,
 			'the title': title,
 			'the search': document.querySelector('.search-box'),
+			'the star': document.querySelector('#favourites-open'),
 			'the counters': document.querySelector('#ticket-counters'),
 			'a new record': document.querySelector('#create'),
 			'the name': document.querySelector('#who'),
@@ -126,8 +127,9 @@ func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 			for _, name := range []string{"", "Maximiliane Freifrau von und zu Beispielhausen"} {
 				if name != "" {
 					// A name and numbers the installation did not choose and cannot shorten.
-					p.run("a long name and many tickets", chromedp.Evaluate(fmt.Sprintf(`(() => {
+					p.run("a long name, many searches and many tickets", chromedp.Evaluate(fmt.Sprintf(`(() => {
 						document.querySelector('#who strong').textContent = %q;
+						document.querySelector('#favourites strong').textContent = '128';
 						for (const count of document.querySelectorAll('#ticket-counters strong')) count.textContent = '1,284';
 					})()`, name), nil))
 				}

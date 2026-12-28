@@ -40,13 +40,12 @@ func TestASearchSharedFromTheTicketListIsOfferedToTheOtherAgents(t *testing.T) {
 	p.settled()
 	p.settleWelcome()
 
-	// The searches the other agents share include Ticket Substitute, which an
-	// installation shares in the built-in administrator's name from its first
-	// day; what is asked here is that the one this case shared is offered too.
+	// Ticket Substitute is shared in the built-in administrator's name from an
+	// installation's first day.
 	p.run("open the tickets", p.openScreen("tickets"))
-	p.waitEvaluates("the shared search offered under its owner's name",
-		`[...document.querySelectorAll('#ticket-saved .lane-name')].map((name) => name.textContent)
-			.filter((name) => !name.endsWith(': Ticket Substitute')).join('|')`, "Shared by System Administrator: Jams")
+	p.waitEvaluates("the shared searches under their owner's name",
+		`[...document.querySelectorAll('#ticket-saved > li')].map((line) => line.textContent).join(' | ')`,
+		"Shared searches | (System Administrator) - Jams | (System Administrator) - Ticket Substitute")
 
 	if offered := p.count("#ticket-saved .row-more"); offered != 0 {
 		t.Errorf("%d of the other agents' searches offer something to do to them; want them to be run and nothing else",

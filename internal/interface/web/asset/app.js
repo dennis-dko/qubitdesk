@@ -3567,6 +3567,8 @@ function menuBehind(more, menu) {
   });
 
   more.addEventListener('keydown', (e) => {
+    // The focus stays here while the menu holds no line to go to.
+    if (e.key === 'Escape' && rowMenuOpen?.menu === menu) return walkRowMenu(e, menu);
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
 
     e.preventDefault();
@@ -19481,13 +19483,14 @@ const TOUR_STEPS = [
       + 'roles allow.'),
   },
   {
-    target: '#ticket-counters',
+    target: '#bar-lists',
     view: null,
     permission: 'tickets:read',
-    title: () => t('tour.counters.title', 'Your tickets, counted'),
+    title: () => t('tour.counters.title', 'Your searches and your tickets'),
     text: () => t('tour.counters.text',
-      'How many tickets you work on, watch and hold locked, whatever screen you are on. The small number '
-      + 'on one says in how many of them something new was written. Each number opens its tickets.'),
+      'The star holds the searches you kept and those shared with you. Beside it stands how many tickets '
+      + 'you work on, watch and hold locked; the small number on one says in how many of them something '
+      + 'new was written. Each opens its tickets from whatever screen you are on.'),
   },
   {
     target: '#form-quick-search',

@@ -202,22 +202,30 @@ func (p *page) enterThePortalAs(address string) {
 func adminSession(t *testing.T, p *page) *http.Client {
 	t.Helper()
 
+	return sessionOf(t, p, harness.AdminEmail, adminPassword)
+}
+
+// sessionOf is a second client signed in to an account, for what somebody else does
+// beside the page.
+func sessionOf(t *testing.T, p *page, email, password string) *http.Client {
+	t.Helper()
+
 	jar, err := cookiejar.New(nil)
 	if err != nil {
-		t.Fatalf("cannot hold the administrator's cookies: %v", err)
+		t.Fatalf("cannot hold the cookies of %s: %v", email, err)
 	}
 
 	client := &http.Client{Jar: jar, Timeout: 20 * time.Second}
 
 	visit, err := client.Get(p.app.BaseURL())
 	if err != nil {
-		t.Fatalf("cannot open the page as an administrator would: %v", err)
+		t.Fatalf("cannot open the page as %s would: %v", email, err)
 	}
 
 	_ = visit.Body.Close()
 
 	adminCall(t, client, p.app.BaseURL(), http.MethodPost, "/auth/login", map[string]any{
-		"email": harness.AdminEmail, "password": adminPassword,
+		"email": email, "password": password,
 	})
 
 	return client

@@ -69,6 +69,19 @@ function drawTicketCounters(counted) {
   backToTheNumber();
 }
 
+/**
+ * What a button on the bar shows of a list: its icon, a word where the bar has room for
+ * one, in More's sheet its whole name, and how many there are in it.
+ */
+function listOnTheBar({ icon, word, label }, count) {
+  return [
+    iconOf(icon),
+    ...(word ? [el('span', { class: 'counter-word', text: word() })] : []),
+    el('span', { class: 'counter-name', text: label() }),
+    el('strong', { text: fmtCount(count) }),
+  ];
+}
+
 /** One counter: how many tickets are in its list, and over that, while there are any, how many hold something new. */
 function ticketCounter({ icon, query, word, label, news }, { all, unread }) {
   const opens = (asked) => ({
@@ -79,11 +92,7 @@ function ticketCounter({ icon, query, word, label, news }, { all, unread }) {
   const newOnes = `${news()}: ${fmtCount(unread)}`;
 
   return el('span', { class: 'counter' },
-    el('button', { ...opens(query), class: 'counter-all', title: label() },
-      iconOf(icon),
-      el('span', { class: 'counter-word', text: word() }),
-      el('span', { class: 'counter-name', text: label() }),
-      el('strong', { text: fmtCount(all) })),
+    el('button', { ...opens(query), class: 'counter-all', title: label() }, ...listOnTheBar({ icon, word, label }, all)),
     unread ? el('button', { ...opens(withNews(query)), class: 'counter-new', title: newOnes, 'aria-label': newOnes },
       el('span', { class: 'unread-mark', text: fmtCount(unread) })) : null);
 }

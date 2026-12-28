@@ -340,14 +340,14 @@ function placeTheAccount() {
 
   const parts = ['#account-places', '#logout'].map((part) => $(part)).filter(Boolean);
   const search = $('#form-quick-search');
-  const counters = $('#ticket-counters');
+  const lists = $('#bar-lists');
 
   if (TELEPHONE.matches) {
-    tabs.prepend(head, search, counters);
+    tabs.prepend(head, search, lists);
     foot.append(...parts);
   } else {
     $('.topbar-side-end').before(search);
-    $('.topbar-side-end').prepend(counters);
+    $('.topbar-side-end').prepend(lists);
     controls.prepend(head);
     controls.append(...parts);
   }
@@ -424,7 +424,7 @@ function wireBarFitting() {
   if (typeof MutationObserver === 'function') {
     const watch = new MutationObserver(ask);
 
-    for (const part of ['#form-quick-search', '#ticket-counters', '#create-here', '#who', '#app-title', '#brand-logo']) {
+    for (const part of ['#form-quick-search', '#bar-lists', '#create-here', '#who', '#app-title', '#brand-logo']) {
       const element = $(part);
 
       if (element) {

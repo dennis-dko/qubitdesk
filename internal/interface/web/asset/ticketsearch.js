@@ -111,34 +111,80 @@ function showTheCriteria(open) {
 
 /** Reads the searches the agent kept and those the other agents share, and draws them. */
 async function loadSavedSearches() {
-  const list = $('#ticket-saved');
-  const newest = beginLoad(list);
+  const newest = beginLoad($('#ticket-saved'));
   const kept = await api('/me/ticket-searches');
   if (!newest()) return;
 
-  cache.savedSearches = kept?.items ?? [];
-  if (rowMenuOpen && list.contains(rowMenuOpen.menu)) closeRowMenu();
+  cache.savedSearches = (kept?.items ?? []).sort((a, b) => savedSearchName(a).localeCompare(savedSearchName(b)));
+  redrawable('saved-searches', drawSavedSearches);
+}
 
+/** Draws the searches kept, the agent's own before those shared with them: beside the list, and on the bar from every screen. */
+function drawSavedSearches() {
+  const groups = [
+    { said: t('ticket.mySearches', 'My searches'), searches: cache.savedSearches.filter((search) => search.mine) },
+    { said: t('ticket.sharedSearches', 'Shared searches'), searches: cache.savedSearches.filter((search) => !search.mine) },
+  ].filter(({ searches }) => searches.length);
+
+  drawTheSearchesBesideTheList(groups);
+  drawFavourites(groups);
+}
+
+/** What says that no search is kept, and how one is. */
+const noSearchKept = () => t('ticket.noneSaved', 'None yet. A search is kept in the ticket list, under its criteria.');
+
+function drawTheSearchesBesideTheList(groups) {
+  const list = $('#ticket-saved');
   const backToTheSearch = keepFocusIn(list);
 
-  list.replaceChildren(...[true, false].flatMap((mine) => cache.savedSearches.filter((search) => search.mine === mine))
-    .map(savedSearchItem));
+  if (rowMenuOpen && list.contains(rowMenuOpen.menu)) closeRowMenu();
 
-  if (!cache.savedSearches.length) {
-    list.append(el('li', { class: 'muted', text: t('ticket.noneSaved', 'None yet. A search is kept under its criteria.') }));
-  }
+  list.replaceChildren(...groups.flatMap(({ said, searches }) => [
+    el('li', { class: 'lane-group', text: said }), ...searches.map(savedSearchItem),
+  ]));
+  if (!groups.length) list.append(el('li', { class: 'muted', text: noSearchKept() }));
 
   markWhatIsAsked();
   backToTheSearch();
 }
 
-/** A kept search to show the tickets of: the agent's own with what can be done to it, another agent's with whose it is. */
-function savedSearchItem(search) {
-  if (!search.mine) {
-    const whose = fillIn(t('ticket.sharedBy', 'Shared by {0}: {1}'), [search.ownerName, search.name]);
+/** Offers the searches kept on the bar, each showing its tickets in the list from whatever screen is on show. */
+function drawFavourites(groups) {
+  const open = $('#favourites-open');
+  const menu = $('#favourites-menu');
+  const label = () => t('favourite.title', 'Favourites');
 
-    return el('li', { class: 'muted' }, lanePick(search.query, whose));
-  }
+  if (rowMenuOpen?.menu === menu) closeRowMenu({ focus: true });
+
+  open.title = label();
+  open.setAttribute('aria-label', `${label()}: ${fmtCount(cache.savedSearches.length)}`);
+  open.replaceChildren(...listOnTheBar({ icon: { name: 'star', tone: 'yellow' }, label }, cache.savedSearches.length));
+
+  menu.setAttribute('aria-label', label());
+  menu.replaceChildren(...groups.map(({ said, searches }) => barGroup(said, searches.map(favouriteLine))));
+  if (!groups.length) menu.append(el('p', { class: 'row-menu-none', text: noSearchKept() }));
+}
+
+/** One kept search as a line of the favourites. */
+function favouriteLine(search) {
+  return el('button', {
+    type: 'button',
+    class: 'link',
+    role: 'menuitem',
+    tabindex: '-1',
+    'data-tickets': search.query,
+    onclick: () => { showNavigationMenu(false); openTicketList(search.query); },
+  }, spriteIcon('icon-search'), el('span', { class: 'row-menu-name', text: savedSearchName(search) }));
+}
+
+/** What a kept search is called, one of another agent's with whose it is. */
+function savedSearchName({ mine, ownerName, name }) {
+  return mine ? name : `(${ownerName}) - ${name}`;
+}
+
+/** A kept search to show the tickets of, the agent's own with what can be done to it. */
+function savedSearchItem(search) {
+  if (!search.mine) return el('li', {}, lanePick(search.query, savedSearchName(search)));
 
   const row = el('div', { class: 'lane-row' }, lanePick(search.query, search.name,
     search.shared ? el('span', { class: 'lane-count', text: t('ticket.shared', 'shared') }) : null));
@@ -257,6 +303,8 @@ function forgetTheTicketSearch() {
   searchInHand = 0;
 
   $('#ticket-saved').replaceChildren();
+  $('#favourites-open').replaceChildren();
+  $('#favourites-menu').replaceChildren();
   $$('#form-ticket-filter [data-passing]').forEach((option) => option.remove());
   resetSavedSearchForm();
   showTheCriteria(false);
@@ -296,6 +344,7 @@ function wireTicketSearch() {
   $('#ticket-search-more').addEventListener('click', () => showTheCriteria($('#ticket-search').hidden));
   $('#ticket-search-clear').addEventListener('click', () => showTickets(null));
 
+  menuBehind($('#favourites-open'), $('#favourites-menu'));
   $('#ticket-saved-new').addEventListener('click', saveWhatIsListed);
   saved.addEventListener('submit', (e) => { e.preventDefault(); keepSearch(saved); });
   $('#ticket-saved-cancel').addEventListener('click', resetSavedSearchForm);

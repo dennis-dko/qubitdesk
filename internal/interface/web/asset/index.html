@@ -417,10 +417,17 @@
       </form>
 
       <span class="topbar-side topbar-side-end">
-        <!-- The reader's own tickets, counted: drawn by ticketcounter.js for an
-             account that works on tickets, and moved into More's sheet on a
-             telephone by placeTheAccount. -->
-        <div id="ticket-counters" class="ticket-counters" role="group" data-i18n-aria="counter.label" aria-label="Your tickets" hidden></div>
+        <!-- The reader's own, from every screen: the searches kept to find tickets
+             with, drawn by ticketsearch.js, and their tickets counted, by
+             ticketcounter.js. Moved into More's sheet together on a telephone, by
+             placeTheAccount. -->
+        <div id="bar-lists" class="bar-lists">
+          <span id="favourites" class="counter" data-perm="tickets:read">
+            <button type="button" id="favourites-open" class="counter-all" aria-haspopup="menu" aria-expanded="false"></button>
+            <div id="favourites-menu" class="row-menu" role="menu" popover="manual" hidden></div>
+          </span>
+          <div id="ticket-counters" class="ticket-counters" role="group" data-i18n-aria="counter.label" aria-label="Your tickets" hidden></div>
+        </div>
 
         <!-- What is begun from every screen: a record of the place on show, and
              behind the arrow one of any other, filled by quickbar.js with what the

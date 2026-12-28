@@ -161,8 +161,8 @@ func TestOnATelephoneTheCountersStandBehindMore(t *testing.T) {
 	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#tabs > *')].filter((part) => part.checkVisibility())
 		.map((part) => part.id || 'place').join(' ').replace(/place( place)*/, 'places'))`, &order)
 
-	if order != "account-head form-quick-search ticket-counters places sheet-account" {
-		t.Errorf("More's sheet holds %q; want whose account it is, the search, its tickets, the places and the account's own", order)
+	if order != "account-head form-quick-search bar-lists places sheet-account" {
+		t.Errorf("More's sheet holds %q; want whose account it is, the search, its lists, the places and the account's own", order)
 	}
 
 	p.run("the ones with something new", p.click(`#ticket-counters [title^="My tickets with new articles"]`))
@@ -276,11 +276,11 @@ func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 	p.waitUntil("they no longer do", `!(`+theWordsFit+`)`)
 }
 
-// Nobody is given the counters who has no tickets to work on: not a customer, who
-// follows theirs in the portal, and not whoever comes to the sign-in screen after
-// an agent has left it - where the numbers would be the last account's. Nor is the
-// server asked for them, which refuses a customer, or where sign-in is switched off
-// and no ticket is anybody's own.
+// Nobody is given the counters, or the searches kept, who has no tickets to work on: not
+// a customer, who follows theirs in the portal, and not whoever comes to the sign-in
+// screen after an agent has left it - where they would be the last account's. Nor is the
+// server asked for the counters, which refuses a customer, or where sign-in is switched
+// off and no ticket is anybody's own.
 func TestNobodyWithoutTicketsIsGivenTheCounters(t *testing.T) {
 	t.Parallel()
 
@@ -291,8 +291,8 @@ func TestNobodyWithoutTicketsIsGivenTheCounters(t *testing.T) {
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
-	if left := p.text("#ticket-counters"); left != "" || p.visible("#ticket-counters") {
-		t.Errorf("after signing out the bar still holds the counters %q", left)
+	if left := p.text("#bar-lists"); strings.TrimSpace(left) != "" || p.visible("#bar-lists") {
+		t.Errorf("after signing out the bar still holds the lists %q", left)
 	}
 
 	p.signIn("customer@example.com", "a-customers-password-1")
@@ -315,7 +315,7 @@ func TestNobodyWithoutTicketsIsGivenTheCounters(t *testing.T) {
 		}
 	}
 
-	if left := p.text("#ticket-counters"); left != "" || p.visible("#ticket-counters") {
-		t.Errorf("a customer is given the counters %q", left)
+	if left := p.text("#bar-lists"); strings.TrimSpace(left) != "" || p.visible("#bar-lists") {
+		t.Errorf("a customer is given the lists %q", left)
 	}
 }

@@ -373,8 +373,8 @@ func TestOnATelephoneTheSearchStandsBehindMore(t *testing.T) {
 	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#tabs > *')].filter((part) => part.checkVisibility())
 		.slice(0, 3).map((part) => part.id).join(' '))`, &order)
 
-	if order != "account-head form-quick-search ticket-counters" {
-		t.Errorf("More's sheet begins with %q; want whose account it is, the search and its tickets", order)
+	if order != "account-head form-quick-search bar-lists" {
+		t.Errorf("More's sheet begins with %q; want whose account it is, the search and its lists", order)
 	}
 
 	if small := p.tooSmallToPress("#form-quick-search"); len(small) > 0 {

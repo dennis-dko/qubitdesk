@@ -404,11 +404,13 @@ body {
   .search-box > .link { width: 44px; }
 }
 
-/* The reader's own tickets, counted: a pill for each list with its word and how
-   many tickets are in it, and on its corner how many of them hold something new,
-   which opens those alone. Laid over the corner rather than beside it, so that an
-   article coming in moves nothing on the bar. */
-.ticket-counters { --new: 28px; display: flex; gap: 12px; }
+/* The reader's own lists: a pill for the searches they kept, and one for each list of
+   their tickets with its word and how many tickets are in it, and on its corner how many
+   of them hold something new, which opens those alone. Laid over the corner rather than
+   beside it, so that an article coming in moves nothing on the bar. */
+.bar-lists { --new: 28px; --apart: 12px; }
+.bar-lists, .ticket-counters { display: flex; gap: var(--apart); }
+.bar-lists:not(:has(> :not([hidden]))), .counter:has(> .counter-all:empty) { display: none; }
 .counter { display: inline-flex; position: relative; }
 
 .counter-all {
@@ -426,7 +428,8 @@ body {
 }
 
 .counter-all > strong { font-variant-numeric: tabular-nums; }
-.counter-all > .sign { display: none; margin: 0; }
+.counter-all > .sign { margin: 0; }
+.counter-all:has(> .counter-word) > .sign { display: none; }
 .counter-name { display: none; }
 
 .counter-new {
@@ -445,7 +448,7 @@ body {
 
 /* An icon in the place of each word, which a screen reader is still told. */
 .compact .counter-all { padding: 0 12px; }
-.compact .counter-all > .sign { display: block; }
+.compact .counter-all:has(> .counter-word) > .sign { display: block; }
 .bare > .topbar-middle { flex: none; }
 
 .compact .counter-word, .bare #app-title-text {
@@ -461,7 +464,7 @@ body {
 }
 
 @media (pointer: coarse) {
-  .ticket-counters { --new: 44px; gap: 24px; }
+  .bar-lists { --new: 44px; --apart: 24px; }
   .counter-all { min-height: 44px; }
 }
 
@@ -2211,7 +2214,7 @@ body:has(.form-overlay) { overflow: hidden; }
 /* A line of the menu rather than a chip: what is offered in a list is chosen
    from it, and a row of tinted chips stacked in a menu read as buttons. */
 .export-menu > button.link,
-.row-menu > button.link {
+:is(.row-menu, .row-menu-group) > button.link {
   background: none;
   border-radius: 10px;
   color: var(--text);
@@ -2223,17 +2226,17 @@ body:has(.form-overlay) { overflow: hidden; }
 }
 
 .export-menu > button.link:focus-visible,
-.row-menu > button.link:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+:is(.row-menu, .row-menu-group) > button.link:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
 
 @media (hover: hover) {
   .export-menu > button.link:hover,
-  .row-menu > button.link:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+  :is(.row-menu, .row-menu-group) > button.link:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 }
 
 /* Each action with its mark before its word, and the word beginning in a
    capital as a menu's lines do: the row wrote it small, as a word in running
    text. The destructive one in its colour, apart from the rest. */
-.row-menu > button.link {
+:is(.row-menu, .row-menu-group) > button.link {
   align-items: center;
   display: flex;
   gap: 10px;
@@ -2241,7 +2244,7 @@ body:has(.form-overlay) { overflow: hidden; }
 
 .row-menu > button.link.danger { color: var(--danger); }
 
-.row-menu > button.link > svg,
+:is(.row-menu, .row-menu-group) > button.link > svg,
 .row-menu-blank {
   fill: currentColor;
   flex: none;
@@ -2253,6 +2256,17 @@ body:has(.form-overlay) { overflow: hidden; }
 .row-menu-word { display: inline-block; }
 
 .row-menu-word::first-letter { text-transform: uppercase; }
+
+/* What somebody named themself, written as they wrote it and folded where it is long. */
+.row-menu-name { overflow-wrap: anywhere; padding-block: 6px; white-space: normal; }
+
+/* Lines under a heading of their own. */
+.row-menu-group { display: flex; flex-direction: column; gap: 2px; }
+.row-menu-group + .row-menu-group { margin-top: 6px; }
+.row-menu-head, .row-menu-none { color: var(--muted); font-size: 13px; margin: 0; padding: 6px 14px; }
+.row-menu-head { font-weight: 600; }
+
+#favourites-menu { max-width: min(380px, calc(100vw - 16px)); }
 
 .row-menu-line {
   background: var(--border);
@@ -2447,6 +2461,7 @@ main:has(> #view-tickets:not([hidden])) { max-width: none; }
 .lane-pick[aria-current="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
 .lane-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .lane-count { color: var(--muted); flex: none; font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 400; }
+.lane-group { color: var(--muted); font-size: 13px; font-weight: 600; padding: 6px 10px 2px; }
 
 .lane-fold {
   background: none;
@@ -5682,7 +5697,7 @@ a.tab {
 
   /* The account is in the dock, so the bar holds the mark, the title and the way
      to a new record, whose word there is no room for. */
-  .account, .topbar-row > .quick-search, .topbar-side-end > .ticket-counters { display: none; }
+  .account, .topbar-row > .quick-search, .topbar-side-end > .bar-lists { display: none; }
 
   .create-link { height: 44px; justify-content: center; padding: 0; width: 44px; }
   .create-link > svg, #create-more > svg { height: 20px; width: 20px; }
@@ -5818,17 +5833,17 @@ a.tab {
   #tabs > .quick-search { height: var(--control); margin: 0 0 8px; }
   .search-box > .link { width: 44px; }
 
-  /* The counters under that, a line each by the list's whole name: its icon
+  /* The lists under that, a line each by the list's whole name: its icon
      where the places have theirs, its number at the end, and behind that, under
      a thumb of its own, how many hold something new. */
-  #tabs > .ticket-counters {
+  #tabs > .bar-lists {
+    --apart: 2px;
     --new: 44px;
     border-bottom: 1px solid var(--border);
-    flex-direction: column;
-    gap: 2px;
     margin-bottom: 4px;
     padding-bottom: 6px;
   }
+  .bar-lists, .ticket-counters { flex-direction: column; }
   .counter { display: grid; grid-template-columns: minmax(0, 1fr) 44px; }
   .counter-all {
     background: none;
@@ -5841,7 +5856,7 @@ a.tab {
     text-align: start;
     white-space: normal;
   }
-  .counter-all > .sign { display: block; }
+  .counter-all:has(> .counter-word) > .sign { display: block; }
   .counter-all > strong { margin-inline-start: auto; }
   .counter-word { display: none; }
   .counter-name { display: inline; }
@@ -6245,7 +6260,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   }
 
   .text-tool { height: 44px; min-width: 38px; }
-  :is(.row-menu, .export-menu, .text-menu) > button.link { min-height: 44px; }
+  :is(.row-menu, .row-menu-group, .export-menu, .text-menu) > button.link { min-height: 44px; }
   .size-grid { grid-template-columns: repeat(8, 32px); }
   .size-cell { height: 32px; }
   .icon-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
