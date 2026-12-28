@@ -135,9 +135,16 @@ func (r *NotificationRepository) MarkRead(ctx context.Context, userID, id uint, 
 	return count > 0, nil
 }
 
-func (r *NotificationRepository) MarkAllRead(ctx context.Context, userID uint, at time.Time) error {
-	if _, err := r.exec(ctx, "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL",
-		at.UTC(), userID); err != nil {
+func (r *NotificationRepository) MarkAllRead(ctx context.Context, userID, ticketID uint, at time.Time) error {
+	statement := "UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL"
+	args := []any{at.UTC(), userID}
+
+	if ticketID != 0 {
+		statement += " AND ticket_id = ?"
+		args = append(args, ticketID)
+	}
+
+	if _, err := r.exec(ctx, statement, args...); err != nil {
 		return apperror.Internal(err)
 	}
 

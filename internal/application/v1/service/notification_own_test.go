@@ -54,7 +54,7 @@ func TestAnAgentReadsWhatTheyWereTold(t *testing.T) {
 		t.Errorf("Bob marking Ada's notification read was answered %v; want not found", err)
 	}
 
-	if err := n.notifications.MarkAllRead(ctx, bob); err != nil {
+	if err := n.notifications.MarkAllRead(ctx, bob, 0); err != nil {
 		t.Fatal(err)
 	}
 
@@ -64,6 +64,46 @@ func TestAnAgentReadsWhatTheyWereTold(t *testing.T) {
 
 	if _, unread, _ = n.notifications.Mine(ctx, n.admin, 0); unread != 2 || !strings.HasPrefix(n.admin.User.Name, "Ada") {
 		t.Errorf("Bob marking his own read left Ada %d unread", unread)
+	}
+}
+
+// Everything an agent was told about one ticket is marked read at once, which is
+// what opening it does: what they were told about another stays unread, and so does
+// what a colleague was told about the same one.
+func TestWhatWasToldAboutATicketIsReadTogether(t *testing.T) {
+	ctx := context.Background()
+	n := newNotifying(t)
+
+	n.define(t, command.NotificationDefinitionCommand{
+		Name: ptr("Opened"), Events: &[]string{"TicketCreate"}, Recipients: &[]string{"AgentWritePermissions"},
+	})
+	n.define(t, command.NotificationDefinitionCommand{
+		Name: ptr("Said again"), Events: &[]string{"TicketCreate"}, Recipients: &[]string{"AgentWritePermissions"},
+	})
+
+	printer := n.open(t, n.agent, n.desk, "Printer")
+	n.open(t, n.agent, n.desk, "Scanner")
+
+	bob := &service.Principal{User: n.bob}
+
+	if err := n.notifications.MarkAllRead(ctx, bob, printer.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	mine, unread, err := n.notifications.Mine(ctx, bob, 0)
+	if err != nil || len(mine) != 4 || unread != 2 {
+		t.Fatalf("Bob reads %d notifications, %d of them unread, %v; want four, the scanner's two unread",
+			len(mine), unread, err)
+	}
+
+	for _, told := range mine {
+		if about := told.TicketID == printer.ID; about != (told.ReadAt != nil) {
+			t.Errorf("a notification about the printer %v was read at %v", about, told.ReadAt)
+		}
+	}
+
+	if _, unread, _ := n.notifications.Mine(ctx, n.admin, 0); unread != 4 {
+		t.Errorf("Bob reading his own left Ada %d unread, want her four", unread)
 	}
 }
 

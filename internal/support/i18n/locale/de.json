@@ -1388,6 +1388,7 @@
   "field.targetObject": "Mit",
   "field.text": "Wörter im Ticket",
   "field.theme": "Erscheinungsbild",
+  "field.ticket": "Ticket",
   "field.tiles": "Kacheln",
   "field.times": "Uhrzeiten",
   "field.timezone": "Zeitzone",

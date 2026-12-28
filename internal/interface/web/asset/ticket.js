@@ -66,7 +66,9 @@ async function openTicket(id, how) {
   $('#ticket-detail').hidden = false;
   showRecord('tickets', ticket.id, how);
 
-  await Promise.all([readWhatIsOpen(), drawTicketLinks(ticket), drawTicketAside(ticket, articlesShown)]);
+  await Promise.all([
+    readWhatIsOpen(), readWhatWasTold(ticket.id), drawTicketLinks(ticket), drawTicketAside(ticket, articlesShown),
+  ]);
 }
 
 /**

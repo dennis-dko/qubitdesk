@@ -169,12 +169,12 @@ func (r *NotificationRepository) MarkRead(_ context.Context, userID, id uint, at
 	return false, nil
 }
 
-func (r *NotificationRepository) MarkAllRead(_ context.Context, userID uint, at time.Time) error {
+func (r *NotificationRepository) MarkAllRead(_ context.Context, userID, ticketID uint, at time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	for i, n := range r.sent {
-		if n.UserID == userID && n.ReadAt == nil {
+		if n.UserID == userID && n.ReadAt == nil && (ticketID == 0 || n.TicketID == ticketID) {
 			r.sent[i].ReadAt = &at
 		}
 	}

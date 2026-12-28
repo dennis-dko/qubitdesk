@@ -191,14 +191,20 @@ func (h *NotificationHandler) Choose(c *gofr.Context) (any, error) {
 	return map[string]string{"status": "chosen"}, nil
 }
 
-// MarkAllRead handles PUT /api/v1/me/notifications/read.
+// MarkAllRead handles PUT /api/v1/me/notifications/read, all of them or those
+// about the ticket it names.
 func (h *NotificationHandler) MarkAllRead(c *gofr.Context) (any, error) {
 	caller, err := h.authz.Require(c, model.PermTicketRead)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := h.notifications.MarkAllRead(c, caller); err != nil {
+	ticket, err := queryUint(c, "ticket")
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
+	if err := h.notifications.MarkAllRead(c, caller, ticket); err != nil {
 		return nil, toHTTPError(err)
 	}
 

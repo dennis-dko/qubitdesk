@@ -112,6 +112,10 @@ func TestAnOpenedTicketIsSentToTheAgentsAroundIt(t *testing.T) {
 	agnes.must(agnes.api(http.MethodPut, "/me/notifications/read", nil), http.StatusOK)
 	agnes.must(agnes.api(http.MethodGet, "/me/export", nil), http.StatusOK)
 
+	if got := errorCode(t, agnes.api(http.MethodPut, "/me/notifications/read?ticket=some", nil)); got != "invalidFields" {
+		t.Errorf("reading what was told about a ticket that is no number was refused as %q", got)
+	}
+
 	for limit, code := range map[string]string{"101": "pageSizeTooLarge", "some": "invalidFields"} {
 		if got := errorCode(t, agnes.api(http.MethodGet, "/me/notifications?limit="+limit, nil)); got != code {
 			t.Errorf("asking for %s notifications was refused as %q, want %s", limit, got, code)
@@ -141,6 +145,22 @@ func TestAnOpenedTicketIsSentToTheAgentsAroundIt(t *testing.T) {
 
 	if len(told.Items) != 1 || told.Items[0].Subject != "Daily" || told.Unread != 1 {
 		t.Errorf("asked for one, Agnes reads %+v; want the daily notification, one unread", told)
+	}
+
+	// What was told about one ticket is read together, and nothing else is.
+	left := func(about uint) int {
+		t.Helper()
+
+		agnes.must(agnes.api(http.MethodPut,
+			"/me/notifications/read?ticket="+strconv.FormatUint(uint64(about), 10), nil), http.StatusOK)
+		agnes.must(agnes.api(http.MethodGet, "/me/notifications?limit=1", nil), http.StatusOK).Data(t, &told)
+
+		return told.Unread
+	}
+
+	if another, this := left(opened.ID+1), left(opened.ID); another != 1 || this != 0 {
+		t.Errorf("reading what was told about another ticket left %d unread, and about this one %d; want one and none",
+			another, this)
 	}
 }
 

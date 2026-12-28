@@ -9151,7 +9151,7 @@
           "me"
         ],
         "summary": "Mark everything I was told as read",
-        "description": "Takes `tickets:read`.",
+        "description": "All of it, or with `ticket` what the caller was told about that ticket alone, which is what opening one on the page asks. Takes `tickets:read`.",
         "responses": {
           "200": {
             "description": "Read"

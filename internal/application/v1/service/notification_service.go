@@ -271,13 +271,15 @@ func (s *NotificationService) MarkRead(ctx context.Context, caller *Principal, i
 	return nil
 }
 
-// MarkAllRead marks every notification of the caller's read.
-func (s *NotificationService) MarkAllRead(ctx context.Context, caller *Principal) error {
+// MarkAllRead marks every notification of the caller's read, or those about one
+// ticket alone where ticketID names it. A ticket they were told nothing about, or
+// may no longer see, is no refusal: what they were told is theirs either way.
+func (s *NotificationService) MarkAllRead(ctx context.Context, caller *Principal, ticketID uint) error {
 	if caller == nil || caller.User == nil {
 		return nil
 	}
 
-	return s.sent.MarkAllRead(ctx, caller.User.ID, s.now().UTC())
+	return s.sent.MarkAllRead(ctx, caller.User.ID, ticketID, s.now().UTC())
 }
 
 // NotificationChoices is what an agent may choose about what they are told: the

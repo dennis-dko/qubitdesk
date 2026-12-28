@@ -22,6 +22,7 @@ const cache = {
   notifying: notifyingNothing(),
   templates: [], templateQueues: [], ticketTemplates: [], systemAddresses: [], systemAddressQueues: [],
   widgets: [], widgetSearches: [],
+  told: nothingTold(),
   queueSenders: [],
   dynamicFields: [],
   mailboxes: [], mailboxQueues: [],
@@ -669,6 +670,7 @@ const FIELD_NAMES = {
   targetObject: 'To',
   text: 'Words in the ticket',
   theme: 'Appearance',
+  ticket: 'Ticket',
   tiles: 'Tiles',
   times: 'Times',
   timezone: 'Timezone',
@@ -18889,6 +18891,7 @@ function forgetTheLastAccount() {
   $('#form-portal-faq').reset();
   $('#portal-faq-list').replaceChildren();
   publishedCategories.portal = [];
+  cache.told = nothingTold();
   $('#told-all-read').hidden = true;
 
   // Emptied rather than left to the next render, which may never come: a table

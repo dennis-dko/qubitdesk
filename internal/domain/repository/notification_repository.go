@@ -20,8 +20,9 @@ type NotificationRepository interface {
 	// not read already, and says whether it is one of theirs.
 	MarkRead(ctx context.Context, userID, id uint, at time.Time) (bool, error)
 
-	// MarkAllRead marks every notification of an agent's not read yet as read.
-	MarkAllRead(ctx context.Context, userID uint, at time.Time) error
+	// MarkAllRead marks every notification of an agent's not read yet as read, or
+	// those about one ticket alone where ticketID names it.
+	MarkAllRead(ctx context.Context, userID, ticketID uint, at time.Time) error
 
 	// SentSince says whether a notification has told the agent about the ticket
 	// since the moment given.

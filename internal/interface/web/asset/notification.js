@@ -5,6 +5,9 @@
  * they chose about being told.
  */
 
+/** What the reader was told before anything was asked, and once they have signed out: nothing. */
+const nothingTold = () => ({ items: [], unread: 0 });
+
 /**
  * Draws what the notifications told the reader, the latest first, the ones not
  * read yet marked so, and offers to mark them all read while any are unread.
@@ -12,11 +15,24 @@
 async function loadTold() {
   if (!can('tickets:read')) return;
 
-  const page = await api('/me/notifications');
-  const told = page?.items ?? [];
+  const newest = beginLoad($('#told-card'));
+  const told = await api('/me/notifications');
+  if (!newest()) return;
 
-  fillTable($('#table-told tbody'), told.map(toldRow), 3, t('told.empty', 'Nothing yet.'));
-  $('#told-all-read').hidden = !(page?.unread > 0);
+  cache.told = told;
+  fillTable($('#table-told tbody'), told.items.map(toldRow), 3, t('told.empty', 'Nothing yet.'));
+  $('#told-all-read').hidden = !told.unread;
+}
+
+/**
+ * Takes what the reader was told about a ticket as read, which opening it is by whatever
+ * way it is opened.
+ */
+async function readWhatWasTold(ticket) {
+  if (!cache.told.unread) return;
+
+  await api(`/me/notifications/read?ticket=${ticket}`, { method: 'PUT' });
+  await loadTold();
 }
 
 /** One thing the reader was told, as a row: when, what, and the ticket it is about. */
