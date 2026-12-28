@@ -131,8 +131,8 @@ func TestThePicturesOfAnArticleStandInItsText(t *testing.T) {
 
 	p.run("the tickets", p.openScreen("tickets"))
 	p.waitForText("#table-tickets", "The cable is loose")
-	p.run("fold out how it began", p.click(`[data-preview="1"]`))
-	read("an agent in the list", "#ticket-preview-1 .ticket-article-body")
+	p.run("fold out how it began", p.click(`[data-fold-out="1"]`))
+	read("an agent in the list", "#table-tickets-1 .ticket-article-body")
 
 	p.enterThePortalAs("carl@example.com")
 	p.goToAddress("portal/1")

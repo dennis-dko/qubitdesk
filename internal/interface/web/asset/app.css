@@ -2662,27 +2662,24 @@ tr.finished { color: var(--muted); }
   tr.opens:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
 }
 
-/* How a ticket began, folded out under its line by the arrow at the line's end:
-   who wrote it beside what it says, within the part of a wider list that is in
-   sight. A line and what is under it are one, and a long text scrolls in itself. */
+/* What a line folds out under it, by the arrow at its end; see foldout.js. The two are
+   one, and it stands within the part of a wider list that is in sight. */
 td.actions > .lane-fold { margin-block: -6px; margin-inline-start: auto; }
-.table-wrap:has(> #table-tickets) { container-type: inline-size; }
-tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
-.ticket-preview > td { padding: 0; }
+.table-wrap:has([data-fold-out]) { container-type: inline-size; }
+tr:has(+ .fold-out) > td { border-bottom: 0; }
+.fold-out > td { padding: 0; }
+.fold-out-sheet { left: 0; padding: 4px 16px 16px; position: sticky; width: 100cqi; }
 
-.ticket-preview-sheet {
+/* How a ticket began: who wrote it beside what it says, and a long text scrolls in itself. */
+#table-tickets .fold-out-sheet {
   display: grid;
   gap: 8px 24px;
   grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
-  left: 0;
-  padding: 4px 16px 16px;
-  position: sticky;
-  width: 100cqi;
 }
 
-.ticket-preview .ticket-facts { align-content: start; margin: 0; }
+.fold-out .ticket-facts { align-content: start; margin: 0; }
 
-.ticket-preview .ticket-article-body {
+.fold-out .ticket-article-body {
   background: var(--field-bg);
   border-radius: 10px;
   max-height: 16rem;
@@ -2755,7 +2752,7 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
     padding-block: 6px 12px;
   }
 
-  .read-down tr:has(> td[data-column]):is(:last-child, :has(+ .ticket-preview)) { border-bottom: 0; }
+  .read-down tr:has(> td[data-column]):is(:last-child, :has(+ .fold-out)) { border-bottom: 0; }
 
   .read-down tr > td[data-column] {
     border: 0;
@@ -2787,8 +2784,9 @@ tr.opens:has(+ .ticket-preview) > td { border-bottom: 0; }
   .read-down tr > td[data-column="size"] { margin-inline-start: 56px; }
 
   .read-down tr > td[data-column].actions { position: static; }
-  .read-down .ticket-preview, .read-down .ticket-preview > td { display: block; }
-  .ticket-preview-sheet { grid-template-columns: minmax(0, 1fr); padding: 0 0 12px; }
+  .read-down .fold-out, .read-down .fold-out > td { display: block; }
+  .read-down .fold-out-sheet { padding: 0 0 12px; }
+  #table-tickets .fold-out-sheet { grid-template-columns: minmax(0, 1fr); }
 
   .read-down tr > td[data-column]:is([data-column="number"], [data-column="action"]) { margin-inline-end: auto; }
 

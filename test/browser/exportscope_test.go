@@ -55,14 +55,15 @@ func (p *page) focusAfterChoosing(button, scope string) string {
 }
 
 // exportsAsked is every address the page has fetched that contains part, in the
-// order it fetched them.
+// order it fetched them. A browser notes 250 of them unless it is told to keep
+// more, and signing in and loading every screen once comes to about that many.
 func (p *page) exportsAsked(part string) []string {
 	p.t.Helper()
 
 	var asked []string
 
-	p.evalJSON(fmt.Sprintf(`JSON.stringify(performance.getEntriesByType('resource')
-		.map((entry) => entry.name).filter((name) => name.includes(%q)))`, part), &asked)
+	p.evalJSON(fmt.Sprintf(`(performance.setResourceTimingBufferSize(5000), JSON.stringify(performance
+		.getEntriesByType('resource').map((entry) => entry.name).filter((name) => name.includes(%q))))`, part), &asked)
 
 	return asked
 }

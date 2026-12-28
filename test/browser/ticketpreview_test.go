@@ -13,7 +13,7 @@ import (
 // previewsShown is what stands folded out in the ticket list, down the list: the
 // title of the ticket it stands under, what is told of its first article, and
 // what that says.
-const previewsShown = `[...document.querySelectorAll('#table-tickets .ticket-preview')].map((preview) => [
+const previewsShown = `[...document.querySelectorAll('#table-tickets .fold-out')].map((preview) => [
 	preview.previousElementSibling.querySelector('[data-column="title"]').textContent,
 	...[...preview.querySelectorAll('dt')].map((word) => word.textContent + ' ' + word.nextElementSibling.textContent),
 	preview.querySelector('.ticket-article-body').textContent,
@@ -21,8 +21,8 @@ const previewsShown = `[...document.querySelectorAll('#table-tickets .ticket-pre
 
 // arrowsOut is which tickets' arrows say that their first article is folded out,
 // by the ticket's id.
-const arrowsOut = `[...document.querySelectorAll('#table-tickets [data-preview][aria-expanded="true"]')]
-	.map((arrow) => arrow.dataset.preview).sort().join()`
+const arrowsOut = `[...document.querySelectorAll('#table-tickets [data-fold-out][aria-expanded="true"]')]
+	.map((arrow) => arrow.dataset.foldOut).sort().join()`
 
 // readTheList draws the ticket list anew, as it does whenever tickets change.
 func (p *page) readTheList() {
@@ -61,19 +61,19 @@ func TestATicketsLineFoldsOutItsFirstArticle(t *testing.T) {
 	const (
 		mail = "Scanner offline / From Carl <carl@example.com> / To desk@example.com / Subject Scanner offline / " +
 			"The scanner on the second floor is offline."
-		words = `document.querySelector('#ticket-preview-1 .ticket-article-body')`
+		words = `document.querySelector('#table-tickets-1 .ticket-article-body')`
 	)
 
-	p.run("look at what came by mail", p.click(`[data-preview="2"]`))
+	p.run("look at what came by mail", p.click(`[data-fold-out="2"]`))
 	p.waitEvaluates("the mail under its ticket", previewsShown, mail)
-	p.run("press on what it says", p.click(`#ticket-preview-2 .ticket-article-body`))
+	p.run("press on what it says", p.click(`#table-tickets-2 .ticket-article-body`))
 	p.atRest()
 
 	if p.visible("#ticket-detail") {
 		t.Error("a press on what a ticket's first article says opened the ticket")
 	}
 
-	p.run("look at the other as well", p.click(`[data-preview="1"]`))
+	p.run("look at the other as well", p.click(`[data-fold-out="1"]`))
 	p.waitEvaluates("both, each under its own ticket", previewsShown+`.replaceAll('It jams.\n', '')`,
 		mail+" | Printer jams / From System Administrator / It jams.")
 	p.waitEvaluates("their arrows", arrowsOut, "1,2")
@@ -83,7 +83,7 @@ func TestATicketsLineFoldsOutItsFirstArticle(t *testing.T) {
 	p.waitEvaluates("both after the list was drawn anew", previewsShown+`.replaceAll('It jams.\n', '')`,
 		mail+" | Printer jams / From System Administrator / It jams.")
 	p.waitEvaluates("where it was read on, and where the keyboard is",
-		words+`.scrollTop + ' ' + document.activeElement.dataset.preview`, "90 1")
+		words+`.scrollTop + ' ' + document.activeElement.dataset.foldOut`, "90 1")
 	p.run("go on from the arrow into what it says", chromedp.Evaluate(words+`.focus()`, nil))
 	p.readTheList()
 	p.waitEvaluates("where the keyboard is now", `String(document.activeElement === `+words+`)`, "true")
@@ -97,14 +97,14 @@ func TestATicketsLineFoldsOutItsFirstArticle(t *testing.T) {
 	p.waitEvaluates("both tickets again", listedTitles, "Scanner offline|Printer jams")
 	p.waitEvaluates("the one that was listed all along", arrowsOut, "1")
 
-	p.run("the mail instead of it", p.click(`[data-preview="2"]`), p.click(`[data-preview="1"]`))
+	p.run("the mail instead of it", p.click(`[data-fold-out="2"]`), p.click(`[data-fold-out="1"]`))
 	p.chooseLanguage("de")
 	p.run("back to the tickets", p.openScreen("tickets"))
 	p.waitEvaluates("the mail, in the words of another language", previewsShown,
 		strings.NewReplacer("From ", "Von ", "To ", "An ", "Subject ", "Betreff ").Replace(mail))
 	p.waitEvaluates("its arrow alone", arrowsOut, "2")
 
-	p.run("fold it away", p.click(`[data-preview="2"]`))
+	p.run("fold it away", p.click(`[data-fold-out="2"]`))
 	p.waitEvaluates("nothing folded out", previewsShown+` + `+arrowsOut, "")
 }
 
@@ -126,7 +126,7 @@ func TestAFirstArticleOnItsWayIsGivenUp(t *testing.T) {
 	p.tellTheListNothing()
 
 	const (
-		arrow   = `[data-preview="1"]`
+		arrow   = `[data-fold-out="1"]`
 		jams    = "Printer jams / From System Administrator / It jams."
 		allThat = previewsShown + ` + ' ' + ` + arrowsOut
 	)
@@ -146,19 +146,19 @@ func TestAFirstArticleOnItsWayIsGivenUp(t *testing.T) {
 	p.waitEvaluates("what was asked for in the end", allThat, jams+" 1")
 
 	p.lose("/tickets/2")
-	p.run("look at a ticket that is gone", p.click(`[data-preview="2"]`))
+	p.run("look at a ticket that is gone", p.click(`[data-fold-out="2"]`))
 	p.waitForText("#toast", "not found")
 	p.waitEvaluates("what is folded out all the same", allThat, jams+" 1")
 
 	p.holdTheAnswerTo("/tickets/2/articles")
-	p.run("press the arrow of the one that is gone", p.click(`[data-preview="2"]`))
+	p.run("press the arrow of the one that is gone", p.click(`[data-fold-out="2"]`))
 	p.awaitTheHeldRequest()
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 	p.answerTheHeldRequest()
 
 	var left string
 
-	p.run("read what is left of it", chromedp.Evaluate(`previewsOut.size + ' ' + `+previewsShown, &left))
+	p.run("read what is left of it", chromedp.Evaluate(`outUnder('table-tickets').size + ' ' + `+previewsShown, &left))
 
 	if left != "0 " {
 		t.Errorf("somebody signed out with a first article folded out, and what is left of it is %q", left)
@@ -181,7 +181,7 @@ func TestAMergedTicketsLineSaysItHasNoArticles(t *testing.T) {
 	p.run("open the tickets", p.openScreen("tickets"))
 	p.submitSearch(ticketWords, "printer")
 	p.waitEvaluates("both tickets", listedTitles, "Printer jams again|Printer jams")
-	p.run("look at both", p.click(`[data-preview="2"]`), p.click(`[data-preview="1"]`))
+	p.run("look at both", p.click(`[data-fold-out="2"]`), p.click(`[data-fold-out="1"]`))
 	p.waitEvaluates("what each says", previewsShown,
 		"Printer jams again / This ticket has no articles. | Printer jams / From System Administrator / It jams.")
 }
@@ -208,7 +208,7 @@ func TestAFirstArticleIsReadWhereItsTicketStands(t *testing.T) {
 
 	measure := func(what string, prepare ...chromedp.Action) {
 		p.run(what, prepare...)
-		p.waitShown("#ticket-preview-1 .ticket-article-body")
+		p.waitShown("#table-tickets-1 .ticket-article-body")
 		p.settled()
 		p.evalJSON(`JSON.stringify((() => {
 			const at = (selector) => {
@@ -216,13 +216,13 @@ func TestAFirstArticleIsReadWhereItsTicketStands(t *testing.T) {
 
 				return { Left: Math.round(left), Right: Math.round(right), Top: Math.round(top), Bottom: Math.round(bottom) };
 			};
-			const text = document.querySelector('#ticket-preview-1 .ticket-article-body');
+			const text = document.querySelector('#table-tickets-1 .ticket-article-body');
 
 			return {
 				Window: document.documentElement.clientWidth, Page: document.documentElement.scrollWidth,
 				Shown: text.clientHeight, Whole: text.scrollHeight,
-				Box: at('.table-wrap:has(> #table-tickets)'), Said: at('#ticket-preview-1 .ticket-facts'),
-				Text: at('#ticket-preview-1 .ticket-article-body'), Arrow: at('[data-preview="1"]'),
+				Box: at('.table-wrap:has(> #table-tickets)'), Said: at('#table-tickets-1 .ticket-facts'),
+				Text: at('#table-tickets-1 .ticket-article-body'), Arrow: at('[data-fold-out="1"]'),
 				Number: at('#table-tickets td[data-column="number"]'), Title: at('#table-tickets td[data-column="title"]'),
 			};
 		})())`, &seen)
@@ -244,7 +244,7 @@ func TestAFirstArticleIsReadWhereItsTicketStands(t *testing.T) {
 
 	const sideways = `document.querySelector('.table-wrap:has(> #table-tickets)').scrollLeft = 10000`
 
-	measure("a wide window", chromedp.EmulateViewport(1440, 900), p.openScreen("tickets"), p.click(`[data-preview="1"]`))
+	measure("a wide window", chromedp.EmulateViewport(1440, 900), p.openScreen("tickets"), p.click(`[data-fold-out="1"]`))
 
 	if seen.Said.Right > seen.Text.Left || seen.Said.Top != seen.Text.Top {
 		t.Errorf("who wrote it stands at %+v and what it says at %+v; want them side by side", seen.Said, seen.Text)
@@ -284,14 +284,14 @@ func TestAFirstArticleAtTheListsEdgeComesIntoSight(t *testing.T) {
 	// Pressed from a script where it stands, because click brings what it presses
 	// into the middle of the window first.
 	p.run("a line at the edge", chromedp.Evaluate(`(() => {
-		const arrow = document.querySelector('[data-preview="7"]');
+		const arrow = document.querySelector('[data-fold-out="7"]');
 		arrow.closest('tr').scrollIntoView({ block: 'end' });
 		arrow.click();
 	})()`, nil))
 	p.waitEvaluates("where it stands", `(() => {
 		const list = document.querySelector('.table-wrap:has(> #table-tickets)').getBoundingClientRect();
 		const below = Math.min(list.bottom, innerHeight);
-		const row = document.querySelector('#ticket-preview-7');
+		const row = document.querySelector('#table-tickets-7');
 		if (!row) return 'not yet';
 		const line = row.previousElementSibling.getBoundingClientRect();
 		const heading = document.querySelector('#table-tickets thead').getBoundingClientRect();

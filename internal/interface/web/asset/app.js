@@ -2780,15 +2780,7 @@ function fillTable(tbody, rows, columnCount, emptyText) {
     return;
   }
 
-  tbody.replaceChildren();
-
-  if (rows.length === 0) {
-    tbody.append(el('tr', {},
-      el('td', { class: 'empty', colspan: columnCount + (picking ? 1 : 0), text: emptyText })));
-  } else {
-    tbody.append(...rows);
-  }
-
+  layLines(tbody, rows, { columns: columnCount + (picking ? 1 : 0), nothing: emptyText });
   reopenRowMenu(tbody, kept);
 
   // Only now, with the new rows in the document. The bar reads how many checkboxes
@@ -4974,8 +4966,6 @@ function sortLike(table, key, falling) {
  * see, which is the reason a reload drops one too.
  */
 function showPage(table, pager) {
-  const tbody = table.tBodies[0];
-
   // Short again - most of a list deleted - leaves nothing narrowed behind a
   // search box that is about to disappear.
   if (!pagesAtAll(pager)) {
@@ -5001,18 +4991,11 @@ function showPage(table, pager) {
     ? matching.slice(pager.page * pager.size, (pager.page + 1) * pager.size)
     : matching;
 
-  tbody.replaceChildren();
-
-  if (shown.length === 0) {
-    const nothing = pager.rows.length === 0
-      ? pager.emptyText
-      : t('pager.none', 'Nothing in this list matches.');
-
-    tbody.append(el('tr', {}, el('td', { class: 'empty', colspan: pager.columnCount, text: nothing })));
-  } else {
-    tbody.append(...shown);
-  }
-
+  layLines(table.tBodies[0], shown, {
+    columns: pager.columnCount,
+    nothing: pager.rows.length === 0 ? pager.emptyText : t('pager.none', 'Nothing in this list matches.'),
+    held: pager.rows,
+  });
   drawPager(table, pager, matching.length);
 
   // After the rows are in, for the reason fillTable gives.
@@ -5397,8 +5380,9 @@ function forgetPagers() {
   for (const table of pagers.keys()) forgetPager(table);
 }
 
-/** Empties a table and forgets what was asked of it. */
+/** Empties a table, with what is folded out in it, and forgets what was asked of it. */
 function emptyTheList(table) {
+  for (const line of [...outUnder(table.getAttribute('id')).keys()]) foldAway(table.getAttribute('id'), line);
   table.tBodies[0].replaceChildren();
   forgetPager(table);
 }
@@ -19017,8 +19001,10 @@ function forgetTheLastAccount() {
   for (const bar of $$('.bulk-bar')) bar.remove();
 
   // And the long tables' searches, filters and pages, with the counts beside
-  // them: "1-25 of 312" is how much the last account had.
+  // them: "1-25 of 312" is how much the last account had - and what was folded
+  // out in them, or is on its way to be.
   forgetPagers();
+  forgetWhatIsOut();
 
   // And the loads of a list still on their way, which whoever signed out asked
   // for: no answer to one is drawn into the lists just emptied.

@@ -331,7 +331,6 @@ async function loadTicketPage() {
   const tickets = page?.items ?? [];
   const total = page?.totalCount ?? 0;
   const backToTheRow = keepFocusIn(table.tBodies[0]);
-  const backUnderTheirLines = keepPreviews(table.tBodies[0]);
 
   // A ticket's number stands under the installation's own word for one.
   $('#ticket-number-heading').firstChild.data = configValue('Ticket::Hook') ?? '';
@@ -342,7 +341,6 @@ async function loadTicketPage() {
   }
 
   fillTable(table.tBodies[0], tickets.map((ticket) => ticketRow(ticket, headings, queues)), headings.length, nothingListed());
-  backUnderTheirLines();
   pagedOnServer(table, total);
   backToTheRow();
   customerListed = customerOf(tickets[0]) || customerListed;
@@ -743,7 +741,6 @@ function forgetTheTicketList() {
   ticketsAsked = null;
   ticketTeams = [];
   customerListed = '';
-  previewsOut.clear();
 
   $('#ticket-teams').replaceChildren();
   $('#ticket-list-said').textContent = '';
