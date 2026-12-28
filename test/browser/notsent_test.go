@@ -20,12 +20,6 @@ import (
 func TestAnAnswerThatWasNotSentIsToldAtTheBell(t *testing.T) {
 	t.Parallel()
 
-	// What it says, the colour of its ground and of its sign, and what stands behind it, with a star at what is unread.
-	const theBell = `[document.querySelector('#told-open').getAttribute('aria-label'),
-		[...document.querySelectorAll('#told-open, #told-open > .sign')].map((node) => node.dataset.tone).join('/'),
-		...[...document.querySelectorAll('#told-menu .row-menu-group')].map((group) => [...group.children].map((line) =>
-			(line.querySelector('.told-subject') ?? line).textContent + (line.matches('.unread') ? '*' : '')).join(', '))].join(' | ')`
-
 	smtp := smtptest.Start(t, "", "")
 	smtp.Refuse("carl@example.com")
 

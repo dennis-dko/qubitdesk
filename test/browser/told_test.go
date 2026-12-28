@@ -49,6 +49,13 @@ const toldAtTheBell = `[document.querySelector('#told-open').getAttribute('aria-
 		line.querySelector('.told-subject').textContent.replace('New: ', '') + (line.matches('.unread') ? '*' : '')).join(', '),
 ].join(' | ')`
 
+// theBell is what the bell says of itself, the colour of its ground and of its sign, and
+// what stands behind it, group by group with a star at what is unread.
+const theBell = `[document.querySelector('#told-open').getAttribute('aria-label'),
+	[...document.querySelectorAll('#told-open, #told-open > .sign')].map((node) => node.dataset.tone).join('/'),
+	...[...document.querySelectorAll('#told-menu .row-menu-group')].map((group) => [...group.children].map((line) =>
+		(line.querySelector('.told-subject') ?? line).textContent + (line.matches('.unread') ? '*' : '')).filter(Boolean).join(', '))].join(' | ')`
+
 // The bell on the bar says on every screen how much an agent was told and has not read, and
 // holds the latest of it. A line opens its ticket, which reads what was told about it, and
 // the rest are marked read together, after which nothing asks for that any more.

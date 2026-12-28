@@ -130,6 +130,13 @@ func TestAnAccountOnItsInitialPasswordIsShownOnlyWhatItCanUse(t *testing.T) {
 		t.Errorf("while the initial password stood, the page asked for what the server refuses: %v", refused)
 	}
 
+	// Nor is there a bell, whatever breaks meanwhile.
+	p.run("something breaks", chromedp.Evaluate(`keepFailure('It broke.', ''); true`, nil))
+
+	if p.visible("#told") {
+		t.Error("the account on its initial password is given a bell")
+	}
+
 	// Replaced, and everything comes back with it, without the page being loaded
 	// again.
 	p.run("replace the initial password",

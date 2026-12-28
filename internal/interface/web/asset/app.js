@@ -22,7 +22,7 @@ const cache = {
   notifying: notifyingNothing(),
   templates: [], templateQueues: [], ticketTemplates: [], systemAddresses: [], systemAddressQueues: [],
   widgets: [], widgetSearches: [],
-  told: nothingTold(),
+  told: nothingTold(), failures: [],
   queueSenders: [],
   dynamicFields: [],
   mailboxes: [], mailboxQueues: [],
@@ -430,8 +430,11 @@ async function api(path, options = {}) {
     // Only our own abort is reported as a timeout. A caller's signal firing is
     // their business, and "the server did not answer" would be a lie about it.
     if (giveUp?.signal.aborted) {
-      throw new Error(t('msg.tooSlow',
+      const late = new Error(t('msg.tooSlow',
         'The server did not answer in time. Please try again.'));
+      late.tooSlow = true;
+
+      throw late;
     }
 
     throw err;
@@ -1878,10 +1881,19 @@ function spriteIcon(id, className = '') {
  * sentence.
  */
 function toastFailure(err, lead = '') {
-  const message = lead ? `${lead}: ${err.message}` : err.message;
-
-  toast(message, 'error', refusalDetail(err.refusal));
+  sayFailure(lead ? `${lead}: ${err.message}` : err.message, err);
 }
+
+/** Says of a failed request what its caller made of it, and keeps it at the bell where it broke. */
+function sayFailure(message, err) {
+  const detail = refusalDetail(err.refusal);
+
+  toast(message, 'error', detail);
+  if (broke(err)) keepFailure(message, detail);
+}
+
+/** Whether a request broke rather than being refused: the server failed over it, could not be reached, or did not answer in time. */
+const broke = (err) => err.status >= 500 || Boolean(err.unreachable || err.tooSlow);
 
 /** How many notices may be on screen, and how long each one stays. */
 const TOAST_LIMIT = 4;
@@ -3361,7 +3373,7 @@ async function deleteTicked(picked) {
       await api(item.path, { method: 'DELETE' });
       done += 1;
     } catch (err) {
-      refused.push(`${item.label}: ${err.message}`);
+      refused.push({ item, err });
     }
   }
 
@@ -3372,8 +3384,9 @@ async function deleteTicked(picked) {
   if (done > 0) toast(fillIn(t('bulk.done', '{0} deleted: {1}'), [things, done]), 'ok');
 
   if (refused.length > 0) {
-    toast(`${fillIn(t('bulk.refused', '{0} not deleted: {1}'), [things, refused.length])} – ${refused[0]}`,
-      'error');
+    const [{ item, err }] = refused;
+
+    sayFailure(`${fillIn(t('bulk.refused', '{0} not deleted: {1}'), [things, refused.length])} – ${item.label}: ${err.message}`, err);
   }
 
   // One reload for the batch, along the row's own reload path: whatever a single
@@ -3561,7 +3574,8 @@ function rowMenu(row, actions, said = rowName(row, actions)) {
 
 /**
  * Opens a menu behind its button at a press, or at an arrow key, which goes to the end of
- * the menu it points at, and closes it once one of its lines was chosen.
+ * the menu it points at, and closes it once one of its lines was chosen - all but a line
+ * that says with data-keeps-open that others may be pressed after it.
  */
 function menuBehind(more, menu) {
   more.addEventListener('click', () => {
@@ -3584,7 +3598,7 @@ function menuBehind(more, menu) {
   // goes and the focus goes back to its button, so that a window or a confirmation
   // the line opens takes the focus from there, and gives it back there.
   menu.addEventListener('click', (e) => {
-    if (e.target.closest('[role^="menuitem"]')) closeRowMenu({ focus: true });
+    if (e.target.closest('[role^="menuitem"]:not([data-keeps-open])')) closeRowMenu({ focus: true });
   }, true);
 }
 
@@ -19430,7 +19444,7 @@ const TOUR_STEPS = [
     title: () => t('tour.bell.title', 'What is new for you'),
     text: () => t('tour.bell.text',
       'The bell says how much you were told and have not read, and holds the latest of it. It turns '
-      + 'red for an email that was not sent.'),
+      + 'red for an email that was not sent and for whatever broke on this page.'),
   },
   {
     target: '#form-quick-search',

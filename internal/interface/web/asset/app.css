@@ -2311,10 +2311,43 @@ body:has(.form-overlay) { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 
-.told-line:focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
+/* What broke on this page opens a window rather than a ticket, and stands beside the cross
+   that takes it off the bell, as the heading over all of them does. */
+.told-own { align-items: center; display: flex; }
+.row-menu-group:has(> [data-removes]) { align-items: center; display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.row-menu-group:has(> [data-removes]) > .told-own { grid-column: 1 / -1; }
+.row-menu-group > [data-removes] { grid-area: 1 / 2; }
+
+.told-own > .told-line {
+  background: none;
+  border-radius: 10px;
+  color: var(--text);
+  flex: 1;
+  font-weight: 400;
+  min-width: 0;
+  padding: 8px 12px;
+  text-align: start;
+}
+
+.row-menu-group button[data-removes] {
+  background: none;
+  border-radius: 50%;
+  color: var(--muted);
+  display: grid;
+  flex: none;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  place-items: center;
+  width: 36px;
+}
+
+.row-menu-group button[data-removes] > svg { fill: currentColor; height: 16px; width: 16px; }
+
+:is(.told-line, .row-menu-group button[data-removes]):focus-visible { background: color-mix(in srgb, var(--text) 8%, transparent); }
 
 @media (hover: hover) {
-  .told-line:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+  :is(.told-line, .row-menu-group button[data-removes]):hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
 }
 
 .told-foot {
@@ -3078,6 +3111,30 @@ body:has(.picture-overlay) { overflow: hidden; }
 
   .picture-card > .link { justify-self: center; }
 }
+
+/* What a line behind the bell has no room for, in a window that starts in the middle and
+   is drawn larger from there by its corner, as far as the screen goes. The corner stays
+   under the pointer because nothing centres the window again. */
+.overlay.message-overlay { align-items: flex-start; justify-content: flex-start; }
+
+.overlay-card.message-card {
+  --down: min(14vh, 140px);
+  --along: max(0px, 50% - 280px);
+  gap: 0;
+  margin: var(--down) 0 0 var(--along);
+  max-height: calc(100% - var(--down));
+  max-width: calc(100% - var(--along));
+  padding: 18px;
+  width: min(560px, 100%);
+}
+
+.message-card > header { align-items: center; display: flex; gap: 4px; margin-bottom: 12px; }
+.message-card h2 { flex: 1; font-size: 17px; margin: 0; }
+.message-card p { margin: 0; overflow-wrap: anywhere; }
+.message-card .refusal-text { max-height: none; }
+[data-shut] > .sign { margin: 0; }
+
+@media (pointer: fine) { .overlay-card.message-card { resize: both; } }
 
 .calendar-day { align-items: flex-end; flex-wrap: wrap; }
 
@@ -6332,6 +6389,7 @@ input[readonly]:focus, textarea[readonly]:focus {
 
   .text-tool { height: 44px; min-width: 38px; }
   :is(.row-menu, .row-menu-group, .export-menu, .text-menu) > button.link { min-height: 44px; }
+  .row-menu-group button[data-removes] { height: 44px; width: 44px; }
   .size-grid { grid-template-columns: repeat(8, 32px); }
   .size-cell { height: 32px; }
   .icon-grid { grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }

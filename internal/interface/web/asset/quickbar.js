@@ -65,10 +65,14 @@ function barLine(object, word, props) {
     spriteIcon(object.icon), el('span', { class: 'row-menu-word', text: word }));
 }
 
-/** Lines of one of the bar's menus under a heading of their own. */
-function barGroup(said, lines) {
+/**
+ * Lines of one of the bar's menus under a heading of their own. What can be done with all of
+ * them stands at the heading's end and comes after them, or a menu opened from the keyboard
+ * would begin with it.
+ */
+function barGroup(said, lines, does = null) {
   return el('div', { class: 'row-menu-group', role: 'group', 'aria-label': said },
-    el('p', { class: 'row-menu-head', 'aria-hidden': 'true', text: said }), ...lines);
+    el('p', { class: 'row-menu-head', 'aria-hidden': 'true', text: said }), ...lines, does);
 }
 
 /** Draws what the bar begins and looks for from here. */

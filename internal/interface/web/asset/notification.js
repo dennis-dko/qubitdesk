@@ -5,22 +5,39 @@
  * latest of it, under My account all of it, and what they chose about being told.
  *
  * Told by the notifications an administrator set up, about the tickets around the reader,
- * and asked for again whenever a ticket changes, as the counters are. The bell tells of an
- * answer by mail that was not sent as well, which no notification has to be set up for.
+ * and asked for again whenever a ticket changes, as the counters are. The bell tells of two
+ * things no notification has to be set up for as well: an answer by mail that was not sent,
+ * and whatever broke on this page, which it keeps because the notice of it fades.
  */
 
 /** How many of the latest the bell holds. The card under My account goes further back. */
 const TOLD_AT_THE_BELL = 20;
 
+/** How many of what broke on this page the bell holds, the newest of them. */
+const FAILURES_AT_THE_BELL = 20;
+
+/** The sign of what broke on this page. */
+const BROKE = { name: 'exclamation', tone: 'red' };
+
 /** What the reader was told before anything was asked, and once they have signed out: nothing. */
 const nothingTold = () => ({ items: [], unread: 0, notSent: [] });
 
+/**
+ * Whether the reader has a bell: everybody of the staff, once they may do anything here. The
+ * portal has none. Asked of the rights themselves, because can() allows everything for as long
+ * as nobody is known to be there.
+ */
+const hasTheBell = () => !initialPasswordPending() && me.permissions.some((right) => right !== 'portal:use');
+
+/** Whether anything is told to the reader about tickets, which takes an account that reads them. */
+const isToldOfTickets = () => me.authEnabled && can('tickets:read');
+
 /** Reads the latest of what the reader was told and draws the bell with it, and all of it again while that is on show. */
 async function loadTold() {
-  if (!me.authEnabled || !can('tickets:read')) return forgetWhatWasTold();
+  if (!hasTheBell()) return forgetWhatWasTold();
 
   const newest = beginLoad($('#told'));
-  const told = await api(`/me/notifications?limit=${TOLD_AT_THE_BELL}`);
+  const told = isToldOfTickets() ? await api(`/me/notifications?limit=${TOLD_AT_THE_BELL}`) : nothingTold();
   if (!newest()) return;
 
   cache.told = told;
@@ -30,31 +47,45 @@ async function loadTold() {
 }
 
 /**
- * Draws the bell with how much the reader has not read, in the sign and the colour of the
- * most important of it, and behind it the answers that were not sent and the latest of what
- * the notifications told. While it is open it stays open where it was, with the focus on
- * the line that had it, or on the first once that line is one of the latest no more: any
- * ticket anybody changes has it drawn again.
+ * Keeps at the bell that something broke on this page. The same again takes the place of the
+ * last one, as it does among the notices, with its time and its detail.
+ */
+function keepFailure(message, detail) {
+  if (!hasTheBell()) return;
+
+  const others = cache.failures.filter((failure) => failure.message !== message);
+
+  cache.failures = [{ message, detail, at: new Date().toISOString() }, ...others].slice(0, FAILURES_AT_THE_BELL);
+  redrawable('told', drawTheBell);
+}
+
+/**
+ * Draws the bell with how much the reader has not read or put away, in the sign and the
+ * colour of the most important of it, and behind it the answers that were not sent, what
+ * broke on this page and the latest of what the notifications told. While it is open it
+ * stays open where it was, with the focus on the line that had it, or on the first once
+ * that line is there no more: any ticket anybody changes has it drawn again.
  */
 function drawTheBell() {
   const { items, unread, notSent } = cache.told;
   const open = $('#told-open');
   const menu = $('#told-menu');
   const label = () => t('notify.title', 'Notifications');
-  const failed = notSent.length ? [`${t('told.notSent', 'Emails not sent')} (${fmtCount(notSent.length)})`] : [];
-  const count = unread + notSent.length;
-  const sign = failed.length ? NOT_SENT : { name: 'bell', tone: unread ? 'blue' : 'grey' };
+  const troubles = troublesAtTheBell();
+  const count = unread + notSent.length + cache.failures.length;
+  const sign = troubles[0]?.sign ?? { name: 'bell', tone: unread ? 'blue' : 'grey' };
   const wasWalked = menu.contains(document.activeElement);
   const backToTheLine = keepFocusIn(menu);
 
-  open.title = [label(), ...failed].join(', ');
-  open.setAttribute('aria-label', [`${label()}: ${fmtCount(count)}`, ...failed].join(', '));
+  $('#told').hidden = false;
+  open.title = [label(), ...troubles.map(({ said }) => said)].join(', ');
+  open.setAttribute('aria-label', [`${label()}: ${fmtCount(count)}`, ...troubles.map(({ said }) => said)].join(', '));
   open.replaceChildren(...listOnTheBar({ icon: sign, label }, count));
   open.classList.toggle('unread', count > 0);
   open.dataset.tone = sign.tone;
 
   const told = [
-    ...failed.map((said) => barGroup(said, notSent.map(notSentLine))),
+    ...troubles.map(({ said, lines, does }) => barGroup(said, lines, does)),
     ...(items.length ? [barGroup(ticketsTold(unread), items.map(toldLine)), toldFoot(unread)] : []),
   ];
 
@@ -63,15 +94,45 @@ function drawTheBell() {
 
   if (rowMenuOpen?.menu === menu) placeRowMenu();
   backToTheLine();
-  if (wasWalked && !menu.contains(document.activeElement)) rowMenuItems(menu)[0]?.focus();
+  if (wasWalked && !menu.contains(document.activeElement)) (rowMenuItems(menu)[0] ?? open).focus();
   sayWhatIsNew();
+}
+
+/** What went wrong and stays at the bell until somebody has seen to it, the more important first, each kind with its heading. */
+function troublesAtTheBell() {
+  const { failures, told: { notSent } } = cache;
+  const troubles = [];
+
+  if (notSent.length) {
+    troubles.push({ sign: NOT_SENT, said: `${t('told.notSent', 'Emails not sent')} (${fmtCount(notSent.length)})`, lines: notSent.map(notSentLine) });
+  }
+
+  if (failures.length) {
+    troubles.push({
+      sign: BROKE, said: `${t('told.failures', 'Errors')} (${fmtCount(failures.length)})`, lines: failures.map(failureLine),
+      does: failureCross('all', t('told.removeAll', 'Remove all'), failures),
+    });
+  }
+
+  return troubles;
 }
 
 /** The heading over what was told about tickets, with how much of it is unread. */
 const ticketsTold = (unread) => `${t('nav.tickets', 'Tickets')}${unread ? ` (${fmtCount(unread)})` : ''}`;
 
-/** A line behind the bell that leads to a ticket: a sign, what it is about and when, and the beginning of what it says. */
-function bellLine({ leadsTo, record, sign, unread, about, at, said, onpress }) {
+/** What a line behind the bell says: a sign, what it is about and when, and the beginning of the rest. */
+function bellWords({ sign, unread, about, at, said }) {
+  return [
+    iconOf(sign),
+    unread ? el('span', { class: 'visually-hidden', text: t('conversation.unread', 'Unread') }) : null,
+    el('span', { class: 'told-subject', text: about }),
+    el('time', { datetime: at, title: fmtMoment(at), text: fmtRecently(at) }),
+    said ? el('span', { class: 'told-text', text: said }) : null,
+  ];
+}
+
+/** A line behind the bell that leads to a ticket. */
+function bellLine({ leadsTo, record, unread, onpress, ...words }) {
   return el('a', {
     class: unread ? 'told-line unread' : 'told-line',
     role: 'menuitem',
@@ -82,12 +143,7 @@ function bellLine({ leadsTo, record, sign, unread, about, at, said, onpress }) {
       showNavigationMenu(false);
       onpress?.();
     },
-  },
-  iconOf(sign),
-  unread ? el('span', { class: 'visually-hidden', text: t('conversation.unread', 'Unread') }) : null,
-  el('span', { class: 'told-subject', text: about }),
-  el('time', { datetime: at, title: fmtMoment(at), text: fmtRecently(at) }),
-  el('span', { class: 'told-text', text: said }));
+  }, ...bellWords({ unread, ...words }));
 }
 
 /** One thing a notification told the reader, as a line that leads to the ticket it is about. */
@@ -115,6 +171,63 @@ function notSentLine({ articleId, ticketId, ticketTitle, lastError, createdAt })
     at: createdAt,
     said: lastError,
   });
+}
+
+/** Something that broke on this page, as a line that shows the whole of it, beside the cross that takes it off the bell. */
+function failureLine(failure) {
+  const { message, detail, at } = failure;
+
+  return el('div', { class: 'told-own', role: 'none' },
+    el('button', {
+      type: 'button', class: 'link told-line unread', role: 'menuitem', tabindex: '-1', 'data-failure': message,
+      onclick: () => showFailure(failure),
+    }, ...bellWords({ sign: BROKE, about: message, at, said: detail })),
+    failureCross('one', t('told.remove', 'Remove'), [failure]));
+}
+
+/** The cross that takes failures off the bell, one or all of them, and leaves the bell open for the next. */
+function failureCross(removes, word, failures) {
+  return el('button', {
+    type: 'button', class: 'link', role: 'menuitem', tabindex: '-1', title: word, 'aria-label': word, 'data-keeps-open': '',
+    'data-removes': removes, 'data-failure': removes === 'one' ? failures[0].message : null,
+    onclick: () => removeFailures(failures),
+  }, spriteIcon('icon-close'));
+}
+
+/** Takes failures off the bell, with the focus on the cross that comes to stand where the one pressed stood. */
+function removeFailures(gone) {
+  const crosses = () => $$('#told-menu [data-removes="one"]');
+  const at = crosses().indexOf(document.activeElement);
+
+  cache.failures = cache.failures.filter((failure) => !gone.includes(failure));
+  drawTheBell();
+
+  if (at >= 0) (crosses()[at] ?? crosses().at(-1))?.focus({ preventScroll: true });
+}
+
+/** Shows what broke on this page in a window of its own. */
+function showFailure({ message, detail, at }) {
+  showMessage({
+    sign: BROKE, title: t('msg.error', 'Error'), at, said: message,
+    rest: detail ? detailDisclosure(detail) : null,
+  });
+}
+
+/**
+ * Shows in a window of its own what a line behind the bell has no room for: under its sign
+ * and its title when it was and what it says, and below that the rest. Whoever has a mouse
+ * draws it as large as the rest needs.
+ */
+function showMessage({ sign, title, at, said, rest }) {
+  const shut = shutButton(() => close());
+
+  const close = openWindow(el('div', { class: 'overlay message-overlay', 'data-escape': '' },
+    el('div', { class: 'overlay-card message-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'message-title' },
+      el('header', {}, iconOf(sign), el('h2', { id: 'message-title', text: title }), shut),
+      el('p', { text: `${fmtMoment(at)} – ${said}` }),
+      rest)), document.activeElement);
+
+  shut.focus();
 }
 
 /** What can be done with all that the notifications told, at the foot of the bell's menu. */
@@ -188,11 +301,13 @@ function toldRow({ id, ticketId, subject, body, bodyHtml, createdAt, readAt }) {
       readAt ? null : el('button', { class: 'link', text: t('told.read', 'mark as read'), onclick: read })));
 }
 
-/** Takes the bell away, with nothing in it or on its card of what the last account was told. */
+/** Takes the bell away, with nothing in it or on its card of what the last account was told, nor of what broke while it was there. */
 function forgetWhatWasTold() {
   const open = $('#told-open');
 
   cache.told = nothingTold();
+  cache.failures = [];
+  $('#told').hidden = true;
   stopRedrawing('told');
   open.replaceChildren();
   open.classList.remove('unread');

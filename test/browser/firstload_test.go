@@ -109,7 +109,8 @@ func TestAFirstLoadRefusedForWantOfASessionLeavesASignInAlone(t *testing.T) {
 // answer - as a failure rather than as nobody signed in, and keeps the cookie, so
 // a reload once the database is back carries on in the same session. The form is
 // all this page can show without /me, but on its own it reads as the session
-// having ended, which is the one thing that did not happen.
+// having ended, which is the one thing that did not happen. The bell keeps
+// nothing of it: whoever signs in next was not there yet.
 func TestAFirstLoadWhoseSessionCouldNotBeCheckedSaysSo(t *testing.T) {
 	t.Parallel()
 
@@ -153,4 +154,8 @@ func TestAFirstLoadWhoseSessionCouldNotBeCheckedSaysSo(t *testing.T) {
 	if toast := p.text(".toast-note.error .toast-text"); !strings.Contains(toast, "Could not load everything") {
 		t.Errorf("the sign-in form went up over a session that could not be checked, and nothing said so: %q", toast)
 	}
+
+	// Asked of the bell itself, because the form hides the whole bar: what broke before
+	// anybody was there is not kept for whoever signs in next.
+	p.waitEvaluates("whether the bell is put away", `String(document.querySelector('#told').hidden)`, "true")
 }

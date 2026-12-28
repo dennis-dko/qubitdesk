@@ -35,7 +35,8 @@ function wireNavigationMenu() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !navigationMenuIsOpen()) return;
+    // A window one of its lines opened stands over it, and is put away first.
+    if (e.key !== 'Escape' || !navigationMenuIsOpen() || topmostOverlay()) return;
 
     showNavigationMenu(false);
 
@@ -45,11 +46,13 @@ function wireNavigationMenu() {
   });
 
   // The shade around the menu is the bar's own ::after, so a press on it reaches
-  // here as a press on the bar: what keeps the menu open is a press in it or on
-  // More, not one anywhere in the bar.
-  // Asked of the way the press came, because a line chosen may be drawn anew by it.
+  // here as a press on the bar: what keeps the menu open is a press in it, on
+  // More or in a window over it, not one anywhere in the bar.
+  // Asked of the way the press came, because a line chosen may be drawn anew by it,
+  // and a window put away.
   document.addEventListener('click', (e) => {
-    if (!navigationMenuIsOpen() || [tabs, toggle].some((part) => e.composedPath().includes(part))) return;
+    if (!navigationMenuIsOpen()
+      || e.composedPath().some((part) => part === tabs || part === toggle || part.classList?.contains('overlay'))) return;
 
     // Not while the walk through is running. It seals the page and opens this
     // fold itself, to point at something inside it - so the only press that can

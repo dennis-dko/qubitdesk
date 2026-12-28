@@ -65,17 +65,24 @@ func TestTheButtonsThatKeepTheirOwnSizeAreNamedAlike(t *testing.T) {
 	}
 
 	// And every class a button carries in the markup or the script is either one
-	// of those or one that acts.
+	// of those or one that acts, unless the button is one of them by another: the
+	// lists leave it out then whatever else it is called.
 	acting := map[string]bool{".secondary": true, ".danger": true, ".row-apart": true, ".login-submit": true,
 		".bulk-assign": true, ".bulk-clear": true, ".import-close": true}
 	markup := asset(t, "/") + pageScript(t)
 
 	for _, m := range regexp.MustCompile(`(?:<button[^>]*\sclass="|el\('button', \{[^}]*class: ')([^"']+)`).
 		FindAllStringSubmatch(markup, -1) {
-		for _, class := range strings.Fields(m[1]) {
+		classes := strings.Fields(m[1])
+
+		if slices.ContainsFunc(classes, func(class string) bool { return slices.Contains(height, "."+class) }) {
+			continue
+		}
+
+		for _, class := range classes {
 			name := "." + class
 
-			if !acting[name] && !slices.Contains(height, name) && !strings.HasPrefix(class, "week-") {
+			if !acting[name] && !strings.HasPrefix(class, "week-") {
 				t.Errorf("a button carries the class %s, which is neither named among the small ones nor "+
 					"known to act", name)
 			}
