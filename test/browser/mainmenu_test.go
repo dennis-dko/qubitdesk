@@ -194,9 +194,9 @@ func (p *page) readPlaceName(view string) nameOfThePlace {
 func TestAPlaceSaysItsNameAsItIsPointedAt(t *testing.T) {
 	t.Parallel()
 
-	p := open(t)
+	// In the window the browser came with, because a size set on it takes the mouse away again.
+	p := openWithBrowser(t, []chromedp.ExecAllocatorOption{aMouse})
 	p.readyAdmin()
-	p.run("a laptop", chromedp.EmulateViewport(1280, 800))
 
 	if at := p.readPlaceName("assets"); at.Seen || at.Said != "Assets" {
 		t.Errorf("a place nobody points at reads %q, seen %v; want its name there and not seen", at.Said, at.Seen)
