@@ -304,6 +304,22 @@ function drawTicketDetail(ticket, articles, history, into = null) {
 }
 
 /**
+ * Saves a ticket, or one of its articles, as the PDF the server prints it as: in the
+ * language the page is read in, under the ticket's number and the moment it was asked for.
+ */
+function printTicket(button, ticket, article) {
+  const { day, time } = dayAndTimeIn(new Date(), readerZone());
+  const name = ['Ticket', ticket.number, article?.id, day, time].filter(Boolean).join('_').replace(/[-:]/g, '');
+  const printed = article ? `articles/${article.id}/print` : 'print';
+
+  return turnOffWhile(button, () => mutate(
+    () => fetchFile(`${API}/tickets/${ticket.id}/${printed}?lang=${encodeURIComponent(activeLanguage())}`),
+    article ? t('msg.articlePrinted', 'Article printed') : t('msg.ticketPrinted', 'Ticket printed'),
+    (file) => saveBlob(file, `${name}.pdf`),
+  ));
+}
+
+/**
  * Closes the merge's window and empties its search and its choices, with whatever a
  * search is still bringing, once it is given up or another ticket is open.
  */
@@ -379,6 +395,7 @@ function wireTickets() {
     article.scrollIntoView();
     article.elements.body.focus({ preventScroll: true });
   });
+  $('#ticket-print').addEventListener('click', (e) => printTicket(e.currentTarget, openTicketShown));
   $('#ticket-link').addEventListener('click', () => {
     openTheTabOf($('#ticket-links'));
     $('#form-ticket-link').elements.type.focus();

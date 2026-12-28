@@ -190,9 +190,13 @@ func TestATicketInAQueueOnlyReadIsShownAndNotOfferedForChange(t *testing.T) {
 			p.text("#ticket-articles"))
 	}
 
-	if offered := p.actionsOffered("#ticket-actions"); !slices.Equal(offered, []string{"Watch"}) || p.visible("#form-article") {
-		t.Errorf("a ticket of a queue the agents only read offers %q, and to write in it: %t; want nothing but to watch it",
+	if offered := p.actionsOffered("#ticket-actions"); !slices.Equal(offered, []string{"Watch", "Print"}) || p.visible("#form-article") {
+		t.Errorf("a ticket of a queue the agents only read offers %q, and to write in it: %t; want nothing but to watch and to print it",
 			offered, p.visible("#form-article"))
+	}
+
+	if offered := p.text("#ticket-articles .row"); offered != "Print" {
+		t.Errorf("an article of a ticket only read offers %q; want nothing but to print it", offered)
 	}
 
 	// Its correction has an address all the same, which leads to the ticket.

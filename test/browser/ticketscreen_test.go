@@ -186,9 +186,9 @@ func TestATicketOpensOnItsFirstTabAndComesBackOnTheOneItWasLeftOn(t *testing.T) 
 }
 
 // A ticket offers what its reader may do with it. One merged into another is worked on
-// in that one and offers nothing but to be watched and to be deleted, says that nothing is
-// written in it any more, with nothing to narrow, and says where it went by its name - to
-// whoever may open it, and in words to anybody else.
+// in that one and offers nothing but to be watched, printed and deleted, says that nothing
+// is written in it any more, with nothing to narrow, and says where it went by its name -
+// to whoever may open it, and in words to anybody else.
 func TestAMergedTicketIsNotWorkedOnAndSaysWhereItWent(t *testing.T) {
 	t.Parallel()
 
@@ -204,15 +204,15 @@ func TestAMergedTicketIsNotWorkedOnAndSaysWhereItWent(t *testing.T) {
 	p.openTicketTitled("The safe")
 
 	if offered := p.actionsOffered("#ticket-actions"); !slices.Equal(offered,
-		[]string{"Edit", "New article", "Lock", "Watch", "Edit links", "Merge", "Delete"}) || !p.visible("#form-article") {
+		[]string{"Edit", "New article", "Lock", "Watch", "Print", "Edit links", "Merge", "Delete"}) || !p.visible("#form-article") {
 		t.Errorf("an open ticket offers %q, and to write in it: %t", offered, p.visible("#form-article"))
 	}
 
 	p.goToAddress("tickets/2")
 	p.waitForText("#ticket-heading", "The lock")
 
-	if offered := p.actionsOffered("#ticket-actions"); !slices.Equal(offered, []string{"Watch", "Delete"}) || p.visible("#form-article") {
-		t.Errorf("a merged ticket offers %q, and to write in it: %t; want nothing but to watch it and to delete it",
+	if offered := p.actionsOffered("#ticket-actions"); !slices.Equal(offered, []string{"Watch", "Print", "Delete"}) || p.visible("#form-article") {
+		t.Errorf("a merged ticket offers %q, and to write in it: %t; want nothing but to watch, print and delete it",
 			offered, p.visible("#form-article"))
 	}
 

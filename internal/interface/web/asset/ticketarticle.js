@@ -208,9 +208,14 @@ function drawArticles(ticket, articles) {
       facts: mailFacts(article),
       shelf,
       layout: files > 1 ? fileLayoutButton() : null,
-      does: forwards ? [el('button', {
-        type: 'button', class: 'link', text: t('article.forward', 'Forward'), onclick: () => forwardArticle(article),
-      })] : [],
+      does: [
+        ...forwards ? [el('button', {
+          type: 'button', class: 'link', text: t('article.forward', 'Forward'), onclick: () => forwardArticle(article),
+        })] : [],
+        el('button', {
+          type: 'button', class: 'link', text: t('ticket.print', 'Print'), onclick: (e) => printTicket(e.currentTarget, ticket, article),
+        }),
+      ],
     };
   });
 
