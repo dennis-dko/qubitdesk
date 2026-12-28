@@ -8,10 +8,14 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
+// notSent is model.Article.NotSent asked of a sending s.
+const notSent = "s.sent_at IS NULL AND s.next_attempt_at IS NULL"
+
 // unreadArticle is model.Reader.Misses asked of an article a: written by
-// somebody else, since the reader's moment, and not opened by them. unreadBy is
-// what it is asked with.
-const unreadArticle = "a.created_at >= ? AND (a.author_id IS NULL OR a.author_id <> ?) " +
+// somebody else, or not sent, since the reader's moment, and not opened by them.
+// unreadBy is what it is asked with.
+const unreadArticle = "a.created_at >= ? AND (a.author_id IS NULL OR a.author_id <> ? " +
+	"OR EXISTS (SELECT 1 FROM mail_outbox s WHERE s.article_id = a.id AND " + notSent + ")) " +
 	"AND NOT EXISTS (SELECT 1 FROM article_reads r WHERE r.article_id = a.id AND r.user_id = ?)"
 
 func unreadBy(reader model.Reader) []any {

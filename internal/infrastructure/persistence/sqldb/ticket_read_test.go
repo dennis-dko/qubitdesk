@@ -30,24 +30,34 @@ func TestTheDatabaseCountsAsUnreadWhatTheRuleMisses(t *testing.T) {
 
 	var missed []uint
 
+	later := since.Add(24 * time.Hour)
+	waiting := &model.ArticleSending{Attempts: 1, NextAttemptAt: &later, LastError: "421 try again later"}
+	sent := &model.ArticleSending{Attempts: 1, SentAt: &later}
+	turnedAway := &model.ArticleSending{Attempts: 1, LastError: "550 no such recipient"}
+
 	for _, written := range []struct {
-		what   string
-		author *uint
-		at     time.Duration
-		opened []uint
-		missed bool
+		what    string
+		author  *uint
+		at      time.Duration
+		sending *model.ArticleSending
+		opened  []uint
+		missed  bool
 	}{
-		{"the reader's own", &reader.ID, time.Hour, nil, false},
-		{"a colleague's", &colleague.ID, 2 * time.Hour, nil, true},
-		{"nobody's", nil, 3 * time.Hour, nil, true},
-		{"one at the moment itself", &colleague.ID, 0, nil, true},
-		{"one from before", &colleague.ID, -time.Minute, nil, false},
-		{"one the reader opened", &colleague.ID, 4 * time.Hour, []uint{reader.ID}, false},
-		{"one the colleague opened", nil, 5 * time.Hour, []uint{colleague.ID}, true},
+		{"the reader's own", &reader.ID, time.Hour, nil, nil, false},
+		{"the reader's own that waits to go out", &reader.ID, time.Hour, waiting, nil, false},
+		{"the reader's own that went out", &reader.ID, time.Hour, sent, nil, false},
+		{"the reader's own that was turned away", &reader.ID, time.Hour, turnedAway, nil, true},
+		{"the reader's own, turned away and opened", &reader.ID, time.Hour, turnedAway, []uint{reader.ID}, false},
+		{"a colleague's", &colleague.ID, 2 * time.Hour, nil, nil, true},
+		{"nobody's", nil, 3 * time.Hour, nil, nil, true},
+		{"one at the moment itself", &colleague.ID, 0, nil, nil, true},
+		{"one from before", &colleague.ID, -time.Minute, nil, nil, false},
+		{"one the reader opened", &colleague.ID, 4 * time.Hour, nil, []uint{reader.ID}, false},
+		{"one the colleague opened", nil, 5 * time.Hour, nil, []uint{colleague.ID}, true},
 	} {
 		article := &model.Article{
 			TicketID: busy.ID, Sender: model.SenderAgent, Channel: model.ChannelNote, Body: written.what,
-			AuthorID: written.author, CreatedAt: since.Add(written.at),
+			AuthorID: written.author, CreatedAt: since.Add(written.at), Sending: written.sending,
 		}
 
 		stored, err := tables.tickets.AddArticle(ctx, article, nil, nil, false, nil)
@@ -105,8 +115,8 @@ func TestTheDatabaseCountsAsUnreadWhatTheRuleMisses(t *testing.T) {
 	}
 
 	others := model.Reader{UserID: colleague.ID, ReadUntil: since}
-	if got, _ := tables.tickets.CountUnread(ctx, others, []uint{busy.ID}); got[busy.ID] != 2 {
-		t.Errorf("the colleague has %d unread, want the reader's own article and nobody's", got[busy.ID])
+	if got, _ := tables.tickets.CountUnread(ctx, others, []uint{busy.ID}); got[busy.ID] != 6 {
+		t.Errorf("the colleague has %d unread, want the reader's own five articles and nobody's", got[busy.ID])
 	}
 }
 

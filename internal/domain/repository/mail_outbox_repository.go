@@ -30,6 +30,7 @@ type MailOutboxRepository interface {
 	Retry(ctx context.Context, articleID uint, attempts int, next time.Time, reason string) error
 
 	// GiveUp records an attempt the server refused for good: nothing is tried
-	// again, and the reason stays with the article for somebody to read.
+	// again, the reason stays with the article for somebody to read, and whoever
+	// had read the article has it to read again.
 	GiveUp(ctx context.Context, articleID uint, attempts int, reason string) error
 }

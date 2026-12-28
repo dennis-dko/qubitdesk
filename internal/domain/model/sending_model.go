@@ -37,6 +37,13 @@ func (s *ArticleSending) State() SendingState {
 	return sendingState(s.SentAt, s.NextAttemptAt)
 }
 
+// NotSent says whether the article was to go out by mail and will not: the outgoing
+// server turned it away for good, so it never reached whom it was written to. One
+// that still waits is not meant.
+func (a *Article) NotSent() bool {
+	return a.Sending != nil && a.Sending.State() == SendingFailed
+}
+
 // sendingState is where a sending stands, for an answer by mail and a
 // notification by mail alike.
 func sendingState(sentAt, nextAttemptAt *time.Time) SendingState {

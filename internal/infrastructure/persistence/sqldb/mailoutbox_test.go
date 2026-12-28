@@ -102,6 +102,81 @@ func TestAnArticleWaitsInTheOutboxUntilItIsSent(t *testing.T) {
 	}
 }
 
+// An answer turned away for good did not reach whom it was written to, so whoever
+// had read it has it to read again, and whoever wrote it to read at all. One that is
+// tried again later, or goes out, stays read.
+func TestAnAnswerTurnedAwayIsToBeReadAgain(t *testing.T) {
+	ctx := context.Background()
+	tables := newTicketTables(t)
+	author, colleague := twoAccounts(t, tables.db)
+	outbox := sqldb.NewMailOutboxRepository(tables.db, sqldb.DialectSQLite)
+
+	at := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	ticket := tables.create(t, "Printer", at.Add(-time.Hour), 0)
+
+	written := map[string]uint{}
+
+	for _, what := range []string{"taken", "tried again", "turned away"} {
+		due := at
+
+		article, err := tables.tickets.AddArticle(ctx, &model.Article{
+			TicketID: ticket.ID, Sender: model.SenderAgent, Channel: model.ChannelEmail, CustomerVisible: true,
+			Body: "It is fixed.", From: "desk@example.com", To: "carl@example.com", MessageID: "<" + what + "@example.com>",
+			AuthorID: &author.ID, CreatedAt: at, Sending: &model.ArticleSending{NextAttemptAt: &due},
+		}, nil, nil, false, nil)
+		if err != nil {
+			t.Fatalf("write the one %s: %v", what, err)
+		}
+
+		written[what] = article.ID
+
+		if err := tables.tickets.MarkRead(ctx, colleague.ID, []uint{article.ID}, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	unread := func(user *model.User) []uint {
+		t.Helper()
+
+		ids, err := tables.tickets.UnreadArticles(ctx, model.Reader{UserID: user.ID, ReadUntil: at}, ticket.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return ids
+	}
+
+	if theirs, others := unread(author), unread(colleague); len(theirs) != 0 || len(others) != 0 {
+		t.Fatalf("while they wait the author has %v to read and the colleague %v, want nothing", theirs, others)
+	}
+
+	if err := outbox.Sent(ctx, written["taken"], 1, at); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := outbox.Retry(ctx, written["tried again"], 1, at.Add(time.Minute), "421 try again later"); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := outbox.GiveUp(ctx, written["turned away"], 1, "550 no such recipient"); err != nil {
+		t.Fatal(err)
+	}
+
+	for who, user := range map[string]*model.User{"author": author, "colleague": colleague} {
+		if got := unread(user); len(got) != 1 || got[0] != written["turned away"] {
+			t.Errorf("the %s has %v to read, want the one turned away, %d", who, got, written["turned away"])
+		}
+	}
+
+	if err := tables.tickets.MarkRead(ctx, author.ID, []uint{written["turned away"]}, at.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := unread(author); len(got) != 0 {
+		t.Errorf("read, it is unread still: %v", got)
+	}
+}
+
 // What the application sent an address by itself is counted from the outbox:
 // its own messages to that address since the moment asked - not an agent's
 // answer, not another address's, not one older.

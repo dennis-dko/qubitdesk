@@ -80,6 +80,7 @@ func (r *TicketRepository) Retry(_ context.Context, articleID uint, attempts int
 func (r *TicketRepository) GiveUp(_ context.Context, articleID uint, attempts int, reason string) error {
 	return r.changeSending(articleID, func(sending *model.ArticleSending) {
 		sending.Attempts, sending.NextAttemptAt, sending.LastError = attempts, nil, reason
+		delete(r.opened, articleID)
 	})
 }
 

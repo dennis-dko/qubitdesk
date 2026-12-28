@@ -141,9 +141,17 @@ func (r *MailOutboxRepository) Retry(
 }
 
 func (r *MailOutboxRepository) GiveUp(ctx context.Context, articleID uint, attempts int, reason string) error {
-	return r.record(ctx, articleID,
-		"UPDATE mail_outbox SET attempts = ?, next_attempt_at = NULL, last_error = ? WHERE article_id = ?",
-		attempts, cutReason(reason), articleID)
+	return r.withTx(ctx, func(tx base) error {
+		if err := (&MailOutboxRepository{tx}).record(ctx, articleID,
+			"UPDATE mail_outbox SET attempts = ?, next_attempt_at = NULL, last_error = ? WHERE article_id = ?",
+			attempts, cutReason(reason), articleID); err != nil {
+			return err
+		}
+
+		_, err := tx.exec(ctx, "DELETE FROM article_reads WHERE article_id = ?", articleID)
+
+		return err
+	})
 }
 
 // record writes how an attempt went, and answers "not found" for an article
