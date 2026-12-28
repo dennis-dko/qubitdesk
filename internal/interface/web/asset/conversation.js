@@ -249,10 +249,12 @@ function foldEveryCard(section) {
 
 /**
  * Leads to an article of a conversation: its card is opened and gone to, with what would hide
- * it taken back - the conversation folded away, or a bar that leaves the article out.
+ * it taken back - the conversation folded away, or a bar that leaves the article out. One the
+ * conversation does not hold is an address's mistake, and leads nowhere.
  */
 function showArticle(section, id) {
   const card = $(`[data-article="${id}"]`, section);
+  if (!card) return;
 
   section.open = true;
 

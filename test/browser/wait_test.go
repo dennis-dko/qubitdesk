@@ -191,7 +191,15 @@ func (p *page) waitChanged(selector, was string) string {
 func (p *page) waitEvaluates(what, js, want string) {
 	p.t.Helper()
 
-	deadline := time.Now().Add(waitPatience)
+	p.waitEvaluatesWithin(waitPatience, what, js, want)
+}
+
+// waitEvaluatesWithin is waitEvaluates for what the application does in its own time,
+// as it sends mail: once a minute.
+func (p *page) waitEvaluatesWithin(patience time.Duration, what, js, want string) {
+	p.t.Helper()
+
+	deadline := time.Now().Add(patience)
 
 	var got string
 
@@ -206,7 +214,7 @@ func (p *page) waitEvaluates(what, js, want string) {
 	}
 
 	p.t.Fatalf("%s is %q after %s, want %q\n\npage: %s%s\n\napplication log:\n%s",
-		what, got, waitPatience, want, p.state(), p.thrown(), p.app.Log())
+		what, got, patience, want, p.state(), p.thrown(), p.app.Log())
 }
 
 // drawn waits until the page has drawn itself twice, by when it has answered a new width

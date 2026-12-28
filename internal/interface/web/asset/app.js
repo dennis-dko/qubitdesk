@@ -19377,12 +19377,19 @@ const TOUR_STEPS = [
     target: '#bar-lists',
     view: null,
     permission: 'tickets:read',
-    title: () => t('tour.counters.title', 'Your searches, your tickets and what is new'),
+    title: () => t('tour.counters.title', 'Your searches and your tickets'),
     text: () => t('tour.counters.text',
       'The star holds the searches you kept and those shared with you. Beside it stands how many tickets '
       + 'you work on, watch and hold locked; the small number on one says in how many of them something '
-      + 'new was written. Each opens its tickets from whatever screen you are on. The bell says how much you '
-      + 'were told and have not read, and holds the latest of it.'),
+      + 'new was written. Each opens its tickets from whatever screen you are on.'),
+  },
+  {
+    target: '#told',
+    view: null,
+    title: () => t('tour.bell.title', 'What is new for you'),
+    text: () => t('tour.bell.text',
+      'The bell says how much you were told and have not read, and holds the latest of it. It turns '
+      + 'red for an email that was not sent.'),
   },
   {
     target: '#form-quick-search',

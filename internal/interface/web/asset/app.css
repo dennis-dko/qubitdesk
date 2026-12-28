@@ -434,8 +434,9 @@ body {
 .counter-all:has(> .counter-word) > .sign { display: none; }
 .counter-name { display: none; }
 
-/* Something to read, which the bell alone says with its number. */
-.counter-all.unread { background: color-mix(in srgb, var(--icon-blue) 15%, transparent); }
+/* Something to read, which the bell alone says with its number, in the colour of the most
+   important of it. */
+.counter-all.unread { background: color-mix(in srgb, var(--tone) 15%, transparent); }
 
 .counter-new {
   background: none;
@@ -465,7 +466,7 @@ body {
 
 @media (hover: hover) {
   .counter-all:hover { background: color-mix(in srgb, var(--text) 14%, transparent); filter: none; }
-  .counter-all.unread:hover { background: color-mix(in srgb, var(--icon-blue) 24%, transparent); }
+  .counter-all.unread:hover { background: color-mix(in srgb, var(--tone) 24%, transparent); }
 }
 
 @media (pointer: coarse) {

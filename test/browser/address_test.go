@@ -141,6 +141,31 @@ func TestAnAddressLeadsToWhatItNames(t *testing.T) {
 	p.waitForText("#toast", "State")
 }
 
+// articleInHand is the address of the ticket that is open, the article whose heading has the
+// focus, and those whose cards are out.
+const articleInHand = `[location.hash, document.activeElement.closest('[data-article]')?.dataset.article ?? document.activeElement.id, 'of',
+	...[...document.querySelectorAll('#ticket-articles details[open]')].map((card) => card.closest('[data-article]').dataset.article)].join(' ')`
+
+// An address naming an article behind its ticket leads to the article, with the ticket on
+// show already as well: its card is out and has the focus. The address bar names the ticket
+// from then on, which is the screen there is. One of an article the ticket does not hold
+// leads to the ticket, with everything that comes to it after its conversation.
+func TestAnAddressLeadsToAnArticle(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'Printer', queueId: desk.id, body: 'It jams.' });
+		for (const body of ['Looked at.', 'It is fixed.', 'Closed.']) await send('/tickets/1/articles', { body });`)
+
+	p.goToAddress("tickets/1/9")
+	p.waitEvaluates("a ticket without the article named", articleInHand, "#tickets/1 ticket-heading of 1")
+	p.waitEvaluates("its links", `document.querySelector('#ticket-links').dataset.record ?? ''`, "1")
+	p.goToAddress("tickets/1/3")
+	p.waitEvaluates("the article named", articleInHand, "#tickets/1 3 of 1 3")
+}
+
 // The ticket list's address says what it shows - the team or the words it was
 // asked for, with its own filter and its order - and the browser's tab is called
 // after it, so that a reload brings the same list back, a ticket opened from it is

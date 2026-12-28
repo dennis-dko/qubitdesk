@@ -14,21 +14,23 @@ function ticketLink(id, words) {
 }
 
 /**
- * Shows what an address names under the tickets: a ticket by its id, the form
- * correcting it with "/edit" behind that, the form for another as "new" - and
- * the list for anything else, a form the reader may not have included.
+ * Shows what an address names under the tickets: a ticket by its id, with the id of
+ * one of its articles behind that the ticket at the article, and with "/edit" the
+ * form correcting it; the form for another as "new" - and the list for anything
+ * else, a form the reader may not have included.
  */
 async function showTicketAt(record, how) {
-  const [, id, edit] = record.match(/^(\d+)(\/edit)?$/) ?? [];
+  const [, id, part] = record.match(/^(\d+)(?:\/(edit|\d+))?$/) ?? [];
 
-  if (id && edit) await correctTicket(id, how);
-  else if (id) await openTicket(id, how);
+  if (part === 'edit') await correctTicket(id, how);
+  else if (id) await openTicket(id, { ...how, article: part });
   else if (record !== 'new' || !beginATicket(how)) switchView('tickets', how);
 }
 
 /**
  * Opens a ticket on its own screen: what it is, what was written in it and what
- * happened to it; see readRecord and showRecord for how. Its links are asked for
+ * happened to it, and where `how` names an article, that one under the reader's
+ * eyes; see readRecord and showRecord for the rest of how. Its links are asked for
  * once it is on screen and given up with it: left under the heading of the next
  * one, a link made went to a ticket nobody was looking at.
  */
@@ -65,6 +67,7 @@ async function openTicket(id, how) {
 
   $('#ticket-detail').hidden = false;
   showRecord('tickets', ticket.id, how);
+  if (how?.article) showArticle($('#ticket-conversation'), how.article);
 
   await Promise.all([
     readWhatIsOpen(), readWhatWasTold(ticket.id), drawTicketLinks(ticket), drawTicketAside(ticket, articlesShown),

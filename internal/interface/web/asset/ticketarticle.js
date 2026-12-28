@@ -149,6 +149,9 @@ function signTheAnswer(form) {
   if (channel.value === 'email' && said && !body.value.includes(said)) body.putBelow(signature);
 }
 
+/** The sign of an answer by mail that was not sent. */
+const NOT_SENT = { name: 'warning', tone: 'red' };
+
 /** How far the sending of an answer by mail has come: waiting to go out, sent, or not sent - and what the server said that kept it. */
 function sendingWords({ state, lastError }) {
   return {
@@ -202,7 +205,7 @@ function drawArticles(ticket, articles) {
         article.unread ? el('span', { class: 'unread-mark', text: t('conversation.unread', 'Unread') }) : null,
         article.customerVisible ? articleSign({ name: 'people' }, t('ticket.customerVisible', 'Visible in the customer portal')) : null,
         channelSign(article),
-        article.sending?.state === 'failed' ? articleSign({ name: 'warning', tone: 'red' }, sendingWords(article.sending)) : null,
+        article.sending?.state === 'failed' ? articleSign(NOT_SENT, sendingWords(article.sending)) : null,
         files ? clipOf(article, shelf) : null,
       ],
       noted: article.minutes ? `${t('ticket.accounted', 'Time noted')}: ${fmtTimeNoted(article.minutes)}` : '',
@@ -264,7 +267,7 @@ function readWhatIsOpen() {
  * Takes the mark off the cards and tells the server that their articles are read - by
  * name, because one written since they were drawn has been seen by nobody. A card the bar
  * shows because it was unread stays until the bar is asked again, or it would be gone from
- * under whoever just opened it.
+ * under whoever just opened it. One that was not sent leaves the bell with that.
  */
 async function countAsRead(cards) {
   if (!cards.length) return;
@@ -280,7 +283,7 @@ async function countAsRead(cards) {
   await api(`/tickets/${openTicketShown.id}/read`, {
     method: 'PUT', body: JSON.stringify({ articles: cards.map((card) => Number(card.dataset.article)) }),
   });
-  await loadTicketCounters();
+  await Promise.all([loadTicketCounters(), cache.told.notSent.length ? loadTold() : null]);
 }
 
 /** Wires the conversation of the ticket that is open. An article is read as its card is opened, or the conversation it stands open in. */
