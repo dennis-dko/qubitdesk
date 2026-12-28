@@ -374,19 +374,22 @@ function wireAccountPlacing() {
  * fitTheBar has the counters beside the account give up their words for icons where the
  * bar is too narrow for everything on it as it is, and the search close to its mark where
  * that is not enough: a title folded or a logo drawn smaller for either would be the worse
- * of the two.
+ * of the two. A title that then takes a third line closes to its mark as well, because the
+ * bar has the height of two, and is read as the mark is pointed at.
  *
  * Measured rather than given a width, because how much room they take depends on the
  * language, on the face the words are set in and on how long the installation's title is,
  * none of which a breakpoint knows. Always measured from the words in and the search open,
- * with nothing giving way, so that the answer cannot feed itself. On a telephone both stand
- * in More's sheet, and there is nothing to ask.
+ * with nothing giving way, so that the answer cannot feed itself. On a telephone the
+ * counters and the search stand in More's sheet, and there is nothing to ask.
  */
 function fitTheBar() {
   const row = $('.topbar-row');
-  if (!row) return;
+  const title = $('#app-title');
+  if (!row || !title) return;
 
-  row.classList.remove('compact', 'tight');
+  title.removeAttribute('title');
+  row.classList.remove('compact', 'tight', 'bare');
   if (window.innerWidth <= 900) return;
 
   row.classList.add('whole');
@@ -394,6 +397,12 @@ function fitTheBar() {
     if (row.scrollWidth > row.clientWidth + 1) row.classList.add(given);
   }
   row.classList.remove('whole');
+
+  const words = $('#app-title-text');
+  if (words.offsetHeight < 2.5 * parseFloat(getComputedStyle(words).lineHeight)) return;
+
+  row.classList.add('bare');
+  title.title = words.textContent;
 }
 
 /** Asks fitTheBar again whenever what decides it may have changed, once a frame. */

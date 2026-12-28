@@ -192,30 +192,33 @@ func TestOnATelephoneTheCountersStandBehindMore(t *testing.T) {
 // The counters give up their words before the title folds: an icon with its number and
 // its name in the tooltip still says what it is, and the installation's name is read in
 // one piece. The search narrows before the one, to where words can still be typed in it,
-// and closes to its mark before the other. Asked width by width rather than at two somebody
-// measured, because where the words stop fitting is the face's to say - and again when a
-// number has grown in a window nobody touched.
+// and closes to its mark before the other. A title that would take a third line, which is
+// higher than the bar, closes to its mark as well, and is said as that is pointed at. Asked
+// width by width rather than at two somebody measured, because where the words stop fitting
+// is the face's to say - and again when a number has grown in a window nobody touched.
 func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 	t.Parallel()
+
+	const title = "QubitDesk | Service desk of the harbour, its warehouses and all of its branches"
 
 	p := open(t)
 	p.readyAdmin()
 	p.waitShown("#ticket-counters")
-	p.run("a title of several words", chromedp.Evaluate(
-		`void (document.querySelector('#app-title-text').textContent = 'QubitDesk | Service desk of the harbour and its warehouses')`, nil))
+	p.run("a title of many words", chromedp.Evaluate(
+		`void (document.querySelector('#app-title-text').textContent = '`+title+`')`, nil))
 
 	var ways []string
 
-	for width := int64(1500); width > 900; width -= 20 {
-		p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 800))
+	for width := int64(2100); width > 900; width -= 30 {
+		where := fmt.Sprintf("%dpx", width)
 
-		if bar := p.readBar(); len(bar.Overlaps) > 0 {
-			t.Errorf("%dpx: %v", width, bar.Overlaps)
-		}
+		p.run(where, chromedp.EmulateViewport(width, 800))
+		p.readBar().expectABar(t, where)
 
 		var way struct {
 			Words  bool    `json:"words"`
 			Lines  int     `json:"lines"`
+			Title  string  `json:"title"`
 			Spoken string  `json:"spoken"`
 			Search float64 `json:"search"`
 		}
@@ -227,6 +230,7 @@ func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 			return {
 				words: words.every((word) => word.getBoundingClientRect().width > 8),
 				lines: linesOf(document.querySelector('#app-title')),
+				title: document.querySelector('#app-title').title,
 				search: document.querySelector('.search-box').getBoundingClientRect().width,
 				spoken: words.filter((word) => word.checkVisibility()).map((word) => word.textContent).join(' '),
 			};
@@ -234,6 +238,10 @@ func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 
 		if way.Spoken != "Mine Watched Locked" {
 			t.Errorf("%dpx: a screen reader is told %q of the counters", width, way.Spoken)
+		}
+
+		if said := map[bool]string{true: title}[way.Lines == 0]; way.Title != said {
+			t.Errorf("%dpx: with the title on %d lines, pointing at its mark says %q, want %q", width, way.Lines, way.Title, said)
 		}
 
 		open := way.Search > 45
@@ -249,7 +257,8 @@ func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 	}
 
 	const want = "search open true, words true, title on 1 > search open true, words false, title on 1 > " +
-		"search open false, words false, title on 1 > search open false, words false, title on 2"
+		"search open false, words false, title on 1 > search open false, words false, title on 2 > " +
+		"search open false, words false, title on 0"
 
 	if went := strings.Join(ways, " > "); went != want {
 		t.Errorf("from a wide window to a narrow one the bar went through %s; want %s", went, want)
@@ -257,8 +266,11 @@ func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 
 	const theWordsFit = `!document.querySelector('.topbar-row').matches('.compact')`
 
-	p.run("a wide window", chromedp.EmulateViewport(1700, 800))
+	p.run("a wide window", chromedp.EmulateViewport(2100, 800))
 	p.waitUntil("the words fit", theWordsFit)
+
+	p.waitEvaluates("the title written out again, with nothing to say as it is pointed at",
+		`((title) => (`+linesOfWords+`)(title) + ' line ' + title.title)(document.querySelector('#app-title'))`, "1 line ")
 	p.run("a number grown", chromedp.Evaluate(
 		`void (document.querySelector('#ticket-counters strong').textContent = '1'.repeat(200))`, nil))
 	p.waitUntil("they no longer do", `!(`+theWordsFit+`)`)

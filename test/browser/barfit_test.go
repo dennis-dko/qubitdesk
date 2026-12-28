@@ -96,9 +96,10 @@ func (p *page) readBar() barReading {
 }
 
 // Nothing on the bar is drawn over anything else, and it stays one line, at any width a
-// desktop has: the search narrows, the counters give up their words, the title folds and a
-// logo is drawn smaller before either. An earlier bar let the account's name hang over the
-// title from 901 to 1,280 pixels, the whole of it inside the title's box at 1,100 in German.
+// desktop has: the search narrows, the counters give up their words, the title folds and
+// closes to its mark, and a logo is drawn smaller before either. An earlier bar let the
+// account's name hang over the title from 901 to 1,280 pixels, the whole of it inside the
+// title's box at 1,100 in German.
 func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 	t.Parallel()
 

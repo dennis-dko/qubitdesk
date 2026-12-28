@@ -268,7 +268,8 @@ body {
    its height from every screen. The search narrows for it, the counters give up their
    words and the search closes, which fitTheBar decides by measuring, because how wide
    words are depends on the face they are set in and is not a width anybody can write
-   down; then the title folds and a logo is drawn smaller.
+   down; then the title folds and a logo is drawn smaller, and a title that would take a
+   third line closes to its mark.
 
    Translucent over the backdrop, which shows through it softened. */
 .topbar {
@@ -305,10 +306,9 @@ body {
 }
 
 /* A column of a picture is told how wide the picture gets, because it would take the
-   width the picture has of its own; and neither the logo nor the title goes to nothing
-   for the other. */
+   width the picture has of its own. The title has no such floor: it folds until fitTheBar
+   closes it, and gives the logo its room. */
 .topbar-side:has(> .brand-logo:not([hidden])) { max-width: 328px; min-width: 60px; }
-.topbar-middle { min-width: 96px; }
 
 .topbar-side-end { flex: none; margin-inline-start: auto; }
 
@@ -446,8 +446,9 @@ body {
 /* An icon in the place of each word, which a screen reader is still told. */
 .compact .counter-all { padding: 0 12px; }
 .compact .counter-all > .sign { display: block; }
+.bare > .topbar-middle { flex: none; }
 
-.compact .counter-word {
+.compact .counter-word, .bare #app-title-text {
   clip-path: inset(50%);
   height: 1px;
   overflow: hidden;
