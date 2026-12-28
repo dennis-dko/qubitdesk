@@ -2,10 +2,13 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // sendingDelays are how long a message waits after each attempt the server
@@ -138,10 +141,10 @@ func (s *MailOutboxService) SendDue(ctx context.Context) (MailSendingReport, err
 			err = s.outbox.Sent(ctx, article.ID, attempts, now)
 			report.Sent++
 		case s.transient(failure) && attempts <= len(sendingDelays):
-			err = s.outbox.Retry(ctx, article.ID, attempts, now.Add(sendingDelays[attempts-1]), failure.Error())
+			err = s.outbox.Retry(ctx, article.ID, attempts, now.Add(sendingDelays[attempts-1]), reasonOf(failure))
 			report.Retried++
 		default:
-			err = s.outbox.GiveUp(ctx, article.ID, attempts, failure.Error())
+			err = s.outbox.GiveUp(ctx, article.ID, attempts, reasonOf(failure))
 			report.Failed++
 		}
 
@@ -184,10 +187,10 @@ func (s *MailOutboxService) sendNotifications(
 			err = s.notified.Sent(ctx, id, attempts, now)
 			report.Sent++
 		case s.transient(failure) && attempts <= len(sendingDelays):
-			err = s.notified.Retry(ctx, id, attempts, now.Add(sendingDelays[attempts-1]), failure.Error())
+			err = s.notified.Retry(ctx, id, attempts, now.Add(sendingDelays[attempts-1]), reasonOf(failure))
 			report.Retried++
 		default:
-			err = s.notified.GiveUp(ctx, id, attempts, failure.Error())
+			err = s.notified.GiveUp(ctx, id, attempts, reasonOf(failure))
 			report.Failed++
 		}
 
@@ -217,6 +220,23 @@ func (s *MailOutboxService) deliverNotification(
 	}
 
 	return s.send(ctx, server, server.Password, from, []string{notified.To}, message)
+}
+
+// reasonOf is why a message did not go out, as it is kept for whoever reads it in
+// whatever language: what a refusal is about, an address or a server, and what was
+// answered there, without this application's English sentence around the two.
+func reasonOf(failure error) string {
+	refusal, ok := apperror.Detail(failure)
+	if !ok || refusal.Err == nil {
+		return failure.Error()
+	}
+
+	var about strings.Builder
+	for _, value := range refusal.Values {
+		fmt.Fprintf(&about, "%v: ", value)
+	}
+
+	return about.String() + refusal.Err.Error()
 }
 
 // deliver puts one article together and hands it to the server, from the

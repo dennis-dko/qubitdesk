@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
 	"net"
 	"net/smtp"
 	"net/textproto"
@@ -238,10 +239,25 @@ func messageRefused(err error) error {
 		WithCode("mailMessageRefused"), err)
 }
 
-// because keeps what a refusal was refused for underneath it, where Temporary
-// reads the server's reply code.
+// because keeps what a refusal was refused for underneath it, a server's reply in the
+// server's own words. Temporary reads the reply's code there.
 func because(refusal *apperror.Error, cause error) *apperror.Error {
 	refusal.Err = cause
 
+	var said *textproto.Error
+	if errors.As(cause, &said) {
+		refusal.Err = reply{said}
+	}
+
 	return refusal
 }
+
+// reply is what a mail server answered, as somebody reads it: on one line. The standard
+// library quotes it, with the breaks of an answer of several lines written out as \n.
+type reply struct{ said *textproto.Error }
+
+func (r reply) Error() string {
+	return fmt.Sprintf("%d %s", r.said.Code, strings.Join(strings.Fields(r.said.Msg), " "))
+}
+
+func (r reply) Unwrap() error { return r.said }

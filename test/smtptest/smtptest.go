@@ -184,7 +184,7 @@ func (s *Server) converse(conn net.Conn) {
 
 			recipient := address(argument)
 			if s.isRefused(recipient) {
-				reply("550 5.1.1 No such user here")
+				reply("550-5.1.1 No such user here.\r\n550 5.1.1 Check the address.")
 
 				continue
 			}

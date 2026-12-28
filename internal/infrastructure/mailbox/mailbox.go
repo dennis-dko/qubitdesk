@@ -146,11 +146,12 @@ func (c bounded) SetWriteDeadline(t time.Time) error { return c.Conn.SetWriteDea
 // certificate for another name, one nobody vouches for, or a server that does
 // not speak TLS where the account says it does.
 func tlsFailed(address string, err error) error {
+	refusal := apperror.Invalidf("no encrypted connection to %s: %v", address, err)
+
 	var verify *tls.CertificateVerificationError
 	if errors.As(err, &verify) {
-		return apperror.Invalidf("the certificate of %s is not trusted: %v", address, err).
-			WithCode("mailTLSFailed", address)
+		refusal = apperror.Invalidf("the certificate of %s is not trusted: %v", address, err)
 	}
 
-	return apperror.Invalidf("no encrypted connection to %s: %v", address, err).WithCode("mailTLSFailed", address)
+	return because(refusal.WithCode("mailTLSFailed", address), err)
 }

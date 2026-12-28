@@ -13,6 +13,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
+	"github.com/dennis-dko/qubitdesk/test/smtptest"
 )
 
 // aServer is an outgoing server set up, from noreply@example.com.
@@ -220,6 +221,48 @@ func TestTheOutboxSendsTriesAgainAndGivesUp(t *testing.T) {
 
 	if sending := states()[written["busy@example.com"]]; sending.Attempts != 1 {
 		t.Errorf("with no server set up the busy one was tried: %+v", sending)
+	}
+}
+
+// Why an answer was not sent is kept as the mail server said it, behind the address it
+// was said about: the sentence around that is English, and an agent reads the reason on
+// a German screen as well.
+func TestWhyAnAnswerWasNotSentIsKeptInTheServersWords(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	ticket := f.open(t, f.agent, f.desk, "Printer jams")
+
+	smtp := smtptest.Start(t, "", "")
+	smtp.Refuse("carl@example.com")
+
+	server := func(context.Context) (model.OutgoingMail, error) {
+		return model.OutgoingMail{
+			Host: "127.0.0.1", Port: smtp.Port, Security: model.MailSecurityNone, From: "noreply@example.com",
+		}, nil
+	}
+
+	answer, err := f.tickets.WithOutgoing(server).AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+		Channel: ptr("email"), Body: ptr("It is fixed."), To: ptr("ada@example.com, Carl Customer <carl@example.com>"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := service.NewMailOutboxService(f.repo, server, mailbox.Compose, mailbox.Recipients, mailbox.Send,
+		mailbox.Temporary).WithClock(func() time.Time { return time.Now().Add(time.Second) }).SendDue(ctx)
+	if err != nil || report.Failed != 1 {
+		t.Fatalf("the sending did %+v (%v), want one given up", report, err)
+	}
+
+	articles, err := f.repo.Articles(ctx, ticket.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, article := range articles {
+		if article.ID == answer.ID && article.Sending.LastError != "carl@example.com: 550 5.1.1 No such user here. 5.1.1 Check the address." {
+			t.Errorf("it was not sent because %q; want the address turned away and the server's words", article.Sending.LastError)
+		}
 	}
 }
 
