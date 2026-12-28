@@ -55,6 +55,14 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 
 		return strings.Contains(got.Heading, title) && got.Links == fmt.Sprint(id) && p.shownView() == "ticket"
 	}
+	// There whole, its links with it, so that what is let go after it does come last.
+	openWhole := func(title string, id uint) {
+		t.Helper()
+
+		p.openTicketTitled(title)
+		p.waitEvaluates("the links of "+title+" drawn", `document.querySelector('#ticket-links').dataset.record ?? ''`,
+			fmt.Sprint(id))
+	}
 	pressed := func(title string) {
 		t.Helper()
 
@@ -67,7 +75,7 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 
 	p.holdTheAnswerTo(fmt.Sprintf("/tickets/%d/articles", made.Alpha))
 	pressed("Alpha printer")
-	p.openTicketTitled("Beta screen")
+	openWhole("Beta screen", made.Beta)
 	p.answerTheHeldRequest()
 
 	if !holds("Beta screen", made.Beta) {
@@ -95,18 +103,20 @@ func TestTheTicketOpenedLastIsTheOneShown(t *testing.T) {
 	p.lose(fmt.Sprintf("/tickets/%d", made.Gone))
 	p.holdTheAnswerTo(fmt.Sprintf("/tickets/%d", made.Gone))
 	pressed("Gamma lamp")
-	p.openTicketTitled("Beta screen")
+	openWhole("Beta screen", made.Beta)
 	p.answerTheHeldRequest()
 
 	if !holds("Beta screen", made.Beta) {
 		t.Errorf("Gamma, gone, was pressed and then Beta, and once Gamma's refusal came last the card holds %+v", shown())
 	}
 
+	if p.visible(".toast-note.error") {
+		t.Errorf("the reader has gone on to Beta, and Gamma's refusal is still said: %q", p.text(".toast-note.error"))
+	}
+
 	p.holdTheAnswerTo(fmt.Sprintf("/links?object=ticket&record=%d", made.Beta))
 	pressed("Beta screen")
-	p.openTicketTitled("Alpha printer")
-	p.waitEvaluates("Alpha's links drawn", `document.querySelector('#ticket-links').dataset.record ?? ''`,
-		fmt.Sprint(made.Alpha))
+	openWhole("Alpha printer", made.Alpha)
 	p.answerTheHeldRequest()
 
 	if !holds("Alpha printer", made.Alpha) {
