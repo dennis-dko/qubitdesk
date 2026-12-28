@@ -1,7 +1,6 @@
 package rest
 
 import (
-	"strings"
 	"time"
 
 	"gofr.dev/pkg/gofr"
@@ -11,8 +10,8 @@ import (
 )
 
 // ConfigItemHandler serves the configuration items: read with assets:read and
-// written with assets:write, every item whatever its class - an item is the
-// organisation's inventory, not narrowed like a queue's tickets.
+// written with assets:write, both as far as the caller's roles reach an item's
+// class.
 type ConfigItemHandler struct {
 	items *service.ConfigItemApplicationService
 	authz *Authorizer
@@ -36,6 +35,7 @@ type ConfigItemResponse struct {
 	CreatedAt         time.Time `json:"createdAt"`
 	ChangedAt         time.Time `json:"changedAt"`
 	CreatedBy         uint      `json:"createdBy"`
+	CreatedByName     string    `json:"createdByName"`
 	ChangedBy         uint      `json:"changedBy"`
 	ChangedByName     string    `json:"changedByName"`
 }
@@ -83,7 +83,8 @@ func newConfigItemResponse(item *model.ConfigItem, names map[uint]string) Config
 		ID: item.ID, Number: item.Number, ClassID: item.ClassID, Name: item.Name,
 		DeploymentStateID: item.DeploymentStateID, IncidentStateID: item.IncidentStateID,
 		VersionCount: item.VersionCount, CreatedAt: item.CreatedAt, ChangedAt: item.ChangedAt,
-		CreatedBy: item.CreatedBy, ChangedBy: item.ChangedBy, ChangedByName: names[item.ChangedBy],
+		CreatedBy: item.CreatedBy, CreatedByName: names[item.CreatedBy],
+		ChangedBy: item.ChangedBy, ChangedByName: names[item.ChangedBy],
 	}
 }
 
@@ -116,71 +117,6 @@ func (h *ConfigItemHandler) detail(c *gofr.Context, item *service.ConfigItemWith
 	}
 
 	return newConfigItemDetailResponse(item, names), nil
-}
-
-// List handles GET /api/v1/cmdb/items: a page of the items, narrowed by
-// ?class= - one class or several, comma-separated - ?q=, and ?contact= and
-// ?organisation=, by name.
-func (h *ConfigItemHandler) List(c *gofr.Context) (any, error) {
-	principal, err := h.authz.Require(c, model.PermAssetRead)
-	if err != nil {
-		return nil, err
-	}
-
-	var classes []uint
-
-	for _, raw := range strings.Split(c.Param("class"), ",") {
-		if raw = strings.TrimSpace(raw); raw == "" {
-			continue
-		}
-
-		class, err := parseUint(raw, "class")
-		if err != nil {
-			return nil, toHTTPError(err)
-		}
-
-		classes = append(classes, class)
-	}
-
-	contact, err := queryUint(c, "contact")
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	organisation, err := queryUint(c, "organisation")
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	limit, err := strictInt(c.Param("limit"), "limit")
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	page, err := strictInt(c.Param("page"), "page")
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	items, total, err := h.items.List(c, principal, service.ConfigItemListFilter{
-		ClassIDs: classes, Search: c.Param("q"), ContactID: contact, OrganisationID: organisation,
-		Limit: limit, Page: page,
-	})
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	names, err := h.items.Names(c)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	listed := listOf(items, func(item *model.ConfigItem) ConfigItemResponse {
-		return newConfigItemResponse(item, names)
-	})
-	listed.TotalCount = total
-
-	return listed, nil
 }
 
 // Get handles GET /api/v1/cmdb/items/{id}: the item with the version it stands at.

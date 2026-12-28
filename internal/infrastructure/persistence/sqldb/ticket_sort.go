@@ -51,11 +51,11 @@ func ticketOrder(sort repository.TicketSort) (string, []any) {
 	case repository.SortByLocked:
 		return "locked " + direction + ", " + tieOrder, nil
 	case repository.SortByState:
-		return placedOrder("state_id", sort.Order, direction)
+		return placedOrder("state_id", sort.Order, direction, tieOrder)
 	case repository.SortByType:
-		return placedOrder("type_id", sort.Order, direction)
+		return placedOrder("type_id", sort.Order, direction, tieOrder)
 	case repository.SortByQueue:
-		return placedOrder("queue_id", sort.Order, direction)
+		return placedOrder("queue_id", sort.Order, direction, tieOrder)
 	}
 
 	if may, known := emptiableOrders[sort.By]; known {
@@ -66,13 +66,13 @@ func ticketOrder(sort repository.TicketSort) (string, []any) {
 	return "updated_at " + direction + ", id " + direction, nil
 }
 
-// placedOrder orders tickets by the place the id in column has among ids, one
-// not among them having the last. The places are written out: handed over as
-// arguments PostgreSQL takes them for texts, in which the tenth comes before the
-// second.
-func placedOrder(column string, ids []uint, direction string) (string, []any) {
+// placedOrder orders a listing by the place the id in column has among ids, one
+// not among them having the last, and what has the same place by tie. The places
+// are written out: handed over as arguments PostgreSQL takes them for texts, in
+// which the tenth comes before the second.
+func placedOrder(column string, ids []uint, direction, tie string) (string, []any) {
 	if len(ids) == 0 {
-		return tieOrder, nil
+		return tie, nil
 	}
 
 	var places strings.Builder
@@ -86,5 +86,5 @@ func placedOrder(column string, ids []uint, direction string) (string, []any) {
 	}
 
 	return "CASE " + column + places.String() + " ELSE " + strconv.Itoa(len(ids)) + " END " + direction + ", " +
-		tieOrder, args
+		tie, args
 }

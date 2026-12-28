@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
-	"strings"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -30,15 +29,16 @@ const configItemColumns = "id, number, class_id, name, deployment_state_id, inci
 const configItemVersionColumns = "id, item_id, definition_id, name, deployment_state_id, incident_state_id, data, " +
 	"created_at, created_by"
 
-func scanConfigItem(row scanner) (*model.ConfigItem, error) {
+// scanConfigItem reads an item, and into beside what was selected behind its columns.
+func scanConfigItem(row scanner, beside ...any) (*model.ConfigItem, error) {
 	var (
 		item   model.ConfigItem
 		number sql.NullString
 	)
 
-	if err := row.Scan(&item.ID, &number, &item.ClassID, &item.Name, &item.DeploymentStateID,
+	if err := row.Scan(append([]any{&item.ID, &number, &item.ClassID, &item.Name, &item.DeploymentStateID,
 		&item.IncidentStateID, &item.VersionID, &item.VersionCount, &item.CreatedAt, &item.ChangedAt,
-		&item.CreatedBy, &item.ChangedBy); err != nil {
+		&item.CreatedBy, &item.ChangedBy}, beside...)...); err != nil {
 		return nil, err
 	}
 
@@ -64,82 +64,6 @@ func scanConfigItemVersion(row scanner) (*model.ConfigItemVersion, error) {
 	}
 
 	return &version, nil
-}
-
-func (r *ConfigItemRepository) List(
-	ctx context.Context,
-	filter repository.ConfigItemFilter,
-) ([]*model.ConfigItem, uint, error) {
-	where := []string{"1 = 1"}
-	args := make([]any, 0, 4)
-
-	if len(filter.ClassIDs) > 0 {
-		where = append(where, "class_id IN (?"+strings.Repeat(", ?", len(filter.ClassIDs)-1)+")")
-
-		for _, class := range filter.ClassIDs {
-			args = append(args, class)
-		}
-	}
-
-	if search := strings.TrimSpace(filter.Search); search != "" {
-		where = append(where, "(LOWER(name) LIKE ? ESCAPE '!' OR number LIKE ? ESCAPE '!')")
-		pattern := "%" + strings.ToLower(likeLiteral(search)) + "%"
-		args = append(args, pattern, pattern)
-	}
-
-	condition := strings.Join(where, " AND ")
-	skipped := (max(filter.Page, 1) - 1) * filter.Limit
-
-	if filter.ContactID != 0 || filter.OrganisationID != 0 {
-		named, err := r.naming(ctx, filter, condition, args)
-		if err != nil {
-			return nil, 0, err
-		}
-
-		first := min(skipped, len(named))
-		page := named[first:min(first+filter.Limit, len(named))]
-
-		items, err := r.selected(ctx, "id IN "+marks(len(page))+" ORDER BY name, id", arguments(page)...)
-
-		return items, uint(len(named)), err
-	}
-
-	var total uint
-
-	if err := r.db.QueryRowContext(ctx,
-		r.rebind("SELECT COUNT(*) FROM config_items WHERE "+condition), args...).Scan(&total); err != nil {
-		return nil, 0, apperror.Internal(err)
-	}
-
-	items, err := r.selected(ctx, condition+" ORDER BY name, id LIMIT ? OFFSET ?", append(args, filter.Limit, skipped)...)
-
-	return items, total, err
-}
-
-// selected are the items a condition takes, in the order it says.
-func (r *ConfigItemRepository) selected(ctx context.Context, condition string, args ...any) ([]*model.ConfigItem, error) {
-	rows, err := r.db.QueryContext(ctx, r.rebind("SELECT "+configItemColumns+" FROM config_items WHERE "+condition), args...)
-	if err != nil {
-		return nil, apperror.Internal(err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	items := make([]*model.ConfigItem, 0)
-
-	for rows.Next() {
-		item, scanErr := scanConfigItem(rows)
-		if scanErr != nil {
-			return nil, apperror.Internal(scanErr)
-		}
-
-		items = append(items, item)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, apperror.Internal(err)
-	}
-
-	return items, nil
 }
 
 func (r *ConfigItemRepository) GetByID(ctx context.Context, id uint) (*model.ConfigItem, error) {

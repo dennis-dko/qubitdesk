@@ -459,6 +459,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	// The configuration items, read with assets:read and written with
 	// assets:write. No PUT: a change to an item is its next version.
 	app.GET(base+"/cmdb/items", h.ConfigItems.List)
+	app.GET(base+"/cmdb/items/breakdown", h.ConfigItems.Breakdown)
 	app.GET(base+"/cmdb/items/{id}", h.ConfigItems.Get)
 	app.GET(base+"/cmdb/items/{id}/versions", h.ConfigItems.Versions)
 	app.POST(base+"/cmdb/items", h.ConfigItems.Create)

@@ -1,13 +1,16 @@
 package memory
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // ConfigItemRepository keeps the configuration items and their versions in
@@ -31,15 +34,82 @@ func NewConfigItemRepository(definitions *ClassDefinitionRepository) *ConfigItem
 
 var _ repository.ConfigItemRepository = (*ConfigItemRepository)(nil)
 
+// itemOrders compare two items by what a listing can be ordered by here. Who
+// changed one last is ordered by a name another repository holds, and answering in
+// some other order would pass for the right one.
+var itemOrders = map[repository.ConfigItemSortKey]func(sort repository.ConfigItemSort, a, b *model.ConfigItem) int{
+	repository.ItemsByName: func(_ repository.ConfigItemSort, a, b *model.ConfigItem) int { return byItemName(a, b) },
+	repository.ItemsByNumber: func(_ repository.ConfigItemSort, a, b *model.ConfigItem) int {
+		return cmp.Compare(a.ID, b.ID)
+	},
+	repository.ItemsByClass: func(sort repository.ConfigItemSort, a, b *model.ConfigItem) int {
+		return cmp.Compare(slices.Index(sort.Order, a.ClassID), slices.Index(sort.Order, b.ClassID))
+	},
+	repository.ItemsByDeploymentState: func(sort repository.ConfigItemSort, a, b *model.ConfigItem) int {
+		return cmp.Compare(slices.Index(sort.Order, a.DeploymentStateID), slices.Index(sort.Order, b.DeploymentStateID))
+	},
+	repository.ItemsByIncidentState: func(sort repository.ConfigItemSort, a, b *model.ConfigItem) int {
+		return cmp.Compare(slices.Index(sort.Order, a.IncidentStateID), slices.Index(sort.Order, b.IncidentStateID))
+	},
+	repository.ItemsByChanged: func(_ repository.ConfigItemSort, a, b *model.ConfigItem) int {
+		return a.ChangedAt.Compare(b.ChangedAt)
+	},
+}
+
+// byItemName compares two items by name, and by id where they are called the same.
+func byItemName(a, b *model.ConfigItem) int {
+	return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.ID, b.ID))
+}
+
 func (r *ConfigItemRepository) List(
 	_ context.Context,
 	filter repository.ConfigItemFilter,
 ) ([]*model.ConfigItem, uint, error) {
+	order, known := itemOrders[filter.Sort.By]
+	if !known {
+		return nil, 0, apperror.Internal(fmt.Errorf("the in-memory items cannot be ordered by %q", filter.Sort.By))
+	}
+
+	items := r.allowed(filter)
+
+	slices.SortFunc(items, func(a, b *model.ConfigItem) int {
+		if filter.Sort.Descending {
+			return cmp.Or(order(filter.Sort, b, a), byItemName(a, b))
+		}
+
+		return cmp.Or(order(filter.Sort, a, b), byItemName(a, b))
+	})
+
+	total := uint(len(items))
+	page := max(filter.Page, 1)
+	from := min((page-1)*filter.Limit, len(items))
+	to := min(from+filter.Limit, len(items))
+
+	return items[from:to], total, nil
+}
+
+func (r *ConfigItemRepository) Breakdown(
+	_ context.Context,
+	filter repository.ConfigItemFilter,
+) ([]model.ConfigItemCount, error) {
+	return model.CountItems(r.allowed(filter)), nil
+}
+
+// allowed is every item a filter allows, in no order it says.
+func (r *ConfigItemRepository) allowed(filter repository.ConfigItemFilter) []*model.ConfigItem {
 	search := strings.ToLower(strings.TrimSpace(filter.Search))
 
-	items := slices.DeleteFunc(r.items.all(), func(item *model.ConfigItem) bool {
-		if len(filter.ClassIDs) > 0 && !slices.Contains(filter.ClassIDs, item.ClassID) {
-			return true
+	return slices.DeleteFunc(r.items.all(), func(item *model.ConfigItem) bool {
+		for _, narrowed := range []struct {
+			ids []uint
+			id  uint
+		}{
+			{filter.ClassIDs, item.ClassID}, {filter.DeploymentStateIDs, item.DeploymentStateID},
+			{filter.IncidentStateIDs, item.IncidentStateID},
+		} {
+			if len(narrowed.ids) > 0 && !slices.Contains(narrowed.ids, narrowed.id) {
+				return true
+			}
 		}
 
 		if search != "" && !strings.Contains(strings.ToLower(item.Name), search) && !strings.Contains(item.Number, search) {
@@ -50,15 +120,6 @@ func (r *ConfigItemRepository) List(
 			!r.names(item, model.AttributeContact, filter.ContactID) &&
 			!r.names(item, model.AttributeOrganisation, filter.OrganisationID)
 	})
-
-	slices.SortStableFunc(items, func(a, b *model.ConfigItem) int { return strings.Compare(a.Name, b.Name) })
-
-	total := uint(len(items))
-	page := max(filter.Page, 1)
-	from := min((page-1)*filter.Limit, len(items))
-	to := min(from+filter.Limit, len(items))
-
-	return items[from:to], total, nil
 }
 
 // names says whether the version an item stands at names a record of that type.

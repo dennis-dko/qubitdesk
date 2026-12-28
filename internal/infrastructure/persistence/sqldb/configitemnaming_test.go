@@ -124,6 +124,10 @@ func TestItemsAreListedByWhomTheyName(t *testing.T) {
 				{"of one class", repository.ConfigItemFilter{ContactID: 4, ClassIDs: []uint{places}}, []string{"Depot"}, 1},
 				{"by its name", repository.ConfigItemFilter{ContactID: 4, Search: "lap"}, []string{"Laptop"}, 1},
 				{"somebody no item names", repository.ConfigItemFilter{ContactID: 77, OrganisationID: 77}, nil, 0},
+				{"the last name first", repository.ConfigItemFilter{ContactID: 4,
+					Sort: repository.ConfigItemSort{Descending: true}}, []string{"Shared screen", "Laptop", "Depot"}, 3},
+				{"the computers first", repository.ConfigItemFilter{ContactID: 4, Limit: 2, Sort: repository.ConfigItemSort{
+					By: repository.ItemsByClass, Order: []uint{computers, places}}}, []string{"Laptop", "Shared screen"}, 3},
 			} {
 				if asked.filter.Limit == 0 {
 					asked.filter.Limit = 50
@@ -142,6 +146,15 @@ func TestItemsAreListedByWhomTheyName(t *testing.T) {
 				if !slices.Equal(names, asked.want) || total != asked.total {
 					t.Errorf("%s: listed %q of %d, want %q of %d", asked.says, names, total, asked.want, asked.total)
 				}
+			}
+
+			counts, err := stores.items.Breakdown(ctx, repository.ConfigItemFilter{ContactID: 4})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if want := []model.ConfigItemCount{{ClassID: computers, Items: 2}, {ClassID: places, Items: 1}}; !slices.Equal(counts, want) {
+				t.Errorf("the items naming the contact are counted as %+v, want %+v", counts, want)
 			}
 		})
 	}

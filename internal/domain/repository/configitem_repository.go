@@ -12,6 +12,11 @@ type ConfigItemFilter struct {
 	// to another item may point at items of several.
 	ClassIDs []uint
 
+	// DeploymentStateIDs and IncidentStateIDs narrow it to the items in one of
+	// these states, when given.
+	DeploymentStateIDs []uint
+	IncidentStateIDs   []uint
+
 	// Search narrows it to items whose name or number holds the words.
 	Search string
 
@@ -22,18 +27,60 @@ type ConfigItemFilter struct {
 	ContactID      uint
 	OrganisationID uint
 
+	Sort ConfigItemSort
+
 	// Limit and Page choose the page: Limit items, the first page being 1.
 	Limit int
 	Page  int
+}
+
+// ConfigItemSort orders a listing of items; the zero value is by name from the
+// first letter. Descending turns that round, and whatever else it runs by.
+type ConfigItemSort struct {
+	By         ConfigItemSortKey
+	Descending bool
+
+	// Order are the ids of every class or state in the order what is written for
+	// them reads, for a listing ordered by one of these, as TicketSort's are.
+	Order []uint
+}
+
+// ConfigItemSortKey is what a listing of items is ordered by.
+type ConfigItemSortKey string
+
+// What a listing of items can be ordered by. A class and a state are ordered by
+// ConfigItemSort.Order, and who changed an item last by the name shown for them,
+// the items of an erased account last whichever way the rest runs. Items alike in
+// it come by name and then by id, so that no page shuffles between two reads.
+const (
+	ItemsByName            ConfigItemSortKey = ""
+	ItemsByNumber          ConfigItemSortKey = "number"
+	ItemsByClass           ConfigItemSortKey = "class"
+	ItemsByDeploymentState ConfigItemSortKey = "deploymentState"
+	ItemsByIncidentState   ConfigItemSortKey = "incidentState"
+	ItemsByChanged         ConfigItemSortKey = "changed"
+	ItemsByChangedBy       ConfigItemSortKey = "changedBy"
+)
+
+// ConfigItemSortKeys are what a listing of items can be ordered by.
+func ConfigItemSortKeys() []ConfigItemSortKey {
+	return []ConfigItemSortKey{
+		ItemsByName, ItemsByNumber, ItemsByClass, ItemsByDeploymentState, ItemsByIncidentState, ItemsByChanged,
+		ItemsByChangedBy,
+	}
 }
 
 // ConfigItemRepository keeps the configuration items and their versions. A
 // version is written once and never changed: a change to an item is its next
 // version.
 type ConfigItemRepository interface {
-	// List is one page of the items the filter allows, by name, and how many it
-	// allows altogether.
+	// List is one page of the items the filter allows, in the order it says, and
+	// how many it allows altogether.
 	List(ctx context.Context, filter ConfigItemFilter) ([]*model.ConfigItem, uint, error)
+
+	// Breakdown counts the items the filter allows by their class and the two
+	// states they are in. Its order and its page say nothing here.
+	Breakdown(ctx context.Context, filter ConfigItemFilter) ([]model.ConfigItemCount, error)
 
 	GetByID(ctx context.Context, id uint) (*model.ConfigItem, error)
 

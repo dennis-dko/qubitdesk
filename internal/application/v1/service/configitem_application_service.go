@@ -56,19 +56,6 @@ func NewConfigItemApplicationService(
 	}
 }
 
-// ConfigItemListFilter is what a listing of items asks for.
-type ConfigItemListFilter struct {
-	ClassIDs []uint
-	Search   string
-
-	// ContactID and OrganisationID ask for the items naming either of them.
-	ContactID      uint
-	OrganisationID uint
-
-	Limit int
-	Page  int
-}
-
 // ConfigItemVersionCommand is one version of an item as somebody writes it.
 type ConfigItemVersionCommand struct {
 	Name              string
@@ -81,38 +68,6 @@ type ConfigItemVersionCommand struct {
 type ConfigItemWithVersion struct {
 	Item    *model.ConfigItem
 	Version *model.ConfigItemVersion
-}
-
-// List is one page of the items the filter allows of the classes the caller
-// reads, by name, and how many it allows altogether.
-func (s *ConfigItemApplicationService) List(
-	ctx context.Context,
-	caller *Principal,
-	filter ConfigItemListFilter,
-) ([]*model.ConfigItem, uint, error) {
-	limit, err := pageAsked(filter.Limit, filter.Page)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	classes := filter.ClassIDs
-
-	if every, readable := readableClasses(caller); !every {
-		if len(classes) == 0 {
-			classes = readable
-		} else {
-			classes = slices.DeleteFunc(slices.Clone(classes), func(id uint) bool { return !slices.Contains(readable, id) })
-		}
-
-		if len(classes) == 0 {
-			return []*model.ConfigItem{}, 0, nil
-		}
-	}
-
-	return s.items.List(ctx, repository.ConfigItemFilter{
-		ClassIDs: classes, Search: filter.Search, ContactID: filter.ContactID, OrganisationID: filter.OrganisationID,
-		Limit: limit, Page: filter.Page,
-	})
 }
 
 // Names are the accounts' names by id, for saying who wrote a version and who

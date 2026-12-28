@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"cmp"
+	"slices"
+	"time"
+)
 
 // ConfigItem is one configuration item, an asset: a numbered thing of a class,
 // with where in its life it is and how it is doing.
@@ -29,6 +33,37 @@ type ConfigItem struct {
 	// an item outlives the accounts that wrote it.
 	CreatedBy uint
 	ChangedBy uint
+}
+
+// ConfigItemCount is how many items of one class are in the same two states.
+type ConfigItemCount struct {
+	ClassID           uint
+	DeploymentStateID uint
+	IncidentStateID   uint
+	Items             uint
+}
+
+// CountItems counts items by their class and the two states they are in, by the
+// ids of these.
+func CountItems(items []*ConfigItem) []ConfigItemCount {
+	counts := make([]ConfigItemCount, 0)
+
+	for _, item := range items {
+		found := ConfigItemCount{ClassID: item.ClassID, DeploymentStateID: item.DeploymentStateID,
+			IncidentStateID: item.IncidentStateID, Items: 1}
+
+		at, counted := slices.BinarySearchFunc(counts, found, func(a, b ConfigItemCount) int {
+			return cmp.Or(cmp.Compare(a.ClassID, b.ClassID), cmp.Compare(a.DeploymentStateID, b.DeploymentStateID),
+				cmp.Compare(a.IncidentStateID, b.IncidentStateID))
+		})
+		if counted {
+			counts[at].Items++
+		} else {
+			counts = slices.Insert(counts, at, found)
+		}
+	}
+
+	return counts
 }
 
 // ConfigItemVersion is what an item said at one moment: its name, its states

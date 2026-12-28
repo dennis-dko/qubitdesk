@@ -13,8 +13,8 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// naming narrows the items a condition allows to those the filter's contact or
-// organisation is named by, and answers their ids by name.
+// naming are the items a filter allows that name its contact or its organisation,
+// in the order it says.
 //
 // What a version names stands among its values, which are JSON. The database picks
 // the versions that hold the id somewhere behind the key of an attribute naming a
@@ -23,13 +23,13 @@ import (
 func (r *ConfigItemRepository) naming(
 	ctx context.Context,
 	filter repository.ConfigItemFilter,
-	condition string,
-	args []any,
-) ([]uint, error) {
+) ([]*model.ConfigItem, error) {
 	definitions, err := r.definitions(ctx)
 	if err != nil {
 		return nil, err
 	}
+
+	condition, args := itemsAllowed(filter)
 
 	var held []string
 
@@ -51,25 +51,30 @@ func (r *ConfigItemRepository) naming(
 		return nil, nil
 	}
 
-	rows, err := r.db.QueryContext(ctx, r.rebind("SELECT item.id, version.definition_id, version.data FROM "+
-		"(SELECT id, name, version_id FROM config_items WHERE "+condition+") AS item "+
-		"JOIN config_item_versions AS version ON version.id = item.version_id "+
-		"WHERE "+strings.Join(held, " OR ")+" ORDER BY item.name, item.id"), args...)
+	// Of the version only what an item has no column of the same name for, so that
+	// the condition and the order mean the item's.
+	order, places := itemOrder(filter.Sort)
+
+	rows, err := r.db.QueryContext(ctx, r.rebind("SELECT "+configItemColumns+", version.definition_id, version.data "+
+		"FROM config_items JOIN (SELECT id AS standing_id, definition_id, data FROM config_item_versions) AS version "+
+		"ON version.standing_id = config_items.version_id "+
+		"WHERE "+condition+" AND ("+strings.Join(held, " OR ")+") ORDER BY "+order), append(args, places...)...)
 	if err != nil {
 		return nil, apperror.Internal(err)
 	}
 	defer func() { _ = rows.Close() }()
 
-	var named []uint
+	var named []*model.ConfigItem
 
 	for rows.Next() {
 		var (
-			item, definition uint
-			values           string
-			data             model.AttributeData
+			definition uint
+			values     string
+			data       model.AttributeData
 		)
 
-		if err := rows.Scan(&item, &definition, &values); err != nil {
+		item, err := scanConfigItem(rows, &definition, &values)
+		if err != nil {
 			return nil, apperror.Internal(err)
 		}
 

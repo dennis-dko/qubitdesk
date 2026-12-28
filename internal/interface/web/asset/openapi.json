@@ -11160,7 +11160,7 @@
           "assets"
         ],
         "summary": "List the configuration items",
-        "description": "Needs `assets:read`. A page of the items by name, narrowed to a class with `class`, to those whose name or number holds `q`, and to those of somebody with `contact` and `organisation`; `totalCount` is how many the filter allows.",
+        "description": "Needs `assets:read`, and lists the items of the classes the caller's roles reach. A page of them, narrowed by class and by either state, to those that are `critical` or still `inUse`, to those whose name or number holds `q`, and to those of somebody with `contact` and `organisation`; `totalCount` is how many the filter allows. They come by name unless `sort` says otherwise, a class and a state being ordered by what the caller's language calls it.",
         "parameters": [
           {
             "name": "class",
@@ -11169,6 +11169,38 @@
               "type": "string"
             },
             "description": "One class or several, by their ids, comma-separated"
+          },
+          {
+            "name": "deploymentState",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One deployment state or several, by their ids, comma-separated"
+          },
+          {
+            "name": "incidentState",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One incident state or several, by their ids, comma-separated"
+          },
+          {
+            "name": "critical",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` for the items whose incident state means a warning or an incident"
+          },
+          {
+            "name": "inUse",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` leaves out the items whose deployment state means that their use is over"
           },
           {
             "name": "q",
@@ -11195,6 +11227,35 @@
             "description": "An organisation the item names likewise; asked for beside a `contact`, an item naming either is listed"
           },
           {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "name",
+                "number",
+                "class",
+                "deploymentState",
+                "incidentState",
+                "changed",
+                "changedBy"
+              ]
+            },
+            "description": "What the items are ordered by, `name` unless said; items alike in it come by name"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            },
+            "description": "`desc` turns the order round"
+          },
+          {
             "name": "limit",
             "in": "query",
             "schema": {
@@ -11216,7 +11277,7 @@
             "description": "The items"
           },
           "400": {
-            "description": "A page that cannot be"
+            "description": "A page that cannot be, or a value the listing does not know"
           },
           "403": {
             "description": "Not permitted"
@@ -11273,6 +11334,92 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/cmdb/items/breakdown": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "summary": "Count the configuration items",
+        "description": "Needs `assets:read`. Reads the listing's narrowing and counts the items it finds for the caller: how many of each class are in each of its pairs of states, as `classId`, `deploymentStateId`, `incidentStateId` and `count`, by the ids of these. A pair no item is in is left out.",
+        "parameters": [
+          {
+            "name": "class",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One class or several, by their ids, comma-separated"
+          },
+          {
+            "name": "deploymentState",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One deployment state or several, by their ids, comma-separated"
+          },
+          {
+            "name": "incidentState",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One incident state or several, by their ids, comma-separated"
+          },
+          {
+            "name": "critical",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` for the items whose incident state means a warning or an incident"
+          },
+          {
+            "name": "inUse",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` leaves out the items whose deployment state means that their use is over"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Words in the name or the number"
+          },
+          {
+            "name": "contact",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "A contact the item names, by id, in an attribute of its class that holds a contact"
+          },
+          {
+            "name": "organisation",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "An organisation the item names likewise; asked for beside a `contact`, an item naming either is listed"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts"
+          },
+          "400": {
+            "description": "A value the listing does not know"
+          },
+          "403": {
+            "description": "Not permitted"
           }
         }
       }
