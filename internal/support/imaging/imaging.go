@@ -10,13 +10,12 @@ import (
 	"image/png"
 	"strings"
 
-	// Registered for image.Decode. These two and no others, which is what a logo
-	// may be.
-	_ "image/jpeg"
-	_ "image/png"
-
 	xdraw "golang.org/x/image/draw"
 )
+
+// logoKinds are the kinds of picture a logo may be, and a profile's or an icon's
+// with it.
+var logoKinds = []string{"image/jpeg", "image/png"}
 
 // The sizes a logo is kept in.
 //
@@ -141,50 +140,19 @@ const MaxPixels = 16 << 20
 // The fact, not the policy: what counts as too many is decided beside the other
 // things decided about a logo - that it is a raster image, and that it is under
 // 256 KB - rather than here. What this package will not do either way is scale
-// something enormous, which refuseTooManyPixels enforces on the way in.
-//
-// The header alone is read, so this costs nothing on an ordinary file.
+// something enormous, which scaledInto keeps to on the way in.
 func PixelsIn(dataURI string) (int, error) {
 	body, _, ok := decodeDataURI(dataURI)
 	if !ok {
 		return 0, fmt.Errorf("the logo is not an inline image")
 	}
 
-	config, _, err := image.DecodeConfig(bytes.NewReader(body))
+	size, err := sizeOf(body, logoKinds...)
 	if err != nil {
-		return 0, fmt.Errorf("the logo could not be read as an image: %w", err)
+		return 0, err
 	}
 
-	if config.Width <= 0 || config.Height <= 0 {
-		return 0, fmt.Errorf("the logo has no size")
-	}
-
-	return config.Width * config.Height, nil
-}
-
-// refuseTooManyPixels reads the header and stops before the pixels.
-//
-// image.DecodeConfig parses only enough to answer the dimensions, which on the
-// file above took no measurable time - so this costs nothing on an ordinary logo
-// and is the whole defence on a crafted one. Bounded on width times height rather
-// than on either side, because it is the product that is allocated: a 40000 by 400
-// strip costs the same as a square of the same area.
-func refuseTooManyPixels(body []byte) error {
-	config, _, err := image.DecodeConfig(bytes.NewReader(body))
-	if err != nil {
-		return fmt.Errorf("the logo could not be read as an image: %w", err)
-	}
-
-	if config.Width <= 0 || config.Height <= 0 {
-		return fmt.Errorf("the logo has no size")
-	}
-
-	if config.Width*config.Height > MaxPixels {
-		return fmt.Errorf("the logo is too large at %dx%d pixels; at most %d "+
-			"megapixels are accepted", config.Width, config.Height, MaxPixels>>20)
-	}
-
-	return nil
+	return size.X * size.Y, nil
 }
 
 // fitInto scales an image to fit inside a box, as a PNG.
@@ -210,13 +178,9 @@ func fitInto(body []byte, crop Crop, boxWidth, boxHeight int) ([]byte, error) {
 // scaledInto is the part of an image a crop names, scaled to fit inside a box,
 // for fitInto and Recode alike - so that both decode only past the pixel bound.
 func scaledInto(body []byte, crop Crop, boxWidth, boxHeight int) (*image.RGBA, error) {
-	if err := refuseTooManyPixels(body); err != nil {
-		return nil, err
-	}
-
-	decoded, _, err := image.Decode(bytes.NewReader(body))
+	decoded, err := pointsOf(body, MaxPixels, logoKinds...)
 	if err != nil {
-		return nil, fmt.Errorf("the logo could not be read as an image: %w", err)
+		return nil, err
 	}
 
 	source := crop.apply(decoded)

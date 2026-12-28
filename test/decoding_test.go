@@ -39,7 +39,8 @@ func TestEveryDecoderOfCompressedInputIsBounded(t *testing.T) {
 	bounded := map[string]string{
 		"internal/support/spreadsheet/book.go": "excelize.Options{UnzipSizeLimit: maxUnzippedBytes}, 128 MB",
 
-		"internal/support/imaging/imaging.go": "refuseTooManyPixels and PixelsIn, against MaxPixels (16 MP)",
+		"internal/support/imaging/format.go": "pointsOf reads the size out of the header and refuses more than it is told: " +
+			"MaxPixels (16 MP) for a logo, and to print one MaxPrintedPixels (25 MP), or 14 MP for a layered JPEG",
 
 		"internal/support/backup/backup.go": "MaxFileSize (256 MiB) on the file, and MaxPayloadSize (4 GiB) on " +
 			"what it decompresses to, kept by a reader that refuses past it; a real backup measured 13:1",
@@ -97,11 +98,12 @@ func TestEveryDecoderOfCompressedInputIsBounded(t *testing.T) {
 	}
 }
 
-// The calls that turn a small input into a large one. base64 and JSON are not
-// here on purpose: both are bounded by their input within a small constant, and
-// every JSON body already passes through LimitRequestBody.
+// The functions that turn a small input into a large one, called or handed on to be
+// called. base64 and JSON are not here on purpose: both are bounded by their input
+// within a small constant, and every JSON body already passes through
+// LimitRequestBody.
 var decodesCompressedInput = regexp.MustCompile(
-	`\b(?:image|png|jpeg|gif)\.Decode(?:Config)?\(|\b(?:zip|gzip|flate|tar)\.NewReader\(|excelize\.OpenReader\(`)
+	`\b(?:image|png|jpeg|gif|bmp|webp|tiff)\.Decode(?:All|Config)?\b|\b(?:zip|gzip|flate|zlib|bzip2|lzw|tar)\.NewReader\b|excelize\.Open(?:File|Reader)\b`)
 
 func walk(t *testing.T, root string, each func(path, body string)) {
 	t.Helper()

@@ -92,6 +92,8 @@ func TestOnlyTheTwoFormatsAreConverted(t *testing.T) {
 		"a page":           "data:text/html;base64,PGh0bWw+",
 		"not encoded":      "data:image/png,plain",
 		"not a URI at all": "hello",
+		// Read by this package for paper, and no logo for all that.
+		"a GIF called a PNG": "data:image/png;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
 	} {
 		if _, err := Fit(uri, Crop{}, BannerWidth, BannerHeight); err == nil {
 			t.Errorf("%s was converted", name)
