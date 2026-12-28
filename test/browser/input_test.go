@@ -10,6 +10,7 @@ import (
 
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 )
 
 // chooseOption picks a value from a select, once that value is there to pick.
@@ -198,6 +199,28 @@ func (p *page) click(selector string) chromedp.Action {
 			chromedp.Click(selector, chromedp.ByQuery),
 		)
 	})
+}
+
+// keystrokes are what one key sends as a keyboard sends it, which chromedp's own KeyEvent
+// does not: a sign follows a key only where the page has not taken the key for itself, and
+// none does while Ctrl is held.
+func keystrokes(key string, held input.Modifier) []chromedp.Action {
+	var events []chromedp.Action
+
+	for _, event := range kb.Encode([]rune(key)[0]) {
+		event.Modifiers |= held
+
+		switch {
+		case event.Type == input.KeyDown:
+			event.Type = input.KeyRawDown
+		case event.Type == input.KeyChar && held&input.ModifierCtrl != 0:
+			continue
+		}
+
+		events = append(events, event)
+	}
+
+	return events
 }
 
 // pressSignOut presses the way out where the bar keeps it, behind the account's

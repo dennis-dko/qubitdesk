@@ -23,9 +23,7 @@ func (p *page) openTheEditor() {
 	p.run("open the form of a text module", p.openScreen("communication"), p.startCreating("template"))
 }
 
-// pressKey presses a key as a keyboard does, which chromedp's own KeyEvent does not:
-// a sign follows a key only where the page has not taken the key for itself, and
-// none does while Ctrl is held.
+// pressKey presses a key, by itself or with Ctrl and Shift held; see keystrokes.
 func (p *page) pressKey(press markuptest.Press) {
 	p.t.Helper()
 
@@ -49,22 +47,7 @@ func (p *page) pressKey(press markuptest.Press) {
 		key = press.Key
 	}
 
-	var events []chromedp.Action
-
-	for _, event := range kb.Encode([]rune(key)[0]) {
-		event.Modifiers |= held
-
-		switch {
-		case event.Type == input.KeyDown:
-			event.Type = input.KeyRawDown
-		case event.Type == input.KeyChar && press.Ctrl:
-			continue
-		}
-
-		events = append(events, event)
-	}
-
-	p.run(fmt.Sprintf("press %+v", press), events...)
+	p.run(fmt.Sprintf("press %+v", press), keystrokes(key, held)...)
 }
 
 // What somebody types stands in the text as they typed it, whichever of it the

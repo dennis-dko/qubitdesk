@@ -437,10 +437,9 @@ func (p *page) shownView() string {
 
 // pressOnThePage presses a key with nothing in hand, as somebody reading a
 // screen would.
-func (p *page) pressOnThePage(key string, options ...chromedp.KeyOption) {
+func (p *page) pressOnThePage(key string) {
 	p.t.Helper()
 
-	p.run("press "+key,
-		chromedp.Evaluate(`document.activeElement?.blur(); true`, nil),
-		chromedp.KeyEvent(key, options...))
+	p.run("put down what is in hand", chromedp.Evaluate(`document.activeElement?.blur(); true`, nil))
+	p.run("press "+key, keystrokes(key, 0)...)
 }
