@@ -18,10 +18,11 @@ type itemWorld struct {
 	items                        *service.ConfigItemApplicationService
 	catalog                      *memory.GeneralCatalogRepository
 	contacts                     *memory.ContactRepository
+	organisations                *memory.OrganisationRepository
 	computer, location           uint
 	planned, production          uint
 	operational, laptop, desktop uint
-	contact                      uint
+	contact, organisation        uint
 }
 
 func newItemWorld(t *testing.T) itemWorld {
@@ -31,6 +32,7 @@ func newItemWorld(t *testing.T) itemWorld {
 	catalog := memory.NewGeneralCatalogRepository()
 	definitions := memory.NewClassDefinitionRepository()
 	contacts := memory.NewContactRepository()
+	organisations := memory.NewOrganisationRepository()
 
 	add := func(class, name, functionality string) uint {
 		item, err := catalog.Save(ctx, &model.CatalogItem{Class: class, Name: name, Functionality: functionality,
@@ -43,15 +45,16 @@ func newItemWorld(t *testing.T) itemWorld {
 	}
 
 	world := itemWorld{
-		catalog:     catalog,
-		contacts:    contacts,
-		computer:    add(model.CatalogCIClass, "computer", ""),
-		location:    add(model.CatalogCIClass, "location", ""),
-		planned:     add(model.CatalogDeploymentState, "planned", "preproductive"),
-		production:  add(model.CatalogDeploymentState, "production", "productive"),
-		operational: add(model.CatalogIncidentState, "operational", "operational"),
-		laptop:      add("ITSM::ConfigItem::Computer::Type", "laptop", ""),
-		desktop:     add("ITSM::ConfigItem::Computer::Type", "desktop", ""),
+		catalog:       catalog,
+		contacts:      contacts,
+		organisations: organisations,
+		computer:      add(model.CatalogCIClass, "computer", ""),
+		location:      add(model.CatalogCIClass, "location", ""),
+		planned:       add(model.CatalogDeploymentState, "planned", "preproductive"),
+		production:    add(model.CatalogDeploymentState, "production", "productive"),
+		operational:   add(model.CatalogIncidentState, "operational", "operational"),
+		laptop:        add("ITSM::ConfigItem::Computer::Type", "laptop", ""),
+		desktop:       add("ITSM::ConfigItem::Computer::Type", "desktop", ""),
 	}
 
 	contact, err := contacts.Save(ctx, &model.Contact{Name: "Erika", Valid: true})
@@ -60,6 +63,13 @@ func newItemWorld(t *testing.T) itemWorld {
 	}
 
 	world.contact = contact.ID
+
+	organisation, err := organisations.Save(ctx, &model.Organisation{Name: "Acme", Valid: true})
+	if err != nil {
+		t.Fatalf("seeding an organisation: %v", err)
+	}
+
+	world.organisation = organisation.ID
 
 	attr := func(key string, kind model.AttributeType, least, most, begin int) model.ClassAttribute {
 		return model.ClassAttribute{Key: key, Name: key, Type: kind, CountMin: least, CountMax: most, CountDefault: begin}
@@ -77,7 +87,8 @@ func newItemWorld(t *testing.T) itemWorld {
 
 	for class, attributes := range map[uint][]model.ClassAttribute{
 		world.computer: {kind, vendor, place, attr("Bought", model.AttributeDate, 0, 1, 0),
-			attr("Owner", model.AttributeContact, 0, 1, 0), nic},
+			attr("Owner", model.AttributeContact, 0, 1, 0),
+			attr("Company", model.AttributeOrganisation, 0, 1, 0), nic},
 		world.location: {attr("Note", model.AttributeTextArea, 0, 1, 0)},
 	} {
 		if _, err := definitions.Add(ctx, &model.ClassDefinition{ClassID: class, Attributes: attributes}); err != nil {
@@ -87,17 +98,17 @@ func newItemWorld(t *testing.T) itemWorld {
 
 	world.items = service.NewConfigItemApplicationService(memory.NewConfigItemRepository(definitions), service.ConfigItemSources{
 		Definitions: definitions, Catalog: catalog, Contacts: contacts,
-		Organisations: memory.NewOrganisationRepository(), Users: memory.NewUserRepository(),
+		Organisations: organisations, Users: memory.NewUserRepository(),
 	})
 
 	return world
 }
 
-// as is somebody who maintains every asset class, signed in as the account
-// with this id.
+// as is somebody who maintains every asset class and reads the customers, signed
+// in as the account with this id.
 func (w itemWorld) as(id uint) *service.Principal {
 	return holding(id, &model.Role{ID: 1, Name: "Asset Maintainer", AllClasses: model.AccessWrite,
-		Permissions: []string{model.PermAssetRead, model.PermAssetWrite}})
+		Permissions: []string{model.PermAssetRead, model.PermAssetWrite, model.PermCustomerRead}})
 }
 
 // laptopData is the values of a laptop every check passes.
@@ -207,25 +218,27 @@ func TestAConfigItemVersionTheDefinitionDoesNotAllowIsRefused(t *testing.T) {
 
 	// What a reference, a list or a contact names has to be there, and of the
 	// kind the attribute says.
-	for name, change := range map[string]func(model.AttributeData){
-		"a location that is a computer": func(d model.AttributeData) {
+	for name, refused := range map[string]struct {
+		code   string
+		change func(model.AttributeData)
+	}{
+		"a location that is a computer": {"configItemValueInvalid", func(d model.AttributeData) {
 			d["Location"] = []model.AttributeValue{{Value: strconv.FormatUint(uint64(other.Item.ID), 10)}}
-		},
-		"a type of another list": func(d model.AttributeData) {
+		}},
+		"a type of another list": {"configItemValueInvalid", func(d model.AttributeData) {
 			d["Type"][0].Value = strconv.FormatUint(uint64(w.planned), 10)
-		},
-		"a contact nobody is": func(d model.AttributeData) { d["Owner"][0].Value = "999" },
-		"a type written with a leading zero": func(d model.AttributeData) {
+		}},
+		"a contact nobody is": {"configItemValueGone", func(d model.AttributeData) { d["Owner"][0].Value = "999" }},
+		"a type written with a leading zero": {"configItemValueInvalid", func(d model.AttributeData) {
 			d["Type"][0].Value = "0" + strconv.FormatUint(uint64(w.laptop), 10)
-		},
-		"an IP beneath a section of none": func(d model.AttributeData) {
+		}},
+		"an IP beneath a section of none": {"configItemAttributeUnknown", func(d model.AttributeData) {
 			d["NIC"][0].Sub["Gateway"] = []model.AttributeValue{{Value: "192.0.2.1"}}
-		},
+		}},
 	} {
-		_, err := w.items.Create(ctx, w.as(1), w.computer, w.version("Refused", with(change)))
-		if detail, ok := apperror.Detail(err); !ok || (detail.Code != "configItemValueInvalid" &&
-			detail.Code != "configItemAttributeUnknown") {
-			t.Errorf("%s answered %v, want it refused", name, err)
+		_, err := w.items.Create(ctx, w.as(1), w.computer, w.version("Refused", with(refused.change)))
+		if detail, ok := apperror.Detail(err); !ok || detail.Code != refused.code {
+			t.Errorf("%s answered %v, want it refused with %s", name, err, refused.code)
 		}
 	}
 

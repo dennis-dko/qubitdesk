@@ -391,6 +391,8 @@ function momentBox(value, required) {
 /**
  * The boxes a record is chosen in: a search, and the choice of what it finds, which always keeps
  * the one already chosen. Another asset is looked for among the classes the attribute names.
+ * Whoever may not read the customers finds none of them: a sentence stands in the search's place,
+ * and the choice holds what the asset names, to keep or to take away.
  */
 function recordBox(attribute, value, known) {
   const kind = recordKindOf(attribute.type);
@@ -422,8 +424,10 @@ function recordBox(attribute, value, known) {
     pending = setTimeout(() => findRecords(attribute, search.value, choice, offer).catch((err) => toastFailure(err)), 250);
   });
 
+  const unseen = el('span', { class: 'muted', text: t('asset.customersUnseen', 'You may not see customers, so you cannot choose one here.') });
+
   return {
-    boxes: [el('span', { class: 'box-pair' }, search, choice)],
+    boxes: [el('span', { class: 'box-pair' }, can(kind.right) ? search : unseen, choice)],
     said: () => choice.value,
     call: (called) => {
       search.setAttribute('aria-label', fillIn(t('asset.searchFor', 'search for {0}'), [called]));

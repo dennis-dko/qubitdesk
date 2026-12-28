@@ -11289,7 +11289,7 @@
           "assets"
         ],
         "summary": "Make an asset",
-        "description": "Needs `assets:write`. `classId`, a class that is still offered and has a definition, and its first version: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id.",
+        "description": "Needs `assets:write`. `classId`, a class that is still offered and has a definition, and its first version: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id. What is named has to be there, still offered and within the caller's sight - a contact or an organisation with `customers:read`, an asset in a class their roles reach.",
         "responses": {
           "201": {
             "description": "The asset with its first version"
@@ -11519,7 +11519,7 @@
           "assets"
         ],
         "summary": "Write an asset's next version",
-        "description": "Needs `assets:write`. Written under the definition the asset's class has now: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id. Refused where it says what the asset says now, under the same definition.",
+        "description": "Needs `assets:write`. Written under the definition the asset's class has now: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id. What is named has to be there, still offered and within the caller's sight - a contact or an organisation with `customers:read`, an asset in a class their roles reach - unless the asset names it already. Refused where it says what the asset says now, under the same definition.",
         "parameters": [
           {
             "name": "id",

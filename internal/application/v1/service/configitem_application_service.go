@@ -21,9 +21,9 @@ import (
 // What a version holds is checked against the definition before it is kept:
 // every attribute as often as the definition allows, every value of the type
 // its attribute is, and what a list, a reference, a contact or an organisation
-// names there to name. A retired state, list value, contact or organisation is
-// not newly chosen, and stays where the version the item stands at already
-// names it - the rule a ticket keeps for its state.
+// names there to name, and for its writer to see. What is retired, deleted or out
+// of the writer's sight is not newly chosen, and stays where the version the item
+// stands at already names it - the rule a ticket keeps for its state.
 type ConfigItemApplicationService struct {
 	items         repository.ConfigItemRepository
 	definitions   repository.ClassDefinitionRepository
@@ -193,7 +193,7 @@ func (s *ConfigItemApplicationService) Create(
 			WithCode("configItemClassRetired", class.Name)
 	}
 
-	version, err := s.version(ctx, class, cmd, &model.ConfigItemVersion{})
+	version, err := s.version(ctx, caller, class, cmd, &model.ConfigItemVersion{})
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +245,7 @@ func (s *ConfigItemApplicationService) AddVersion(
 		return nil, err
 	}
 
-	version, err := s.version(ctx, class, cmd, current.Version)
+	version, err := s.version(ctx, caller, class, cmd, current.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -273,12 +273,13 @@ func (s *ConfigItemApplicationService) Delete(ctx context.Context, caller *Princ
 	return s.items.Delete(ctx, id)
 }
 
-// version checks what a version says against its class's definition as it
-// stands now, and answers it ready to be written. stood is the version the item
-// stands at, empty for an item still to be made: what it names may stay named
-// although it has been retired since.
+// version checks what a version the caller writes says against its class's
+// definition as it stands now, and answers it ready to be written. stood is the
+// version the item stands at, empty for an item still to be made: what it names
+// may stay named although it has been retired or deleted since.
 func (s *ConfigItemApplicationService) version(
 	ctx context.Context,
+	caller *Principal,
 	class *model.CatalogItem,
 	cmd ConfigItemVersionCommand,
 	stood *model.ConfigItemVersion,
@@ -336,7 +337,7 @@ func (s *ConfigItemApplicationService) version(
 		data = model.AttributeData{}
 	}
 
-	check := dataCheck{ConfigItemApplicationService: s, held: heldValues(stood.Data)}
+	check := dataCheck{ConfigItemApplicationService: s, caller: caller, held: heldValues(stood.Data)}
 	if err := check.attributes(ctx, definition.Attributes, data, valuePath{}); err != nil {
 		return nil, err
 	}

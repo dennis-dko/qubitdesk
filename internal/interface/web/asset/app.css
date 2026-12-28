@@ -1106,6 +1106,7 @@ label:has(:is(:required, [required])):not(.login-fields > *) > * { grid-column: 
 .box-pair > .date-wrap { flex-basis: 136px; }
 .box-pair > .date-wrap > .date-shown { padding-inline-start: 14px; }
 .box-pair > [type="time"] { flex-basis: 94px; padding-inline: 14px; }
+.box-pair > .muted { align-self: center; }
 
 /* The fields a form is made of: pills on a tint of the text, with a border that
    appears under the pointer, so a field says it can be typed in before it is

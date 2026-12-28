@@ -12,12 +12,13 @@ import (
 )
 
 // dataCheck checks what a version of an asset holds against the definition it is
-// written under. held is what the version the asset stands at holds, as
-// heldValues lists it.
+// written under, for the caller who writes it. held is what the version the asset
+// stands at holds, as heldValues lists it.
 type dataCheck struct {
 	*ConfigItemApplicationService
 
-	held map[string]bool
+	caller *Principal
+	held   map[string]bool
 }
 
 // valuePath names where a value stands two ways: as a refusal shows it, with
@@ -158,9 +159,12 @@ func (c dataCheck) value(ctx context.Context, attribute model.ClassAttribute, va
 	return nil
 }
 
-// reference checks that an id names what its attribute points at, and that what
-// it names is still offered unless it is kept: the version the item stands at
-// holds the same value in the same place.
+// reference checks that an id names what its attribute points at, and what the
+// caller may see and is offered, unless it is kept: the version the item stands at
+// holds the same value in the same place. A record the caller may not see is
+// refused as one that is not there, because a refusal that told the two apart, or
+// one by the name of a retired contact, would say what the record's own address
+// does not.
 func (c dataCheck) reference(
 	ctx context.Context,
 	attribute model.ClassAttribute,
@@ -168,6 +172,11 @@ func (c dataCheck) reference(
 	path valuePath,
 	kept bool,
 ) error {
+	customer := attribute.Type == model.AttributeContact || attribute.Type == model.AttributeOrganisation
+	if customer && !c.caller.Can(model.PermCustomerRead) {
+		return refuseGone(path, kept)
+	}
+
 	switch attribute.Type {
 	case model.AttributeGeneralCatalog:
 		entry, err := c.entry(ctx, id, attribute.Catalog)
@@ -181,9 +190,9 @@ func (c dataCheck) reference(
 
 		return stillOffered(entry, kept)
 	case model.AttributeCIClassReference:
-		item, err := c.items.GetByID(ctx, id)
+		item, err := c.reached(ctx, c.caller, id, false)
 		if apperror.KindOf(err) == apperror.KindNotFound {
-			return refuseValue(path, attribute.Type)
+			return refuseGone(path, kept)
 		}
 
 		if err != nil {
@@ -201,7 +210,7 @@ func (c dataCheck) reference(
 	case model.AttributeContact:
 		contact, err := c.contacts.GetByID(ctx, id)
 		if apperror.KindOf(err) == apperror.KindNotFound {
-			return refuseValue(path, attribute.Type)
+			return refuseGone(path, kept)
 		}
 
 		if err != nil {
@@ -215,7 +224,7 @@ func (c dataCheck) reference(
 	case model.AttributeOrganisation:
 		organisation, err := c.organisations.GetByID(ctx, id)
 		if apperror.KindOf(err) == apperror.KindNotFound {
-			return refuseValue(path, attribute.Type)
+			return refuseGone(path, kept)
 		}
 
 		if err != nil {
@@ -229,6 +238,18 @@ func (c dataCheck) reference(
 	}
 
 	return nil
+}
+
+// refuseGone refuses a value naming a record that is not there, unless the asset
+// names it already: a contact is deleted and another asset scrapped without a
+// question about which assets name them, and one that could not be kept without
+// somebody in their place could not be changed at all.
+func refuseGone(path valuePath, kept bool) error {
+	if kept {
+		return nil
+	}
+
+	return apperror.Invalidf("what %s names is not there", path.shown).WithCode("configItemValueGone", path.shown)
 }
 
 // refuseValue refuses a value that is not of its attribute's type.

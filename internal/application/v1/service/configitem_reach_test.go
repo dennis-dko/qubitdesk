@@ -29,8 +29,7 @@ func TestAnAssetClassIsReachedAsTheRolesSay(t *testing.T) {
 	ctx := context.Background()
 	w := newItemWorld(t)
 
-	everything := holding(1, &model.Role{ID: 1, Name: "Asset Maintainer", AllClasses: model.AccessWrite,
-		Permissions: []string{model.PermAssetRead, model.PermAssetWrite}})
+	everything := w.as(1)
 	computers := holding(2, &model.Role{ID: 2, Name: "Computer Reader",
 		Classes:     []model.ClassAccess{{ClassID: w.computer, Level: model.AccessRead}},
 		Permissions: []string{model.PermAssetRead, model.PermAssetWrite}})

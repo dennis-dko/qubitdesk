@@ -269,6 +269,47 @@ func TestAnAttributeIsCalledWhatItsClassCallsIt(t *testing.T) {
 		"Garantieinformationen, Garantieende, Inbetriebnahme")
 }
 
+// An asset goes on naming a contact deleted since, and one its reader may not see. The form says
+// of either that it is not available and keeps it, and tells whoever may not see customers why
+// there is none to choose, where it offers everybody else a search.
+func TestAnAssetGoesOnNamingAContactItCannotShow(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(makeAPlace + `const [erika, max] = [await send('/contacts', { name: 'Erika Musterfrau' }), await send('/contacts', { name: 'Max Muster' })];
+		await makeAnItem('location', 'Harbour office', (data) => {
+			data.SectionContacts[0].sub.ContactRole = [['Caretaker', erika], ['Porter', max]].map(([value, { id }]) => ({ value, sub: { Contact: [{ value: String(id) }] } }));
+		});
+		await api('/contacts/' + max.id, { method: 'DELETE' });`)
+
+	changedBy := func(who string, version int, offered string, contacts ...string) {
+		t.Helper()
+
+		p.goToAddress("assets/1/edit")
+		p.waitForText("#asset-form-title", "Asset (Harbour office)")
+		p.expectAssetFields("for "+who+" to change", contacts...)
+		p.waitEvaluates("what "+who+" is offered to find a contact with", `[...document.querySelectorAll('#form-asset .box-pair > :first-child')]
+			.filter((first) => first.checkVisibility()).map((first) => first.type ?? first.textContent).join(' | ')`, offered+" | "+offered)
+		p.writeAttribute("GLN", 0, fmt.Sprint(version))
+		p.saveAsset("")
+		p.waitForText("#asset-versions summary", fmt.Sprintf("Version overview (%d)", version))
+
+		var kept []string
+
+		p.awaitJSON(`api('/cmdb/items/1').then(({ version }) => version.data.SectionContacts[0].sub.ContactRole.map(({ sub }) => sub.Contact[0].value))`, &kept)
+
+		if want := []string{"2", "3"}; !slices.Equal(kept, want) {
+			t.Errorf("changed by %s, the asset names the contacts %q, want %q as before", who, kept, want)
+		}
+	}
+
+	changedBy("the administrator", 2, "search", "Contact=Erika Musterfrau", "Contact=#3, not available")
+	p.becomeKeeperOfThePlaces()
+	changedBy("a keeper of the places", 3, "You may not see customers, so you cannot choose one here.",
+		"Contact=#2, not available", "Contact=#3, not available")
+}
+
 // A value no longer offered stays where an asset holds it, and is offered to no other: neither
 // for a new asset, nor in a field added to the one that has it.
 func TestAValueNoLongerOfferedStaysWhereAnAssetHasIt(t *testing.T) {

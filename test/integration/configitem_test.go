@@ -232,6 +232,9 @@ func TestConfigItemsAreKeptInVersionsOverHTTP(t *testing.T) {
 		"configItemValueInvalid": func(d map[string][]attributeValue) {
 			d["SectionWarranty"][0].Sub["FirstUsageDate"] = []attributeValue{{Value: "21.11.2026"}}
 		},
+		"configItemValueGone": func(d map[string][]attributeValue) {
+			d["SectionOwner"][0].Sub["OwnerContact"] = []attributeValue{{Value: "999999"}}
+		},
 	} {
 		var broken configItem
 
@@ -333,14 +336,16 @@ func TestConfigItemsAreKeptInVersionsOverHTTP(t *testing.T) {
 // Every request holds every right then, but which assets somebody reads is asked of
 // their roles, and the principal such an installation hands to its handlers holds
 // none: an asset was refused as one of a class that is not there, and the list of
-// them stayed empty.
+// them stayed empty. An asset names a contact, which is asked for a right, as well.
 func TestWithAuthenticationOffEveryAssetClassIsReached(t *testing.T) {
 	t.Parallel()
 
 	a := start(t, "AUTH_ENABLED=false")
 	anybody := a.newClient()
 
-	made := itemOf(t, anybody, "computer", "Front desk", nil)
+	made := itemOf(t, anybody, "computer", "Front desk", func(data map[string][]attributeValue) {
+		data["SectionOwner"][0].Sub["OwnerContact"] = []attributeValue{{Value: "1"}}
+	})
 
 	var listed listOf[configItem]
 
