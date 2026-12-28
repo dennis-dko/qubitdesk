@@ -280,7 +280,7 @@ func (s *ChangeApplicationService) moving(ctx context.Context, stood *model.Chan
 		return err
 	}
 
-	return apperror.Conflictf("a change that is %s does not become %s", standing.Name, entry.Name).
+	return apperror.Conflictf("a change that is %q does not become %q", standing.Name, entry.Name).
 		WithCode("changeStateNotAllowed", standing.Name, entry.Name)
 }
 

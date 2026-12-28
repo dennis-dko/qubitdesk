@@ -241,22 +241,26 @@ func TestAFailedConnectionSaysSoInGermanAndKeepsTheDetail(t *testing.T) {
 	}
 }
 
-// A refusal naming a state or a role names it the way the rest of the screen
+// A refusal naming a state, a role or a day names it the way the rest of the screen
 // does. The server sends the word a value is stored under - "pending-reminder",
 // "admin" - and a German refusal that said so beside a badge saying "warten auf
-// Erinnerung" named something the reader could look for and find nowhere.
+// Erinnerung" named something the reader could look for and find nowhere. An
+// English one is the server's own sentence, whose names are written alike.
 // Asked of the server rather than made up, so the value is the one it sends.
-func TestARefusalNamesAStateAndARoleTheWayTheScreenDoes(t *testing.T) {
+func TestARefusalNamesWhatItIsAboutTheWayTheScreenDoes(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
-	p.chooseLanguage("de")
-	p.waitForText(`.tab[data-view="settings"]`, "Mein Konto")
+	p.makeThroughTheAPI(`const queue = (await api('/queues')).items[0];
+		const { id } = await send('/tickets', { title: 'Printer', queueId: queue.id, body: 'It jams.' });
+		const reminder = (await api('/ticket-states')).items.find((state) => state.name === 'pending-reminder');
+		await api('/tickets/' + id, { method: 'PUT', body: JSON.stringify({ stateId: reminder.id, pendingUntil: new Date(Date.now() + 86400000).toISOString() }) });
 
-	var said []string
+		const wera = await send('/users', { name: 'Wera', email: 'wera@example.com', password: 'a-locked-password' });
+		await api('/users/' + wera.id + '/access', { method: 'PUT', body: JSON.stringify({ access: 'locked', until: '2031-12-24' }) });`)
 
-	p.awaitJSON(`(async () => {
+	const refusals = `(async () => {
 		const refusal = async (path) => {
 			try {
 				await api(path, { method: 'DELETE' });
@@ -268,18 +272,31 @@ func TestARefusalNamesAStateAndARoleTheWayTheScreenDoes(t *testing.T) {
 
 		const admin = (await api('/roles')).items.find((role) => role.name === 'Superuser');
 		const reminder = (await api('/ticket-states')).items.find((state) => state.name === 'pending-reminder');
-		const queue = (await api('/queues')).items[0];
-		const made = await api('/tickets', { method: 'POST', body: JSON.stringify(
-			{ title: 'Printer', queueId: queue.id, body: 'It jams.' }) });
-		await api('/tickets/' + made.id, { method: 'PUT', body: JSON.stringify(
-			{ stateId: reminder.id, pendingUntil: new Date(Date.now() + 86400000).toISOString() }) });
 
-		return [await refusal('/roles/' + admin.id), await refusal('/ticket-states/' + reminder.id)];
-	})()`, &said)
+		// Past api(), which would take this for the end of the session it is asked from.
+		const signIn = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json',
+			'X-CSRF-Token': document.cookie.split('; ').find((cookie) => cookie.startsWith('qubitdesk_csrf=')).split('=')[1] },
+			body: JSON.stringify({ email: 'wera@example.com', password: 'a-locked-password' }) });
 
-	for i, want := range []string{"„Superuser“", "„warten zur Erinnerung“"} {
-		if i >= len(said) || !strings.Contains(said[i], want) {
-			t.Errorf("the refusals read %q; want the %d. naming %s", said, i+1, want)
+		return [await refusal('/roles/' + admin.id), await refusal('/ticket-states/' + reminder.id), describeRefusal((await signIn.json()).error)];
+	})()`
+
+	expect := func(names ...string) {
+		t.Helper()
+
+		var said []string
+
+		p.awaitJSON(refusals, &said)
+
+		for i, want := range names {
+			if i >= len(said) || !strings.Contains(said[i], want) {
+				t.Errorf("the refusals read %q; want the %d. naming %s", said, i+1, want)
+			}
 		}
 	}
+
+	expect(`"Superuser"`, `"pending reminder"`, "to the end of "+p.dayAsRead("2031-12-24"))
+	p.chooseLanguage("de")
+	p.waitForText(`.tab[data-view="settings"]`, "Mein Konto")
+	expect("„Superuser“", "„warten zur Erinnerung“", "bis einschließlich 24.12.2031")
 }

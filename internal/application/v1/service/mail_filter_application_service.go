@@ -297,7 +297,7 @@ func conditionFault(position int, condition model.MailCondition) error {
 // says, and which of its fields is why, as refusedStep says it of a macro's
 // step.
 func refusedCondition(position int, field string) error {
-	return apperror.Invalidf("condition %d of the mail filter cannot hold %s", position, field).
+	return apperror.Invalidf("condition %d of the mail filter cannot hold %q", position, field).
 		WithCode("mailConditionInvalid", position, field)
 }
 

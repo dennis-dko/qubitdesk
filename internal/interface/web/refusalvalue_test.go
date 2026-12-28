@@ -1,13 +1,16 @@
 package web_test
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -113,9 +116,26 @@ func TestARefusalWritesItsValuesTheWayTheScreenDoes(t *testing.T) {
 func refusalValueKinds(t *testing.T) map[string]string {
 	t.Helper()
 
+	kinds := map[string]string{}
+
+	eachRefusal(t, func(code string, call *ast.CallExpr) {
+		for i, value := range call.Args[1:] {
+			if writer := writtenWith(value); writer != "" {
+				kinds[code+"#"+strconv.Itoa(i)] = writer
+			}
+		}
+	})
+
+	return kinds
+}
+
+// eachRefusal visits every WithCode call under internal/ that sends values, with
+// the code it names.
+func eachRefusal(t *testing.T, visit func(code string, call *ast.CallExpr)) {
+	t.Helper()
+
 	root := filepath.Join("..", "..", "..", "internal")
 	fset := token.NewFileSet()
-	kinds := map[string]string{}
 
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -148,15 +168,8 @@ func refusalValueKinds(t *testing.T) map[string]string {
 				return true
 			}
 
-			code, err := strconv.Unquote(literal.Value)
-			if err != nil {
-				return true
-			}
-
-			for i, value := range call.Args[1:] {
-				if writer := writtenWith(value); writer != "" {
-					kinds[code+"#"+strconv.Itoa(i)] = writer
-				}
+			if code, err := strconv.Unquote(literal.Value); err == nil {
+				visit(code, call)
 			}
 
 			return true
@@ -167,9 +180,97 @@ func refusalValueKinds(t *testing.T) map[string]string {
 	if err != nil {
 		t.Fatalf("reading the server's refusals: %v", err)
 	}
-
-	return kinds
 }
+
+// An English refusal names a value the way the screen does as well. English has
+// no dictionary, so its reader is shown the server's own sentence, and the page
+// writes each value REFUSAL_VALUES names over the one it was sent - which it finds
+// by the quotes around it, because a state called "open" is a word of other
+// sentences too. So the server quotes every such name. A day is found without.
+func TestTheServerQuotesTheNamesOfARefusal(t *testing.T) {
+	read := 0
+
+	eachRefusal(t, func(code string, call *ast.CallExpr) {
+		sentence, said := sentenceOf(call)
+		if sentence == "" {
+			return // put together by a function of its own
+		}
+
+		written := howEachIsWritten(sentence, len(said))
+
+		for _, value := range call.Args[1:] {
+			writer := writtenWith(value)
+			if writer == "" || writer == "fmtDate" {
+				continue
+			}
+
+			at := slices.IndexFunc(said, func(arg ast.Expr) bool { return types.ExprString(arg) == types.ExprString(value) })
+			if at < 0 {
+				t.Errorf("%s sends %s and does not say it: %q", code, types.ExprString(value), sentence)
+
+				continue
+			}
+
+			read++
+
+			if written[at] != 'q' {
+				t.Errorf("%s says %s with %%%c, and the screen looks for it in quotes: %q", code,
+					types.ExprString(value), written[at], sentence)
+			}
+		}
+	})
+
+	if read < 15 {
+		t.Fatalf("found %d names in the server's refusals; the reading has stopped finding them", read)
+	}
+}
+
+// sentenceOf is the format a refusal's sentence is written with and what goes into it, or nothing
+// where the refusal is not made by apperror right where its code is given.
+func sentenceOf(withCode *ast.CallExpr) (sentence string, said []ast.Expr) {
+	made, ok := withCode.Fun.(*ast.SelectorExpr).X.(*ast.CallExpr)
+	if !ok || len(made.Args) == 0 {
+		return "", nil
+	}
+
+	if by, ok := made.Fun.(*ast.SelectorExpr); !ok || !strings.HasSuffix(by.Sel.Name, "f") {
+		return "", nil
+	}
+
+	ast.Inspect(made.Args[0], func(node ast.Node) bool {
+		if part, ok := node.(*ast.BasicLit); ok && part.Kind == token.STRING {
+			if words, err := strconv.Unquote(part.Value); err == nil {
+				sentence += words
+			}
+		}
+
+		return true
+	})
+
+	return sentence, made.Args[1:]
+}
+
+// howEachIsWritten is the verb a format writes each of its arguments with, by the argument's place.
+func howEachIsWritten(sentence string, arguments int) map[int]rune {
+	written := map[int]rune{}
+	places := make([]any, arguments)
+
+	for at := range places {
+		places[at] = verbOf{at: at, written: written}
+	}
+
+	_ = fmt.Sprintf(sentence, places...)
+
+	return written
+}
+
+// verbOf stands for an argument of a format and notes the verb it is written with.
+type verbOf struct {
+	at      int
+	written map[int]rune
+}
+
+func (v verbOf) Format(_ fmt.State, verb rune) { v.written[v.at] = verb }
 
 // notFoundEntities is every kind of record the server names in a "not found",
 // read from its apperror.NotFound calls - and nothing when rest has stopped

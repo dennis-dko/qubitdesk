@@ -778,11 +778,11 @@ function describeRefusal(err) {
   }
 
   if (err.code) {
-    const translated = t(`err.${err.code}`, err.message ?? '');
+    const translated = t(`err.${err.code}`, '');
     if (translated) return fillIn(translated, refusalValues(err.code, err.values));
   }
 
-  if (err.message) return err.message;
+  if (err.message) return serversSentence(err.message, err.code, err.values);
 
   return JSON.stringify(err);
 }
@@ -909,6 +909,21 @@ function refusalValues(code, values) {
   return values.map((value, i) => (written[i] && typeof value === 'string'
     ? written[i](value)
     : value));
+}
+
+/**
+ * The server's own sentence for a refusal, which is what a reader of English is shown, with its
+ * values written the way the rest of the screen writes them as well. The server puts a name in
+ * quotes, by which a state called "open" is told from the word; a day is found as it stands.
+ */
+function serversSentence(sentence, code, values) {
+  return (refusalValues(code, values) ?? []).reduce((said, written, i) => {
+    if (written === values[i]) return said;
+
+    return REFUSAL_VALUES[code][i] === fmtDate
+      ? said.replaceAll(values[i], () => written)
+      : said.replaceAll(`"${values[i]}"`, () => `"${written}"`);
+  }, sentence);
 }
 
 /**
@@ -22445,10 +22460,11 @@ function rowProblem(row) {
   // Two prefixes, because some rows are refused by a rule the form enforces too -
   // a day over its ceiling is the same refusal whether it arrives one entry at a
   // time or eighty at once, and it already has a sentence under err.
-  const sentence = t(`row.${row.problemCode}`, '')
-    || t(`err.${row.problemCode}`, row.problem);
+  const sentence = t(`row.${row.problemCode}`, '') || t(`err.${row.problemCode}`, '');
 
-  return fillIn(sentence, refusalValues(row.problemCode, row.problemValues));
+  return sentence
+    ? fillIn(sentence, refusalValues(row.problemCode, row.problemValues))
+    : serversSentence(row.problem, row.problemCode, row.problemValues);
 }
 
 /**

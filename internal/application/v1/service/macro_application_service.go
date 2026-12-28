@@ -410,6 +410,6 @@ func (r MacroReferences) offered(ctx context.Context, kind model.MacroParameterK
 // travels by its name on the wire, which the screen writes as its form labels
 // it.
 func refusedStep(position int, field string) error {
-	return apperror.Invalidf("step %d of the macro cannot hold %s", position, field).
+	return apperror.Invalidf("step %d of the macro cannot hold %q", position, field).
 		WithCode("macroStepInvalid", position, field)
 }

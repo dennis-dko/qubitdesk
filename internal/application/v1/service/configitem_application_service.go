@@ -286,7 +286,7 @@ func (s *ConfigItemApplicationService) version(
 ) (*model.ConfigItemVersion, error) {
 	definition, err := s.definitions.Current(ctx, class.ID)
 	if apperror.KindOf(err) == apperror.KindNotFound {
-		return nil, apperror.Invalidf("the class %s has no definition", class.Name).
+		return nil, apperror.Invalidf("the class %q has no definition", class.Name).
 			WithCode("configItemNoDefinition", class.Name)
 	}
 

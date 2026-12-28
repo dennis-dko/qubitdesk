@@ -494,7 +494,7 @@ func (s *WorkOrderApplicationService) moving(ctx context.Context, stood *model.W
 		return err
 	}
 
-	return apperror.Conflictf("a work order that is %s does not become %s", standing.Name, entry.Name).
+	return apperror.Conflictf("a work order that is %q does not become %q", standing.Name, entry.Name).
 		WithCode("workOrderStateNotAllowed", standing.Name, entry.Name)
 }
 
