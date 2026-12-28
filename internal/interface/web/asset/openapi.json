@@ -64,11 +64,11 @@
     },
     {
       "name": "catalog",
-      "description": "The general catalog: the lists the configuration items and the changes pick from. Read by every account signed in; changed with `catalog:write`. Nothing is deleted from it - a value no longer offered is retired."
+      "description": "The general catalog: the lists the assets and the changes pick from. Read by every account signed in; changed with `catalog:write`. Nothing is deleted from it - a value no longer offered is retired."
     },
     {
       "name": "assets",
-      "description": "The configuration items: an item of a class, in versions each written under the definition its class had then. Read with `assets:read`, written with `assets:write`; a version is never changed, a change to an item is its next version."
+      "description": "The assets: each of a class, and kept in versions, every one written under the definition its class had then. Read with `assets:read`, written with `assets:write`; a version is never changed, a change to an asset is its next version."
     },
     {
       "name": "changes",
@@ -11023,7 +11023,7 @@
         "tags": [
           "catalog"
         ],
-        "summary": "List the classes of configuration items",
+        "summary": "List the classes of assets",
         "description": "Every value of the general catalog's ITSM::ConfigItem::Class, retired ones included, each with its `icon`, or null, and the `version` its definition stands at - 0 where it has none yet.",
         "responses": {
           "200": {
@@ -11041,7 +11041,7 @@
           "catalog"
         ],
         "summary": "Read the versions of a class's definition",
-        "description": "Every version of what an item of the class holds, the newest first: its `attributes` - each with a `key`, a `name`, a `type` (Section, Text, TextArea, Date, DateTime, GeneralCatalog, CIClassReference, Contact, Organisation), how often it occurs (`countMin`, `countMax`, `countDefault`), whether a value given may be empty (`required`), and its `sub` attributes.",
+        "description": "Every version of what an asset of the class holds, the newest first: its `attributes` - each with a `key`, a `name`, a `type` (Section, Text, TextArea, Date, DateTime, GeneralCatalog, CIClassReference, Contact, Organisation), how often it occurs (`countMin`, `countMax`, `countDefault`), whether a value given may be empty (`required`), and its `sub` attributes.",
         "parameters": [
           {
             "name": "id",
@@ -11070,7 +11070,7 @@
           "catalog"
         ],
         "summary": "Write a class's next definition",
-        "description": "Needs `catalog:write`. `attributes` is the whole definition, kept as the class's next version: a version is never changed, because an item is read under the one it was written with. Refused whole where an item could not be written under it - a key used twice among its siblings, a type nobody knows, counts out of order, a GeneralCatalog attribute naming no list of the catalog in `catalog`, a CIClassReference naming no class in `classes` - and where it says what the version standing now says.",
+        "description": "Needs `catalog:write`. `attributes` is the whole definition, kept as the class's next version: a version is never changed, because an asset is read under the one it was written with. Refused whole where an asset could not be written under it - a key used twice among its siblings, a type nobody knows, counts out of order, a GeneralCatalog attribute naming no list of the catalog in `catalog`, a CIClassReference naming no class in `classes` - and where it says what the version standing now says.",
         "parameters": [
           {
             "name": "id",
@@ -11087,7 +11087,7 @@
             "description": "The new version"
           },
           "400": {
-            "description": "A definition no item could be written under, or one saying nothing new"
+            "description": "A definition no asset could be written under, or one saying nothing new"
           },
           "403": {
             "description": "Not permitted"
@@ -11159,8 +11159,8 @@
         "tags": [
           "assets"
         ],
-        "summary": "List the configuration items",
-        "description": "Needs `assets:read`, and lists the items of the classes the caller's roles reach. A page of them, narrowed by class and by either state, to those that are `critical` or still `inUse`, to those whose name or number holds `q`, and to those of somebody with `contact` and `organisation`; `totalCount` is how many the filter allows. They come by name unless `sort` says otherwise, a class and a state being ordered by what the caller's language calls it.",
+        "summary": "List the assets",
+        "description": "Needs `assets:read`, and lists the assets of the classes the caller's roles reach. A page of them, narrowed by class and by either state, to those that are `critical` or still `inUse`, to those whose name or number holds `q`, and to those of somebody with `contact` and `organisation`; `totalCount` is how many the filter allows. They come by name unless `sort` says otherwise, a class and a state being ordered by what the caller's language calls it.",
         "parameters": [
           {
             "name": "class",
@@ -11192,7 +11192,7 @@
             "schema": {
               "type": "boolean"
             },
-            "description": "`true` for the items whose incident state means a warning or an incident"
+            "description": "`true` for the assets whose incident state means a warning or an incident"
           },
           {
             "name": "inUse",
@@ -11200,7 +11200,7 @@
             "schema": {
               "type": "boolean"
             },
-            "description": "`true` leaves out the items whose deployment state means that their use is over"
+            "description": "`true` leaves out the assets whose deployment state means that their use is over"
           },
           {
             "name": "q",
@@ -11216,7 +11216,7 @@
             "schema": {
               "type": "integer"
             },
-            "description": "A contact the item names, by id, in an attribute of its class that holds a contact"
+            "description": "A contact the asset names, by id, in an attribute of its class that holds a contact"
           },
           {
             "name": "organisation",
@@ -11224,7 +11224,7 @@
             "schema": {
               "type": "integer"
             },
-            "description": "An organisation the item names likewise; asked for beside a `contact`, an item naming either is listed"
+            "description": "An organisation the asset names likewise; asked for beside a `contact`, an asset naming either is listed"
           },
           {
             "name": "sort",
@@ -11241,7 +11241,7 @@
                 "changedBy"
               ]
             },
-            "description": "What the items are ordered by, `name` unless said; items alike in it come by name"
+            "description": "What the assets are ordered by, `name` unless said; assets alike in it come by name"
           },
           {
             "name": "order",
@@ -11261,7 +11261,7 @@
             "schema": {
               "type": "integer"
             },
-            "description": "Items a page, 50 unless said, at most 200"
+            "description": "Assets a page, 50 unless said, at most 200"
           },
           {
             "name": "page",
@@ -11274,7 +11274,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The items"
+            "description": "The assets"
           },
           "400": {
             "description": "A page that cannot be, or a value the listing does not know"
@@ -11288,11 +11288,11 @@
         "tags": [
           "assets"
         ],
-        "summary": "Make a configuration item",
+        "summary": "Make an asset",
         "description": "Needs `assets:write`. `classId`, a class that is still offered and has a definition, and its first version: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id.",
         "responses": {
           "201": {
-            "description": "The item with its first version"
+            "description": "The asset with its first version"
           },
           "400": {
             "description": "A version the definition does not allow"
@@ -11343,8 +11343,8 @@
         "tags": [
           "assets"
         ],
-        "summary": "Count the configuration items",
-        "description": "Needs `assets:read`. Reads the listing's narrowing and counts the items it finds for the caller: how many of each class are in each of its pairs of states, as `classId`, `deploymentStateId`, `incidentStateId` and `count`, by the ids of these. A pair no item is in is left out.",
+        "summary": "Count the assets",
+        "description": "Needs `assets:read`. Reads the listing's narrowing and counts the assets it finds for the caller: how many of each class are in each of its pairs of states, as `classId`, `deploymentStateId`, `incidentStateId` and `count`, by the ids of these. A pair no asset is in is left out.",
         "parameters": [
           {
             "name": "class",
@@ -11376,7 +11376,7 @@
             "schema": {
               "type": "boolean"
             },
-            "description": "`true` for the items whose incident state means a warning or an incident"
+            "description": "`true` for the assets whose incident state means a warning or an incident"
           },
           {
             "name": "inUse",
@@ -11384,7 +11384,7 @@
             "schema": {
               "type": "boolean"
             },
-            "description": "`true` leaves out the items whose deployment state means that their use is over"
+            "description": "`true` leaves out the assets whose deployment state means that their use is over"
           },
           {
             "name": "q",
@@ -11400,7 +11400,7 @@
             "schema": {
               "type": "integer"
             },
-            "description": "A contact the item names, by id, in an attribute of its class that holds a contact"
+            "description": "A contact the asset names, by id, in an attribute of its class that holds a contact"
           },
           {
             "name": "organisation",
@@ -11408,7 +11408,7 @@
             "schema": {
               "type": "integer"
             },
-            "description": "An organisation the item names likewise; asked for beside a `contact`, an item naming either is listed"
+            "description": "An organisation the asset names likewise; asked for beside a `contact`, an asset naming either is listed"
           }
         ],
         "responses": {
@@ -11429,8 +11429,8 @@
         "tags": [
           "assets"
         ],
-        "summary": "Read a configuration item",
-        "description": "Needs `assets:read`. The item with the version it stands at.",
+        "summary": "Read an asset",
+        "description": "Needs `assets:read`. The asset with the version it stands at.",
         "parameters": [
           {
             "name": "id",
@@ -11439,18 +11439,18 @@
             "schema": {
               "type": "integer"
             },
-            "description": "The configuration item"
+            "description": "The asset"
           }
         ],
         "responses": {
           "200": {
-            "description": "The item"
+            "description": "The asset"
           },
           "403": {
             "description": "Not permitted"
           },
           "404": {
-            "description": "No such item"
+            "description": "No such asset"
           }
         }
       },
@@ -11458,8 +11458,8 @@
         "tags": [
           "assets"
         ],
-        "summary": "Delete a configuration item",
-        "description": "Needs `assets:write`. The item and every version of it.",
+        "summary": "Delete an asset",
+        "description": "Needs `assets:write`. The asset and every version of it.",
         "parameters": [
           {
             "name": "id",
@@ -11468,7 +11468,7 @@
             "schema": {
               "type": "integer"
             },
-            "description": "The configuration item"
+            "description": "The asset"
           }
         ],
         "responses": {
@@ -11479,7 +11479,7 @@
             "description": "Not permitted"
           },
           "404": {
-            "description": "No such item"
+            "description": "No such asset"
           }
         }
       }
@@ -11489,7 +11489,7 @@
         "tags": [
           "assets"
         ],
-        "summary": "Read the versions of a configuration item",
+        "summary": "Read the versions of an asset",
         "description": "Needs `assets:read`. Every version, the newest first, each with the definition it was written under.",
         "parameters": [
           {
@@ -11499,7 +11499,7 @@
             "schema": {
               "type": "integer"
             },
-            "description": "The configuration item"
+            "description": "The asset"
           }
         ],
         "responses": {
@@ -11510,7 +11510,7 @@
             "description": "Not permitted"
           },
           "404": {
-            "description": "No such item"
+            "description": "No such asset"
           }
         }
       },
@@ -11518,8 +11518,8 @@
         "tags": [
           "assets"
         ],
-        "summary": "Write a configuration item's next version",
-        "description": "Needs `assets:write`. Written under the definition the item's class has now: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id. Refused where it says what the item says now, under the same definition.",
+        "summary": "Write an asset's next version",
+        "description": "Needs `assets:write`. Written under the definition the asset's class has now: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id. Refused where it says what the asset says now, under the same definition.",
         "parameters": [
           {
             "name": "id",
@@ -11528,12 +11528,12 @@
             "schema": {
               "type": "integer"
             },
-            "description": "The configuration item"
+            "description": "The asset"
           }
         ],
         "responses": {
           "201": {
-            "description": "The item with its new version"
+            "description": "The asset with its new version"
           },
           "400": {
             "description": "A version the definition does not allow, or one saying nothing new"
@@ -11542,7 +11542,7 @@
             "description": "Not permitted"
           },
           "404": {
-            "description": "No such item"
+            "description": "No such asset"
           }
         },
         "requestBody": {
@@ -11593,7 +11593,7 @@
           "assets"
         ],
         "summary": "The links of one record",
-        "description": "Every link of the record whose other end the caller can read: a ticket takes `tickets:read` and its queue, a configuration item `assets:read` and its class, a change `changes:read`. What the caller may not see is left out, and so is a ticket that was merged into another or removed. A link names the record at its other end by its kind, id, number and name, and says with `outward` whether the record asked about is the link's source, which decides how a directed type reads: the target of a ParentChild is the child, the target of a DependsOn what the source depends on.",
+        "description": "Every link of the record whose other end the caller can read: a ticket takes `tickets:read` and its queue, an asset `assets:read` and its class, a change `changes:read`. What the caller may not see is left out, and so is a ticket that was merged into another or removed. A link names the record at its other end by its kind, id, number and name, and says with `outward` whether the record asked about is the link's source, which decides how a directed type reads: the target of a ParentChild is the child, the target of a DependsOn what the source depends on.",
         "parameters": [
           {
             "name": "object",
@@ -12347,7 +12347,7 @@
               "write"
             ],
             "nullable": true,
-            "description": "How far the role reaches into every asset class: reading its items, maintaining them, or empty for not at all. An item is read with assets:read and its class reached, and changed with assets:write and its class reached to be maintained; an item of a class not reached is not found. Left out, as allTeams."
+            "description": "How far the role reaches into every asset class: reading its assets, maintaining them, or empty for not at all. An asset is read with assets:read and its class reached, and changed with assets:write and its class reached to be maintained; an asset of a class not reached is not found. Left out, as allTeams."
           },
           "classes": {
             "type": "array",
@@ -13058,7 +13058,7 @@
         "properties": {
           "value": {
             "type": "string",
-            "description": "Written as a string whatever its type: a date as 2006-01-02, a moment in RFC 3339, and a list value, an item, a contact or an organisation by its id"
+            "description": "Written as a string whatever its type: a date as 2006-01-02, a moment in RFC 3339, and a list value, an asset, a contact or an organisation by its id"
           },
           "sub": {
             "type": "object",
@@ -13077,7 +13077,7 @@
         "properties": {
           "classId": {
             "type": "integer",
-            "description": "The class an item is made in; named only when the item is made"
+            "description": "The class an asset is made in; named only when the asset is made"
           },
           "name": {
             "type": "string",
@@ -13111,7 +13111,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "Names it among its siblings, and is what an item's values are kept under: a letter, then letters and digits"
+            "description": "Names it among its siblings, and is what an asset's values are kept under: a letter, then letters and digits"
           },
           "name": {
             "type": "string",
@@ -13149,7 +13149,7 @@
           },
           "searchable": {
             "type": "boolean",
-            "description": "Offered to a search for items"
+            "description": "Offered to a search for assets"
           },
           "maxLength": {
             "type": "integer",
@@ -13165,7 +13165,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The classes a CIClassReference attribute may name an item of"
+            "description": "The classes a CIClassReference attribute may name an asset of"
           },
           "sub": {
             "type": "array",

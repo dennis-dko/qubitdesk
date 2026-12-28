@@ -266,13 +266,13 @@ func checkAttribute(attribute model.ClassAttribute, path string, ciClasses, list
 
 	if attribute.Type == model.AttributeCIClassReference {
 		if len(attribute.Classes) == 0 {
-			return apperror.Invalidf("%s names no class an item it points at can be of", path).
+			return apperror.Invalidf("%s names no class an asset it points at can be of", path).
 				WithCode("attributeClassUnknown", path, "")
 		}
 
 		for _, class := range attribute.Classes {
 			if !slices.Contains(ciClasses, class) {
-				return apperror.Invalidf("%s points at items of %q, which is no class", path, class).
+				return apperror.Invalidf("%s points at assets of %q, which is no class", path, class).
 					WithCode("attributeClassUnknown", path, class)
 			}
 		}

@@ -112,7 +112,7 @@ func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 	p.waitEvaluates("the tickets found", foundIn("#table-tickets"), "Harbour printer")
 
 	p.run("the assets of another class", p.openScreen("assets"),
-		p.chooseOptionByText(`#form-configitem-filter [name="class"]`, "computer"))
+		p.chooseOptionByText(`#form-configitem-filter [name="class"]`, "Computer"))
 	p.waitForText("#table-configitem tbody", "No")
 	p.submitSearch(barSearch, "harbour")
 	p.waitEvaluates("the assets found", foundIn("#table-configitem"), "Harbour office")

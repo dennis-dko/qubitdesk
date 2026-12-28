@@ -10,7 +10,7 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// makeAPlace gives a script of makeThroughTheAPI the way to add a configuration item of a
+// makeAPlace gives a script of makeThroughTheAPI the way to add an asset of a
 // class - and a location for short - with as little said of it as its class allows and what
 // say adds to that, to open a ticket in a team, and to link two records.
 const makeAPlace = `
@@ -67,7 +67,7 @@ func TestATicketIsLinkedToAnItemOnItsScreen(t *testing.T) {
 		p.click(`#form-ticket-link button[type="submit"]`))
 	p.waitForText("#ticket-tab-links", "Linked objects (1)")
 
-	want := []string{"Type | Number | Name | Linked as | Action", "Configuration item | 00000001 | Head office | Required for | undo"}
+	want := []string{"Type | Number | Name | Linked as | Action", "Asset | 00000001 | Head office | Required for | undo"}
 	if got := p.linksListed("#ticket-links"); !slices.Equal(got, want) {
 		t.Errorf("the ticket's links read %q, want %q", got, want)
 	}
@@ -123,17 +123,17 @@ func TestALinkSaysWhatTheOtherRecordIs(t *testing.T) {
 	}
 
 	p.run("open the assets", p.openScreen("assets"))
-	read("Head office", "Item 00000001 4", "Type | Name | Linked as | Action", "Configuration item | Depot | Child | undo",
+	read("Head office", "Asset 00000001 4", "Type | Name | Linked as | Action", "Asset | Depot | Child | undo",
 		"Change | Move the desks | Normal | undo", "Ticket | Printer | Depends on | undo", "Ticket | An offer for desks | Normal | undo")
 
 	p.chooseLanguage("de")
 	p.run("back to the assets", p.openScreen("assets"))
-	read("Depot", "Item 00000002 1", "Typ | Name | Verknüpft als | Aktion", "Configuration Item | Head office | Eltern | aufheben")
+	read("Depot", "Asset 00000002 1", "Typ | Name | Verknüpft als | Aktion", "Asset | Head office | Eltern | aufheben")
 
 	p.chooseLanguage("en")
 	p.becomeWorker()
 	p.run("open the assets as an agent", p.openScreen("assets"))
-	read("Head office", "Item 00000001 3", "Type | Name | Linked as", "Configuration item | Depot | Child",
+	read("Head office", "Asset 00000001 3", "Type | Name | Linked as", "Asset | Depot | Child",
 		"Change | Move the desks | Normal", "Ticket | Printer | Depends on")
 
 	if p.visible("#form-configitem-link") {
@@ -168,17 +168,17 @@ func TestALongListOfLinksIsNarrowedByItsSigns(t *testing.T) {
 
 	p.run("open the assets", p.openScreen("assets"))
 	p.pressRowOf("#table-configitem", "Head office")
-	p.waitEvaluates("the office's links", listed, "11 Ticket+Configuration item, asked for /")
+	p.waitEvaluates("the office's links", listed, "11 Ticket+Asset, asked for /")
 
 	p.run("the tickets alone", p.chooseOption("#configitem-links .pager-choice", "Ticket"))
 	p.waitEvaluates("one kind of record", listed, "7 Ticket, asked for /Ticket")
 	p.run("every kind again", p.chooseOption("#configitem-links .pager-choice", ""))
-	p.searchFor("#configitem-links .pager-query", "configuration")
-	p.waitEvaluates("what a sign's words find", listed, "4 Configuration item, asked for configuration/")
+	p.searchFor("#configitem-links .pager-query", "asset")
+	p.waitEvaluates("what a sign's words find", listed, "4 Asset, asked for asset/")
 
 	p.pressRowOf("#table-configitem", "Depot")
-	p.waitForText("#configitem-form-title", "Item 00000002")
-	p.waitEvaluates("the depot's links", listed, "11 Ticket+Configuration item, asked for /")
+	p.waitForText("#configitem-form-title", "Asset 00000002")
+	p.waitEvaluates("the depot's links", listed, "11 Ticket+Asset, asked for /")
 }
 
 // On a telephone a link is read down: its sign, its number and, at the line's end, the way

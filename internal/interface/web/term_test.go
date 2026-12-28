@@ -181,3 +181,41 @@ func TestOneWordForMerging(t *testing.T) {
 		}
 	}
 }
+
+// TestOneWordForAnAsset holds what the organisation keeps an inventory of to the
+// word its place, its rights' group and the approved pictures say. The list, the
+// links and the rights said configuration item, and the API's description with
+// them, under a place called Assets.
+func TestOneWordForAnAsset(t *testing.T) {
+	other := regexp.MustCompile(`(?i)\bconfiguration items?\b`)
+
+	for language, sentences := range map[string]map[string]string{
+		"German": i18n.Dictionary("de"), "English": englishOfThePage(t),
+	} {
+		for key, sentence := range sentences {
+			if other.MatchString(sentence) {
+				t.Errorf("%s says configuration item in %s, where the place is called Assets: %s", key, language, sentence)
+			}
+		}
+	}
+
+	for n, line := range strings.Split(asset(t, "/openapi.json"), "\n") {
+		if other.MatchString(line) {
+			t.Errorf("openapi.json:%d says configuration item, where the page says asset: %s", n+1, strings.TrimSpace(line))
+		}
+	}
+}
+
+// TestOneWordForAnIncident holds German to one word for something that does not
+// work: a ticket about it is a Störung, and so is the state of the asset it is
+// about, which was called Vorfall in the list the state is chosen from and
+// gestört where the state's meaning is set.
+func TestOneWordForAnIncident(t *testing.T) {
+	german := i18n.Dictionary("de")
+
+	for _, key := range []string{"catalogvalue.incident", "functionality.incident"} {
+		if german[key] != german["tickettype.incident"] {
+			t.Errorf("%s says %q in German, where a ticket's type says %q", key, german[key], german["tickettype.incident"])
+		}
+	}
+}

@@ -21,7 +21,7 @@ func TestAClassDefinitionIsWrittenOnTheAssetsScreen(t *testing.T) {
 	p.run("open the assets", p.click(`.tab[data-view="assets"]`),
 		chromedp.WaitVisible("#form-classdef", chromedp.ByID))
 	p.run("choose the computer",
-		p.chooseOptionByText(`#form-classdef [name="classId"]`, "computer"))
+		p.chooseOptionByText(`#form-classdef [name="classId"]`, "Computer"))
 	p.waitForText("#classdef-version", "Version 1")
 
 	var shipped bool

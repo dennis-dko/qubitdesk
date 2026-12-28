@@ -76,7 +76,7 @@ func TestWhoATicketIsForStandsBesideIt(t *testing.T) {
 	want := []string{
 		"Contact information | AA / Ann Anders / Acme Industries | +49 (0)30 123-45 | ann@acme.example | Lange Straße 1, 10115 Berlin | " +
 			"Open tickets of the contact (2) | Open tickets of the organisation (3)",
-		"Assigned assets (2) | Depot / 00000001 / location | Laptop 7 / 00000002 / computer",
+		"Assigned assets (2) | Depot / 00000001 / Location | Laptop 7 / 00000002 / Computer",
 		"Tickets for contact (1) | Laptop will not start / new",
 		"Suggested FAQ (1) | What a printer needs",
 	}

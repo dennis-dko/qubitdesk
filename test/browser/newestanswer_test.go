@@ -188,7 +188,7 @@ func TestASignOutDropsTheAnswerOfASearchStillOnItsWay(t *testing.T) {
 // A link form offers records of the kind it names and nothing else. Choosing
 // another kind left what was found of the first on offer until the new answer
 // came, and an answer for the first arriving after it was drawn in its place,
-// each record described from fields it does not have - a configuration item as
+// each record described from fields it does not have - an asset as
 // a change reads "00000001 undefined" - and linking one linked the record of
 // the chosen kind that has its id. Another ticket opened finds the form naming an
 // item, and a search for a change made in the one before then filled it; and a
@@ -321,7 +321,7 @@ func TestTheMergeOffersWhatItsNewestSearchFound(t *testing.T) {
 	}
 }
 
-// A configuration item's reference to another record offers what its newest
+// An asset's reference to another record offers what its newest
 // search found: an older search answered last was drawn in place of the newer.
 func TestAnItemsReferenceOffersWhatItsNewestSearchFound(t *testing.T) {
 	t.Parallel()
@@ -334,7 +334,7 @@ func TestAnItemsReferenceOffersWhatItsNewestSearchFound(t *testing.T) {
 
 	p.run("open the assets", p.openScreen("assets"), chromedp.WaitVisible("#configitem-card", chromedp.ByID))
 	p.run("add an item", p.click("#configitem-new"), chromedp.WaitVisible("#configitem-detail", chromedp.ByID))
-	p.run("choose the computer", p.chooseOptionByText(`#form-configitem [name="classId"]`, "computer"),
+	p.run("choose the computer", p.chooseOptionByText(`#form-configitem [name="classId"]`, "Computer"),
 		chromedp.WaitVisible(`#configitem-attributes [data-key="OwnerContact"]`, chromedp.ByQuery))
 
 	const owner = `#configitem-attributes [data-key="OwnerContact"] .ci-choice`

@@ -3817,8 +3817,8 @@ const PERMISSION_TITLES = {
   'faqcategories:write': 'Keep the FAQ categories',
   'reports:read': 'Evaluate tickets',
   'catalog:write': 'Set up the general catalog',
-  'assets:read': 'See the configuration items',
-  'assets:write': 'Create and change configuration items',
+  'assets:read': 'See the assets',
+  'assets:write': 'Create and change assets',
   'changes:read': 'See the changes',
   'changes:write': 'Create, move and change changes',
   'portal:use': 'Use the customer portal',
@@ -3852,9 +3852,9 @@ const PERMISSION_DETAILS = {
   'faq:write': 'Write, change and remove knowledge base articles, and decide who may read each.',
   'faqcategories:write': 'Make, change and retire the categories the knowledge base articles are filed under.',
   'reports:read': 'Figures over the tickets of the teams this role reaches: how many arrived, how many were closed, how long they took.',
-  'catalog:write': 'Add to and change the general catalog - the classes a configuration item can be of, its deployment and incident states and what each means, and the lists its details pick from - and retire a value nobody should pick any more.',
-  'assets:read': 'The configuration items of the asset classes this role reaches, with every version of each. An item of a class the role does not reach is not there for it.',
-  'assets:write': 'Create a configuration item, write its next version and delete it - in the asset classes this role may maintain.',
+  'catalog:write': 'Add to and change the general catalog - the classes an asset can be of, its deployment and incident states and what each means, and the lists its details pick from - and retire a value nobody should pick any more.',
+  'assets:read': 'The assets of the asset classes this role reaches, with every version of each. An asset of a class the role does not reach is not there for it.',
+  'assets:write': 'Create an asset, write its next version and delete it - in the asset classes this role may maintain.',
   'changes:read': 'Every change and its work orders, whatever it is about and whoever manages it - and report on a work order given to the account: what was done, its state, when it ran and how long it took.',
   'changes:write': 'Create a change, correct it, move it on as its states allow, and delete it - and plan, hand out and correct its work orders.',
   'portal:use': 'As a customer: open tickets, read and answer one’s own - and those of the organisation where the contact is set to see them - and read the knowledge base articles meant for customers.',
@@ -3875,7 +3875,7 @@ const PERMISSION_GROUPS = {
   faqcategories: 'FAQ categories',
   reports: 'Evaluations',
   catalog: 'General catalog',
-  assets: 'Configuration items',
+  assets: 'Assets',
   changes: 'Changes',
   portal: 'Customer portal',
 };
@@ -11461,7 +11461,7 @@ function wirePublishedFAQ() {
 
 /** The classes of the general catalog that ship, in the reader's words; one an installation made is shown as it was typed. */
 const CATALOG_CLASS_TITLES = {
-  'ITSM::ConfigItem::Class': 'Configuration item classes',
+  'ITSM::ConfigItem::Class': 'Asset classes',
   'ITSM::ConfigItem::DeploymentState': 'Deployment states',
   'ITSM::Core::IncidentState': 'Incident states',
   'ITSM::ConfigItem::YesNo': 'Yes or no',
@@ -11481,80 +11481,80 @@ const CATALOG_CLASS_TITLES = {
 
 /** The values of the general catalog that ship, by the identifier they are kept under. */
 const SHIPPED_CATALOG_TITLES = {
-  operational: 'operational',
-  warning: 'warning',
-  incident: 'incident',
-  computer: 'computer',
-  hardware: 'hardware',
-  location: 'location',
-  building: 'building',
-  room: 'room',
-  network: 'network',
-  software: 'software',
-  expired: 'expired',
-  inactive: 'inactive',
-  maintenance: 'maintenance',
-  pilot: 'pilot',
-  planned: 'planned',
-  production: 'production',
-  repair: 'repair',
-  retired: 'retired',
-  review: 'review',
-  'test-qa': 'test/QA',
-  yes: 'yes',
-  no: 'no',
-  desktop: 'desktop',
-  phone: 'phone',
-  server: 'server',
-  other: 'other',
-  laptop: 'laptop',
-  monitor: 'monitor',
-  printer: 'printer',
-  switch: 'switch',
-  router: 'router',
+  operational: 'Operational',
+  warning: 'Warning',
+  incident: 'Incident',
+  computer: 'Computer',
+  hardware: 'Hardware',
+  location: 'Location',
+  building: 'Building',
+  room: 'Room',
+  network: 'Network',
+  software: 'Software',
+  expired: 'Expired',
+  inactive: 'Inactive',
+  maintenance: 'Maintenance',
+  pilot: 'Pilot',
+  planned: 'Planned',
+  production: 'Production',
+  repair: 'Repair',
+  retired: 'Retired',
+  review: 'Review',
+  'test-qa': 'Test/QA',
+  yes: 'Yes',
+  no: 'No',
+  desktop: 'Desktop',
+  phone: 'Phone',
+  server: 'Server',
+  other: 'Other',
+  laptop: 'Laptop',
+  monitor: 'Monitor',
+  printer: 'Printer',
+  switch: 'Switch',
+  router: 'Router',
   'wlan-access-point': 'WLAN access point',
-  'security-device': 'security device',
-  'backup-device': 'backup device',
-  mouse: 'mouse',
-  keyboard: 'keyboard',
-  camera: 'camera',
-  beamer: 'projector',
-  modem: 'modem',
+  'security-device': 'Security device',
+  'backup-device': 'Backup device',
+  mouse: 'Mouse',
+  keyboard: 'Keyboard',
+  camera: 'Camera',
+  beamer: 'Projector',
+  modem: 'Modem',
   'usb-device': 'USB device',
-  'docking-station': 'docking station',
-  scanner: 'scanner',
-  office: 'office',
-  floor: 'floor',
-  rack: 'rack',
-  workplace: 'workplace',
-  outlet: 'outlet',
+  'docking-station': 'Docking station',
+  scanner: 'Scanner',
+  office: 'Office',
+  floor: 'Floor',
+  rack: 'Rack',
+  workplace: 'Workplace',
+  outlet: 'Outlet',
   'it-facility': 'IT facility',
   lan: 'LAN',
   wlan: 'WLAN',
-  telco: 'telephony',
+  telco: 'Telephony',
   gsm: 'GSM',
-  'client-application': 'client application',
-  middleware: 'middleware',
-  'server-application': 'server application',
-  'client-os': 'client operating system',
-  'server-os': 'server operating system',
-  'admin-tool': 'administration tool',
-  'user-tool': 'user tool',
-  embedded: 'embedded',
-  'single-licence': 'single licence',
-  'per-user': 'per user',
-  'concurrent-users': 'concurrent users',
-  'per-processor': 'per processor',
-  'per-server': 'per server',
-  'per-node': 'per node',
-  'volume-licence': 'volume licence',
-  'enterprise-licence': 'enterprise licence',
-  'developer-licence': 'developer licence',
-  demo: 'demo',
-  'time-restricted': 'time restricted',
-  freeware: 'freeware',
-  unlimited: 'unlimited',
-  'open-source': 'open source',
+  'client-application': 'Client application',
+  middleware: 'Middleware',
+  'server-application': 'Server application',
+  'client-os': 'Client operating system',
+  'server-os': 'Server operating system',
+  'admin-tool': 'Administration tool',
+  'user-tool': 'User tool',
+  embedded: 'Embedded',
+  'single-licence': 'Single licence',
+  'per-user': 'Per user',
+  'concurrent-users': 'Concurrent users',
+  'per-processor': 'Per processor',
+  'per-server': 'Per server',
+  'per-node': 'Per node',
+  'volume-licence': 'Volume licence',
+  'enterprise-licence': 'Enterprise licence',
+  'developer-licence': 'Developer licence',
+  demo: 'Demo',
+  'time-restricted': 'Time restricted',
+  freeware: 'Freeware',
+  unlimited: 'Unlimited',
+  'open-source': 'Open source',
   '1-very-low': '1 very low',
   '2-low': '2 low',
   '3-normal': '3 normal',
@@ -11586,9 +11586,9 @@ const FUNCTIONALITY_TITLES = {
   preproductive: 'before use',
   productive: 'in use',
   postproductive: 'after use',
-  operational: 'working',
-  warning: 'warned of',
-  incident: 'broken',
+  operational: 'Operational',
+  warning: 'Warning',
+  incident: 'Incident',
 };
 
 /** A class of the general catalog in the reader's words, or as it was typed. */
@@ -11756,7 +11756,7 @@ function wireGeneralCatalog() {
 
 // ------------------------------------------------------- class definitions
 
-/** The classes of configuration items, with the version each definition stands at. */
+/** The classes of the assets, with the version each definition stands at. */
 let ciClasses = [];
 
 /**
@@ -11855,7 +11855,7 @@ function wireClassDefinitions() {
   form.addEventListener('submit', (e) => { e.preventDefault(); saveClassDefinition(e.target); });
 }
 
-// ------------------------------------------------------- configuration items
+// ------------------------------------------------------------------- assets
 
 /**
  * What the items' screen reads besides the items: the classes, the states an
@@ -11915,7 +11915,7 @@ async function loadConfigItems() {
   assetLists.definitions.clear();
 
   fillSelect($('#form-configitem-filter').elements.class, classChoices(assetLists.classes),
-    { placeholder: t('configitem.everyClass', 'every class'), labelKey: 'label', valueKey: 'value' });
+    { placeholder: t('asset.everyClass', 'every class'), labelKey: 'label', valueKey: 'value' });
 
   await loadConfigItemPage();
 
@@ -11936,7 +11936,7 @@ async function loadConfigItemPage() {
   if (!newest()) return;
 
   fillTable(table.tBodies[0], (page?.items ?? []).map(configItemRow), 7,
-    t('configitem.empty', 'No items.'));
+    t('asset.empty', 'No assets.'));
   pagedOnServer(table, page?.totalCount ?? 0);
 }
 
@@ -11955,7 +11955,7 @@ function catalogEntryShown(entries, id) {
 /** One item as a row of the list. */
 function configItemRow(item) {
   const changed = item.changedByName
-    ? fillIn(t('configitem.changedBy', '{0}, by {1}'), [fmtMoment(item.changedAt), item.changedByName])
+    ? fillIn(t('asset.changedBy', '{0}, by {1}'), [fmtMoment(item.changedAt), item.changedByName])
     : fmtMoment(item.changedAt);
 
   return el('tr', {},
@@ -12031,14 +12031,14 @@ async function referenceLabels(attributes, data) {
     try {
       labels.set(`${kind.path}/${id}`, kind.describe(await api(`${kind.path}/${id}`)));
     } catch {
-      labels.set(`${kind.path}/${id}`, fillIn(t('configitem.gone', '#{0}, no longer there'), [id]));
+      labels.set(`${kind.path}/${id}`, fillIn(t('asset.gone', '#{0}, no longer there'), [id]));
     }
   }));
 
   return labels;
 }
 
-/** Opens the form for a new item, of the first class still offered. */
+/** Opens the form for a new asset, of the first class still offered. */
 async function startConfigItem() {
   const form = $('#form-configitem');
 
@@ -12077,9 +12077,9 @@ function fillStateChoices(form, version) {
     .map((entry) => ({ value: String(entry.id), label: catalogValueTitle(entry.name) }));
 
   fillSelect(form.elements.deploymentStateId, choices(assetLists.deployment, version?.deploymentStateId),
-    { placeholder: t('configitem.choose', 'choose…'), labelKey: 'label', valueKey: 'value' });
+    { placeholder: t('asset.choose', 'choose…'), labelKey: 'label', valueKey: 'value' });
   fillSelect(form.elements.incidentStateId, choices(assetLists.incident, version?.incidentStateId),
-    { placeholder: t('configitem.choose', 'choose…'), labelKey: 'label', valueKey: 'value' });
+    { placeholder: t('asset.choose', 'choose…'), labelKey: 'label', valueKey: 'value' });
 
   form.elements.deploymentStateId.value = version ? String(version.deploymentStateId) : '';
   form.elements.incidentStateId.value = version ? String(version.incidentStateId) : '';
@@ -12137,10 +12137,10 @@ async function openConfigItem(id) {
   delete heading.dataset.i18nSource;
 
   redrawable('configItemFormTitle', () => {
-    heading.textContent = fillIn(t('configitem.edit', 'Item {0}'), [item.number]);
+    heading.textContent = fillIn(t('asset.edit', 'Asset {0}'), [item.number]);
   });
 
-  swapTheLabel($('#configitem-submit'), 'configitem.saveVersion', 'Keep as a new version');
+  swapTheLabel($('#configitem-submit'), 'asset.saveVersion', 'Keep as a new version');
   $('#configitem-delete').hidden = !can('assets:write');
 
   await drawItemAttributes(definition?.attributes ?? [], item.version.data, !can('assets:write'));
@@ -12181,13 +12181,13 @@ async function showItemVersion(version) {
   const note = $('#configitem-version-shown');
 
   note.replaceChildren(
-    el('span', { text: fillIn(t('configitem.olderShown', 'Version {0} as it was written; a version is never changed.'),
+    el('span', { text: fillIn(t('asset.olderShown', 'Version {0} as it was written; a version is never changed.'),
       [place]) }),
     ' ',
     el('button', {
       type: 'button',
       class: 'link',
-      text: t('configitem.backToNewest', 'back to the newest'),
+      text: t('asset.backToNewest', 'back to the newest'),
       onclick: () => openConfigItem(itemShown.item.id),
     }),
   );
@@ -12211,7 +12211,7 @@ function drawItemVersions() {
     el('td', { class: 'actions' }, version === shown ? null : el('button', {
       type: 'button',
       class: 'link',
-      text: t('configitem.read', 'read'),
+      text: t('asset.read', 'read'),
       onclick: () => showItemVersion(version),
     })),
   )), 5);
@@ -12267,7 +12267,7 @@ function attributeBlock(attribute, occurrences, readOnly, labels) {
       type: 'button',
       class: 'link',
       'data-ci': 'add',
-      text: fillIn(t('configitem.addAnother', 'add another: {0}'), [attribute.name]),
+      text: fillIn(t('asset.addAnother', 'add another: {0}'), [attribute.name]),
       onclick: () => {
         list.append(occurrenceRow(attribute, {}, false, labels));
         enhanceDateFields(list);
@@ -12307,7 +12307,7 @@ function occurrenceRow(attribute, occurrence, readOnly, labels) {
       type: 'button',
       class: 'link',
       'data-ci': 'remove',
-      text: t('configitem.remove', 'remove'),
+      text: t('asset.remove', 'remove'),
       onclick: () => {
         const block = row.closest('[data-key]');
         row.remove();
@@ -12372,8 +12372,8 @@ function referenceField(attribute, value, labels) {
   const select = el('select', { 'aria-label': attribute.name, class: 'ci-value' });
   const search = el('input', {
     type: 'search',
-    'aria-label': fillIn(t('configitem.searchFor', 'search for {0}'), [attribute.name]),
-    placeholder: t('configitem.findHint', 'name or number'),
+    'aria-label': fillIn(t('asset.searchFor', 'search for {0}'), [attribute.name]),
+    placeholder: t('asset.findHint', 'name or number'),
     maxlength: '255',
   });
 
@@ -12476,7 +12476,7 @@ async function saveConfigItem(form) {
 
   await mutate(() => api(id ? `/cmdb/items/${id}/versions` : '/cmdb/items',
     { method: 'POST', body: JSON.stringify(body) }),
-    id ? t('msg.versionKept', 'Kept as a new version') : t('msg.itemAdded', 'Item added'),
+    id ? t('msg.versionKept', 'Kept as a new version') : t('msg.assetAdded', 'Asset added'),
     async (item) => {
       delete form.dataset.editing;
       await loadConfigItemPage();
@@ -12490,14 +12490,14 @@ async function deleteConfigItem() {
 
   const { item } = itemShown;
   const sure = await confirmDialog({
-    title: t('configitem.deleteTitle', 'Delete the item?'),
-    text: fillIn(t('configitem.deleteText', '{0} {1} goes with every version of it.'), [item.number, item.name]),
-    confirmLabel: t('configitem.deleteConfirm', 'Delete it'),
+    title: t('asset.deleteTitle', 'Delete the asset?'),
+    text: fillIn(t('asset.deleteText', '{0} {1} goes with every version of it.'), [item.number, item.name]),
+    confirmLabel: t('asset.deleteConfirm', 'Delete it'),
   });
 
   if (!sure) return;
 
-  await mutate(() => api(`/cmdb/items/${item.id}`, { method: 'DELETE' }), t('msg.itemDeleted', 'Item deleted'),
+  await mutate(() => api(`/cmdb/items/${item.id}`, { method: 'DELETE' }), t('msg.assetDeleted', 'Asset deleted'),
     async () => {
       closeConfigItem();
       await loadConfigItemPage();
@@ -12520,8 +12520,8 @@ function resetConfigItemForm({ keepShown = false } = {}) {
   dropLoads($('#configitem-attributes'));
   $('#configitem-version-shown').hidden = true;
   stopRedrawing('configItemFormTitle');
-  swapTheLabel($('#configitem-form-title'), 'configitem.create', 'Add an item');
-  swapTheLabel($('#configitem-submit'), 'configitem.add', 'Add the item');
+  swapTheLabel($('#configitem-form-title'), 'asset.new', 'New asset');
+  swapTheLabel($('#configitem-submit'), 'asset.add', 'Add the asset');
   $('#configitem-submit').hidden = false;
   $('#configitem-delete').hidden = true;
   $('#table-configitem-versions tbody').replaceChildren();
@@ -20166,10 +20166,10 @@ const TOUR_STEPS = [
     target: '#configitem-card',
     view: 'assets',
     permission: 'assets:read',
-    title: () => t('tour.configitem.title', 'The inventory'),
-    text: () => t('tour.configitem.text',
-      'The configuration items, a page of them by class and words, each opened below the list in a form drawn '
-      + 'from its class\'s definition. A change is kept as the item\'s next version, and every version stays '
+    title: () => t('tour.asset.title', 'The inventory'),
+    text: () => t('tour.asset.text',
+      'The assets, a page of them by class and words, each opened below the list in a form drawn from its '
+      + 'class\'s definition. A change is kept as the asset\'s next version, and every version stays '
       + 'readable as it was written.'),
   },
   {
@@ -20178,17 +20178,17 @@ const TOUR_STEPS = [
     permission: 'catalog:write',
     title: () => t('tour.catalog.title', 'What there is to pick from'),
     text: () => t('tour.catalog.text',
-      'The general catalog: the classes a configuration item can be of, where in its life one is and how it is '
-      + 'doing, and the lists its details pick from. A value nobody should pick any more is retired, never deleted.'),
+      'The general catalog: the classes an asset can be of, where in its life one is and how it is doing, '
+      + 'and the lists its details pick from. A value nobody should pick any more is retired, never deleted.'),
   },
   {
     target: '#classdef-card',
     view: 'assets',
     permission: 'catalog:write',
-    title: () => t('tour.classdef.title', 'What an item holds'),
+    title: () => t('tour.classdef.title', 'What an asset holds'),
     text: () => t('tour.classdef.text',
-      'Each class\'s definition: the attributes an item of it holds, written as one document. A change is kept as '
-      + 'a new version, so an item written before it is still read the way it was written.'),
+      'Each class\'s definition: the attributes an asset of it holds, written as one document. A change is kept '
+      + 'as a new version, so an asset written before it is still read the way it was written.'),
   },
   {
     target: '#itsmchange-card',

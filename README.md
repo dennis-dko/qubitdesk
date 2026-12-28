@@ -97,8 +97,8 @@ first — `task readme:pictures` takes them again.
   </tr>
   <tr>
     <td valign="top">
-      <img src="doc/image/inventory.png" alt="The configuration items: a laptop, a shop and a web server, each with its class, deployment and incident state, and its versions">
-      <p><b>The inventory, versioned.</b> Configuration items of classes whose attributes you define; every change is kept as the item's next version, so what it said before stays readable.</p>
+      <img src="doc/image/inventory.png" alt="The assets: a laptop, a shop and a web server, each with its class, deployment and incident state, and its versions">
+      <p><b>The inventory, versioned.</b> Assets of classes whose attributes you define; every change is kept as the asset's next version, so what it said before stays readable.</p>
     </td>
     <td valign="top">
       <img src="doc/image/change.png" alt="A change to renew a web server's certificate, in progress: where its states may lead it next, and its three work orders with their agents and plans">
@@ -186,7 +186,7 @@ flowchart LR
     ticket --> told["The agents around it<br/>in the app · by push · by mail"]
     ticket --> jobs["Jobs and their macros"]
     ticket --> answers["Answers<br/>by mail · in the portal"]
-    ticket --> linked["Linked configuration items and changes"]
+    ticket --> linked["Linked assets and changes"]
     ticket --> figures["Statistics"]
 ```
 
@@ -318,7 +318,7 @@ as the phone's browser does.
 | **Service levels** | The first answer, the next one and the solution owed, counted in calendars of working hours, free days and the public holidays of seventeen countries | [Features](doc/feature.md) |
 | **Customers and the portal** | Organisations with the mail domains they are known by, contacts, and a portal where a customer opens and follows their tickets | [Features](doc/feature.md) |
 | **Knowledge base** | Articles in categories, each for the staff, customers signed in or anybody, searched in the portal and from the sign-in screen | [Features](doc/feature.md) |
-| **Assets and changes** | A general catalog, classes whose definitions are versioned, configuration items kept version by version, and change management with work orders, its state machines and its priority matrix | [Features](doc/feature.md) |
+| **Assets and changes** | A general catalog, classes whose definitions are versioned, assets kept version by version, and change management with work orders, its state machines and its priority matrix | [Features](doc/feature.md) |
 | **Automation and notifications** | Macros of ticket steps, execution plans by time or by event, jobs over the tickets their criteria take; notifications per language in the app, by push and by mail | [Features](doc/feature.md) |
 | **Statistics** | Opened and finished, service levels kept, average times, by queue, priority, type, owner, organisation or service level, over a span of your choosing | [Features](doc/feature.md) |
 | **Accounts and roles** | Roles and their rights administered at run time, an account holding as many as its work is made of; accounts taken out of use rather than deleted | [Access](doc/access.md) |

@@ -21,7 +21,7 @@ func TestAConfigurationItemIsKeptInVersionsOnTheAssetsScreen(t *testing.T) {
 	p.run("open the assets", p.click(`.tab[data-view="assets"]`),
 		chromedp.WaitVisible("#configitem-card", chromedp.ByID))
 	p.run("add an item", p.click("#configitem-new"), chromedp.WaitVisible("#configitem-detail", chromedp.ByID))
-	p.run("choose the computer", p.chooseOptionByText(`#form-configitem [name="classId"]`, "computer"),
+	p.run("choose the computer", p.chooseOptionByText(`#form-configitem [name="classId"]`, "Computer"),
 		chromedp.WaitVisible(`#configitem-attributes [data-key="SectionHardware"]`, chromedp.ByQuery))
 
 	// The computer's one required value that has to occur, the day it was first
@@ -43,8 +43,8 @@ func TestAConfigurationItemIsKeptInVersionsOnTheAssetsScreen(t *testing.T) {
 		write(document.querySelector('[data-key="Vendor"] .ci-value'), 'Acme');
 		setDateField(document.querySelector('[data-key="FirstUsageDate"] input[type="date"]'), '2026-11-21');
 	})()`, nil), p.click("#configitem-submit"))
-	p.waitForText("#toast", "Item added")
-	p.waitForText("#configitem-form-title", "Item 00000001")
+	p.waitForText("#toast", "Asset added")
+	p.waitForText("#configitem-form-title", "Asset 00000001")
 
 	p.run("change the vendor", chromedp.Evaluate(`(() => {
 		const vendor = document.querySelector('[data-key="Vendor"] .ci-value');
@@ -80,7 +80,7 @@ func TestAConfigurationItemIsKeptInVersionsOnTheAssetsScreen(t *testing.T) {
 	p.run("open the assets as an agent", p.click(`.tab[data-view="assets"]`),
 		chromedp.WaitVisible("#configitem-card", chromedp.ByID))
 	p.run("open the laptop", p.click(`#table-configitem tbody button.link`))
-	p.waitForText("#configitem-form-title", "Item 00000001")
+	p.waitForText("#configitem-form-title", "Asset 00000001")
 
 	var reader struct {
 		Vendor    string   `json:"vendor"`

@@ -332,9 +332,9 @@ func TestTheItemOpenedLastIsTheOneShown(t *testing.T) {
 
 	p.run("add an item", p.click("#configitem-new"), chromedp.WaitVisible("#configitem-detail", chromedp.ByID))
 	p.holdTheAnswerTo("Computer%3A%3AType")
-	p.run("choose the computer", p.chooseOptionByText(`#form-configitem [name="classId"]`, "computer"))
+	p.run("choose the computer", p.chooseOptionByText(`#form-configitem [name="classId"]`, "Computer"))
 	p.awaitTheHeldRequest()
-	p.run("choose the location", p.chooseOptionByText(`#form-configitem [name="classId"]`, "location"),
+	p.run("choose the location", p.chooseOptionByText(`#form-configitem [name="classId"]`, "Location"),
 		chromedp.WaitVisible(`#configitem-attributes [data-key="GLN"]`, chromedp.ByQuery))
 
 	location := fields()
@@ -347,9 +347,9 @@ func TestTheItemOpenedLastIsTheOneShown(t *testing.T) {
 	}
 
 	p.holdTheAnswerTo(fmt.Sprintf("/cmdb/classes/%d/definitions", made.Software))
-	p.run("choose the software", p.chooseOptionByText(`#form-configitem [name="classId"]`, "software"))
+	p.run("choose the software", p.chooseOptionByText(`#form-configitem [name="classId"]`, "Software"))
 	p.awaitTheHeldRequest()
-	p.run("choose the location again", p.chooseOptionByText(`#form-configitem [name="classId"]`, "location"))
+	p.run("choose the location again", p.chooseOptionByText(`#form-configitem [name="classId"]`, "Location"))
 	p.answerTheHeldRequest()
 
 	if got := fields(); got != location {
@@ -358,7 +358,7 @@ func TestTheItemOpenedLastIsTheOneShown(t *testing.T) {
 	}
 
 	p.holdTheAnswerTo("Hardware%3A%3AType")
-	p.run("choose the hardware", p.chooseOptionByText(`#form-configitem [name="classId"]`, "hardware"))
+	p.run("choose the hardware", p.chooseOptionByText(`#form-configitem [name="classId"]`, "Hardware"))
 	p.awaitTheHeldRequest()
 	p.run("put it away", p.click("#configitem-cancel"))
 	p.answerTheHeldRequest()

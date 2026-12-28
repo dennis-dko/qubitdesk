@@ -1563,8 +1563,8 @@
             </div>
             <form method="post" class="form" id="form-ticket-link" hidden>
               <div class="grid">
-                <label data-i18n="link.with">Link with<select name="object"><option value="configitem" data-i18n="entity.configitem">Configuration item</option><option value="change" data-i18n="entity.change">Change</option></select></label>
-                <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.findHint" placeholder="name or number"></label>
+                <label data-i18n="link.with">Link with<select name="object"><option value="configitem" data-i18n="entity.configitem">Asset</option><option value="change" data-i18n="entity.change">Change</option></select></label>
+                <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="asset.findHint" placeholder="name or number"></label>
                 <label data-i18n="link.record">Record<select name="record" required></select></label>
                 <label data-i18n="link.as">Linked as<select name="type"></select></label>
               </div>
@@ -2847,35 +2847,35 @@
     </section>
 
     <!-- The configuration management database. So far its
-         general catalog - the lists the configuration items pick from - and
+         general catalog - the lists the assets pick from - and
          what an item of each class holds. -->
     <section id="view-assets" class="view" hidden>
-      <!-- The configuration items, for whoever may read them: a page of them by
+      <!-- The assets, for whoever may read them: a page of them by
            class and words, and the one opened below it, in a form drawn from its
            class's definition. -->
       <div class="card" id="configitem-card" data-perm="assets:read">
-        <h2 data-i18n="configitem.title">Configuration items</h2>
-        <p class="muted" data-i18n="configitem.hint">The organisation's inventory: every item of a class holds what the class's definition says it holds. A change is kept as the item's next version, so what it said before stays readable.</p>
+        <h2 data-i18n="asset.title">Assets</h2>
+        <p class="muted" data-i18n="asset.hint">The organisation's inventory: every asset of a class holds what the class's definition says it holds. A change is kept as the asset's next version, so what it said before stays readable.</p>
         <form method="post" id="form-configitem-filter" class="form">
           <div class="grid">
-            <label data-i18n="configitem.class">Class<select name="class" data-not-an-edit></select></label>
-            <label data-i18n="configitem.search">Search<input type="search" name="q" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.searchHint" placeholder="name or number"></label>
+            <label data-i18n="asset.class">Class<select name="class" data-not-an-edit></select></label>
+            <label data-i18n="asset.search">Search<input type="search" name="q" maxlength="255" data-not-an-edit data-i18n-placeholder="asset.searchHint" placeholder="name or number"></label>
           </div>
         </form>
         <div class="row" data-perm="assets:write">
-          <button type="button" id="configitem-new" data-i18n="configitem.new">Add an item</button>
+          <button type="button" id="configitem-new" data-i18n="asset.new">New asset</button>
         </div>
         <div class="table-wrap">
           <table id="table-configitem" data-pager="server">
             <thead>
               <tr>
-                <th data-i18n="configitem.number">Number</th>
+                <th data-i18n="asset.number">Number</th>
                 <th data-i18n="field.name">Name</th>
-                <th data-i18n="configitem.class">Class</th>
+                <th data-i18n="asset.class">Class</th>
                 <th data-i18n="field.deploymentStateId">Deployment state</th>
                 <th data-i18n="field.incidentStateId">Incident state</th>
-                <th class="num" data-i18n="configitem.versions">Versions</th>
-                <th data-i18n="configitem.changed">Changed</th>
+                <th class="num" data-i18n="asset.versions">Versions</th>
+                <th data-i18n="asset.changed">Changed</th>
               </tr>
             </thead>
             <tbody></tbody>
@@ -2883,12 +2883,12 @@
         </div>
       </div>
       <div class="card" id="configitem-detail" hidden>
-        <h2 id="configitem-form-title" data-i18n="configitem.create">Add an item</h2>
+        <h2 id="configitem-form-title" data-i18n="asset.new">New asset</h2>
         <form method="post" id="form-configitem" class="form">
           <input type="hidden" name="id">
           <fieldset id="configitem-fields">
             <div class="grid">
-              <label data-i18n="configitem.class">Class<select name="classId" required></select></label>
+              <label data-i18n="asset.class">Class<select name="classId" required></select></label>
               <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
               <label data-i18n="field.deploymentStateId">Deployment state<select name="deploymentStateId" required></select></label>
               <label data-i18n="field.incidentStateId">Incident state<select name="incidentStateId" required></select></label>
@@ -2897,19 +2897,19 @@
           </fieldset>
           <p class="muted" id="configitem-version-shown" hidden></p>
           <div class="row">
-            <button type="submit" id="configitem-submit" data-perm="assets:write" data-i18n="configitem.add">Add the item</button>
-            <button type="button" class="secondary" id="configitem-cancel" data-i18n="configitem.close">Close</button>
-            <button type="button" class="danger" id="configitem-delete" hidden data-i18n="configitem.delete">Delete the item</button>
+            <button type="submit" id="configitem-submit" data-perm="assets:write" data-i18n="asset.add">Add the asset</button>
+            <button type="button" class="secondary" id="configitem-cancel" data-i18n="asset.close">Close</button>
+            <button type="button" class="danger" id="configitem-delete" hidden data-i18n="asset.delete">Delete the asset</button>
           </div>
         </form>
-        <h3 data-i18n="configitem.versions">Versions</h3>
+        <h3 data-i18n="asset.versions">Versions</h3>
         <div class="table-wrap">
           <table id="table-configitem-versions">
             <thead>
               <tr>
                 <th class="num" data-i18n="classdef.version">Version</th>
                 <th data-i18n="classdef.written">Written</th>
-                <th data-i18n="configitem.by">By</th>
+                <th data-i18n="asset.by">By</th>
                 <th data-i18n="field.name">Name</th>
                 <th class="actions" data-i18n="field.action">Action</th>
               </tr>
@@ -2933,8 +2933,8 @@
           </div>
           <form method="post" class="form" id="form-configitem-link" hidden>
             <div class="grid">
-              <label data-i18n="link.with">Link with<select name="object"><option value="ticket" data-i18n="entity.ticket">Ticket</option><option value="configitem" data-i18n="entity.configitem">Configuration item</option><option value="change" data-i18n="entity.change">Change</option></select></label>
-              <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.findHint" placeholder="name or number"></label>
+              <label data-i18n="link.with">Link with<select name="object"><option value="ticket" data-i18n="entity.ticket">Ticket</option><option value="configitem" data-i18n="entity.configitem">Asset</option><option value="change" data-i18n="entity.change">Change</option></select></label>
+              <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="asset.findHint" placeholder="name or number"></label>
               <label data-i18n="link.record">Record<select name="record" required></select></label>
               <label data-i18n="link.as">Linked as<select name="type"></select></label>
             </div>
@@ -2949,7 +2949,7 @@
             <button type="button" id="catalog-new" data-i18n="gencatalog.new">+ New value</button>
           </div>
         </div>
-        <p class="muted" data-i18n="gencatalog.hint">The lists configuration items pick from, each value under a class naming its list. A value nobody should pick any more is retired; nothing is deleted.</p>
+        <p class="muted" data-i18n="gencatalog.hint">The lists assets pick from, each value under a class naming its list. A value nobody should pick any more is retired; nothing is deleted.</p>
         <form method="post" id="form-catalog-class" class="form">
           <div class="grid">
             <label data-i18n="gencatalog.class">List<select name="class" data-not-an-edit></select></label>
@@ -2995,8 +2995,8 @@
            A save is a new version, never a change of the standing one, which is
            why the form has no id to correct. -->
       <div class="card" id="classdef-card" data-perm="catalog:write">
-        <h2 data-i18n="classdef.title">Class definitions</h2>
-        <p class="muted" data-i18n="classdef.hint">What a configuration item of each class holds: a list of attributes, each with a key, a name, a type and how often it occurs, a section holding others. A change is kept as a new version, and an item stays readable under the version it was written with.</p>
+        <h2 data-i18n="classdef.title">Asset classes</h2>
+        <p class="muted" data-i18n="classdef.hint">What an asset of each class holds: a list of attributes, each with a key, a name, a type and how often it occurs, a section holding others. A change is kept as a new version, and an asset stays readable under the version it was written with.</p>
         <form method="post" id="form-classdef" class="form">
           <div class="grid">
             <label data-i18n="classdef.class">Class<select name="classId" data-not-an-edit></select></label>
@@ -3165,8 +3165,8 @@
           </div>
           <form method="post" class="form" id="form-itsmchange-link" hidden>
             <div class="grid">
-              <label data-i18n="link.with">Link with<select name="object"><option value="ticket" data-i18n="entity.ticket">Ticket</option><option value="configitem" data-i18n="entity.configitem">Configuration item</option><option value="change" data-i18n="entity.change">Change</option></select></label>
-              <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="configitem.findHint" placeholder="name or number"></label>
+              <label data-i18n="link.with">Link with<select name="object"><option value="ticket" data-i18n="entity.ticket">Ticket</option><option value="configitem" data-i18n="entity.configitem">Asset</option><option value="change" data-i18n="entity.change">Change</option></select></label>
+              <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="asset.findHint" placeholder="name or number"></label>
               <label data-i18n="link.record">Record<select name="record" required></select></label>
               <label data-i18n="link.as">Linked as<select name="type"></select></label>
             </div>

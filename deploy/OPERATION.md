@@ -746,7 +746,7 @@ yourself; then nothing is printed and a provisioning script can drive the page.
 **Demo data**, if you choose it on the installer, where a new database starts
 empty, with the demo data or from a backup - one of the three. It is filled
 with three customer organisations, their contacts and three of their
-configuration items - a shop, a laptop at it and a server - eight tickets opened
+assets - a shop, a laptop at it and a server - eight tickets opened
 over the last five days with what was said and noted in them, two changes with
 their work orders - one under way, one still requested - linked to what they
 concern, a service level

@@ -4049,7 +4049,7 @@ fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
 .perms, .queue-access, .queue-mail, .role-reach { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: var(--button-space); padding: 12px 14px; }
 .perms legend, .queue-access legend, .queue-mail legend, .role-reach legend { color: var(--muted); font-size: 12px; padding: 0 6px; text-transform: uppercase; }
 
-/* A configuration item's attributes, laid out as its class's definition orders
+/* An asset's attributes, laid out as its class's definition orders
    them: a section is a bordered group named by its legend, nested as deep as
    the definition nests it, and an attribute that may occur more than once keeps
    its occurrences together with the way to add and remove one. */

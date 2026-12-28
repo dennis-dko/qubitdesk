@@ -1007,7 +1007,7 @@ func main() {
 				ctx.Logger.Warnf("no demo data was added: %s", summary.Skipped)
 			default:
 				ctx.Logger.Infof("added demo data in the built-in administrator's name: %d organisations, "+
-					"%d contacts, %d configuration items, %d tickets with %d articles, %d knowledge base articles, "+
+					"%d contacts, %d assets, %d tickets with %d articles, %d knowledge base articles, "+
 					"%d templates and %d changes with %d work orders", summary.Organisations, summary.Contacts,
 					summary.ConfigItems, summary.Tickets, summary.Articles, summary.FAQArticles, summary.Templates,
 					summary.Changes, summary.WorkOrders)

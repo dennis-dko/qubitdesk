@@ -31,7 +31,7 @@ const LINK_KINDS = {
     address: (id) => `tickets/${id}`,
   },
   configitem: {
-    word: () => t('entity.configitem', 'Configuration item'),
+    word: () => t('entity.configitem', 'Asset'),
     icon: 'icon-assets',
     path: '/cmdb/items',
     right: 'assets:read',

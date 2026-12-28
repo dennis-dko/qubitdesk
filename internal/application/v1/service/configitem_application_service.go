@@ -185,7 +185,7 @@ func (s *ConfigItemApplicationService) Create(
 	}
 
 	if level != model.AccessWrite {
-		return nil, apperror.Conflictf("the items of the class %q may be read here and not maintained", class.Name).
+		return nil, apperror.Conflictf("the assets of the class %q may be read here and not maintained", class.Name).
 			WithCode("classReadOnly", class.Name)
 	}
 
@@ -252,7 +252,7 @@ func (s *ConfigItemApplicationService) AddVersion(
 	}
 
 	if sameVersion(current.Version, version) {
-		return nil, apperror.Invalidf("the version says what the item says now").WithCode("configItemUnchanged")
+		return nil, apperror.Invalidf("the version says what the asset says now").WithCode("configItemUnchanged")
 	}
 
 	version.ItemID, version.CreatedAt, version.CreatedBy = id, s.now().UTC(), authorOf(caller)

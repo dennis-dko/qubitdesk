@@ -24,7 +24,7 @@ func TestTheGeneralCatalogIsKeptOnItsScreen(t *testing.T) {
 		chromedp.WaitVisible("#form-catalog-class", chromedp.ByID))
 	p.run("choose the deployment states",
 		p.chooseOption(`#form-catalog-class [name="class"]`, "ITSM::ConfigItem::DeploymentState"))
-	p.waitForText("#table-catalog tbody", "planned")
+	p.waitForText("#table-catalog tbody", "Planned")
 
 	if rows := p.text("#table-catalog tbody"); !strings.Contains(rows, "before use") ||
 		strings.Contains(rows, "test-qa") {
