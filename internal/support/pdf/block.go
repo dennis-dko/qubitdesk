@@ -48,8 +48,9 @@ func (r Rule) set(in *flow) {
 
 func (Rule) measure(*hands) (least, most float64) { return 0, 0 }
 
-// Together is blocks no page ends under: a heading stands on the page with the
-// first of what it is the heading of.
+// Together is blocks no page ends in or under, unless they are more than a page
+// holds: a heading stands whole, and on the page with the first of what it is the
+// heading of.
 type Together struct {
 	Blocks []Block
 }

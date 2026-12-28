@@ -26,7 +26,7 @@ type placed struct {
 	// needs is how much room there has to be under y for it to stand on a page: its
 	// height.
 	needs float64
-	// keep says that no page ends right under it, as under a heading.
+	// keep says that no page ends in it or right under it, as under a heading.
 	keep bool
 }
 
@@ -55,9 +55,13 @@ func (s stack) cut(room float64, must bool) (fits, rest part) {
 		return s, nil
 	}
 
-	broken := s.parts[at]
+	broken, first := s.parts[at], must && at == 0
 
-	upper, lower := broken.cut(room-broken.y, must && at == 0)
+	var upper, lower part
+	if !broken.keep || first {
+		upper, lower = broken.cut(room-broken.y, first)
+	}
+
 	if upper == nil {
 		// Nothing of it fits, and what is to stand on one page with it goes along,
 		// unless that is all there is.

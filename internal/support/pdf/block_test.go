@@ -98,11 +98,53 @@ func TestAHeadingStandsOnThePageOfWhatFollows(t *testing.T) {
 	}
 }
 
-func TestHeadingsThatFillAPageAreDividedAllTheSame(t *testing.T) {
-	file, _ := written(t, Options{}, Together{Blocks: []Block{say(strings.Repeat("line\n", 200))}})
+// TestWhatIsKeptTogetherStandsOnOnePage puts three lines where a page has room for them
+// and what follows, for them alone, for two of them, and for one.
+func TestWhatIsKeptTogetherStandsOnOnePage(t *testing.T) {
+	kept := []Block{say("kept"), say("kept"), say("kept")}
 
-	if got := strings.Count(file.Text(), "line"); got != 200 || len(file.Pages) != 5 {
-		t.Errorf("%d of 200 lines stand on %d pages", got, len(file.Pages))
+	for name, together := range map[string]Block{
+		"paragraphs": Together{Blocks: kept},
+		"a box":      Together{Blocks: []Block{Box{Ground: "#f2f4f7", Blocks: kept}}},
+		"a table":    Together{Blocks: []Block{Table{Rows: [][]Cell{{{Blocks: kept[:1]}}, {{Blocks: kept[:1]}}, {{Blocks: kept[:1]}}}}}},
+		"a list":     Together{Blocks: []Block{List{Entries: []Entry{{Blocks: kept[:1]}, {Blocks: kept[1:]}}}}},
+	} {
+		for before, page := range map[int]int{44: 0, 46: 1, 47: 1, 48: 1} {
+			file, _ := written(t, Options{}, Box{Blocks: []Block{
+				say(strings.TrimSpace(strings.Repeat("line\n", before))), together, say("after"),
+			}})
+			onThePage(t, file)
+
+			for i, on := range file.Pages {
+				want := 0
+				if i == page {
+					want = 3
+				}
+
+				if got := strings.Count(on.Text(), "kept"); got != want || strings.Contains(on.Text(), "after") != (i == page) {
+					t.Errorf("%s under %d lines: page %d says %q", name, before, i+1, on.Text())
+				}
+			}
+		}
+	}
+}
+
+func TestWhatIsKeptTogetherIsDividedWhereNoPageHoldsIt(t *testing.T) {
+	long := say(strings.TrimSpace(strings.Repeat("line\n", 200)))
+
+	for name, together := range map[string]Block{
+		"a paragraph": long,
+		"a box":       Box{Blocks: []Block{long}},
+	} {
+		file, _ := written(t, Options{}, say("before"), Together{Blocks: []Block{together}})
+
+		if got := strings.Count(file.Text(), "line"); got != 200 {
+			t.Errorf("%s: %d of 200 lines stand on %d pages", name, got, len(file.Pages))
+		}
+
+		if file.Pages[0].Text() != "before" || len(file.Pages) != 6 {
+			t.Errorf("%s: the first of %d pages says %q", name, len(file.Pages), file.Pages[0].Text())
+		}
 	}
 }
 
