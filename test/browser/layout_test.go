@@ -4,135 +4,53 @@ package browser
 
 import (
 	"fmt"
-	"math"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/chromedp/chromedp"
 )
 
-// The bar is one line where it fits and two where it does not, and nothing on
-// it lies on top of anything else.
-//
-// One line, as the design the maintainer chose on 2026-11-27 has it: the title
-// at the left, the places to go beside it and the account at the right. Where
-// the places to go do not fit there - an administrator's, on a laptop - they
-// take a line of their own, centred under a centred title, which is what the
-// bar always did. fitTheBar decides by measuring, so this asks the browser
-// rather than a width.
-func TestTheBarIsOneLineWhereItFitsAndTwoWhereItDoesNot(t *testing.T) {
+// The bar is one line at every width a desktop has, because what it takes is taken from
+// every screen: the title beside the installation's mark, and at the other end the agent's
+// tickets, counted, the way to a new one and the account.
+func TestTheBarIsOneLineAtEveryWidth(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
-	p.createAccount(t, "both@example.com", "a-long-enough-password", "Superuser")
-	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
-	p.signIn("both@example.com", "a-long-enough-password")
-	p.waitGone("#login-screen")
-	p.settleWelcome()
+	p.waitShown("#ticket-counters")
 
-	type box struct {
-		Left   float64 `json:"left"`
-		Right  float64 `json:"right"`
-		Top    float64 `json:"top"`
-		Bottom float64 `json:"bottom"`
-	}
+	for _, width := range []int64{1920, 1440, 1024, 901} {
+		p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 800))
+		p.drawn()
 
-	var bar struct {
-		Bar      box    `json:"bar"`
-		Title    box    `json:"title"`
-		Tabs     box    `json:"tabs"`
-		Who      box    `json:"who"`
-		Rows     int    `json:"rows"`
-		Overlaps string `json:"overlaps"`
-	}
+		var bar struct {
+			Height float64   `json:"height"`
+			Middle []float64 `json:"middle"`
+			Left   []float64 `json:"left"`
+		}
 
-	read := func(where string) {
-		t.Helper()
-
-		p.awaitJSON(`(async () => {
-			// Laid out again once the window has its new width.
-			await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-
-			const rect = (selector) => {
-				const r = document.querySelector(selector).getBoundingClientRect();
-
-				return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-			};
-
-			const parts = [...document.querySelectorAll('.topbar-row > *')]
-				.filter((part) => !part.hidden && part.getBoundingClientRect().width > 0)
-				.map((part) => ({ name: part.id || part.className || part.tagName, box: part.getBoundingClientRect() }));
-			const clashes = [];
-
-			for (let i = 0; i < parts.length; i++) {
-				for (let j = i + 1; j < parts.length; j++) {
-					const a = parts[i].box;
-					const b = parts[j].box;
-
-					if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) {
-						clashes.push(parts[i].name + '/' + parts[j].name);
-					}
-				}
-			}
+		p.evalJSON(`JSON.stringify((() => {
+			const boxes = ['#brand-mark', '#app-title', '#ticket-counters', '#ticket-create', '#who']
+				.map((part) => document.querySelector(part).getBoundingClientRect());
 
 			return {
-				bar: rect('.topbar'),
-				title: rect('#app-title'),
-				tabs: rect('#tabs'),
-				who: rect('#who'),
-				rows: new Set([...document.querySelectorAll('#tabs .tab')].filter((tab) => !tab.hidden)
-					.map((tab) => Math.round(tab.getBoundingClientRect().top))).size,
-				overlaps: clashes.join(', '),
+				height: document.querySelector('.topbar').getBoundingClientRect().height,
+				middle: boxes.map((box) => (box.top + box.bottom) / 2),
+				left: boxes.map((box) => box.left),
 			};
-		})()`, &bar)
+		})())`, &bar)
 
-		if bar.Overlaps != "" {
-			t.Errorf("%s: these lie on top of each other on the bar: %s", where, bar.Overlaps)
+		if bar.Height > oneLine {
+			t.Errorf("%dpx: the bar is %.0fpx high, want one line of at most %d", width, bar.Height, oneLine)
+		}
+
+		if slices.Max(bar.Middle)-slices.Min(bar.Middle) > 4 || !slices.IsSorted(bar.Left) {
+			t.Errorf("%dpx: the mark, the title, the counters, a new ticket and the account stand with their middles at %.0f and from %.0f; want one line in that order",
+				width, bar.Middle, bar.Left)
 		}
 	}
-
-	middle := func(b box) float64 { return (b.Left + b.Right) / 2 }
-	height := func(b box) float64 { return (b.Top + b.Bottom) / 2 }
-
-	// Wide: one line, the places to go between the title and the account.
-	p.run("a wide window", chromedp.EmulateViewport(1600, 900))
-	read("1600px")
-
-	if bar.Rows != 1 {
-		t.Errorf("1600px: the places to go are spread over %d lines", bar.Rows)
-	}
-
-	if bar.Tabs.Left < bar.Title.Right || bar.Tabs.Right > bar.Who.Left {
-		t.Errorf("1600px: the places to go run from %.0f to %.0f, want them between the title (ending %.0f) and the account (starting %.0f)",
-			bar.Tabs.Left, bar.Tabs.Right, bar.Title.Right, bar.Who.Left)
-	}
-
-	if math.Abs(height(bar.Tabs)-height(bar.Title)) > 4 || math.Abs(height(bar.Who)-height(bar.Title)) > 4 {
-		t.Errorf("1600px: the title, the places to go and the account stand at %.0f, %.0f and %.0f, want one line",
-			height(bar.Title), height(bar.Tabs), height(bar.Who))
-	}
-
-	// A laptop: an administrator's places beside the title and the account do not
-	// fit, so they take a line of their own, centred, under a title in the middle.
-	p.run("a laptop", chromedp.EmulateViewport(920, 800))
-	read("920px")
-
-	if bar.Tabs.Top < bar.Title.Bottom {
-		t.Errorf("920px: the places to go start at %.0f, beside the title rather than under it (ending %.0f)",
-			bar.Tabs.Top, bar.Title.Bottom)
-	}
-
-	barMiddle := middle(bar.Bar)
-
-	if math.Abs(middle(bar.Tabs)-barMiddle) > 2 || math.Abs(middle(bar.Title)-barMiddle) > 2 {
-		t.Errorf("920px: the places to go are centred at %.0f and the title at %.0f, and the bar at %.0f",
-			middle(bar.Tabs), middle(bar.Title), barMiddle)
-	}
-
-	// A telephone, where the places to go are in the drawer: only the row is left.
-	p.run("a telephone", chromedp.EmulateViewport(390, 760))
-	read("390px")
 }
 
 // Nothing on any screen is wider than the screen.

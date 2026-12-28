@@ -12,8 +12,8 @@ import (
 // The placeholder mark is the size of a logo, and does not behave like text.
 //
 // It stands in the slot an uploaded logo takes, and an uploaded logo is up to
-// 96 high - so a 26-pixel chip in that space read as a favicon that had
-// wandered into the bar rather than as the installation's own sign.
+// 48 high - a 26-pixel chip in that space read as a favicon that had wandered
+// into the bar rather than as the installation's own sign.
 //
 // And it is drawn with an SVG <text>, which is a letter as far as the browser
 // is concerned: the I-beam cursor over it, selectable, draggable, copyable. A
@@ -59,9 +59,9 @@ func TestThePlaceholderMarkIsALogoRatherThanALetter(t *testing.T) {
 		t.Fatal("the placeholder carries no initial, so there is nothing to measure")
 	}
 
-	// Three times what it was, which is the size the slot is for.
-	if drawn.Height < 70 || drawn.Width < 70 {
-		t.Errorf("the placeholder is %.0fx%.0f, which is a favicon rather than a logo",
+	// As high as the bar draws a logo, which is what the slot is for.
+	if drawn.Height != 48 || drawn.Width != 48 {
+		t.Errorf("the placeholder is %.0fx%.0f, want the 48 pixels a logo is drawn high",
 			drawn.Width, drawn.Height)
 	}
 

@@ -203,10 +203,11 @@ func screenCards(t *testing.T, html string) []screenCard {
 	return cards
 }
 
-// placesLedTo is every screen a place on the bar, in the dock or in a menu leads
-// to. Any other is one record's own, shown only once the record is opened.
+// placesLedTo is every screen a place at the left, in the dock or in a menu leads to, and
+// the greeting, which the title on the bar does. Any other is one record's own, shown only
+// once the record is opened.
 func placesLedTo(html string) map[string]bool {
-	places := map[string]bool{}
+	places := map[string]bool{"view-welcome": true}
 	for _, place := range regexp.MustCompile(`data-view="([^"]+)"`).FindAllStringSubmatch(html, -1) {
 		places["view-"+place[1]] = true
 	}

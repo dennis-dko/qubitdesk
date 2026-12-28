@@ -360,7 +360,7 @@ func TestTheCardsStandBesideATicketWhereThereIsRoom(t *testing.T) {
 		width    int
 		beside   bool
 		measured int
-	}{{2400, true, 1304}, {1440, true, 1040}, {1201, true, 841}, {1200, false, 1040}, {360, false, 320}} {
+	}{{2400, true, 1304}, {1500, true, 1040}, {1201, true, 774}, {1200, false, 1040}, {360, false, 320}} {
 		p.run(fmt.Sprintf("%d pixels", window.width), chromedp.EmulateViewport(int64(window.width), 900))
 		p.drawn()
 		p.atRest()

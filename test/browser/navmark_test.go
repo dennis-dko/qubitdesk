@@ -82,10 +82,10 @@ func TestAMarkTakesTheColourOfItsPlace(t *testing.T) {
 	p.waitShown("#view-tickets")
 	settled("#dock")
 
-	dock := read(`#dock .dock-item[data-view="welcome"]`, `#dock .dock-item[aria-current="true"]`, ".dock-icon")
+	dock := read(`#dock .dock-item[data-view="faq"]`, `#dock .dock-item[aria-current="true"]`, ".dock-icon")
 
 	if dock.Idle != dock.IdleText {
-		t.Errorf("the greeting's mark in the dock is %s beside words in %s, want the words' colour", dock.Idle, dock.IdleText)
+		t.Errorf("the knowledge base's mark in the dock is %s beside words in %s, want the words' colour", dock.Idle, dock.IdleText)
 	}
 
 	if dock.Current != dock.Accent {

@@ -10,13 +10,34 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// barReading is whether any of the six things on the bar's row - the mark, the
-// title, the places to go, the counters, the way to a new ticket and the
-// account's name - lies over another, and how wide the page has become.
+// oneLine is how high the bar may be: its controls and their air, in one line.
+const oneLine = 72
+
+// barReading is whether any of the five things on the bar - the mark, the title, the
+// counters, the way to a new ticket and the account's name - lies over another, how high
+// the bar is, and how wide the page has become.
 type barReading struct {
 	Overlaps  []string `json:"overlaps"`
+	Height    float64  `json:"height"`
 	PageWidth float64  `json:"pageWidth"`
 	Screen    float64  `json:"screen"`
+}
+
+// expectABar reports what is wrong with the bar as it was read.
+func (r barReading) expectABar(t *testing.T, where string) {
+	t.Helper()
+
+	for _, overlap := range r.Overlaps {
+		t.Errorf("%s: %s", where, overlap)
+	}
+
+	if r.Height > oneLine {
+		t.Errorf("%s: the bar is %.0fpx high, want one line of at most %d", where, r.Height, oneLine)
+	}
+
+	if r.PageWidth > r.Screen+0.5 {
+		t.Errorf("%s: the page is %.0fpx wide on a %.0fpx screen", where, r.PageWidth, r.Screen)
+	}
 }
 
 // readBar measures the bar once the page has drawn at its new width.
@@ -31,10 +52,14 @@ func (p *page) readBar() barReading {
 		const visible = (node) => node && node.getBoundingClientRect().width > 0;
 		const mark = [document.querySelector('#brand-logo'), document.querySelector('#brand-mark')].find(visible);
 
+		// The words rather than the button they stand in, which they hang out of
+		// where they do not fold.
+		const title = document.createRange();
+		title.selectNodeContents(document.querySelector('#app-title'));
+
 		const parts = {
 			'the mark': mark,
-			'the title': document.querySelector('#app-title'),
-			'the places to go': document.querySelector('#tabs'),
+			'the title': title,
 			'the counters': document.querySelector('#ticket-counters'),
 			'a new ticket': document.querySelector('#ticket-create'),
 			'the name': document.querySelector('#who'),
@@ -60,6 +85,7 @@ func (p *page) readBar() barReading {
 
 		return {
 			overlaps,
+			height: document.querySelector('.topbar').getBoundingClientRect().height,
 			pageWidth: document.documentElement.scrollWidth,
 			screen: document.documentElement.clientWidth,
 		};
@@ -68,16 +94,10 @@ func (p *page) readBar() barReading {
 	return reading
 }
 
-// Nothing on the bar is drawn over anything else, at any width a desktop has.
-//
-// The bar is one line where the places to go fit beside the title and the
-// account's name, and two where they do not, which fitTheBar decides. In
-// between is where an overlap would show: the places to go running under the
-// name before they are given a line of their own, or, on two lines, the name
-// hanging out of its column over the title - which the bar before this one did
-// from 901 to 1,280 pixels, the whole name inside the title's box at 1,100 in
-// German. A telephone is not asked, because below 900 pixels the places to go
-// are in the drawer.
+// Nothing on the bar is drawn over anything else, and it stays one line, at any width a
+// desktop has: the counters give up their words, the title folds and a logo is drawn
+// smaller before either. An earlier bar let the account's name hang over the title from
+// 901 to 1,280 pixels, the whole of it inside the title's box at 1,100 in German.
 func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 	t.Parallel()
 
@@ -113,16 +133,7 @@ func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 				for _, width := range widths {
 					p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 800))
 
-					bar := p.readBar()
-					where := fmt.Sprintf("%s, %s, %dpx, name %q", what, language, width, name)
-
-					for _, overlap := range bar.Overlaps {
-						t.Errorf("%s: %s", where, overlap)
-					}
-
-					if bar.PageWidth > bar.Screen+0.5 {
-						t.Errorf("%s: the page is %.0fpx wide on a %.0fpx screen", where, bar.PageWidth, bar.Screen)
-					}
+					p.readBar().expectABar(t, fmt.Sprintf("%s, %s, %dpx, name %q", what, language, width, name))
 				}
 			}
 		}
@@ -130,40 +141,7 @@ func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 
 	measure("the placeholder mark")
 
-	// A title of one long word, which cannot be folded at a space. It has to
-	// give way inside the word rather than lie over what is beside it.
-	const oneWord = "Kundendienstanfragenportal"
-
-	retitle := func() {
-		t.Helper()
-
-		p.run("a title of one long word", chromedp.Evaluate(fmt.Sprintf(
-			`document.querySelector('#app-title-text').textContent = %q`, oneWord), nil))
-	}
-
-	for _, language := range []string{"en", "de"} {
-		p.run("a desktop", chromedp.EmulateViewport(1600, 900))
-		p.chooseLanguage(language)
-		retitle()
-
-		for _, width := range widths {
-			p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 800))
-
-			bar := p.readBar()
-			where := fmt.Sprintf("a title of one long word, %s, %dpx", language, width)
-
-			for _, overlap := range bar.Overlaps {
-				t.Errorf("%s: %s", where, overlap)
-			}
-
-			if bar.PageWidth > bar.Screen+0.5 {
-				t.Errorf("%s: the page is %.0fpx wide on a %.0fpx screen", where, bar.PageWidth, bar.Screen)
-			}
-		}
-	}
-
-	// And with the widest thing the left end can hold: a logo five times as wide
-	// as it is high, which the bar shows at its full 328 pixels where it can.
+	// And with a logo five times as wide as it is high.
 	p.run("a desktop", chromedp.EmulateViewport(1600, 900))
 	p.storeBranding(t, wideLogo)
 	p.reload()
@@ -173,6 +151,21 @@ func TestNothingOnTheBarIsDrawnOverAnythingElse(t *testing.T) {
 	}
 
 	measure("a wide logo")
+
+	// A title of one long word cannot be folded at a space. Beside such a logo it has to
+	// give way inside the word rather than lie over what is beside it.
+	for _, language := range []string{"en", "de"} {
+		p.run("a desktop", chromedp.EmulateViewport(1600, 900))
+		p.chooseLanguage(language)
+		p.run("a title of one long word", chromedp.Evaluate(
+			`void (document.querySelector('#app-title-text').textContent = 'Kundendienstanfragenportal')`, nil))
+
+		for _, width := range widths {
+			p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 800))
+
+			p.readBar().expectABar(t, fmt.Sprintf("a title of one long word, %s, %dpx", language, width))
+		}
+	}
 }
 
 // A long name takes no more of the bar than a short one: the account is its
@@ -252,15 +245,9 @@ func TestALongNameTakesNoMoreOfTheBar(t *testing.T) {
 	}
 }
 
-// Nothing on the bar that is pressed breaks its words over two lines.
-//
-// The account gives way where the bar is short of room - it is cut short, with
-// the whole of it in its tooltip. The way out did not: allowed to shrink like the
-// account, it shrank to its longest word, and from 932 to 1,366 pixels the
-// administrator's bar ended in "Sign" with "out" under it - on a laptop's
-// window, where the room was taken by the appearance picker's longest option.
-// Asked of the built-in administrator, whose role is the longest of the names
-// the bar holds, in both languages.
+// Nothing on the bar that is pressed breaks its words over two lines, in either language:
+// allowed to shrink where the bar was short of room, the way out ended in "Sign" with "out"
+// under it, on a laptop's window.
 func TestNothingPressedOnTheBarBreaksItsWords(t *testing.T) {
 	t.Parallel()
 
@@ -279,7 +266,7 @@ func TestNothingPressedOnTheBarBreaksItsWords(t *testing.T) {
 			p.evalJSON(`(() => {
 				const linesOf = `+linesOfWords+`;
 
-				return JSON.stringify([...document.querySelectorAll('#topbar-controls button, #tabs .tab, .counter-all, .create-link')]
+				return JSON.stringify([...document.querySelectorAll('#topbar-controls button, .counter-all, .create-link')]
 					.filter((control) => control.getBoundingClientRect().width > 0)
 					.filter((control) => linesOf(control) > 1)
 					.map((control) => control.textContent.trim()));

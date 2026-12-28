@@ -99,6 +99,28 @@ function navigationMenuIsOpen() {
 }
 
 /**
+ * wirePlaceNames lets whoever reads the places rather than knowing their icons have the
+ * names beside them for good, which is kept with the account in this browser.
+ */
+function wirePlaceNames() {
+  $('#places-names').addEventListener('click', () => {
+    const named = !$('#tabs').classList.contains('named');
+
+    rememberHere('places', named ? 'named' : null);
+    showPlaceNames(named);
+  });
+}
+
+/** showPlaceNames shows every place's name beside its icon, or each as it is pointed at. */
+function showPlaceNames(named) {
+  const name = $('#places-names .tab-name');
+
+  $('#tabs').classList.toggle('named', named);
+  if (named) swapTheLabel(name, 'nav.hideNames', 'Hide the names');
+  else swapTheLabel(name, 'nav.showNames', 'Show the names');
+}
+
+/**
  * wireDock makes a telephone's dock go where it says. More is the navigation's
  * own toggle, wired with the fold; the places in the dock go through switchView,
  * which asks of each the permission its tab carries.
@@ -346,44 +368,28 @@ function wireAccountPlacing() {
 }
 
 /**
- * Puts the places to go on the bar's own line where they fit there, and on a
- * line of their own under the title where they do not - once the counters beside
- * the account have given up their words for icons and that was not room enough,
- * because a second line takes its height from every screen. On two lines the
- * words are back where the title keeps the middle of the bar with them.
+ * fitTheBar has the counters beside the account give up their words for icons where the
+ * bar is too narrow for everything on it as it is: a title folded or a logo drawn smaller
+ * for a word would be the worse of the two.
  *
- * Measured rather than given a width: how much room nine points take depends on
- * the language, the face the words are set in, which points an account has and
- * how long the installation's title is, none of which a breakpoint knows. So
- * the bar is laid out on one line and asked whether the points ran over, and
- * stacked when they did. Asked again whenever any of those can have changed -
- * the window's width, a point shown or hidden, a word translated, a title, a
- * name or a count - and always measured on one line, so the answer cannot feed
- * itself. Below the breakpoint the points are in the drawer and the question is
- * moot.
+ * Measured rather than given a width, because how much room they take depends on the
+ * language, on the face the words are set in and on how long the installation's title is,
+ * none of which a breakpoint knows. Always measured with the words in and nothing giving
+ * way, so that the answer cannot feed itself. On a telephone the counters stand in More's
+ * sheet, and there is nothing to ask.
  */
 function fitTheBar() {
   const row = $('.topbar-row');
-  const tabs = $('#tabs');
-  if (!row || !tabs) return;
+  if (!row) return;
 
-  row.classList.remove('stacked', 'compact');
-
+  row.classList.remove('compact');
   if (window.innerWidth <= 900) return;
 
-  const runOver = () => tabs.scrollWidth > tabs.clientWidth + 1;
+  row.classList.add('whole');
+  const tooMuch = row.scrollWidth > row.clientWidth + 1;
+  row.classList.remove('whole');
 
-  row.classList.toggle('compact', runOver());
-  if (!runOver()) return;
-
-  row.classList.replace('compact', 'stacked');
-
-  const middle = (node) => {
-    const box = node.getBoundingClientRect();
-
-    return (box.left + box.right) / 2;
-  };
-  row.classList.toggle('compact', Math.abs(middle($('.topbar-middle')) - middle(row)) > 1);
+  row.classList.toggle('compact', tooMuch);
 }
 
 /** Asks fitTheBar again whenever what decides it may have changed, once a frame. */
@@ -405,7 +411,7 @@ function wireBarFitting() {
   if (typeof MutationObserver === 'function') {
     const watch = new MutationObserver(ask);
 
-    for (const part of ['#tabs', '#ticket-counters', '#ticket-create', '#who', '#app-title', '#brand-logo']) {
+    for (const part of ['#ticket-counters', '#ticket-create', '#who', '#app-title', '#brand-logo']) {
       const element = $(part);
 
       if (element) {

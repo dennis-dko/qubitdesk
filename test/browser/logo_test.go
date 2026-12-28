@@ -185,56 +185,36 @@ func TestTheLogoSlotsStayEmptyUntilALogoIsConfigured(t *testing.T) {
 
 	// The logo at the left end and the name after it, which is the way round
 	// they were swapped to. The account keeps the right.
-	//
-	// Where the bar is one line, the name follows the logo. Where the places to go
-	// take a line of their own, the name stands in the middle of the bar - exactly
-	// only on a window wide enough for the whole row, because on a narrower one the
-	// right-hand side needs more than its half and the name gives way to the left
-	// rather than be drawn over. 1,920 leaves room on both sides of that step in the
-	// faces the CI runner has. Read once fitTheBar has answered for the window, a
-	// frame after it changed: read at once, this asked a bar laid out for the last
-	// window whether it suited this one.
 	p.run("a wide window", chromedp.EmulateViewport(1920, 1080))
+	p.drawn()
 
 	var placed struct {
 		TitleLeft float64 `json:"titleLeft"`
-		LogoLeft  float64 `json:"logoLeft"`
 		LogoRight float64 `json:"logoRight"`
-		Centre    float64 `json:"centre"`
-		BarCentre float64 `json:"barCentre"`
-		Stacked   bool    `json:"stacked"`
+		Width     float64 `json:"width"`
+		Height    float64 `json:"height"`
+		Shape     float64 `json:"shape"`
 	}
 
-	p.awaitJSON(`(async () => {
-		await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-
-		const title = document.querySelector('#app-title').getBoundingClientRect();
-		const logo = document.querySelector('#brand-logo').getBoundingClientRect();
-		const bar = document.querySelector('.topbar').getBoundingClientRect();
+	p.evalJSON(`JSON.stringify((() => {
+		const picture = document.querySelector('#brand-logo');
+		const logo = picture.getBoundingClientRect();
 
 		return {
-			titleLeft: title.left,
-			logoLeft: logo.left,
+			titleLeft: document.querySelector('#app-title').getBoundingClientRect().left,
 			logoRight: logo.right,
-			// The name itself, not the column holding it.
-			centre: title.left + title.width / 2,
-			barCentre: bar.left + bar.width / 2,
-			stacked: document.querySelector('.topbar-row').classList.contains('stacked'),
+			width: logo.width,
+			height: logo.height,
+			shape: picture.naturalWidth / picture.naturalHeight,
 		};
-	})()`, &placed)
+	})())`, &placed)
 
-	if placed.TitleLeft < placed.LogoLeft {
-		t.Errorf("the title is at %.0f and the logo at %.0f, so the words come "+
-			"before the picture", placed.TitleLeft, placed.LogoLeft)
+	if gap := placed.TitleLeft - placed.LogoRight; gap < 0 || gap > 40 {
+		t.Errorf("the name starts %.0fpx after the logo ends, rather than beside it", gap)
 	}
 
-	switch {
-	case placed.Stacked && math.Abs(placed.Centre-placed.BarCentre) > 2:
-		t.Errorf("on two lines the name sits at %.0f and the bar's middle is %.0f",
-			placed.Centre, placed.BarCentre)
-	case !placed.Stacked && placed.TitleLeft-placed.LogoRight > 40:
-		t.Errorf("on one line the name starts %.0fpx after the logo ends, rather than beside it",
-			placed.TitleLeft-placed.LogoRight)
+	if placed.Width > 328 || placed.Height > 48 || math.Abs(placed.Width-placed.Height*placed.Shape) > 1 {
+		t.Errorf("the logo is drawn %.0f by %.0f, want it in its own shape within 328 by 48", placed.Width, placed.Height)
 	}
 
 	p.run("back to the suite's window", chromedp.EmulateReset())

@@ -250,12 +250,12 @@ func TestOnAPhoneATapOnTheDockLeavesItWhereItIs(t *testing.T) {
 	p.run("watch the dock", chromedp.Evaluate(fadesWatched, nil))
 	// A screen a tap opens opens at its top, so the page scrolls itself after
 	// the tap.
-	p.run("tap the greeting in the dock", tapped(`#dock .dock-item[data-view="welcome"]`))
-	p.waitShown("#view-welcome")
+	p.run("tap the knowledge base in the dock", tapped(`#dock .dock-item[data-view="faq"]`))
+	p.waitShown("#view-faq")
 
 	// The page has to have scrolled itself after the tap, or this case is not
 	// looking at what the fault needed.
-	p.waitEvaluates("the greeting opened at its top", `String(window.scrollY)`, "0")
+	p.waitEvaluates("the knowledge base opened at its top", `String(window.scrollY)`, "0")
 	p.awaitJSON(fadesRead, &watched)
 
 	if watched.Faded {

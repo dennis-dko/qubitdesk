@@ -2180,8 +2180,8 @@ function languageName(language) {
  * the copy the sign-in card used to draw.
  *
  * The selection is free: any part, in any shape, from any corner. It opens on
- * the shape the bar gives a logo, because that is the one selection nothing has
- * to be done to, but nothing holds it there.
+ * the shape of the copy the bar draws, because that is the one selection nothing
+ * has to be done to, but nothing holds it there.
  *
  * A chosen part that is not that shape is fitted into the place rather than
  * stretched to fill it - scaled until it fits and left at its own proportions,
@@ -5459,12 +5459,12 @@ function applyPermissionVisibility(root = document) {
  * An account signing in on the password somebody gave it was offered every place
  * and card its role opens, and each answered with the refusal that the password
  * has to be changed first. What a right gates goes with can(), which holds none
- * meanwhile. This is for what no right gates: the greeting's place in the dock,
- * and the cards on My account that are refused (a token) or never filled before
- * the password is replaced (the holidays, the managers, the app) - and any card
- * still showing what the account signed in before had. A card that works before
- * the password is replaced says so with data-before-password; one that does not
- * waits, so a card added later is held back until somebody decides otherwise.
+ * meanwhile. This is for what no right gates: the cards on My account that are
+ * refused (a token) or never filled before the password is replaced (the holidays,
+ * the managers, the app) - and any card still showing what the account signed in
+ * before had. A card that works before the password is replaced says so with
+ * data-before-password; one that does not waits, so a card added later is held back
+ * until somebody decides otherwise.
  *
  * Only what is shown is held, and marked as held, so giving it back shows nothing
  * that something else had hidden: a passkey card in a browser without passkeys,
@@ -5480,13 +5480,8 @@ function holdForTheInitialPassword() {
     return;
   }
 
-  const held = [
-    ...$$('#dock [data-view]').filter((place) => place.dataset.view !== 'settings'),
-    ...$$('#view-settings [data-tab]').filter((card) => !('beforePassword' in card.dataset)),
-  ];
-
-  for (const node of held) {
-    if (node.hidden) continue;
+  for (const node of $$('#view-settings [data-tab]')) {
+    if (node.hidden || 'beforePassword' in node.dataset) continue;
 
     node.hidden = true;
     node.dataset.heldForPassword = '';
@@ -6311,6 +6306,7 @@ async function loadMe() {
 
   $("#password-banner").hidden = !me.user.mustChangePassword;
   $("#logout").hidden = !me.authEnabled;
+  showPlaceNames(rememberedHere('places') === 'named');
 
   await applyLanguage(activeLanguage());
   applyAccountTheme();
@@ -19457,10 +19453,11 @@ const TOUR_STEPS = [
     target: '#tabs',
     view: null,
     media: '(min-width: 901px)',
-    title: () => t('tour.nav.title', 'Everything lives up here'),
+    title: () => t('tour.nav.title', 'The places to go'),
     text: () => t('tour.nav.text',
-      'These are the places the work is done in. You only see the ones your roles allow, '
-      + 'so this bar is shorter for some people than for others.'),
+      'These are the places the work is done in, each as an icon that says its name when you '
+      + 'point at it - or for good, with the button at the foot. You only see the ones your '
+      + 'roles allow.'),
   },
   {
     target: '#ticket-counters',
@@ -19515,7 +19512,7 @@ const TOUR_STEPS = [
     target: '#overview-tabs',
     view: 'overview',
     permission: 'reports:read',
-    title: () => t('tour.overviewTabs.title', 'The overview, on two tabs'),
+    title: () => t('tour.overviewTabs.title', 'Home, on two tabs'),
     text: () => t('tour.overviewTabs.text',
       'At a glance shows your work and what waits in your teams today; the statistics count any span of days. '
       + 'The walk opens each as it gets there.'),
@@ -20342,12 +20339,12 @@ function placeTour(node) {
  * Opens the bar's fold when the step points inside it, and puts it back when
  * the step does not.
  *
- * The bar keeps some of its own things folded away: the account's own places
- * and the way out behind the account's name, and on a screen too
- * narrow to hold it the navigation behind the burger. An element in there has
- * no box at all, and placeTour rings a box - so the step about the navigation
- * ringed twelve pixels in the top left corner of a 390px screen while the
- * bubble beside it explained what those twelve pixels were for.
+ * Some of what stands round a screen is folded away: the account's own places
+ * and the way out behind the account's name, and on a telephone the places to go
+ * behind More. An element in there has no box at all, and placeTour rings a box -
+ * so the step about the navigation ringed twelve pixels in the top left corner of
+ * a 390px screen while the bubble beside it explained what those twelve pixels
+ * were for.
  *
  * Only when the target has no box of its own. The rest of the bar - the title,
  * the account - is on screen at every width, and unfolding the whole navigation
@@ -20359,10 +20356,7 @@ function placeTour(node) {
  * through it.
  */
 function showWhatTheStepPointsAt(node) {
-  const bar = $('.topbar');
-  if (!bar) return;
-
-  if (!bar.contains(node)) {
+  if (!node.closest('.topbar, #tabs')) {
     showNavigationMenu(false);
     showAccountMenu(false);
 
@@ -26846,6 +26840,7 @@ async function init() {
       showBrandingLanguage(e.target.value);
     });
     wireNavigationMenu();
+    wirePlaceNames();
     wireDock();
     wireDockFading();
     wireTheWayUp();

@@ -215,14 +215,15 @@ func TestEveryPageStandsOnTheQuietBackdrop(t *testing.T) {
 		const box = backdrop.getBoundingClientRect();
 		const card = document.querySelector('main .card:not([hidden])').getBoundingClientRect();
 
-		// Halfway down the left edge: beside the cards, under the bar and above the
-		// footer, which both reach across the whole window. Under the page's own
-		// boxes rather than over them is where a backdrop of z-index -1 stands, so
-		// the question is not what is on top there but whether anything above the
-		// backdrop paints over it. The body's colour is not its own box's: with
-		// none on the root it is the canvas's, which lies under everything.
+		// Halfway down the page's left edge: between the places and the cards, under
+		// the bar and above the footer. Under the page's own boxes rather than over
+		// them is where a backdrop of z-index -1 stands, so the question is not what
+		// is on top there but whether anything above the backdrop paints over it.
+		// The body's colour is not its own box's: with none on the root it is the
+		// canvas's, which lies under everything.
+		const edge = document.querySelector('.frame-page').getBoundingClientRect().left;
 		backdrop.style.pointerEvents = 'auto';
-		const stack = document.elementsFromPoint(8, window.innerHeight / 2);
+		const stack = document.elementsFromPoint(edge + 8, window.innerHeight / 2);
 		const middle = document.elementFromPoint(card.left + card.width / 2, card.top + card.height / 2);
 		backdrop.style.pointerEvents = '';
 

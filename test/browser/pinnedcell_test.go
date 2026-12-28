@@ -44,9 +44,13 @@ func TestWhatHasTheFocusInATableStandsClearOfItsPinnedCells(t *testing.T) {
 			else if (target.closest('.actions') && box.scrollLeft !== aside) seen.Drifted += 1;
 			aside = box.scrollLeft;
 
-			const under = !target.closest('thead') && at(target).top < at(table.tHead.rows[0].cells[0]).bottom - 0.5;
-			const beside = !target.closest('.actions') && at(target).right > at(table.tHead.querySelector('.actions')).left + 0.5;
-			if (under || beside) seen.Covered.push(target.textContent.trim() || target.getAttribute('aria-label'));
+			const under = target.closest('thead') ? 0 : at(table.tHead.rows[0].cells[0]).bottom - at(target).top;
+			const beside = target.closest('.actions') ? 0 : at(target).right - at(table.tHead.querySelector('.actions')).left;
+			const by = Math.max(under, beside);
+
+			// A box scrolls by whole pixels, so what stands at its end may lie a part of
+			// one under the cells pinned there.
+			if (by >= 1) seen.Covered.push((target.textContent.trim() || target.getAttribute('aria-label')) + ' by ' + by.toFixed(1) + 'px');
 		});
 		table.querySelector('button').focus();
 	})()`, nil))

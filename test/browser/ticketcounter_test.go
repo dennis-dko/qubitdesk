@@ -189,23 +189,23 @@ func TestOnATelephoneTheCountersStandBehindMore(t *testing.T) {
 	p.waitEvaluates("the counters on the bar again", barCounts, "Mine 2, Watched 1, Locked 1")
 }
 
-// The counters give up their words before the places to go give up the line they
-// share with the title: an icon with its number and its name in the tooltip still
-// says what it is, and a second line takes its height from every screen. On two
-// lines the words are back, unless they push the title out of the middle. Asked
-// width by width rather than at three somebody measured, because where each begins
-// is the face's to say - and again when a number has grown in a window nobody
-// touched.
-func TestTheCountersGiveUpTheirWordsBeforeTheBarTakesASecondLine(t *testing.T) {
+// The counters give up their words before the title folds: an icon with its number and
+// its name in the tooltip still says what it is, and the installation's name is read in
+// one piece. Asked width by width rather than at two somebody measured, because where the
+// words stop fitting is the face's to say - and again when a number has grown in a window
+// nobody touched.
+func TestTheCountersGiveUpTheirWordsBeforeTheTitleFolds(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 	p.waitShown("#ticket-counters")
+	p.run("a title of several words", chromedp.Evaluate(
+		`void (document.querySelector('#app-title-text').textContent = 'QubitDesk | Service desk of the harbour and its warehouses')`, nil))
 
 	var ways []string
 
-	for width := int64(1700); width > 900; width -= 20 {
+	for width := int64(1500); width > 900; width -= 20 {
 		p.run(fmt.Sprintf("%dpx", width), chromedp.EmulateViewport(width, 800))
 
 		if bar := p.readBar(); len(bar.Overlaps) > 0 {
@@ -213,54 +213,41 @@ func TestTheCountersGiveUpTheirWordsBeforeTheBarTakesASecondLine(t *testing.T) {
 		}
 
 		var way struct {
-			Lines  int    `json:"lines"`
 			Words  bool   `json:"words"`
-			Pushed bool   `json:"pushed"`
+			Lines  int    `json:"lines"`
 			Spoken string `json:"spoken"`
 		}
 
 		p.evalJSON(`JSON.stringify((() => {
-			const row = document.querySelector('.topbar-row');
+			const linesOf = `+linesOfWords+`;
 			const words = [...document.querySelectorAll('#ticket-counters .counter-word')];
-			const middle = (node) => { const box = node.getBoundingClientRect(); return (box.left + box.right) / 2; };
-			const way = {
-				lines: row.classList.contains('stacked') ? 2 : 1,
+
+			return {
 				words: words.every((word) => word.getBoundingClientRect().width > 8),
+				lines: linesOf(document.querySelector('#app-title')),
 				spoken: words.filter((word) => word.checkVisibility()).map((word) => word.textContent).join(' '),
 			};
-			const as = row.className;
-
-			row.classList.remove('compact');
-			way.pushed = Math.abs(middle(document.querySelector('.topbar-middle')) - middle(row)) > 1;
-			row.className = as;
-
-			return way;
 		})())`, &way)
 
 		if way.Spoken != "Mine Watched Locked" {
 			t.Errorf("%dpx: a screen reader is told %q of the counters", width, way.Spoken)
 		}
 
-		if way.Lines == 2 && way.Words == way.Pushed {
-			t.Errorf("%dpx, on two lines: with their words the counters push the title out of the middle: %t; and they have them: %t",
-				width, way.Pushed, way.Words)
-		}
-
-		if said := fmt.Sprintf("%d, words %v", way.Lines, way.Words); len(ways) == 0 || ways[len(ways)-1] != said {
+		if said := fmt.Sprintf("words %v, title on %d", way.Words, way.Lines); len(ways) == 0 || ways[len(ways)-1] != said {
 			ways = append(ways, said)
 		}
 	}
 
-	if went, want := strings.Join(ways, " > "), "1, words true > 1, words false > 2, "; !strings.HasPrefix(went, want) || strings.Count(went, "1, ") != 2 {
-		t.Errorf("from a wide window to a narrow one the bar went through %s; want the words given up on one line, and then two", went)
+	if went, want := strings.Join(ways, " > "), "words true, title on 1 > words false, title on 1 > words false, title on 2"; went != want {
+		t.Errorf("from a wide window to a narrow one the bar went through %s; want %s", went, want)
 	}
 
-	const theWordsFit = `!document.querySelector('.topbar-row').matches('.compact, .stacked')`
+	const theWordsFit = `!document.querySelector('.topbar-row').matches('.compact')`
 
 	p.run("a wide window", chromedp.EmulateViewport(1700, 800))
 	p.waitUntil("the words fit", theWordsFit)
 	p.run("a number grown", chromedp.Evaluate(
-		`void (document.querySelector('#ticket-counters strong').textContent = '1'.repeat(99))`, nil))
+		`void (document.querySelector('#ticket-counters strong').textContent = '1'.repeat(200))`, nil))
 	p.waitUntil("they no longer do", `!(`+theWordsFit+`)`)
 }
 

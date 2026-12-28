@@ -61,7 +61,7 @@ func TestAnAccountOnItsInitialPasswordIsShownOnlyWhatItCanUse(t *testing.T) {
 	p.waitShown("#password-banner")
 	p.settled()
 
-	// No place but My account: not on the bar, not in the dock, not among the
+	// No place but My account: not in the menu, not in the dock, not among the
 	// account's own.
 	var places struct {
 		Bar     []string `json:"bar"`
@@ -78,7 +78,7 @@ func TestAnAccountOnItsInitialPasswordIsShownOnlyWhatItCanUse(t *testing.T) {
 	})()`, &places)
 
 	if len(places.Bar) > 0 || len(places.Dock) > 0 || !slices.Equal(places.Account, []string{"settings"}) {
-		t.Errorf("on its initial password the account is offered %v on the bar, %v in the dock and %v among "+
+		t.Errorf("on its initial password the account is offered %v in the menu, %v in the dock and %v among "+
 			"its own places; want My account alone", places.Bar, places.Dock, places.Account)
 	}
 
@@ -154,9 +154,9 @@ func TestAnAccountOnItsInitialPasswordIsShownOnlyWhatItCanUse(t *testing.T) {
 		});
 	})()`, &back)
 
-	if !slices.Contains(back.Bar, "tickets") || !slices.Contains(back.Dock, "welcome") || !back.Token {
-		t.Errorf("with the password replaced the bar offers %v, the dock %v and the token card is shown: %v; "+
-			"want the tickets, the greeting and the tokens back", back.Bar, back.Dock, back.Token)
+	if !slices.Contains(back.Bar, "tickets") || !slices.Contains(back.Dock, "tickets") || !back.Token {
+		t.Errorf("with the password replaced the menu offers %v, the dock %v and the token card is shown: %v; "+
+			"want the tickets in both and the tokens back", back.Bar, back.Dock, back.Token)
 	}
 }
 

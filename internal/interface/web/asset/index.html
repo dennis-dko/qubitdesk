@@ -84,13 +84,6 @@
         </mask>
         <path d="M12 2.8 19.8 5.8v5.8c0 4.8-3.2 8.2-7.8 9.8-4.6-1.6-7.8-5-7.8-9.8V5.8z" fill="currentColor" mask="url(#icon-roles-cut)"/>
       </symbol>
-      <symbol id="icon-overview" viewBox="0 0 24 24">
-        <mask id="icon-overview-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
-          <rect width="24" height="24" fill="#fff"/>
-          <path d="M8 16.2v-3M12 16.2V8.4M16 16.2v-5.6" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </mask>
-        <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4.8" fill="currentColor" mask="url(#icon-overview-cut)"/>
-      </symbol>
       <symbol id="icon-tickets" viewBox="0 0 24 24">
         <mask id="icon-tickets-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
           <rect width="24" height="24" fill="#fff"/>
@@ -357,6 +350,9 @@
       <symbol id="icon-next" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M9.2 5.2 16 12l-6.8 6.8"/>
       </symbol>
+      <symbol id="icon-unfold" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5.4 6.4 11 12l-5.6 5.6M12.6 6.4 18.2 12l-5.6 5.6"/>
+      </symbol>
       <symbol id="icon-to-top" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 19.2V5M5.4 11.4 12 4.8l6.6 6.6"/>
       </symbol>
@@ -364,10 +360,9 @@
   </svg>
 
   <header class="topbar">
-    <!-- The mark and the title, the places to go, and the account, in the order
-         a reader and a keyboard meet them: on one line where they fit and with
-         the places to go on a line of their own where they do not, which
-         fitTheBar decides and the stylesheet describes at .topbar. -->
+    <!-- The mark and the title, and at the other end the reader's own: their
+         tickets, counted, the way to a new one and the account. On one line at
+         every width, which fitTheBar makes room on. -->
     <div class="topbar-row">
       <span class="topbar-side">
         <!-- What stands where a logo would, until one is uploaded.
@@ -405,24 +400,6 @@
                     focusable="false"><use href="#icon-mark"/></svg><span id="app-title-text">QubitDesk</span></button></h1>
       </span>
 
-      <!-- The places to go, on the bar's own line beside the title where they
-           fit there and on a line of their own under it where they do not: see
-           fitTheBar. Here, between the title and the account, so that the order
-           on screen is the order for the keyboard too. -->
-      <nav id="tabs">
-        <button class="tab" data-view="portal" data-perm="portal:use" data-i18n="nav.portal">My tickets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
-        <button class="tab" data-view="overview" data-perm="tickets:read,reports:read" data-i18n="nav.overview">Overview<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-overview"/></svg></button>
-        <button class="tab" data-view="tickets" data-perm="tickets:read" data-i18n="nav.tickets">Tickets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
-        <button class="tab" data-view="customers" data-perm="customers:read" data-i18n="nav.customers">Customers<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-customers"/></svg></button>
-        <button class="tab" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">FAQ<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
-        <button class="tab" data-view="assets" data-perm="assets:read,catalog:write" data-i18n="nav.assets">Assets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-assets"/></svg></button>
-        <button class="tab" data-view="changes" data-perm="changes:read" data-i18n="nav.changes">Changes<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-changes"/></svg></button>
-        <!-- The account's controls at the foot of More's sheet on a telephone,
-             moved here from under its round mark by placeTheAccount and back on
-             a wide screen; empty there, and then not drawn. -->
-        <div id="sheet-account" class="sheet-account"></div>
-      </nav>
-
       <span class="topbar-side topbar-side-end">
         <!-- The reader's own tickets, counted: drawn by ticketcounter.js for an
              account that works on tickets, and moved into More's sheet on a
@@ -437,12 +414,9 @@
              way out, which open under it when it is pressed, on a wide screen.
              On a telephone the round stands in More's place in the dock instead
              and these open in More's sheet - variant A, the maintainer's choice
-             on 2026-12-03; see placeTheAccount. Controls beside a name made the
-             bar too wide to hold the navigation on the same line; the name
-             answers a question without being pressed, so it is what stays in
-             view - as its initials on a telephone, see .who there. The
-             appearance and the language were behind it too until 2026-12-04,
-             when the maintainer moved them to My account's profile. -->
+             on 2026-12-03; see placeTheAccount. The appearance and the language
+             were behind it too until 2026-12-04, when the maintainer moved them
+             to My account's profile. -->
         <div class="account" id="account">
           <button type="button" class="who" id="who" aria-expanded="false"
                   aria-controls="topbar-controls"></button>
@@ -468,23 +442,21 @@
       </span>
     </div>
 
-    <!-- The places to go on a screen too narrow to hold them on the bar: a dock
+    <!-- The places to go on a screen too narrow for them at its left: a dock
          at the foot of the screen, where a thumb reaches, the way a telephone's
-         own applications keep theirs. The greeting, the places a day's work is
-         done in - the tickets, or the portal's for a customer, the overview and
-         the knowledge base - and More for every other place, which opens the
-         navigation above, so there is one list of places and one rule for who
-         sees which. More carries the account's round and its sheet the
-         account's controls too. Chosen by the maintainer on 2026-12-01 from four
-         drawn ways to do it, in place of the burger. Hidden above the
-         breakpoint, where the navigation is on the bar; in the bar's markup so
-         that it stands in the bar's layer, above the page and under every
-         window. -->
+         own applications keep theirs. The places a day's work is done in - Home,
+         the tickets, or the portal's for a customer, and the knowledge base - and
+         More for every other place, which opens the list of them, so there is one
+         list of places and one rule for who sees which. More carries the
+         account's round and its sheet the account's controls too. Chosen by the
+         maintainer on 2026-12-01 from four drawn ways to do it, in place of the
+         burger. Hidden above the breakpoint, where the places stand at the left;
+         in the bar's markup so that it stands in the bar's layer, above the page
+         and under every window. -->
     <nav id="dock" class="dock" data-i18n-aria="dock.label" aria-label="Main places">
-      <button type="button" class="dock-item" data-view="welcome" data-i18n="dock.start">Start<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg></button>
       <button type="button" class="dock-item" data-view="portal" data-perm="portal:use" data-i18n="nav.portal">My tickets<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
+      <button type="button" class="dock-item" data-view="overview" data-perm="tickets:read,reports:read" data-i18n="nav.overview">Home<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg></button>
       <button type="button" class="dock-item" data-view="tickets" data-perm="tickets:read" data-i18n="nav.tickets">Tickets<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg></button>
-      <button type="button" class="dock-item" data-view="overview" data-perm="tickets:read,reports:read" data-i18n="nav.overview">Overview<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-overview"/></svg></button>
       <button type="button" class="dock-item" data-view="faq" data-perm="faq:read" data-i18n="nav.faq">FAQ<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
       <button type="button" id="nav-toggle" class="dock-item nav-toggle" aria-expanded="false" aria-controls="tabs" data-i18n="dock.more">More<svg class="dock-icon" aria-hidden="true" focusable="false"><use href="#icon-more"/></svg><span id="dock-account" class="dock-account" aria-hidden="true"></span><span id="dock-news" class="dock-news" role="img" data-i18n-aria="counter.dockNews" aria-label="New articles in your tickets" hidden></span></button>
     </nav>
@@ -495,104 +467,6 @@
        carries its own role, so an error interrupts a screen reader and a
        "Saved" does not. Built by toast. -->
   <div id="toast" class="toast-stack" aria-live="polite"></div>
-
-  <!-- Shown while the installation is out of service. Separate from the
-       announcement banner because it is not news, it is the state the
-       installation is in - and it has to be visible on the sign-in screen too. -->
-  <div id="maintenance-banner" class="banner banner-warn" hidden></div>
-
-  <!-- What is happening to the application itself, right now: a version being
-       installed, a restart seconds away. Not set under Settings and not dismissable
-       - it is pushed from the server over an open stream, and it goes when the
-       thing it describes is over. Above the instance's own announcement because a
-       restart in ninety seconds outranks anything an administrator typed. -->
-  <div id="update-banner" class="banner banner-warn" hidden></div>
-
-  <!-- Settings that were saved and are only read while the application starts.
-       For whoever can do something about it, which is the same permission the
-       screen that caused it needs.
-
-       A banner rather than the card it used to be under Settings. What is
-       waiting is a fact about the installation and not about the screen it was
-       saved on, and a card is only read by somebody who has already gone
-       looking - so an administrator who saved something, went to look at
-       something else and came back the next day had nothing anywhere telling
-       them the installation was still running on the old values.
-
-       Not dismissable, and there is nothing to dismiss it with: it is a state
-       rather than news. It goes when the state does - the settings are put back,
-       or the application is restarted. -->
-  <!-- The notices that report a state rather than news, kept where they can be
-       read from any screen. Together in one sticky box rather than each sticking
-       on its own: two things stuck to the same edge cover each other, and the
-       one underneath is the one nobody knew was there. -->
-  <div id="standing-notices">
-    <!-- The notice, and the way to the place it is acted on.
-    
-         It used to carry the whole thing: the list of waiting settings, the
-         button, and the explanation of what the button does here. That is a
-         card's worth of screen stuck to the top of every page, and it said the
-         same things the card under Settings says. Now it points, and the card
-         answers - one place to read it and one place to act.
-    
-         Not dismissable, and there is nothing to dismiss it with: it reports a
-         state rather than news, and a state that has been clicked away is still
-         the state. It goes when the settings are put back or the application
-         restarts. -->
-    <div id="restart-banner" class="banner" hidden>
-      <strong data-i18n="restart.title">Restart</strong>
-      <!-- The sentence, with the way to the card inside it rather than beside
-           it. Built by loadRestart: the word that links is part of what is
-           being said, and where it falls in the sentence is the translator's
-           business. -->
-      <p id="restart-summary"></p>
-    </div>
-
-    <!-- A release newer than this build, for whoever may install it, and only for
-         them: it is behind the same permission as the screen that installs it.
-
-         Not dismissable, like the restart notice above it. It was, and the
-         dismissal was remembered against that version - which reads as a courtesy
-         and works out as an installation that is three releases behind because
-         somebody clicked the cross once on a busy morning. It goes when it stops
-         being true, which is when the newer version is running. -->
-    <!-- One sentence, with the new version's number as the way to it. It used
-         to be the sentence plus a button reading "Open Settings", which is a
-         second thing to read that says less than the version does: what
-         somebody wants to press is the release. Filled by drawReleaseBanner. -->
-    <div id="release-banner" class="banner" hidden>
-      <span id="release-text"></span>
-    </div>
-
-    <!-- What this account may do has changed since the page was loaded.
-
-         A banner rather than the toast this used to be, for the reason the two
-         above it are banners: it reports a state, and a state does not stop
-         being true because a notice faded. The case it exists for is somebody
-         who is not touching the screen at all - the change reaches an open page
-         by itself now - and a message that clears itself after ten seconds is
-         the one case that never sees it.
-
-         Not dismissable, and there is nothing to dismiss it with. The screen is
-         wrong until it is loaded again, and clicking a cross does not make it
-         right.
-
-         The reload is offered here because it is the whole of what there is to
-         do: what a role opens is more than a set of tabs, it is which screens
-         were built at all, and loading the page again is the one way to be sure
-         the whole interface agrees about it. -->
-    <div id="rights-banner" class="banner" hidden>
-      <span data-i18n="msg.rightsChanged">What you may do here has changed. Reload the page to see it.</span>
-      <div class="row row-apart">
-        <button type="button" id="rights-reload" class="secondary" data-i18n="action.reload">Reload</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- The instance's own announcement, set under Settings. -->
-  <div id="instance-banner" class="banner" hidden></div>
-
-  <div id="password-banner" class="banner" hidden data-i18n="banner.password">The initial password is still in place. Please change it under "My account" — the rest of the application stays locked until you do.</div>
 
   <!-- First-run wizard. One step at a time on purpose: a list of everything at
        once is a list to skim, and the point is that nothing gets skimmed past.
@@ -816,6 +690,126 @@
       </div>
     </div>
   </div>
+
+  <!-- What stands under the bar: the places to go at the left, and beside them the page -
+       what the installation has to say, the screen on show and the footer. -->
+  <div class="frame">
+    <!-- The places to go, down the left side as an icon each, its name beside it as it is
+         pointed at - or for good, for whoever shows the names; see .places. On a telephone
+         they are the sheet behind More, which names them all. -->
+    <nav id="tabs" class="places" data-i18n-aria="nav.places" aria-label="Main menu">
+      <button type="button" class="tab" data-view="portal" data-perm="portal:use"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg><span class="tab-name" data-i18n="nav.portal">My tickets</span></button>
+      <button type="button" class="tab" data-view="overview" data-perm="tickets:read,reports:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-home"/></svg><span class="tab-name" data-i18n="nav.overview">Home</span></button>
+      <button type="button" class="tab" data-view="tickets" data-perm="tickets:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-tickets"/></svg><span class="tab-name" data-i18n="nav.tickets">Tickets</span></button>
+      <button type="button" class="tab" data-view="assets" data-perm="assets:read,catalog:write"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-assets"/></svg><span class="tab-name" data-i18n="nav.assets">Assets</span></button>
+      <button type="button" class="tab" data-view="customers" data-perm="customers:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-customers"/></svg><span class="tab-name" data-i18n="nav.customers">Organisations</span></button>
+      <button type="button" class="tab" data-view="faq" data-perm="faq:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg><span class="tab-name" data-i18n="nav.faq">FAQ</span></button>
+      <button type="button" class="tab" data-view="changes" data-perm="changes:read"><svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-changes"/></svg><span class="tab-name" data-i18n="nav.changes">Changes</span></button>
+      <button type="button" class="link" id="places-names"><svg class="unfold-icon" aria-hidden="true" focusable="false"><use href="#icon-unfold"/></svg><span class="tab-name" data-i18n="nav.showNames">Show the names</span></button>
+      <!-- The account's controls at the foot of More's sheet on a telephone, moved here from
+           under its round mark by placeTheAccount and back on a wide screen; empty there,
+           and then not drawn. -->
+      <div id="sheet-account" class="sheet-account"></div>
+    </nav>
+
+    <div class="frame-page">
+  <!-- Shown while the installation is out of service. Separate from the
+       announcement banner because it is not news, it is the state the
+       installation is in - and it has to be visible on the sign-in screen too. -->
+  <div id="maintenance-banner" class="banner banner-warn" hidden></div>
+
+  <!-- What is happening to the application itself, right now: a version being
+       installed, a restart seconds away. Not set under Settings and not dismissable
+       - it is pushed from the server over an open stream, and it goes when the
+       thing it describes is over. Above the instance's own announcement because a
+       restart in ninety seconds outranks anything an administrator typed. -->
+  <div id="update-banner" class="banner banner-warn" hidden></div>
+
+  <!-- Settings that were saved and are only read while the application starts.
+       For whoever can do something about it, which is the same permission the
+       screen that caused it needs.
+
+       A banner rather than the card it used to be under Settings. What is
+       waiting is a fact about the installation and not about the screen it was
+       saved on, and a card is only read by somebody who has already gone
+       looking - so an administrator who saved something, went to look at
+       something else and came back the next day had nothing anywhere telling
+       them the installation was still running on the old values.
+
+       Not dismissable, and there is nothing to dismiss it with: it is a state
+       rather than news. It goes when the state does - the settings are put back,
+       or the application is restarted. -->
+  <!-- The notices that report a state rather than news, kept where they can be
+       read from any screen. Together in one sticky box rather than each sticking
+       on its own: two things stuck to the same edge cover each other, and the
+       one underneath is the one nobody knew was there. -->
+  <div id="standing-notices">
+    <!-- The notice, and the way to the place it is acted on.
+
+         It used to carry the whole thing: the list of waiting settings, the
+         button, and the explanation of what the button does here. That is a
+         card's worth of screen stuck to the top of every page, and it said the
+         same things the card under Settings says. Now it points, and the card
+         answers - one place to read it and one place to act.
+
+         Not dismissable, and there is nothing to dismiss it with: it reports a
+         state rather than news, and a state that has been clicked away is still
+         the state. It goes when the settings are put back or the application
+         restarts. -->
+    <div id="restart-banner" class="banner" hidden>
+      <strong data-i18n="restart.title">Restart</strong>
+      <!-- The sentence, with the way to the card inside it rather than beside
+           it. Built by loadRestart: the word that links is part of what is
+           being said, and where it falls in the sentence is the translator's
+           business. -->
+      <p id="restart-summary"></p>
+    </div>
+
+    <!-- A release newer than this build, for whoever may install it, and only for
+         them: it is behind the same permission as the screen that installs it.
+
+         Not dismissable, like the restart notice above it. It was, and the
+         dismissal was remembered against that version - which reads as a courtesy
+         and works out as an installation that is three releases behind because
+         somebody clicked the cross once on a busy morning. It goes when it stops
+         being true, which is when the newer version is running. -->
+    <!-- One sentence, with the new version's number as the way to it. It used
+         to be the sentence plus a button reading "Open Settings", which is a
+         second thing to read that says less than the version does: what
+         somebody wants to press is the release. Filled by drawReleaseBanner. -->
+    <div id="release-banner" class="banner" hidden>
+      <span id="release-text"></span>
+    </div>
+
+    <!-- What this account may do has changed since the page was loaded.
+
+         A banner rather than the toast this used to be, for the reason the two
+         above it are banners: it reports a state, and a state does not stop
+         being true because a notice faded. The case it exists for is somebody
+         who is not touching the screen at all - the change reaches an open page
+         by itself now - and a message that clears itself after ten seconds is
+         the one case that never sees it.
+
+         Not dismissable, and there is nothing to dismiss it with. The screen is
+         wrong until it is loaded again, and clicking a cross does not make it
+         right.
+
+         The reload is offered here because it is the whole of what there is to
+         do: what a role opens is more than a set of tabs, it is which screens
+         were built at all, and loading the page again is the one way to be sure
+         the whole interface agrees about it. -->
+    <div id="rights-banner" class="banner" hidden>
+      <span data-i18n="msg.rightsChanged">What you may do here has changed. Reload the page to see it.</span>
+      <div class="row row-apart">
+        <button type="button" id="rights-reload" class="secondary" data-i18n="action.reload">Reload</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- The instance's own announcement, set under Settings. -->
+  <div id="instance-banner" class="banner" hidden></div>
+
+  <div id="password-banner" class="banner" hidden data-i18n="banner.password">The initial password is still in place. Please change it under "My account" — the rest of the application stays locked until you do.</div>
 
   <main>
     <!-- The areas of Settings, over whichever of them is shown. What sets the
@@ -1094,7 +1088,7 @@
          two, because the navigation holds no more points on one line of a wide
          window than it has. -->
     <section id="view-overview" class="view" hidden>
-      <div id="overview-tabs" class="screen-tabs" role="tablist" aria-label="Parts of the overview"
+      <div id="overview-tabs" class="screen-tabs" role="tablist" aria-label="Parts of Home"
            data-i18n-aria="overview.tabs">
         <button type="button" role="tab" id="overview-tab-glance" class="screen-tab" data-card-tab="glance"
                 aria-controls="overview-panel-glance" aria-selected="true"
@@ -4409,6 +4403,8 @@
          however much or little branding sits beside it. -->
     <span id="footer-version" class="muted" title=""></span>
   </footer>
+    </div>
+  </div>
 
   <script src="/formattedtext.js"></script>
   <script src="/textpicture.js"></script>

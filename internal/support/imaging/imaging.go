@@ -19,9 +19,9 @@ var logoKinds = []string{"image/jpeg", "image/png"}
 
 // The sizes a logo is kept in.
 //
-// Each is twice what the screen draws, because a screen at twice the density
-// draws twice as many pixels for the same box - and an image at exactly the CSS
-// size is soft on every laptop made in the last ten years.
+// Each is at least twice what the screen draws, because a screen at twice the
+// density draws twice as many pixels for the same box - and an image at exactly the
+// CSS size is soft on every laptop made in the last ten years.
 //
 // Derived once, when the logo is saved, rather than per request: a wordmark is a
 // few thousand pixels across, and scaling it down is not free. What is stored is
@@ -32,8 +32,9 @@ const (
 	// it is still made because the branding answer has always carried it.
 	HeaderWidth, HeaderHeight = 440, 80
 
-	// BannerWidth and BannerHeight fit the left of the bar, which draws the logo at
-	// up to 328 by 96.
+	// BannerWidth and BannerHeight are the copy the left of the bar draws, at up to
+	// 328 by 48. Higher than that needs, because the branding answer carries it to
+	// callers of the API as well, who may draw it larger.
 	BannerWidth, BannerHeight = 656, 192
 )
 

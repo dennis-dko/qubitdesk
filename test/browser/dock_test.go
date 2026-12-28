@@ -12,8 +12,8 @@ import (
 )
 
 // On a telephone the places to go are a dock at the foot of the screen: the
-// greeting, the places an agent uses most - the tickets, the overview and the
-// knowledge base - and More, which opens every other place above it.
+// places an agent uses most - Home, the tickets and the knowledge base - and
+// More, which opens every other place above it.
 //
 // The maintainer chose it on 2026-12-01 in the time recording this was cloned
 // from, out of four drawn ways to do it, in place of the burger at the top of
@@ -48,7 +48,7 @@ func TestOnAPhoneTheDockHoldsThePlacesAThumbReaches(t *testing.T) {
 		};
 	})())`, &dock)
 
-	if want := []string{"Start", "Tickets", "Overview", "FAQ", "More"}; !slices.Equal(dock.Labels, want) {
+	if want := []string{"Home", "Tickets", "FAQ", "More"}; !slices.Equal(dock.Labels, want) {
 		t.Errorf("the dock holds %v, want %v", dock.Labels, want)
 	}
 
@@ -89,7 +89,7 @@ func TestOnAPhoneTheDockHoldsThePlacesAThumbReaches(t *testing.T) {
 
 	// The places, apart from the account's own: those stand at the sheet's foot
 	// with the account since 2026-12-03, its round in More's place.
-	if want := []string{"customers", "assets", "changes"}; !slices.Equal(more.Places, want) || !more.Above {
+	if want := []string{"assets", "customers", "changes"}; !slices.Equal(more.Places, want) || !more.Above {
 		t.Errorf("More opens %v (between the bar and the dock: %v), want %v there", more.Places, more.Above, want)
 	}
 
@@ -129,7 +129,7 @@ func TestOnAPhoneTheDockHoldsThePlacesAThumbReaches(t *testing.T) {
 }
 
 // Every place in the dock is written within its own room, and the marks above
-// the words stand on one line. A place has a fifth of a telephone's width, and a
+// the words stand on one line. A place has a quarter of a telephone's width, and a
 // word longer than that ran into its neighbours - the German "Wissensdatenbank"
 // across "Übersicht" and "Mehr" - while a name of two words took two lines and
 // lifted its mark above the others'. No English word is broken to get there:

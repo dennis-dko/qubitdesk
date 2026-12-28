@@ -27,10 +27,10 @@ func TestTheNavigationsMarksAreDrawnFilled(t *testing.T) {
 		}
 	}
 
-	// Fourteen tabs, the portal's and the tickets' sharing a mark, and the
-	// dock's own two: the greeting and More.
-	if len(marks) < 15 {
-		t.Fatalf("found the marks of %d places in the tabs and the dock, want all fifteen: %v", len(marks), marks)
+	// Fifteen tabs, the portal's with the tickets' mark and the system's with that of
+	// Settings, and the dock's own, More.
+	if len(marks) < 14 {
+		t.Fatalf("found %d marks in the tabs and the dock, want all fourteen: %v", len(marks), marks)
 	}
 
 	masks := regexp.MustCompile(`(?s)<mask\b.*?</mask>`)

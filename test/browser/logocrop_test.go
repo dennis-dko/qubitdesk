@@ -46,7 +46,7 @@ func TestAPartOfTheLogoCanBeChosenForTheBar(t *testing.T) {
 		p.click(`.crop-use-button[data-crop="banner"]`),
 		chromedp.WaitVisible("#crop-overlay", chromedp.ByID))
 
-	// The bar's shape, 656 by 192. The box is the application's answer to "as
+	// The shape of the bar's copy, 656 by 192. The box is the application's answer to "as
 	// much of this as that shape can hold", before anything is dragged.
 	var box struct {
 		Width  float64 `json:"width"`
@@ -64,7 +64,7 @@ func TestAPartOfTheLogoCanBeChosenForTheBar(t *testing.T) {
 	}
 
 	if ratio := box.Width / box.Height; ratio < 3.1 || ratio > 3.75 {
-		t.Errorf("the bar's selection is %.0fx%.0f, a ratio of %.2f - the bar's room "+
+		t.Errorf("the bar's selection is %.0fx%.0f, a ratio of %.2f - the bar's copy "+
 			"is 656 by 192", box.Width, box.Height, ratio)
 	}
 
@@ -351,10 +351,10 @@ func TestTheLogosChooserOpensOnItsOwnSelectionAfterThePicturesChooser(t *testing
 
 	box := p.selection(t)
 
-	// The logo is 600 by 120 and the bar's room 656 by 192, so the bar's shape
+	// The logo is 600 by 120 and the bar's copy 656 by 192, so the copy's shape
 	// opens on the logo's full height and a little over two thirds of its width.
 	if ratio := (box.W * 600) / (box.H * 120); math.Abs(ratio-656.0/192) > 0.15 {
 		t.Errorf("after the picture's chooser the logo's opened on %+v, a ratio of %.2f - "+
-			"the bar's room is 656 by 192", box, ratio)
+			"the bar's copy is 656 by 192", box, ratio)
 	}
 }
