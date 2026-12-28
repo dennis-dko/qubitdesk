@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -234,6 +235,20 @@ func TestEveryLanguageNamesItself(t *testing.T) {
 
 	if i18n.Name("de") != "Deutsch" || i18n.Name("en") != "English" {
 		t.Errorf("German and English call themselves %q and %q", i18n.Name("de"), i18n.Name("en"))
+	}
+}
+
+// The German speaks of a help desk. Nothing compares what two languages say, so
+// the welcome screen went on greeting a German reader with "Hier wird deine
+// Arbeitszeit erfasst" - what the product this one was cloned from is for - long
+// after its English had come to say what a help desk does.
+func TestTheGermanSpeaksOfAHelpDesk(t *testing.T) {
+	recording := regexp.MustCompile(`(?i)deine Arbeitszeit|Zeiterfassung|Zeiteintr|Stundenzettel|Überstunde|Gleitzeit|Urlaubsantr`)
+
+	for key, sentence := range i18n.Dictionary("de") {
+		if recording.MatchString(sentence) {
+			t.Errorf("%s speaks of recording working time: %s", key, sentence)
+		}
 	}
 }
 
