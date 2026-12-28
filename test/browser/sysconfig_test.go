@@ -10,6 +10,20 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
+// theOption is an option's row on the system configuration's card, as a script
+// finds it.
+func theOption(name string) string {
+	return `[...document.querySelectorAll('#table-sysconfig tbody tr')]
+		.find((row) => row.querySelector('code')?.textContent === ` + jsString(name) + `)`
+}
+
+// openTheOption opens an option to change it, once its row is drawn.
+func (p *page) openTheOption(name string) {
+	p.waitForText("#table-sysconfig tbody", name)
+	p.run("open "+name, chromedp.Evaluate(theOption(name)+`.querySelector('button.link').click()`, nil),
+		chromedp.WaitVisible("#form-sysconfig", chromedp.ByID))
+}
+
 // An option changed on the system configuration's card is obeyed at once: a
 // ticket is named after the installation's own word for one, with a divider
 // whose space is kept as typed, and putting the options back to their defaults
@@ -35,11 +49,8 @@ func TestTheSystemConfigurationNamesTheTickets(t *testing.T) {
 	p.waitForText("#table-sysconfig tbody", "Ticket::Hook")
 
 	set := func(name, value string) {
-		p.run("change "+name, chromedp.Evaluate(`[...document.querySelectorAll('#table-sysconfig tbody tr')]
-			.find((row) => row.querySelector('code')?.textContent === `+jsString(name)+`)
-			.querySelector('button.link').click()`, nil),
-			chromedp.WaitVisible("#form-sysconfig", chromedp.ByID),
-			chromedp.SetValue(`#form-sysconfig [name="text"]`, value, chromedp.ByQuery),
+		p.openTheOption(name)
+		p.run("change "+name, chromedp.SetValue(`#form-sysconfig [name="text"]`, value, chromedp.ByQuery),
 			p.click("#sysconfig-submit"))
 		p.waitGone("#form-sysconfig")
 	}
@@ -62,10 +73,8 @@ func TestTheSystemConfigurationNamesTheTickets(t *testing.T) {
 		chromedp.WaitVisible("#table-sysconfig", chromedp.ByID))
 
 	for _, name := range []string{"Ticket::Hook", "Ticket::HookDivider"} {
-		p.run("put "+name+" back", chromedp.Evaluate(`[...document.querySelectorAll('#table-sysconfig tbody tr')]
-			.find((row) => row.querySelector('code')?.textContent === `+jsString(name)+`)
-			.querySelector('button.link').click()`, nil),
-			chromedp.WaitVisible("#sysconfig-default", chromedp.ByID),
+		p.openTheOption(name)
+		p.run("put "+name+" back", chromedp.WaitVisible("#sysconfig-default", chromedp.ByID),
 			p.click("#sysconfig-default"))
 		p.waitGone("#form-sysconfig")
 	}
@@ -106,15 +115,12 @@ func TestTheInstallationsCalendarIsChosenOnTheCard(t *testing.T) {
 		chromedp.WaitVisible("#table-sysconfig", chromedp.ByID))
 	p.waitForText("#table-sysconfig tbody", "TimeWorkingHours")
 
-	row := `[...document.querySelectorAll('#table-sysconfig tbody tr')]
-		.find((row) => row.querySelector('code')?.textContent === 'TimeWorkingHours')`
-
 	if got := p.text("#table-sysconfig tbody"); !strings.Contains(got, "around the clock") {
 		t.Errorf("before a calendar is named the card reads %q; want around the clock", got)
 	}
 
-	p.run("open the option", chromedp.Evaluate(row+`.querySelector('button.link').click()`, nil),
-		chromedp.WaitVisible(`#form-sysconfig [name="calendar"]`, chromedp.ByQuery))
+	p.openTheOption("TimeWorkingHours")
+	p.waitShown(`#form-sysconfig [name="calendar"]`)
 
 	var offered []string
 
@@ -135,9 +141,77 @@ func TestTheInstallationsCalendarIsChosenOnTheCard(t *testing.T) {
 
 	var named string
 
-	p.evalJSON(`JSON.stringify(`+row+`.textContent)`, &named)
+	p.evalJSON(`JSON.stringify(`+theOption("TimeWorkingHours")+`.textContent)`, &named)
 
 	if !strings.Contains(named, "Office · changed") {
 		t.Errorf("after choosing the office the option's row reads %q", named)
 	}
+}
+
+// An option is changed in the field for what it holds: the paper of a print among the
+// papers there are, its most pages within their bounds, which the form holds itself, a
+// switch by turning it off. A number left empty is refused there, and does not keep the
+// option opened after it from being saved, whose field for a number nobody sees.
+func TestAnOptionIsChangedInTheFieldForWhatItHolds(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.run("open the settings", p.openFromTheAccount("admin"),
+		chromedp.WaitVisible("#table-sysconfig", chromedp.ByID))
+
+	shown := func(what, want string) {
+		t.Helper()
+
+		p.waitEvaluates(what, `[...document.querySelectorAll('#form-sysconfig .grid label')].filter((label) => !label.hidden)
+			.map((label) => label.querySelector('input, select')).map((field) => field.name + '=' + field.value + ' '
+				+ (field.options ? [...field.options].map((option) => option.value).join(',') : field.min + '-' + field.max)).join('|')`, want)
+	}
+
+	save := func(name, value, reads string) {
+		t.Helper()
+
+		p.run("save "+value, chromedp.SetValue(`#form-sysconfig [name="`+name+`"]`, value, chromedp.ByQuery), p.click("#sysconfig-submit"))
+
+		if reads == "" {
+			return
+		}
+
+		p.waitGone("#form-sysconfig")
+		p.waitForText("#table-sysconfig tbody", reads)
+	}
+
+	p.openTheOption("PDF::PageSize")
+	shown("the papers", "choice=A4 A3,A4,A5,Legal,Letter")
+	save("choice", "A5", "A5 · changed")
+
+	p.openTheOption("PDF::MaxPages")
+	shown("the bounds", "number=100 1-1000")
+
+	for value, wrong := range map[string]string{"": "valueMissing", "0": "rangeUnderflow", "1001": "rangeOverflow", "2.5": "stepMismatch"} {
+		save("number", value, "")
+
+		var why bool
+
+		p.evalJSON(`JSON.stringify(document.querySelector('#form-sysconfig [name="number"]').validity.`+wrong+`)`, &why)
+
+		if !why || !p.visible("#form-sysconfig") {
+			t.Errorf("%q pages are taken: %s is %t", value, wrong, why)
+		}
+	}
+
+	save("number", "1000", "1,000 · changed")
+
+	p.openTheOption("PDF::MaxPages")
+	save("number", "", "")
+	p.run("give it up", p.click("#sysconfig-cancel"))
+	p.waitGone("#form-sysconfig")
+
+	p.openTheOption("Ticket::Hook")
+	save("text", "Call#", "Call# · changed")
+
+	p.openTheOption("Ticket::UnlockOnMove")
+	p.run("turn it off", p.click(`#form-sysconfig [name="enabled"]`), p.click("#sysconfig-submit"))
+	p.waitGone("#form-sysconfig")
+	p.waitForText("#table-sysconfig tbody", "off · changed")
 }

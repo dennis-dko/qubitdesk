@@ -1341,8 +1341,8 @@ func main() {
 			sqldb.NewNotificationDefinitionRepository(db, cfg.Dialect), automationRefs), authorizer),
 		Told:      rest.NewNotificationHandler(notifications, authorizer),
 		Templates: rest.NewResponseTemplateHandler(templates, authorizer),
-		Prints: rest.NewPrintHandler(appservice.NewPrintService(tickets, automationRefs,
-			settingsService.Branding, instanceTimezone).WithConfig(sysConfig), authorizer),
+		Prints: rest.NewPrintHandler(appservice.NewPrintService(tickets, automationRefs, sysConfig,
+			settingsService.Branding, instanceTimezone), authorizer),
 		Addresses: rest.NewSystemAddressHandler(appservice.NewSystemAddressApplicationService(addressRepo, queueRepo),
 			authorizer),
 		MailAccounts: rest.NewMailAccountHandler(appservice.NewMailAccountApplicationService(

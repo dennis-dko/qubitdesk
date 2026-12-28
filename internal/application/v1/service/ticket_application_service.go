@@ -255,6 +255,7 @@ var _ TicketService = (*TicketApplicationService)(nil)
 type ConfigReader interface {
 	Bool(ctx context.Context, name string) (bool, error)
 	String(ctx context.Context, name string) (string, error)
+	Number(ctx context.Context, name string) (int, error)
 }
 
 // WithEvents has the events a person's change raised told to raised, after the

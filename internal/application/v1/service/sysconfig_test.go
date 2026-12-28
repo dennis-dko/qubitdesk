@@ -73,6 +73,57 @@ func TestTheSystemConfigurationKeepsOnlyWhatWasChanged(t *testing.T) {
 	}
 }
 
+// The code that obeys an option reads it in its own type, and is told so where it asks
+// for another - or where what is stored is no value of it, rather than being handed a
+// nought.
+func TestAnOptionIsReadInItsOwnType(t *testing.T) {
+	ctx := context.Background()
+	settings := newStubSettings()
+	config := service.NewSysConfigService(settings)
+
+	reads := func(paper string, pages int) {
+		t.Helper()
+
+		if got, err := config.String(ctx, model.ConfigPDFPageSize); err != nil || got != paper {
+			t.Errorf("the paper reads as %q, %v; want %q", got, err, paper)
+		}
+
+		if got, err := config.Number(ctx, model.ConfigPDFMaxPages); err != nil || got != pages {
+			t.Errorf("the most pages read as %d, %v; want %d", got, err, pages)
+		}
+	}
+
+	reads("A4", 100)
+
+	for name, value := range map[string]any{
+		model.ConfigPDFPageSize: "Letter", model.ConfigPDFMaxPages: float64(7), model.ConfigTimeWorkingHours: float64(3),
+	} {
+		if _, err := config.Set(ctx, name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	reads("Letter", 7)
+
+	for _, name := range []string{model.ConfigPDFPageSize, model.ConfigTimeWorkingHours} {
+		if got, err := config.Number(ctx, name); err == nil {
+			t.Errorf("%s is read as the number %d", name, got)
+		}
+	}
+
+	if _, err := config.String(ctx, model.ConfigPDFMaxPages); err == nil {
+		t.Error("the most pages are read as text")
+	}
+
+	if err := settings.Set(ctx, model.SysConfigPrefix+model.ConfigPDFMaxPages, "many"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := config.Number(ctx, model.ConfigPDFMaxPages); err == nil {
+		t.Errorf("many pages are read as %d", got)
+	}
+}
+
 // Whoever may not change the installation's settings is listed the external
 // options alone: an internal one says how the installation works, which is
 // theirs to be subject to and not theirs to read.

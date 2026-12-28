@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strconv"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -128,11 +130,13 @@ func (s *SysConfigService) Bool(ctx context.Context, name string) (bool, error) 
 	return value.Value == "true", nil
 }
 
-// String reads an option of text - or a calendar's, its id as text - as the
-// code that obeys it does.
+// String reads an option of text - or a choice, or a calendar's, its id as
+// text - as the code that obeys it does.
 func (s *SysConfigService) String(ctx context.Context, name string) (string, error) {
+	texts := []model.ConfigType{model.ConfigString, model.ConfigChoice, model.ConfigCalendar}
+
 	option, ok := model.ConfigOptionNamed(name)
-	if !ok || (option.Type != model.ConfigString && option.Type != model.ConfigCalendar) {
+	if !ok || !slices.Contains(texts, option.Type) {
 		return "", fmt.Errorf("no option of text in the system configuration is called %q", name)
 	}
 
@@ -142,6 +146,26 @@ func (s *SysConfigService) String(ctx context.Context, name string) (string, err
 	}
 
 	return value.Value, nil
+}
+
+// Number reads an option that holds one, as the code that obeys it does.
+func (s *SysConfigService) Number(ctx context.Context, name string) (int, error) {
+	option, ok := model.ConfigOptionNamed(name)
+	if !ok || option.Type != model.ConfigNumber {
+		return 0, fmt.Errorf("no number in the system configuration is called %q", name)
+	}
+
+	value, err := s.valueOf(ctx, option)
+	if err != nil {
+		return 0, err
+	}
+
+	number, err := strconv.Atoi(value.Value)
+	if err != nil {
+		return 0, fmt.Errorf("read %s of the system configuration: %w", name, err)
+	}
+
+	return number, nil
 }
 
 // valueOf is the value an option has here: the one stored, or its default.

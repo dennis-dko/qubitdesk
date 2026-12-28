@@ -10189,11 +10189,13 @@ function configDescription(option) {
 }
 
 /**
- * A value of an option as the card shows it: a switch as on or off, a calendar
- * by its name - none counts around the clock - and nothing as a word.
+ * A value of an option as the card shows it: a switch as on or off, a number as
+ * the reader writes one, a calendar by its name - none counts around the clock -
+ * and nothing as a word.
  */
 function configShown(option, value) {
   if (option.type === 'bool') return value ? t('change.on', 'on') : t('change.off', 'off');
+  if (option.type === 'number') return fmtCount(value);
 
   if (option.type === 'calendar') {
     if (value === null || value === undefined) return t('sla.aroundTheClock', 'around the clock');
@@ -10237,32 +10239,44 @@ function sysconfigRow(option) {
   );
 }
 
+/** The field of the card's form an option is changed in, by the option's type. */
+const CONFIG_FIELDS = { string: 'text', bool: 'enabled', calendar: 'calendar', choice: 'choice', number: 'number' };
+
 /**
- * Opens an option in the card's form, to change it: a line of text bounded as
- * the server bounds it, or a switch.
+ * Opens an option in the card's form, to change it in the field for its type,
+ * bounded as the server bounds it.
  */
 function editSysConfig(option) {
   const form = $('#form-sysconfig');
-  const text = option.type === 'string';
-  const calendar = option.type === 'calendar';
+  const field = form.elements[CONFIG_FIELDS[option.type]];
 
   form.elements.id.value = option.name;
-  $('.sysconfig-text', form).hidden = !text;
-  $('.sysconfig-switch', form).hidden = option.type !== 'bool';
-  $('.sysconfig-calendar', form).hidden = !calendar;
-  form.elements.text.maxLength = option.maxLength || 255;
-  form.elements.text.value = text ? option.value : '';
-  form.elements.enabled.checked = option.value === true;
 
-  // Around the clock first, then the calendars still offered - and the one the
-  // option names, offered or not, so that opening it does not quietly change it.
-  if (calendar) {
-    fillSelect(form.elements.calendar,
-      (cache.calendars ?? []).filter((entry) => entry.valid || entry.id === option.value)
-        .map((entry) => ({ value: String(entry.id), label: entry.name })),
-      { placeholder: t('sla.aroundTheClock', 'around the clock'), labelKey: 'label', valueKey: 'value' });
-    form.elements.calendar.value = option.value ? String(option.value) : '';
+  for (const name of Object.values(CONFIG_FIELDS)) {
+    form.elements[name].closest('label').hidden = form.elements[name] !== field;
   }
+
+  // Asked only where it is seen: a hidden field that has to be filled keeps the
+  // form from being sent and cannot say so.
+  form.elements.number.required = option.type === 'number';
+
+  ({
+    string: () => { field.maxLength = option.maxLength; field.value = option.value; },
+    bool: () => { field.checked = option.value; },
+    // Around the clock first, then the calendars still offered - and the one the
+    // option names, offered or not, so that opening it does not quietly change it.
+    calendar: () => {
+      fillSelect(field, (cache.calendars ?? []).filter((entry) => entry.valid || entry.id === option.value),
+        { placeholder: t('sla.aroundTheClock', 'around the clock') });
+      field.value = option.value ?? '';
+    },
+    choice: () => {
+      fillSelect(field, option.choices.map((name) => ({ id: name, name })));
+      field.value = option.value;
+    },
+    number: () => { field.min = option.minimum; field.max = option.maximum; field.value = option.value; },
+  })[option.type]();
+
   $('#sysconfig-default').hidden = !option.modified;
   correctInAWindow(form, resetSysConfigForm, $('#sysconfig-cancel'));
 
@@ -10277,7 +10291,7 @@ function editSysConfig(option) {
     $('#sysconfig-description').textContent = configDescription(option);
   });
 
-  form.elements[{ string: 'text', calendar: 'calendar' }[option.type] ?? 'enabled'].focus();
+  field.focus();
 }
 
 /** Puts the card's form away, holding no option. */
@@ -10304,11 +10318,9 @@ function saveSysConfig(form) {
   const option = cache.sysconfig.find((candidate) => candidate.name === form.elements.id.value);
   if (!option) return;
 
-  const chosen = form.elements.calendar.value;
-  const value = {
-    bool: () => form.elements.enabled.checked,
-    calendar: () => (chosen ? Number(chosen) : null),
-  }[option.type]?.() ?? form.elements.text.value;
+  const field = form.elements[CONFIG_FIELDS[option.type]];
+  const value = option.type === 'bool' ? field.checked
+    : option.type === 'number' ? Number(field.value) : field.value;
 
   mutate(
     () => api(`/settings/sysconfig/${encodeURIComponent(option.name)}`, { method: 'PUT', body: JSON.stringify({ value }) }),

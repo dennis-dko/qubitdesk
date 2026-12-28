@@ -19,17 +19,22 @@ func NewSysConfigHandler(config *service.SysConfigService, authz *Authorizer) *S
 }
 
 // ConfigResponse is an option as the API hands it out, its value and default in
-// the option's own type, so that a switch reads as true or false.
+// the option's own type, so that a switch reads as true or false. What bounds the
+// value is said where something does: a text's length, what a choice is made
+// among, what a number lies between.
 type ConfigResponse struct {
-	Name        string `json:"name"`
-	Group       string `json:"group"`
-	Description string `json:"description"`
-	Type        string `json:"type"`
-	Access      string `json:"access"`
-	Default     any    `json:"default"`
-	Value       any    `json:"value"`
-	Modified    bool   `json:"modified"`
-	MaxLength   int    `json:"maxLength,omitempty"`
+	Name        string   `json:"name"`
+	Group       string   `json:"group"`
+	Description string   `json:"description"`
+	Type        string   `json:"type"`
+	Access      string   `json:"access"`
+	Default     any      `json:"default"`
+	Value       any      `json:"value"`
+	Modified    bool     `json:"modified"`
+	MaxLength   int      `json:"maxLength,omitempty"`
+	Choices     []string `json:"choices,omitempty"`
+	Minimum     *int     `json:"minimum,omitempty"`
+	Maximum     *int     `json:"maximum,omitempty"`
 }
 
 // ConfigRequest changes an option, with a value in the option's own type.
@@ -40,12 +45,18 @@ type ConfigRequest struct {
 func newConfigResponse(value service.ConfigValue) ConfigResponse {
 	option := value.Option
 
-	return ConfigResponse{
+	out := ConfigResponse{
 		Name: option.Name, Group: option.Group, Description: option.Description,
 		Type: string(option.Type), Access: string(option.Access),
 		Default: option.Typed(option.Default), Value: option.Typed(value.Value), Modified: value.Modified,
-		MaxLength: option.MaxLength,
+		MaxLength: option.MaxLength, Choices: option.Choices,
 	}
+
+	if option.Type == model.ConfigNumber {
+		out.Minimum, out.Maximum = &option.Least, &option.Most
+	}
+
+	return out
 }
 
 // List handles GET /api/v1/settings/sysconfig: every option for whoever may change the

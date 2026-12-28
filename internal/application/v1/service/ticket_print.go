@@ -157,7 +157,7 @@ func (t *ticketSheet) summary(minutes int, mergedInto string) pdf.Block {
 		pending = t.moment(*t.ticket.PendingUntil)
 	}
 
-	return facts(0, []printedFact{
+	return t.facts(0, []printedFact{
 		{say.Text("ticket.lockStatus", "Lock status"), lock},
 		{say.Text("ticket.owner", "Owner"), cmp.Or(words["owner"], say.Text("ticket.nobody", "nobody"))},
 		{say.Text("field.priority", "Priority"), words["priority"]},
@@ -200,7 +200,7 @@ func (s *PrintService) customer(ctx context.Context, out *ticketSheet) ([]pdf.Bl
 	var said []pdf.Block
 
 	if organisation.Name != "" {
-		said = append(said, facts(0, []printedFact{
+		said = append(said, out.facts(0, []printedFact{
 			{say.Text("field.organisationId", "Organisation"), organisation.Name},
 			{say.Text("field.street", "Street"), organisation.Street},
 			{say.Text("field.city", "City"), town(organisation.PostalCode, organisation.City, organisation.Country)},
@@ -211,7 +211,7 @@ func (s *PrintService) customer(ctx context.Context, out *ticketSheet) ([]pdf.Bl
 	}
 
 	if contact.Name != "" {
-		who := facts(0, []printedFact{
+		who := out.facts(0, []printedFact{
 			{say.Text("field.contactId", "Contact"), strings.TrimSpace(contact.Title + " " + contact.Name)},
 			{say.Text("field.street", "Street"), contact.Street},
 			{say.Text("field.city", "City"), town(contact.PostalCode, contact.City, contact.Country)},
@@ -308,7 +308,7 @@ func (t *ticketSheet) over(article *model.Article, place int) pdf.Block {
 					Align: pdf.Right, Words: []pdf.Words{{Text: shown, Look: pdf.Look{Color: greyInk}}},
 				}}},
 			}}},
-			facts(boxRoom,
+			t.facts(boxRoom,
 				[]printedFact{{say.Text("field.channel", "Channel"), channelCalled(say, article.Channel)}},
 				[]printedFact{{say.Text("ticket.created", "Created"), t.moment(article.CreatedAt)}},
 				printedFact{say.Text("article.from", "From"), t.writer(article)},

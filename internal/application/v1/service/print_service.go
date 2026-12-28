@@ -21,9 +21,9 @@ type PrintService struct {
 	tickets TicketService
 	refs    MacroReferences
 
+	config   ConfigReader
 	branding func(ctx context.Context) (model.Branding, error)
 	zone     func(ctx context.Context) string
-	config   ConfigReader
 	now      func() time.Time
 
 	// reading is held by whoever reads a picture, so that one is read at a time. The
@@ -33,25 +33,20 @@ type PrintService struct {
 }
 
 // NewPrintService reads a ticket through tickets, so that one the caller may not read is
-// not found, and what it names through refs. branding answers for the logo over every
-// page and zone for the installation's zone.
+// not found, and what it names through refs. config says what a ticket's number stands
+// behind, the paper and how many pages there may be, branding answers for the logo over
+// every page and zone for the installation's zone.
 func NewPrintService(
 	tickets TicketService,
 	refs MacroReferences,
+	config ConfigReader,
 	branding func(ctx context.Context) (model.Branding, error),
 	zone func(ctx context.Context) string,
 ) *PrintService {
 	return &PrintService{
-		tickets: tickets, refs: refs, branding: branding, zone: zone, now: time.Now, reading: make(chan struct{}, 1),
+		tickets: tickets, refs: refs, config: config, branding: branding, zone: zone, now: time.Now,
+		reading: make(chan struct{}, 1),
 	}
-}
-
-// WithConfig attaches the system configuration, which says what a ticket's number
-// stands behind. Optional: without it every option is at its default.
-func (s *PrintService) WithConfig(config ConfigReader) *PrintService {
-	s.config = config
-
-	return s
 }
 
 // WithClock reads the time from now instead of the wall.
@@ -60,10 +55,6 @@ func (s *PrintService) WithClock(now func() time.Time) *PrintService {
 
 	return s
 }
-
-// maxPrintedPages is where a print ends, and its last page says that there was more: a
-// conversation of years is otherwise a file nobody can do anything with.
-const maxPrintedPages = 100
 
 // How a print looks, in points.
 const (
@@ -86,6 +77,9 @@ type sheet struct {
 	say      i18n.Translator
 	zone     *time.Location
 	now      time.Time
+
+	// narrow is paper too narrow for two columns of facts beside one another.
+	narrow bool
 }
 
 // begin is a sheet with the logo at the left over every page and head at its right, and
@@ -99,17 +93,30 @@ func (s *PrintService) begin(ctx context.Context, caller *Principal, language, h
 		language = cmp.Or(languageOf(caller), model.DefaultLanguage)
 	}
 
-	out := &sheet{language: language, say: i18n.For(language), zone: zoneOf(caller, s.zone(ctx)), now: s.now()}
+	size, err := s.config.String(ctx, model.ConfigPDFPageSize)
+	if err != nil {
+		return nil, err
+	}
+
+	most, err := s.config.Number(ctx, model.ConfigPDFMaxPages)
+	if err != nil {
+		return nil, err
+	}
 
 	logo, err := s.logo(ctx)
 	if err != nil {
 		return nil, err
 	}
 
+	paper := pdf.PaperCalled(size)
+	out := &sheet{
+		language: language, say: i18n.For(language), zone: zoneOf(caller, s.zone(ctx)), now: s.now(),
+		narrow: paper.Wide < pdf.PaperCalled("A4").Wide,
+	}
+
 	out.Document, err = pdf.New(pdf.Options{
-		Title: head + " – " + title, Language: language, Created: out.now, Logo: logo, Head: head,
-		MaxPages: maxPrintedPages,
-		CutShort: out.say.Text("print.cutShort", "No more than {0} pages are printed.", out.say.Count(maxPrintedPages)),
+		Title: head + " – " + title, Language: language, Created: out.now, Paper: paper, Logo: logo, Head: head,
+		MaxPages: most, CutShort: out.say.Text("print.cutShort", "Nothing is printed past page {0}.", out.say.Count(uint(most))),
 		Foot: func(page, pages int) string {
 			return out.say.Text("pager.page", "Page {0} of {1}", out.say.Count(uint(page)), out.say.Count(uint(pages)))
 		},
@@ -189,17 +196,24 @@ func (s *sheet) worked(minutes int) string {
 type printedFact struct{ term, said string }
 
 // facts are set in two columns beside one another, each read down, and those that take
-// more room than a column has in lines of their own under both. One with nothing said is
-// left out. inset is how far in from either side of the page they stand, in a box, where
-// they go on standing under the ones outside it.
-func facts(inset float64, left, right []printedFact, across ...printedFact) pdf.Table {
+// more room than a column has in lines of their own under both - or all of them in one
+// column on narrow paper. One with nothing said is left out. inset is how far in from
+// either side of the page they stand, in a box, where they go on standing under the ones
+// outside it.
+func (s *sheet) facts(inset float64, left, right []printedFact, across ...printedFact) pdf.Table {
 	empty := func(one printedFact) bool { return one.said == "" }
 	left, right, across = slices.DeleteFunc(left, empty), slices.DeleteFunc(right, empty), slices.DeleteFunc(across, empty)
 
-	// In points on A4, where the longest of the terms, German ones, stay on one line.
-	table := pdf.Table{
-		Shares: []float64{76 - inset, 146, 95, 165 - inset}, Room: pdf.Room{Top: 1.5, Right: 8, Bottom: 1.5},
+	// In points on A4, and on A5 for one column, where the longest of the terms, German
+	// ones, stay on one line.
+	shares := []float64{76 - inset, 146, 95, 165 - inset}
+
+	if s.narrow {
+		shares = []float64{95 - inset, 211 - inset}
+		left, right, across = nil, nil, slices.Concat(left, right, across)
 	}
+
+	table := pdf.Table{Shares: shares, Room: pdf.Room{Top: 1.5, Right: 8, Bottom: 1.5}}
 
 	for i := range max(len(left), len(right)) {
 		var row []pdf.Cell
@@ -217,7 +231,7 @@ func facts(inset float64, left, right []printedFact, across ...printedFact) pdf.
 
 	for _, one := range across {
 		said := factCell(one.said, "")
-		said.Columns = 3
+		said.Columns = len(shares) - 1
 
 		table.Rows = append(table.Rows, []pdf.Cell{factCell(one.term, greyInk), said})
 	}

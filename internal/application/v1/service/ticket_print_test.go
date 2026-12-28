@@ -21,11 +21,13 @@ import (
 )
 
 // printing is the ticket fixture with a print service over it, which prints on Monday,
-// 28 December 2026, at noon in Berlin, under the logo the case gives it.
+// 28 December 2026, at noon in Berlin, under the logo the case gives it and as its
+// system configuration has it.
 type printing struct {
 	ticketFixture
 
 	prints *service.PrintService
+	config *service.SysConfigService
 	logo   *model.Branding
 }
 
@@ -34,7 +36,9 @@ var printedAt = time.Date(2026, time.December, 28, 11, 0, 0, 0, time.UTC)
 func newPrinting(t *testing.T) printing {
 	t.Helper()
 
-	p := printing{ticketFixture: newTicketFixture(t), logo: &model.Branding{}}
+	p := printing{
+		ticketFixture: newTicketFixture(t), logo: &model.Branding{}, config: service.NewSysConfigService(newStubSettings()),
+	}
 	p.prints = p.over(p.tickets)
 
 	// Everything in it was written two days before it is printed.
@@ -48,9 +52,18 @@ func newPrinting(t *testing.T) printing {
 func (p printing) over(tickets service.TicketService) *service.PrintService {
 	return service.NewPrintService(tickets, service.MacroReferences{
 		Catalog: p.catalog, Customers: p.customers, Queues: p.queues, Users: p.users, Addresses: p.addresses,
-	}, func(context.Context) (model.Branding, error) { return *p.logo, nil },
+	}, p.config, func(context.Context) (model.Branding, error) { return *p.logo, nil },
 		func(context.Context) string { return "Europe/Berlin" },
 	).WithClock(func() time.Time { return printedAt })
+}
+
+// is changes an option of the installation it is printed in.
+func (p printing) is(t *testing.T, option string, value any) {
+	t.Helper()
+
+	if _, err := p.config.Set(context.Background(), option, value); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // between answers for the tickets it stands before where a case has it say something of
@@ -324,6 +337,70 @@ func TestTheFactsOfAPrintStandUnderOneAnother(t *testing.T) {
 	// What is said of the article's second column is what the first says of the ticket's.
 	if first, last := page.Words[slices.IndexFunc(page.Words, func(each pdftest.Words) bool { return each.Text == "Created" })].X, at("Age"); first != last {
 		t.Errorf("the ticket's columns are %v apart", first-last)
+	}
+}
+
+// Paper narrower than A4 has no room for two columns, whose words would break: what
+// stands at the right of A4 stands under what is at its left there.
+func TestTheFactsOfAPrintStandInOneColumnOnNarrowPaper(t *testing.T) {
+	p := newPrinting(t)
+	p.is(t, model.ConfigPDFPageSize, "A5")
+
+	printed, err := p.prints.Ticket(context.Background(), p.agent, p.aTicketForLea(t).ID, "de")
+	file := read(t, printed, err)
+
+	expectPrinted(t, file,
+		"Beamer flackert",
+		"Gedruckt von Agnes Agent am 28.12.2026 12:00",
+		"Sperrstatus\tgesperrt",
+		"Bearbeiter\tAgnes Agent",
+		"Priorität\t3 normal",
+		"Team\tService Desk",
+		"Verantwortlicher\tAda Admin",
+		"Status\twarten zur Erinnerung",
+		"Typ\tUnklassifiziert",
+		"Erfasste Zeit\t1 Std. 15 Min.",
+		"Alter\t2 Tg. 3 Std.",
+		"Erstellt am\t26.12.2026 08:30",
+		"Wartezeit\t29.12.2026 09:00",
+		"Kundeninformation",
+		"Organisation\tHarbour Line",
+		"Straße\tKaistrasse 7",
+		"Ort\t20457 Hamburg, Deutschland",
+		"Nummer\tK-1042",
+		"Website\thttps://harbourline.example",
+		"Kontakt\tDr. Lea Hoffmann",
+		"Straße\tDeichweg 3",
+		"Ort\t21129 Hamburg",
+		"Telefon\t+49 40 5550-17",
+		"Mobil\t+49 170 5550123",
+		"E-Mail\tlea@harbourline.example",
+		"Ticket#2026122600000001",
+		"Seite 1 von 2",
+		"Artikel #1\tSichtbar im Kundenportal",
+		"Kanal\tAnruf",
+		"Erstellt am\t26.12.2026 08:30",
+		"Von\tAgnes Agent",
+		"Betreff\tAnruf wegen des Beamers",
+		"Anhänge\tProtokoll.txt, Plan.svg",
+		"Im kleinen Raum.",
+		"Ticket#2026122600000001",
+		"Seite 2 von 2",
+	)
+
+	// In the box as well, whose words begin further in.
+	var stand []float64
+
+	for _, page := range file.Pages {
+		for _, words := range page.Words {
+			if words.Text == "Service Desk" || words.Text == "Harbour Line" || words.Text == "Anruf" {
+				stand = append(stand, words.X)
+			}
+		}
+	}
+
+	if len(stand) != 3 || slices.Max(stand)-slices.Min(stand) > 0.01 {
+		t.Errorf("what is said stands at %v, want it under one another", stand)
 	}
 }
 

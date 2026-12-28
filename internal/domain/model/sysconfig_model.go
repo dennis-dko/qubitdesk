@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -10,12 +11,15 @@ import (
 // how a value is checked, stored and offered for change.
 type ConfigType string
 
-// The kinds of value an option holds: a line of text, a switch, or a calendar
-// by its id - kept as text, and empty for none.
+// The kinds of value an option holds: a line of text, a switch, a calendar by
+// its id - kept as text, and empty for none - one of the values it offers, or a
+// whole number.
 const (
 	ConfigString   ConfigType = "string"
 	ConfigBool     ConfigType = "bool"
 	ConfigCalendar ConfigType = "calendar"
+	ConfigChoice   ConfigType = "choice"
+	ConfigNumber   ConfigType = "number"
 )
 
 // ConfigAccess says who may read an option, QubitDesk's distinction: an external
@@ -47,7 +51,12 @@ type ConfigOption struct {
 	Type        ConfigType
 	Access      ConfigAccess
 	Default     string
+
+	// MaxLength bounds a text, Choices are what a choice is made among, and Least
+	// and Most what a number lies between, both included.
 	MaxLength   int
+	Choices     []string
+	Least, Most int
 }
 
 // The options, under names of the form Area::Option, which is how a help desk's
@@ -72,6 +81,9 @@ const (
 	// its own - around the clock while none is named, as a fresh installation
 	// ships.
 	ConfigTimeWorkingHours = "TimeWorkingHours"
+
+	ConfigPDFPageSize = "PDF::PageSize"
+	ConfigPDFMaxPages = "PDF::MaxPages"
 )
 
 // ConfigOptions are every option there is, in the order a list shows them.
@@ -115,6 +127,16 @@ func ConfigOptions() []ConfigOption {
 			Description: "The calendar the installation works in: a team's unlock time is counted in it, and so " +
 				"is an SLA that names no calendar of its own. Around the clock while none is named.",
 		},
+		{
+			Name: ConfigPDFPageSize, Group: "PDF", Type: ConfigChoice, Access: ConfigInternal,
+			Default: "A4", Choices: []string{"A3", "A4", "A5", "Legal", "Letter"},
+			Description: "The paper a ticket is printed on.",
+		},
+		{
+			Name: ConfigPDFMaxPages, Group: "PDF", Type: ConfigNumber, Access: ConfigInternal,
+			Default: "100", Least: 1, Most: 1000,
+			Description: "How many pages a print has at the most. A longer one ends there, and its last page says so.",
+		},
 	}
 }
 
@@ -133,12 +155,27 @@ func ConfigOptionNamed(name string) (ConfigOption, bool) {
 // false for one the option cannot hold: text longer than allowed, text across
 // lines, or anything but text; anything but true or false for a switch; for a
 // calendar, anything but a whole number above nought, as a number or as text,
-// or nothing at all for none. Text is not trimmed, because a space can be the
-// point - a colon and a space.
+// or nothing at all for none; a choice that is not offered; a number that is
+// not whole or out of its bounds. Text is not trimmed, because a space can be
+// the point - a colon and a space.
 func (o ConfigOption) Canonical(value any) (string, bool) {
 	switch o.Type {
 	case ConfigCalendar:
 		return calendarID(value)
+	case ConfigChoice:
+		chosen, ok := value.(string)
+		if !ok || !slices.Contains(o.Choices, chosen) {
+			return "", false
+		}
+
+		return chosen, true
+	case ConfigNumber:
+		number, ok := value.(float64)
+		if !ok || number < float64(o.Least) || number > float64(o.Most) || number != float64(int(number)) {
+			return "", false
+		}
+
+		return strconv.Itoa(int(number)), true
 	case ConfigString:
 		text, ok := value.(string)
 		if !ok || utf8.RuneCountInString(text) > o.MaxLength || strings.ContainsAny(text, "\r\n") {
@@ -159,12 +196,19 @@ func (o ConfigOption) Canonical(value any) (string, bool) {
 }
 
 // Typed is a stored value in the option's own type, as the API hands it out: a
-// switch as true or false, a calendar as its id or null for none, text as
-// itself.
+// switch as true or false, a calendar as its id or null for none, a number as
+// one, text and a choice as they are.
 func (o ConfigOption) Typed(stored string) any {
 	switch o.Type {
 	case ConfigBool:
 		return stored == "true"
+	case ConfigNumber:
+		number, err := strconv.Atoi(stored)
+		if err != nil {
+			return nil
+		}
+
+		return number
 	case ConfigCalendar:
 		id, err := strconv.ParseUint(stored, 10, 0)
 		if err != nil {

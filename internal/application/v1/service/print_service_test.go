@@ -2,11 +2,14 @@ package service_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -15,6 +18,7 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/support/pdf"
 )
 
 var (
@@ -94,14 +98,10 @@ func TestAPrintCallsATicketAsItsInstallationDoes(t *testing.T) {
 	p := newPrinting(t)
 	ticket := p.open(t, p.agent, p.desk, "Beamer flackert")
 
-	config := service.NewSysConfigService(newStubSettings())
-	for name, value := range map[string]string{model.ConfigTicketHook: "Case#", model.ConfigTicketHookDivider: ": "} {
-		if _, err := config.Set(ctx, name, value); err != nil {
-			t.Fatal(err)
-		}
-	}
+	p.is(t, model.ConfigTicketHook, "Case#")
+	p.is(t, model.ConfigTicketHookDivider, ": ")
 
-	printed, err := p.prints.WithConfig(config).Ticket(ctx, p.agent, ticket.ID, "en")
+	printed, err := p.prints.Ticket(ctx, p.agent, ticket.ID, "en")
 
 	file, name := read(t, printed, err), "Case#: "+ticket.Number
 	if file.Title != name+" – Beamer flackert" || !slices.Contains(strings.Split(file.Text(), "\n"), name) {
@@ -298,7 +298,32 @@ func TestPicturesAreReadOneAtATime(t *testing.T) {
 	}
 }
 
-func TestAPrintEndsAtAHundredPagesAndSaysSo(t *testing.T) {
+// The papers an installation chooses among are those a print can be set on, and A4 the
+// one it is set on until somebody chooses.
+func TestAPrintIsSetOnThePaperTheInstallationChose(t *testing.T) {
+	p := newPrinting(t)
+	ticket := p.open(t, p.agent, p.desk, "Beamer flackert")
+
+	option, _ := model.ConfigOptionNamed(model.ConfigPDFPageSize)
+	if !slices.Equal(option.Choices, pdf.Papers()) {
+		t.Errorf("the papers offered are %q, and there are %q", option.Choices, pdf.Papers())
+	}
+
+	for _, chosen := range append([]string{""}, option.Choices...) {
+		if chosen != "" {
+			p.is(t, model.ConfigPDFPageSize, chosen)
+		}
+
+		printed, err := p.prints.Ticket(context.Background(), p.agent, ticket.ID, "en")
+
+		page, want := read(t, printed, err).Pages[0], pdf.PaperCalled(cmp.Or(chosen, "A4"))
+		if math.Abs(page.Wide-want.Wide) > 0.01 || math.Abs(page.High-want.High) > 0.01 {
+			t.Errorf("on %q it is %v by %v points, want %v by %v", chosen, page.Wide, page.High, want.Wide, want.High)
+		}
+	}
+}
+
+func TestAPrintEndsAtTheLastPageAllowedAndSaysSo(t *testing.T) {
 	ctx := context.Background()
 	p := newPrinting(t)
 	ticket := p.open(t, p.agent, p.desk, "Beamer flackert")
@@ -313,11 +338,19 @@ func TestAPrintEndsAtAHundredPagesAndSaysSo(t *testing.T) {
 		}
 	}
 
-	printed, err := p.over(between{TicketService: p.tickets, reading: func() { reads++ }}).Ticket(ctx, p.agent, ticket.ID, "en")
+	prints := p.over(between{TicketService: p.tickets, reading: func() { reads++ }})
 
-	file, end := read(t, printed, err), "Page 100 of 100\nNo more than 100 pages are printed."
-	if len(file.Pages) != 100 || !strings.HasSuffix(file.Text(), "\n"+end) || strings.Count(file.Text(), "No more than") != 1 {
-		t.Errorf("%d pages end with %q", len(file.Pages), file.Pages[len(file.Pages)-1].Text())
+	for _, pages := range []int{100, 1, 7} {
+		if pages != 100 {
+			p.is(t, model.ConfigPDFMaxPages, float64(pages))
+		}
+
+		printed, err := prints.Ticket(ctx, p.agent, ticket.ID, "en")
+
+		file, end := read(t, printed, err), fmt.Sprintf("\nPage %d of %[1]d\nNothing is printed past page %[1]d.", pages)
+		if len(file.Pages) != pages || !strings.HasSuffix(file.Text(), end) || strings.Count(file.Text(), "Nothing is printed") != 1 {
+			t.Errorf("%d pages end with %q", len(file.Pages), file.Pages[len(file.Pages)-1].Text())
+		}
 	}
 
 	if reads != 0 {

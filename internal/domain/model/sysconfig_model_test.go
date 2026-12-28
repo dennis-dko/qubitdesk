@@ -2,6 +2,7 @@ package model
 
 import (
 	"regexp"
+	"strconv"
 	"testing"
 )
 
@@ -27,12 +28,25 @@ func TestEveryConfigOptionIsWellFormed(t *testing.T) {
 		}
 
 		var sent any = option.Default
-		if option.Type == ConfigBool {
+
+		switch option.Type {
+		case ConfigBool:
 			sent = option.Default == "true"
+		case ConfigNumber:
+			number, _ := strconv.ParseFloat(option.Default, 64)
+			sent = number
 		}
 
 		if canonical, ok := option.Canonical(sent); !ok || canonical != option.Default {
 			t.Errorf("%s cannot hold its own default %q", option.Name, option.Default)
+		}
+
+		if offers := len(option.Choices); (option.Type == ConfigChoice) != (offers > 1) {
+			t.Errorf("%s is a %s offering %d values", option.Name, option.Type, offers)
+		}
+
+		if (option.Type == ConfigNumber) != (option.Least < option.Most) {
+			t.Errorf("%s is a %s from %d to %d", option.Name, option.Type, option.Least, option.Most)
 		}
 
 		if option.Group == "" || option.Description == "" {
@@ -46,11 +60,14 @@ func TestEveryConfigOptionIsWellFormed(t *testing.T) {
 }
 
 // A value is checked against the option it is sent for: text by its length and
-// its lines, a switch by being true or false.
+// its lines, a switch by being true or false, a choice by being one of those
+// offered, a number by being whole and within its bounds.
 func TestAConfigValueIsCheckedAgainstItsOption(t *testing.T) {
 	hook, _ := ConfigOptionNamed(ConfigTicketHook)
 	divider, _ := ConfigOptionNamed(ConfigTicketHookDivider)
 	unlock := ConfigOption{Name: "Test::Switch", Type: ConfigBool, Default: "true"}
+	paper := ConfigOption{Name: "Test::Choice", Type: ConfigChoice, Default: "A4", Choices: []string{"A4", "A5"}}
+	pages := ConfigOption{Name: "Test::Number", Type: ConfigNumber, Default: "100", Least: 1, Most: 1000}
 
 	for _, tc := range []struct {
 		name   string
@@ -68,6 +85,19 @@ func TestAConfigValueIsCheckedAgainstItsOption(t *testing.T) {
 		{"spaces count", divider, "      ", "", false},
 		{"a switch", unlock, false, "false", true},
 		{"a switch spelled as text", unlock, "false", "", false},
+		{"a value offered", paper, "A5", "A5", true},
+		{"a value not offered", paper, "B5", "", false},
+		{"a value offered in small letters", paper, "a5", "", false},
+		{"no value of those offered", paper, "", "", false},
+		{"the place of a value", paper, 1.0, "", false},
+		{"a number", pages, 25.0, "25", true},
+		{"the least", pages, 1.0, "1", true},
+		{"less than the least", pages, 0.0, "", false},
+		{"the most", pages, 1000.0, "1000", true},
+		{"more than the most", pages, 1001.0, "", false},
+		{"a number that is not whole", pages, 2.5, "", false},
+		{"a number spelled as text", pages, "25", "", false},
+		{"no number", pages, nil, "", false},
 	} {
 		got, ok := tc.option.Canonical(tc.value)
 		if got != tc.want || ok != tc.ok {
@@ -77,6 +107,14 @@ func TestAConfigValueIsCheckedAgainstItsOption(t *testing.T) {
 
 	if typed := unlock.Typed("false"); typed != false {
 		t.Errorf("a switch stored as false reads as %v", typed)
+	}
+
+	if typed := pages.Typed("25"); typed != 25 {
+		t.Errorf("a number stored as 25 is handed out as %#v", typed)
+	}
+
+	if typed := paper.Typed("A5"); typed != "A5" {
+		t.Errorf("a choice stored as A5 is handed out as %#v", typed)
 	}
 }
 

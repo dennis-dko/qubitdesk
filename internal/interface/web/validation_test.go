@@ -214,6 +214,9 @@ var numberRules = map[string]numberRule{
 	// days a token may last, in apitoken_application_service.go.
 	"form-token/expiresInDays": {"0", "3650", "1"},
 
+	// The bounds of the option that is opened, which the server says with it.
+	"form-sysconfig/number": {"", "", "1"},
+
 	// Not the server's: how often the log viewer asks again, which the page reads
 	// within these bounds itself.
 	"log-delay": {"0", "300", "1"},

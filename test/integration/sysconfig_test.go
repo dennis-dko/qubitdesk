@@ -56,6 +56,10 @@ func TestTheSystemConfigurationIsChangedAndPutBackOverHTTP(t *testing.T) {
 		{"/settings/sysconfig/Ticket::Hook", 5, http.StatusBadRequest},
 		{"/settings/sysconfig/Ticket::Hook", "a hook far longer than twenty", http.StatusBadRequest},
 		{"/settings/sysconfig/Ticket::Nothing", "x", http.StatusNotFound},
+		{"/settings/sysconfig/PDF::PageSize", "B5", http.StatusBadRequest},
+		{"/settings/sysconfig/PDF::MaxPages", 0, http.StatusBadRequest},
+		{"/settings/sysconfig/PDF::MaxPages", 1001, http.StatusBadRequest},
+		{"/settings/sysconfig/PDF::MaxPages", "7", http.StatusBadRequest},
 	} {
 		if got := admin.api(http.MethodPut, refused.path, map[string]any{"value": refused.value}); got.Status != refused.want {
 			t.Errorf("%s with %v was answered %d, want %d", refused.path, refused.value, got.Status, refused.want)
@@ -97,6 +101,56 @@ func TestTheSystemConfigurationIsChangedAndPutBackOverHTTP(t *testing.T) {
 	if len(log.Entries) < 2 || log.Entries[0].Action != "sysconfig.reset" || log.Entries[0].Detail != "Ticket::Hook" ||
 		log.Entries[1].Action != "sysconfig.set" || log.Entries[1].Detail != "Ticket::Hook" {
 		t.Errorf("the administration log reads %+v; want the reset and the change, each naming Ticket::Hook", log.Entries)
+	}
+}
+
+// What an option can be is said with it, so that a form offers nothing the server
+// refuses: the values a choice is made among, and what a number lies between - and
+// nothing of either where the option is neither.
+func TestAnOptionSaysWhatItCanBe(t *testing.T) {
+	t.Parallel()
+
+	admin := start(t).signInAsAdmin("a-much-better-password")
+
+	type option struct {
+		Name             string   `json:"name"`
+		Type             string   `json:"type"`
+		Default          any      `json:"default"`
+		Value            any      `json:"value"`
+		MaxLength        int      `json:"maxLength"`
+		Choices          []string `json:"choices"`
+		Minimum, Maximum *int
+	}
+
+	var options struct {
+		Items []option `json:"items"`
+	}
+
+	var changed option
+
+	admin.must(admin.api(http.MethodPut, "/settings/sysconfig/PDF::MaxPages", map[string]any{"value": 7}), http.StatusOK).Data(t, &changed)
+
+	if changed.Value != 7.0 || changed.Default != 100.0 {
+		t.Errorf("a number set to 7 is answered as %v beside its default %v", changed.Value, changed.Default)
+	}
+
+	admin.must(admin.api(http.MethodGet, "/settings/sysconfig", nil), http.StatusOK).Data(t, &options)
+
+	for _, item := range options.Items {
+		if bounded := item.Minimum != nil && item.Maximum != nil; bounded != (item.Type == "number") || (len(item.Choices) > 0) != (item.Type == "choice") {
+			t.Errorf("%s is a %s among %q from %v to %v", item.Name, item.Type, item.Choices, item.Minimum, item.Maximum)
+		}
+
+		switch item.Name {
+		case "PDF::MaxPages":
+			if *item.Minimum != 1 || *item.Maximum != 1000 || item.Value != 7.0 {
+				t.Errorf("%s is %v, from %d to %d", item.Name, item.Value, *item.Minimum, *item.Maximum)
+			}
+		case "PDF::PageSize":
+			if len(item.Choices) != 5 || item.Value != "A4" {
+				t.Errorf("%s is %v among %q", item.Name, item.Value, item.Choices)
+			}
+		}
 	}
 }
 
