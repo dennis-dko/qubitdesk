@@ -436,6 +436,12 @@ func All(dialect string) map[int64]migration.Migrate {
 		20261230020000: {UP: func(d migration.Datasource) error { return countAsReadSoFar(d, dialect) }},
 		20261230030000: {UP: func(d migration.Datasource) error { return createArticleReads(d, dialect) }},
 		20261231010000: {UP: addAttachmentContentID},
+		20261231020000: {UP: func(d migration.Datasource) error {
+			// What was not sent has neither moment, and is asked for with every
+			// agent's notifications: found by next_attempt_at alone, it is read out
+			// of every message that ever went.
+			return createIndex(d, "idx_mail_outbox_not_sent", "mail_outbox", "sent_at, next_attempt_at")
+		}},
 	})
 }
 

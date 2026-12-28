@@ -2,6 +2,7 @@ package sqldb_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -174,6 +175,118 @@ func TestAnAnswerTurnedAwayIsToBeReadAgain(t *testing.T) {
 
 	if got := unread(author); len(got) != 0 {
 		t.Errorf("read, it is unread still: %v", got)
+	}
+}
+
+// An agent is told of the answers that were not sent which they wrote, and of those
+// in the tickets they own, the application's own included: as long as they have not
+// read them, and in the queues they reach alone. Each says where it is and why it did
+// not go, the latest first and no more than are asked for.
+func TestWhatWasNotSentIsListedForItsAuthorAndItsTicketsOwner(t *testing.T) {
+	ctx := context.Background()
+	tables := newTicketTables(t)
+	reader, colleague := twoAccounts(t, tables.db)
+
+	at := time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+	owned, others := tables.create(t, "Printer", at, 0), tables.create(t, "Badge", at, 0)
+	elsewhere := tables.create(t, "Payroll", at, 0)
+
+	var hidden uint
+	if err := tables.db.QueryRow("SELECT id FROM queues WHERE name = 'Junk'").Scan(&hidden); err != nil {
+		t.Fatal(err)
+	}
+
+	owned.OwnerID, others.OwnerID, elsewhere.QueueID = &reader.ID, &colleague.ID, hidden
+
+	for _, ticket := range []*model.Ticket{owned, others, elsewhere} {
+		if _, err := tables.tickets.Update(ctx, ticket, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	soon := at.Add(time.Hour)
+	turnedAway := model.ArticleSending{Attempts: 1}
+
+	articles := map[string]uint{}
+
+	for _, written := range []struct {
+		why     string
+		in      *model.Ticket
+		author  *uint
+		at      time.Time
+		sending model.ArticleSending
+	}{
+		{"theirs", others, &reader.ID, at, turnedAway},
+		{"a receipt", owned, nil, at, turnedAway},
+		{"a colleague's", others, &colleague.ID, at, turnedAway},
+		{"hidden", elsewhere, &reader.ID, at, turnedAway},
+		{"waiting", others, &reader.ID, at, model.ArticleSending{Attempts: 1, NextAttemptAt: &soon}},
+		{"gone", others, &reader.ID, at, model.ArticleSending{Attempts: 1, SentAt: &soon}},
+		{"from before", others, &reader.ID, at.Add(-time.Second), turnedAway},
+		{"opened", others, &reader.ID, at, turnedAway},
+		{"in their own", owned, &colleague.ID, at, turnedAway},
+	} {
+		written.sending.LastError = written.why
+
+		article, err := tables.tickets.AddArticle(ctx, &model.Article{
+			TicketID: written.in.ID, Sender: model.SenderAgent, Channel: model.ChannelEmail, Body: "It is fixed.",
+			AuthorID: written.author, CreatedAt: written.at, Sending: &written.sending,
+		}, nil, nil, false, nil)
+		if err != nil {
+			t.Fatalf("write the one %s: %v", written.why, err)
+		}
+
+		articles[written.why] = article.ID
+	}
+
+	if err := tables.tickets.MarkRead(ctx, reader.ID, []uint{articles["opened"]}, at); err != nil {
+		t.Fatal(err)
+	}
+
+	reading := model.Reader{UserID: reader.ID, ReadUntil: at}
+
+	listed := func(queues []uint, limit int) []model.UnsentArticle {
+		t.Helper()
+
+		unsent, err := tables.tickets.NotSent(ctx, reading, queues, limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return unsent
+	}
+
+	why := func(unsent []model.UnsentArticle) string {
+		reasons := make([]string, 0, len(unsent))
+		for _, article := range unsent {
+			reasons = append(reasons, article.LastError)
+		}
+
+		return strings.Join(reasons, ", ")
+	}
+
+	unsent := listed([]uint{tables.desk}, 10)
+	if got := why(unsent); got != "in their own, a receipt, theirs" {
+		t.Fatalf("told of %q; want the two in the ticket they own and the one they wrote", got)
+	}
+
+	want := model.UnsentArticle{
+		ID: articles["theirs"], TicketID: others.ID, TicketTitle: "Badge", LastError: "theirs", CreatedAt: at,
+	}
+	if got := unsent[2]; got != want {
+		t.Errorf("the one they wrote is told as\n%+v, want\n%+v", got, want)
+	}
+
+	if got := why(listed([]uint{tables.desk}, 2)); got != "in their own, a receipt" {
+		t.Errorf("at most two are told as %q, want the latest two", got)
+	}
+
+	if got := why(listed([]uint{tables.desk, hidden}, 10)); got != "in their own, hidden, a receipt, theirs" {
+		t.Errorf("reaching the other queue as well they are told of %q", got)
+	}
+
+	if got := listed(nil, 10); len(got) != 0 {
+		t.Errorf("reaching no queue they are told of %q", why(got))
 	}
 }
 

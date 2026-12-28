@@ -61,6 +61,48 @@ func (r *TicketRepository) CountUnread(
 	return counted, nil
 }
 
+func (r *TicketRepository) NotSent(
+	ctx context.Context,
+	reader model.Reader,
+	queueIDs []uint,
+	limit int,
+) ([]model.UnsentArticle, error) {
+	args := append([]any{reader.UserID, reader.UserID}, arguments(queueIDs)...)
+	args = append(append(args, unreadBy(reader)...), limit)
+
+	rows, err := r.db.QueryContext(ctx, r.rebind(
+		"SELECT a.id, t.id, t.title, s.last_error, a.created_at "+
+			"FROM mail_outbox s JOIN articles a ON a.id = s.article_id JOIN tickets t ON t.id = a.ticket_id "+
+			"WHERE "+notSent+" AND (a.author_id = ? OR t.owner_id = ?) AND t.queue_id IN "+marks(len(queueIDs))+
+			" AND "+unreadArticle+" ORDER BY a.id DESC LIMIT ?"), args...)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	unsent := make([]model.UnsentArticle, 0)
+
+	for rows.Next() {
+		var (
+			article model.UnsentArticle
+			created dateTime
+		)
+
+		if err := rows.Scan(&article.ID, &article.TicketID, &article.TicketTitle, &article.LastError, &created); err != nil {
+			return nil, apperror.Internal(err)
+		}
+
+		article.CreatedAt = created.Time
+		unsent = append(unsent, article)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return unsent, nil
+}
+
 // MarkRead asks the articles for themselves rather than writing the ids it is
 // given, so that one deleted since the page showed it is passed over instead of
 // refused by its key. One opened twice at once is recorded once, in each

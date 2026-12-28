@@ -1339,7 +1339,7 @@ func main() {
 
 		Notifications: rest.NewNotificationDefinitionHandler(appservice.NewNotificationDefinitionApplicationService(
 			sqldb.NewNotificationDefinitionRepository(db, cfg.Dialect), automationRefs), authorizer),
-		Told:      rest.NewNotificationHandler(notifications, authorizer),
+		Told:      rest.NewNotificationHandler(notifications, tickets, authorizer),
 		Templates: rest.NewResponseTemplateHandler(templates, authorizer),
 		Prints: rest.NewPrintHandler(appservice.NewPrintService(tickets, automationRefs, sysConfig,
 			settingsService.Branding, instanceTimezone), authorizer),
@@ -1483,6 +1483,11 @@ func main() {
 		if report.Sent+report.Retried+report.Failed > 0 {
 			ctx.Logger.Infof("mail sent: %d, to be tried again: %d, given up: %d",
 				report.Sent, report.Retried, report.Failed)
+		}
+
+		// One given up is unread again and told to whoever can see to it.
+		if report.Failed > 0 {
+			hub.Tell(announce.TicketsChanged)
 		}
 	})
 

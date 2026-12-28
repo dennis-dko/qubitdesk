@@ -45,6 +45,7 @@ type TicketService interface {
 	Marks(ctx context.Context, caller *Principal, tickets ...*model.Ticket) (map[uint]TicketMarks, error)
 	UnreadArticles(ctx context.Context, caller *Principal, id uint) ([]uint, error)
 	MarkRead(ctx context.Context, caller *Principal, id uint, articles []uint) (uint, error)
+	NotSent(ctx context.Context, caller *Principal) ([]model.UnsentArticle, error)
 
 	// Names are the names of the accounts with these ids, for a reader who may
 	// not list the accounts and still has to see who owns a ticket. An account

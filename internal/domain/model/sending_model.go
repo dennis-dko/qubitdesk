@@ -44,6 +44,16 @@ func (a *Article) NotSent() bool {
 	return a.Sending != nil && a.Sending.State() == SendingFailed
 }
 
+// UnsentArticle is an article that was not sent, as far as somebody is told of it
+// away from its ticket: where it is, when it was written and why it did not go.
+type UnsentArticle struct {
+	ID          uint
+	TicketID    uint
+	TicketTitle string
+	LastError   string
+	CreatedAt   time.Time
+}
+
 // sendingState is where a sending stands, for an answer by mail and a
 // notification by mail alike.
 func sendingState(sentAt, nextAttemptAt *time.Time) SendingState {

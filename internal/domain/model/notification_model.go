@@ -42,6 +42,7 @@ func (m NotificationMail) State() SendingState {
 }
 
 // MaxNotificationsListed bounds how many of an agent's notifications a listing
-// hands out, the latest first. Chosen rather than derived: what somebody was
-// told longer ago than the last hundred times is in the tickets' history.
+// hands out, and how many of the answers that were not sent, the latest first.
+// Chosen rather than derived: what somebody was told longer ago than the last
+// hundred times is in the tickets' history.
 const MaxNotificationsListed = 100

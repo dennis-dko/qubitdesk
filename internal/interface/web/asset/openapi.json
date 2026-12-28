@@ -9134,7 +9134,7 @@
           "me"
         ],
         "summary": "List what I was told",
-        "description": "The latest notifications sent to the caller, the latest first and at most `limit` of them, a hundred unless it says fewer, each worded for them as it was sent - `body` in plain text and `bodyHtml` the same as it was formatted, empty where it was not - and under `unread` how many of all of theirs they have not read. Takes `tickets:read`.",
+        "description": "The latest notifications sent to the caller, the latest first and at most `limit` of them, a hundred unless it says fewer, each worded for them as it was sent - `body` in plain text and `bodyHtml` the same as it was formatted, empty where it was not - and under `unread` how many of all of theirs they have not read. Under `notSent` the latest hundred answers by mail that the mail server turned away for good, of those the caller wrote and those in the tickets they own: the article and its ticket and, as `lastError`, what the server said. One is listed until the caller has read it in its ticket. Takes `tickets:read`.",
         "responses": {
           "200": {
             "description": "The notifications"

@@ -138,6 +138,23 @@ func (s *TicketApplicationService) MarkRead(
 	return uint(len(unread) - len(read)), nil
 }
 
+// NotSent are the answers by mail that were not sent which the caller is told of,
+// the latest first: those they wrote and those in the tickets they own, in the queues
+// they reach, each until they have read it in its ticket.
+func (s *TicketApplicationService) NotSent(ctx context.Context, caller *Principal) ([]model.UnsentArticle, error) {
+	reader := readerOf(caller)
+	if reader == nil {
+		return []model.UnsentArticle{}, nil
+	}
+
+	queues, err := s.queues.GetAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.tickets.NotSent(ctx, *reader, reachedIn(caller, queues), model.MaxNotificationsListed)
+}
+
 // readerOf is the caller as the reader of tickets, or nobody where no account
 // stands behind the request.
 func readerOf(caller *Principal) *model.Reader {

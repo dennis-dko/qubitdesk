@@ -2,12 +2,15 @@ package service_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/infrastructure/mailbox"
 )
 
 // An article is unread by everybody but whoever wrote it, until each says they
@@ -63,6 +66,101 @@ func TestAnArticleIsUnreadUntilItsReaderSaysSo(t *testing.T) {
 	if err != nil || left != 0 || len(unread(f.agent, ticket)) != 0 {
 		t.Errorf("reading the whole ticket leaves %d unread (%v)", left, err)
 	}
+}
+
+// An answer the mail server turns away never reached the customer, so it is told to
+// whoever can see to that: the agent who wrote it and the one whose ticket it is in,
+// each until they have read it there. A colleague beside them finds it unread again in
+// the ticket and is told nothing, and nobody is told of a ticket out of their reach.
+func TestAnAnswerTurnedAwayIsToldToItsAuthorAndToItsTicketsOwner(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	tickets := f.tickets.WithOutgoing(aServer)
+
+	bob, err := f.users.Save(ctx, &model.User{Name: "Bob", Email: "bob@example.com", RoleID: f.agent.Role.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	colleague := &service.Principal{User: bob, Role: f.agent.Role, Roles: f.agent.Roles, Permissions: f.agent.Permissions}
+
+	ticket := f.open(t, f.admin, f.desk, "Printer jams")
+	ticket.OwnerID = &f.admin.User.ID
+
+	placed := func(queue *model.Queue) {
+		t.Helper()
+
+		ticket.QueueID = queue.ID
+		if _, err := f.repo.Update(ctx, ticket, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	placed(f.desk)
+
+	answer, err := tickets.AddArticle(ctx, f.agent, ticket.ID, command.AddArticleCommand{
+		Channel: ptr("email"), Body: ptr("It is fixed."), To: ptr("carl@example.com"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	told := func(whom string, caller *service.Principal, want int) []model.UnsentArticle {
+		t.Helper()
+
+		unsent, err := tickets.NotSent(ctx, caller)
+		if err != nil || len(unsent) != want {
+			t.Errorf("%s is told of %+v (%v), want %d", whom, unsent, err, want)
+		}
+
+		return unsent
+	}
+
+	for _, reader := range []*service.Principal{f.agent, colleague, f.admin} {
+		if _, err := tickets.MarkRead(ctx, reader, ticket.ID, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	told("the author of one that waits", f.agent, 0)
+
+	refusing := func(context.Context, model.OutgoingMail, string, string, []string, []byte) error {
+		return errors.New("550 no such recipient")
+	}
+
+	report, err := service.NewMailOutboxService(f.repo, aServer, mailbox.Compose, mailbox.Recipients, refusing,
+		func(error) bool { return false }).WithClock(func() time.Time { return time.Now().Add(time.Second) }).SendDue(ctx)
+	if err != nil || report.Failed != 1 {
+		t.Fatalf("the sending did %+v (%v), want one given up", report, err)
+	}
+
+	for whom, caller := range map[string]*service.Principal{"its author": f.agent, "the ticket's owner": f.admin} {
+		if unsent := told(whom, caller, 1); len(unsent) == 1 && unsent[0] != (model.UnsentArticle{
+			ID: answer.ID, TicketID: ticket.ID, TicketTitle: "Printer jams",
+			LastError: "550 no such recipient", CreatedAt: answer.CreatedAt,
+		}) {
+			t.Errorf("%s is told %+v", whom, unsent[0])
+		}
+	}
+
+	told("a colleague", colleague, 0)
+	told("nobody", nil, 0)
+
+	marks, err := tickets.Marks(ctx, colleague, ticket)
+	if err != nil || marks[ticket.ID].Unread != 1 {
+		t.Errorf("the ticket is marked %+v for the colleague who had read it (%v), want the answer unread again", marks, err)
+	}
+
+	placed(f.hidden)
+	told("its author, of a ticket out of their reach", f.agent, 0)
+	placed(f.desk)
+
+	if _, err := tickets.MarkRead(ctx, f.agent, ticket.ID, []uint{answer.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	told("its author, who has read it", f.agent, 0)
+	told("the owner, who has not", f.admin, 1)
 }
 
 // A listing finds the tickets with something unread for whoever asks, and marks

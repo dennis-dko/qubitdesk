@@ -13,12 +13,17 @@ import (
 // agent: notifications are about tickets, so reading them takes reading tickets.
 type NotificationHandler struct {
 	notifications *service.NotificationService
+	tickets       service.TicketService
 	authz         *Authorizer
 }
 
 // NewNotificationHandler wires the handler.
-func NewNotificationHandler(notifications *service.NotificationService, authz *Authorizer) *NotificationHandler {
-	return &NotificationHandler{notifications: notifications, authz: authz}
+func NewNotificationHandler(
+	notifications *service.NotificationService,
+	tickets service.TicketService,
+	authz *Authorizer,
+) *NotificationHandler {
+	return &NotificationHandler{notifications: notifications, tickets: tickets, authz: authz}
 }
 
 // NotificationResponse is one thing an agent was told, as it was worded for
@@ -35,10 +40,23 @@ type NotificationResponse struct {
 }
 
 // NotificationListResponse is an agent's latest notifications, the latest
-// first, and how many of all of theirs they have not read.
+// first, how many of all of theirs they have not read, and the answers by mail
+// that were not sent. Those are listed until they are read in their tickets, so
+// they are no part of what is counted or marked here.
 type NotificationListResponse struct {
-	Items  []NotificationResponse `json:"items"`
-	Unread int                    `json:"unread"`
+	Items   []NotificationResponse `json:"items"`
+	Unread  int                    `json:"unread"`
+	NotSent []NotSentResponse      `json:"notSent"`
+}
+
+// NotSentResponse is an answer by mail that was not sent: the article, the ticket
+// it is in and why it did not go, in the mail server's words.
+type NotSentResponse struct {
+	ArticleID   uint      `json:"articleId"`
+	TicketID    uint      `json:"ticketId"`
+	TicketTitle string    `json:"ticketTitle"`
+	LastError   string    `json:"lastError"`
+	CreatedAt   time.Time `json:"createdAt"`
 }
 
 // Mine handles GET /api/v1/me/notifications.
@@ -58,12 +76,25 @@ func (h *NotificationHandler) Mine(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
+	unsent, err := h.tickets.NotSent(c, caller)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	items := make([]NotificationResponse, 0, len(listed))
 	for _, n := range listed {
 		items = append(items, newNotificationResponse(n))
 	}
 
-	return NotificationListResponse{Items: items, Unread: unread}, nil
+	notSent := make([]NotSentResponse, 0, len(unsent))
+	for _, a := range unsent {
+		notSent = append(notSent, NotSentResponse{
+			ArticleID: a.ID, TicketID: a.TicketID, TicketTitle: a.TicketTitle,
+			LastError: a.LastError, CreatedAt: a.CreatedAt,
+		})
+	}
+
+	return NotificationListResponse{Items: items, Unread: unread, NotSent: notSent}, nil
 }
 
 func newNotificationResponse(n model.Notification) NotificationResponse {

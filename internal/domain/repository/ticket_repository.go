@@ -177,6 +177,11 @@ type TicketRepository interface {
 	// tickets, for the tickets that hold any.
 	CountUnread(ctx context.Context, reader model.Reader, ticketIDs []uint) (map[uint]uint, error)
 
+	// NotSent are the articles that were not sent which the reader is told of, the
+	// latest first and at most limit of them: those they wrote and those in the
+	// tickets they own, in the queues given, that they have yet to read.
+	NotSent(ctx context.Context, reader model.Reader, queueIDs []uint, limit int) ([]model.UnsentArticle, error)
+
 	// MarkRead records that the account opened the articles at the moment given.
 	// One it had opened before keeps the moment it was opened first, and one
 	// that is gone is passed over.
