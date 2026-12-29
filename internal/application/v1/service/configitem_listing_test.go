@@ -3,6 +3,7 @@ package service_test
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
@@ -99,6 +100,9 @@ func TestAListingAsksForItemsByWhatTheirStatesMean(t *testing.T) {
 		service.ConfigItemListFilter{Critical: true, IncidentStateIDs: []uint{w.operational}})
 	expect("what is sold and in use", caller,
 		service.ConfigItemListFilter{InUse: true, DeploymentStateIDs: []uint{sold.ID}})
+	expect("what holds two words, the other way round", caller, service.ConfigItemListFilter{Search: " DEPOT old "}, "Old depot")
+	expect("what holds one of two words", caller, service.ConfigItemListFilter{Search: "depot new"})
+	expect("what holds anything between two parts", caller, service.ConfigItemListFilter{Search: "o*d de*t"}, "Old depot")
 
 	computers := holding(5, &model.Role{ID: 2, Name: "Computer Reader", Permissions: []string{model.PermAssetRead},
 		Classes: []model.ClassAccess{{ClassID: w.computer, Level: model.AccessRead}}})
@@ -152,4 +156,27 @@ func TestItemsAreOrderedAsTheirReaderReadsThem(t *testing.T) {
 
 	_, _, err = w.items.List(ctx, w.as(3), service.ConfigItemListFilter{Sort: repository.ConfigItemSort{By: "colour"}})
 	invalidFields(t, err, "sort")
+}
+
+// A search for more than it looks for is refused, by the parameter that asked for it, in a
+// listing and in the counts of one.
+func TestASearchForTooManyWordsOfAnItemIsRefused(t *testing.T) {
+	ctx := context.Background()
+	w := newItemWorld(t)
+
+	for says, search := range map[string]string{
+		"eleven words": strings.Repeat("word ", 11),
+		"a long one":   strings.Repeat("x", 256),
+	} {
+		_, _, err := w.items.List(ctx, w.as(3), service.ConfigItemListFilter{Search: search})
+		invalidFields(t, err, "q")
+
+		if _, err = w.items.Breakdown(ctx, w.as(3), service.ConfigItemListFilter{Search: search}); err == nil {
+			t.Errorf("%s are counted; want them refused", says)
+		}
+	}
+
+	if _, _, err := w.items.List(ctx, w.as(3), service.ConfigItemListFilter{Search: strings.Repeat("word ", 10)}); err != nil {
+		t.Errorf("a search for ten words is refused: %v", err)
+	}
 }

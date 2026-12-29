@@ -109,7 +109,12 @@ func TestItemsAreNarrowedOrderedAndCounted(t *testing.T) {
 			narrowed("what is in either state", repository.ConfigItemFilter{IncidentStateIDs: []uint{broken, working}},
 				"Alpha", "beta", "Delta", "gamma")
 			narrowed("a broken computer with an E", repository.ConfigItemFilter{ClassIDs: []uint{computers},
-				DeploymentStateIDs: []uint{inProduction}, IncidentStateIDs: []uint{broken}, Search: "E"}, "Delta")
+				DeploymentStateIDs: []uint{inProduction}, IncidentStateIDs: []uint{broken}, Words: []string{"E"}}, "Delta")
+			narrowed("what holds two words, the last first", repository.ConfigItemFilter{Words: []string{"TA", "de"}}, "Delta")
+			narrowed("a word of its name and one of its number", repository.ConfigItemFilter{Words: []string{"000", "bet"}}, "beta")
+			narrowed("what holds one of two words", repository.ConfigItemFilter{Words: []string{"delta", "beta"}})
+			narrowed("anything between two parts", repository.ConfigItemFilter{Words: []string{"a*a"}}, "Alpha", "gamma")
+			narrowed("a sign that means anything to a database", repository.ConfigItemFilter{Words: []string{"_"}})
 			narrowed("a sold computer that is broken", repository.ConfigItemFilter{DeploymentStateIDs: []uint{sold},
 				IncidentStateIDs: []uint{broken}})
 

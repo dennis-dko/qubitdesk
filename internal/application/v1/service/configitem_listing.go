@@ -83,9 +83,14 @@ func (s *ConfigItemApplicationService) asked(
 	caller *Principal,
 	filter ConfigItemListFilter,
 ) (repository.ConfigItemFilter, bool, error) {
+	words, err := searchedWords("q", filter.Search)
+	if err != nil {
+		return repository.ConfigItemFilter{}, false, err
+	}
+
 	asked := repository.ConfigItemFilter{
 		ClassIDs: filter.ClassIDs, DeploymentStateIDs: filter.DeploymentStateIDs, IncidentStateIDs: filter.IncidentStateIDs,
-		Search: filter.Search, ContactID: filter.ContactID, OrganisationID: filter.OrganisationID,
+		Words: words, ContactID: filter.ContactID, OrganisationID: filter.OrganisationID,
 	}
 
 	some := true

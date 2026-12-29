@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"slices"
-	"strings"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -218,15 +217,11 @@ func (s *TicketApplicationService) searched(
 }
 
 // searchedText is a text as the words tickets are searched for, nil where it has
-// none, and refused where it is longer or has more of them than one search takes.
+// none; see searchedWords.
 func searchedText(text string) (*repository.TicketText, error) {
-	words := strings.Fields(text)
-	if len(words) == 0 {
-		return nil, nil
-	}
-
-	if len(words) > MaxTicketTextWords || len(text) > maxTicketText {
-		return nil, apperror.InvalidFields("text")
+	words, err := searchedWords("text", text)
+	if err != nil || len(words) == 0 {
+		return nil, err
 	}
 
 	return &repository.TicketText{Words: words}, nil

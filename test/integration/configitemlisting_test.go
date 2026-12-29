@@ -5,6 +5,7 @@ package integration
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -92,6 +93,9 @@ func TestAssetsAreListedAndCountedAsTheyAreAskedForOverHTTP(t *testing.T) {
 	expect(admin, path("class=", laptop.ClassID, ",", depot.ClassID, "&inUse=true&sort=class&order=desc"), 3,
 		"Depot", "laptop", "Server")
 	expect(admin, path("incidentState=", doing("incident"), "&deploymentState=", deployed("production")), 1, "Server")
+	expect(admin, "q=TER+prin", 1, "Printer")
+	expect(admin, "q=s*r", 1, "Server")
+	expect(admin, path("q=", printer.Number, "+PRINTER"), 1, "Printer")
 
 	if got, want := counted(admin, "critical=true"), []configItemCount{
 		{laptop.ClassID, deployed("production"), doing("incident"), 1},
@@ -150,6 +154,7 @@ func TestAssetsAreListedAndCountedAsTheyAreAskedForOverHTTP(t *testing.T) {
 	for asked, name := range map[string]string{
 		"sort=colour": "sort", "order=up": "order", "critical=yes": "critical", "inUse=false": "inUse",
 		"class=computer": "class", "deploymentState=x": "deploymentState", "incidentState=-1": "incidentState",
+		"q=" + strings.Repeat("word+", 11): "q",
 	} {
 		refused := admin.api(http.MethodGet, "/cmdb/items?"+asked, nil)
 		if refused.Status != http.StatusBadRequest || !slices.Equal(refusalOf(t, refused).Param, []string{name}) {

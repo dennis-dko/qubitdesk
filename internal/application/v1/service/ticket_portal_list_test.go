@@ -162,7 +162,7 @@ func TestACustomersListIsOrderedOnlyByWhatTheyAreShown(t *testing.T) {
 	}
 
 	_, _, err = f.tickets.PortalTickets(ctx, f.customer, service.PortalTicketFilter{
-		Text: strings.Repeat("word ", service.MaxTicketTextWords+1),
+		Text: strings.Repeat("word ", service.MaxSearchWords+1),
 	})
 	if detail, ok := apperror.Detail(err); !ok || !slices.Equal(detail.Fields, []string{"text"}) {
 		t.Errorf("a search for more words than one looks for answered %v; want it refused", err)

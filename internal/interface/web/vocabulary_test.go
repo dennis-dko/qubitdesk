@@ -358,9 +358,10 @@ func fieldNames(t *testing.T) map[string]string {
 // through refusedStep, and the ones handed to a reader that refuses with the name
 // it was given - parseUint, which an export's ids went through once CodeQL asked
 // for them to be read at the width of a uint, the readers of a path or a query
-// parameter beside it in the rest package, and readText, which reads every text
-// that can be formatted. A reader of parameters left out here is a listing that
-// refuses by a word no screen says: the ticket list's own did.
+// parameter beside it in the rest package, readText, which reads every text that
+// can be formatted, and searchedWords, which takes a search apart. A reader of
+// parameters left out here is a listing that refuses by a word no screen says:
+// the ticket list's own did.
 func rejectedFields(t *testing.T) map[string]struct{} {
 	t.Helper()
 
@@ -374,7 +375,7 @@ func rejectedFields(t *testing.T) map[string]struct{} {
 		regexp.MustCompile(`refusedCondition\(([^)]*)\)`),
 		regexp.MustCompile(`(?:parseUint|pathDate|queryUints?|paramUint|uintsIn|queryAgent|strictInt)` +
 			`\([^,]+,\s*([^)]*)\)`),
-		regexp.MustCompile(`readText\(([^)]*)\)`),
+		regexp.MustCompile(`(?:readText|searchedWords)\(([^)]*)\)`),
 	}
 	literal := regexp.MustCompile(`"([a-zA-Z][a-zA-Z0-9]*)"`)
 

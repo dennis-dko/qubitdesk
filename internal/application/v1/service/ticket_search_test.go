@@ -157,7 +157,7 @@ func TestASearchItCannotAnswerIsRefused(t *testing.T) {
 	for field, filter := range map[string]service.TicketListFilter{
 		"createdTo": {Created: service.Days{First: day(21), Last: day(20)}},
 		"changedTo": {Changed: service.Days{First: day(21), Last: day(20)}},
-		"text":      {Text: strings.Repeat("word ", service.MaxTicketTextWords+1)},
+		"text":      {Text: strings.Repeat("word ", service.MaxSearchWords+1)},
 		"sort":      {Sort: service.TicketListFilter{}.Sort},
 	} {
 		if field == "sort" {
@@ -171,8 +171,8 @@ func TestASearchItCannotAnswerIsRefused(t *testing.T) {
 		}
 	}
 
-	words := strings.TrimSpace(strings.Repeat("word ", service.MaxTicketTextWords))
+	words := strings.TrimSpace(strings.Repeat("word ", service.MaxSearchWords))
 	if _, _, err := f.tickets.ListTickets(ctx, f.agent, service.TicketListFilter{Text: words}); err != nil {
-		t.Errorf("searching for %d words was refused: %v", service.MaxTicketTextWords, err)
+		t.Errorf("searching for %d words was refused: %v", service.MaxSearchWords, err)
 	}
 }

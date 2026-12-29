@@ -122,9 +122,9 @@ func itemsAllowed(filter repository.ConfigItemFilter) (string, []any) {
 		}
 	}
 
-	if search := strings.TrimSpace(filter.Search); search != "" {
+	for _, word := range filter.Words {
 		where = append(where, "(LOWER(name) LIKE ? ESCAPE '!' OR number LIKE ? ESCAPE '!')")
-		pattern := "%" + strings.ToLower(likeLiteral(search)) + "%"
+		pattern := likePattern(word)
 		args = append(args, pattern, pattern)
 	}
 

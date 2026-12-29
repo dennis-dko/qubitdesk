@@ -97,8 +97,6 @@ func (r *ConfigItemRepository) Breakdown(
 
 // allowed is every item a filter allows, in no order it says.
 func (r *ConfigItemRepository) allowed(filter repository.ConfigItemFilter) []*model.ConfigItem {
-	search := strings.ToLower(strings.TrimSpace(filter.Search))
-
 	return slices.DeleteFunc(r.items.all(), func(item *model.ConfigItem) bool {
 		for _, narrowed := range []struct {
 			ids []uint
@@ -112,8 +110,10 @@ func (r *ConfigItemRepository) allowed(filter repository.ConfigItemFilter) []*mo
 			}
 		}
 
-		if search != "" && !strings.Contains(strings.ToLower(item.Name), search) && !strings.Contains(item.Number, search) {
-			return true
+		for _, word := range filter.Words {
+			if word = strings.ToLower(word); !holds(item.Name, word) && !holds(item.Number, word) {
+				return true
+			}
 		}
 
 		return (filter.ContactID != 0 || filter.OrganisationID != 0) &&

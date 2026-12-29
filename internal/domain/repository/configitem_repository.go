@@ -17,8 +17,10 @@ type ConfigItemFilter struct {
 	DeploymentStateIDs []uint
 	IncidentStateIDs   []uint
 
-	// Search narrows it to items whose name or number holds the words.
-	Search string
+	// Words narrow it to items whose name or number holds every one of them, case
+	// aside and not all in the same one. An asterisk in a word stands for whatever
+	// is said there.
+	Words []string
 
 	// ContactID and OrganisationID narrow it to items that name the contact or the
 	// organisation - either of them, where both are given - as the version they

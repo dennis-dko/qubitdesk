@@ -11160,7 +11160,7 @@
           "assets"
         ],
         "summary": "List the assets",
-        "description": "Needs `assets:read`, and lists the assets of the classes the caller's roles reach. A page of them, narrowed by class and by either state, to those that are `critical` or still `inUse`, to those whose name or number holds `q`, and to those of somebody with `contact` and `organisation`; `totalCount` is how many the filter allows. They come by name unless `sort` says otherwise, a class and a state being ordered by what the caller's language calls it.",
+        "description": "Needs `assets:read`, and lists the assets of the classes the caller's roles reach. A page of them, narrowed by class and by either state, to those that are `critical` or still `inUse`, to those whose name or number holds every word of `q`, and to those of somebody with `contact` and `organisation`; `totalCount` is how many the filter allows. They come by name unless `sort` says otherwise, a class and a state being ordered by what the caller's language calls it.",
         "parameters": [
           {
             "name": "class",
@@ -11208,7 +11208,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Words in the name or the number"
+            "description": "Only assets holding each of up to ten words in the name or the number, an asterisk in a word standing for anything"
           },
           {
             "name": "contact",
@@ -11392,7 +11392,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Words in the name or the number"
+            "description": "Only assets holding each of up to ten words in the name or the number, an asterisk in a word standing for anything"
           },
           {
             "name": "contact",

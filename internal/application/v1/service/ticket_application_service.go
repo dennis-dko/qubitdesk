@@ -144,11 +144,6 @@ type Days struct {
 	Last  *time.Time
 }
 
-// MaxTicketTextWords bounds the words one search of what tickets say looks
-// for. Chosen rather than derived: every word is a search of every article the
-// caller reaches, and a dozen words is a sentence rather than a search.
-const MaxTicketTextWords = 10
-
 // DefaultTicketPage and MaxTicketPage bound a page of tickets. A limit above the
 // maximum is refused rather than quietly lowered: a list that does not match what
 // was asked for is worse than a plain no.
@@ -351,10 +346,6 @@ func (s *TicketApplicationService) WithMetrics(recorder Recorder) *TicketApplica
 
 	return s
 }
-
-// maxTicketText bounds the text one search of what tickets say is given, as
-// the search field does.
-const maxTicketText = 255
 
 // readerZone is the zone the caller reads a calendar in: their own, or the
 // installation's while they have chosen none.
