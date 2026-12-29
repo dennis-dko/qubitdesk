@@ -224,7 +224,9 @@ func makeSQLiteWait() {
 // WAL lets readers and the writer proceed at once, and it persists in the
 // database file rather than in the connection, so setting it once is enough.
 // Concurrent *writers* still serialise, and that is what makeSQLiteWait covers:
-// they now queue instead of one of them being refused.
+// they now queue instead of one of them being refused. A transaction does only
+// where it asks for the write lock before it reads anything, which sqldb sees to
+// (beginToWrite): one that has read and is refused by then is not made to wait.
 func tuneSQLite(app *gofr.App, db container.DB, dialect string) {
 	if dialect != "sqlite" || unavailable(db) {
 		return

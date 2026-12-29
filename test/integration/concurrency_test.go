@@ -112,6 +112,51 @@ func TestConcurrentWritesAreServedRatherThanRefused(t *testing.T) {
 	}
 }
 
+// Changes that read their record before they write it have to be served as well, and
+// a busy timeout does not see to that. A transaction beginning with a read keeps to
+// the moment it read at, and once somebody else has written since then, SQLite
+// refuses its first write on the spot: waiting would not bring that moment back. An
+// asset's next version is written that way, and of six people changing an asset each
+// at once more than half were refused, while every token above was served.
+func TestChangesThatReadFirstAreServedRatherThanRefused(t *testing.T) {
+	t.Parallel()
+
+	a, admin, _ := startWithWorker(t)
+
+	const people, each = 6, 5
+
+	offices := make([]configItem, people)
+	for i := range offices {
+		offices[i] = itemOf(t, admin, "location", fmt.Sprintf("Office %d", i), nil)
+	}
+
+	answers := make(chan response, people*each)
+
+	for _, office := range offices {
+		go func() {
+			for attempt := range each {
+				answers <- admin.api(http.MethodPost, path("/cmdb/items/", office.ID, "/versions"), map[string]any{
+					"name": fmt.Sprintf("%s, floor %d", office.Name, attempt+1), "data": office.Version.Data,
+					"deploymentStateId": office.DeploymentStateID, "incidentStateId": office.IncidentStateID,
+				})
+			}
+		}()
+	}
+
+	var refused []string
+
+	for range people * each {
+		if r := <-answers; r.Status != http.StatusCreated {
+			refused = append(refused, fmt.Sprintf("%d %s", r.Status, r.Body))
+		}
+	}
+
+	if len(refused) > 0 {
+		t.Errorf("%d of %d changes made at once were refused, the first with %s\n\napplication log:\n%s",
+			len(refused), people*each, refused[0], a.log())
+	}
+}
+
 // A write racing a sign-in, which is the collision the greeting introduced: it
 // records that the introduction has been seen, and the next thing the person does
 // is another write.

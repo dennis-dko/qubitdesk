@@ -69,7 +69,7 @@ func (b base) withTx(ctx context.Context, fn func(tx base) error) error {
 		return fn(b)
 	}
 
-	tx, err := beginner.BeginTx(ctx, nil)
+	tx, err := b.beginToWrite(ctx, beginner)
 	if err != nil {
 		return err
 	}
@@ -83,6 +83,34 @@ func (b base) withTx(ctx context.Context, fn func(tx base) error) error {
 	}
 
 	return tx.Commit()
+}
+
+// beginToWrite begins a transaction that is going to write, and on SQLite takes the
+// write lock with it, before fn has read anything.
+//
+// A transaction there sees the database as it was at its first read, and once
+// somebody else has written since, SQLite refuses its first write on the spot as
+// locked. The busy timeout main gives every connection does not wait then, because
+// waiting would not bring that moment back: of six people changing an asset each at
+// once more than half were refused. Asked for the lock while it has read nothing,
+// SQLite does wait.
+//
+// BeginTx has no word for it - the driver reads it from the connection string, which
+// GoFr writes - so the transaction it began is ended, still empty, and one that
+// writes begun in its place.
+func (b base) beginToWrite(ctx context.Context, beginner txBeginner) (*sql.Tx, error) {
+	tx, err := beginner.BeginTx(ctx, nil)
+	if err != nil || b.dialect != DialectSQLite {
+		return tx, err
+	}
+
+	if _, err := tx.ExecContext(ctx, "COMMIT; BEGIN IMMEDIATE"); err != nil {
+		_ = tx.Rollback()
+
+		return nil, err
+	}
+
+	return tx, nil
 }
 
 // Rebind rewrites the '?' placeholders used throughout this package into the
