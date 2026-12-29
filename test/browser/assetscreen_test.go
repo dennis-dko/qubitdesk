@@ -32,6 +32,10 @@ const aLaptopChangedOnce = makeAPlace + changeTheVendor + `
 // screenAndAddress is the screen on show and the address that names it.
 const screenAndAddress = `document.querySelector('.view:not([hidden])').id.slice(5) + ' ' + location.hash`
 
+// whereTheReaderIs is the screen on show and its address, what has the focus there - a link by
+// where it leads - and what the browser's tab says.
+const whereTheReaderIs = `[` + screenAndAddress + `, document.activeElement.id || document.activeElement.hash, document.title].join(' | ')`
+
 // versionsListed reads the versions of the open asset as they are listed, each with whether
 // what it held is folded out.
 const versionsListed = `JSON.stringify([...document.querySelectorAll('#table-asset-versions > tbody > tr:not(.fold-out)')].map((row) =>
@@ -111,13 +115,9 @@ func TestAnAssetIsReadOnAScreenOfItsOwn(t *testing.T) {
 	p.waitForText("#table-asset tbody", "Erika laptop")
 	p.run("press the laptop's class", p.click(`#table-asset tbody tr:first-child td[data-column="class"]`))
 
-	const (
-		stands = `[document.querySelector('.view:not([hidden])').id, location.hash,
-			document.activeElement.id || document.activeElement.hash, document.title].join(' ')`
-		laptop = "view-asset #assets/2 asset-heading Erika laptop – A#00000002 – QubitDesk"
-	)
+	const laptop = "asset #assets/2 | asset-heading | Erika laptop – A#00000002 – QubitDesk"
 
-	p.waitEvaluates("the laptop on its screen", stands, laptop)
+	p.waitEvaluates("the laptop on its screen", whereTheReaderIs, laptop)
 
 	var when struct{ Made, Changed, Defined string }
 
@@ -171,10 +171,10 @@ func TestAnAssetIsReadOnAScreenOfItsOwn(t *testing.T) {
 	says(2, "Acme")
 
 	p.reload()
-	p.waitEvaluates("the laptop after a reload", stands, laptop)
+	p.waitEvaluates("the laptop after a reload", whereTheReaderIs, laptop)
 	expect("after a reload,", listed("false"))
 	p.run("back to the list", p.click("#asset-close"))
-	p.waitEvaluates("where that leads", stands, "view-assets #assets #assets/2 Assets: Overview – QubitDesk")
+	p.waitEvaluates("where that leads", whereTheReaderIs, "assets #assets | #assets/2 | Assets: Overview – QubitDesk")
 }
 
 // What an asset holds is laid out as its class asks for it: section by section, what occurs
@@ -374,7 +374,7 @@ func TestAnAssetsAddressLeadsToWhatItNames(t *testing.T) {
 
 	p.evalJSON(`JSON.stringify(Object.fromEntries(assetLists.classes.map(({ name, id }) => [name, String(id)])))`, &class)
 
-	for _, c := range []struct{ address, leads, heading string }{
+	p.followEach([]addressed{
 		{"assets/2", "asset #assets/2", "A#00000002 – Erika laptop"},
 		{"assets/2/edit", "asset-form #assets/2/edit", "Asset (Erika laptop)"},
 		{"assets/2/copy", "asset-form #assets/2/copy?class=" + class["computer"], "Asset (Computer)"},
@@ -387,23 +387,7 @@ func TestAnAssetsAddressLeadsToWhatItNames(t *testing.T) {
 		{"assets/404/copy", "assets #assets", ""},
 		{"assets/2/nonsense", "assets #assets", ""},
 		{"assets/nonsense", "assets #assets", ""},
-	} {
-		for how, ask := range map[string]func(){
-			"typed": func() { p.goToAddress(c.address) },
-			"loaded": func() {
-				p.run("stand on "+c.address, chromedp.Evaluate(
-					"history.replaceState(null, '', "+jsString("#"+c.address)+")", nil))
-				p.reload()
-			},
-		} {
-			ask()
-			p.waitEvaluates("#"+c.address+" "+how, screenAndAddress, c.leads)
-
-			if view, _, _ := strings.Cut(c.leads, " "); c.heading != "" {
-				p.waitEvaluates("what #"+c.address+" "+how+" is headed", `document.querySelector('#view-`+view+` h2[tabindex]').textContent`, c.heading)
-			}
-		}
-	}
+	})
 
 	p.goToAddress("assets/nonsense")
 	p.waitForText("#toast", "There is nothing at this address.")

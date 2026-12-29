@@ -102,7 +102,7 @@ func TestAnAddressLeadsToWhatItNames(t *testing.T) {
 	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
 		await send('/tickets', { title: 'Alpha printer', queueId: desk.id, body: 'It jams.' });`)
 
-	for _, c := range []struct{ address, leads, heading string }{
+	p.followEach([]addressed{
 		{"tickets/1", "ticket #tickets/1", "Alpha printer"},
 		{"tickets/new", "ticket-form #tickets/new", "Open a ticket"},
 		{"tickets/1/edit", "ticket-form #tickets/1/edit", "Correct Ticket#"},
@@ -117,7 +117,24 @@ func TestAnAddressLeadsToWhatItNames(t *testing.T) {
 		{"tickets?colour=red", "tickets #tickets", ""},
 		{"tickets?state=new", "tickets #tickets", ""},
 		{"changes?text=printer", "changes #changes", ""},
-	} {
+	})
+
+	p.goToAddress("tickets/404")
+	p.waitForText("#toast", "not found")
+	p.goToAddress("tickets?state=new")
+	p.waitForText("#toast", "State")
+}
+
+// addressed is an address, the screen and the address it leads to, and what that screen is
+// headed where it is a record's.
+type addressed struct{ address, leads, heading string }
+
+// followEach asks for every address twice, typed over the one on show and loaded with the
+// page, and waits for where it leads.
+func (p *page) followEach(addresses []addressed) {
+	p.t.Helper()
+
+	for _, c := range addresses {
 		for how, ask := range map[string]func(){
 			"typed": func() { p.goToAddress(c.address) },
 			"loaded": func() {
@@ -127,18 +144,13 @@ func TestAnAddressLeadsToWhatItNames(t *testing.T) {
 			},
 		} {
 			ask()
-			p.waitEvaluates("#"+c.address+" "+how, `document.querySelector('.view:not([hidden])').id.slice(5) + ' ' + location.hash`, c.leads)
+			p.waitEvaluates("where #"+c.address+" "+how+" leads", screenAndAddress, c.leads)
 
 			if view, _, _ := strings.Cut(c.leads, " "); c.heading != "" {
-				p.waitForText("#view-"+view+" h2", c.heading)
+				p.waitForText("#view-"+view+` h2[tabindex="-1"]`, c.heading)
 			}
 		}
 	}
-
-	p.goToAddress("tickets/404")
-	p.waitForText("#toast", "not found")
-	p.goToAddress("tickets?state=new")
-	p.waitForText("#toast", "State")
 }
 
 // articleInHand is the address of the ticket that is open, the article whose heading has the
