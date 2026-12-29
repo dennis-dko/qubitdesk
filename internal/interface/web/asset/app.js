@@ -610,7 +610,7 @@ const FIELD_NAMES = {
   order: 'Direction',
   organisation: 'Organisation',
   organisationId: 'Organisation',
-  organisationIds: 'Further organisations',
+  organisationIds: 'Organisations',
   organisations: 'Organisations',
   otherEmails: 'Other email addresses',
   overdue: 'Only overdue tickets',
@@ -4161,9 +4161,10 @@ function valuesOf(form) {
       continue;
     }
 
-    // Where several can be chosen of a list, its value is the first of them alone.
+    // Where several can be chosen of a list, its value is the first of them alone - and which
+    // they are, not the order a search left them standing in.
     values[field.name] = field.type === 'select-multiple'
-      ? chosenIn(field).map((entry) => entry.value) : field.draft ?? field.value;
+      ? chosenIn(field).map((entry) => entry.value).sort() : field.draft ?? field.value;
   }
 
   return values;
@@ -10502,10 +10503,11 @@ function drawTicketFields(form, ticket) {
  * Draws the controls of a record's dynamic fields into the box of its form:
  * every field kept on its kind that is still offered and, on a correction,
  * every one the record holds a value of, retired or not, because a value may
- * stay - an option taken off its field among them. Drawn anew only when that
- * changes, because every date field is drawn in the reader's convention for
- * good; what the record holds is filled in every time, and kept beside the
- * controls so that a correction sends only what changed.
+ * stay - an option taken off its field among them. One the form has a place for,
+ * named in data-field, stands there. Drawn anew only when that changes, because
+ * every date field is drawn in the reader's convention for good; what the record
+ * holds is filled in every time, and kept beside the controls so that a
+ * correction sends only what changed.
  */
 function drawFieldControls(form, box, object, held = {}) {
   if (!box) return;
@@ -10519,15 +10521,34 @@ function drawFieldControls(form, box, object, held = {}) {
   // its fields are called.
   const drawn = JSON.stringify([activeLanguage(), fields]);
   if (box.dataset.drawn !== drawn) {
-    box.replaceChildren(...fields.flatMap(fieldControls));
-    enhanceDateFields(box);
+    const places = $$('[data-field]', form);
+
+    for (const each of [box, ...places]) each.replaceChildren();
+    for (const field of fields) {
+      (places.find(({ dataset }) => dataset.field === field.name) ?? box).append(...fieldControls(field));
+    }
+    for (const each of [box, ...places]) enhanceDateFields(each);
+
     box.dataset.drawn = drawn;
   }
 
   for (const field of fields) fillFieldControls(form, field, held[field.name] ?? []);
 
   box.dataset.held = JSON.stringify(held);
-  box.hidden = fields.length === 0;
+  box.hidden = !box.children.length;
+}
+
+/** Draws them again for a reader who chose another language, holding what is filled in. */
+function drawFieldControlsAgain(form, box, object) {
+  const [language] = JSON.parse(box.dataset.drawn || '[]');
+  if (language === activeLanguage()) return;
+
+  const filled = cache.dynamicFields
+    .filter((field) => field.object === object && form.elements[`dynamic.${field.name}`])
+    .map((field) => [field, fieldValuesOf(form, field)]);
+
+  drawFieldControls(form, box, object, JSON.parse(box.dataset.held || '{}'));
+  for (const [field, values] of filled) fillFieldControls(form, field, values);
 }
 
 /** What a ticket's form sends of its dynamic fields; see fieldsSent. */
@@ -10559,6 +10580,20 @@ function fieldsSent(form, box, object, correcting) {
   return Object.keys(fields).length ? { fields } : {};
 }
 
+/**
+ * What a record like another one starts with of its dynamic fields: the values that one `held` in
+ * the fields still offered, and of a list's those it still offers.
+ */
+function fieldsStillOffered(object, held = {}) {
+  return Object.fromEntries(cache.dynamicFields
+    .filter((field) => field.object === object && field.valid && held[field.name])
+    .map((field) => {
+      const gone = optionsNoLongerOffered(field, held[field.name]).map(({ key }) => key);
+
+      return [field.name, held[field.name].filter((value) => !gone.includes(value))];
+    }));
+}
+
 /** A dynamic field's values as a reader is shown them: an option by its words, a day and a moment as dates are. */
 function shownFieldValues(field, values) {
   return values.map((value) => {
@@ -10573,13 +10608,13 @@ function shownFieldValues(field, values) {
 }
 
 /**
- * What a ticket's dynamic fields hold, as facts by the fields' names: every one it
+ * What the dynamic fields of a record hold, as facts by the fields' names: every one it
  * holds a value of, by its label, in the fields' order - and by its name where the
  * reader's list does not have it.
  */
-function ticketFieldFacts(ticket) {
-  const held = ticket.fields ?? {};
-  const known = cache.dynamicFields.filter((field) => field.object === 'ticket' && held[field.name]?.length);
+function fieldFacts(object, record) {
+  const held = record.fields ?? {};
+  const known = cache.dynamicFields.filter((field) => field.object === object && held[field.name]?.length);
   const unknown = Object.keys(held).filter((name) => !known.some((field) => field.name === name)).sort();
 
   return new Map([
@@ -10619,24 +10654,15 @@ const SEARCHED_KINDS = {
 
 /**
  * Every searched choice: its form, its search box, its select, what it names,
- * and what it says while it names nothing. A filter finds retired entries as
- * well, because their contacts are still there to be found; a form offers only
- * what may still be chosen.
+ * and what it says while it names nothing - or, for one of several, what follows
+ * from which are `chosen`. Only what may still be chosen is offered.
  */
 const SEARCHED = {
-  contactFilterOrganisation: {
-    form: '#form-contact-filter', search: 'organisationSearch', select: 'organisation', kind: 'organisation',
-    retired: true, none: () => t('customer.everyOrganisation', 'every organisation'),
-  },
-  contactOrganisation: {
-    form: '#form-contact', search: 'organisationSearch', select: 'organisationId', kind: 'organisation',
-    none: () => t('ticket.nobody', 'nobody'),
-  },
   // Several of them, chosen in one list that keeps what is chosen whatever a
-  // search finds: the organisations a contact belongs to beside its primary.
-  contactMoreOrganisations: {
-    form: '#form-contact', search: 'moreOrganisationSearch', select: 'organisationIds', kind: 'organisation',
-    multiple: true,
+  // search finds, with one of those its primary.
+  contactOrganisations: {
+    form: '#form-contact', search: 'organisationSearch', select: 'organisationIds', kind: 'organisation',
+    multiple: true, chosen: () => offerPrimaryOrganisation(),
   },
   ticketContact: {
     form: '#form-ticket', search: 'contactSearch', select: 'contactId', kind: 'contact',
@@ -10715,6 +10741,8 @@ function offerFoundToChooseSeveral(name, select, keep) {
   fillSelect(select, choices, { labelKey: 'label', valueKey: 'value' });
 
   for (const option of select.options) option.selected = kept.some((entry) => entry.value === option.value);
+
+  SEARCHED[name].chosen?.();
 }
 
 /**
@@ -10732,8 +10760,7 @@ async function searchChoices(name) {
   cache.found[name] = search;
 
   const kind = SEARCHED_KINDS[choice.kind];
-  const query = new URLSearchParams({ limit: String(SEARCH_OFFERS), ...choice.path ? {} : kind.asks });
-  if (!choice.retired) query.set('valid', 'true');
+  const query = new URLSearchParams({ limit: String(SEARCH_OFFERS), valid: 'true', ...choice.path ? {} : kind.asks });
 
   const words = form.elements[choice.search].value.trim();
   if (words) query.set('q', words);
@@ -10755,307 +10782,6 @@ function wireSearches() {
       typing = setTimeout(() => searchChoices(name).catch((err) => toastFailure(err)), 300);
     });
   }
-}
-
-// --------------------------------------------------------------- customers
-
-/**
- * The two cards of the customer screen - organisations and contacts - each a
- * table and one form that makes an entry or corrects one, told apart by the
- * hidden id as every form here is.
- */
-const CUSTOMER_FORMS = {
-  organisation: {
-    path: '/organisations',
-    fields: ['name', 'number', 'url', 'street', 'postalCode', 'city', 'country', 'note'],
-    focus: 'name',
-    create: ['customer.organisationCreate', 'Add an organisation'],
-    editing: (entry) => t('customer.organisationEdit', 'Edit the organisation {0}').replace('{0}', entry.name),
-    created: () => t('msg.organisationCreated', 'Organisation created'),
-    saved: () => t('msg.organisationSaved', 'Organisation saved'),
-  },
-  contact: {
-    path: '/contacts',
-    fields: ['title', 'firstName', 'lastName', 'email', 'phone', 'mobile', 'fax', 'street', 'postalCode', 'city',
-      'country', 'note'],
-    focus: 'firstName',
-    create: ['customer.contactCreate', 'Add a contact'],
-    editing: (entry) => t('customer.contactEdit', 'Edit the contact {0}').replace('{0}', entry.name),
-    created: () => t('msg.contactCreated', 'Contact created'),
-    saved: () => t('msg.contactSaved', 'Contact saved'),
-  },
-};
-
-/** How many entries a customer card lists before it asks for a narrower search. */
-const CUSTOMER_PAGE = 50;
-
-/**
- * Fills the customer screen, for whoever may read customers, and its choices of
- * organisation where nobody is filling them in.
- */
-async function loadCustomers() {
-  if (!can('customers:read')) return;
-
-  for (const kind of Object.keys(CUSTOMER_FORMS)) {
-    const form = $(`#form-${kind}`);
-    if (form && !beingEdited(form) && !form.elements.id.value) drawFieldControls(form, $(`#${kind}-fields`, form), kind);
-  }
-
-  await Promise.all([
-    loadOrganisationPage(),
-    loadContactPage(),
-    beingEdited($('#form-contact-filter')) ? null : searchChoices('contactFilterOrganisation'),
-    beingEdited($('#form-contact')) ? null : searchChoices('contactOrganisation'),
-    beingEdited($('#form-contact')) ? null : searchChoices('contactMoreOrganisations'),
-  ]);
-}
-
-/** Says, under a card's table, when the search found more than it lists. */
-function customerOverflow(line, shown, total) {
-  if (!line) return;
-
-  line.textContent = total > shown
-    ? fillIn(t('customer.more', 'Showing {0} of {1} - narrow the search to find the rest.'), [shown, total])
-    : '';
-}
-
-/** Reads the organisations the search asks for, and draws them. */
-async function loadOrganisationPage() {
-  const tbody = $('#table-organisation tbody');
-  const filter = $('#form-organisation-filter');
-  if (!tbody || !filter) return;
-
-  const query = new URLSearchParams({ limit: String(CUSTOMER_PAGE), ...SEARCHED_KINDS.organisation.asks });
-  if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
-
-  const newest = beginLoad(tbody);
-  const page = await api(`/organisations?${query}`);
-  if (!newest()) return;
-
-  const items = page?.items ?? [];
-
-  fillTable(tbody, items.map(organisationRow), 5, t('customer.organisationsEmpty', 'No organisations.'));
-  customerOverflow($('#organisation-overflow'), items.length, page?.totalCount ?? 0);
-}
-
-/** One organisation as a row of its table. */
-function organisationRow(organisation) {
-  return el('tr', { 'data-record': String(organisation.id) },
-    el('td', { class: 'text', text: organisation.name }),
-    el('td', { class: 'text', text: organisation.number || '–' }),
-    el('td', { class: 'text' }, organisation.url
-      ? el('a', { href: organisation.url, text: organisation.url, target: '_blank', rel: 'noopener noreferrer' })
-      : '–'),
-    el('td', { text: validityWord(organisation) }),
-    el('td', { class: 'actions' },
-      el('button', {
-        class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'),
-        onclick: () => editCustomer('organisation', organisation).catch((err) => toastFailure(err)),
-      }),
-      deleteButton({
-        label: `${t('field.organisationId', 'Organisation')} "${organisation.name}"`,
-        path: `/organisations/${organisation.id}`,
-        message: t('msg.organisationDeleted', 'Organisation deleted'),
-        after: refreshAll,
-        things: THINGS.organisations,
-      })),
-  );
-}
-
-/** Reads the contacts the search asks for, and draws them. */
-async function loadContactPage() {
-  const tbody = $('#table-contact tbody');
-  const filter = $('#form-contact-filter');
-  if (!tbody || !filter) return;
-
-  const query = new URLSearchParams({ limit: String(CUSTOMER_PAGE), ...SEARCHED_KINDS.contact.asks });
-  if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
-  if (filter.elements.organisation.value) query.set('organisation', filter.elements.organisation.value);
-
-  const newest = beginLoad(tbody);
-  const page = await api(`/contacts?${query}`);
-  if (!newest()) return;
-
-  const items = page?.items ?? [];
-
-  fillTable(tbody, items.map(contactRow), 7, t('customer.contactsEmpty', 'No contacts.'));
-  customerOverflow($('#contact-overflow'), items.length, page?.totalCount ?? 0);
-}
-
-/** One contact as a row of its table. */
-function contactRow(contact) {
-  return el('tr', { 'data-record': String(contact.id) },
-    el('td', { class: 'text', text: contact.name }),
-    el('td', { class: 'text', text: contact.email || '–' }),
-    el('td', { class: 'text', text: contact.phone || '–' }),
-    el('td', { class: 'text', text: contact.organisationName || '–' }),
-    el('td', { text: portalColumn(contact) }),
-    el('td', { text: validityWord(contact) }),
-    el('td', { class: 'actions' },
-      el('button', {
-        class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'),
-        onclick: () => editCustomer('contact', contact).catch((err) => toastFailure(err)),
-      }),
-      ...(can('customers:write') && !followsItsAccount(contact) ? portalActions(contact) : []),
-      deleteButton({
-        label: `${t('field.contactId', 'Contact')} "${contact.name}"`,
-        path: `/contacts/${contact.id}`,
-        message: t('msg.contactDeleted', 'Contact deleted'),
-        after: refreshAll,
-        ask: () => deleteContact(contact),
-        things: THINGS.contacts,
-      })),
-  );
-}
-
-/**
- * Whether a contact follows the account it hangs on: one of the staff's or the
- * directory's, which only whoever administers accounts changes - so the contact
- * keeper renames it not, deletes it not and gives it no portal.
- */
-function followsItsAccount(contact) {
-  return Boolean(contact.hasAccount && !contact.hasPortalAccount);
-}
-
-/** What a contact's row says about the account it hangs on, if any. */
-function portalColumn(contact) {
-  if (contact.hasPortalAccount) return t('catalog.validYes', 'yes');
-  if (contact.hasAccount) return t('customer.staffAccount', 'staff');
-
-  return t('catalog.validNo', 'no');
-}
-
-/**
- * What a contact's row offers about the portal: access for one without it, and
- * for one with it a new password or taking it away. Only for whoever keeps the
- * customers, who is the one the server lets do it.
- *
- * Taking it away is a plain link, red only in the question it asks: a row's
- * checkbox deletes what the row's first button carrying a deletion deletes, and
- * a second such button in front of the contact's own would have "delete selected"
- * take the portal away instead of deleting the contacts.
- */
-function portalActions(contact) {
-  if (!contact.hasPortalAccount) {
-    return [el('button', {
-      class: 'link',
-      'data-action': 'portal-give',
-      text: t('customer.portalGive', 'give portal access'),
-      onclick: () => givePortal(contact, false),
-    })];
-  }
-
-  return [
-    el('button', {
-      class: 'link',
-      'data-action': 'portal-password',
-      text: t('customer.portalPassword', 'new portal password'),
-      onclick: () => givePortal(contact, true),
-    }),
-    el('button', {
-      class: 'link',
-      'data-action': 'portal-take',
-      text: t('customer.portalTake', 'take portal access away'),
-      onclick: () => takePortal(contact),
-    }),
-  ];
-}
-
-/**
- * Gives a contact the portal, or the account they have a new password.
- *
- * Either way it is a password for one sign-in: the account has to choose its own
- * before it can do anything, so what was typed here does not stay standing as a
- * password two people know - and a new one ends whatever session the account
- * had open, as a reset of any account's does. The question says so, and names
- * the address the contact signs in with, because that is what they will be told.
- */
-async function givePortal(contact, again) {
-  const chosen = await confirmDialog({
-    title: again
-      ? t('customer.portalPasswordTitle', 'New portal password')
-      : t('customer.portalGiveTitle', 'Give portal access'),
-    text: again
-      ? fillIn(t('customer.portalPasswordText',
-        'Give {0} a new password to sign in to the customer portal with once. A password of their own is '
-        + 'chosen at that sign-in, and any session of theirs ends now.'), [contact.name])
-      : fillIn(t('customer.portalGiveText',
-        '{0} signs in to the customer portal with the address {1} and this password, once: a password of '
-        + 'their own is chosen at that sign-in.'), [contact.name, contact.email || '–']),
-    confirmLabel: again
-      ? t('customer.portalPasswordConfirm', 'Set the password')
-      : t('customer.portalGiveConfirm', 'Give access'),
-    danger: false,
-    field: {
-      id: 'portal-password-field',
-      generateID: 'portal-password-generate',
-      label: t('field.password', 'Password'),
-      hint: fillIn(t('user.resetHint', 'At least {0} characters.'), [MIN_PASSWORD_LENGTH]),
-      minLength: MIN_PASSWORD_LENGTH,
-      generate: t('action.generate', 'Generate'),
-    },
-  });
-
-  if (!chosen) return;
-
-  await patch(`/contacts/${contact.id}/portal-access`, { password: chosen },
-    again ? t('msg.portalPasswordSet', 'New portal password set') : t('msg.portalGiven', 'Portal access given'),
-    refreshAll);
-}
-
-/** Takes the portal away from a contact, which erases the account they signed in with. */
-async function takePortal(contact) {
-  const proceed = await confirmDialog({
-    title: t('customer.portalTakeTitle', 'Take portal access away?'),
-    text: fillIn(t('customer.portalTakeText',
-      '{0} can no longer sign in to the customer portal: the account is erased. The tickets stay theirs.'),
-    [contact.name]),
-    confirmLabel: t('customer.portalTakeConfirm', 'Take it away'),
-  });
-
-  if (!proceed) return;
-
-  mutate(() => api(`/contacts/${contact.id}/portal-access`, { method: 'DELETE' }),
-    t('msg.portalTaken', 'Portal access taken away'), refreshAll);
-}
-
-/**
- * Deletes a contact, asking first when tickets are for it.
- *
- * The server refuses that deletion rather than performing it, and its refusal
- * carries how many tickets would keep no contact, so the question has the real
- * number in it - as deleting an account that owns tickets does. A contact no
- * ticket is for is asked about once, as any deletion is.
- */
-async function deleteContact(contact) {
-  if (!await confirmDelete(`${t('field.contactId', 'Contact')} "${contact.name}"`)) return;
-
-  const done = t('msg.contactDeleted', 'Contact deleted');
-
-  try {
-    await api(`/contacts/${contact.id}`, { method: 'DELETE' });
-    toast(done, 'ok');
-    await refreshAll();
-
-    return;
-  } catch (err) {
-    if (err.status !== 409) {
-      toastFailure(err);
-
-      return;
-    }
-
-    const proceed = await confirmDialog({
-      title: t('confirm.deleteTitle', 'Delete for good?'),
-      text: t('customer.contactDeleteConfirm', 'Delete anyway? The tickets for this contact stay, for nobody.'),
-      detail: err.message,
-      confirmLabel: t('action.delete', 'delete'),
-    });
-
-    if (!proceed) return;
-  }
-
-  mutate(() => api(`/contacts/${contact.id}?confirm=true`, { method: 'DELETE' }), done, refreshAll);
 }
 
 // --------------------------------------------------------- published faq
@@ -12216,142 +11942,6 @@ function wireItsmChanges() {
   $('#workorder-delete').addEventListener('click', () => deleteWorkOrder());
 
   wireLinkForm($('#itsmchange-links'));
-}
-
-/**
- * Opens an organisation or a contact in its card's form, to correct it. The
- * record is read first: a page of them carries no fields' values, so the
- * row alone would show the fields empty and the correction would clear them.
- */
-async function editCustomer(kind, entry) {
-  const form = $(`#form-${kind}`);
-  const card = CUSTOMER_FORMS[kind];
-  const read = await api(`${card.path}/${entry.id}`);
-
-  form.elements.id.value = String(entry.id);
-  for (const field of card.fields) form.elements[field].value = entry[field] ?? '';
-  form.elements.validity.value = validityOf(entry);
-
-  if (kind === 'contact') {
-    showWhetherItFollowsItsAccount(form, followsItsAccount(entry));
-    form.elements.otherEmails.value = (read?.otherEmails ?? entry.otherEmails ?? []).join('\n');
-    form.elements.seesOrganisation.checked = entry.seesOrganisation;
-    offerFound('contactOrganisation', keptEntry(entry.organisationId, entry.organisationName));
-    offerFound('contactMoreOrganisations', (read?.organisations ?? entry.organisations ?? [])
-      .filter((organisation) => organisation.id !== entry.organisationId)
-      .map((organisation) => keptEntry(organisation.id, organisation.name)));
-  } else {
-    form.elements.domains.value = (entry.domains ?? []).join('\n');
-  }
-
-  drawFieldControls(form, $(`#${kind}-fields`, form), kind, read?.fields ?? {});
-
-  // Drawn rather than declared with a key, because it carries the entry's name;
-  // see editRole for why the key has to come off.
-  const heading = $(`#${kind}-form-title`);
-  delete heading.dataset.i18n;
-  delete heading.dataset.i18nSource;
-
-  redrawable(`${kind}FormTitle`, () => { heading.textContent = card.editing(entry); });
-
-  swapTheLabel($(`#${kind}-submit`), 'action.save', 'Save');
-  correctInAWindow(form, () => resetCustomerForm(kind), $(`#${kind}-cancel`));
-  form.elements[card.focus].focus();
-}
-
-/**
- * Has the contact form say, and hold to it, that the contact being corrected
- * follows its account: its name and its address are the account's, and the
- * server refuses changing them here.
- */
-function showWhetherItFollowsItsAccount(form, follows) {
-  for (const name of ['firstName', 'lastName', 'email']) form.elements[name].readOnly = follows;
-  $('#contact-follows-account', form).hidden = !follows;
-}
-
-/** Puts a customer card's form back to making a new entry. */
-function resetCustomerForm(kind) {
-  const form = $(`#form-${kind}`);
-  const card = CUSTOMER_FORMS[kind];
-
-  form.reset();
-  form.elements.id.value = '';
-  drawFieldControls(form, $(`#${kind}-fields`, form), kind);
-
-  if (kind === 'contact') {
-    offerFound('contactOrganisation', null);
-    offerFound('contactMoreOrganisations', []);
-    showWhetherItFollowsItsAccount(form, false);
-  }
-
-  stopRedrawing(`${kind}FormTitle`);
-  swapTheLabel($(`#${kind}-form-title`), ...card.create);
-  swapTheLabel($(`#${kind}-submit`), 'action.create', 'Create');
-  $(`#${kind}-cancel`).hidden = true;
-  closeFormPopup(form);
-}
-
-/**
- * Sends a customer card's form. A contact's organisation is taken off by saying
- * so, because an id sent as nothing cannot be told apart from one not sent.
- */
-function saveCustomer(kind, form) {
-  const card = CUSTOMER_FORMS[kind];
-  const id = form.elements.id.value;
-  const sent = { validity: form.elements.validity.value };
-
-  for (const field of card.fields) sent[field] = form.elements[field].value.trim();
-
-  if (kind === 'contact') {
-    const organisation = form.elements.organisationId.value;
-    const more = [...form.elements.organisationIds.selectedOptions].map((option) => Number(option.value));
-
-    // The primary comes along by itself; a contact with no primary left takes
-    // the first of the others as its primary, and one with none at all says so.
-    sent.organisationIds = more;
-    if (organisation) sent.organisationId = Number(organisation);
-    else if (id && more.length === 0) sent.clearOrganisation = true;
-
-    sent.seesOrganisation = form.elements.seesOrganisation.checked;
-    // One per line, as the organisation's domains are.
-    sent.otherEmails = form.elements.otherEmails.value.split(/[\s,;]+/).filter(Boolean);
-  } else {
-    // One per line as the field asks, and forgiving of a list pasted with
-    // commas: a domain holds neither.
-    sent.domains = form.elements.domains.value.split(/[\s,;]+/).filter(Boolean);
-  }
-
-  Object.assign(sent, fieldsSent(form, $(`#${kind}-fields`, form), kind, Boolean(id)));
-
-  const body = JSON.stringify(sent);
-
-  mutate(
-    () => (id ? api(`${card.path}/${id}`, { method: 'PUT', body }) : api(card.path, { method: 'POST', body })),
-    id ? card.saved() : card.created(),
-    async () => { resetCustomerForm(kind); await refreshAll(); },
-  );
-}
-
-/** Wires the customer screen's forms. */
-function wireCustomers() {
-  for (const kind of Object.keys(CUSTOMER_FORMS)) {
-    $(`#form-${kind}`).addEventListener('submit', (e) => { e.preventDefault(); saveCustomer(kind, e.target); });
-    $(`#${kind}-cancel`).addEventListener('click', () => resetCustomerForm(kind));
-  }
-
-  for (const [filter, load] of [['#form-organisation-filter', loadOrganisationPage], ['#form-contact-filter', loadContactPage]]) {
-    const form = $(filter);
-    let typing;
-
-    form.addEventListener('submit', (e) => { e.preventDefault(); load(); });
-    form.addEventListener('change', () => load());
-    form.elements.q.addEventListener('input', () => {
-      clearTimeout(typing);
-      typing = setTimeout(load, 300);
-    });
-  }
-
-  wireSearches();
 }
 
 // ----------------------------------------------------------------- tickets
@@ -17781,6 +17371,7 @@ function forgetTheLastAccount() {
   $('#table-classdef-versions tbody').replaceChildren();
   searchChosen = '';
   forgetTheAssets();
+  forgetTheCustomers();
   forgetTheTicketList();
   forgetTheTicketSearch();
   forgetTheTicketCounters();
@@ -17892,7 +17483,6 @@ function forgetTheLastAccount() {
   resetRoleForm();
   resetQueueForm();
   for (const kind of Object.keys(CATALOGS)) resetCatalogForm(kind);
-  for (const kind of Object.keys(CUSTOMER_FORMS)) resetCustomerForm(kind);
   resetSysConfigForm();
   resetCalendarForm();
   resetSlaForm();
@@ -18488,8 +18078,9 @@ const TOUR_STEPS = [
     permission: 'customers:read',
     title: () => t('tour.organisations.title', 'Who tickets come from'),
     text: () => t('tour.organisations.text',
-      'The companies your customers work for, each with its customer number where it has one. An '
-      + 'organisation that contacts or tickets belong to is made invalid rather than deleted.'),
+      'The companies your customers work for. Press a line to see one with its contacts, its assets and its '
+      + 'tickets; that is where it is corrected and duplicated, and where a contact is added to it. One that '
+      + 'contacts or tickets belong to is made invalid rather than deleted.'),
   },
   {
     target: '#contact-card',
@@ -18497,9 +18088,9 @@ const TOUR_STEPS = [
     permission: 'customers:read',
     title: () => t('tour.contacts.title', 'The people behind the tickets'),
     text: () => t('tour.contacts.text',
-      'A ticket is for a contact, and for the organisation the contact belongs to unless it says otherwise. '
-      + 'Deleting a contact keeps the tickets for them, for nobody. A contact given portal access signs in '
-      + 'with their address and follows their own tickets there.'),
+      'Press a line to see a contact with their organisations, their assets and their tickets, and to open a '
+      + 'ticket for them. It is for the organisation they belong to as well, unless it says otherwise. A '
+      + 'contact given portal access signs in with their address and follows their own tickets there.'),
   },
   {
     target: '#portal-list-card',
@@ -25156,16 +24747,17 @@ function isSettingsArea(name) {
 }
 
 /**
- * Shows a screen: a place, or a record of one on a screen of its own, which is
- * then the one named, `record` being what the address calls it after the place.
- * One that is `filled` is read for this arrival by whoever shows it, and `instead` is
- * writeTheAddress's.
+ * Shows a screen: a place, or a record on a screen of its own, which is then the
+ * one named, `name` being the kind an address calls it and `record` what stands
+ * behind that. One that is `filled` is read for this arrival by whoever shows it,
+ * and `instead` is writeTheAddress's.
  */
 function switchView(name, { filled = false, instead = false, screen = name, record = '' } = {}) {
-  const place = viewTheReaderMayHave(name);
-  const own = Boolean(record) && place === name;
+  const home = placeAt(name);
+  const place = viewTheReaderMayHave(home);
+  const own = Boolean(record) && place === home;
   const view = own ? screen : place;
-  const address = own ? `${place}/${record}` : addressOf(place);
+  const address = own ? `${name}/${record}` : addressOf(place);
   const from = addressShown;
 
   // Settings in the account's menu stands for every area of it, so it is the
@@ -25180,9 +24772,9 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   closeRowMenu();
   if (arriving) [...openWindows].forEach((withdraw) => withdraw());
 
-  // The screens are one page shown in turn, so how far the page is scrolled is
-  // how far the one being left was.
-  if (arriving && from) leftAt.set(from, window.scrollY);
+  // The screens are one page shown in turn, so how far the page is scrolled and
+  // what has the focus on it is how the one being left was.
+  if (arriving && from) leftAt.set(from, { scrolled: window.scrollY, focused: document.activeElement });
 
   $$('.tab').forEach((tab) => tab.setAttribute('aria-current',
     String(tab.dataset.view === place || (inSettings && tab.dataset.view === 'administration'))));
@@ -25220,9 +24812,10 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   // And the tickets, which other people change while nothing on this page moves.
   if (view === 'tickets' && arriving && !filled) readTicketList().catch((err) => toastFailure(err));
 
-  // The assets as well, and the articles of the knowledge base, which are written and changed
-  // on screens of their own.
+  // The assets as well, the customers and the articles of the knowledge base, which are written
+  // and changed on screens of their own.
   if (view === 'assets' && arriving && !filled && can('assets:read')) readAssetList().catch((err) => toastFailure(err));
+  if (view === 'customers' && arriving && !filled && can('customers:read')) readCustomers().catch((err) => toastFailure(err));
   if (view === 'faq' && arriving && !filled && can('faq:read')) readFAQList().catch((err) => toastFailure(err));
 
   // As everything the reader was told, which the bell holds the latest of alone.
@@ -25548,7 +25141,6 @@ function wireForms() {
 
   // And every list the ticket system keeps, from the button on its card.
   for (const [kind, reset] of [
-    ['organisation', () => resetCustomerForm('organisation')], ['contact', () => resetCustomerForm('contact')],
     ['faq-category', resetFAQCategoryForm],
     ['queue', resetQueueForm], ['state', () => resetCatalogForm('state')],
     ['priority', () => resetCatalogForm('priority')], ['type', () => resetCatalogForm('type')],

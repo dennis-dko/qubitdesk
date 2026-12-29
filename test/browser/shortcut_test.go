@@ -365,11 +365,11 @@ func TestATablesOwnSearchCarriesItsKey(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
-	p.readyWorker()
+	p.readyAdmin()
 
 	const (
-		organisations = `.card:has(#table-organisation) input.pager-query`
-		tokens        = `.card:has(#table-tokens) input.pager-query`
+		modules = `.card:has(#table-template) input.pager-query`
+		tokens  = `.card:has(#table-tokens) input.pager-query`
 	)
 
 	keyOf := func(search string) string {
@@ -383,39 +383,21 @@ func TestATablesOwnSearchCarriesItsKey(t *testing.T) {
 		return key
 	}
 
-	var made int
+	p.makeThroughTheAPI(`for (let i = 1; i <= 11; i++) await send('/response-templates', { name: 'Module ' + i, body: 'Thank you.' });`)
+	p.waitForNode(modules)
 
-	p.awaitJSON(`(async () => {
-		for (let i = 1; i <= 11; i++) {
-			await api('/organisations', { method: 'POST', body: JSON.stringify({
-				name: 'Organisation ' + String(i).padStart(2, '0') }) });
-		}
-		await loadCustomers();
-		return document.querySelectorAll('#table-organisation tbody tr').length;
-	})()`, &made)
-
-	p.waitForNode(organisations)
-
-	if key := keyOf(organisations); key != "/" {
-		t.Errorf("the organisations' search, grown at their eleventh row, carries the key %q, want /", key)
+	if key := keyOf(modules); key != "/" {
+		t.Errorf("the text modules' search, grown with their rows, carries the key %q, want /", key)
 	}
 
 	p.pressOnThePage("?")
 	p.waitShown("#shortcuts-card")
 	p.run("switch them off", p.click("#shortcuts-card label.switch"))
 	p.run("save", p.click("#shortcuts-card button[type=submit]"))
-	p.waitEvaluates("the organisations' search's key",
-		`String(document.querySelector('`+organisations+`')?.getAttribute('aria-keyshortcuts'))`, "null")
+	p.waitEvaluates("the text modules' search's key",
+		`String(document.querySelector('`+modules+`')?.getAttribute('aria-keyshortcuts'))`, "null")
 
-	p.awaitJSON(`(async () => {
-		for (let i = 1; i <= 11; i++) {
-			await api('/me/tokens', { method: 'POST', body: JSON.stringify({
-				name: 'Token ' + String(i).padStart(2, '0') }) });
-		}
-		await loadTokens();
-		return document.querySelectorAll('#table-tokens tbody tr').length;
-	})()`, &made)
-
+	p.makeThroughTheAPI(`for (let i = 1; i <= 11; i++) await send('/me/tokens', { name: 'Token ' + i });`)
 	p.waitForNode(tokens)
 
 	if key := keyOf(tokens); key != "null" {

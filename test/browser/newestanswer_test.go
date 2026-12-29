@@ -365,6 +365,18 @@ func (p *page) chooseKindToLink(kind string) {
 // arrived; each hold keeps its own marks, because a request passing through an
 // earlier hold is not the one the later hold waits for.
 func (p *page) holdTheAnswerTo(words string) {
+	p.hold(words, "real(path, options)")
+}
+
+// holdTheRequest holds such a request back itself, as a slow line does: the server has not heard of
+// it yet, and what is read meanwhile is answered as though it had not been made.
+func (p *page) holdTheRequest(words string) {
+	p.hold(words, "held.then(() => real(path, options))")
+}
+
+// hold has the next request whose address holds words made by this script, and its answer wait for
+// answerTheHeldRequest.
+func (p *page) hold(words, made string) {
 	var ready bool
 
 	p.awaitJSON(`(async () => {
@@ -377,7 +389,7 @@ func (p *page) holdTheAnswerTo(words string) {
 			if (!((options?.method ?? 'GET') + ' ' + path).includes(`+jsString(words)+`)) return real(path, options);
 
 			hold.asked = true;
-			const answer = real(path, options);
+			const answer = `+made+`;
 			answer.then(() => { hold.arrived = true; }, () => { hold.arrived = true; });
 
 			return held.then(() => answer).finally(() => { hold.answered = true; });

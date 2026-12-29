@@ -227,3 +227,48 @@ func TestAnFAQArticleChangedMeanwhileAsksFirst(t *testing.T) {
 	p.waitForText("#faq-article-heading", "Mine again")
 	stands("with a correction nobody got ahead of", "Mine again | theirs")
 }
+
+// So does a customer's, an organisation's and a contact's alike.
+func TestACustomerChangedMeanwhileAsksFirst(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(theHarboursCustomers)
+
+	for _, customer := range []struct{ kind, id, called, field, theirs string }{
+		{"organisation", "1", "Harbour Logistics", "city", `{ city: 'Theirs', street: 'Theirs' }`},
+		{"contact", "2", "Ann Anders", "city", `{ city: 'Theirs', street: 'Theirs' }`},
+	} {
+		path := "/" + customer.kind + "s/" + customer.id
+		stands := func(when, want string) {
+			t.Helper()
+
+			var says string
+
+			p.awaitJSON(`api('`+path+`').then(({ city, street }) => city + ' | ' + street)`, &says)
+
+			if says != want {
+				t.Errorf("%s the %s is at %q, want %q", when, customer.kind, says, want)
+			}
+		}
+
+		p.goToAddress(customer.kind + "s/" + customer.id + "/edit")
+		p.waitForText("#"+customer.kind+"-form-title", customer.called)
+		p.writeInTheCustomersForm(customer.kind, customer.field, "Mine")
+		p.makeThroughTheAPI(`await api('` + path + `', { method: 'PUT', body: JSON.stringify(` + customer.theirs + `) });`)
+
+		p.run("send it", p.click("#"+customer.kind+"-submit"))
+		p.waitForText(".confirm-card h2", "Changed in the meantime")
+		p.run("keep theirs", p.click(".confirm-card button.secondary"))
+		stands("with theirs kept", "Theirs | Theirs")
+
+		p.reload()
+		p.waitEvaluates("what was typed after a reload", `document.querySelector('#form-`+customer.kind+`').elements.`+customer.field+`.value`, "Mine")
+		p.run("send it again", p.click("#"+customer.kind+"-submit"))
+		p.waitForText(".confirm-card h2", "Changed in the meantime")
+		p.run("save mine", p.click(".confirm-card button.confirm-proceed"))
+		p.waitForText("#"+customer.kind+"-facts", "CityMine")
+		stands("with mine over theirs", "Mine | Theirs")
+	}
+}

@@ -9,12 +9,18 @@
 
 /**
  * The address of the screen on show: a place, with what it is asked for behind a
- * question mark - "tickets?text=printer" - or a record of one, "tickets/12".
+ * question mark - "tickets?text=printer" - or a record, "tickets/12".
  */
 let addressShown = '';
 
-/** How far down each place was scrolled when it was last left, by its address. */
+/** How each screen was when it was last left, by its address: how far down it was scrolled, and what had the focus. */
 const leftAt = new Map();
+
+/**
+ * What the record on show was opened from, or nothing. Its entry in the browser's history
+ * remembers it, but Back has left that entry by the time the page hears of it.
+ */
+let openedFrom = history.state?.from ?? '';
 
 /** Whether the browser is on a way back the page itself asked for; see writeTheAddress. */
 let goingBack = false;
@@ -27,14 +33,15 @@ let goingBack = false;
 let tabName = document.title;
 
 /**
- * The places whose records have screens of their own: the screen a record is on, what
- * shows the one an address names after the place, on what it asks for behind that, what
- * empties the screen again, and what reads the place's list.
+ * The kinds of record that have screens of their own, by what an address calls them: the
+ * place that keeps them, where that has another name, the screen a record is on, what shows
+ * the one an address names behind its kind, on what it asks for behind that, what empties the
+ * screen again, and what reads the place's list.
  */
 const RECORD_SCREENS = {
   tickets: {
     screen: 'ticket',
-    show: (record, how) => showTicketAt(record, how),
+    show: (record, how, query) => showTicketAt(record, how, query),
     forget: () => forgetTheOpenTicket(),
     list: () => loadTicketPage(),
   },
@@ -43,6 +50,20 @@ const RECORD_SCREENS = {
     show: (record, how, query) => showAssetAt(record, how, query),
     forget: () => forgetTheOpenAsset(),
     list: () => readAssetList(),
+  },
+  organisations: {
+    place: 'customers',
+    screen: 'organisation',
+    show: (record, how, query) => showCustomerAt('organisation', record, how, query),
+    forget: () => forgetTheOpenCustomer('organisation'),
+    list: () => readCustomers(),
+  },
+  contacts: {
+    place: 'customers',
+    screen: 'contact',
+    show: (record, how, query) => showCustomerAt('contact', record, how, query),
+    forget: () => forgetTheOpenCustomer('contact'),
+    list: () => readCustomers(),
   },
   faq: {
     screen: 'faq-article',
@@ -59,7 +80,7 @@ const RECORD_SCREENS = {
 };
 
 /**
- * Which record of a place the newest open asked for, by the place's name: the one on
+ * Which record of a kind the newest open asked for, by the kind's name: the one on
  * show, or the one about to be while its open is on its way.
  */
 const recordAsked = new Map();
@@ -85,9 +106,21 @@ function pathOf(address) {
   return address.split('?', 1)[0];
 }
 
+/** The id behind an address that asks for a record by a name - "contact=7" - or nothing. */
+function idAskedFor(query, name) {
+  return new URLSearchParams(query).get(name)?.match(/^\d+$/)?.[0] ?? '';
+}
+
 /** Whether an address names a record rather than a place. */
 function namesARecord(address) {
   return pathOf(address).includes('/');
+}
+
+/** The place an address leads to: the one it names, or the one that keeps the kind of record it names. */
+function placeAt(address) {
+  const [named] = pathOf(address).split('/');
+
+  return RECORD_SCREENS[named]?.place ?? named;
 }
 
 /** A place's address: its name, with what it is asked for behind it. */
@@ -102,8 +135,9 @@ function addressOf(place) {
  * from, which the history alone knows once the page was loaded again, or the list
  * as it was left.
  */
-function addressOfTheList(place) {
+function addressOfTheList(kind) {
   const from = history.state?.from ?? '';
+  const place = placeAt(kind);
 
   return pathOf(from) === place ? from : addressOf(place);
 }
@@ -112,10 +146,11 @@ function addressOfTheList(place) {
 async function goTo(address, how) {
   const path = pathOf(address);
   const query = address.slice(path.length + 1);
-  const [place, ...record] = path.split('/');
+  const [kind, ...record] = path.split('/');
+  const place = placeAt(address);
 
   if (!viewIsOffered(place)) turnAway(address, place, how);
-  else if (record.length && RECORD_SCREENS[place]) await RECORD_SCREENS[place].show(record.join('/'), how, query);
+  else if (record.length && RECORD_SCREENS[kind]) await RECORD_SCREENS[kind].show(record.join('/'), how, query);
   else if (record.length) showNothingAt(place, how);
   else if (ASKED_PLACES[place]) await ASKED_PLACES[place].show(query, how);
   else switchView(place, how);
@@ -155,16 +190,16 @@ function showNothingAt(place, how) {
  * reader going to another screen or by a sign-out draws nothing, or the record pressed
  * first came back over the one pressed after it.
  */
-async function readRecord(place, id, read, { keepPlace = false } = {}) {
-  const newest = beginLoad($(`#view-${RECORD_SCREENS[place].screen}`));
-  recordAsked.set(place, id);
+async function readRecord(kind, id, read, { keepPlace = false } = {}) {
+  const newest = beginLoad($(`#view-${RECORD_SCREENS[kind].screen}`));
+  recordAsked.set(kind, id);
 
   try {
     const answered = await read();
 
     return newest() ? answered : null;
   } catch (err) {
-    if (newest()) await recordNotOpened(place, err, keepPlace && [403, 404].includes(err.status));
+    if (newest()) await recordNotOpened(kind, err, keepPlace && [403, 404].includes(err.status));
 
     return null;
   }
@@ -175,11 +210,11 @@ async function readRecord(place, id, read, { keepPlace = false } = {}) {
  * to. `keepPlace` is for one read again under the reader's eyes, and `instead` is
  * writeTheAddress's.
  */
-function showRecord(place, id, { keepPlace = false, instead = false } = {}) {
-  const { screen } = RECORD_SCREENS[place];
+function showRecord(kind, id, { keepPlace = false, instead = false } = {}) {
+  const { screen } = RECORD_SCREENS[kind];
 
-  if (!keepPlace) switchView(place, { screen, record: String(id), instead });
-  $(`#${screen}-close`).href = `#${addressOfTheList(place)}`;
+  if (!keepPlace) switchView(kind, { screen, record: String(id), instead });
+  $(`#${screen}-close`).href = `#${addressOfTheList(kind)}`;
 }
 
 /**
@@ -189,25 +224,25 @@ function showRecord(place, id, { keepPlace = false, instead = false } = {}) {
  * screen where there is nothing to stay on: the record shown is `gone`, or the address
  * bar leads to one this reader cannot read.
  */
-async function recordNotOpened(place, err, gone) {
-  const { screen, forget, list } = RECORD_SCREENS[place];
+async function recordNotOpened(kind, err, gone) {
+  const { screen, forget, list } = RECORD_SCREENS[kind];
   toastFailure(err);
 
   if (gone || currentAddress() !== addressShown) {
     forget();
-    switchView(place, { instead: true });
+    switchView(kind, { instead: true });
 
     return;
   }
 
-  recordAsked.set(place, $(`#view-${screen}`).hidden ? null : Number(addressShown.split('/')[1]));
-  if (!$(`#view-${place}`).hidden) await list();
+  recordAsked.set(kind, $(`#view-${screen}`).hidden ? null : Number(addressShown.split('/')[1]));
+  if (!$(`#view-${placeAt(kind)}`).hidden) await list();
 }
 
-/** Gives up a place's record on its way to its screen, for a reader who has gone on to another, or it comes over that one. */
-function giveUpTheRecord(place) {
-  dropLoads($(`#view-${RECORD_SCREENS[place].screen}`));
-  recordAsked.delete(place);
+/** Gives up a record on its way to its screen, for a reader who has gone on to another, or it comes over that one. */
+function giveUpTheRecord(kind) {
+  dropLoads($(`#view-${RECORD_SCREENS[kind].screen}`));
+  recordAsked.delete(kind);
 }
 
 /**
@@ -215,11 +250,11 @@ function giveUpTheRecord(place) {
  * whether its reader was still there: one who went on before the answer came stays where they
  * went.
  */
-function leaveTheDeleted(place, id) {
-  if (recordAsked.get(place) !== id) return false;
+function leaveTheDeleted(kind, id) {
+  if (recordAsked.get(kind) !== id) return false;
 
-  RECORD_SCREENS[place].forget();
-  switchView(place, { instead: true });
+  RECORD_SCREENS[kind].forget();
+  switchView(kind, { instead: true });
 
   return true;
 }
@@ -247,16 +282,22 @@ function writeTheAddress(address, { instead = false } = {}) {
   const record = namesARecord(address);
   addressShown = address;
 
-  if (left === address) return;
+  if (left !== address) {
+    if (history.state?.from === address) {
+      goingBack = true;
+      history.back();
 
-  if (history.state?.from === address) {
-    goingBack = true;
-    history.back();
-  } else if (instead || !(record || namesARecord(left))) {
-    history.replaceState(record ? history.state : null, '', `#${address}`);
-  } else {
-    history.pushState(record ? { from: left } : null, '', `#${address}`);
+      return;
+    }
+
+    if (instead || !(record || namesARecord(left))) {
+      history.replaceState(record ? history.state : null, '', `#${address}`);
+    } else {
+      history.pushState(record ? { from: left } : null, '', `#${address}`);
+    }
   }
+
+  openedFrom = history.state?.from ?? '';
 }
 
 /** Says in its address, and in what the tab is called, what a place on show is asked for by now. */
@@ -275,6 +316,7 @@ function sayWhatIsAskedOf(place) {
  */
 function forgetTheAddress() {
   addressShown = '';
+  openedFrom = '';
   leftAt.clear();
 
   // replaceState rather than assigning: assigning pushes a history entry, and
@@ -286,15 +328,20 @@ function forgetTheAddress() {
  * Takes the reader to where a screen just shown begins. A record begins at its
  * top, with the focus on its heading, because the link that opened it is out of
  * sight. Its place, come back to, is where they left it, with the focus on that
- * link; any other place begins at its top.
+ * link; and so is any other it was opened from, with the focus on what led away
+ * where that is no link to it, because the bar begins a record from everywhere.
+ * Any other place begins at its top.
  */
 function bringTheReader(view, address, from) {
-  const back = from.startsWith(`${pathOf(address)}/`);
+  const back = address === openedFrom || from.startsWith(`${pathOf(address)}/`)
+    || (namesARecord(from) && placeAt(from) === pathOf(address));
+  const { scrolled = 0, focused } = (back && leftAt.get(address)) || {};
+  const screen = $(`#view-${view}`);
 
-  window.scrollTo({ top: back ? leftAt.get(address) ?? 0 : 0, left: 0, behavior: 'instant' });
+  window.scrollTo({ top: scrolled, left: 0, behavior: 'instant' });
 
-  const mark = namesARecord(address) ? 'h2[tabindex="-1"]' : back && `a[href="#${from}"]`;
-  if (mark) $(mark, $(`#view-${view}`))?.focus({ preventScroll: true });
+  const mark = namesARecord(address) ? $('h2[tabindex="-1"]', screen) : back && ($(`a[href="#${from}"]`, screen) ?? focused);
+  if (mark) mark.focus({ preventScroll: true });
 }
 
 /**
@@ -316,6 +363,7 @@ function followTheAddressBar() {
   // entry arrived at says so, whatever it named when it was left.
   if (goingBack) {
     goingBack = false;
+    openedFrom = history.state?.from ?? '';
     if (addressShown && currentAddress() !== addressShown) {
       history.replaceState(history.state, '', `#${addressShown}`);
     }
@@ -342,6 +390,10 @@ const SAID_ON_THE_TAB = {
   assets: () => `${t('nav.assets', 'Assets')}: ${assetList.called}`,
   asset: () => onTheTab(openAssetShown?.item, assetName),
   'asset-form': () => onTheTab(assetCorrected, assetName) || t('asset.new', 'New asset'),
+  organisation: () => customersShown.organisation?.name,
+  'organisation-form': () => customersCorrected.organisation?.name || t('customer.newOrganisation', 'New organisation'),
+  contact: () => customersShown.contact?.name,
+  'contact-form': () => customersCorrected.contact?.name || t('customer.newContact', 'New contact'),
   faq: () => `${t('nav.faq', 'FAQ')}: ${faqList.called}`,
   'faq-article': () => onTheTab(openFAQArticleShown, faqArticleName),
   'faq-article-form': () => onTheTab(faqArticleCorrected, faqArticleName) || t('faq.newArticle', 'New FAQ article'),

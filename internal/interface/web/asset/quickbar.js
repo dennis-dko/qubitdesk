@@ -28,13 +28,13 @@ const BAR_OBJECTS = [
   },
   {
     kind: 'organisation', place: 'customers', search: '#form-organisation-filter',
-    reads: 'customers:read', makes: 'customers:write', button: '#organisation-new',
+    reads: 'customers:read', makes: 'customers:write', address: 'organisations/new',
     icon: 'icon-customers', name: () => t('entity.organisation', 'Organisation'),
     all: () => t('customer.organisations', 'Organisations'),
   },
   {
     kind: 'contact', place: 'customers', search: '#form-contact-filter',
-    reads: 'customers:read', makes: 'customers:write', button: '#contact-new',
+    reads: 'customers:read', makes: 'customers:write', address: 'contacts/new',
     icon: 'icon-account', name: () => t('entity.contact', 'Contact'), all: () => t('customer.contacts', 'Contacts'),
   },
   {
@@ -55,12 +55,15 @@ let searchChosen = '';
 
 /** The place on show, whichever of its records or lists that is. */
 function placeOnShow() {
-  return pathOf(addressShown).split('/')[0];
+  return placeAt(addressShown);
 }
 
-/** The first of some kinds of record that the place on show keeps, or else the first of them. */
+/** The one of some kinds of record that is on show, or else the first of them that the place on show keeps, or the first of all. */
 function ofThePlaceOnShow(objects) {
-  return objects.find(({ place }) => place === placeOnShow()) ?? objects[0];
+  const [named] = pathOf(addressShown).split('/');
+
+  return objects.find(({ address }) => address?.startsWith(`${named}/`))
+    ?? objects.find(({ place }) => place === placeOnShow()) ?? objects[0];
 }
 
 /** A line of one of the bar's menus: a kind of record by its mark and a word for it. */

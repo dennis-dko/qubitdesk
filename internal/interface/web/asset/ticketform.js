@@ -9,16 +9,20 @@
 /** The ticket the form was filled with to correct it, or nobody while it opens one. */
 let ticketCorrected = null;
 
+/** The contact the form opens a ticket for, where one was asked for, as its choice holds them, or nobody. */
+let ticketBegunFor = null;
+
 /** The teams the reader may open a ticket in: those still offered that a role of theirs works in. */
 function teamsToOpenIn() {
   return can('tickets:create') ? cache.ticketQueues.filter(({ valid, reach }) => valid && reach === 'write') : [];
 }
 
 /**
- * Shows the form a ticket is opened with, as it was left where one was begun. Whoever may
- * open one in no team is led to the list, and told.
+ * Shows the form a ticket is opened with, as it was left where one was begun, and for the
+ * contact the address asks for in `query`. Whoever may open one in no team is led to the
+ * list, and told.
  */
-function beginATicket(how) {
+async function beginATicket({ query = '', ...how } = {}) {
   if (!teamsToOpenIn().length) {
     switchView('tickets', how);
     toast(t('ticket.noTeam', 'You may not open a ticket in any team.'), 'error');
@@ -27,13 +31,23 @@ function beginATicket(how) {
   }
 
   const form = $('#form-ticket');
+  const asked = can('customers:read') ? idAskedFor(query, 'contact') : '';
+  const record = asked ? `new?contact=${asked}` : 'new';
+  const begun = (form.dataset.writtenFor === record && beingEdited(form)) || draftKept(form, record);
 
-  if (giveTheFormTo(form, 'new')) {
-    holdNoTicket(form);
+  const answered = await readRecord('tickets', null, async () => ({
+    contact: asked && !begun ? await api(`/contacts/${asked}`) : null,
+  }));
+  if (!answered) return;
+
+  if (giveTheFormTo(form, record)) {
+    const { contact } = answered;
+
+    holdNoTicket(form, contact?.valid ? keptEntry(contact.id, SEARCHED_KINDS.contact.describe(contact)) : null);
     restoreDraft(form);
   }
 
-  switchView('tickets', { screen: 'ticket-form', record: 'new', ...how });
+  switchView('tickets', { screen: 'ticket-form', record, ...how });
   form.elements.title.focus({ preventScroll: true });
 }
 
@@ -122,7 +136,7 @@ function fillTicketForm(form, ticket, assignees) {
       { placeholder: t('ticket.nobody', 'nobody'), labelKey: 'label', valueKey: 'value' });
   }
 
-  offerFound('ticketContact', keptEntry(ticket?.contactId, ticket?.contactName));
+  offerFound('ticketContact', ticket ? keptEntry(ticket.contactId, ticket.contactName) : ticketBegunFor);
   offerFound('ticketOrganisation', keptEntry(ticket?.organisationId, ticket?.organisationName));
 
   if (!ticket) {
@@ -200,8 +214,9 @@ function resetTicketForm() {
 }
 
 /** Turns the form to opening a ticket, with nothing filled in but what one starts as. */
-function holdNoTicket(form) {
+function holdNoTicket(form, whom = null) {
   ticketCorrected = null;
+  ticketBegunFor = whom;
   form.elements.id.value = '';
   setDateField(form.elements.pendingDay, '');
 

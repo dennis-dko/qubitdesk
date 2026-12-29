@@ -198,8 +198,6 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		"form-state":        `#table-state tbody td.actions button.link:not(.danger)`,
 		"form-priority":     `#table-priority tbody td.actions button.link:not(.danger)`,
 		"form-type":         `#table-type tbody td.actions button.link:not(.danger)`,
-		"form-organisation": `#table-organisation tbody td.actions button.link:not(.danger)`,
-		"form-contact":      `#table-contact tbody td.actions button.link:not(.danger)`,
 		"form-ticket-saved": `#ticket-saved [data-action="edit"]`,
 		"form-sysconfig":    `#table-sysconfig tbody td.actions button.link`,
 		"form-calendar":     `#table-calendar tbody td.actions button.link:not(.danger)`,
@@ -225,10 +223,10 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 	}
 
 	// A work order's row is drawn only once its change has been read, and the
-	// buttons changing an asset and correcting a ticket or an article stand on the
-	// screens those have to themselves, so one script waits for each in turn, rather
-	// than a click on what is not there yet.
-	scripted := []string{"form-itsmchange", "form-workorder", "form-asset", "form-faq-article", "form-ticket"}
+	// forms that stand on a screen of their own are gone to one after another, so
+	// one script waits for each in turn, rather than a click on what is not there
+	// yet.
+	scripted := []string{"form-itsmchange", "form-workorder", "form-asset", "form-faq-article", "form-organisation", "form-contact", "form-ticket"}
 
 	var opened bool
 
@@ -237,6 +235,8 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		document.querySelector('#table-workorder tbody button.link').click();
 		await correctAsset((await api('/cmdb/items')).items[0].id);
 		await correctFAQArticle((await api('/faq/articles')).items[0].id);
+		await correctCustomer('organisation', (await api('/organisations')).items[0].id);
+		await correctCustomer('contact', (await api('/contacts')).items[0].id);
 		await correctTicket((await api('/tickets')).items[0].id);
 		return true;
 	})()`, &opened)
@@ -450,6 +450,36 @@ func TestASignOutTakesTheOpenTicketWithIt(t *testing.T) {
 
 	if shown {
 		t.Errorf("the last account's open ticket was opened for the next: %q", p.text("#ticket-heading"))
+	}
+}
+
+// The organisation and the contact that are open go with the account as well, with what belongs to
+// them, the lists of both and what their forms offered.
+func TestASignOutTakesTheOpenCustomersWithIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(theHarboursCustomers)
+
+	for _, customer := range []struct{ kind, id, called string }{{"organisation", "1", "Harbour Logistics"}, {"contact", "2", "Ann Anders"}} {
+		p.goToAddress(customer.kind + "s/" + customer.id + "/edit")
+		p.waitForText("#"+customer.kind+"-form-title", customer.called)
+		p.goToAddress(customer.kind + "s/" + customer.id)
+		p.waitForText("#"+customer.kind+"-heading", customer.called)
+		p.waitForText("#table-"+customer.kind+"-tickets tbody", "Crane stuck")
+	}
+
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+
+	var left string
+
+	p.run("what is left of them", chromedp.Evaluate(`['customers', 'organisation', 'organisation-form', 'contact', 'contact-form']
+		.flatMap((view) => document.querySelector('#view-' + view).textContent.match(/Harbour|Quay|Anders|Berg|Crane|\(\d+\)/g)?.map((found) => view + ': ' + found) ?? [])
+		.join(', ')`, &left))
+
+	if left != "" {
+		t.Errorf("under the sign-in screen the customers' screens still say %s", left)
 	}
 }
 

@@ -47,8 +47,6 @@ async function loadFAQ() {
     return;
   }
 
-  $('#faq-number-heading').firstChild.data = configValue('FAQ::Hook') || t('field.number', 'Number');
-
   await readFAQList();
 
   if (!$('#view-faq-article').hidden && openFAQArticleShown) await openFAQArticle(openFAQArticleShown.id, { keepPlace: true });

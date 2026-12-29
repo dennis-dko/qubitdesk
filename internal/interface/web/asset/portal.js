@@ -168,23 +168,18 @@ async function loadPortalTickets() {
   }
   if (!newest()) return;
 
-  // A ticket's number stands under the installation's own word for one.
-  $('#portal-number-heading').firstChild.data = configValue('Ticket::Hook') ?? '';
   $('#portal-contact-heading').hidden = mine;
 
-  const headings = cellsOf(table.tHead.rows[0]);
-  const total = page?.totalCount ?? 0;
-  const backToTheRow = keepFocusIn(table.tBodies[0]);
+  $('#portal-list-said').textContent = ticketsCounted(drawThePage(table, page, portalRow, noPortalTickets()));
+  sayWhatIsAskedOf('portal');
+}
 
-  fillTable(table.tBodies[0], (page?.items ?? []).map((ticket) => el('tr', {
+/** One ticket as a row of the customer's list, a cell under each heading, opened by a press anywhere on it. */
+function portalRow(ticket, headings) {
+  return el('tr', {
     class: FINISHED_STATES.includes(ticket.stateType) ? 'opens finished' : 'opens',
     onclick: (e) => openFromTheRow(e, () => openPortalTicket(ticket.id).catch((err) => toastFailure(err))),
-  }, ...cellsUnder(headings, PORTAL_CELLS, ticket))), headings.length, noPortalTickets());
-  pagedOnServer(table, total);
-  backToTheRow();
-
-  $('#portal-list-said').textContent = ticketsCounted(total);
-  sayWhatIsAskedOf('portal');
+  }, ...cellsUnder(headings, PORTAL_CELLS, ticket));
 }
 
 /** Why the list is empty, in words. */

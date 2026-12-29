@@ -251,50 +251,21 @@ func TestAContactsFieldIsFilledInAndKept(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	var made bool
+	p.makeThroughTheAPI(`await send('/dynamic-fields', { name: 'CustomerNo', label: 'Customer number', object: 'contact', type: 'text' });`)
+	p.goToAddress("contacts/new")
+	p.waitForText("#contact-form-title", "Add a contact")
+	p.writeInTheCustomersForm("contact", "lastName", "Anders")
+	p.writeInTheCustomersForm("contact", "dynamic.CustomerNo", "C-1001")
+	p.run("add them", p.click("#contact-submit"))
+	p.waitForText("#contact-facts", "Customer numberC-1001")
 
-	p.awaitJSON(`(async () => {
-		await api('/dynamic-fields', { method: 'POST', body: JSON.stringify({ name: 'CustomerNo',
-			label: 'Customer number', object: 'contact', type: 'text' }) });
-		await refreshAll();
-		return true;
-	})()`, &made)
-
-	if !made {
-		t.Fatal("could not set the field up")
-	}
-
-	p.run("open the customers", p.click(`.tab[data-view="customers"]`),
-		chromedp.WaitVisible("#table-contact", chromedp.ByID))
-	p.run("make a contact", p.startCreating("contact"),
-		chromedp.SetValue(`#form-contact [name="firstName"]`, "Ann", chromedp.ByQuery),
-		chromedp.SetValue(`#form-contact [name="lastName"]`, "Anders", chromedp.ByQuery),
-		chromedp.SetValue(`#form-contact [name="dynamic.CustomerNo"]`, "C-1001", chromedp.ByQuery),
-		p.click("#contact-submit"))
-	p.waitForText("#table-contact tbody", "Ann Anders")
-	p.settled()
-
-	p.run("correct her", p.click(`#table-contact tbody button[data-action="edit"]`))
-	p.waitForValue(`#form-contact [name="dynamic.CustomerNo"]`)
-
-	if shown := p.value(`#form-contact [name="dynamic.CustomerNo"]`); shown != "C-1001" {
-		t.Errorf("correcting the contact shows the customer number %q; want C-1001", shown)
-	}
-
-	p.run("rename her alone", chromedp.SetValue(`#form-contact [name="lastName"]`, "Anders-Berg", chromedp.ByQuery),
-		p.click("#contact-submit"))
-	p.waitForText("#table-contact tbody", "Ann Anders-Berg")
-
-	var kept []string
-
-	p.awaitJSON(`(async () => {
-		const ann = (await api('/contacts?q=Ann')).items[0];
-		return (await api('/contacts/' + ann.id)).fields.CustomerNo;
-	})()`, &kept)
-
-	if !slices.Equal(kept, []string{"C-1001"}) {
-		t.Errorf("after the correction the contact holds %v; want the customer number kept", kept)
-	}
+	p.run("correct them", p.click("#contact-edit"), chromedp.WaitVisible("#form-contact", chromedp.ByID))
+	p.waitEvaluates("the form holding them", inTheCustomersForm("contact"),
+		"Contact (Anders) | lastName=Anders | validity=valid | dynamic.CustomerNo=C-1001")
+	p.writeInTheCustomersForm("contact", "lastName", "Anders-Berg")
+	p.run("rename them alone", p.click("#contact-submit"))
+	p.waitForText("#contact-heading", "Anders-Berg")
+	p.waitForText("#contact-facts", "Customer numberC-1001")
 }
 
 // The fields that ship are listed in the reader's language, and the two a

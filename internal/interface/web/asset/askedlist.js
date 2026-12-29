@@ -191,7 +191,6 @@ class AskedList {
    */
   async readPage(beside = null) {
     const { table } = this;
-    const [tbody] = table.tBodies;
     const newest = beginLoad(table);
     let page;
 
@@ -209,14 +208,7 @@ class AskedList {
 
     if (!newest()) return;
 
-    const headings = cellsOf(table.tHead.rows[0]);
-    const total = page?.totalCount ?? 0;
-    const backToTheRow = keepFocusIn(tbody);
-
-    fillTable(tbody, (page?.items ?? []).map((record) => this.row(record, headings)), headings.length, this.nothing());
-    pagedOnServer(table, total);
-    backToTheRow();
-    this.say(total);
+    this.say(drawThePage(table, page, this.row, this.nothing()));
     sayWhatIsAskedOf(this.place);
   }
 

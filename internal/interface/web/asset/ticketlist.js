@@ -331,23 +331,15 @@ async function loadTicketPage() {
 
   if (!newest()) return;
 
-  const queues = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
-  const headings = cellsOf(table.tHead.rows[0]);
   const tickets = page?.items ?? [];
-  const total = page?.totalCount ?? 0;
-  const backToTheRow = keepFocusIn(table.tBodies[0]);
-
-  // A ticket's number stands under the installation's own word for one.
-  $('#ticket-number-heading').firstChild.data = configValue('Ticket::Hook') ?? '';
 
   for (const ticket of tickets) {
     rememberAgent(ticket.ownerId, ticket.ownerName);
     rememberAgent(ticket.responsibleId, ticket.responsibleName);
   }
 
-  fillTable(table.tBodies[0], tickets.map((ticket) => ticketRow(ticket, headings, queues)), headings.length, nothingListed());
-  pagedOnServer(table, total);
-  backToTheRow();
+  const total = drawThePage(table, page, (ticket, headings) => ticketRow(ticket, headings), nothingListed());
+
   customerListed = customerOf(tickets[0]) || customerListed;
   sayWhatIsListed(total);
   sayWhatIsAskedOf('tickets');
@@ -400,10 +392,11 @@ const TICKET_CELLS = {
   locked: (ticket) => el('td', {}, ticket.locked
     ? signInWords({ name: 'lock', tone: 'orange' }, t('ticket.lockedOnly', 'locked'))
     : signInWords({ name: 'unlock', tone: 'grey' }, t('ticket.freeOnly', 'free'))),
-  queue: (ticket, queues) => {
-    const queue = queues.get(ticket.queueId);
+  queue: (ticket) => {
+    const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
+    const queue = byId.get(ticket.queueId);
 
-    return el('td', { class: 'text', title: queue ? queuePath(queue, queues) : null },
+    return el('td', { class: 'text', title: queue ? queuePath(queue, byId) : null },
       iconOf(queue?.icon),
       queue?.name ?? `#${ticket.queueId}`);
   },
@@ -427,16 +420,16 @@ function namedOrNobody(name) {
 }
 
 /**
- * One ticket as a row of the list, a cell under each heading, opened by a press
+ * One ticket as a row of a list, a cell under each heading, opened by a press
  * anywhere on it. One nobody has to do anything about any more stands paler.
  */
-function ticketRow(ticket, headings, queues) {
+function ticketRow(ticket, headings, cells = TICKET_CELLS) {
   const state = cache.states.find((candidate) => candidate.id === ticket.stateId);
   const kinds = [ticket.unread && 'unread', FINISHED_STATES.includes(state?.type) && 'finished'].filter(Boolean);
 
   return el('tr', {
     class: ['opens', ...kinds].join(' '), onclick: (e) => openFromTheRow(e, () => openTicket(ticket.id)),
-  }, ...cellsUnder(headings, TICKET_CELLS, ticket, queues));
+  }, ...cellsUnder(headings, cells, ticket));
 }
 
 /**

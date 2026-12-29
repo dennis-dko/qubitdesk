@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -10,18 +11,16 @@ import (
 // with what their fields are for instead: each decides what its card shows or
 // what it does next, and nothing chosen in them is kept as a setting.
 var decidesWhatIsShown = map[string]string{
-	"ticket-list-card": "its fields narrow the tickets listed",
-	"report-card":      "its fields are the period evaluated and what it is counted by",
-	"asset-explorer":   "its field narrows the classes beside the list of assets",
-	"asset-class-card": "its field narrows the classes beside the form an asset is added with",
-	"itsmchange-card":  "its fields filter the changes listed",
-	"run-card":         "its choice is the job whose runs are listed",
-	"changes-card":     "its fields filter the administration log",
-	"log-card":         "its fields decide what the log viewer shows",
-
-	"portal-conversation": "its fields narrow what is shown of what was written in a ticket",
-	"ticket-conversation": "its fields narrow what is shown of what was written in a ticket, as the customer's do",
+	"report-card":     "its fields are the period evaluated and what it is counted by",
+	"itsmchange-card": "its fields filter the changes listed",
+	"run-card":        "its choice is the job whose runs are listed",
+	"changes-card":    "its fields filter the administration log",
+	"log-card":        "its fields decide what the log viewer shows",
 }
+
+// narrows is a form that narrows what is listed under it, of the class list-narrow, which
+// keeps nothing either.
+var narrows = regexp.MustCompile(`class="(?:[^"]* )?list-narrow[ "]`)
 
 // A setting is kept when its card is saved, never as it is chosen - decided by
 // the maintainer on 2026-12-07, when the appearance and the language on My
@@ -42,8 +41,9 @@ func TestEveryCardHoldingASettingHasASaveButton(t *testing.T) {
 	}
 
 	type open struct {
-		name string
-		card *card
+		name    string
+		card    *card
+		narrows bool
 	}
 
 	var (
@@ -87,7 +87,7 @@ func TestEveryCardHoldingASettingHasASaveButton(t *testing.T) {
 				// Neither is a choice somebody makes in the card: a hidden field
 				// carries what the card is about, and a file is sent by the
 				// button beside it.
-				if kind != "hidden" && kind != "file" {
+				if kind != "hidden" && kind != "file" && !slices.ContainsFunc(stack, func(in open) bool { return in.narrows }) {
 					holder.fields = append(holder.fields, summarise(strings.TrimSpace(attrs)))
 				}
 			case "button":
@@ -99,7 +99,7 @@ func TestEveryCardHoldingASettingHasASaveButton(t *testing.T) {
 			continue
 		}
 
-		element := open{name: name}
+		element := open{name: name, narrows: narrows.MatchString(attrs)}
 
 		if cardClass.MatchString(attrs) {
 			id := summarise(strings.TrimSpace(attrs))

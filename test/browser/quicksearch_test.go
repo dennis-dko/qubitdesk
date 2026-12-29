@@ -45,7 +45,7 @@ const aRecordOfTheHarbour = makeAPlace + `
 // foundIn is what a list shows, by the two words each of those records is called.
 func foundIn(table string) string {
 	return `[...document.querySelectorAll('` + table + ` tbody tr')].map((row) =>
-		row.textContent.match(/(Harbour|Airport) (printer|office|Logistics|Pilot|network|switch)/)?.[0]
+		row.textContent.match(/(Harbour|Airport) ?(printer|office|Logistics|Pilot|network|switch)/)?.slice(1).join(' ')
 			?? row.textContent.trim()).join(', ')`
 }
 
@@ -162,7 +162,8 @@ func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 
 // Another kind of record is looked for from wherever the reader is: chosen at the start of
 // the field, for the words typed next or at once for those typed already. What it finds is
-// brought into sight, and the choice is over once the reader goes somewhere else.
+// brought into sight, and the choice is over once the reader goes to another place, though not
+// at a record of the same one.
 func TestAnotherKindIsSearchedFromWhereverTheReaderIs(t *testing.T) {
 	t.Parallel()
 
@@ -201,6 +202,9 @@ func TestAnotherKindIsSearchedFromWhereverTheReaderIs(t *testing.T) {
 			? 'yes' : 'from ' + Math.round(row.top) + ' to ' + Math.round(row.bottom) + ' of ' + innerHeight;
 	})()`, "yes")
 	marked("what the bar goes on looking through", "Contacts")
+	p.goToAddress("organisations/1")
+	p.waitForText("#organisation-heading", "Harbour")
+	marked("what it goes on looking through at an organisation, which the same place keeps", "Contacts")
 
 	p.run("type first and choose then", chromedp.SendKeys(barSearch, "harbour", chromedp.ByQuery),
 		p.click("#search-in"), p.click(`#search-in-menu [data-search="change"]`))

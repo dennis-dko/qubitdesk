@@ -1014,7 +1014,7 @@
           <table id="table-portal" class="read-down" data-pager="server">
             <thead>
               <tr>
-                <th data-sort="number" id="portal-number-heading">Ticket#</th>
+                <th data-sort="number" data-hook="Ticket::Hook">Ticket#</th>
                 <th data-sort="title" data-i18n="field.title">Title</th>
                 <th data-sort="contact" id="portal-contact-heading" data-i18n="field.contactId" hidden>Contact</th>
                 <th data-sort="created" data-i18n="record.created">Created</th>
@@ -1096,7 +1096,7 @@
       <!-- The fields of the installation's own the customer is to see, where the
            ticket holds any. -->
       <details class="card fold-card" id="portal-ticket-more" open hidden>
-        <summary><h2 data-i18n="ticket.furtherInformation">Further information</h2></summary>
+        <summary><h2 data-i18n="record.furtherInformation">Further information</h2></summary>
         <dl class="record-facts" id="portal-ticket-fields"></dl>
       </details>
 
@@ -1481,7 +1481,7 @@
                     <th data-sort="priority" data-sort-turned data-i18n="ticket.prio">Prio</th>
                     <th data-column="unread" class="sign-heading"><svg class="sign" aria-hidden="true" focusable="false"><use href="#sign-letter"></use></svg><span class="visually-hidden" data-i18n="ticket.unread">Unread articles</span></th>
                     <th data-column="watching" class="sign-heading"><svg class="sign" aria-hidden="true" focusable="false"><use href="#sign-eye"></use></svg><span class="visually-hidden" data-i18n="ticket.watching">Watched</span></th>
-                    <th data-sort="number" id="ticket-number-heading">Ticket#</th>
+                    <th data-sort="number" data-hook="Ticket::Hook">Ticket#</th>
                     <th data-sort="title" data-i18n="field.title">Title</th>
                     <th data-sort="state" data-i18n="field.state">State</th>
                     <th data-sort="locked" data-i18n="ticket.lock">Lock</th>
@@ -1681,7 +1681,7 @@
              theirs, what else is open for them, and what the knowledge base says about it. -->
         <aside class="record-aside" id="ticket-aside" aria-label="Beside the ticket" data-i18n-aria="ticket.aside" hidden>
           <details class="card fold-card" id="ticket-contact" open>
-            <summary><h2 data-i18n="ticket.contactInformation">Contact information</h2></summary>
+            <summary><h2 data-i18n="customer.contactInformation">Contact information</h2></summary>
             <div class="beside-held"></div>
           </details>
           <details class="card fold-card" id="ticket-assets" open>
@@ -1756,127 +1756,363 @@
       </form>
     </section>
 
-    <!-- Customers: who tickets come from. Each card is a table and one form that
-         makes an entry or corrects one, told apart by the hidden id. -->
+    <!-- The customers: the organisations and the contacts tickets come from, each a list a page at a
+         time, and each of them read, added and corrected on a screen of its own; see customerlist.js. -->
     <section id="view-customers" class="view" hidden>
       <div class="card" id="organisation-card">
         <div class="card-head">
-          <h2 data-i18n="customer.organisations">Organisations</h2>
+          <h2><span data-i18n="customer.organisations">Organisations</span> <span class="beside-count"></span></h2>
           <div class="row">
             <button type="button" id="organisation-new" data-perm="customers:write" data-i18n="customer.organisationNew">+ New organisation</button>
           </div>
         </div>
-        <form method="post" id="form-organisation-filter" class="form">
-          <label data-i18n="search.label">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
+        <form method="post" id="form-organisation-filter" class="list-narrow" role="search" data-no-draft>
+          <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
         </form>
         <div class="table-wrap">
-          <table id="table-organisation">
+          <table id="table-organisation" class="read-down by-name" data-pager="server">
             <thead>
               <tr>
-                <th data-i18n="field.name">Name</th>
-                <th data-i18n="field.number">Number</th>
-                <th data-i18n="field.url">Website</th>
-                <th data-i18n="catalog.valid">Valid</th>
-                <th class="actions" data-i18n="field.action">Action</th>
+                <th data-sort="number" data-i18n="customer.number">Customer no.</th>
+                <th data-sort="name" data-i18n="field.name">Name</th>
+                <th data-sort="country" data-i18n="field.country">Country</th>
+                <th data-sort="city" data-i18n="field.city">City</th>
+                <th data-sort="street" data-i18n="field.street">Street</th>
+                <th data-sort="validity" data-i18n="field.validity">Validity</th>
+                <th data-column="actions" class="actions" data-i18n="field.action">Action</th>
               </tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
-        <p class="muted" id="organisation-overflow"></p>
-        <form method="post" id="form-organisation" class="form popup-form" data-perm="customers:write">
-          <h3 id="organisation-form-title" data-i18n="customer.organisationCreate">Add an organisation</h3>
-          <input type="hidden" name="id">
-          <div class="grid">
-            <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
-            <label data-i18n="field.number">Number<input type="text" name="number" maxlength="64" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.url">Website<input type="url" name="url" maxlength="255" placeholder="https://"></label>
-            <label data-i18n="field.street">Street<input type="text" name="street" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.postalCode">Postal code<input type="text" name="postalCode" maxlength="32" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.city">City<input type="text" name="city" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.country">Country<input type="text" name="country" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label class="wide" data-i18n="field.comment">Comment<textarea name="note" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
-            <label class="wide" data-i18n="field.domains">Mail domains<textarea name="domains" rows="3" maxlength="6400" placeholder="example.com"></textarea></label>
-            <!-- The installation's own fields, drawn as the ticket form's are. -->
-            <div class="grid-passthrough" id="organisation-fields" hidden></div>
-          </div>
-          <p class="muted" data-i18n="customer.domainsHint">A contact added without an organisation, or whose address changes while it has none, belongs to this organisation where its address is at one of these domains. One per line; *.example.com takes every domain below example.com.</p>
-          <div class="grid">
-            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
-          </div>
-          <div class="row">
-            <button type="submit" id="organisation-submit" data-i18n="action.create">Create</button>
-            <button type="button" class="link" id="organisation-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
-          </div>
-        </form>
       </div>
 
       <div class="card" id="contact-card">
         <div class="card-head">
-          <h2 data-i18n="customer.contacts">Contacts</h2>
+          <h2><span data-i18n="customer.contacts">Contacts</span> <span class="beside-count"></span></h2>
           <div class="row">
             <button type="button" id="contact-new" data-perm="customers:write" data-i18n="customer.contactNew">+ New contact</button>
           </div>
         </div>
-        <form method="post" id="form-contact-filter" class="form">
-          <div class="grid">
-            <label data-i18n="search.label">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.contactSearchHint" placeholder="name or address"></label>
-            <label data-i18n="customer.organisationSearch">Find the organisation<input type="search" name="organisationSearch" maxlength="255" data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
-            <label data-i18n="field.organisationId">Organisation<select name="organisation"></select></label>
-          </div>
+        <form method="post" id="form-contact-filter" class="list-narrow" role="search" data-no-draft>
+          <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
         </form>
         <div class="table-wrap">
-          <table id="table-contact">
+          <table id="table-contact" class="read-down by-name" data-pager="server">
             <thead>
               <tr>
-                <th data-i18n="field.name">Name</th>
-                <th data-i18n="field.email">Email</th>
-                <th data-i18n="field.phone">Phone</th>
-                <th data-i18n="field.organisationId">Organisation</th>
-                <th data-i18n="customer.portal">Portal</th>
-                <th data-i18n="catalog.valid">Valid</th>
-                <th class="actions" data-i18n="field.action">Action</th>
+                <th data-sort="firstName" data-i18n="field.firstName">First name</th>
+                <th data-sort="lastName" data-i18n="field.lastName">Last name</th>
+                <th data-sort="email" data-i18n="field.email">Email</th>
+                <th data-sort="organisation" data-i18n="field.organisationId">Organisation</th>
+                <th data-sort="portal" data-i18n="customer.customerPortal">Customer portal</th>
+                <th data-sort="agent" data-i18n="customer.agentPortal">Agent portal</th>
+                <th data-sort="phone" data-i18n="field.phone">Phone</th>
+                <th data-sort="country" data-i18n="field.country">Country</th>
+                <th data-sort="city" data-i18n="field.city">City</th>
+                <th data-sort="street" data-i18n="field.street">Street</th>
+                <th data-sort="validity" data-i18n="field.validity">Validity</th>
+                <th data-column="actions" class="actions" data-i18n="field.action">Action</th>
               </tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
-        <p class="muted" id="contact-overflow"></p>
-        <form method="post" id="form-contact" class="form popup-form" data-perm="customers:write">
-          <h3 id="contact-form-title" data-i18n="customer.contactCreate">Add a contact</h3>
-          <input type="hidden" name="id">
-          <p class="muted" id="contact-follows-account" data-i18n="customer.followsAccount" hidden>The contact of an account: its name and its email address are changed with the account.</p>
-          <div class="grid">
-            <label data-i18n="field.title">Title<input type="text" name="title" maxlength="64" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.firstName">First name<input type="text" name="firstName" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.lastName">Last name<input type="text" name="lastName" maxlength="255" required></label>
-            <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.otherEmails">Other email addresses<textarea name="otherEmails" rows="2" maxlength="1280" data-i18n-placeholder="customer.otherEmailsHint" placeholder="one per line, five at the most"></textarea></label>
-            <label data-i18n="field.phone">Phone<input type="tel" name="phone" maxlength="64" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.mobile">Mobile<input type="tel" name="mobile" maxlength="64" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.fax">Fax<input type="tel" name="fax" maxlength="64" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="customer.organisationSearch">Find the organisation<input type="search" name="organisationSearch" maxlength="255" data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
-            <label data-i18n="field.organisationId">Organisation<select name="organisationId"></select></label>
-            <label data-i18n="customer.moreOrganisationSearch">Find a further organisation<input type="search" name="moreOrganisationSearch" maxlength="255" data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
-            <label data-i18n="field.organisationIds">Further organisations<select name="organisationIds" multiple size="3"></select></label>
-            <label data-i18n="field.street">Street<input type="text" name="street" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.postalCode">Postal code<input type="text" name="postalCode" maxlength="32" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.city">City<input type="text" name="city" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label data-i18n="field.country">Country<input type="text" name="country" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
-            <label class="wide" data-i18n="field.comment">Comment<textarea name="note" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
-            <!-- The installation's own fields, drawn as the ticket form's are. -->
-            <div class="grid-passthrough" id="contact-fields" hidden></div>
-          </div>
-          <div class="grid">
-            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
-            <label class="switch"><input type="checkbox" name="seesOrganisation"><span class="switch-track"></span><span class="switch-label" data-i18n="customer.seesOrganisation">Sees the organisation's tickets in the portal as well</span></label>
-          </div>
-          <div class="row">
-            <button type="submit" id="contact-submit" data-i18n="action.create">Create</button>
-            <button type="button" class="link" id="contact-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
-          </div>
-        </form>
       </div>
+    </section>
+
+    <!-- An organisation on a screen of its own: what it is, and below that what belongs to it, each a
+         list a page at a time. -->
+    <section id="view-organisation" class="view" hidden>
+      <div class="card record-head" id="organisation-detail" hidden>
+        <div class="record-name">
+          <h2 id="organisation-heading" tabindex="-1"></h2>
+        </div>
+        <a class="link" id="organisation-close" href="#customers" data-i18n="record.close">back to the list</a>
+        <div class="row record-actions" id="organisation-actions">
+          <button type="button" id="organisation-edit" data-action="edit" data-i18n="record.edit">Edit</button>
+          <button type="button" class="secondary" id="organisation-copy" data-action="copy" data-i18n="record.duplicate">Duplicate</button>
+          <button type="button" class="secondary" id="organisation-new-contact" data-action="new-contact" data-i18n="customer.newContact">New contact</button>
+          <button type="button" class="secondary danger" id="organisation-delete" data-action="delete" data-i18n="record.delete">Delete</button>
+        </div>
+      </div>
+
+      <div class="card" id="organisation-facts"></div>
+
+      <details class="card fold-card" id="organisation-contacts" open>
+        <summary><h2><span data-i18n="customer.assignedContacts">Assigned contacts</span> <span class="beside-count"></span></h2></summary>
+        <form method="post" class="list-narrow" role="search" data-no-draft>
+          <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
+        </form>
+        <div class="table-wrap">
+          <table id="table-organisation-contacts" class="read-down by-name" data-pager="server">
+            <thead>
+              <tr>
+                <th data-sort="firstName" data-i18n="field.firstName">First name</th>
+                <th data-sort="lastName" data-i18n="field.lastName">Last name</th>
+                <th data-sort="email" data-i18n="field.email">Email</th>
+                <th data-column="access" data-i18n="customer.access">Access</th>
+                <th data-column="new" data-perm="tickets:read" data-i18n="customer.ticketsNew">New tickets</th>
+                <th data-column="open" data-perm="tickets:read" data-i18n="customer.ticketsOpen">Open tickets</th>
+                <th data-column="reminder" data-perm="tickets:read" data-i18n="customer.ticketsReminder">Reminder tickets</th>
+                <th data-column="begin" data-perm="tickets:create" data-i18n="customer.newTicket">New ticket</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="card fold-card" id="organisation-assets" open>
+        <summary><h2><span data-i18n="ticket.assignedAssets">Assigned assets</span> <span class="beside-count"></span></h2></summary>
+        <form method="post" class="list-narrow" role="search" data-no-draft>
+          <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
+        </form>
+        <div class="table-wrap">
+          <table id="table-organisation-assets" class="read-down" data-pager="server">
+            <thead>
+              <tr>
+                <th data-sort="number" data-hook="Asset::Hook">A#</th>
+                <th data-sort="name" data-i18n="field.name">Name</th>
+                <th data-sort="deploymentState" data-i18n="field.deploymentStateId">Deployment state</th>
+                <th data-sort="incidentState" data-i18n="field.incidentStateId">Incident state</th>
+                <th data-sort="class" data-i18n="asset.class">Class</th>
+                <th data-sort="changed" data-i18n="record.changed">Changed</th>
+                <th data-sort="changedBy" data-i18n="record.changedBy">Changed by</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="card fold-card" id="organisation-tickets" open>
+        <summary><h2><span data-i18n="customer.assignedTickets">Assigned tickets</span> <span class="beside-count"></span></h2></summary>
+        <form method="post" class="list-narrow" role="search" data-no-draft>
+          <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
+        </form>
+        <div class="table-wrap">
+          <table id="table-organisation-tickets" class="read-down" data-pager="server">
+            <thead>
+              <tr>
+                <th data-sort="priority" data-sort-turned data-i18n="field.priority">Priority</th>
+                <th data-sort="number" data-hook="Ticket::Hook">Ticket#</th>
+                <th data-sort="title" data-i18n="field.title">Title</th>
+                <th data-sort="state" data-i18n="field.state">State</th>
+                <th data-sort="queue" data-i18n="field.queue">Team</th>
+                <th data-sort="owner" data-i18n="ticket.owner">Owner</th>
+                <th data-sort="changed" data-i18n="record.changed">Changed</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <!-- The form an organisation is added with and corrected in. -->
+    <section id="view-organisation-form" class="view" hidden>
+      <form method="post" id="form-organisation" class="card form" data-perm="customers:write">
+        <h2 id="organisation-form-title" class="form-name" tabindex="-1"></h2>
+        <input type="hidden" name="id">
+        <input type="hidden" name="version">
+        <div class="form-grid">
+          <fieldset class="form-group">
+            <legend data-i18n="customer.organisationInformation">Organisation information</legend>
+            <div class="form-grid">
+              <label data-i18n="customer.number">Customer no.<input type="text" name="number" maxlength="64" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
+              <div class="grid-passthrough" data-field="Type"></div>
+              <label data-i18n="field.url">Website<input type="url" name="url" maxlength="255" placeholder="https://"></label>
+            </div>
+          </fieldset>
+          <fieldset class="form-group">
+            <legend data-i18n="contact.address">Address</legend>
+            <div class="form-grid">
+              <label data-i18n="field.street">Street<input type="text" name="street" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.postalCode">Postal code<input type="text" name="postalCode" maxlength="32" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.city">City<input type="text" name="city" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.country">Country<input type="text" name="country" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            </div>
+          </fieldset>
+          <fieldset class="form-group">
+            <legend data-i18n="field.email">Email</legend>
+            <div class="with-help">
+              <label data-i18n="field.domains">Mail domains<textarea name="domains" rows="3" maxlength="6400" placeholder="example.com"></textarea></label>
+              <button type="button" class="help-mark" popovertarget="organisation-domains-help" data-i18n-aria="customer.domainsHelp" aria-label="What a mail domain is for">?</button>
+              <div class="help-text" id="organisation-domains-help" popover>
+                <p data-i18n="customer.domainsHint">A contact added without an organisation, or whose address changes while it has none, belongs to this organisation where its address is at one of these domains. One per line; *.example.com takes every domain below example.com.</p>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="form-group">
+            <legend data-i18n="record.furtherInformation">Further information</legend>
+            <div class="form-grid">
+              <label class="wide" data-i18n="field.comment">Comment<textarea name="note" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
+              <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
+              <!-- The installation's own fields, but for one that has its place above. -->
+              <div class="grid-passthrough" id="organisation-fields" hidden></div>
+            </div>
+          </fieldset>
+        </div>
+        <div class="row form-end">
+          <button type="button" class="secondary" id="organisation-cancel" data-i18n="action.cancel">Cancel</button>
+          <button type="submit" id="organisation-submit" data-i18n="action.save">Save</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- A contact on a screen of its own: who they are and how they are reached, and below that what
+         belongs to them. -->
+    <section id="view-contact" class="view" hidden>
+      <div class="card record-head" id="contact-detail" hidden>
+        <div class="record-name">
+          <h2 id="contact-heading" tabindex="-1"></h2>
+        </div>
+        <a class="link" id="contact-close" href="#customers" data-i18n="record.close">back to the list</a>
+        <div class="row record-actions" id="contact-actions">
+          <button type="button" id="contact-edit" data-action="edit" data-i18n="record.edit">Edit</button>
+          <button type="button" class="secondary" id="contact-copy" data-action="copy" data-i18n="record.duplicate">Duplicate</button>
+          <button type="button" class="secondary" id="contact-new-ticket" data-action="new-ticket" data-i18n="customer.newTicket">New ticket</button>
+          <button type="button" class="secondary" id="contact-portal-give" data-action="portal-give" data-i18n="customer.portalGive">Give portal access</button>
+          <button type="button" class="secondary" id="contact-portal-password" data-action="portal-password" data-i18n="customer.portalPassword">New portal password</button>
+          <button type="button" class="secondary" id="contact-portal-take" data-action="portal-take" data-i18n="customer.portalTake">Take portal access away</button>
+          <button type="button" class="secondary danger" id="contact-delete" data-action="delete" data-i18n="record.delete">Delete</button>
+        </div>
+      </div>
+
+      <div class="card" id="contact-facts"></div>
+
+      <details class="card fold-card" id="contact-organisations" open>
+        <summary><h2><span data-i18n="customer.assignedOrganisations">Assigned organisations</span> <span class="beside-count"></span></h2></summary>
+        <form method="post" class="list-narrow" role="search" data-no-draft>
+          <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
+        </form>
+        <div class="table-wrap">
+          <table id="table-contact-organisations" class="read-down by-name" data-pager="server">
+            <thead>
+              <tr>
+                <th data-sort="number" data-i18n="customer.number">Customer no.</th>
+                <th data-sort="name" data-i18n="field.name">Name</th>
+                <th data-sort="country" data-i18n="field.country">Country</th>
+                <th data-sort="city" data-i18n="field.city">City</th>
+                <th data-sort="street" data-i18n="field.street">Street</th>
+                <th data-column="new" data-perm="tickets:read" data-i18n="customer.ticketsNew">New tickets</th>
+                <th data-column="open" data-perm="tickets:read" data-i18n="customer.ticketsOpen">Open tickets</th>
+                <th data-column="reminder" data-perm="tickets:read" data-i18n="customer.ticketsReminder">Reminder tickets</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="card fold-card" id="contact-assets" open>
+        <summary><h2><span data-i18n="ticket.assignedAssets">Assigned assets</span> <span class="beside-count"></span></h2></summary>
+        <form method="post" class="list-narrow" role="search" data-no-draft>
+          <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
+        </form>
+        <div class="table-wrap">
+          <table id="table-contact-assets" class="read-down" data-pager="server">
+            <thead>
+              <tr>
+                <th data-sort="number" data-hook="Asset::Hook">A#</th>
+                <th data-sort="name" data-i18n="field.name">Name</th>
+                <th data-sort="deploymentState" data-i18n="field.deploymentStateId">Deployment state</th>
+                <th data-sort="incidentState" data-i18n="field.incidentStateId">Incident state</th>
+                <th data-sort="class" data-i18n="asset.class">Class</th>
+                <th data-sort="changed" data-i18n="record.changed">Changed</th>
+                <th data-sort="changedBy" data-i18n="record.changedBy">Changed by</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+
+      <details class="card fold-card" id="contact-tickets" open>
+        <summary><h2><span data-i18n="customer.assignedTickets">Assigned tickets</span> <span class="beside-count"></span></h2></summary>
+        <form method="post" class="list-narrow" role="search" data-no-draft>
+          <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
+        </form>
+        <div class="table-wrap">
+          <table id="table-contact-tickets" class="read-down" data-pager="server">
+            <thead>
+              <tr>
+                <th data-sort="priority" data-sort-turned data-i18n="field.priority">Priority</th>
+                <th data-sort="number" data-hook="Ticket::Hook">Ticket#</th>
+                <th data-sort="title" data-i18n="field.title">Title</th>
+                <th data-sort="state" data-i18n="field.state">State</th>
+                <th data-sort="queue" data-i18n="field.queue">Team</th>
+                <th data-sort="organisation" data-i18n="field.organisationId">Organisation</th>
+                <th data-sort="changed" data-i18n="record.changed">Changed</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <!-- The form a contact is added with and corrected in. -->
+    <section id="view-contact-form" class="view" hidden>
+      <form method="post" id="form-contact" class="card form" data-perm="customers:write">
+        <h2 id="contact-form-title" class="form-name" tabindex="-1"></h2>
+        <input type="hidden" name="id">
+        <input type="hidden" name="version">
+        <p class="muted" id="contact-follows-account" data-i18n="customer.followsAccount" hidden>The contact of an account: its name and its email address are changed with the account.</p>
+        <div class="form-grid">
+          <fieldset class="form-group">
+            <legend data-i18n="customer.contactInformation">Contact information</legend>
+            <div class="form-grid">
+              <label data-i18n="field.title">Title<input type="text" name="title" maxlength="64" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.firstName">First name<input type="text" name="firstName" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.lastName">Last name<input type="text" name="lastName" maxlength="255" required></label>
+              <label data-i18n="customer.organisationSearch">Find the organisation<input type="search" name="organisationSearch" maxlength="255" data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
+              <label data-i18n="field.organisationIds">Organisations<select name="organisationIds" multiple size="4"></select></label>
+              <label data-i18n="customer.primaryOrganisation">Primary organisation<select name="organisationId"></select></label>
+            </div>
+          </fieldset>
+          <fieldset class="form-group">
+            <legend data-i18n="field.email">Email</legend>
+            <div class="form-grid">
+              <label data-i18n="field.email">Email<input type="email" name="email" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.otherEmails">Other email addresses<textarea name="otherEmails" rows="2" maxlength="1280" data-i18n-placeholder="customer.otherEmailsHint" placeholder="one per line, five at the most"></textarea></label>
+            </div>
+          </fieldset>
+          <fieldset class="form-group">
+            <legend data-i18n="record.furtherInformation">Further information</legend>
+            <div class="form-grid">
+              <label class="wide" data-i18n="field.comment">Comment<textarea name="note" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
+              <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
+              <label class="switch"><input type="checkbox" name="seesOrganisation"><span class="switch-track"></span><span class="switch-label" data-i18n="customer.seesOrganisation">Sees the organisation's tickets in the portal as well</span></label>
+              <!-- The installation's own fields, drawn as the ticket form's are. -->
+              <div class="grid-passthrough" id="contact-fields" hidden></div>
+            </div>
+          </fieldset>
+          <fieldset class="form-group">
+            <legend data-i18n="contact.address">Address</legend>
+            <div class="form-grid">
+              <label data-i18n="field.street">Street<input type="text" name="street" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.postalCode">Postal code<input type="text" name="postalCode" maxlength="32" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.city">City<input type="text" name="city" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.country">Country<input type="text" name="country" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            </div>
+          </fieldset>
+          <fieldset class="form-group">
+            <legend data-i18n="customer.communication">Communication</legend>
+            <div class="form-grid">
+              <label data-i18n="field.phone">Phone<input type="tel" name="phone" maxlength="64" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.mobile">Mobile<input type="tel" name="mobile" maxlength="64" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+              <label data-i18n="field.fax">Fax<input type="tel" name="fax" maxlength="64" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+            </div>
+          </fieldset>
+        </div>
+        <div class="row form-end">
+          <button type="button" class="secondary" id="contact-cancel" data-i18n="action.cancel">Cancel</button>
+          <button type="submit" id="contact-submit" data-i18n="action.save">Save</button>
+        </div>
+      </form>
     </section>
 
     <!-- The knowledge base: on the left the categories its articles are filed under, beside them the
@@ -1923,7 +2159,7 @@
               <table id="table-faq" class="read-down" data-pager="server">
                 <thead>
                   <tr>
-                    <th data-sort="number" id="faq-number-heading">FAQ#</th>
+                    <th data-sort="number" data-hook="FAQ::Hook">FAQ#</th>
                     <th data-sort="title" data-i18n="field.title">Title</th>
                     <th data-sort="language" data-i18n="field.language">Language</th>
                     <th data-sort="visibility" data-i18n="field.visibility">Who may read it</th>
@@ -2913,7 +3149,7 @@
               <table id="table-asset" class="read-down" data-pager="server">
                 <thead>
                   <tr>
-                    <th data-sort="number" id="asset-number-heading">A#</th>
+                    <th data-sort="number" data-hook="Asset::Hook">A#</th>
                     <th data-sort="name" data-i18n="field.name">Name</th>
                     <th data-sort="deploymentState" data-i18n="field.deploymentStateId">Deployment state</th>
                     <th data-sort="incidentState" data-i18n="field.incidentStateId">Incident state</th>
@@ -4633,6 +4869,7 @@
   <script src="/icon.js"></script>
   <script src="/foldout.js"></script>
   <script src="/lane.js"></script>
+  <script src="/pagedlist.js"></script>
   <script src="/askedlist.js"></script>
   <script src="/chart.js"></script>
   <script src="/ticketlist.js"></script>
@@ -4664,6 +4901,9 @@
   <script src="/faqlist.js"></script>
   <script src="/faqarticle.js"></script>
   <script src="/faqform.js"></script>
+  <script src="/customerlist.js"></script>
+  <script src="/customer.js"></script>
+  <script src="/customerform.js"></script>
   <script src="/portal.js"></script>
   <script src="/address.js"></script>
   <script src="/frame.js"></script>

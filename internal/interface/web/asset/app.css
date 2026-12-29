@@ -2551,14 +2551,14 @@ dd:has(> .sign) { padding-inline-start: 1.7em; text-indent: -1.7em; }
 td > .status { white-space: nowrap; }
 .status > .sign { color: inherit; height: 14px; margin: 0; width: 14px; }
 
-/* The lists of the tickets, the assets and the knowledge base's articles: what they
-   can be asked by beside them, and above them where the table would be left too
-   little of the window - lane.js folds the lanes in there. As wide as the window,
+/* The lists of the tickets, the assets, the knowledge base's articles and the customers:
+   what the first three can be asked by beside them, and above them where the table would be
+   left too little of the window - lane.js folds the lanes in there. As wide as the window,
    unlike every other screen, as the design the maintainer approved on 2026-12-21 has
    them: a line of the table is all there is to know of a record at a glance, and one
    of thirteen columns folds or scrolls in anything less. */
-main:has(> :is(#view-tickets, #view-assets, #view-faq):not([hidden])) { max-width: none; }
-:is(#table-tickets, #table-asset, #table-faq) { font-size: 14px; }
+main:has(> :is(#view-tickets, #view-assets, #view-faq, #view-customers):not([hidden])) { max-width: none; }
+:is(#table-tickets, #table-asset, #table-faq, #table-organisation, #table-contact) { font-size: 14px; }
 
 .lanes {
   align-items: start;
@@ -2841,9 +2841,11 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 
   .read-down tr > td[data-column="file"] { flex: 1 1 0; font-size: inherit; }
 
-  /* What ends the line a file's name or a version's number stands on, however short. What
-     follows a file's name begins under it: past the tick box's 44 pixels and the gap. */
-  .read-down tr:has(> td:is([data-column="file"], [data-column="version"]))::after { content: ''; flex-basis: 100%; order: 1; }
+  /* What ends the line a file's name, a version's number or a customer's name stands on,
+     however short. What follows a file's name begins under it: past the tick box's 44 pixels
+     and the gap. */
+  .read-down tr:has(> td:is([data-column="file"], [data-column="version"]))::after,
+  .read-down.by-name tr:has(> td[data-column])::after { content: ''; flex-basis: 100%; order: 1; }
   .read-down tr > td[data-column="size"] { margin-inline-start: 56px; }
 
   .read-down tr > td[data-column].actions { position: static; }
@@ -2863,11 +2865,27 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
     order: 1;
   }
 
+  /* A customer is read by their name, which begins the first line and folds in it, and their
+     number is said with the rest. */
+  .read-down.by-name tr > td[data-column]:is([data-column="name"], [data-column="firstName"], [data-column="lastName"]) {
+    color: inherit;
+    font-size: inherit;
+    order: 0;
+  }
+
+  .read-down.by-name tr > td[data-column]:is([data-column="name"], [data-column="lastName"]) { flex: 1 1 0; min-width: min-content; }
+  .read-down.by-name tr > td[data-column="firstName"] { margin-inline-end: -6px; }
+  .read-down.by-name tr > td.actions { margin-inline-start: auto; }
+  .read-down.by-name tr > td[data-column="number"] { color: var(--muted); margin-inline-end: 0; order: 2; }
+  .read-down.by-name tr > td[data-column="begin"] { order: 0; }
+
   .read-down .under { display: inline; }
   .read-down .under::before { content: ', '; }
 
   .read-down tr.opens > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
-  [data-column="age"], [data-column="contact"], [data-column="created"])::before,
+  [data-column="age"], [data-column="contact"], [data-column="created"], [data-column="portal"], [data-column="agent"],
+  [data-column="new"], [data-column="open"], [data-column="reminder"])::before,
+  .read-down.by-name td[data-column="number"]::before,
   .read-down td:is([data-column="as"], [data-column="definition"])::before { content: attr(data-label) ': '; }
 }
 
@@ -4138,6 +4156,12 @@ fieldset { border: 0; margin: 0; min-width: 0; padding: 0; }
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
 }
 
+/* Fields stand on one line at their foot, because a label may fold - but at their head where
+   one of them is a box of several lines, beside which the others would hang. A switch has no
+   name over it and stands on the line of their boxes either way. */
+.form-grid:has(select[multiple], label:not(.wide) > textarea) { align-items: start; }
+.form-grid > .switch { min-height: var(--control); }
+
 form > .form-grid + .form-grid { margin-top: 14px; }
 .form-grid label { gap: 6px; }
 .form-grid .wide { grid-column: 1 / -1; }
@@ -4166,6 +4190,7 @@ legend > .attribute-does { margin-inline-start: 10px; vertical-align: middle; }
 
 @media (min-width: 640px) {
   .form-grid .broad { grid-column: span 2; }
+  .form-grid:has(select[multiple], label:not(.wide) > textarea) > .switch { margin-top: calc(1lh + 6px); }
 }
 
 .links > form { margin-top: var(--line-space); }

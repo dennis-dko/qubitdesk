@@ -39,7 +39,7 @@ func TestTheBarBeginsARecordOfThePlaceOnShow(t *testing.T) {
 	places := []struct{ view, begins, form, away string }{
 		{"overview", "Ticket | New: Ticket | #tickets/new", "#form-ticket", "#ticket-cancel"},
 		{"assets", "Asset | New: Asset | #assets/new", "#form-asset", "#asset-cancel"},
-		{"customers", "Organisation | New: Organisation | #customers", "#form-organisation", "#organisation-cancel"},
+		{"customers", "Organisation | New: Organisation | #organisations/new", "#form-organisation", "#organisation-cancel"},
 		{"faq", "FAQ article | New: FAQ article | #faq/new", "#form-faq-article", "#faq-article-cancel"},
 		{"changes", "Change | New: Change | #changes", "#form-itsmchange", "#itsmchange-cancel"},
 		{"tickets", "Ticket | New: Ticket | #tickets/new", "#form-ticket", "#ticket-cancel"},
@@ -61,6 +61,12 @@ func TestTheBarBeginsARecordOfThePlaceOnShow(t *testing.T) {
 		}
 	}
 
+	// Of the two kinds the customers' place keeps, the one whose record is on show.
+	p.makeThroughTheAPI(`await send('/contacts', { lastName: 'Anders' });`)
+	p.goToAddress("contacts/2")
+	p.waitEvaluates("what the bar begins at a contact", whatTheBarBegins, "Contact | New: Contact | #contacts/new | "+everyRecord)
+	p.run("back to the tickets", p.openScreen("tickets"))
+
 	// In another language with the rest of the page, not only once everything has been
 	// loaded again.
 	p.holdTheAnswerTo("GET /me")
@@ -72,8 +78,9 @@ func TestTheBarBeginsARecordOfThePlaceOnShow(t *testing.T) {
 }
 
 // Behind the plus any other record is begun from wherever the reader is, at the place it
-// is kept at, and the keyboard goes back to where it was once that is given up. Nor does it
-// lose its line to the page being read again while the choice is open, as it is after a save.
+// is kept at, and the keyboard goes back to where it was once that is given up, by its
+// button or by the browser's way back. Nor does it lose its line to the page being read
+// again while the choice is open, as it is after a save.
 func TestAnyRecordIsBegunFromWhereverTheReaderIs(t *testing.T) {
 	t.Parallel()
 
@@ -97,14 +104,37 @@ func TestAnyRecordIsBegunFromWhereverTheReaderIs(t *testing.T) {
 	p.run("choose it", chromedp.KeyEvent(kb.Enter), chromedp.WaitVisible("#form-contact", chromedp.ByID))
 	p.waitEvaluates("where the keyboard is", `document.activeElement.closest('form')?.getAttribute('id') ?? ''`, "form-contact")
 
-	if view := p.shownView(); view != "customers" || p.visible("#create-menu") {
-		t.Errorf("a contact was begun from the tickets, and the screen under its form is %q, the choice still open: %v",
+	if view := p.shownView(); view != "contact-form" || p.visible("#create-menu") {
+		t.Errorf("a contact was begun from the tickets, and the screen is %q, the choice still open: %v",
 			view, p.visible("#create-menu"))
 	}
 
-	p.run("give it up", chromedp.KeyEvent(kb.Escape))
-	p.waitGone("#form-contact")
-	p.waitEvaluates("where the keyboard is afterwards", `document.activeElement.id`, "create-more")
+	const whereTheKeyboardIs = screenAndAddress + ` + ' ' + document.activeElement.id`
+
+	p.run("give it up", p.click("#contact-cancel"))
+	p.waitEvaluates("where giving it up leads", whereTheKeyboardIs, "tickets #tickets create-more")
+
+	p.run("begin a ticket from the keyboard", chromedp.Focus("#create-here", chromedp.ByID), chromedp.KeyEvent(kb.Enter))
+	p.waitShown("#form-ticket")
+	p.run("give that up", p.click("#ticket-cancel"))
+	p.waitEvaluates("where giving that up leads", whereTheKeyboardIs, "tickets #tickets create-here")
+
+	p.run("begin an organisation", p.click("#create-more"), chromedp.WaitVisible("#create-menu", chromedp.ByID),
+		p.click(`#create-menu [data-new="organisation"]`))
+	p.waitShown("#form-organisation")
+	p.run("back", chromedp.Evaluate("history.back()", nil))
+	p.waitEvaluates("where Back leads", whereTheKeyboardIs, "tickets #tickets create-more")
+
+	p.run("begin it again", p.click("#create-more"), chromedp.WaitVisible("#create-menu", chromedp.ByID),
+		p.click(`#create-menu [data-new="organisation"]`))
+	p.waitShown("#form-organisation")
+	p.writeInTheCustomersForm("organisation", "name", "Harbour Logistics")
+	p.run("add it, and begin a contact of it", p.click("#organisation-submit"), p.click("#organisation-new-contact"))
+	p.waitShown("#form-contact")
+	p.run("give the contact up", p.click("#contact-cancel"))
+	p.waitEvaluates("where giving the contact up leads", whereTheKeyboardIs, "organisation #organisations/1 organisation-heading")
+	p.run("back", chromedp.Evaluate("history.back()", nil))
+	p.waitEvaluates("where Back leads from the organisation", whereTheKeyboardIs, "tickets #tickets create-more")
 }
 
 // Only what the account may make is offered: no choice where it is one kind of record, and
@@ -127,7 +157,7 @@ func TestTheBarOffersOnlyWhatTheAccountMayMake(t *testing.T) {
 	}{
 		{"opens@example.com", []string{"Ticket Agent", "Agent User"}, "Ticket | New: Ticket | #tickets/new | no choice"},
 		{"keeps@example.com", []string{"Customer Manager", "Ticket Reader", "Agent User"},
-			"Organisation | New: Organisation | #customers | Organisation, Contact"},
+			"Organisation | New: Organisation | #organisations/new | Organisation, Contact"},
 		{"waits@example.com", []string{"Old desk", "Ticket Reader", "Asset Maintainer Base Permission", "Agent User"}, "nothing"},
 		{"reads@example.com", []string{"Ticket Reader", "Agent User"}, "nothing"},
 	} {

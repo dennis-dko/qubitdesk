@@ -16,14 +16,15 @@ function ticketLink(id, words) {
 /**
  * Shows what an address names under the tickets: a ticket by its id, with the id of
  * one of its articles behind that the ticket at the article, and with "/edit" the
- * form correcting it; and the form for another as "new".
+ * form correcting it; and the form for another as "new". `query` is what is asked for
+ * behind the address, which is the contact of one to open.
  */
-async function showTicketAt(record, how) {
+async function showTicketAt(record, how, query) {
   const [, id, part] = record.match(/^(\d+)(?:\/(edit|\d+))?$/) ?? [];
 
   if (part === 'edit') await correctTicket(id, how);
   else if (id) await openTicket(id, { ...how, article: part });
-  else if (record === 'new') beginATicket(how);
+  else if (record === 'new') await beginATicket({ ...how, query });
   else showNothingAt('tickets', how);
 }
 
@@ -194,7 +195,7 @@ function drawTicketFacts(ticket, into) {
   const priority = of(cache.priorities, ticket.priorityId);
   const type = of(cache.types, ticket.typeId);
   const queue = byId.get(ticket.queueId);
-  const fields = ticketFieldFacts(ticket);
+  const fields = fieldFacts('ticket', ticket);
 
   $('#ticket-facts').replaceChildren(...[
     factGroup(t('record.summary', 'Summary'), [
@@ -224,7 +225,7 @@ function drawTicketFacts(ticket, into) {
         ticket.pendingUntil ? `${fmtMoment(ticket.pendingUntil)} (${fmtDistance(ticket.pendingUntil)})` : null),
       recordFact(t('ticket.plan', 'Plan'), plannedFor(ticket.fields ?? {})),
     ]),
-    factGroup(t('ticket.furtherInformation', 'Further information'),
+    factGroup(t('record.furtherInformation', 'Further information'),
       [...fields].filter(([name]) => !PLACED_FIELDS.includes(name)).map(([, fact]) => fact)),
   ].filter(Boolean));
 }

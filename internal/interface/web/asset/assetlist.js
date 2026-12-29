@@ -66,8 +66,6 @@ async function loadAssets() {
   assetLists.catalogs.clear();
   assetLists.definitions.clear();
 
-  $('#asset-number-heading').firstChild.data = configValue('Asset::Hook') || t('asset.number', 'Number');
-
   await readAssetList();
 
   if (!$('#view-asset').hidden && openAssetShown) await readTheAssetAgain(openAssetShown.item.id);

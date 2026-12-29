@@ -3,86 +3,91 @@
 package browser
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
 )
 
-// A contact is given the portal from their row on the Customers screen: the
-// switch for their organisation's tickets is kept with the contact, the dialog
-// names the address they sign in with and generates a password the account then
-// signs in with, a new password is given the same way, and taking the access away
-// says so in the row.
-func TestAContactIsGivenThePortalFromTheirRow(t *testing.T) {
+// A contact is given the portal on their own screen: the question names the address they sign in
+// with and generates a password the account then signs in with, a new password is given the same
+// way, and taking the access away erases the account. The screen says where they sign in and whose
+// tickets they see there, for as long as they do, and takes nobody back who has gone on.
+func TestAContactIsGivenThePortalOnTheirScreen(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
-
-	p.run("open the customers", p.click(`.tab[data-view="customers"]`), p.startCreating("contact"))
-
-	p.run("make a contact who sees the organisation's tickets",
-		chromedp.SetValue(`#form-contact [name="firstName"]`, "Ann", chromedp.ByQuery),
-		chromedp.SetValue(`#form-contact [name="lastName"]`, "Anders", chromedp.ByQuery),
-		chromedp.SetValue(`#form-contact [name="email"]`, "ann@acme.example", chromedp.ByQuery),
-		p.click(`#form-contact [name="seesOrganisation"]`),
-		p.click("#contact-submit"))
-	p.waitForText("#table-contact tbody", "Ann Anders")
-
-	p.run("open her for correcting", p.click(`#table-contact tbody [data-action="edit"]`))
+	p.makeThroughTheAPI(theHarboursCustomers)
+	p.goToAddress("contacts/2/edit")
 	p.waitForText("#contact-form-title", "Ann Anders")
+	p.run("have her see the organisation's tickets", p.click(`#form-contact [name="seesOrganisation"]`), p.click("#contact-submit"))
+	p.waitForText("#contact-heading", "Ann Anders")
 
-	var sees bool
+	stands := func(when, access string, offers ...string) {
+		t.Helper()
 
-	p.run("read the switch", chromedp.Evaluate(
-		`document.querySelector('#form-contact [name="seesOrganisation"]').checked`, &sees))
+		p.waitEvaluates("what is said of her access "+when, `[...document.querySelectorAll('#contact-facts dl > div')]
+			.map((fact) => fact.textContent).filter((fact) => /^(Access|Sees)/.test(fact)).join(' | ')`, access)
 
-	if !sees {
-		t.Error("the contact opened for correcting does not see the organisation's tickets any more")
+		if offered := p.actionsOffered("#contact-actions"); !slices.Equal(offered, append([]string{"Edit", "Duplicate", "New ticket"}, append(offers, "Delete")...)) {
+			t.Errorf("%s her screen offers %q", when, offered)
+		}
 	}
 
-	p.run("leave her as she is", p.click("#contact-cancel"))
+	var password string
 
-	p.run("give her the portal", p.click(`#table-contact tbody button[data-action="portal-give"]`),
-		chromedp.WaitVisible("#portal-password-field", chromedp.ByID))
+	give := func(button, done string) {
+		t.Helper()
 
-	if asked := p.text(".confirm-card"); !strings.Contains(asked, "Ann Anders") ||
-		!strings.Contains(asked, "ann@acme.example") {
-		t.Errorf("the question does not name the contact and the address she signs in with: %q", asked)
+		p.run("ask for "+button, p.click(button), chromedp.WaitVisible("#portal-password-field", chromedp.ByID))
+
+		if asked := p.text(".confirm-card"); !strings.Contains(asked, "Ann Anders") {
+			t.Errorf("the question does not name the contact: %q", asked)
+		}
+
+		p.run("let it choose a password", p.click("#portal-password-generate"),
+			chromedp.Value("#portal-password-field", &password, chromedp.ByID), p.click(".confirm-card button.confirm-proceed"))
+		p.waitForText("#toast", done)
 	}
 
-	var generated string
+	const (
+		seen   = "AccessCustomer portal | Sees in the portaltheir own tickets and the organisation's"
+		listed = `[...document.querySelectorAll('#table-users tbody tr')].filter((row) => row.textContent.includes('ann@harbour.example'))
+			.map((row) => row.querySelector('td:not(.pick)').textContent.trim()).join()`
+	)
 
-	p.run("let it choose a password", p.click("#portal-password-generate"),
-		chromedp.Value("#portal-password-field", &generated, chromedp.ByID))
-	p.run("give it", p.click(".confirm-card button.confirm-proceed"))
-	p.waitForText("#toast", "Portal access given")
+	stands("before she has any", "", "Give portal access")
+	give("#contact-portal-give", "Portal access given")
+	stands("once she has it", seen, "New portal password", "Take portal access away")
+	p.waitEvaluates("whether an account of hers is listed", listed, "Ann Anders")
+	give("#contact-portal-password", "New portal password set")
+	stands("with a new password", seen, "New portal password", "Take portal access away")
 
-	// The toast comes before the screen is read again, and the redraw replaces
-	// the row whose menu the next step opens.
-	p.settled()
-	p.run("her row offers a new password",
-		chromedp.WaitReady(`#table-contact tbody button[data-action="portal-password"]`, chromedp.ByQuery))
+	p.run("correct her name", p.click("#contact-edit"), chromedp.WaitVisible("#form-contact", chromedp.ByID))
+	p.writeInTheCustomersForm("contact", "lastName", "Ahrens")
+	p.run("send it", p.click("#contact-submit"))
+	p.waitForText("#contact-heading", "Ann Ahrens")
+	p.waitEvaluates("what her account is called by now", listed, "Ann Ahrens")
 
-	p.run("give her a new one", p.click(`#table-contact tbody button[data-action="portal-password"]`),
-		chromedp.WaitVisible("#portal-password-field", chromedp.ByID))
-	p.run("let it choose another", p.click("#portal-password-generate"),
-		chromedp.Value("#portal-password-field", &generated, chromedp.ByID))
-	p.run("set it", p.click(".confirm-card button.confirm-proceed"))
-	p.waitForText("#toast", "New portal password set")
-	p.settled()
-
-	p.run("take it away", p.click(`#table-contact tbody button[data-action="portal-take"]`),
-		chromedp.WaitVisible(".confirm-overlay", chromedp.ByQuery),
+	p.holdTheAnswerTo("DELETE /contacts/2/portal-access")
+	p.run("take it away", p.click("#contact-portal-take"), chromedp.WaitVisible(".confirm-overlay", chromedp.ByQuery),
 		p.click(".confirm-actions button.danger"))
+	p.awaitTheHeldRequest()
+	p.goToAddress("contacts/3")
+	p.waitForText("#contact-heading", "Bob Berg")
+	p.answerTheHeldRequest()
 	p.waitForText("#toast", "Portal access taken away")
-	p.run("her row offers the portal again",
-		chromedp.WaitReady(`#table-contact tbody button[data-action="portal-give"]`, chromedp.ByQuery))
+	p.atRest()
+	p.waitEvaluates("whose screen somebody is at who went on", screenAndAddress+` + ' ' + document.querySelector('#contact-heading').textContent`, "contact #contacts/3 Bob Berg")
+	p.waitEvaluates("whether an account of hers is listed still", listed, "")
+	p.goToAddress("contacts/2")
+	p.waitForText("#contact-heading", "Ann Ahrens")
+	stands("once it is taken away", "", "Give portal access")
 
-	p.run("sign out", pressSignOut(),
-		chromedp.WaitVisible("#form-login", chromedp.ByID))
-	p.signIn("ann@acme.example", generated)
+	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
+	p.signIn("ann@harbour.example", password)
 	p.run("she is turned away", chromedp.WaitVisible("#login-error", chromedp.ByID))
 
 	if !p.visible("#login-screen") {

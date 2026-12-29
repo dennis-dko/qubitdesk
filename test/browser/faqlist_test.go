@@ -132,7 +132,7 @@ func TestTheArticlesStandUnderTheirCategories(t *testing.T) {
 	p.waitEvaluates("the categories in German", besideTheArticles, "*Alle Kategorien 3 | Misc 0 | Network 1 | Remote 0 | Printers 2 | Toner 1")
 
 	p.makeThroughTheAPI(`await api('/settings/sysconfig/FAQ::Hook', { method: 'PUT', body: JSON.stringify({ value: 'Known#' }) });`)
-	p.waitEvaluates("the installation's own word over the numbers", `shownText(document.querySelector('#faq-number-heading')).trim()`, "Known#")
+	p.waitEvaluates("the installation's own word over the numbers", `shownText(document.querySelector('#table-faq [data-hook]')).trim()`, "Known#")
 }
 
 // What is picked beside the list is what it shows, everything filed below it included: marked

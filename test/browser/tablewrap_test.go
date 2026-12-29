@@ -319,7 +319,7 @@ func TestAPageTurnedIsMeasuredAgain(t *testing.T) {
 		}
 	}
 
-	p.run("open the organisations", chromedp.EmulateViewport(640, 900),
+	p.run("open the organisations", chromedp.EmulateViewport(760, 900),
 		chromedp.Evaluate(`switchView('customers'); refreshAll()`, nil))
 	p.waitForRows("#table-organisation tbody tr", 25)
 
@@ -353,16 +353,9 @@ func TestTheRowsActionsStandOnTheCardsOwnGround(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	for i := 1; i <= 12; i++ {
-		if status := p.askThePage("POST", "/organisations",
-			fmt.Sprintf(`JSON.stringify({ name: 'Organisation %02d' })`, i)); status != "201" {
-			t.Fatalf("creating organisation %d answered %s", i, status)
-		}
-	}
-
-	p.run("open the organisations", chromedp.EmulateViewport(1280, 900),
-		p.click(`.tab[data-view="customers"]`), chromedp.Evaluate(`refreshAll()`, nil))
-	p.waitForRows("#table-organisation tbody tr", 12)
+	p.makeThroughTheAPI(`for (let i = 1; i <= 12; i++) await send('/response-templates', { name: 'Text module number ' + i, body: 'Thank you.' });`)
+	p.run("open the text modules", chromedp.EmulateViewport(1280, 900), p.openScreen("communication"))
+	p.waitForText("#table-template tbody", "Text module number 12")
 
 	var ground struct {
 		Card    string `json:"card"`
@@ -374,7 +367,7 @@ func TestTheRowsActionsStandOnTheCardsOwnGround(t *testing.T) {
 	}
 
 	read := `JSON.stringify((() => {
-		const table = document.querySelector('#table-organisation');
+		const table = document.querySelector('#table-template');
 		const style = (el) => getComputedStyle(el);
 		return {
 			card: style(table.closest('.card')).backgroundColor,
@@ -401,7 +394,7 @@ func TestTheRowsActionsStandOnTheCardsOwnGround(t *testing.T) {
 	// Whether it scrolls is the table's own finding, which it comes to a moment after the window
 	// is narrow.
 	p.run("a telephone", chromedp.EmulateViewport(390, 844))
-	p.waitEvaluates("the table, once it scrolls", pinnedActionsOf+`('#table-organisation')`, "scrolls, drawn, drawn")
+	p.waitEvaluates("the table, once it scrolls", pinnedActionsOf+`('#table-template')`, "scrolls, drawn, drawn")
 	p.evalJSON(read, &ground)
 
 	if !glassOf(ground.Card, ground.Action) || ground.Blur == "none" {

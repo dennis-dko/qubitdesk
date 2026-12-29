@@ -107,12 +107,21 @@ var (
 	tableWrap    = regexp.MustCompile(`^<div\s[^>]*\bclass="(?:[^"]*\s)?table-wrap(?:\s[^"]*)?"[^>]*>$`)
 )
 
-// askedList is an AskedList of the page's: what it is called there, and its place.
-var askedList = regexp.MustCompile(`const (\w+) = new AskedList\(\{\s*place: '([\w-]+)'`)
+var (
+	// askedList is an AskedList of the page's: what it is called there, and its place.
+	askedList = regexp.MustCompile(`const (\w+) = new AskedList\(\{\s*place: '([\w-]+)'`)
+
+	// pagedList is what a PagedList of the page's is called, which its table is after "table-".
+	pagedList = regexp.MustCompile("new PagedList\\(\\{\\s*name: ['`]([^'`]+)['`]")
+
+	// customerKind is a kind of customer, on whose screen lists called after it stand.
+	customerKind = regexp.MustCompile(`(?m)^const CUSTOMER_RECORDS = \{ (\w+): '\w+', (\w+): '\w+' \};$`)
+)
 
 // A table paged on the server has a loader its page buttons call. Without one,
 // a press on "next" changes the page number the table keeps and nothing else.
-// An AskedList registers the one of its place's table itself, as it is wired.
+// An AskedList registers the one of its place's table itself, as it is wired, and
+// so does a PagedList that of its own.
 func TestEveryServerPagedTableHasItsLoader(t *testing.T) {
 	markup := withoutMarkupComments(readAsset(t, "index.html"))
 	script := pageScript(t)
@@ -121,6 +130,25 @@ func TestEveryServerPagedTableHasItsLoader(t *testing.T) {
 	for _, list := range askedList.FindAllStringSubmatch(script, -1) {
 		loadedByItsList[list[2]] = strings.Contains(script, "SERVER_PAGE_LOADERS[this.table.id] = ") &&
 			strings.Contains(script, "\n  "+list[1]+".wire();")
+	}
+
+	for _, wires := range []string{
+		"SERVER_PAGE_LOADERS[table.id] = again;", "for (const list of CUSTOMER_LISTS) list.wire();", "for (const list of BELONGS_TO[kind]) list.wire();",
+	} {
+		if !strings.Contains(script, wires) {
+			t.Errorf("no script says %q, which is how a PagedList's table gets its loader", wires)
+		}
+	}
+
+	kinds := customerKind.FindStringSubmatch(script)
+	if kinds == nil {
+		t.Fatal("the kinds of customer are not read; this test no longer reads the scripts")
+	}
+
+	for _, list := range pagedList.FindAllStringSubmatch(script, -1) {
+		for _, kind := range kinds[1:] {
+			loadedByItsList["table-"+strings.ReplaceAll(list[1], "${kind}", kind)] = true
+		}
 	}
 
 	var paged int
@@ -140,7 +168,7 @@ func TestEveryServerPagedTableHasItsLoader(t *testing.T) {
 				continue
 			}
 
-			if !loadedByItsList[screen[1]] && !strings.Contains(script, "SERVER_PAGE_LOADERS['"+id[1]+"'] = ") {
+			if !loadedByItsList[screen[1]] && !loadedByItsList[id[1]] && !strings.Contains(script, "SERVER_PAGE_LOADERS['"+id[1]+"'] = ") {
 				t.Errorf(`%s says data-pager="server" and no script registers a loader for it in SERVER_PAGE_LOADERS`, id[1])
 			}
 		}

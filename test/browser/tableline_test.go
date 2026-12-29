@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 )
 
@@ -42,7 +43,7 @@ func TestTheLineUnderARowGoesOnUnderItsPinnedActions(t *testing.T) {
 	p.waitForRows("#table-organisation tbody tr", 14)
 	p.waitEvaluates("whether the table scrolls",
 		`String(document.querySelector('#table-organisation').classList.contains('claiming'))`, "true")
-	p.run("scroll into it, no notice over it", chromedp.Evaluate(`(() => {
+	p.run("scroll into it, no notice over it and no pointer", chromedp.MouseEvent(input.MouseMoved, 1, 1), chromedp.Evaluate(`(() => {
 		document.querySelector('#toast').replaceChildren();
 		const box = document.querySelector('.table-wrap:has(> #table-organisation)');
 		box.scrollIntoView({ block: 'center' });

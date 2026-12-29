@@ -261,6 +261,8 @@ func TestAFormOnAScreenOfItsOwnEndsWithCancelAndWhatSendsIt(t *testing.T) {
 		{"tickets/new", "#form-ticket", "Cancel | Open the ticket (submit), 12 apart, 0 from the end"},
 		{"assets/new", "#form-asset", "Cancel | Save (submit), 12 apart, 0 from the end"},
 		{"faq/new", "#form-faq-article", "Cancel | Save (submit), 12 apart, 0 from the end"},
+		{"organisations/new", "#form-organisation", "Cancel | Save (submit), 12 apart, 0 from the end"},
+		{"contacts/new", "#form-contact", "Cancel | Save (submit), 12 apart, 0 from the end"},
 	} {
 		p.goToAddress(form.address)
 		p.waitShown(form.selector)
@@ -272,4 +274,84 @@ func TestAFormOnAScreenOfItsOwnEndsWithCancelAndWhatSendsIt(t *testing.T) {
 				Math.round(row.getBoundingClientRect().right - other.right) + ' from the end';
 		})()`, form.want)
 	}
+}
+
+// The boxes of a row stand on one line, a switch among them: at their foot, so that a name folding
+// over two lines leaves them beside each other - but at their head where one of them is a box of
+// several lines, beside which the others would hang, as a field of the installation's own may be.
+func TestTheFieldsOfARowStandOnOneLine(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.chooseLanguage("de")
+
+	// How many pairs of fields stand beside each other, and each of them whose boxes begin on
+	// different lines, by how much. A switch is its own box.
+	const askew = `(() => {
+		const askew = [];
+		let rows = 0;
+
+		for (const grid of document.querySelectorAll('.view:not([hidden]) .form-grid')) {
+			const fields = [...grid.querySelectorAll('label:not(.wide)')].filter((label) => label.closest('.form-grid') === grid && label.checkVisibility())
+				.map((label) => {
+					const control = label.matches('.switch') ? label : [...label.querySelectorAll('input, select, textarea')].find((field) => field.checkVisibility());
+					const { top, height } = control.getBoundingClientRect();
+
+					return { label, box: label.getBoundingClientRect(), line: top + Math.min(height, 48) / 2 };
+				});
+
+			for (const [i, one] of fields.entries()) {
+				for (const other of fields.slice(i + 1)) {
+					if (Math.min(one.box.bottom, other.box.bottom) - Math.max(one.box.top, other.box.top) < 10) continue;
+
+					const out = Math.round(one.line - other.line);
+					rows += 1;
+					if (Math.abs(out) > 1) askew.push([one, other].map(({ label }) => label.textContent.trim().slice(0, 20)).join(' and ') + ' ' + out + ' pixels apart');
+				}
+			}
+		}
+
+		return { rows, askew };
+	})()`
+
+	addresses := map[string]string{"contact": "contacts/new", "organisation": "organisations/new", "ticket": "tickets/new", "faq-article": "faq/new"}
+
+	standInARow := func(when string, forms ...string) {
+		t.Helper()
+
+		for _, width := range []int64{1600, 1000} {
+			p.run("a window", chromedp.EmulateViewport(width, 1000))
+
+			for _, form := range forms {
+				p.goToAddress(addresses[form])
+				p.waitShown("#form-" + form)
+				p.drawn()
+
+				var stands struct {
+					Rows  int      `json:"rows"`
+					Askew []string `json:"askew"`
+				}
+
+				p.run("how the rows stand", chromedp.Evaluate(askew, &stands))
+
+				if stands.Rows == 0 {
+					t.Errorf("in a window %d pixels wide no two fields of the %s form stand beside each other%s", width, form, when)
+				}
+
+				for _, pair := range stands.Askew {
+					t.Errorf("in a window %d pixels wide the %s form has %s%s", width, form, pair, when)
+				}
+			}
+		}
+	}
+
+	standInARow("", "contact", "organisation", "ticket", "faq-article")
+
+	p.makeThroughTheAPI(`await send('/dynamic-fields', { name: 'Languages', label: 'Languages', object: 'contact', type: 'multiselect',
+		options: ['German', 'Danish', 'Polish'].map((label) => ({ key: label.toLowerCase(), label })) });`)
+	p.reload()
+	p.goToAddress(addresses["contact"])
+	p.waitForText("#contact-fields", "Languages")
+	standInARow(" with a field of several options of its own", "contact")
 }

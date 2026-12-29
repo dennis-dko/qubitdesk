@@ -406,7 +406,6 @@ func TestEveryListOpensItsFormInAWindow(t *testing.T) {
 	p.readyAdmin()
 
 	for _, list := range []struct{ view, kind string }{
-		{"customers", "organisation"}, {"customers", "contact"},
 		{"faqsetup", "faq-category"},
 		{"ticketsetup", "queue"}, {"ticketsetup", "state"}, {"ticketsetup", "priority"},
 		{"ticketsetup", "type"}, {"ticketsetup", "calendar"}, {"ticketsetup", "sla"},
