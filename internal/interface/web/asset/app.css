@@ -2824,6 +2824,9 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 
   .read-down tr > td[data-column]:is([data-column="number"], [data-column="action"], [data-column="version"]) { margin-inline-end: auto; }
 
+  /* The way to a version ends the line that says what was done in it. */
+  .read-down tr > td[data-column="action"] ~ td[data-column="version"] { margin-inline-end: 0; }
+
   .read-down tr > td[data-column]:is([data-column="title"], [data-column="comment"]) {
     color: inherit;
     flex-basis: 100%;

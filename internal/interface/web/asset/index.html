@@ -2879,8 +2879,9 @@
       </div>
     </section>
 
-    <!-- An asset on a screen of its own: what it is and what it is linked with behind its
-         tabs, and below them, whichever is chosen, what each of its versions held. -->
+    <!-- An asset on a screen of its own: what it is, what it is linked with and what happened
+         to it behind its tabs, and below them, whichever is chosen, what each of its versions
+         held. -->
     <section id="view-asset" class="view" hidden>
       <div class="card record-head" id="asset-detail" hidden>
         <div class="record-name">
@@ -2903,12 +2904,17 @@
                   data-i18n="asset.information">Asset information</button>
           <button type="button" role="tab" id="asset-tab-links" class="screen-tab" data-card-tab="links"
                   aria-controls="asset-panel-links" aria-selected="false" tabindex="-1"><span data-i18n="link.title">Linked objects</span> <span class="tab-count"></span></button>
+          <button type="button" role="tab" id="asset-tab-history" class="screen-tab" data-card-tab="history"
+                  aria-controls="asset-panel-history" aria-selected="false" tabindex="-1"
+                  data-i18n="record.history">History</button>
         </div>
       </div>
       <div id="asset-panel-information" class="screen-panel" role="tabpanel"
            aria-labelledby="asset-tab-information" data-card-panel="information"></div>
       <div id="asset-panel-links" class="screen-panel" role="tabpanel"
            aria-labelledby="asset-tab-links" data-card-panel="links" hidden></div>
+      <div id="asset-panel-history" class="screen-panel" role="tabpanel"
+           aria-labelledby="asset-tab-history" data-card-panel="history" hidden></div>
 
       <div class="card" id="asset-information" data-tab="information">
         <div id="asset-facts"></div>
@@ -2936,6 +2942,23 @@
           </div>
           <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
         </form>
+      </div>
+
+      <!-- What each version of it changed, the latest first. -->
+      <div class="card list-card" id="asset-history" data-tab="history">
+        <div class="row"><button type="button" class="secondary" id="asset-history-export" data-i18n="table.csv">CSV export</button></div>
+        <div class="table-wrap">
+          <table id="table-asset-history" class="read-down">
+            <thead><tr>
+              <th data-column="action" data-filter data-i18n="field.action">Action</th>
+              <th data-column="comment" data-i18n="field.comment">Comment</th>
+              <th data-column="created" data-i18n="record.created">Created</th>
+              <th data-column="by" data-i18n="record.createdBy">Created by</th>
+              <th data-column="version" data-i18n="classdef.version">Version</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </div>
 
       <details class="card fold-card" id="asset-versions" open>
@@ -4533,6 +4556,7 @@
   <script src="/attribute.js"></script>
   <script src="/attributefield.js"></script>
   <script src="/assetlist.js"></script>
+  <script src="/assethistory.js"></script>
   <script src="/asset.js"></script>
   <script src="/assetform.js"></script>
   <script src="/portal.js"></script>

@@ -62,10 +62,10 @@ class AttributeFields extends HTMLElement {
     const data = this.read();
     const names = [];
 
-    eachValue(this.known.attributes, data, ({ type }, id) => {
-      const record = `${recordKindOf(type)?.path}/${id}`;
+    for (const { attribute, value: id } of valuesSaid(this.known.attributes, data)) {
+      const record = `${recordKindOf(attribute.type)?.path}/${id}`;
       if (this.known.names.has(record)) names.push([record, this.known.names.get(record)]);
-    });
+    }
 
     return { classId: this.classId, data, names };
   }

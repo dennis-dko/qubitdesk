@@ -100,14 +100,10 @@ function recordKindOf(type) {
   }
 }
 
-/** Visits every value said of some attributes and of those beneath them. */
-function eachValue(attributes, data, visit) {
-  for (const attribute of attributes) {
-    for (const { value, sub } of data?.[attribute.key] ?? []) {
-      if (value) visit(attribute, value);
-      eachValue(attribute.sub ?? [], sub, visit);
-    }
-  }
+/** Every value said of some attributes and of those beneath them, each with the attribute it is said of. */
+function valuesSaid(attributes, data) {
+  return attributes.flatMap((attribute) => (data?.[attribute.key] ?? []).flatMap(({ value, sub }) =>
+    [...value ? [{ attribute, value }] : [], ...valuesSaid(attribute.sub ?? [], sub)]));
 }
 
 /** Whether anything is said the one time an attribute occurs, in it or beneath it. */
@@ -131,17 +127,18 @@ async function readListsOf(attributes) {
 }
 
 /**
- * Reads what the records are called that data names by their ids: a contact, an organisation
- * or another asset is searched for and never listed whole, so one already named has to be
- * read on its own. One that is gone or out of the reader's reach is left out; see calledIn.
+ * Reads what the records are called that some values name by their ids: a contact, an
+ * organisation or another asset is searched for and never listed whole, so one already named
+ * has to be read on its own. One that is gone or out of the reader's reach is left out; see
+ * calledIn.
  */
-async function readNamesOf(attributes, data) {
+async function readNamesOf(values) {
   const asked = new Map();
 
-  eachValue(attributes, data, ({ type }, id) => {
-    const kind = recordKindOf(type);
+  for (const { attribute, value: id } of values) {
+    const kind = recordKindOf(attribute.type);
     if (kind && can(kind.right)) asked.set(`${kind.path}/${id}`, kind);
-  });
+  }
 
   const read = await Promise.all([...asked].map(async ([path, kind]) => {
     try {
@@ -165,7 +162,7 @@ function calledIn(names, kind, id) {
 
 /** Reads what some attributes are shown with: the lists they pick from, and what the records that data names for them are called. */
 async function readKnown(attributes, data) {
-  const [lists, names] = await Promise.all([readListsOf(attributes), readNamesOf(attributes, data)]);
+  const [lists, names] = await Promise.all([readListsOf(attributes), readNamesOf(valuesSaid(attributes, data))]);
 
   return { attributes, lists, names };
 }

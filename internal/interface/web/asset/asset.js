@@ -24,23 +24,24 @@ function canChangeAsset({ classId }) {
 
 /**
  * Shows what an address names under the assets: an asset by its id, with "/edit" behind that the
- * form that changes it and with "/copy" the form for one like it; the form for another as "new" -
- * and the list for anything else. `query` is what is asked for behind the address, which is the
- * class of one to add.
+ * form that changes it, with "/copy" the form for one like it and with a number the version it
+ * is of; the form for another as "new" - and the list for anything else. `query` is what is
+ * asked for behind the address, which is the class of one to add.
  */
 async function showAssetAt(record, how, query) {
-  const [, id, part] = record.match(/^(\d+)(?:\/(edit|copy))?$/) ?? [];
+  const [, id, part] = record.match(/^(\d+)(?:\/(edit|copy|\d+))?$/) ?? [];
 
   if (part === 'edit') await correctAsset(id, how);
   else if (part === 'copy' || record === 'new') await beginAnAsset({ ...how, copied: id, query });
-  else if (id) await openAsset(id, how);
+  else if (id) await openAsset(id, { ...how, version: part });
   else switchView('assets', how);
 }
 
 /**
- * Opens an asset on its own screen: what it is, what it is linked with, and what each of its
- * versions held, the newest folded out; see readRecord and showRecord for how. Its links are
- * asked for once it is on screen, as a ticket's are.
+ * Opens an asset on its own screen: what it is, what it is linked with, what happened to it, and
+ * what each of its versions held, the newest folded out, and where `how` names a version, that
+ * one under the reader's eyes; see readRecord and showRecord for the rest of how. Its links are
+ * asked for once it is on screen, as a ticket's are, and so is what its history tells of.
  */
 async function openAsset(id, how) {
   const answered = await readRecord('assets', Number(id), async () => {
@@ -73,8 +74,9 @@ async function openAsset(id, how) {
 
   $('#asset-detail').hidden = false;
   showRecord('assets', item.id, how);
+  if (how?.version) showVersion(Number(how.version));
 
-  await drawLinks($('#asset-links'), 'configitem', item.id, canChangeAsset(item));
+  await Promise.all([drawLinks($('#asset-links'), 'configitem', item.id, canChangeAsset(item)), drawAssetHistory()]);
 }
 
 /** Reads an asset again while it is the one last asked for; see readTheTicketAgain. */
@@ -151,6 +153,28 @@ function drawAssetVersions(unseen) {
   $('.beside-count', $('#asset-versions')).textContent = `(${fmtCount(versions.length)})`;
 }
 
+/**
+ * Leads to a version of the open asset, by its number: the versions are unfolded, the version's
+ * line is turned to and gone to, and what it says stands under it. A number there is no version
+ * of is an address's mistake, and leads nowhere.
+ */
+function showVersion(number) {
+  const { versions } = openAssetShown;
+  const version = versions[versions.length - number];
+  if (!version) return;
+
+  const name = String(version.id);
+  const table = $('#table-asset-versions');
+  const line = lineCalled(table, name);
+
+  $('#asset-versions').open = true;
+  turnToLine(table, line);
+  if (!outUnder('table-asset-versions').has(name)) arrowOf(line).click();
+
+  arrowOf(line).focus({ preventScroll: true });
+  holdInPlace(line);
+}
+
 /** Deletes the open asset with every version of it, once that was asked, and goes to the list it is gone from. */
 async function deleteOpenAsset() {
   const { id, number, name } = openAssetShown.item;
@@ -179,6 +203,7 @@ async function deleteOpenAsset() {
 function forgetWhatAnAssetHolds() {
   emptyTheList($('#table-asset-versions'));
   $('.beside-count', $('#asset-versions')).textContent = '';
+  emptyTheList($('#table-asset-history'));
   forgetLinks($('#asset-links'));
 }
 
@@ -204,4 +229,5 @@ function wireOpenAsset() {
   });
   $('#asset-delete').addEventListener('click', deleteOpenAsset);
   wireLinkForm($('#asset-links'));
+  wireAssetHistory();
 }

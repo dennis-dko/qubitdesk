@@ -5069,6 +5069,24 @@ function turnPage(table, pager, change) {
 }
 
 /**
+ * Turns a list to the page that one of its lines stands on. A search or a filter
+ * that leaves the line out is taken back.
+ */
+function turnToLine(table, line) {
+  const pager = pagerOf(table);
+
+  turnPage(table, pager, () => {
+    if (!listedRows(table, pager).includes(line)) {
+      pager.query = '';
+      pager.choice = '';
+      $('.pager-query', pager.tools).value = '';
+    }
+
+    pager.page = Math.floor(listedRows(table, pager).indexOf(line) / pager.size);
+  });
+}
+
+/**
  * The part of a server-paged table to fetch: how many rows to skip and how
  * many to ask for.
  */
