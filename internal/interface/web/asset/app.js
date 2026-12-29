@@ -2159,12 +2159,14 @@ function statusBadge({ name, type, icon }) {
  * Keeps a stylesheet property equal to the height of something that other parts
  * of the page make room for.
  *
- * Three things are: the sticky bar, which the stylesheet reserves scroll-padding-top
+ * Four things are: the sticky bar, which the stylesheet reserves scroll-padding-top
  * for so that anything scrolled to the top of the window lands below it rather
  * than behind it - a click, a keyboard focus, an in-page anchor, scrollIntoView -
  * the head of an open record, which stays under the bar and is reserved for with
- * it, and the footer, which the sign-in screen stops short of while the footer is
- * raised above it. The first reservation was a number somebody measured once.
+ * it, what stands beside a record, which stays only from its last line on where it
+ * is higher than the window, and the footer, which the sign-in screen stops short of
+ * while the footer is raised above it. The first reservation was a number somebody
+ * measured once.
  *
  * All of them are wrapping rows. Their height depends on the width of the window and on
  * everything in them, so a narrow window turns one row into three, and the
@@ -2173,8 +2175,7 @@ function statusBadge({ name, type, icon }) {
  *
  * So it is measured, and re-measured whenever the element changes shape.
  */
-function trackHeight(selector, property) {
-  const element = document.querySelector(selector);
+function trackHeight(element, property) {
   if (!element) return;
 
   const apply = () => {
@@ -26207,10 +26208,10 @@ async function init() {
     wireBannerSentences();
     wireBarFitting();
     wireQuickBar();
-    trackHeight('.topbar', '--topbar-height');
-    trackHeight('#site-footer', '--footer-height');
-    for (const head of ['#ticket-detail', '#portal-ticket']) trackHeight(head, '--record-head-height');
-    trackHeight('#ticket-aside', '--record-aside-height');
+    trackHeight($('.topbar'), '--topbar-height');
+    trackHeight($('#site-footer'), '--footer-height');
+    for (const head of $$('.record-head')) trackHeight(head, '--record-head-height');
+    trackHeight($('#ticket-aside'), '--record-aside-height');
     placeFooter();
     wireInstall();
     wireFileButtons();

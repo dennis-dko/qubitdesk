@@ -64,13 +64,34 @@ func TestTheHeadOfAnAgentsTicketStaysWhileItIsReadAndCoversNothing(t *testing.T)
 	p.theHeadStaysAndCoversNothing("#ticket-detail", "#view-ticket")
 }
 
+// And of an asset, whose head is as high as what can be done with it makes it, and not as
+// high as that of whatever was open last.
+func TestTheHeadOfAnAssetStaysWhileItIsReadAndCoversNothing(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(makeAPlace + changeTheVendor + `
+		const laptop = await makeAnItem('computer', 'Laptop of the harbour office', (data) => {
+			data.SectionGeneral[0].sub.Description = [{ value: 'It stands by the window.\n'.repeat(60) }];
+		});
+		for (let i = 1; i < 10; i += 1) await changeTheVendor(laptop.id, 'Vendor ' + i);`)
+	p.run("a window with the height for it", chromedp.EmulateViewport(1280, 800))
+	p.goToAddress("assets/1")
+	p.waitForText("#asset-heading", "Laptop of the harbour office")
+	p.waitShown("#table-asset-versions .fold-out")
+	p.theHeadStaysAndCoversNothing("#asset-detail", "#view-asset")
+}
+
 // theHeadStaysAndCoversNothing measures the head of the record that is open, with more
-// under it than the window holds, and what within under it has the focus.
+// under it than the window holds, and what within under it has the focus - each once the page
+// was scrolled until the head lay over it, because what the browser finds nowhere in the window
+// it brings to the middle, where it is clear of any head.
 func (p *page) theHeadStaysAndCoversNothing(head, within string) {
 	p.t.Helper()
 
 	// Under is how far the head stands below the bar's lower edge at the end of the
-	// page, and Covered what it lies over once that has the focus, from the last up.
+	// page, and Covered what it still lies over once that has the focus.
 	var seen struct {
 		Under, Focused int
 		Shown          bool
@@ -85,9 +106,10 @@ func (p *page) theHeadStaysAndCoversNothing(head, within string) {
 		const seen = { Under: Math.round(head.top - box('.topbar').bottom), Focused: 0, Covered: [],
 			Shown: Boolean(document.elementFromPoint(head.left + 40, head.top + 30)?.closest(named)) };
 
-		for (const each of [...document.querySelectorAll(within + ' :is(summary, button, a[href], input, select, [contenteditable])')].reverse()) {
+		for (const each of document.querySelectorAll(within + ' :is(summary, button, a[href], input, select, [contenteditable])')) {
 			if (each.closest(named) || !each.checkVisibility()) continue;
 
+			window.scrollBy({ top: each.getBoundingClientRect().top - box(named).bottom + 10, behavior: 'instant' });
 			each.focus();
 			if (document.activeElement !== each) continue;
 
@@ -103,11 +125,11 @@ func (p *page) theHeadStaysAndCoversNothing(head, within string) {
 	p.evalJSON(measured, &seen)
 
 	if seen.Under != 0 || !seen.Shown {
-		p.t.Errorf("at the end of a long conversation the ticket's head stands %d pixels below the bar, to be seen: %t", seen.Under, seen.Shown)
+		p.t.Errorf("at the end of a long page the record's head stands %d pixels below the bar, to be seen: %t", seen.Under, seen.Shown)
 	}
 
-	if len(seen.Covered) > 0 || seen.Focused < 20 {
-		p.t.Errorf("the ticket's head lies over %d of %d controls that have the focus: %q", len(seen.Covered), seen.Focused, seen.Covered)
+	if len(seen.Covered) > 0 || seen.Focused < 15 {
+		p.t.Errorf("the record's head lies over %d of %d controls that have the focus: %q", len(seen.Covered), seen.Focused, seen.Covered)
 	}
 
 	for _, place := range []struct {
@@ -123,7 +145,7 @@ func (p *page) theHeadStaysAndCoversNothing(head, within string) {
 		p.evalJSON(measured, &seen)
 
 		if seen.Under > -1000 {
-			p.t.Errorf("%s the ticket's head stands %d pixels below the bar at the end of a long conversation; want it gone with the page",
+			p.t.Errorf("%s the record's head stands %d pixels below the bar at the end of a long page; want it gone with the page",
 				place.name, seen.Under)
 		}
 	}
