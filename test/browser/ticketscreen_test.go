@@ -307,6 +307,43 @@ func TestWhatATicketsLineHasNoRoomForWaitsBehindItsMenu(t *testing.T) {
 	}
 }
 
+// A ticket is read again whenever anything is saved, and the menu open over it then stays
+// open, with the focus on the line it was on: what was pressed on the line just before took
+// the menu away as its answer came in. One that says the same is not even drawn again, so
+// that a press on its way arrives.
+func TestAnOpenMenuOfATicketsLineOutlastsTheTicketReadAgain(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'Alpha printer', queueId: desk.id, body: 'It broke.' });`)
+	p.openTicketTitled("Alpha printer")
+	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.atRest()
+
+	const (
+		menu  = `document.querySelector('#ticket-actions > .row-menu')`
+		reads = `[` + menu + `?.matches(':popover-open'), menuBefore.isConnected, document.activeElement.dataset.for,
+			` + menu + `?.querySelector('[data-for="ticket-watch"]')?.textContent].join(' ')`
+	)
+
+	p.run("open the menu", p.click("#ticket-actions > .row-more"), chromedp.Evaluate(`(() => {
+		window.menuBefore = `+menu+`;
+		menuBefore.querySelector('[data-for="ticket-watch"]').focus();
+	})()`, nil))
+	p.waitEvaluates("the menu as it was opened", reads, "true true ticket-watch Watch")
+
+	p.run("read the ticket again", chromedp.Evaluate(`readTheTicketAgain(1)`, nil, awaitPromise))
+	p.waitEvaluates("the menu once the ticket was read again", reads, "true true ticket-watch Watch")
+
+	p.run("read it again as it is watched", chromedp.Evaluate(`(async () => {
+		await api('/tickets/1/watch', { method: 'PUT' });
+		await readTheTicketAgain(1);
+	})()`, nil, awaitPromise))
+	p.waitEvaluates("the menu once the ticket was watched", reads, "true false ticket-watch Stop watching")
+}
+
 // actionIDs is every action a record's line offers, by its id and in order.
 func (p *page) actionIDs(line string) []string {
 	p.t.Helper()

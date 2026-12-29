@@ -47,27 +47,55 @@ function whoWrote(name, id) {
  * behind a ⋯ at its end, the last of it first, in the menu a table's row keeps its own
  * in - as a line that presses the button it stands for, because the button is where
  * whatever changes its word or takes it away finds it.
+ *
+ * A record is read again whenever anything is saved, so a menu that would say the same is
+ * left as it stands, and one that says something else is open again where it was.
  */
 function keepOnOneLine(line) {
+  const [more, menu] = $$(':scope > :is(.row-more, .row-menu)', line);
+  const behind = withoutRoom(line, more);
+  const name = $('h2', line.closest('.record-head')).textContent;
+  const says = [name, ...behind.flatMap((action) => [action.id, action.textContent])].join('\n');
+
+  if (menu?.dataset.says === says) return;
+
+  const focused = line.contains(document.activeElement) ? document.activeElement : null;
+  const open = Boolean(menu) && rowMenuOpen?.menu === menu;
+
+  if (open) closeRowMenu();
+  more?.remove();
+  menu?.remove();
+  if (!behind.length) return;
+
+  const [anotherMore, another] = rowMenu(line, behind.map(standIn), name);
+  another.dataset.says = says;
+  line.append(anotherMore, another);
+
+  if (open) {
+    const at = rowMenuItems(another).findIndex((item) => item.dataset.for === focused?.dataset.for);
+    openRowMenu(anotherMore, another, Math.max(at, 0), Boolean(focused));
+  } else if (focused && (!focused.isConnected || behind.includes(focused))) {
+    // Whoever stood on the ⋯, or on a button that is behind it now, stands on the new one.
+    anotherMore.focus({ preventScroll: true });
+  }
+}
+
+/** Takes off a line of actions what it has no room for, the last of it first, and answers that; the ⋯ leading there needs room as well. */
+function withoutRoom(line, more) {
   const actions = $$(':scope > button:not(.row-more)', line);
   const offered = actions.filter((action) => !action.hidden);
-  const focused = line.contains(document.activeElement) ? document.activeElement : null;
+  const mark = more ?? line.appendChild(el('button', { class: 'row-more' }, spriteIcon('icon-row-more')));
   let behind = [];
 
-  if (rowMenuOpen && line.contains(rowMenuOpen.menu)) closeRowMenu();
-
-  const lay = (folded) => {
-    behind = folded;
+  const lay = () => {
     for (const action of actions) action.classList.toggle('behind', behind.includes(action));
-    for (const part of $$(':scope > :is(.row-more, .row-menu)', line)) part.remove();
-    if (behind.length) line.append(...rowMenu(line, behind.map(standIn), $('h2', line.closest('.record-head')).textContent));
+    mark.classList.toggle('behind', !behind.length);
   };
 
-  lay([]);
-  while (line.scrollWidth > line.clientWidth && behind.length < offered.length) lay(offered.slice(-behind.length - 1));
+  for (lay(); line.scrollWidth > line.clientWidth && behind.length < offered.length; lay()) behind = offered.slice(-behind.length - 1);
+  if (!more) mark.remove();
 
-  // Whoever stood on the ⋯, or on a button that is behind it now, stands on the new one.
-  if (focused && (!focused.isConnected || behind.includes(focused))) $('.row-more', line)?.focus({ preventScroll: true });
+  return behind;
 }
 
 /** The line in the menu that stands for a button the line of actions has no room for. */
