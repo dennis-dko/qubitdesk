@@ -1744,15 +1744,21 @@ th.pick {
  * column. With room of its own it widened each column, and the accounts table,
  * eight columns in a card that just holds them, came out 30 pixels wider than
  * its card in the faces CI draws with; and at the end of a wide column it read
- * as the next heading's. Faint under the pointer or the focus, so a heading
- * says it sorts before it is pressed, and drawn whole once its column is the
- * one sorted by. */
+ * as the next heading's. It is drawn rather than a sign of the face, each of
+ * which has one of another width: past the padding of the last heading it gave
+ * the list a pixel more than its card. And a press on it is one on the button
+ * beneath. Faint under the pointer or the focus, so a heading says it sorts
+ * before it is pressed, and drawn whole once its column is the one sorted by. */
 th.sortable::after {
-  content: '\2195';
-  font-size: 11px;
-  margin: 1px 0 0 3px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 42%, 0 42%, 0 58%, 100% 58%, 50% 100%, 0 58%, 0 42%);
+  content: '';
+  height: 11px;
+  margin: 5px 0 0 2px;
   opacity: 0;
+  pointer-events: none;
   position: absolute;
+  width: 6px;
 }
 
 th.sortable:focus-within::after { opacity: 0.45; }
@@ -1761,8 +1767,8 @@ th.sortable:focus-within::after { opacity: 0.45; }
   th.sortable:hover::after { opacity: 0.45; }
 }
 
-th.sortable[aria-sort="ascending"]::after { content: '\2191'; opacity: 1; }
-th.sortable[aria-sort="descending"]::after { content: '\2193'; opacity: 1; }
+th.sortable[aria-sort="ascending"]::after { clip-path: polygon(50% 15%, 100% 75%, 0 75%); opacity: 1; }
+th.sortable[aria-sort="descending"]::after { clip-path: polygon(50% 85%, 100% 25%, 0 25%); opacity: 1; }
 @media (hover: hover) {
   th.sortable:hover { color: var(--text); }
 }

@@ -225,8 +225,9 @@ func TestTheChangeLogSortsByTheMomentAcrossPages(t *testing.T) {
 }
 
 // The arrow of a heading stands right behind its last word, whether its column is wide, just
-// holds the word or has it folded over two lines. At the end of a wide column it read as the next
-// heading's.
+// holds the word or has it folded over two lines: at the end of a wide column it read as the next
+// heading's. It stays within its column, because at the end of a list it would make the list wider
+// than its card, and a press on it is one on the heading: it lay over the button that sorts.
 func TestTheArrowOfAHeadingStandsBehindItsLastWord(t *testing.T) {
 	t.Parallel()
 
@@ -240,9 +241,13 @@ func TestTheArrowOfAHeadingStandsBehindItsLastWord(t *testing.T) {
 		const last = [...word.getClientRects()].at(-1);
 		const drawn = getComputedStyle(th, '::after');
 		const box = th.getBoundingClientRect();
-		const [left, top] = ['left', 'top'].map((side) => Math.round(box[side] + parseFloat(drawn[side]) + parseFloat(drawn['margin-' + side]) - (side === 'left' ? last.right : last.top)));
+		const [x, y] = ['left', 'top'].map((side) => box[side] + parseFloat(drawn[side]) + parseFloat(drawn['margin-' + side]));
+		const [left, top, over] = [x - last.right, y - last.top, x + parseFloat(drawn.width) - box.right].map(Math.round);
+		const pressed = document.elementFromPoint(x + parseFloat(drawn.width) / 2, y + parseFloat(drawn.height) / 2);
+		if (pressed?.matches('.sort-toggle')) window.arrowsPressed = (window.arrowsPressed ?? 0) + 1;
 
-		return left >= 0 && left <= 6 && Math.abs(top) <= 6 ? '' : th.firstChild.data.trim() + ' ' + left + ', ' + top;
+		return left >= 0 && left <= 6 && Math.abs(top) <= 6 && over <= 0 && pressed !== th ? ''
+			: [th.firstChild.data.trim(), left, top, over, pressed === th ? 'takes the press' : ''].join(' ');
 	}).filter(Boolean).join(' | ')`
 
 	for _, width := range []int64{1920, 1000, 700} {
@@ -256,12 +261,15 @@ func TestTheArrowOfAHeadingStandsBehindItsLastWord(t *testing.T) {
 			var wrong string
 
 			if p.run("where the arrows stand", chromedp.Evaluate(away, &wrong)); wrong != "" {
-				t.Errorf("in a window %d pixels wide these headings of the %s have their arrow away from their last word: %s", width, view, wrong)
+				t.Errorf("in a window %d pixels wide these headings of the %s have their arrow elsewhere than at their last word, "+
+					"past their column or in the way of a press: %s", width, view, wrong)
 			}
 		}
 	}
 
-	if sorts := p.count(".view:not([hidden]) th.sortable"); sorts < 5 {
-		t.Errorf("only %d headings were looked at", sorts)
+	var pressed int
+
+	if p.evalJSON(`JSON.stringify(window.arrowsPressed ?? 0)`, &pressed); pressed < 30 {
+		t.Errorf("only %d arrows were in sight to be pressed", pressed)
 	}
 }
