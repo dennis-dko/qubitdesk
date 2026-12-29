@@ -53,3 +53,51 @@ func TestTheTicketHookIsWhatTheMailSays(t *testing.T) {
 		}
 	}
 }
+
+// A number copied off the screen or out of a mail's subject finds its ticket: the
+// ticket keeps the number alone, so the word before it is taken off - the
+// installation's, and the one every installation starts with. Only before a number,
+// and only where it is a word of its own.
+func TestATicketIsFoundByItsNumberAsItIsWritten(t *testing.T) {
+	ctx := context.Background()
+	f := newTicketFixture(t)
+	config := service.NewSysConfigService(newStubSettings())
+	f.tickets.WithConfig(config)
+
+	for name, value := range map[string]string{model.ConfigTicketHook: "Case#", model.ConfigTicketHookDivider: ": "} {
+		if _, err := config.Set(ctx, name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	f.open(t, f.agent, f.desk, "Printer jams")
+	ticket := f.open(t, f.agent, f.desk, "Scanner streaks")
+
+	for _, searched := range []struct {
+		text  string
+		found bool
+	}{
+		{ticket.Number, true},
+		{"Case#: " + ticket.Number, true},
+		{"[Case#: " + ticket.Number + "]", true},
+		{"[Ticket#" + ticket.Number + "]", true},
+		{"scanner case#:" + ticket.Number, true},
+		{"[case#: " + ticket.Number + "] scanner", true},
+		{"scanCase#: " + ticket.Number, false},
+		{"Case#: scanner", false},
+	} {
+		found, _, err := f.tickets.ListTickets(ctx, f.agent, service.TicketListFilter{Text: searched.text})
+		if err != nil {
+			t.Fatalf("searching for %q: %v", searched.text, err)
+		}
+
+		if !searched.found && len(found) > 0 || searched.found && (len(found) != 1 || found[0].ID != ticket.ID) {
+			t.Errorf("a search for %q finds %q, want the ticket: %t", searched.text, titlesOf(found), searched.found)
+		}
+	}
+
+	narrowed, _, err := f.tickets.ListTickets(ctx, f.agent, service.TicketListFilter{Search: " [Case#: " + ticket.Number + "] "})
+	if err != nil || len(narrowed) != 1 || narrowed[0].ID != ticket.ID {
+		t.Errorf("the list narrowed to the number as it is written holds %q, %v; want the ticket alone", titlesOf(narrowed), err)
+	}
+}

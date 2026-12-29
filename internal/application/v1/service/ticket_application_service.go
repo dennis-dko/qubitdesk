@@ -247,13 +247,6 @@ type TicketCatalogRepositories struct {
 
 var _ TicketService = (*TicketApplicationService)(nil)
 
-// ConfigReader reads the options of the system configuration a rule obeys.
-type ConfigReader interface {
-	Bool(ctx context.Context, name string) (bool, error)
-	String(ctx context.Context, name string) (string, error)
-	Number(ctx context.Context, name string) (int, error)
-}
-
 // WithEvents has the events a person's change raised told to raised, after the
 // change is written. The application's own changes - the automation's - raise
 // none, so that a job cannot start itself, or two jobs one another, for ever.
@@ -667,16 +660,8 @@ func (s *TicketApplicationService) releaseOnMove(ctx context.Context, ticket *mo
 // name, or none where no team has that name or it cannot be read - the caller
 // then asks for a team, as it did before there was a default.
 func (s *TicketApplicationService) defaultQueue(ctx context.Context) *uint {
-	name := ""
-
-	if s.config == nil {
-		option, _ := model.ConfigOptionNamed(model.ConfigTicketQueueDefault)
-		name = option.Default
-	} else if configured, err := s.config.String(ctx, model.ConfigTicketQueueDefault); err == nil {
-		name = configured
-	}
-
-	if strings.TrimSpace(name) == "" {
+	name, err := configured(ctx, s.config, model.ConfigTicketQueueDefault)
+	if err != nil || strings.TrimSpace(name) == "" {
 		return nil
 	}
 

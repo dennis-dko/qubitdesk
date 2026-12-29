@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -160,8 +161,8 @@ func (s *TicketApplicationService) searched(
 ) (repository.TicketFilter, error) {
 	narrowed := repository.TicketFilter{
 		OwnerID: given(filter.OwnerID), ContactID: given(filter.ContactID),
-		OrganisationID: given(filter.OrganisationID), Search: filter.Search,
-		PriorityIDs: filter.PriorityIDs, TypeIDs: filter.TypeIDs,
+		OrganisationID: given(filter.OrganisationID),
+		PriorityIDs:    filter.PriorityIDs, TypeIDs: filter.TypeIDs,
 		ResponsibleID: given(filter.ResponsibleID), WatcherID: given(filter.WatcherID),
 		WithoutOwner: filter.WithoutOwner, WithoutResponsible: filter.WithoutResponsible,
 		Locked: filter.Locked, ServiceLevelID: given(filter.ServiceLevelID),
@@ -183,7 +184,11 @@ func (s *TicketApplicationService) searched(
 		narrowed.HeldBy = &covered
 	}
 
-	if narrowed.Text, err = searchedText(filter.Text); err != nil {
+	if narrowed.Search, err = s.unhooked(ctx, filter.Search); err != nil {
+		return narrowed, err
+	}
+
+	if narrowed.Text, err = s.searchedText(ctx, filter.Text); err != nil {
 		return narrowed, err
 	}
 
@@ -218,13 +223,31 @@ func (s *TicketApplicationService) searched(
 
 // searchedText is a text as the words tickets are searched for, nil where it has
 // none; see searchedWords.
-func searchedText(text string) (*repository.TicketText, error) {
+func (s *TicketApplicationService) searchedText(ctx context.Context, text string) (*repository.TicketText, error) {
+	text, err := s.unhooked(ctx, text)
+	if err != nil {
+		return nil, err
+	}
+
 	words, err := searchedWords("text", text)
 	if err != nil || len(words) == 0 {
 		return nil, err
 	}
 
 	return &repository.TicketText{Words: words}, nil
+}
+
+// unhooked is a text tickets are looked for by, a ticket's number in it without
+// the word before it - the installation's, or the one every installation starts
+// with, which a mail sent before that was changed carries.
+func (s *TicketApplicationService) unhooked(ctx context.Context, text string) (string, error) {
+	if strings.TrimSpace(text) == "" {
+		return "", nil
+	}
+
+	hook, err := ticketHook(ctx, s.config)
+
+	return unhooked(text, hook, defaultTicketHook), err
 }
 
 // coveredBy are the accounts away now that substitute covers for, each read

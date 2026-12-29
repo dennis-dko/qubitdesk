@@ -104,6 +104,15 @@ func TestAListingAsksForItemsByWhatTheirStatesMean(t *testing.T) {
 	expect("what holds one of two words", caller, service.ConfigItemListFilter{Search: "depot new"})
 	expect("what holds anything between two parts", caller, service.ConfigItemListFilter{Search: "o*d de*t"}, "Old depot")
 
+	listed, _, err := w.items.List(ctx, caller, service.ConfigItemListFilter{Search: "pier"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expect("a number as the screen writes it", caller, service.ConfigItemListFilter{Search: "A#" + listed[0].Number}, "Pier")
+	expect("a number and a word", caller, service.ConfigItemListFilter{Search: "a#" + listed[0].Number + " pier"}, "Pier")
+	expect("the sign before a number alone", caller, service.ConfigItemListFilter{Search: "A#"})
+
 	computers := holding(5, &model.Role{ID: 2, Name: "Computer Reader", Permissions: []string{model.PermAssetRead},
 		Classes: []model.ClassAccess{{ClassID: w.computer, Level: model.AccessRead}}})
 	expect("the places, to whoever reads the computers", computers, service.ConfigItemListFilter{ClassIDs: []uint{w.location}})

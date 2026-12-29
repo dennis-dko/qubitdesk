@@ -892,7 +892,7 @@ func main() {
 	configItems := appservice.NewConfigItemApplicationService(sqldb.NewConfigItemRepository(db, cfg.Dialect),
 		appservice.ConfigItemSources{
 			Definitions: classDefinitionRepo, Catalog: generalCatalogRepo, Contacts: contactRepo,
-			Organisations: customerRepos.Organisations, Users: userRepo,
+			Organisations: customerRepos.Organisations, Users: userRepo, Config: sysConfig,
 		})
 	changeRepo := sqldb.NewChangeRepository(db, cfg.Dialect)
 	changes := appservice.NewChangeApplicationService(changeRepo, generalCatalogRepo,

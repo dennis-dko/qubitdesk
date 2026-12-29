@@ -29,19 +29,12 @@ const defaultTicketHook = "Ticket#"
 // installation's word while the mail said Ticket#, until the mail asked the
 // option too.
 func ticketHook(ctx context.Context, config ConfigReader) (string, error) {
-	if config == nil {
-		hook, _ := model.ConfigOptionNamed(model.ConfigTicketHook)
-		divider, _ := model.ConfigOptionNamed(model.ConfigTicketHookDivider)
-
-		return hook.Default + divider.Default, nil
-	}
-
-	hook, err := config.String(ctx, model.ConfigTicketHook)
+	hook, err := configured(ctx, config, model.ConfigTicketHook)
 	if err != nil {
 		return "", err
 	}
 
-	divider, err := config.String(ctx, model.ConfigTicketHookDivider)
+	divider, err := configured(ctx, config, model.ConfigTicketHookDivider)
 	if err != nil {
 		return "", err
 	}

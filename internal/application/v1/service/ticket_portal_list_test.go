@@ -96,14 +96,15 @@ func TestACustomersSearchReadsOnlyWhatTheyAreShown(t *testing.T) {
 	}
 
 	for words, want := range map[string][]string{
-		"JAMMED":           {"Printer jammed"},
-		ticket.Number:      {"Printer jammed"},
-		"another cable":    {"Printer jammed"},
-		"pri*jam":          {"Printer jammed"},
-		"phone":            {},
-		"printer phone":    {},
-		"  ":               {"Badge lost", "Printer jammed"},
-		"printer and more": {},
+		"JAMMED":                  {"Printer jammed"},
+		ticket.Number:             {"Printer jammed"},
+		"Ticket#" + ticket.Number: {"Printer jammed"},
+		"another cable":           {"Printer jammed"},
+		"pri*jam":                 {"Printer jammed"},
+		"phone":                   {},
+		"printer phone":           {},
+		"  ":                      {"Badge lost", "Printer jammed"},
+		"printer and more":        {},
 	} {
 		got := f.listed(t, service.PortalTicketFilter{Text: words})
 		slices.Sort(got)

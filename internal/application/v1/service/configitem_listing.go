@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -83,7 +84,7 @@ func (s *ConfigItemApplicationService) asked(
 	caller *Principal,
 	filter ConfigItemListFilter,
 ) (repository.ConfigItemFilter, bool, error) {
-	words, err := searchedWords("q", filter.Search)
+	words, err := s.searchedText(ctx, filter.Search)
 	if err != nil {
 		return repository.ConfigItemFilter{}, false, err
 	}
@@ -127,6 +128,21 @@ func (s *ConfigItemApplicationService) asked(
 	}
 
 	return asked, some, nil
+}
+
+// searchedText is a text as the words items are searched for, an item's number in
+// it without the installation's word before it; see searchedWords.
+func (s *ConfigItemApplicationService) searchedText(ctx context.Context, text string) ([]string, error) {
+	if strings.TrimSpace(text) == "" {
+		return nil, nil
+	}
+
+	hook, err := configured(ctx, s.config, model.ConfigAssetHook)
+	if err != nil {
+		return nil, err
+	}
+
+	return searchedWords("q", unhooked(text, hook))
 }
 
 // meaning are the values of a class of the general catalog that mean one of these

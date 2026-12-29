@@ -31,17 +31,20 @@ type ConfigItemApplicationService struct {
 	contacts      repository.ContactRepository
 	organisations repository.OrganisationRepository
 	users         repository.UserRepository
+	config        ConfigReader
 	now           func() time.Time
 }
 
-// ConfigItemSources are what an item's values may name besides other items,
-// and the accounts whose names say who wrote a version.
+// ConfigItemSources are what an item's values may name besides other items, the
+// accounts whose names say who wrote a version, and the system configuration,
+// which says what a number stands behind.
 type ConfigItemSources struct {
 	Definitions   repository.ClassDefinitionRepository
 	Catalog       repository.GeneralCatalogRepository
 	Contacts      repository.ContactRepository
 	Organisations repository.OrganisationRepository
 	Users         repository.UserRepository
+	Config        ConfigReader
 }
 
 // NewConfigItemApplicationService keeps the items and checks what they hold.
@@ -51,7 +54,7 @@ func NewConfigItemApplicationService(
 ) *ConfigItemApplicationService {
 	return &ConfigItemApplicationService{
 		items: items, definitions: sources.Definitions, catalog: sources.Catalog, contacts: sources.Contacts,
-		organisations: sources.Organisations, users: sources.Users, now: time.Now,
+		organisations: sources.Organisations, users: sources.Users, config: sources.Config, now: time.Now,
 	}
 }
 

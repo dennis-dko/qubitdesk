@@ -123,7 +123,7 @@ func (s *TicketApplicationService) portalSearched(
 		return narrowed, err
 	}
 
-	if narrowed.Text, err = searchedText(filter.Text); err != nil {
+	if narrowed.Text, err = s.searchedText(ctx, filter.Text); err != nil {
 		return narrowed, err
 	}
 

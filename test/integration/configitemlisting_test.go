@@ -96,6 +96,11 @@ func TestAssetsAreListedAndCountedAsTheyAreAskedForOverHTTP(t *testing.T) {
 	expect(admin, "q=TER+prin", 1, "Printer")
 	expect(admin, "q=s*r", 1, "Server")
 	expect(admin, path("q=", printer.Number, "+PRINTER"), 1, "Printer")
+	expect(admin, "q=A%23"+printer.Number, 1, "Printer")
+
+	admin.must(admin.api(http.MethodPut, "/settings/sysconfig/Asset::Hook", map[string]any{"value": "INV-"}),
+		http.StatusOK, http.StatusNoContent)
+	expect(admin, "q=inv-"+printer.Number, 1, "Printer")
 
 	if got, want := counted(admin, "critical=true"), []configItemCount{
 		{laptop.ClassID, deployed("production"), doing("incident"), 1},
