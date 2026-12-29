@@ -81,7 +81,12 @@ func (s *FAQApplicationService) PublishedCategories(
 	ctx context.Context,
 	reader FAQReader,
 ) ([]*model.FAQCategory, error) {
-	articles, _, err := s.Published(ctx, reader, FAQListFilter{})
+	asked, err := s.asked(ctx, reader.sight(), FAQListFilter{})
+	if err != nil {
+		return nil, err
+	}
+
+	holding, err := s.articles.Breakdown(ctx, asked)
 	if err != nil {
 		return nil, err
 	}
@@ -98,8 +103,8 @@ func (s *FAQApplicationService) PublishedCategories(
 
 	shown := map[uint]bool{}
 
-	for _, article := range articles {
-		for id := &article.CategoryID; id != nil && !shown[*id]; {
+	for _, count := range holding {
+		for id := &count.CategoryID; id != nil && !shown[*id]; {
 			category, found := byID[*id]
 			if !found {
 				break

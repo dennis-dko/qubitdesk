@@ -95,3 +95,36 @@ func TestTheKnowledgeBaseIsPublishedToWhoeverMayReadIt(t *testing.T) {
 			names)
 	}
 }
+
+// A customer is named every category holding something for them, however long ago it
+// was written: a page of articles holds the ones written last alone, and where the
+// categories were read off one, an old handbook's went as soon as enough had been
+// written elsewhere.
+func TestAReaderIsNamedACategoryWhoseArticlesAreOld(t *testing.T) {
+	ctx := context.Background()
+	k := newKnowledge(t)
+
+	handbook := k.category(t, "Handbook", nil)
+	news := k.category(t, "News", nil)
+
+	for number := range model.MaxFAQArticlesListed + 1 {
+		filed := news
+		if number == 0 {
+			filed = handbook
+		}
+
+		k.article(t, command.FAQArticleCommand{Title: ptr("How to"), Body: ptr("So."), CategoryID: &filed.ID,
+			Visibility: ptr(string(model.VisibilityPublic))})
+	}
+
+	for _, reader := range []service.FAQReader{service.Anybody, service.Customer} {
+		categories, err := k.faq.PublishedCategories(ctx, reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if len(categories) != 2 {
+			t.Errorf("a reader is named %d categories, want the one with an old article as well", len(categories))
+		}
+	}
+}
