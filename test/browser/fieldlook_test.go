@@ -19,7 +19,9 @@ import (
 // box beside the rounded fields - because the rule that draws the fields named
 // inputs and selects; and fieldsets no rule named kept the browser's grooved
 // frame, round a change's fields among them. A fieldset is framed by the
-// interface's line or by nothing, never by the browser's groove.
+// interface's line or by nothing, never by the browser's groove. A list of which
+// several can be chosen has the corners of a text box of several lines, or the ends
+// of a field of one line cut into its first option and its last.
 func TestEveryFieldIsDrawnAsTheFieldsBesideIt(t *testing.T) {
 	t.Parallel()
 
@@ -48,6 +50,17 @@ func TestEveryFieldIsDrawnAsTheFieldsBesideIt(t *testing.T) {
 					wrong.push('the ' + box.localName + ' ' + (box.name || box.id) + ' has ' + property + ' ' + drawn[property] +
 						' where a field has ' + field[property]);
 				}
+			}
+		}
+
+		const lines = getComputedStyle(document.querySelector('textarea:not(.text-source)')).borderTopLeftRadius;
+		const several = [...document.querySelectorAll('select[multiple]')];
+		if (!several.length) wrong.push('no list of which several can be chosen is there to look at');
+
+		for (const list of several) {
+			const { borderTopLeftRadius, paddingTop } = getComputedStyle(list);
+			if (borderTopLeftRadius !== lines || parseFloat(paddingTop) < 8) {
+				wrong.push('the list ' + list.name + ' has corners of ' + borderTopLeftRadius + ' and its first option ' + paddingTop + ' below them, where a text box has corners of ' + lines);
 			}
 		}
 

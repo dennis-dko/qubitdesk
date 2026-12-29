@@ -1168,6 +1168,14 @@ textarea {
   resize: vertical;
 }
 
+/* A list of which several can be chosen is drawn as that box is. Its options bring two pixels
+   of their own, so its words begin where those of the fields beside it do. */
+select[multiple] {
+  border-radius: calc(var(--control) / 2);
+  min-height: calc(var(--control) * 2);
+  padding: 8px 18px;
+}
+
 input:disabled, select:disabled, textarea:disabled, text-editor:disabled, icon-field:disabled {
   cursor: not-allowed;
   opacity: 0.6;
@@ -2218,14 +2226,6 @@ body:has(.import-overlay:not([hidden])) { overflow: hidden; }
 .filter-condition > select, .filter-values > select, .filter-values > input { min-width: 0; max-width: 100%; }
 .filter-values { display: flex; min-width: 0; }
 
-/* A list of which several can be chosen is drawn as a text box of several
-   lines is, with the pill's curve at its corners rather than at its ends. */
-.filter-values > select[multiple] {
-  border-radius: calc(var(--control) / 2);
-  min-height: calc(var(--control) * 2);
-  padding: 8px 12px;
-  width: 100%;
-}
 .filter-or, .filter-none { margin: 0; text-align: center; }
 
 /* A form written as its JSON puts every field away but its heading and its
