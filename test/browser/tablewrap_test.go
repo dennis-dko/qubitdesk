@@ -397,8 +397,10 @@ func TestTheRowsActionsStandOnTheCardsOwnGround(t *testing.T) {
 			ground.Heading, ground.Under, ground.Card)
 	}
 
+	// Whether it scrolls is the table's own finding, which it comes to a moment after the window
+	// is narrow.
 	p.run("a telephone", chromedp.EmulateViewport(390, 844))
-	p.waitEvaluates("the narrow layout", `String(innerWidth)`, "390")
+	p.waitEvaluates("the table, once it scrolls", pinnedActionsOf+`('#table-organisation')`, "scrolls, drawn, drawn")
 	p.evalJSON(read, &ground)
 
 	if !glassOf(ground.Card, ground.Action) || ground.Blur == "none" {
