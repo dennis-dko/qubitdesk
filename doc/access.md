@@ -77,7 +77,7 @@ Every installation has the built-in administrator before anybody has chosen
 anything: it is how you get in. Its role, *Superuser*, holds every right on the staff
 side, tickets included — a ticket is the organisation's record rather than one
 person's, so there is nothing in it the account that runs the installation must be
-kept from, and whoever sets up queues has to be able to open a ticket to see that
+kept from, and whoever sets up teams has to be able to open a ticket to see that
 what they set up works. It does not hold `portal:use`, which means something only
 for an account linked to a contact.
 
@@ -233,7 +233,7 @@ password, so it is no longer asked for a new one and the initial password no
 longer opens it, and a synchronisation treats it like any other. An account
 holding a right beyond an agent's own work is never taken over: a right of the
 administration — over the accounts, the roles or the installation — or one that
-sets up how every ticket is sorted, worked on or acted on, such as the queues,
+sets up how every ticket is sorted, worked on or acted on, such as the teams,
 the automation, the notifications and the catalog.
 
 Nor is one that already belongs to another directory entry. A directory account
@@ -355,7 +355,7 @@ What holds the round trip together:
 Under **Settings**, *Changes to the installation* lists who changed how the
 installation is run, newest first: an account created, corrected, given another
 role, given a new password, stripped of a lost second factor or deleted; a role created, changed or deleted; a
-queue, ticket state, priority, type, calendar or service level created, changed or deleted; accounts or roles
+team, ticket state, priority, type, calendar or service level created, changed or deleted; accounts or roles
 imported; each settings card saved; an option of the system configuration
 changed or put back to its default, by name; maintenance mode
 switched on or off; the directory synchronised; a backup made, downloaded or deleted, and the plan for

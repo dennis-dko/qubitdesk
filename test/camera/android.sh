@@ -21,6 +21,7 @@ sdk=${ANDROID_SDK_ROOT:-$HOME/android/sdk}
 jdk=${JAVA_HOME:-$HOME/android/jdk}
 port=${QUBITDESK_CAMERA_PORT:-8091}
 package=io.github.dennisdko.qubitdesk
+web_view_flags=/data/local/tmp/webview-command-line
 apk=bin/mobile/outputs/apk/release/qubitdesk-mobile-release-unsigned.apk
 into=doc/image
 
@@ -33,6 +34,7 @@ phone_zone=""
 cleanup() {
   if [ -n "$server" ]; then kill "$server" 2> /dev/null || true; fi
   if [ -n "$phone_zone" ]; then adb shell cmd alarm set-timezone "$phone_zone" > /dev/null 2>&1 || true; fi
+  adb shell rm -f "$web_view_flags" > /dev/null 2>&1 || true
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -159,8 +161,11 @@ signed_in PUT /me/password '{"currentPassword":"changeme123","newPassword":"a-ca
 session
 signed_in POST /auth/login '{"email":"admin@local","password":"a-camera-password-1"}' > /dev/null
 signed_in PUT /settings/timezone "{\"timezone\":\"$zone\"}" > /dev/null
+
+# No role named, so Robin gets those a new agent gets, and with them the places
+# the README says the menu holds.
 signed_in POST /users \
-  '{"name":"Robin Keller","email":"robin@example.com","role":"Ticket Agent","password":"robin-password-1"}' > /dev/null
+  '{"name":"Robin Keller","email":"robin@example.com","password":"robin-password-1"}' > /dev/null
 
 # An account's first password is one to replace before it may do anything else,
 # a token included.
@@ -262,6 +267,12 @@ shoot() {
   adb exec-out screencap -p > "$into/$1.png"
   echo "$1.png: $(($(stat -c %s "$into/$1.png") / 1024)) KB"
 }
+
+# What stands in for a graphics chip in an emulator leaves parts of a long page
+# undrawn: the titles of the first tickets, half a lock, a stretch of the card
+# behind them. Android 15's WebView 124 left out the same parts every time, and
+# none of them once the page was drawn without it.
+adb shell "echo 'webview --disable-gpu-rasterization' > $web_view_flags"
 
 adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 await 'Connect to your installation'

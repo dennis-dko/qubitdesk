@@ -780,7 +780,7 @@ as it says so for authentication switched off and for plain HTTP.
 
 The built-in administrator **may do everything on the staff side**, tickets
 included: a ticket is the organisation's record rather than one person's, and
-whoever sets up queues has to be able to open one to see that it works. It does
+whoever sets up teams has to be able to open one to see that it works. It does
 not reach the customer portal, which means something only for an account linked
 to a contact.
 
@@ -1518,7 +1518,7 @@ openssl rand -base64 24    # a passphrase, for .env
 ```
 
 **What a backup holds.** Every table: accounts, roles and permissions, tokens
-and passkeys, the queues and what tickets are sorted by, the calendars and
+and passkeys, the teams and what tickets are sorted by, the calendars and
 service levels, the organisations and contacts, the tickets with their
 articles, files, noted time and history, the notifications, the automation, the
 knowledge base, the administration log, and the whole settings table -
@@ -1799,13 +1799,13 @@ Once a minute the application pushes what the agents were told to the browsers
 they subscribed, where the installation pushes at all, runs the automation's
 jobs whose time has come and looks after its tickets: one whose wait is over
 moves on to the state its waiting state names, and a lock that has run
-as long as its queue allows is freed - counted in the calendar the system
+as long as its team allows is freed - counted in the calendar the system
 configuration's TimeWorkingHours names, and around the clock while it names
 none. It writes a line at INFO when it changed
 something and at ERROR when it could not, and nothing while there was nothing
 to do - so a quiet log is not a sign that it has stopped. That schedule is not
-configurable either; a queue that frees nothing has its unlock time at zero,
-which is how a queue ships.
+configurable either; a team that frees nothing has its unlock time at zero,
+which is how a team ships.
 
 ## Special modes
 

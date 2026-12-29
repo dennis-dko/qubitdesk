@@ -25,7 +25,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="doc/image/overview-dark.png">
-  <img src="doc/image/overview.png" alt="The overview: the tickets still to do for the agent signed in, what waits in each queue, and the tickets opened and finished over the last two weeks">
+  <img src="doc/image/overview.png" alt="Home: the agent's own widgets, their tickets as four counts - theirs, their responsibility, the ones they watch and the ones overdue - and what is still to do in each team; over it the bar with the search, the counters and the button for a new ticket">
 </picture>
 
 ## Why QubitDesk
@@ -37,12 +37,12 @@
   IMAP — Microsoft 365 and Google signed in to through OAuth 2 — and answered by
   mail; customers open and follow their tickets in a portal; agents take calls
   down. Mail filters sort what arrives before anything of it is written.
-- 🗂️ **The whole service desk, not only the tickets.** Queues with the roles that
+- 🗂️ **The whole service desk, not only the tickets.** Teams with the roles that
   work in them, service levels counted in calendars of working hours and public
-  holidays, customers and their organisations, a knowledge base, configuration
-  items, change management with work orders, macros and jobs, and
+  holidays, customers and their organisations, a knowledge base, an inventory of
+  assets, change management with work orders, macros and jobs, and
   notifications in the app, by push and by mail.
-- 🔒 **What a role may not see is not there.** A queue decides who reads its
+- 🔒 **What a role may not see is not there.** A team decides who reads its
   tickets, and a ticket outside them is *not found* rather than refused. A
   customer sees their own tickets, and of those only what is written for them.
 - 🗄️ **The database you already run.** SQLite in a single file, or PostgreSQL or
@@ -71,8 +71,8 @@ first — `task readme:pictures` takes them again.
       <p><b>The tickets still to do, first.</b> Picked by team or by a saved search, found by the words written in them, ordered by every column; what is unread, watched, locked or overdue shows in the line.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="doc/image/ticket.png" alt="A ticket about a VPN connection that drops: its team, state, priority, service level and the moments its answers are owed, and the conversation - a call taken down, an answer the customer reads, a call back and the customer's own message by mail">
-      <p><b>A ticket and its conversation.</b> Calls, notes and answers by mail in one place, with the files that came with them; the moments the service level owes an answer beside it, and every change in its history.</p>
+      <img src="doc/image/ticket.png" alt="A ticket about a VPN connection that drops: what can be done with it on one line, its summary and who is responsible, how the three promises of its service level stand, and the conversation - a call taken down, an answer the customer reads, a call back and the customer's own message by mail, still unread. Beside it the contact, the asset it is about and two articles of the knowledge base that may answer it">
+      <p><b>A ticket and its conversation.</b> Calls, notes and answers by mail in one place, with the files that came with them; how the service level's promises stand above it, the customer, their assets and the articles that may help beside it, and every change in its history.</p>
     </td>
   </tr>
   <tr>
@@ -82,12 +82,12 @@ first — `task readme:pictures` takes them again.
     </td>
     <td valign="top">
       <img src="doc/image/portal.png" alt="The customer portal: the customer's own ticket, the knowledge base articles meant for customers, and a form to open a ticket">
-      <p><b>A portal for customers.</b> Their tickets and their organisation's where allowed, answered with files of their own; never an internal note, a queue or an owner. A ticket opened there lands in the queue the portal offers.</p>
+      <p><b>A portal for customers.</b> Their tickets and their organisation's where allowed, answered with files of their own; never an internal note, a team or an owner. A ticket opened there lands in the team the portal offers.</p>
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <img src="doc/image/faq.png" alt="The knowledge base: four articles in two categories, each saying who may read it - the staff alone, customers signed in as well, or anybody">
+      <img src="doc/image/faq.png" alt="The knowledge base: its categories with how many articles each holds, and beside them the four articles, each with its number, language and category, who may read it - the staff alone, customers signed in as well, or anybody - and who changed it last">
       <p><b>A knowledge base that knows its readers.</b> Each article for the staff, for customers signed in, or for anybody — and found by customers in the portal and by anybody from the sign-in screen.</p>
     </td>
     <td valign="top">
@@ -97,8 +97,8 @@ first — `task readme:pictures` takes them again.
   </tr>
   <tr>
     <td valign="top">
-      <img src="doc/image/inventory.png" alt="The assets: a laptop, a shop and a web server, each with its class, deployment and incident state, and its versions">
-      <p><b>The inventory, versioned.</b> Assets of classes whose attributes you define; every change is kept as the asset's next version, so what it said before stays readable.</p>
+      <img src="doc/image/inventory.png" alt="The assets: the classes with how many assets each holds, three charts counting them by class, deployment state and incident state, and the two somebody has to see to - a web server with an incident and a printer with a warning">
+      <p><b>The inventory, versioned.</b> It opens on what somebody has to see to. Assets are of classes whose attributes you define, and every change is kept as the asset's next version, so what it said before stays readable.</p>
     </td>
     <td valign="top">
       <img src="doc/image/change.png" alt="A change to renew a web server's certificate, in progress: where its states may lead it next, and its three work orders with their agents and plans">
@@ -108,7 +108,7 @@ first — `task readme:pictures` takes them again.
   <tr>
     <td valign="top">
       <img src="doc/image/report.png" alt="The statistics of the last thirty days: tickets opened and finished, first answers and solutions in time, and the average time to a first answer and to finishing">
-      <p><b>How the service desk is doing.</b> Opened and finished, what the service levels promised and kept, and the average times — by queue, priority, type, owner, organisation or service level, of what the reader may see.</p>
+      <p><b>How the service desk is doing.</b> Opened and finished, what the service levels promised and kept, and the average times — by team, priority, type, owner, organisation or service level, of what the reader may see.</p>
     </td>
     <td valign="top">
       <img src="doc/image/signin.png" alt="The sign-in form in front of a clock and a pulse drawn as tubes of glowing glass, offering a password, a passkey and the organisation's provider">
@@ -127,7 +127,7 @@ first — `task readme:pictures` takes them again.
   </tr>
   <tr>
     <td valign="top">
-      <img src="doc/image/overview-de.png" alt="The overview in German">
+      <img src="doc/image/overview-de.png" alt="Home in German">
       <p><b>English and German</b>, every screen and every refusal — dates and figures written the way the reader's language writes them, and the notifications in each agent's own.</p>
     </td>
     <td valign="top" align="center">
@@ -174,7 +174,7 @@ flowchart TB
     api -. metrics · traces .-> telemetry
 ```
 
-Wherever a ticket starts, it lands in one queue, and everything else follows
+Wherever a ticket starts, it lands in one team, and everything else follows
 from there:
 
 ```mermaid
@@ -182,7 +182,7 @@ flowchart LR
     message["A message by mail"] --> filters["Mail filters"] --> ticket
     portal["The portal"] --> ticket
     call["A call taken down"] --> ticket
-    ticket[("Ticket<br/>queue · state · priority · service level")]
+    ticket[("Ticket<br/>team · state · priority · service level")]
     ticket --> told["The agents around it<br/>in the app · by push · by mail"]
     ticket --> jobs["Jobs and their macros"]
     ticket --> answers["Answers<br/>by mail · in the portal"]
@@ -261,12 +261,12 @@ open. The address and the token can be typed in instead.
       <p><b>Scanned in the app.</b> Its own camera screen fills the form; it connects only once Connect is pressed.</p>
     </td>
     <td width="25%" valign="top">
-      <img src="doc/image/app-ticketlist.png" alt="The web interface in the app: the tickets still to do, and the dock at the foot of the screen">
+      <img src="doc/image/app-ticketlist.png" alt="The web interface in the app: the tickets still to do, each in a block of its own, and the dock at the foot of the screen">
       <p><b>The web interface.</b> Every screen the browser has, in the same design.</p>
     </td>
     <td width="25%" valign="top">
-      <img src="doc/image/app-menu.png" alt="The app with the dock at the foot of the screen, the account's picture in More's place, and More opened above it holding the account and the places the dock does not">
-      <p><b>Its menu.</b> The places used most in a dock at the foot of the screen, the rest behind More; My account, Settings where the role allows them and the way out open from the account's picture or initials.</p>
+      <img src="doc/image/app-menu.png" alt="The app with the dock at the foot of the screen, the account's initials in More's place, and More opened above it: who is signed in, the search, the favourites, the agent's tickets counted, the notifications and the places the dock does not hold">
+      <p><b>Its menu.</b> The places used most in a dock at the foot of the screen; the rest behind the account's picture or initials, with the search, the counters, My account, Settings where the role allows them, Help and the way out.</p>
     </td>
   </tr>
 </table>
@@ -313,14 +313,14 @@ as the phone's browser does.
 
 | Area | What you get | Read more |
 | --- | --- | --- |
-| **Tickets** | Queues as a tree with the roles that read and work in them; states, priorities and types an installation sorts by; owner, responsible agent, watchers and locks; articles written as they will look, with lists, tables, links and colours, and started from text modules; merge, links, files and a history of every change; searches kept under a name | [Features](doc/feature.md) |
-| **Mail** | Mailboxes read every minute over IMAP, Microsoft 365 and Google through OAuth 2; answers and forwards by mail with the queue's address and signature; receipts, rejections and loop protection; mail filters; contacts made for unknown senders | [Features](doc/feature.md) |
+| **Tickets** | Teams as a tree with the roles that read and work in them; states, priorities and types an installation sorts by; owner, responsible agent, watchers and locks; articles written as they will look, with lists, tables, links and colours, and started from text modules; merge, links, files and a history of every change; searches kept under a name | [Features](doc/feature.md) |
+| **Mail** | Mailboxes read every minute over IMAP, Microsoft 365 and Google through OAuth 2; answers and forwards by mail with the team's address and signature; receipts, rejections and loop protection; mail filters; contacts made for unknown senders | [Features](doc/feature.md) |
 | **Service levels** | The first answer, the next one and the solution owed, counted in calendars of working hours, free days and the public holidays of seventeen countries | [Features](doc/feature.md) |
 | **Customers and the portal** | Organisations with the mail domains they are known by, contacts, and a portal where a customer opens and follows their tickets | [Features](doc/feature.md) |
 | **Knowledge base** | Articles in categories, each for the staff, customers signed in or anybody, searched in the portal and from the sign-in screen | [Features](doc/feature.md) |
 | **Assets and changes** | A general catalog, classes whose definitions are versioned, assets kept version by version, and change management with work orders, its state machines and its priority matrix | [Features](doc/feature.md) |
 | **Automation and notifications** | Macros of ticket steps, execution plans by time or by event, jobs over the tickets their criteria take; notifications per language in the app, by push and by mail | [Features](doc/feature.md) |
-| **Statistics** | Opened and finished, service levels kept, average times, by queue, priority, type, owner, organisation or service level, over a span of your choosing | [Features](doc/feature.md) |
+| **Statistics** | Opened and finished, service levels kept, average times, by team, priority, type, owner, organisation or service level, over a span of your choosing | [Features](doc/feature.md) |
 | **Accounts and roles** | Roles and their rights administered at run time, an account holding as many as its work is made of; accounts taken out of use rather than deleted | [Access](doc/access.md) |
 | **Sign-in** | Passwords with TOTP, passkeys, LDAP and Active Directory with synchronisation, Kerberos, OpenID Connect | [Sign-in](doc/access.md#ldap) |
 | **API** | REST under `/api/v1`, described at `/api-docs`, reached with personal tokens that never outrank their owner - one of which signs the Android app in, and another an AI assistant through the Model Context Protocol | [API](doc/api.md) |
