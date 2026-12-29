@@ -208,6 +208,28 @@ func TestACellOfTwoLinesHasTheRoomOfTheLongerOne(t *testing.T) {
 	}
 }
 
+// TestAValueThatClaimsItsLengthStandsOnOneLine holds the room a column claims to its longest
+// value and the padding around it. Claimed without the padding, a telephone number folded in a
+// list that was scrolled sideways anyway.
+func TestAValueThatClaimsItsLengthStandsOnOneLine(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`await send('/contacts', { firstName: 'Bernadette', lastName: 'Ahrens', email: 'bernadette.ahrens@harbour.example',
+		phone: '+49 30 23125 101', street: 'Kaistraße 21', city: 'Musterhafen', country: 'Deutschland' });`)
+
+	p.run("open the contacts", chromedp.EmulateViewport(1000, 900), p.openScreen("customers"))
+	p.waitForText("#table-contact tbody", "23125")
+	p.waitEvaluates("whether the list claims the room its values ask for",
+		`String(document.querySelector('#table-contact').classList.contains('claiming'))`, "true")
+	p.waitEvaluates("how many lines the telephone number takes", `(() => {
+		const words = document.createRange();
+		words.selectNodeContents([...document.querySelectorAll('#table-contact tbody td')].find((cell) => cell.textContent.includes('23125')));
+		return String(new Set([...words.getClientRects()].map((line) => Math.round(line.top))).size);
+	})()`, "1")
+}
+
 // TestAWordLongerThanItsColumnLeavesTheListAsWideAsItWas holds a list to the width it has
 // without one. A column is no narrower than its longest word, so a title that is an address
 // pushed every column after it past the edge, and the other titles lost the room their words

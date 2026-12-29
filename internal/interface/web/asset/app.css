@@ -1822,11 +1822,12 @@ td { overflow-wrap: break-word; white-space: normal; }
 td.num, td.pick { white-space: nowrap; }
 
 /* A column of short values keeps each on one line, and in a table that scrolls
-   anyway a column of text claims the room its words ask for - see
-   sizeColumnsToTheirValues and fitOrClaim. */
+   anyway a column of text claims the room its words ask for and its padding
+   takes, which are the sixteen pixels - see sizeColumnsToTheirValues and
+   fitOrClaim. */
 td.short { white-space: nowrap; }
 
-table.claiming td.claims { min-width: var(--claim); }
+table.claiming td.claims { min-width: calc(var(--claim) + 16px); }
 
 /* A word longer than a column of text claims - an address, a file's name - is broken
    where its line ends. A column is no narrower than its longest word: one of two hundred
@@ -2756,8 +2757,8 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 
 /* A day and its time stand on one line where there is room for both, and one under
    the other where there is not, and so do what was done and who did it: a width is
-   what a column would like, and its longest word the least it takes. The sixteen
-   pixels are its padding. In a narrower window the room is the words' beside them. */
+   what a column would like, and its longest word the least it takes. In a narrower
+   window the room is the words' beside them. */
 @media (min-width: 901px) {
   .read-down :is([data-column="created"], [data-column="action"], [data-column="by"]) { width: calc(var(--claim) + 16px); }
 }
