@@ -32,7 +32,7 @@ function rememberAgent(id, name) {
  */
 function fillTicketSearch() {
   const fields = $('#form-ticket-filter').elements;
-  const any = { placeholder: t('ticket.any', 'any'), labelKey: 'label', valueKey: 'value' };
+  const any = { placeholder: t('search.any', 'any'), labelKey: 'label', valueKey: 'value' };
   const offered = (entries, nameOf) => entries.map((entry) => ({ value: String(entry.id), label: nameOf(entry.name) }));
 
   fillSelect(fields.queue,

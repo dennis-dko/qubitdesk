@@ -534,7 +534,7 @@ function listedAs() {
 
   const team = askedTickets().has('queue') ? teamListAsked() : undefined;
 
-  return [t('ticket.found', 'Search result'), customerListed, team?.name].filter(Boolean).join(' · ');
+  return [t('search.found', 'Search result'), customerListed, team?.name].filter(Boolean).join(' · ');
 }
 
 // ------------------------------------------------------------------ the teams

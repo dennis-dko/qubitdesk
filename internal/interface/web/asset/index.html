@@ -423,7 +423,7 @@
           <button type="button" id="search-in" class="link" aria-haspopup="menu" aria-expanded="false"></button>
           <div id="search-in-menu" class="row-menu" role="menu" popover="manual" hidden></div>
           <input type="search" name="words" maxlength="255" enterkeyhint="search" data-not-an-edit>
-          <button type="submit" class="link" data-i18n-title="ticket.searchNow" title="Search" data-i18n-aria="ticket.searchNow" aria-label="Search"><svg aria-hidden="true" focusable="false"><use href="#icon-search"/></svg></button>
+          <button type="submit" class="link" data-i18n-title="search.now" title="Search" data-i18n-aria="search.now" aria-label="Search"><svg aria-hidden="true" focusable="false"><use href="#icon-search"/></svg></button>
         </div>
       </form>
 
@@ -717,7 +717,7 @@
       <h2 data-i18n="faq.title">FAQ</h2>
         <form method="post" id="form-public-faq" class="form">
           <div class="grid">
-            <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="faq.searchHint" placeholder="words in the title or the text"></label>
+            <label data-i18n="search.label">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="faq.searchHint" placeholder="words in the title or the text"></label>
             <label data-i18n="field.categoryId">Category<select name="category"></select></label>
           </div>
           <div class="row">
@@ -991,7 +991,7 @@
         <form method="post" id="form-portal-filter" class="form" role="search" data-no-draft>
           <div class="search-line">
             <div class="with-help">
-              <label><span class="visually-hidden" data-i18n="ticket.search">Search</span><input type="search" name="text" maxlength="255" data-i18n-placeholder="portal.searchHint" placeholder="a number, or words from a title or an answer"></label>
+              <label><span class="visually-hidden" data-i18n="search.label">Search</span><input type="search" name="text" maxlength="255" data-i18n-placeholder="portal.searchHint" placeholder="a number, or words from a title or an answer"></label>
               <button type="button" class="help-mark" popovertarget="portal-search-help" data-i18n-aria="ticket.searchHelp" aria-label="How the search finds tickets">?</button>
               <div class="help-text" id="portal-search-help" popover>
                 <p data-i18n="portal.searchHelpWhere">The search reads a ticket's number and title, and everything written in it that you are shown.</p>
@@ -1000,7 +1000,7 @@
                 <p data-i18n="ticket.searchHelpAny">An asterisk stands for anything between two parts: print*jam finds "printer jam" and "The printer reports a jam".</p>
               </div>
             </div>
-            <button type="submit" data-i18n="ticket.searchNow">Search</button>
+            <button type="submit" data-i18n="search.now">Search</button>
             <label class="switch"><input type="checkbox" name="mine" checked><span class="switch-track"></span><span class="switch-label" data-i18n="field.mine">Only my tickets</span></label>
             <label class="switch"><input type="checkbox" name="open" checked><span class="switch-track"></span><span class="switch-label" data-i18n="portal.onlyOpen">Only open tickets</span></label>
           </div>
@@ -1027,7 +1027,7 @@
         <p class="muted" data-i18n="portal.faqHint">Answers to what is often asked. Search by the words in an article's title, keywords or text.</p>
         <form method="post" id="form-portal-faq" class="form">
           <div class="grid">
-            <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="faq.searchHint" placeholder="words in the title or the text"></label>
+            <label data-i18n="search.label">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="faq.searchHint" placeholder="words in the title or the text"></label>
             <label data-i18n="field.categoryId">Category<select name="category"></select></label>
           </div>
           <div class="row">
@@ -1370,7 +1370,7 @@
             <form method="post" id="form-ticket-filter" class="form" role="search" data-no-draft>
               <div class="search-line">
                 <div class="with-help">
-                  <label><span class="visually-hidden" data-i18n="ticket.search">Search</span><input type="search" name="text" maxlength="255" data-i18n-placeholder="ticket.searchHint" placeholder="a number, or words from a title or an article"></label>
+                  <label><span class="visually-hidden" data-i18n="search.label">Search</span><input type="search" name="text" maxlength="255" data-i18n-placeholder="ticket.searchHint" placeholder="a number, or words from a title or an article"></label>
                   <button type="button" class="help-mark" popovertarget="ticket-search-help" data-i18n-aria="ticket.searchHelp" aria-label="How the search finds tickets">?</button>
                   <div class="help-text" id="ticket-search-help" popover>
                     <p data-i18n="ticket.searchHelpWhere">The search reads a ticket's number and title, and the subject, the text and the addresses (From, To, Cc) of everything written in it.</p>
@@ -1379,8 +1379,8 @@
                     <p data-i18n="ticket.searchHelpAny">An asterisk stands for anything between two parts: print*jam finds "printer jam" and "The printer reports a jam".</p>
                   </div>
                 </div>
-                <button type="submit" data-i18n="ticket.searchNow">Search</button>
-                <button type="button" class="secondary" id="ticket-search-more" aria-controls="ticket-search" aria-expanded="false" data-i18n="ticket.searchMore">More criteria</button>
+                <button type="submit" data-i18n="search.now">Search</button>
+                <button type="button" class="secondary" id="ticket-search-more" aria-controls="ticket-search" aria-expanded="false" data-i18n="search.more">More criteria</button>
               </div>
               <div id="ticket-search" hidden>
                 <div class="grid">
@@ -1390,17 +1390,17 @@
                   <label data-i18n="field.type">Type<select name="type"></select></label>
                   <label data-i18n="field.serviceLevelId">SLA/service agreement<select name="serviceLevel"></select></label>
                   <label data-i18n="ticket.lock">Lock<select name="locked">
-                    <option value="" data-i18n="ticket.any">any</option>
+                    <option value="" data-i18n="search.any">any</option>
                     <option value="true" data-i18n="ticket.lockedOnly">locked</option>
                     <option value="false" data-i18n="ticket.freeOnly">free</option>
                   </select></label>
                   <label data-i18n="ticket.owner">Owner<select name="owner">
-                    <option value="" data-i18n="ticket.any">any</option>
+                    <option value="" data-i18n="search.any">any</option>
                     <option value="me" data-i18n="ticket.me">me</option>
                     <option value="none" data-i18n="ticket.nobody">nobody</option>
                   </select></label>
                   <label data-i18n="field.responsibleId">Responsible<select name="responsible">
-                    <option value="" data-i18n="ticket.any">any</option>
+                    <option value="" data-i18n="search.any">any</option>
                     <option value="me" data-i18n="ticket.me">me</option>
                     <option value="none" data-i18n="ticket.nobody">nobody</option>
                   </select></label>
@@ -1418,7 +1418,7 @@
                 </div>
                 <div class="row">
                   <button type="button" class="secondary" id="ticket-saved-new" data-i18n="ticket.saveSearch">Save this search</button>
-                  <button type="button" class="link" id="ticket-search-clear" data-i18n="ticket.searchClear">reset the criteria</button>
+                  <button type="button" class="link" id="ticket-search-clear" data-i18n="search.clear">reset the criteria</button>
                 </div>
               </div>
             </form>
@@ -1452,7 +1452,7 @@
               <!-- Narrows whatever the list shows, as it is typed and chosen, and
                    goes when it is asked for something else. -->
               <form method="post" id="form-ticket-narrow" class="list-narrow" role="search" data-no-draft>
-                <label><span class="visually-hidden" data-i18n="ticket.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.narrow" placeholder="Filter in the list"></label>
+                <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
                 <label><span class="visually-hidden" data-i18n="ticket.narrowTo">Which of them</span><select name="only">
                   <option value="" data-i18n="ticket.onlyAll">all of them</option>
                   <option value="owner=me" data-i18n="ticket.onlyMine">in work by me</option>
@@ -1620,7 +1620,7 @@
             <summary><h2><span data-i18n="ticket.conversation">Communication history</span> <span class="conversation-count" aria-live="polite"></span></h2></summary>
             <form method="post" id="form-ticket-conversation" class="form list-narrow conversation-bar" role="search" data-no-draft>
               <label><span class="visually-hidden" data-i18n="conversation.search">Search the communication history</span><input type="search" name="text" maxlength="255" data-not-an-edit data-i18n-placeholder="conversation.searchHint" placeholder="words, a name or a file"></label>
-              <button type="button" class="link" data-more aria-controls="ticket-conversation-more" aria-expanded="false" data-i18n="ticket.searchMore">More criteria</button>
+              <button type="button" class="link" data-more aria-controls="ticket-conversation-more" aria-expanded="false" data-i18n="search.more">More criteria</button>
               <div class="conversation-more" id="ticket-conversation-more">
                 <label class="switch"><input type="checkbox" name="outside" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.outside">From outside</span></label>
                 <label class="switch"><input type="checkbox" name="inside" data-not-an-edit><span class="switch-track"></span><span class="switch-label" data-i18n="conversation.inside">From inside</span></label>
@@ -1761,7 +1761,7 @@
           </div>
         </div>
         <form method="post" id="form-organisation-filter" class="form">
-          <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
+          <label data-i18n="search.label">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
         </form>
         <div class="table-wrap">
           <table id="table-organisation">
@@ -1814,7 +1814,7 @@
         </div>
         <form method="post" id="form-contact-filter" class="form">
           <div class="grid">
-            <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.contactSearchHint" placeholder="name or address"></label>
+            <label data-i18n="search.label">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.contactSearchHint" placeholder="name or address"></label>
             <label data-i18n="customer.organisationSearch">Find the organisation<input type="search" name="organisationSearch" maxlength="255" data-i18n-placeholder="customer.organisationSearchHint" placeholder="name or number"></label>
             <label data-i18n="field.organisationId">Organisation<select name="organisation"></select></label>
           </div>
@@ -1886,7 +1886,7 @@
         <p class="muted" data-i18n="faq.hint">What is known, filed in categories, each article saying who may read it. Search by the words in its title, its keywords or its text.</p>
         <form method="post" id="form-faq-search" class="form">
           <div class="grid">
-            <label data-i18n="ticket.search">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="faq.searchHint" placeholder="words in the title or the text"></label>
+            <label data-i18n="search.label">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="faq.searchHint" placeholder="words in the title or the text"></label>
             <label data-i18n="field.categoryId">Category<select name="category"></select></label>
           </div>
           <div class="row">
@@ -2985,7 +2985,7 @@
           <details id="asset-class-card" class="card fold-card" open>
             <summary><h2 data-i18n="classdef.title">Asset classes</h2></summary>
             <form method="post" id="form-asset-class-narrow" class="list-narrow" role="search" data-no-draft>
-              <label><span class="visually-hidden" data-i18n="ticket.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="ticket.narrow" placeholder="Filter in the list"></label>
+              <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
             </form>
             <ul class="lane-list" id="asset-class-list"></ul>
           </details>
