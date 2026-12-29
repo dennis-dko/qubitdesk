@@ -188,23 +188,52 @@ func TestAnArticleThatCouldNotBeKeptIsRefused(t *testing.T) {
 }
 
 // An article changed is signed by whoever changed it, when they did, and keeps
-// when it was first written.
+// when it was first written. One saved as it stands was changed by nobody, and
+// goes on naming who changed it last, and when.
 func TestAnArticleChangedIsSignedAgain(t *testing.T) {
 	ctx := context.Background()
 	k := newKnowledge(t)
-	clock := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
+	written := time.Date(2026, 11, 17, 9, 0, 0, 0, time.UTC)
+	clock := written
 	k.faq.WithClock(func() time.Time { return clock })
 
 	printers := k.category(t, "Printers", nil)
 	toner := k.article(t, command.FAQArticleCommand{CategoryID: &printers.ID, Title: ptr("Toner"), Body: ptr("Shake it.")})
+	other := &service.Principal{User: &model.User{ID: 7, Name: "Otto Other"}, Permissions: k.writer.Permissions}
 
-	clock = clock.Add(time.Hour)
+	for _, save := range []struct {
+		saying string
+		cmd    command.FAQArticleCommand
+		by     *service.Principal
+		at     time.Time
+	}{
+		{"nothing", command.FAQArticleCommand{}, k.writer, written},
+		{"what it says already", command.FAQArticleCommand{
+			CategoryID: &printers.ID, Title: ptr(" Toner "), Body: ptr("Shake it."), Keywords: ptr(""),
+			Visibility: ptr("internal"), Language: ptr(""), Valid: ptr(true),
+		}, k.writer, written},
+		{"who may read it, and its language", command.FAQArticleCommand{
+			Visibility: ptr("public"), Language: ptr("en"),
+		}, other, written.Add(3 * time.Hour)},
+	} {
+		clock = clock.Add(time.Hour)
 
-	changed, err := k.faq.UpdateArticle(ctx, k.writer, toner.ID, command.FAQArticleCommand{
-		Visibility: ptr("public"), Language: ptr("en"),
-	})
-	if err != nil || changed.Visibility != model.VisibilityPublic || changed.Language != "en" ||
-		!changed.UpdatedAt.After(toner.UpdatedAt) || changed.CreatedAt != toner.CreatedAt {
-		t.Errorf("the changed article reads %+v, %v", changed, err)
+		if _, err := k.faq.UpdateArticle(ctx, other, toner.ID, save.cmd); err != nil {
+			t.Fatalf("a save saying %s: %v", save.saying, err)
+		}
+
+		kept, err := k.faq.Article(ctx, other, toner.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if *kept.UpdatedBy != save.by.User.ID || !kept.UpdatedAt.Equal(save.at) || !kept.CreatedAt.Equal(written) {
+			t.Errorf("a save saying %s left an article of %s, changed by %d on %s; want one of %s, changed by %d on %s",
+				save.saying, kept.CreatedAt, *kept.UpdatedBy, kept.UpdatedAt, written, save.by.User.ID, save.at)
+		}
+	}
+
+	if kept, err := k.faq.Article(ctx, other, toner.ID); err != nil || kept.Visibility != model.VisibilityPublic || kept.Language != "en" {
+		t.Errorf("the changed article reads %+v, %v", kept, err)
 	}
 }

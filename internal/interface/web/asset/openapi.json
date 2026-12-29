@@ -10374,7 +10374,7 @@
           "tickets"
         ],
         "summary": "Change an article of the knowledge base",
-        "description": "A field left out stays as it was. Sent with the `version` the article was read with, the change is made only if the article still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the article says now. Takes `faq:write`.",
+        "description": "A field left out stays as it was, and an article sent as it stands keeps its `updatedAt` and `updatedBy`. Sent with the `version` the article was read with, the change is made only if the article still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the article says now. Takes `faq:write`.",
         "requestBody": {
           "required": true,
           "content": {

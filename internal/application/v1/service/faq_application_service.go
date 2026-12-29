@@ -250,6 +250,8 @@ func (s *FAQApplicationService) CreateArticle(
 	return s.articles.Save(ctx, article)
 }
 
+// UpdateArticle changes an article, and signs it with whoever did, and when. One saved as it
+// stands is left as it was signed: the list is read by who changed an article last.
 func (s *FAQApplicationService) UpdateArticle(
 	ctx context.Context,
 	caller *Principal,
@@ -264,12 +266,17 @@ func (s *FAQApplicationService) UpdateArticle(
 		return nil, err
 	}
 
-	if err := common.RequireUnchanged(cmd.Version, common.FAQArticleVersion(article)); err != nil {
+	version := common.FAQArticleVersion(article)
+	if err := common.RequireUnchanged(cmd.Version, version); err != nil {
 		return nil, err
 	}
 
 	if err := s.applyArticle(ctx, article, cmd); err != nil {
 		return nil, err
+	}
+
+	if common.FAQArticleVersion(article) == version {
+		return article, nil
 	}
 
 	article.UpdatedAt, article.UpdatedBy = s.now().UTC(), callerID(caller)
