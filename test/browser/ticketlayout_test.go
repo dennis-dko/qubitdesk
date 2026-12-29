@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/kb"
 )
 
 // On a telephone a ticket is read down rather than across: its number and its
@@ -136,6 +137,30 @@ func TestOnATelephoneATeamPickedShowsItsTickets(t *testing.T) {
 		const top = document.querySelector('#ticket-list-card').getBoundingClientRect().top;
 		return top >= 0 && top < innerHeight / 3 ? 'yes' : 'from ' + Math.round(top);
 	})()`, "yes")
+}
+
+// Where the teams stand over the list, the one pressed goes out of sight with its card. Whoever
+// pressed it from the keyboard goes on at the heading of the tickets it brought, rather than at
+// the top of the page.
+func TestATeamPickedFromTheKeyboardLeadsToItsTickets(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.run("a window with no room for the teams beside the list", chromedp.EmulateViewport(960, 800))
+	p.run("open the tickets", p.openScreen("tickets"))
+
+	const unfolded = `String(document.querySelector('#ticket-teams-card').open)`
+
+	p.waitEvaluates("the teams folded away", unfolded, "false")
+	p.run("unfold them, and pick the first of them from the keyboard", p.click("#ticket-teams-card > summary"),
+		chromedp.Focus("#ticket-teams li:nth-child(3) .lane-pick", chromedp.ByQuery), chromedp.KeyEvent(kb.Enter))
+	p.waitEvaluates("folded away again", unfolded, "false")
+	p.waitForText("#ticket-list-said", "Junk · ")
+
+	if on := p.whereFocusIs("#ticket-list-title"); on != "#ticket-list-title" {
+		t.Errorf("the focus is on %s; want it on the heading of the team's tickets", on)
+	}
 }
 
 // The ticket list has the whole of a wide window, unlike every other screen:

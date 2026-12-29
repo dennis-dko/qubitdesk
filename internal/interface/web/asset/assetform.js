@@ -178,11 +178,7 @@ async function pickAssetClass(classId) {
     writeTheAddress(`assets/${form.dataset.writtenFor}?class=${classId}`, { instead: true });
   }
 
-  // Where the classes stand over the form, they fold away from it with the button pressed.
-  if (LANES_STACKED.matches) {
-    $('#asset-class-card').open = false;
-    $('#asset-form-title').focus();
-  }
+  seeWhatWasPicked(form);
 }
 
 /** Puts the form back to holding no asset, throwing away what was begun in it. */

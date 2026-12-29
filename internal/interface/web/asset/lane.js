@@ -38,12 +38,16 @@ function narrowThePicks(card) {
 
 /**
  * Brings what was picked for into view where the lanes stand over it, folded away for that: a
- * tree of teams alone pushed the tickets off a telephone's screen.
+ * tree of teams alone pushed the tickets off a telephone's screen. What was pressed goes out of
+ * sight with its card, and the focus on it goes to the heading of what it brought.
  */
 function seeWhatWasPicked(card) {
   if (!LANES_STACKED.matches) return;
 
+  const picked = document.activeElement.closest('.lane-side');
+
   foldTheLanes(true);
+  if (picked) $('h2[tabindex="-1"]', card).focus({ preventScroll: true });
   card.scrollIntoView({ block: 'start' });
 }
 
