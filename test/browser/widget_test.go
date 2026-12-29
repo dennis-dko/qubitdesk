@@ -50,7 +50,7 @@ func TestAWidgetShowsWhatASavedSearchFindsAndFollowsIt(t *testing.T) {
 		p.chooseOption(`#form-widget [name="refreshSeconds"]`, "60"),
 		p.click("#widget-submit"))
 	p.waitEvaluates("a bar for the new tickets", `(() => {
-		const bar = document.querySelector('#overview-widgets .widget-bar');
+		const bar = document.querySelector('#overview-widgets .count-bar');
 		return bar ? bar.getAttribute('aria-label') : '';
 	})()`, "new: 2")
 
@@ -99,7 +99,7 @@ func TestABarOfAChartOpensTheTicketsItCounts(t *testing.T) {
 		{"nobody", "Paper stuck"},
 		{"System Administrator", "Printer jams"},
 	} {
-		pressed := `#overview-widgets .widget-bar[aria-label="` + bar.owner + `: 1"]`
+		pressed := `#overview-widgets .count-bar[aria-label="` + bar.owner + `: 1"]`
 
 		p.run("open the overview", p.openScreen("overview"), chromedp.WaitVisible(pressed, chromedp.ByQuery))
 		p.run("press the bar of "+bar.owner, p.click(pressed))
