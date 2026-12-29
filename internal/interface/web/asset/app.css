@@ -2783,9 +2783,10 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 }
 
 /* On a telephone a ticket is read down rather than across, where all but its
-   number stood past the edge: how urgent it is, its number and its signs on a
-   line, what it is about under them, and then the rest, each after its heading's
-   word where it would not say itself what it is - and so is what happened to it:
+   number stood past the edge: how urgent it is, its number and the arrow at its end
+   on a line, what it is about under them, and then its signs and the rest, each after
+   its heading's word where it would not say itself what it is - because a second sign
+   beside the number left the arrow no room there. So is what happened to it:
    what was done, what it said, and when and by whom - and its files: their names,
    how large they are and when they came. The headings stay over the list to sort
    it by, on a line that scrolls. */
@@ -2832,9 +2833,8 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
   .read-down tr > .pick { padding: 0; width: auto; }
   .read-down tr > td.pick { border: 0; }
 
-  .read-down tr > td[data-column]:is([data-column="priority"], [data-column="unread"], [data-column="watching"],
-  [data-column="number"], [data-column="locked"], [data-column="kind"], [data-column="action"], [data-column="file"],
-  [data-column="article"], [data-column="version"], .actions) {
+  .read-down tr > td[data-column]:is([data-column="priority"], [data-column="number"], [data-column="kind"],
+  [data-column="action"], [data-column="file"], [data-column="article"], [data-column="version"], .actions) {
     color: inherit;
     order: 0;
   }

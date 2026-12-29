@@ -189,7 +189,8 @@ func TestAMergedTicketsLineSaysItHasNoArticles(t *testing.T) {
 // What a ticket's line folds out is read where the line is: beside each other
 // where there is room, within the part of the list that is in sight where that is
 // scrolled sideways, and under each other on a telephone, where the arrow ends
-// the line of the ticket's number. A long text scrolls in itself.
+// the line of the ticket's number, whatever signs the ticket has. A long text
+// scrolls in itself.
 func TestAFirstArticleIsReadWhereItsTicketStands(t *testing.T) {
 	t.Parallel()
 
@@ -197,7 +198,8 @@ func TestAFirstArticleIsReadWhereItsTicketStands(t *testing.T) {
 	p.readyAdmin()
 
 	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
-		await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams. '.repeat(2000) });`)
+		const { id } = await send('/tickets', { title: 'Printer jams', queueId: desk.id, body: 'It jams. '.repeat(2000) });
+		await api('/tickets/' + id + '/watch', { method: 'PUT' });`)
 
 	type place struct{ Left, Right, Top, Bottom int }
 
