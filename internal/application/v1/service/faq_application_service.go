@@ -5,9 +5,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
@@ -24,6 +26,10 @@ type FAQApplicationService struct {
 	users      repository.UserRepository
 	config     ConfigReader
 	now        func() time.Time
+
+	// edits lets one change of an article through at a time, from the article as it
+	// stands to the write; see RoleApplicationService.edits.
+	edits sync.Mutex
 }
 
 // NewFAQApplicationService reads the names of whoever last wrote an article
@@ -250,8 +256,15 @@ func (s *FAQApplicationService) UpdateArticle(
 	id uint,
 	cmd command.FAQArticleCommand,
 ) (*model.FAQArticle, error) {
+	s.edits.Lock()
+	defer s.edits.Unlock()
+
 	article, err := s.articles.GetByID(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := common.RequireUnchanged(cmd.Version, common.FAQArticleVersion(article)); err != nil {
 		return nil, err
 	}
 

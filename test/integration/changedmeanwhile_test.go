@@ -51,9 +51,9 @@ func changeTwice(t *testing.T, as *client, read, write, field string, first, sec
 
 // A change sent with the version a record was read with is refused once
 // somebody else has changed the record, rather than written over that change,
-// and made when sent with no version - for each of the two records a form
-// opens, an account and a role, over HTTP, so the handlers are seen handing the
-// version on as well as the services checking it.
+// and made when sent with no version - an account, a role and an article of the
+// knowledge base, over HTTP, so the handlers are seen handing the version on as
+// well as the services checking it.
 func TestAChangeOfAnOlderVersionIsRefusedOverHTTP(t *testing.T) {
 	t.Parallel()
 
@@ -74,6 +74,16 @@ func TestAChangeOfAnOlderVersionIsRefusedOverHTTP(t *testing.T) {
 
 	at = path("/roles/", role.ID)
 	changeTwice(t, admin, at, at, "version", map[string]any{"description": "First"}, map[string]any{"description": "Second"})
+
+	var category, article versioned
+	admin.must(admin.api(http.MethodPost, "/faq/categories", map[string]any{"name": "Printers"}),
+		http.StatusCreated).Data(t, &category)
+	admin.must(admin.api(http.MethodPost, "/faq/articles", map[string]any{
+		"categoryId": category.ID, "title": "Toner", "body": "Shake it.",
+	}), http.StatusCreated).Data(t, &article)
+
+	at = path("/faq/articles/", article.ID)
+	changeTwice(t, admin, at, at, "version", map[string]any{"body": "Clean it."}, map[string]any{"title": "Toner smudges"})
 }
 
 // The same for the settings cards that hold more than one value, each read

@@ -56,6 +56,13 @@ func AccountVersion(user *model.User) string {
 	return Version(user.Name, user.Email)
 }
 
+// FAQArticleVersion is the Version of an article of the knowledge base: everything
+// its form changes.
+func FAQArticleVersion(article *model.FAQArticle) string {
+	return Version(article.CategoryID, article.Title, article.Body, article.BodyHTML, article.Keywords,
+		article.Visibility, article.Language, article.Valid, article.InvalidForNow)
+}
+
 // RoleVersion is the Version of a role: its name, its description and its
 // rights, in either order.
 func RoleVersion(role *model.Role) string {

@@ -32,4 +32,9 @@ type FAQArticleCommand struct {
 	// Validity sets the validity in all three states and wins over Valid,
 	// which knows two.
 	Validity *model.Validity
+
+	// Version is the article as the change was made to it; a change of an older one
+	// is refused, and one that says none is made as it stands. See
+	// common.RequireUnchanged.
+	Version string
 }

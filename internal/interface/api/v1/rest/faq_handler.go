@@ -6,6 +6,7 @@ import (
 	"gofr.dev/pkg/gofr"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
@@ -64,6 +65,10 @@ type FAQArticleResponse struct {
 	UpdatedAt     time.Time `json:"updatedAt"`
 	UpdatedBy     *uint     `json:"updatedBy"`
 	UpdatedByName string    `json:"updatedByName"`
+
+	// Version is the article as it stands, where one is read by itself: a change
+	// sends back the version it was made to. See common.FAQArticleVersion.
+	Version string `json:"version,omitempty"`
 }
 
 // FAQSuggestionResponse is an article suggested for what somebody writes about.
@@ -85,6 +90,9 @@ type FAQArticleRequest struct {
 	Language   *string `json:"language"`
 	Valid      *bool   `json:"valid"`
 	ValidityRequest
+
+	// Version is what the change was made to; see FAQArticleResponse.
+	Version string `json:"version"`
 }
 
 func newFAQCategoryResponse(category *model.FAQCategory) FAQCategoryResponse {
@@ -286,14 +294,18 @@ func (h *FAQHandler) DeleteArticle(c *gofr.Context) (any, error) {
 	return map[string]string{"status": "deleted"}, nil
 }
 
-// respond is one article as the API hands it out, its last writer named.
+// respond is one article as the API hands it out, its last writer named and with
+// the version a change of it is made to.
 func (h *FAQHandler) respond(c *gofr.Context, article *model.FAQArticle) (any, error) {
 	names, err := h.faq.Names(c)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	return newFAQArticleResponse(article, names), nil
+	response := newFAQArticleResponse(article, names)
+	response.Version = common.FAQArticleVersion(article)
+
+	return response, nil
 }
 
 func (r FAQCategoryRequest) command() command.FAQCategoryCommand {
@@ -306,6 +318,6 @@ func (r FAQCategoryRequest) command() command.FAQCategoryCommand {
 func (r FAQArticleRequest) command() command.FAQArticleCommand {
 	return command.FAQArticleCommand{
 		CategoryID: r.CategoryID, Title: r.Title, Body: r.Body, BodyHTML: r.BodyHTML, Keywords: r.Keywords, Visibility: r.Visibility,
-		Language: r.Language, Valid: r.Valid, Validity: r.validity(),
+		Language: r.Language, Valid: r.Valid, Validity: r.validity(), Version: r.Version,
 	}
 }

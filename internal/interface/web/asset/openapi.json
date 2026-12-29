@@ -10278,6 +10278,10 @@
                       "invalid-temporarily"
                     ],
                     "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "What a change is made to; see PUT. Writing a new article passes it over"
                   }
                 }
               },
@@ -10355,7 +10359,7 @@
           "tickets"
         ],
         "summary": "Read an article of the knowledge base",
-        "description": "A retired one is not found for anybody who does not write the knowledge base. An article says its text in plain words as `body` and as it was formatted as `bodyHtml`, which is empty where it was not. Takes `faq:read`.",
+        "description": "A retired one is not found for anybody who does not write the knowledge base. An article says its text in plain words as `body` and as it was formatted as `bodyHtml`, which is empty where it was not. Its `version` is what a change of it is sent with. Takes `faq:read`.",
         "responses": {
           "200": {
             "description": "The article"
@@ -10370,7 +10374,7 @@
           "tickets"
         ],
         "summary": "Change an article of the knowledge base",
-        "description": "A field left out stays as it was. Takes `faq:write`.",
+        "description": "A field left out stays as it was. Sent with the `version` the article was read with, the change is made only if the article still says that; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, the change is made whatever the article says now. Takes `faq:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -10418,6 +10422,10 @@
                       "invalid-temporarily"
                     ],
                     "description": "The validity in all three states, winning over valid: invalid-temporarily is withdrawn as invalid is, and expected back. Answers carry it beside valid"
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version the article was read with; see the description."
                   }
                 }
               },
@@ -10428,7 +10436,8 @@
                 "keywords": "vpn remote",
                 "visibility": "external",
                 "language": "en",
-                "valid": true
+                "valid": true,
+                "version": "a41c07be59d2f386"
               }
             }
           }
@@ -10442,6 +10451,9 @@
           },
           "404": {
             "description": "Not found"
+          },
+          "409": {
+            "description": "The article changed since the `version` sent was read (changedMeanwhile)"
           }
         }
       },
