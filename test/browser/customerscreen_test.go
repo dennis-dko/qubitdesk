@@ -734,8 +734,8 @@ func TestOnATelephoneACustomerIsReadAndWritten(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
-	p.makeThroughTheAPI(strings.NewReplacer("Harbour Logistics", "Harbour"+strings.Repeat("logistics", 9), "'Anders'", "'Anders"+strings.Repeat("berg", 14)+"'").
-		Replace(theHarboursCustomers))
+	p.makeThroughTheAPI(strings.NewReplacer("Harbour Logistics", "Harbour"+strings.Repeat("logistics", 9), "Quay Works", "Quay Warehousingcooperatives",
+		"'Anders'", "'Anders"+strings.Repeat("berg", 14)+"'").Replace(theHarboursCustomers))
 	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
 
 	for _, c := range []struct{ address, view, heading, holds string }{

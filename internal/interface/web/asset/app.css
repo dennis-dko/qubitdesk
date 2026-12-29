@@ -2888,7 +2888,8 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
     order: 1;
   }
 
-  /* A customer is read by their name, which begins the first line and folds in it, and their
+  /* A customer is read by their name, which begins the first line and folds in it - inside a
+     word where that is what it takes to keep what can be done with them beside it - and their
      number is said with the rest. */
   .read-down.by-name tr > td[data-column]:is([data-column="name"], [data-column="firstName"], [data-column="lastName"]) {
     color: inherit;
@@ -2897,6 +2898,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
   }
 
   .read-down.by-name tr > td[data-column]:is([data-column="name"], [data-column="lastName"]) { flex: 1 1 0; min-width: min-content; }
+  .read-down.by-name tr > td[data-column="name"] { overflow-wrap: anywhere; }
   .read-down.by-name tr > td[data-column="firstName"] { margin-inline-end: -6px; }
   .read-down.by-name tr > td.actions { margin-inline-start: auto; }
   .read-down.by-name tr > td[data-column="number"] { color: var(--muted); margin-inline-end: 0; order: 2; }
