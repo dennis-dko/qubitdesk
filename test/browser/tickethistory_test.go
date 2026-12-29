@@ -165,7 +165,8 @@ func TestAnEntryOfTheHistoryLeadsToItsArticle(t *testing.T) {
 // A list leaves the page as a file for a spreadsheet: what its search and its filter
 // leave, on every page and in the order it was put into, every value in quotes behind a
 // sign that says it is UTF-8, between semicolons for a reader who writes a comma in a
-// figure. A value a spreadsheet would work out as a formula arrives as text.
+// figure. A value a spreadsheet would work out as a formula arrives as text, and so do
+// digits that are no figure, which it would change; a moment arrives as one it can sort by.
 func TestAListIsSavedAsSeparatedValues(t *testing.T) {
 	t.Parallel()
 
@@ -178,9 +179,12 @@ func TestAListIsSavedAsSeparatedValues(t *testing.T) {
 
 	var values []string
 
-	p.evalJSON(`JSON.stringify(['=1+1', '@sum', '-a', '+a', '-1.5', '+49 511', 'a = b', 'say "yes"', ''].map(csvValue))`, &values)
+	p.evalJSON(`JSON.stringify(['=1+1', '@sum', '-a', '+a', '-1.5', '+49 511', 'a = b', 'say "yes"', '',
+		'01067', '+4951112345', '2026122900000013', '1-2', '12E5', '0', '0,5', '10001', '1,234', '2026-12-29 21:33', '3 normal'].map(csvValue))`, &values)
 
-	if want := []string{`"'=1+1"`, `"'@sum"`, `"'-a"`, `"'+a"`, `"-1.5"`, `"+49 511"`, `"a = b"`, `"say ""yes"""`, `""`}; !slices.Equal(values, want) {
+	if want := []string{`"'=1+1"`, `"'@sum"`, `"'-a"`, `"'+a"`, `"-1.5"`, `"+49 511"`, `"a = b"`, `"say ""yes"""`, `""`,
+		`"'01067"`, `"'+4951112345"`, `"'2026122900000013"`, `"'1-2"`, `"'12E5"`, `"0"`, `"0,5"`, `"10001"`, `"1,234"`,
+		`"2026-12-29 21:33"`, `"3 normal"`}; !slices.Equal(values, want) {
 		t.Errorf("values are written as %q, want %q", values, want)
 	}
 
@@ -208,13 +212,16 @@ func TestAListIsSavedAsSeparatedValues(t *testing.T) {
 				document.querySelector('#table-ticket-history td[data-column="comment"]').textContent`, first)
 		}
 
-		p.run("save it", p.click("#ticket-history-export"))
+		p.run("save it", p.click("#ticket-history [data-csv]"))
 
 		name, content := saved.next(".csv")
 
 		var said struct{ Name, At string }
 
-		p.evalJSON(`JSON.stringify({ Name: openTicketShown.number + '-`+reads.name+`-' + todayISO() + '.csv', At: fmtMoment('2026-08-03T10:00:00Z') })`, &said)
+		p.evalJSON(`JSON.stringify((() => {
+			`+inAFile+`
+			return { Name: openTicketShown.number + '-`+reads.name+`-' + todayISO() + '.csv', At: inAFile('2026-08-03T10:00:00Z') };
+		})())`, &said)
 
 		if name != said.Name {
 			t.Errorf("in %q the file is called %q, want %q", reads.language, name, said.Name)

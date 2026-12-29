@@ -150,12 +150,12 @@ function assetsCounted(total) {
 
 /** What the list says about an asset, by the name of the column; see cellsUnder. */
 const ASSET_CELLS = {
-  number: ({ number }) => el('td', { class: 'text', text: number }),
+  number: ({ number }) => el('td', { class: 'text', 'data-in-file': assetName(number), text: number }),
   name: ({ id, name }) => el('td', { class: 'text' }, el('a', { class: 'link', href: `#assets/${id}`, text: name })),
   deploymentState: (item) => el('td', { class: 'text' }, ...catalogEntryShown(assetLists.deployment, item.deploymentStateId)),
   incidentState: (item) => el('td', { class: 'text' }, ...catalogEntryShown(assetLists.incident, item.incidentStateId)),
   class: (item) => el('td', { class: 'text' }, ...catalogEntryShown(assetLists.classes, item.classId)),
-  changed: ({ changedAt }) => el('td', { title: fmtMoment(changedAt), text: fmtRecently(changedAt) }),
+  changed: ({ changedAt }) => momentCell(changedAt),
   changedBy: (item) => namedOrNobody(whoWrote(item.changedByName, item.changedBy)),
   says: ({ id, classId, name }) => foldOutCell('table-asset', id, {
     title: t('asset.says', 'What it says'),

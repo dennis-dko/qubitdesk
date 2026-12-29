@@ -23,11 +23,11 @@ function bulkBarOf(table) {
  *
  * Driven entirely by what the rows contain, so there is no list anywhere of which
  * tables have this: a row can be ticked where it offers its deletion, or where it
- * says itself what ticking it takes - its `picks`, with a label at the least - in a
- * table whose ticked rows are for something else. A table of rows nobody may delete -
- * the preview of a file about to be imported, the runs of the directory
- * synchronisation - is left exactly as it was, and a table that grows a delete button
- * later gets this without being told.
+ * says itself what ticking it takes - its `picks`, with a label at the least, which
+ * its deletion joins where it offers one. A table of rows that do neither - the
+ * preview of a file about to be imported, the runs of the directory synchronisation -
+ * is left exactly as it was, and a table that grows a delete button later gets this
+ * without being told.
  *
  * Returns whether the column is there, because the empty row's colspan has to
  * know.
@@ -41,9 +41,9 @@ function prepareSelection(tbody, rows) {
   // thing, and only one of them is the deletion.
   const pickable = new Map();
   for (const row of rows) {
-    const picks = row.picks ?? $$('button.danger', row).find((button) => button.deletes)?.deletes;
+    const deletes = $$('button.danger', row).find((button) => button.deletes)?.deletes;
 
-    if (picks) pickable.set(row, picks);
+    if (row.picks || deletes) pickable.set(row, { ...deletes, ...row.picks });
   }
 
   // This selection's column is the one holding its select-all box. An import's
@@ -119,20 +119,29 @@ function prepareSelection(tbody, rows) {
 }
 
 /**
- * What ticked rows are for in a table that says nothing else as its `forTicked`: the word
- * on the bar's button, the button's class, and what a press runs, given what the ticked
- * rows take and the button.
+ * What ticked rows are for in a table that says nothing else as its `forTicked`, in the order
+ * the bar offers it, what cannot be undone last: each by its `name`, with the word on its button
+ * and the button's class, whether a row `takes` it, and what a press runs, given what those of the
+ * ticked rows take, the button and the table.
  */
-const DELETE_TICKED = { word: () => t('bulk.delete', 'Delete selected'), kind: 'danger', run: deleteTicked };
+const FOR_TICKED = [
+  { name: 'csv', word: () => t('table.csv', 'CSV export'), kind: 'secondary', takes: () => true, run: saveTicked },
+  {
+    name: 'delete', word: () => t('bulk.delete', 'Delete selected'), kind: 'danger', takes: ({ path }) => Boolean(path), run: deleteTicked,
+  },
+];
 
 /** What the ticked rows of a table are for. */
-const forTicked = (table) => table.forTicked ?? DELETE_TICKED;
+const forTicked = (table) => table.forTicked ?? FOR_TICKED;
 
-/** Does with a table's ticked rows what they are for. */
-function useTicked(table, button) {
-  const picked = $$('tbody .row-pick', table).filter((box) => box.checked).map((box) => box.picks);
+/** The boxes of a table's ticked rows. */
+const tickedBoxes = (table) => $$('tbody .row-pick:checked', table);
 
-  if (picked.length > 0) forTicked(table).run(picked, button);
+/** Does with a table's ticked rows one of the things they are for, all but those that do not take it. */
+function useTicked(table, { takes, run }, button) {
+  const picked = tickedBoxes(table).map((box) => box.picks).filter(takes);
+
+  if (picked.length > 0) run(picked, button, table);
 }
 
 /** The bar that says how many rows are ticked and offers what they are for. */
@@ -146,14 +155,20 @@ function ensureBulkBar(table) {
   // No words here: refreshBulkBar writes them, and writes them again every time
   // the bar is refreshed. Set once at creation they survived a language change
   // as the old language's, over a count beside them in the new one.
+  //
+  // What the rows are for stands at the end of the bar, away from the way out.
+  const actions = el('div', { class: 'record-actions' }, ...forTicked(table).map((action) => el('button', {
+    type: 'button',
+    class: action.kind,
+    id: `${table.id}-ticked-${action.name}`,
+    'data-for-ticked': action.name,
+    onclick: (e) => useTicked(table, action, e.currentTarget),
+  })));
   const bar = el('div', { class: 'bulk-bar', 'data-for': table.id },
     el('button', { type: 'button', class: 'secondary bulk-clear', onclick: () => clearBulkSelection(table) },
       spriteIcon('icon-close')),
-    el('span', { class: 'bulk-count' }));
-
-  // What they are for last, at the end of the bar, away from the way out.
-  const { kind } = forTicked(table);
-  bar.append(el('button', { type: 'button', class: kind, 'data-for-ticked': '', onclick: (e) => useTicked(table, e.currentTarget) }));
+    el('span', { class: 'bulk-count' }),
+    actions);
 
   // Under the table rather than above it. Above, it came in with the first tick
   // and pushed the table down under the pointer that had just ticked a row, which
@@ -164,6 +179,7 @@ function ensureBulkBar(table) {
   // after the table, so it still ends up before the bar.
   const steps = anchor.nextElementSibling?.classList.contains('pager') ? anchor.nextElementSibling : null;
   (steps ?? anchor).after(bar);
+  actionLines.observe(actions);
 
   return bar;
 }
@@ -191,7 +207,17 @@ function refreshBulkBar(table) {
   bar.querySelector('.bulk-clear').setAttribute('aria-label', t('bulk.clear', 'Clear the selection'));
   bar.querySelector('.bulk-count').textContent = t('bulk.count', '{n} selected')
     .replace('{n}', String(picked.length));
-  bar.querySelector('[data-for-ticked]').textContent = forTicked(table).word();
+
+  // What only some of them take says how many, and what none does is not offered.
+  for (const { name, word, takes } of forTicked(table)) {
+    const button = bar.querySelector(`[data-for-ticked="${name}"]`);
+    const taking = picked.filter((box) => takes(box.picks)).length;
+
+    button.hidden = !taking;
+    button.textContent = taking < picked.length ? `${word()} (${fmtCount(taking)})` : word();
+  }
+
+  keepOnOneLine($('.record-actions', bar));
 
   const all = table.querySelector('thead .pick-all');
   if (all) {
@@ -201,6 +227,11 @@ function refreshBulkBar(table) {
     // draws that third state itself.
     all.indeterminate = picked.length > 0 && picked.length < boxes.length;
   }
+}
+
+/** Saves the ticked rows as a file, under the name of the list they are from. */
+function saveTicked(picked, button, table) {
+  return saveAsCSV(table, listCalled(table), tickedBoxes(table).map((box) => box.closest('tr')));
 }
 
 /**

@@ -124,7 +124,7 @@ func TestNoArchiveIsSavedWithoutOneOfItsFiles(t *testing.T) {
 		files  int
 	}{
 		{`#ticket-articles [data-article="3"] .row > button`, 3},
-		{`#ticket-files .bulk-bar > [data-for-ticked]`, 4},
+		{`#ticket-files .bulk-bar [data-for-ticked]`, 4},
 	} {
 		if from.files == 4 {
 			p.showTabOf("#ticket-files")
@@ -234,7 +234,7 @@ func TestATicketsFilesAreListedWithTheWayToTheirArticle(t *testing.T) {
 func TestTickedFilesOfATicketAreSavedTogether(t *testing.T) {
 	t.Parallel()
 
-	const together = `#ticket-files .bulk-bar.shown > [data-for-ticked]`
+	const together = `#ticket-files .bulk-bar.shown [data-for-ticked]`
 
 	p := open(t)
 	p.readyAdmin()

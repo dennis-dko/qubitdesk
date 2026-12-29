@@ -173,13 +173,16 @@ func TestAnAssetsHistoryTellsWhatEachVersionChanged(t *testing.T) {
 
 		p.run("only what its class asks for by now", p.chooseOption("#asset-history .pager-choice", reads.kinds[slices.IndexFunc(reads.kinds, func(kind string) bool {
 			return strings.HasPrefix(kind, "Class") || strings.HasPrefix(kind, "Klass")
-		})]), p.click("#asset-history-export"))
+		})]), p.click("#asset-history [data-csv]"))
 
 		name, content := saved.next(".csv")
 
 		var said struct{ Name, At string }
 
-		p.evalJSON(`JSON.stringify({ Name: '00000002-`+reads.history+`-' + todayISO() + '.csv', At: fmtMoment(openAssetShown.versions[1].createdAt) })`, &said)
+		p.evalJSON(`JSON.stringify((() => {
+			`+inAFile+`
+			return { Name: '00000002-`+reads.history+`-' + todayISO() + '.csv', At: inAFile(openAssetShown.versions[1].createdAt) };
+		})())`, &said)
 
 		if name != said.Name {
 			t.Errorf("in %q the history is saved as %q, want %q", reads.language, name, said.Name)

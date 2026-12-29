@@ -128,16 +128,17 @@ function articlesCounted(total) {
 
 /** What the list says about an article, by the name of the column; see cellsUnder. */
 const FAQ_ARTICLE_CELLS = {
-  number: ({ number }) => el('td', { class: 'text', text: number }),
+  number: ({ number }) => el('td', { class: 'text', 'data-in-file': faqArticleName(number), text: number }),
   title: ({ id, title }) => el('td', { class: 'text' }, el('a', { class: 'link', href: `#faq/${id}`, text: title })),
   language: ({ language }) => el('td', { class: 'text', text: faqLanguageName(language) }),
   visibility: ({ visibility }) => el('td', { class: 'text', text: faqVisibilityName(visibility) }),
   category: ({ categoryId }) => {
     const { icon, name } = faqCategoriesById().get(categoryId) ?? { name: `#${categoryId}` };
+    const path = faqCategoryPath(categoryId);
 
-    return el('td', { class: 'text', title: faqCategoryPath(categoryId) }, iconOf(icon), name);
+    return el('td', { class: 'text', title: path, 'data-in-file': path }, iconOf(icon), name);
   },
-  changed: ({ updatedAt }) => el('td', { title: fmtMoment(updatedAt), text: fmtRecently(updatedAt) }),
+  changed: ({ updatedAt }) => momentCell(updatedAt),
   changedBy: ({ updatedByName, updatedBy }) => namedOrNobody(whoWrote(updatedByName, updatedBy)),
   actions: (article) => el('td', { class: 'actions' }, ...(can('faq:write') ? whatToDoWithAnArticle(article) : [])),
 };
@@ -158,11 +159,15 @@ function whatToDoWithAnArticle(article) {
 
 /** One article as a row of the list, opened by a press anywhere on it. One no longer offered stands paler. */
 function faqArticleRow(article, headings) {
-  return el('tr', {
+  const row = el('tr', {
     class: article.valid ? 'opens' : 'opens finished',
     'data-record': String(article.id),
     onclick: (e) => openFromTheRow(e, () => openFAQArticle(article.id)),
   }, ...cellsUnder(headings, FAQ_ARTICLE_CELLS, article));
+
+  row.picks = { label: faqArticleCalled(article) };
+
+  return row;
 }
 
 /** Empties the screens of the knowledge base, for whoever signs in next. */

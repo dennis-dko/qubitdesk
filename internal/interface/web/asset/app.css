@@ -2031,6 +2031,15 @@ td.pick input, th.pick input { cursor: pointer; margin: 0; }
 
 .bulk-count { font-size: 14px; font-weight: 600; margin-right: auto; }
 
+/* What the rows are for, at its end, or on a line of its own under the count where a
+   telephone has no room for both - one line either way; see keepOnOneLine. Safely at the
+   end: what runs out over the start of a line is nothing its width would tell of. */
+.bulk-bar > .record-actions { display: flex; flex: 1 1 0; gap: 12px; justify-content: safe flex-end; min-width: 0; }
+
+@media (max-width: 640px) {
+  .bulk-bar > .record-actions { flex-basis: 100%; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bulk-bar.shown { animation: none; }
 }
@@ -2716,10 +2725,17 @@ main:has(> :is(#view-tickets, #view-assets, #view-faq, #view-customers):not([hid
 }
 #ticket-search { margin-top: var(--line-space); }
 
-/* The list's own filter, small beside its heading. */
+/* The list's own filter, small beside its heading, and its way out as a file at the end
+   of that line - which stays beside the heading where the filter needs a line of its own. */
 .list-narrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .list-narrow > label { flex: 1 1 180px; }
-.list-narrow :is(input, select) { font-size: 14px; min-height: 40px; padding-inline: 16px; }
+.list-narrow :is(input, select), [data-csv] { font-size: 14px; min-height: 40px; padding-inline: 16px; }
+.card-head > .list-narrow { margin-inline-start: auto; }
+
+@media (max-width: 640px) {
+  .card-head > .list-narrow { flex: 1 1 100%; order: 1; }
+}
+
 .card-head p { margin: 2px 0 0; }
 .list-said { align-items: baseline; display: flex; flex-wrap: wrap; gap: 4px 12px; }
 
@@ -6578,7 +6594,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   .lane-row > .row-more,
   .help-mark { width: 44px; }
   .lane-list, td.actions { --line-button: 44px; }
-  .lane-pick, .list-narrow :is(input, select), .conversation-bar :is(.switch, .link), .tabs-row > .link { min-height: 44px; }
+  .lane-pick, .list-narrow :is(input, select), [data-csv], .conversation-bar :is(.switch, .link), .tabs-row > .link { min-height: 44px; }
   .beside-list [data-insert] { min-width: 44px; }
   .attribute-does > button.link { width: 44px; }
   .attribute-first { min-height: 44px; }

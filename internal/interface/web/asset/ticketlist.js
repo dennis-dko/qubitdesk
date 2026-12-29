@@ -380,8 +380,8 @@ const TICKET_CELLS = {
   watching: (ticket) => el('td', {}, ticket.watching
     ? signInWords({ name: 'eye', tone: 'violet' }, t('ticket.youWatch', 'You watch it'))
     : null),
-  number: (ticket) => el('td', { class: 'text' }, ticketLink(ticket.id, ticket.number)),
-  title: (ticket) => el('td', { class: 'text' },
+  number: ({ id, number }) => el('td', { class: 'text', 'data-in-file': ticketName(number) }, ticketLink(id, number)),
+  title: (ticket) => el('td', { class: 'text', 'data-in-file': ticket.title },
     ticket.escalated ? el('span', { class: 'escalated', text: t('sla.overdue', 'overdue') }) : null,
     ticket.title),
   state: (ticket) => {
@@ -395,8 +395,9 @@ const TICKET_CELLS = {
   queue: (ticket) => {
     const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
     const queue = byId.get(ticket.queueId);
+    const path = queue ? queuePath(queue, byId) : null;
 
-    return el('td', { class: 'text', title: queue ? queuePath(queue, byId) : null },
+    return el('td', { class: 'text', title: path, 'data-in-file': path },
       iconOf(queue?.icon),
       queue?.name ?? `#${ticket.queueId}`);
   },
@@ -405,14 +406,23 @@ const TICKET_CELLS = {
   organisation: (ticket) => {
     const [first, contact] = [ticket.organisationName, ticket.contactName].filter(Boolean);
     const cell = namedOrNobody(first);
-    if (contact) cell.append(el('span', { class: 'muted under', text: contact }));
+
+    if (contact) {
+      cell.append(el('span', { class: 'muted under', text: contact }));
+      cell.dataset.inFile = `${first}, ${contact}`;
+    }
 
     return cell;
   },
-  changed: (ticket) => el('td', { title: fmtMoment(ticket.updatedAt), text: fmtRecently(ticket.updatedAt) }),
+  changed: (ticket) => momentCell(ticket.updatedAt),
   age: (ticket) => el('td', { title: fmtMoment(ticket.createdAt), text: fmtAge(ticket.createdAt) }),
   preview: (ticket) => previewCell(ticket),
 };
+
+/** A moment as a cell: as somebody would say it by now, and with its day under the pointer. */
+function momentCell(at) {
+  return el('td', { title: fmtMoment(at), 'data-in-file': momentInAFile(at), text: fmtRecently(at) });
+}
 
 /** A name as a cell, or a dash where there is nobody to name. */
 function namedOrNobody(name) {
@@ -643,6 +653,11 @@ function wireTicketList() {
   const narrowed = () => { firstPage(rows); again(); };
 
   SERVER_PAGE_LOADERS['table-tickets'] = again;
+  rows.everyRow = async () => {
+    const query = ticketListQuery();
+
+    return query ? everyRowFound(rows, '/tickets', query, (ticket, headings) => ticketRow(ticket, headings)) : [];
+  };
 
   narrow.addEventListener('submit', (e) => { e.preventDefault(); narrowed(); });
   narrow.elements.only.addEventListener('change', narrowed);

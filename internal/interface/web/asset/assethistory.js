@@ -167,7 +167,7 @@ async function drawAssetHistory() {
   fillTable(table.tBodies[0], entries.map((entry) => el('tr', {}, ...cellsUnder(headings, {
     action: () => el('td', { text: ASSET_HISTORY_WORDS[entry.event]() }),
     comment: () => el('td', {}, ...assetHistoryComment(entry, { lists, names })),
-    created: () => el('td', { text: fmtMoment(entry.version.createdAt) }),
+    created: () => el('td', { 'data-in-file': momentInAFile(entry.version.createdAt), text: fmtMoment(entry.version.createdAt) }),
     by: () => el('td', { text: whoWrote(entry.version.createdByName, entry.version.createdBy) || '–' }),
     version: () => el('td', {}, el('a', {
       class: 'link',
@@ -178,8 +178,7 @@ async function drawAssetHistory() {
   }))), headings.length, '');
 }
 
-/** Wires the list's way out of the page. */
+/** Says what a file of the list is called. */
 function wireAssetHistory() {
-  $('#asset-history-export').addEventListener('click', () =>
-    saveAsCSV($('#table-asset-history'), `${openAssetShown.item.number}-${t('record.history', 'History')}`));
+  $('#table-asset-history').called = () => `${openAssetShown.item.number}-${t('record.history', 'History')}`;
 }

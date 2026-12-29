@@ -43,10 +43,10 @@ function whoWrote(name, id) {
 }
 
 /**
- * Keeps what can be done with a record on one line. What the line has no room for waits
- * behind a ⋯ at its end, the last of it first, in the menu a table's row keeps its own
- * in - as a line that presses the button it stands for, because the button is where
- * whatever changes its word or takes it away finds it.
+ * Keeps what can be done with a record, or with the ticked rows of a table, on one line.
+ * What the line has no room for waits behind a ⋯ at its end, the last of it first, in the
+ * menu a table's row keeps its own in - as a line that presses the button it stands for,
+ * because the button is where whatever changes its word or takes it away finds it.
  *
  * A record is read again whenever anything is saved, so a menu that would say the same is
  * left as it stands, and one that says something else is open again where it was.
@@ -54,7 +54,7 @@ function whoWrote(name, id) {
 function keepOnOneLine(line) {
   const [more, menu] = $$(':scope > :is(.row-more, .row-menu)', line);
   const behind = withoutRoom(line, more);
-  const name = $('h2', line.closest('.record-head')).textContent;
+  const name = $('h2', line.closest('.record-head') ?? line)?.textContent ?? '';
   const says = [name, ...behind.flatMap((action) => [action.id, action.textContent])].join('\n');
 
   if (menu?.dataset.says === says) return;
@@ -102,7 +102,7 @@ function withoutRoom(line, more) {
 function standIn(button) {
   return el('button', {
     class: button.classList.contains('danger') ? 'link danger' : 'link',
-    'data-action': button.dataset.action,
+    'data-action': button.dataset.action ?? button.dataset.forTicked,
     'data-for': button.id,
     text: button.textContent,
     onclick: () => button.click(),
@@ -139,11 +139,12 @@ function wireRecordForm(form, send, empty) {
   });
 }
 
-/** Has every line of actions laid out again whenever it is given another width, which it is as its screen is shown as well. */
-function wireRecordActions() {
-  const watch = new ResizeObserver((lines) => {
-    for (const { target } of lines) keepOnOneLine(target);
-  });
+/** Lays every line of actions out again whenever it is given another width, which it is as it is shown as well. */
+const actionLines = new ResizeObserver((lines) => {
+  for (const { target } of lines) keepOnOneLine(target);
+});
 
-  for (const line of $$('.record-actions')) watch.observe(line);
+/** Has the lines of actions the page comes with laid out. */
+function wireRecordActions() {
+  for (const line of $$('.record-actions')) actionLines.observe(line);
 }

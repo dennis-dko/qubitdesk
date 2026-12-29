@@ -124,7 +124,7 @@ function drawTicketHistory(history, articles) {
     return el('tr', {}, ...cellsUnder(headings, {
       action: () => el('td', { text: HISTORY_WORDS[entry.event]?.(entry) ?? entry.event }),
       comment: () => el('td', { text: historyComment(entry, about) }),
-      created: () => el('td', { text: fmtMoment(entry.at) }),
+      created: () => el('td', { 'data-in-file': momentInAFile(entry.at), text: fmtMoment(entry.at) }),
       by: () => el('td', { text: whoDid(entry, articles) }),
       article: () => el('td', {}, about ? wayToArticle($('#ticket-conversation'), about, articles.indexOf(about) + 1) : null),
     }));
@@ -133,8 +133,7 @@ function drawTicketHistory(history, articles) {
   fillTable(table.tBodies[0], rows.reverse(), headings.length, t('portal.noneFound', 'Nothing was found.'));
 }
 
-/** Wires the list's way out of the page. */
+/** Says what a file of the list is called. */
 function wireTicketHistory() {
-  $('#ticket-history-export').addEventListener('click', () =>
-    saveAsCSV($('#table-ticket-history'), `${openTicketShown.number}-${t('record.history', 'History')}`));
+  $('#table-ticket-history').called = () => `${openTicketShown.number}-${t('record.history', 'History')}`;
 }

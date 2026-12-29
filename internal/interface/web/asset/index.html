@@ -1470,6 +1470,7 @@
                   <option value="overdue=true" data-i18n="ticket.onlyOverdue">overdue ones</option>
                 </select></label>
               </form>
+              <button type="button" class="secondary" data-csv data-i18n="table.csv">CSV export</button>
             </div>
             <div class="table-wrap">
               <!-- A priority is sorted by its urgency on the server, the least
@@ -1584,7 +1585,7 @@
 
           <!-- Every change of it, the latest first. -->
           <div class="card list-card" id="ticket-history" data-tab="history">
-            <div class="row"><button type="button" class="secondary" id="ticket-history-export" data-i18n="table.csv">CSV export</button></div>
+            <div class="row"><button type="button" class="secondary" data-csv data-i18n="table.csv">CSV export</button></div>
             <div class="table-wrap">
               <table id="table-ticket-history" class="read-down">
                 <thead><tr>
@@ -2154,6 +2155,7 @@
                   <button type="button" class="link" data-wider hidden data-i18n="faq.searchWider">search in every category</button>
                 </div>
               </div>
+              <button type="button" class="secondary" data-csv data-i18n="table.csv">CSV export</button>
             </div>
             <div class="table-wrap">
               <table id="table-faq" class="read-down" data-pager="server">
@@ -3144,6 +3146,7 @@
                   <button type="button" class="link" data-wider hidden data-i18n="asset.searchWider">search in every class</button>
                 </div>
               </div>
+              <button type="button" class="secondary" data-csv data-i18n="table.csv">CSV export</button>
             </div>
             <div class="table-wrap">
               <table id="table-asset" class="read-down" data-pager="server">
@@ -3234,7 +3237,7 @@
 
       <!-- What each version of it changed, the latest first. -->
       <div class="card list-card" id="asset-history" data-tab="history">
-        <div class="row"><button type="button" class="secondary" id="asset-history-export" data-i18n="table.csv">CSV export</button></div>
+        <div class="row"><button type="button" class="secondary" data-csv data-i18n="table.csv">CSV export</button></div>
         <div class="table-wrap">
           <table id="table-asset-history" class="read-down">
             <thead><tr>

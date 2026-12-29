@@ -243,6 +243,7 @@ class AskedList {
     const words = this.search.elements.q;
 
     SERVER_PAGE_LOADERS[this.table.id] = () => this.readPage().catch((err) => toastFailure(err));
+    this.table.everyRow = () => everyRowFound(this.table, this.path, this.inOrder(), this.row);
 
     this.search.addEventListener('submit', (e) => {
       e.preventDefault();

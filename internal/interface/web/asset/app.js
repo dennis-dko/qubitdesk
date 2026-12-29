@@ -3288,6 +3288,7 @@ const ROW_ACTION_ICONS = {
   'portal-password': 'icon-action-key',
   'portal-take': 'icon-action-portal-take',
   download: 'icon-action-download',
+  csv: 'icon-action-download',
   write: 'sign-chat',
   lock: 'sign-lock',
   unlock: 'sign-unlock',
@@ -24856,6 +24857,7 @@ function wireForms() {
 
   wireRecordActions();
   wireLanes();
+  wireListFiles();
   wireTickets();
   wireCustomers();
   wirePortal();

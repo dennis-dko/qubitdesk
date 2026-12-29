@@ -375,9 +375,9 @@ func TestTheListReadsTheCategoriesAnewAsItIsOpened(t *testing.T) {
 	p.waitEvaluates("what the article is filed under", `document.querySelector('#table-faq tbody [data-column="category"]').textContent`, "Scanners")
 }
 
-// Whoever reads the FAQ without writing it is offered nothing to do with an article - no tick, no
-// column of actions - and finds none that is no longer offered. And whoever signs in next finds
-// nothing of what was asked for before.
+// Whoever reads the FAQ without writing it is offered nothing to do with an article - no column of
+// actions, and a tick only for a file of the ones ticked - and finds none that is no longer offered.
+// And whoever signs in next finds nothing of what was asked for before.
 func TestWhoeverOnlyReadsTheFAQIsOfferedNothingToDoWithAnArticle(t *testing.T) {
 	t.Parallel()
 
@@ -400,9 +400,10 @@ func TestWhoeverOnlyReadsTheFAQIsOfferedNothingToDoWithAnArticle(t *testing.T) {
 		"All categories · 3 articles | #faq | Connecting to the VPN, Toner smudges, Paper jams")
 	p.waitEvaluates("what stands beside it", besideTheArticles, "*All categories 3 | Misc 0 | Network 1 | Printers 2 | Toner 1")
 	p.waitEvaluates("what the list has columns for", `[...document.querySelectorAll('#table-faq thead th')].filter((heading) => heading.checkVisibility())
-		.map((heading) => shownText(heading).trim()).join(' | ')`, "FAQ# | Title | Language | Who may read it | Category | Changed | Changed by")
+		.map((heading) => heading.querySelector('.pick-all') ? 'tick' : shownText(heading).trim()).join(' | ')`,
+		"tick | FAQ# | Title | Language | Who may read it | Category | Changed | Changed by")
 
-	if offered := p.count("#table-faq :is(.pick, tbody button)"); offered != 0 {
+	if offered := p.count("#table-faq tbody button"); offered != 0 {
 		t.Errorf("%d things to do with an article are offered to whoever only reads them", offered)
 	}
 

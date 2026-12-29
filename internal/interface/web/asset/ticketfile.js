@@ -42,9 +42,11 @@ function forgetTicketFiles() {
 
 /** Says what the files that are ticked are for. */
 function wireTicketFiles() {
-  $('#table-ticket-file').forTicked = {
+  $('#table-ticket-file').forTicked = [{
+    name: 'download',
     word: () => t('ticket.filesTogether', 'Bulk download'),
     kind: '',
+    takes: () => true,
     run: (files, button) => turnOffWhile(button, () => saveFiles(shelfOf(openTicketShown), files)),
-  };
+  }];
 }
