@@ -494,6 +494,55 @@ func TestTheCardsStayBesideATicketWhileItIsRead(t *testing.T) {
 	}
 }
 
+// The cards beside a ticket are drawn from the top down, however late one of them is answered, so that
+// none moves from under a press once it says something - and one that cannot be read keeps none away.
+func TestTheCardsBesideATicketAreDrawnFromTheTopDown(t *testing.T) {
+	t.Parallel()
+
+	const filled = `window.filled.join(' ')`
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(ticketsOfAcme)
+	p.run("note which card is filled when", chromedp.Evaluate(`(() => {
+		const { api: own } = window;
+
+		window.answered = [];
+		window.api = async (path, options) => {
+			const said = await own(path, options);
+			window.answered.push(path.split('?')[0]);
+
+			return said;
+		};
+
+		window.filled = [];
+		new MutationObserver((changes) => {
+			for (const { target, addedNodes } of changes) {
+				if (addedNodes.length && target.matches('.beside-held')) window.filled.push(target.closest('details').id);
+			}
+		}).observe(document.querySelector('#ticket-aside'), { childList: true, subtree: true });
+	})()`, nil))
+
+	p.holdTheAnswerTo("GET /contacts/2")
+	p.goToAddress("tickets/1")
+	p.awaitTheHeldRequest()
+	p.waitEvaluates("whether what stands lower is in", `['/faq/suggestions', '/cmdb/items'].every((path) => window.answered.includes(path))
+		? 'answered' : 'on the way'`, "answered")
+	p.drawn()
+	p.waitEvaluates("what is drawn before the card above", filled, "")
+	p.answerTheHeldRequest()
+	p.waitEvaluates("the order the cards were drawn in", filled, "ticket-contact ticket-assets ticket-others ticket-suggestions")
+
+	p.run("the contact cannot be read", chromedp.Evaluate(`(() => {
+		const { api: own } = window;
+
+		window.filled = [];
+		window.api = (path, options) => path === '/contacts/3' ? Promise.reject(new Error('gone')) : own(path, options);
+	})()`, nil))
+	p.goToAddress("tickets/4")
+	p.waitEvaluates("what is drawn without it", filled, "ticket-assets ticket-others ticket-suggestions")
+}
+
 // What is read about the last ticket is not drawn beside the next one, however late it is
 // answered, and an article on its way neither opens over that one nor goes into its answer.
 func TestWhatWasReadAboutTheLastTicketIsNotDrawnBesideTheNext(t *testing.T) {

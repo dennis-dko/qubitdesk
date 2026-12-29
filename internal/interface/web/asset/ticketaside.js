@@ -57,7 +57,10 @@ function offerTheAside(ticket) {
   turn.setAttribute('aria-expanded', String(!away));
 }
 
-/** Draws what stands beside a ticket, each card once what it says is in. */
+/**
+ * Draws what stands beside a ticket, each card once what it says is in and those above it are
+ * drawn: one filled as it came pushed the cards under it down, away from under a press on one.
+ */
 async function drawTicketAside(ticket, articles) {
   offerTheAside(ticket);
   if ($('#ticket-aside').hidden) return;
@@ -65,18 +68,27 @@ async function drawTicketAside(ticket, articles) {
   const newest = beginLoad($('#ticket-aside'));
   // Read once for the two cards that say something of them.
   const theirTickets = ticket.contactId ? ticketsOpenFor('contact', ticket.contactId, MOST_BESIDE.tickets + 1) : null;
+  let above = null;
 
-  await Promise.all(Object.entries(CARDS_BESIDE).filter(([card]) => !$(card).hidden).map(async ([selector, read]) => {
-    const card = $(selector);
-    const { found, held, lines } = await read(ticket, theirTickets, articles);
-    if (!newest()) return;
+  await Promise.all(Object.entries(CARDS_BESIDE).filter(([card]) => !$(card).hidden).map(([selector, read]) => {
+    const reading = read(ticket, theirTickets, articles);
 
-    const backInTheCard = keepFocusIn(card);
+    // Settled rather than answered: what cannot be read above keeps nothing below it away.
+    above = Promise.allSettled([reading, above]).then(() => reading).then((said) => {
+      if (newest()) drawCardBeside($(selector), said);
+    });
 
-    if (found !== undefined) $('.beside-count', card).textContent = found ? `(${fmtCount(found)})` : '';
-    $('.beside-held', card).replaceChildren(...(held ?? linesBeside(card, lines, found)));
-    backInTheCard();
+    return above;
   }));
+}
+
+/** Fills a card beside a ticket with what was read for it, and says how many that is. */
+function drawCardBeside(card, { found, held, lines }) {
+  const backInTheCard = keepFocusIn(card);
+
+  if (found !== undefined) $('.beside-count', card).textContent = found ? `(${fmtCount(found)})` : '';
+  $('.beside-held', card).replaceChildren(...(held ?? linesBeside(card, lines, found)));
+  backInTheCard();
 }
 
 /** The unfinished tickets for a contact or an organisation, the one changed last first. */
