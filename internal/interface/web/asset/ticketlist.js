@@ -203,18 +203,15 @@ function showTickets(query, how) {
 
 /**
  * Opens the ticket list on what a query finds, from whatever screen is shown, at
- * its top: arriving on the list reads it, and it may have been left further down
- * for a ticket of other tickets.
+ * its top: it may have been left further down for a ticket of other tickets. It is
+ * read here, once, rather than by whoever shows it, who reads only a list somebody
+ * arrives at - and the same query asked again is to find what there is by then.
  */
 function openTicketList(query) {
-  const arriving = $('#view-tickets').hidden;
-
   askForTickets(query);
-  switchView('tickets');
+  switchView('tickets', { filled: true });
   window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-
-  if (!arriving) loadTicketPage().catch((err) => toastFailure(err));
-
+  readTicketList().catch((err) => toastFailure(err));
   seeWhatWasPicked($('#ticket-list-card'));
 }
 

@@ -132,15 +132,17 @@ func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 	p.run("the tickets of another team", chromedp.Evaluate(
 		`openTicketList('queue=' + cache.ticketQueues.find((queue) => queue.name === 'Junk').id)`, nil))
 	p.waitForText("#ticket-list-said", "Junk · 0 tickets")
-	p.submitSearch(barSearch, "harbour")
-	p.waitEvaluates("the tickets found", foundIn("#table-tickets"), "Harbour printer")
+	search("#table-tickets", "Harbour printer")
+
+	// A colleague adds one, which nothing on the page has read yet.
+	p.makeThroughTheAPI(makeAPlace + `await openTicketCalled('Harbour switch'); return true;`)
+	search("#table-tickets", "Harbour switch, Harbour printer")
 
 	p.run("the assets of another class", p.openScreen("assets"))
 	p.pickAssets("Computer")
 	p.waitForText("#asset-list-card .list-said", "Computer · 0 assets")
 	search("#table-asset", "Harbour office")
 
-	// A colleague adds one, which nothing on the page has read yet.
 	p.makeThroughTheAPI(makeAPlace + `await makeAPlace('Harbour network'); return true;`)
 	search("#table-asset", "Harbour network, Harbour office")
 	p.waitEvaluates("how many assets are of each class by then", besideTheAssets,
