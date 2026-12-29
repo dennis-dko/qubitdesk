@@ -27,15 +27,16 @@ const BAR_OBJECTS = [
     finds: (words) => assetList.open(new URLSearchParams({ q: words }).toString()),
   },
   {
-    kind: 'organisation', place: 'customers', search: '#form-organisation-filter',
+    kind: 'organisation', place: 'customers', search: '#form-customer-search',
     reads: 'customers:read', makes: 'customers:write', address: 'organisations/new',
     icon: 'icon-customers', name: () => t('entity.organisation', 'Organisation'),
-    all: () => t('customer.organisations', 'Organisations'),
+    all: () => t('customer.organisations', 'Organisations'), finds: (words) => findCustomers(words),
   },
   {
-    kind: 'contact', place: 'customers', search: '#form-contact-filter',
+    kind: 'contact', place: 'customers', search: '#form-customer-search',
     reads: 'customers:read', makes: 'customers:write', address: 'contacts/new',
     icon: 'icon-account', name: () => t('entity.contact', 'Contact'), all: () => t('customer.contacts', 'Contacts'),
+    finds: (words) => findCustomers(words, { contacts: true }),
   },
   {
     kind: 'article', place: 'faq', search: '#form-faq-search',

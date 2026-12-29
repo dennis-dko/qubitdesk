@@ -67,8 +67,7 @@ func TestTheBarSearchesWhatThePlaceOnShowKeeps(t *testing.T) {
 	for _, at := range []struct{ view, looks, lands, field, table, finds string }{
 		{"overview", "Tickets", "tickets", ticketSearch, "#table-tickets", "Harbour printer"},
 		{"assets", "Assets", "assets", assetSearch, "#table-asset", "Harbour office"},
-		{"customers", "Organisations", "customers", `#form-organisation-filter [name="q"]`, "#table-organisation",
-			"Harbour Logistics"},
+		{"customers", "Organisations", "customers", customerSearch, "#table-organisation", "Harbour Logistics"},
 		{"faq", "FAQ", "faq", `#form-faq-search [name="q"]`, "#table-faq", "Harbour network"},
 		{"changes", "Changes", "changes", `#form-itsmchange-filter [name="q"]`, "#table-itsmchange", "Harbour switch"},
 		{"tickets", "Tickets", "tickets", ticketSearch, "#table-tickets", "Harbour printer"},
@@ -97,8 +96,9 @@ func TestTheBarSearchesWhatThePlaceOnShowKeeps(t *testing.T) {
 }
 
 // The bar looks through everything there is of a kind, whatever its list was narrowed to
-// before: another team's tickets, the assets of one class, or the articles of one category. The
-// list is asked for once, and again for the same words, which may find more by then.
+// before: another team's tickets, the assets of one class, the articles of one category, or the
+// contacts of the organisations over them and what either's filter leaves. The list is asked for
+// once, and again for the same words, which may find more by then.
 func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 	t.Parallel()
 
@@ -107,7 +107,7 @@ func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 	p.makeThroughTheAPI(aRecordOfTheHarbour)
 	p.recordWhatIsAsked()
 
-	search := func(table, finds string) {
+	search := func(table, path, finds string) {
 		t.Helper()
 
 		p.atRest()
@@ -119,32 +119,32 @@ func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 		var asked []string
 
 		for _, request := range p.whatWasAsked() {
-			if strings.Contains(request.URL, "=harbour") && !strings.Contains(request.URL, "/breakdown") {
+			if strings.Contains(request.URL, path+"?") && strings.Contains(request.URL, "=harbour") {
 				asked = append(asked, request.URL)
 			}
 		}
 
 		if len(asked) != 1 {
-			t.Errorf("one search on the bar asked for its list %d times: %q", len(asked), asked)
+			t.Errorf("one search on the bar asked for %s %d times: %q", path, len(asked), asked)
 		}
 	}
 
 	p.run("the tickets of another team", chromedp.Evaluate(
 		`openTicketList('queue=' + cache.ticketQueues.find((queue) => queue.name === 'Junk').id)`, nil))
 	p.waitForText("#ticket-list-said", "Junk · 0 tickets")
-	search("#table-tickets", "Harbour printer")
+	search("#table-tickets", "/tickets", "Harbour printer")
 
 	// A colleague adds one, which nothing on the page has read yet.
 	p.makeThroughTheAPI(makeAPlace + `await openTicketCalled('Harbour switch'); return true;`)
-	search("#table-tickets", "Harbour switch, Harbour printer")
+	search("#table-tickets", "/tickets", "Harbour switch, Harbour printer")
 
 	p.run("the assets of another class", p.openScreen("assets"))
 	p.pickAssets("Computer")
 	p.waitForText("#asset-list-card .list-said", "Computer · 0 assets")
-	search("#table-asset", "Harbour office")
+	search("#table-asset", "/cmdb/items", "Harbour office")
 
 	p.makeThroughTheAPI(makeAPlace + `await makeAPlace('Harbour network'); return true;`)
-	search("#table-asset", "Harbour network, Harbour office")
+	search("#table-asset", "/cmdb/items", "Harbour network, Harbour office")
 	p.waitEvaluates("how many assets are of each class by then", besideTheAssets,
 		"Overview 3 | All in use 3 | Building 0 | Computer 0 | Hardware 0 | Location 3 | Network 0 | Room 0 | Software 0")
 
@@ -152,12 +152,27 @@ func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 	p.run("the articles of another category", p.openScreen("faq"))
 	p.pickBeside(faqPicks, "Printers")
 	p.waitForText("#faq-list-card .list-said", "Printers · 0 articles")
-	search("#table-faq", "Harbour network")
+	search("#table-faq", "/faq/articles", "Harbour network")
 
 	p.makeThroughTheAPI(`const printers = (await api('/faq/categories')).items.find(({ name }) => name === 'Printers');
 		await send('/faq/articles', { categoryId: printers.id, title: 'Harbour printer', body: 'Turn it on.' }); return true;`)
-	search("#table-faq", "Harbour printer, Harbour network")
+	search("#table-faq", "/faq/articles", "Harbour printer, Harbour network")
 	p.waitEvaluates("how many articles stand in each category by then", besideTheArticles, "All categories 3 | Misc 2 | Printers 1")
+
+	const narrowed = "customers?coupled=true&organisationFilter=airport&contactFilter=pilot"
+
+	p.goToAddress(narrowed)
+	p.waitForText("#contact-card .list-said", "At these organisations · 0 contacts")
+	search("#table-organisation", "/organisations", "Harbour Logistics")
+	p.waitEvaluates("the contacts found with them", foundIn("#table-contact"), "Harbour Pilot")
+
+	p.goToAddress(narrowed)
+	p.waitForText("#contact-card .list-said", "At these organisations · 0 contacts")
+	p.run("among the contacts", p.click("#search-in"), p.click(`#search-in-menu [data-search="contact"]`))
+	search("#table-contact", "/contacts", "Harbour Pilot")
+
+	p.waitEvaluates("where that is, and what the search there holds",
+		`location.hash + ' ' + document.querySelector('#form-customer-search').elements.q.value`, "#customers?q=harbour harbour")
 }
 
 // Another kind of record is looked for from wherever the reader is: chosen at the start of

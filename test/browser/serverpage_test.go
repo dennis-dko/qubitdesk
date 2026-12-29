@@ -59,6 +59,54 @@ func TestTheConfigurationItemsPageWithThePagerEveryListHas(t *testing.T) {
 	p.waitForText(pager+` .pager-page`, "Page 1 of 3")
 }
 
+// The customers' two lists turn their pages each by itself, and whatever is asked of them next is
+// answered from the first page: what is searched for from that of both, and the contacts from theirs
+// once they are everybody again.
+func TestTheCustomersPageWithThePagerEveryListHas(t *testing.T) {
+	t.Parallel()
+
+	const (
+		organisations = `.table-wrap:has(> #table-organisation) + .pager`
+		contacts      = `.table-wrap:has(> #table-contact) + .pager`
+		pages         = `[...document.querySelectorAll('#view-customers .pager-page')].filter((page) => page.checkVisibility()).map((page) => page.textContent).join(', ')`
+	)
+
+	p := open(t)
+	p.readyAdmin()
+
+	// The built-in administrator's own contact makes the twenty-sixth.
+	p.makeThroughTheAPI(`for (let i = 1; i <= 26; i++) {
+			const { id } = await send('/organisations', { name: 'Works ' + i });
+			if (i < 26) await send('/contacts', { name: 'Contact ' + i, organisationId: id });
+		}`)
+
+	p.run("open the customers", p.openScreen("customers"))
+	p.pagesOnTheServer(t, "#table-organisation")
+	p.pagesOnTheServer(t, "#table-contact")
+
+	turn := func() {
+		t.Helper()
+
+		p.run("turn the page of either", p.click(organisations+` [data-page="next"]`), p.click(contacts+` [data-page="next"]`))
+		p.waitEvaluates("the second page of either", pages, "Page 2 of 3, Page 2 of 3")
+	}
+
+	turn()
+	p.submitSearch(customerSearch, "wo*rk")
+	p.waitForText("#contact-card .list-said", "Search result · 25 contacts")
+	p.waitEvaluates("the first page of what was found", pages, "Page 1 of 3, Page 1 of 3")
+
+	turn()
+	p.goToAddress("customers?coupled=true")
+	p.waitForText("#contact-card .list-said", "At these organisations · 25 contacts")
+	p.waitEvaluates("the first page of what an address asks for", pages, "Page 1 of 3, Page 1 of 3")
+
+	turn()
+	p.run("the contacts of any", p.click(onlyTheirs))
+	p.waitForText("#contact-card .list-said", "26 contacts")
+	p.waitEvaluates("the first page of the contacts alone", pages, "Page 2 of 3, Page 1 of 3")
+}
+
 func TestTheChangesPageWithThePagerEveryListHas(t *testing.T) {
 	t.Parallel()
 

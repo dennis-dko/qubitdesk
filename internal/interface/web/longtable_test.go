@@ -111,8 +111,9 @@ var (
 	// askedList is an AskedList of the page's: what it is called there, and its place.
 	askedList = regexp.MustCompile(`const (\w+) = new AskedList\(\{\s*place: '([\w-]+)'`)
 
-	// pagedList is what a PagedList of the page's is called, which its table is after "table-".
-	pagedList = regexp.MustCompile("new PagedList\\(\\{\\s*name: ['`]([^'`]+)['`]")
+	// pagedList is what a PagedList of the page's is called, which its table is after "table-";
+	// the customers' two lists are a kind of their own.
+	pagedList = regexp.MustCompile("new (?:Paged|Customer)List\\(\\{\\s*name: ['`]([^'`]+)['`]")
 
 	// customerKind is a kind of customer, on whose screen lists called after it stand.
 	customerKind = regexp.MustCompile(`(?m)^const CUSTOMER_RECORDS = \{ (\w+): '\w+', (\w+): '\w+' \};$`)

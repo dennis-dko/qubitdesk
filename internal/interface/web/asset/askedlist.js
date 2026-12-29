@@ -212,14 +212,9 @@ class AskedList {
     sayWhatIsAskedOf(this.place);
   }
 
-  /**
-   * Says over the list what it shows and how many that is, written only where that has changed,
-   * because a screen reader reads it out.
-   */
+  /** Says over the list what it shows and how many that is, and offers to look for its words in every line. */
   say(total) {
-    const over = $('.list-said > p', this.card);
-    const said = `${this.called} · ${this.counted(total)}`;
-    if (over.textContent !== said) over.textContent = said;
+    sayOverTheList(this.card, this.called, this.counted(total));
 
     $('[data-wider]', this.card).hidden = !(this.query.has('q') && this.query.has(this.by));
   }

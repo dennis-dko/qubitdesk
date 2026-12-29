@@ -2725,15 +2725,24 @@ main:has(> :is(#view-tickets, #view-assets, #view-faq, #view-customers):not([hid
 }
 #ticket-search { margin-top: var(--line-space); }
 
-/* The list's own filter, small beside its heading, and its way out as a file at the end
-   of that line - which stays beside the heading where the filter needs a line of its own. */
+/* The list's own filter, small beside its heading, and its way out as a file at the end of
+   that line - which stays beside the heading where the filter needs a line of its own. What
+   the heading says of the list breaks rather than pushing either down, so how wide the line
+   is decides that alone. */
 .list-narrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .list-narrow > label { flex: 1 1 180px; }
+.list-narrow > .switch { flex: none; min-height: 40px; }
 .list-narrow :is(input, select), [data-csv] { font-size: 14px; min-height: 40px; padding-inline: 16px; }
+.card-head:has(> .list-narrow) { container-type: inline-size; }
+.card-head:has(> .list-narrow) > :first-child { flex: 1 1 140px; }
 .card-head > .list-narrow { margin-inline-start: auto; }
 
-@media (max-width: 640px) {
+@container (max-width: 560px) {
   .card-head > .list-narrow { flex: 1 1 100%; order: 1; }
+}
+
+@container (max-width: 860px) {
+  .card-head > .list-narrow:has(> label + label) { flex: 1 1 100%; order: 1; }
 }
 
 .card-head p { margin: 2px 0 0; }
@@ -6596,7 +6605,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   .lane-row > .row-more,
   .help-mark { width: 44px; }
   .lane-list, td.actions { --line-button: 44px; }
-  .lane-pick, .list-narrow :is(input, select), [data-csv], .conversation-bar :is(.switch, .link), .tabs-row > .link { min-height: 44px; }
+  .lane-pick, .list-narrow :is(input, select, .switch), [data-csv], .conversation-bar :is(.switch, .link), .tabs-row > .link { min-height: 44px; }
   .beside-list [data-insert] { min-width: 44px; }
   .attribute-does > button.link { width: 44px; }
   .attribute-first { min-height: 44px; }

@@ -27,6 +27,17 @@ function drawThePage(table, page, row, nothing) {
   return total;
 }
 
+/**
+ * Says over the list a card holds what it shows, where that has a name, and how many records
+ * that is. Written only where it has changed, because a screen reader reads it out.
+ */
+function sayOverTheList(card, shown, counted) {
+  const over = $('.list-said > p', card);
+  const said = [shown, counted].filter(Boolean).join(' · ');
+
+  if (over.textContent !== said) over.textContent = said;
+}
+
 /** How many records a page holds where all of them are read, the most the server answers with. */
 const WHOLE_PAGE = 200;
 
@@ -67,7 +78,8 @@ class PagedList {
    * - `name`, what its table is called behind "table-", and `reads`, the right its reader needs,
    *   without which the card is not there;
    * - `path`, where its records are read, and `asks`, what they are asked for there by, with the
-   *   order they are in until a heading says another;
+   *   order they are in until a heading says another; words among it are looked for beside those
+   *   of its filter;
    * - `row`, a record as a row under the headings, with what was read `beside` the records of
    *   the page for all of them.
    */
@@ -84,18 +96,22 @@ class PagedList {
   /** The words its filter holds. */
   get words() { return this.narrow.elements.q.value.trim(); }
 
+  /** Where it says how many records there are. */
+  get said() { return $('.beside-count', this.card); }
+
   /** What it asks for: what it is a list of, narrowed by its filter and in the order of its headings, the page not. */
   get query() {
     const { table, words } = this;
-    const { sort, order, ...asked } = this.asks();
+    const { sort, order, q, ...asked } = this.asks();
+    const sought = [q, words].filter(Boolean).join(' ');
     if (!serverSort(table)) sortLike(table, sort, order === 'desc');
 
-    return new URLSearchParams({ ...asked, ...words ? { q: words } : {}, ...serverSort(table) });
+    return new URLSearchParams({ ...asked, ...sought ? { q: sought } : {}, ...serverSort(table) });
   }
 
   /** Reads the page it is on and draws it, for whoever may read its records. */
   async read() {
-    const { card, table, narrow, words } = this;
+    const { card, table } = this;
 
     card.hidden = !can(this.reads);
     if (card.hidden) return;
@@ -105,25 +121,34 @@ class PagedList {
     const beside = await this.beside(page?.items ?? []);
     if (!newest()) return;
 
-    const total = drawThePage(table, page, (record, headings) => this.row(record, headings, beside),
-      t('faq.empty', 'Nothing found.'));
+    this.say(drawThePage(table, page, (record, headings) => this.row(record, headings, beside),
+      t('faq.empty', 'Nothing found.')));
+  }
 
-    narrow.hidden = !words && total <= PAGE_SIZES[0];
-    $('.beside-count', card).textContent = total ? `(${fmtCount(total)})` : '';
+  /** Says how many records there are, and offers the filter where there are enough of them. */
+  say(total) {
+    this.narrow.hidden = !this.words && total <= PAGE_SIZES[0];
+    this.said.textContent = total ? `(${fmtCount(total)})` : '';
+  }
+
+  /** Reads it again from its first page on, as for a filter that was changed. */
+  readAnew() {
+    firstPage(this.table);
+    SERVER_PAGE_LOADERS[this.table.id]();
   }
 
   /** Empties it, with what was asked of it: for another record, and for whoever signs in next. */
   forget() {
     emptyTheList(this.table);
     this.narrow.reset();
-    $('.beside-count', this.card).textContent = '';
+    this.said.textContent = '';
   }
 
   /** Wires the steps through its pages, and its filter. */
   wire() {
     const { table, narrow } = this;
     const again = () => this.read().catch((err) => toastFailure(err));
-    const narrowed = () => { firstPage(table); again(); };
+    const narrowed = () => this.readAnew();
     let typing;
 
     SERVER_PAGE_LOADERS[table.id] = again;

@@ -196,7 +196,13 @@ function clearBulkSelection(table) {
   table.querySelector('thead .pick-all')?.focus();
 }
 
+/**
+ * Says on a table's bar which of its rows are ticked, and tells whatever goes by them, as the
+ * table's `whenTicked`. A table drawn again says so as well: its rows are new, and none is ticked.
+ */
 function refreshBulkBar(table) {
+  table.whenTicked?.();
+
   const bar = bulkBarOf(table);
   if (!bar) return;
 

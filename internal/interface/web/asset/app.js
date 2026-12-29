@@ -2840,7 +2840,7 @@ function fillTable(tbody, rows, columnCount, emptyText) {
   // are ticked out of the table, so refreshing it before this line counted the rows
   // of the previous render: delete two of three, and the bar stayed up saying
   // "3 selected" over a table where nothing was ticked at all.
-  if (picking) refreshBulkBar(table);
+  if (table) refreshBulkBar(table);
 }
 
 /**
@@ -17822,6 +17822,15 @@ const TOUR_STEPS = [
       + 'the rest starts as the installation ships it. A ticket is corrected in the same form.'),
   },
   {
+    target: '#customer-search-card',
+    view: 'customers',
+    permission: 'customers:read',
+    title: () => t('tour.customerSearch.title', 'Finding a customer'),
+    text: () => t('tour.customerSearch.text',
+      'One search for organisations and contacts: a name, a number, an address. Each list below has a filter of '
+      + 'its own and is saved as a file from its heading.'),
+  },
+  {
     target: '#organisation-card',
     view: 'customers',
     permission: 'customers:read',
@@ -17838,8 +17847,9 @@ const TOUR_STEPS = [
     title: () => t('tour.contacts.title', 'The people behind the tickets'),
     text: () => t('tour.contacts.text',
       'Press a line to see a contact with their organisations, their assets and their tickets, and to open a '
-      + 'ticket for them. It is for the organisation they belong to as well, unless it says otherwise. A '
-      + 'contact given portal access signs in with their address and follows their own tickets there.'),
+      + 'ticket for them. The switch leaves only the contacts of the organisations listed above, or of those '
+      + 'ticked there. A contact given portal access signs in with their address and follows their own tickets '
+      + 'there.'),
   },
   {
     target: '#portal-list-card',

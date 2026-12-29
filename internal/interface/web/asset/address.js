@@ -92,6 +92,7 @@ const recordAsked = new Map();
 const ASKED_PLACES = {
   tickets: { says: () => ticketsInTheAddress(), show: (query, how) => showTicketsAt(query, how) },
   assets: { says: () => assetList.inTheAddress(), show: (query, how) => assetList.showAt(query, how) },
+  customers: { says: () => customersInTheAddress(), show: (query, how) => showCustomersAt(query, how) },
   faq: { says: () => faqList.inTheAddress(), show: (query, how) => faqList.showAt(query, how) },
   portal: { says: () => portalInTheAddress(), show: (query, how) => showPortalAt(query, how) },
 };
@@ -392,6 +393,7 @@ const SAID_ON_THE_TAB = {
   assets: () => `${t('nav.assets', 'Assets')}: ${assetList.called}`,
   asset: () => onTheTab(openAssetShown?.item, assetName),
   'asset-form': () => onTheTab(assetCorrected, assetName) || t('asset.new', 'New asset'),
+  customers: () => [t('nav.customers', 'Organisations'), foundBySearch()].filter(Boolean).join(': '),
   organisation: () => customersShown.organisation?.name,
   'organisation-form': () => customersCorrected.organisation?.name || t('customer.newOrganisation', 'New organisation'),
   contact: () => customersShown.contact?.name,

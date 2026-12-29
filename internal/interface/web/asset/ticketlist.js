@@ -504,16 +504,11 @@ function fmtDistance(iso) {
   return fillIn(minutes < 0 ? t('moment.ago', '{0} ago') : t('moment.ahead', 'in {0}'), [fmtSpan(Math.abs(minutes))]);
 }
 
-/**
- * Says over the list what it shows and how many tickets that is. Written only
- * where that has changed, because a screen reader reads it out.
- */
+/** Says over the list what it shows and how many tickets that is. */
 function sayWhatIsListed(total) {
-  const said = `${listedAs()} · ${ticketsCounted(total)}`;
-  const over = $('#ticket-list-said');
   const asked = askedTickets();
 
-  if (over.textContent !== said) over.textContent = said;
+  sayOverTheList($('#ticket-list-card'), listedAs(), ticketsCounted(total));
 
   // Words looked for in one team, or in the reader's own, can be looked for in every one.
   $('#ticket-search-wider').hidden = !(asked.has('text') && asked.has('queue') && teamListAsked());

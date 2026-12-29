@@ -135,7 +135,7 @@ func TestAnOrganisationIsReadOnAScreenOfItsOwn(t *testing.T) {
 	p.reload()
 	reads("after a reload")
 	p.run("back to the list", p.click("#organisation-close"))
-	p.waitEvaluates("where that leads", whereTheReaderIs, "customers #customers | #organisations/1 | QubitDesk")
+	p.waitEvaluates("where that leads", whereTheReaderIs, "customers #customers | #organisations/1 | Organisations – QubitDesk")
 
 	p.pressRowOf("#table-organisation", "Quay Works")
 	p.waitForText("#organisation-heading", "Quay Works")
@@ -199,7 +199,7 @@ func TestAContactIsReadOnAScreenOfTheirOwn(t *testing.T) {
 	}
 
 	p.run("back to the lists, which is not where they were opened from", p.click("#contact-close"))
-	p.waitEvaluates("where that leads", whereTheReaderIs, "customers #customers | #contacts/4 | QubitDesk")
+	p.waitEvaluates("where that leads", whereTheReaderIs, "customers #customers | #contacts/4 | Organisations – QubitDesk")
 }
 
 // How many of a customer's tickets stand where leads to the ticket list showing just those, named

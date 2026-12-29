@@ -76,7 +76,20 @@ func TestTheOrganisationsShowTheirNewestSearch(t *testing.T) {
 		await send('/organisations', { name: 'Beta Works' });`)
 
 	p.run("open the customers", p.openScreen("customers"))
-	p.newestSearchWins(t, "#table-organisation tbody", `#form-organisation-filter [name="q"]`, p.searchFor)
+	p.newestSearchWins(t, "#table-organisation tbody", organisationFilter, p.searchFor)
+}
+
+func TestTheCustomersShowTheirNewestSearch(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+
+	p.makeThroughTheAPI(`await send('/organisations', { name: 'Alpha Industries' });
+		await send('/organisations', { name: 'Beta Works' });`)
+
+	p.run("open the customers", p.openScreen("customers"))
+	p.newestSearchWins(t, "#table-organisation tbody", customerSearch, p.submitSearch)
 }
 
 func TestTheContactsShowTheirNewestSearch(t *testing.T) {
@@ -89,7 +102,7 @@ func TestTheContactsShowTheirNewestSearch(t *testing.T) {
 		await send('/contacts', { name: 'Beta Berg' });`)
 
 	p.run("open the customers", p.openScreen("customers"))
-	p.newestSearchWins(t, "#table-contact tbody", `#form-contact-filter [name="q"]`, p.searchFor)
+	p.newestSearchWins(t, "#table-contact tbody", contactFilter, p.searchFor)
 }
 
 // The knowledge base searches once its search is sent rather than as it is

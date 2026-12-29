@@ -1757,19 +1757,38 @@
       </form>
     </section>
 
-    <!-- The customers: the organisations and the contacts tickets come from, each a list a page at a
-         time, and each of them read, added and corrected on a screen of its own; see customerlist.js. -->
+    <!-- The customers: the organisations and the contacts tickets come from, two lists under one
+         search, and each of them read, added and corrected on a screen of its own; see customerlist.js. -->
     <section id="view-customers" class="view" hidden>
+      <div class="card" id="customer-search-card">
+        <form method="post" id="form-customer-search" class="form" role="search" data-no-draft>
+          <div class="search-line">
+            <div class="with-help">
+              <label><span class="visually-hidden" data-i18n="search.label">Search</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="customer.searchHint" placeholder="name, number or address"></label>
+              <button type="button" class="help-mark" popovertarget="customer-search-help" data-i18n-aria="customer.searchHelp" aria-label="How the search finds customers">?</button>
+              <div class="help-text" id="customer-search-help" popover>
+                <p data-i18n="customer.searchHelpWhere">The search reads organisations and contacts at once: what they are called, how they are reached and where they are. A contact is also found by its comment and by its organisations.</p>
+                <p data-i18n="customer.searchHelpTheirs">While only the contacts of these organisations are listed, it reads the organisations alone.</p>
+                <p data-i18n="search.helpWords">Of several words every one has to be found, wherever it stands.</p>
+                <p data-i18n="customer.searchHelpAny">An asterisk stands for anything between two parts: nor*tra finds "Northern Trade" and "Norwood Travel".</p>
+              </div>
+            </div>
+            <button type="submit" data-i18n="search.now">Search</button>
+          </div>
+        </form>
+      </div>
+
       <div class="card" id="organisation-card">
         <div class="card-head">
-          <h2><span data-i18n="customer.organisations">Organisations</span> <span class="beside-count"></span></h2>
-          <div class="row">
-            <button type="button" id="organisation-new" data-perm="customers:write" data-i18n="customer.organisationNew">+ New organisation</button>
+          <div>
+            <h2 data-i18n="customer.organisationList">Organisations overview</h2>
+            <div class="list-said"><p class="muted" aria-live="polite"></p></div>
           </div>
+          <form method="post" id="form-organisation-filter" class="list-narrow" role="search" data-no-draft>
+            <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
+          </form>
+          <button type="button" class="secondary" data-csv data-i18n="table.csv">CSV export</button>
         </div>
-        <form method="post" id="form-organisation-filter" class="list-narrow" role="search" data-no-draft>
-          <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
-        </form>
         <div class="table-wrap">
           <table id="table-organisation" class="read-down by-name" data-pager="server">
             <thead>
@@ -1790,14 +1809,16 @@
 
       <div class="card" id="contact-card">
         <div class="card-head">
-          <h2><span data-i18n="customer.contacts">Contacts</span> <span class="beside-count"></span></h2>
-          <div class="row">
-            <button type="button" id="contact-new" data-perm="customers:write" data-i18n="customer.contactNew">+ New contact</button>
+          <div>
+            <h2 data-i18n="customer.contactList">Contacts overview</h2>
+            <div class="list-said"><p class="muted" aria-live="polite"></p></div>
           </div>
+          <form method="post" id="form-contact-filter" class="list-narrow" role="search" data-no-draft>
+            <label class="switch"><input type="checkbox" name="coupled"><span class="switch-track"></span><span class="switch-label" data-i18n="customer.onlyTheirs">Only contacts of these organisations</span></label>
+            <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
+          </form>
+          <button type="button" class="secondary" data-csv data-i18n="table.csv">CSV export</button>
         </div>
-        <form method="post" id="form-contact-filter" class="list-narrow" role="search" data-no-draft>
-          <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
-        </form>
         <div class="table-wrap">
           <table id="table-contact" class="read-down by-name" data-pager="server">
             <thead>
