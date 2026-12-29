@@ -226,15 +226,8 @@ function saveAsset(form) {
   );
 }
 
-/** Wires the form's answer, and the way out of it, which gives up what was begun. */
+/** Wires the form, with the fields of what a class asks for. */
 function wireAssetForm() {
-  const form = $('#form-asset');
-
   wireAttributeFields();
-
-  form.addEventListener('submit', (e) => { e.preventDefault(); saveAsset(form); });
-  $('#asset-cancel').addEventListener('click', () => {
-    resetAssetForm();
-    goBackFromTheRecord().catch((err) => toastFailure(err));
-  });
+  wireRecordForm($('#form-asset'), saveAsset, resetAssetForm);
 }

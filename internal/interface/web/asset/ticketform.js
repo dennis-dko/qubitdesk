@@ -302,13 +302,7 @@ function correctionIn(form) {
   return said;
 }
 
-/** Wires the form's answer, and the way out of it, which gives up what was begun. */
+/** Wires the form. */
 function wireTicketForm() {
-  const form = $('#form-ticket');
-
-  form.addEventListener('submit', (e) => { e.preventDefault(); saveTicket(form); });
-  $('#ticket-cancel').addEventListener('click', () => {
-    resetTicketForm();
-    goBackFromTheRecord().catch((err) => toastFailure(err));
-  });
+  wireRecordForm($('#form-ticket'), saveTicket, resetTicketForm);
 }

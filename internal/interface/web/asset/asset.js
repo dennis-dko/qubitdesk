@@ -177,15 +177,7 @@ async function deleteOpenAsset() {
   if (!sure) return;
 
   await remove(`/cmdb/items/${id}`, t('msg.assetDeleted', 'Asset deleted'), async () => {
-    // Unless the reader has gone on from it before the answer came.
-    if (recordAsked.get('assets') !== id) {
-      await readAssetList();
-
-      return;
-    }
-
-    forgetTheOpenAsset();
-    switchView('assets', { instead: true });
+    if (!leaveTheDeleted('assets', id)) await readAssetList();
   });
 }
 

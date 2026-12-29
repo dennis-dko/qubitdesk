@@ -173,12 +173,7 @@ function deleteOpenTicket() {
   const { id, number } = openTicketShown;
 
   removeAfterConfirm(ticketName(number), `/tickets/${id}`, t('msg.ticketDeleted', 'Ticket deleted'), async () => {
-    // Unless the reader has gone on from it before the answer came.
-    if (recordAsked.get('tickets') === id) {
-      forgetTheOpenTicket();
-      switchView('tickets', { instead: true });
-    }
-
+    leaveTheDeleted('tickets', id);
     await refreshAll();
   });
 }

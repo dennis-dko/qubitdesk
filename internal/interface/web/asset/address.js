@@ -203,6 +203,20 @@ function giveUpTheRecord(place) {
   recordAsked.delete(place);
 }
 
+/**
+ * Leads from a record that was deleted on its screen to the list it is gone from, and answers
+ * whether its reader was still there: one who went on before the answer came stays where they
+ * went.
+ */
+function leaveTheDeleted(place, id) {
+  if (recordAsked.get(place) !== id) return false;
+
+  RECORD_SCREENS[place].forget();
+  switchView(place, { instead: true });
+
+  return true;
+}
+
 /** Goes back to where the record on show was opened from, or where nothing says, to what it is a part of. */
 function goBackFromTheRecord() {
   return goTo(history.state?.from || currentAddress().replace(/\/[^/]*$/, ''), { instead: true });

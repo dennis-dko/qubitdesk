@@ -102,6 +102,15 @@ function letGoOfTheForm(form, writtenFor, empty = null) {
   return waiting;
 }
 
+/** Wires a record's form: what sends it, and the way out of it, which gives up what was begun and leads back to where it was opened from. */
+function wireRecordForm(form, send, empty) {
+  form.addEventListener('submit', (e) => { e.preventDefault(); send(form); });
+  $('.form-end > [type="button"]', form).addEventListener('click', () => {
+    empty();
+    goBackFromTheRecord().catch((err) => toastFailure(err));
+  });
+}
+
 /** Has every line of actions laid out again whenever it is given another width, which it is as its screen is shown as well. */
 function wireRecordActions() {
   const watch = new ResizeObserver((lines) => {
