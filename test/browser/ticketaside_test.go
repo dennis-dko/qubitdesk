@@ -200,23 +200,27 @@ func TestASuggestedArticleIsReadOverItsTicketAndPutIntoTheAnswer(t *testing.T) {
 	p.goToAddress("tickets/1")
 	p.waitForText("#ticket-suggestions", "What a printer needs")
 
-	const suggested, body = `#ticket-suggestions li:first-child [data-article]`, `#form-article text-editor`
+	const suggested, body, overIt = `#ticket-suggestions li:first-child [data-article]`, `#form-article text-editor`, ".article-card"
 
 	read := func() {
 		t.Helper()
 
 		p.run("read it", chromedp.Focus(suggested, chromedp.ByQuery), chromedp.KeyEvent(kb.Enter),
-			chromedp.WaitVisible(`.form-overlay #faq-article-body`, chromedp.ByQuery))
-		p.waitForText("#faq-article-body", "Clean its roller.")
+			chromedp.WaitVisible(overIt, chromedp.ByQuery))
+		p.waitForText(overIt+" .ticket-article-body", "Clean its roller.")
 	}
 
 	read()
 
-	if where := p.whereFocusIs("#faq-article-title"); where != "#faq-article-title" {
+	if says := p.text(overIt); !strings.Contains(says, "FAQ#00000001 – What a printer needs") || !strings.Contains(says, "the staff alone") {
+		t.Errorf("the article read over its ticket does not say which it is and who may read it: %q", says)
+	}
+
+	if where := p.whereFocusIs(overIt + " [data-shut]"); where != overIt+" [data-shut]" {
 		t.Errorf("the article is open and the focus is on %s", where)
 	}
 
-	p.run("away again", chromedp.KeyEvent(kb.Escape), chromedp.WaitNotPresent(".form-overlay", chromedp.ByQuery))
+	p.run("away again", chromedp.KeyEvent(kb.Escape), chromedp.WaitNotPresent(overIt, chromedp.ByQuery))
 
 	if where := p.whereFocusIs(suggested); where != suggested {
 		t.Errorf("with the article put away the focus is on %s, want its line", where)
@@ -225,7 +229,7 @@ func TestASuggestedArticleIsReadOverItsTicketAndPutIntoTheAnswer(t *testing.T) {
 	p.run("begin an answer", writeFormatted(body, "<p>Hello.</p>"))
 
 	read()
-	p.run("put it in", p.click("#faq-article-insert"), chromedp.WaitNotPresent(".form-overlay", chromedp.ByQuery))
+	p.run("put it in", p.click(overIt+" [data-insert]"), chromedp.WaitNotPresent(overIt, chromedp.ByQuery))
 
 	if got := p.markupIn(body); !strings.Contains(got, "<p>Hello.</p>") || !strings.Contains(got, "Clean its <strong>roller</strong>.") {
 		t.Errorf("the article put in, the answer says %q", got)
@@ -242,11 +246,59 @@ func TestASuggestedArticleIsReadOverItsTicketAndPutIntoTheAnswer(t *testing.T) {
 	p.run("and again from its line", p.click(`#ticket-suggestions [data-insert]`))
 	p.waitEvaluates("the text twice", `String(document.querySelector('#form-article').elements.body.value.split('Clean its roller.').length - 1)`, "2")
 
-	p.run("on the knowledge base's own screen", p.openScreen("faq"), p.click(`#table-faq tbody button.link`),
-		chromedp.WaitVisible("#faq-article", chromedp.ByID))
+	read()
+	p.run("on to its own screen", p.click(overIt+" a.link"))
+	p.waitEvaluates("where that leads", screenAndAddress, "faq-article #faq/1")
 
-	if p.visible("#faq-article-insert") {
-		t.Error("an article read on the knowledge base's own screen offers to be put into a ticket's")
+	if p.visible(overIt) {
+		t.Error("the article is on its own screen, and the window it was read in still stands over that")
+	}
+
+	p.run("back", chromedp.Evaluate("history.back()", nil))
+	p.waitEvaluates("where Back leads from there", screenAndAddress, "ticket #tickets/1")
+
+	if got := p.value(body); !strings.Contains(got, "Clean its roller.") {
+		t.Errorf("come back to, the answer says %q", got)
+	}
+
+	p.becomeColleague("Ticket Reader", "FAQ Reader", "Agent User")
+	p.goToAddress("tickets/1")
+	p.waitForText("#ticket-suggestions", "What a printer needs")
+	read()
+
+	if offered := p.count(`#view-ticket [data-insert], ` + overIt + ` [data-insert]`); offered != 0 {
+		t.Errorf("whoever only reads the ticket is offered %d times to put an article into its answer", offered)
+	}
+}
+
+// What stands open over a ticket goes with it. Back leads to where the ticket was opened from,
+// and neither the article read over it nor the picture looked at stays over the list.
+func TestWhatStandsOverATicketGoesWithIt(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.openTheTicketToLookAt()
+	p.makeThroughTheAPI(`const [misc] = (await api('/faq/categories')).items;
+		await send('/faq/articles', { categoryId: misc.id, title: 'A loose cable', body: 'Push it in.' });`)
+
+	for _, c := range []struct {
+		what, over string
+		open       chromedp.Action
+	}{
+		{"the picture looked at", ".picture-card", pressTheFile("front 2.png")},
+		{"the article read over it", ".article-card", p.click(`#ticket-suggestions [data-article]`)},
+	} {
+		p.run("the tickets", p.openScreen("tickets"))
+		p.goToAddress("tickets/1")
+		p.waitForText("#ticket-suggestions", "A loose cable")
+		p.run("open the second article", chromedp.Evaluate(`document.querySelector('[data-article="2"] details').open = true`, nil))
+		p.run("open "+c.what, c.open, chromedp.WaitVisible(c.over, chromedp.ByQuery))
+		p.run("back", chromedp.Evaluate("history.back()", nil))
+		p.waitEvaluates("where Back leads", screenAndAddress, "tickets #tickets")
+
+		if p.visible(c.over) {
+			t.Errorf("%s stands over the list the ticket was left for", c.what)
+		}
 	}
 }
 
@@ -471,7 +523,7 @@ func TestWhatWasReadAboutTheLastTicketIsNotDrawnBesideTheNext(t *testing.T) {
 	p.waitForText("#ticket-heading", "A chair")
 	p.answerTheHeldRequest()
 
-	if p.count(".form-overlay") != 0 {
+	if p.count(".article-card") != 0 {
 		t.Error("an article asked for beside the last ticket opened over the next one")
 	}
 

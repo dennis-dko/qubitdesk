@@ -223,23 +223,30 @@ async function readSuggestedArticles(ticket, _, [first]) {
 
 /**
  * Reads an article of the knowledge base in a window over the ticket, unless its reader has
- * gone on from there by the time it is in.
+ * gone on by the time it is in: what it is and what it says, with the way to put that into the
+ * article being written, for whoever may write one, and the way to its own screen.
  */
 async function readOverTheTicket(id) {
   const ticket = openTicketShown;
+  const opener = document.activeElement;
+  const newest = beginLoad($('#ticket-suggestions'));
+  const article = await api(`/faq/articles/${id}`);
+  if (!newest() || $('#view-ticket').hidden) return;
 
-  await openFAQArticle(id);
-  if (faqArticleShown?.id !== id) return;
+  const shut = shutButton(() => close());
+  const insert = canWorkOn(ticket) ? el('button', {
+    type: 'button', 'data-insert': '', text: t('faq.insert', 'Insert into the article'),
+    onclick: () => { close(); insertIntoTheAnswer(article); },
+  }) : null;
 
-  if (openTicketShown?.id !== ticket.id || $('#view-ticket').hidden) {
-    closeFAQArticle();
+  const close = openWindow(el('div', { class: 'overlay', 'data-escape': '' },
+    el('div', { class: 'overlay-card article-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'read-over-title' },
+      el('header', {}, el('h2', { id: 'read-over-title', text: faqArticleCalled(article) }), shut),
+      whatAnArticleIs(article),
+      showText(el('div', { class: 'ticket-article-body' }), article.body, article.bodyHtml),
+      el('div', { class: 'row' }, insert, el('a', { class: 'link', href: `#faq/${id}`, text: t('faq.openArticle', 'Open the article') })))), opener);
 
-    return;
-  }
-
-  $('#faq-article-insert').hidden = !canWorkOn(ticket);
-  openFormPopup($('#faq-article'), closeFAQArticle);
-  $('#faq-article-title').focus();
+  shut.focus();
 }
 
 /** Puts what an article of the knowledge base says into the one being written, where the cursor is or was left. */
@@ -251,19 +258,18 @@ function insertIntoTheAnswer({ body, bodyHtml }) {
 }
 
 /**
- * Empties the cards beside a ticket, with whatever is still being read for them: for another
- * ticket, and for whoever signs in next.
+ * Empties the cards beside a ticket, with whatever is still being read for them or over the
+ * ticket: for another ticket, and for whoever signs in next.
  */
 function forgetTicketAside() {
   dropLoads($('#ticket-aside'));
+  dropLoads($('#ticket-suggestions'));
 
   for (const card of $$('#ticket-aside > details')) {
     delete card.dataset.whole;
     $('.beside-held', card).replaceChildren();
     for (const count of $$('.beside-count', card)) count.textContent = '';
   }
-
-  if (formPopups.has($('#faq-article'))) closeFAQArticle();
 }
 
 /**
@@ -283,18 +289,11 @@ function placeTheAside() {
   if (openTicketShown) drawTicketAside(openTicketShown, articlesShown).catch((err) => toastFailure(err));
 }
 
-/** Wires the column's place, the way to put it away and bring it back, and the way to insert an article read over the ticket. */
+/** Wires the column's place, and the way to put it away and bring it back. */
 function wireTicketAside() {
   $('#ticket-aside-turn').addEventListener('click', () => {
     rememberHere('ticket_aside', asideIsAway() ? null : 'away');
     drawTicketAside(openTicketShown, articlesShown).catch((err) => toastFailure(err));
-  });
-
-  $('#faq-article-insert').addEventListener('click', () => {
-    const article = faqArticleShown;
-
-    closeFAQArticle();
-    insertIntoTheAnswer(article);
   });
 
   placeTheAside();

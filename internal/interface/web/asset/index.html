@@ -1874,16 +1874,10 @@
       </div>
     </section>
 
-    <!-- The knowledge base: searched by everybody who reads it, written by whoever
-         writes it. -->
+    <!-- The knowledge base: its articles, searched by everybody who reads them. -->
     <section id="view-faq" class="view" hidden>
       <div class="card" id="faq-card">
-        <div class="card-head">
-          <h2 data-i18n="faq.title">FAQ</h2>
-          <div class="row">
-            <button type="button" id="faq-article-new" data-perm="faq:write" data-i18n="faq.new">+ New article</button>
-          </div>
-        </div>
+        <h2 data-i18n="faq.title">FAQ</h2>
         <p class="muted" data-i18n="faq.hint">What is known, filed in categories, each article saying who may read it. Search by the words in its title, its keywords or its text.</p>
         <form method="post" id="form-faq-search" class="form">
           <div class="grid">
@@ -1909,37 +1903,47 @@
           </table>
         </div>
       </div>
+    </section>
 
-      <div class="card" id="faq-article" hidden>
-        <div class="card-head">
-          <h2 id="faq-article-title" tabindex="-1"></h2>
-          <button type="button" class="link" id="faq-article-close" data-i18n="faq.close">close</button>
+    <!-- An article of the knowledge base on a screen of its own: what it is, and what it says. -->
+    <section id="view-faq-article" class="view" hidden>
+      <div class="card record-head" id="faq-article-detail" hidden>
+        <div class="record-name">
+          <h2 id="faq-article-heading" tabindex="-1"></h2>
         </div>
-        <dl class="ticket-facts" id="faq-article-facts"></dl>
-        <div class="ticket-article-body" id="faq-article-body"></div>
-        <div class="row" id="faq-article-actions">
-          <button type="button" id="faq-article-insert" data-i18n="faq.insert" hidden>Insert into the article</button>
-          <button type="button" class="secondary" id="faq-article-edit" data-perm="faq:write" data-i18n="action.edit">edit</button>
+        <a class="link" id="faq-article-close" href="#faq" data-i18n="record.close">back to the list</a>
+        <div class="row record-actions" id="faq-article-actions" data-perm="faq:write">
+          <button type="button" id="faq-article-edit" data-action="edit" data-i18n="record.edit">Edit</button>
+          <button type="button" class="secondary danger" id="faq-article-delete" data-action="delete" data-i18n="record.delete">Delete</button>
         </div>
       </div>
 
-      <form method="post" id="form-faq-article" class="card form popup-form" data-perm="faq:write">
-        <h2 id="faq-article-form-title" data-i18n="faq.create">Write an article</h2>
+      <div class="card" id="faq-article-facts"></div>
+
+      <details class="card fold-card" id="faq-article-text" open>
+        <summary><h2 data-i18n="entity.faqarticle">FAQ article</h2></summary>
+        <div class="ticket-article-body" id="faq-article-body"></div>
+      </details>
+    </section>
+
+    <!-- The form an article is written with and corrected in. -->
+    <section id="view-faq-article-form" class="view" hidden>
+      <form method="post" id="form-faq-article" class="card form" data-perm="faq:write">
+        <h2 id="faq-article-form-title" class="form-name" tabindex="-1"></h2>
         <input type="hidden" name="id">
-        <div class="grid">
+        <input type="hidden" name="version">
+        <div class="form-grid">
           <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="255" required></label>
           <label data-i18n="field.categoryId">Category<select name="categoryId" required></select></label>
           <label data-i18n="field.visibility">Who may read it<select name="visibility"></select></label>
           <label data-i18n="field.language">Language<select name="language"></select></label>
-          <label data-i18n="field.keywords">Keywords<input type="text" name="keywords" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
+          <label class="wide" data-i18n="field.keywords">Keywords<input type="text" name="keywords" maxlength="255" data-i18n-placeholder="field.optional" placeholder="optional"></label>
           <label class="wide" data-i18n="field.body">Text<text-editor name="body" rows="8" maxlength="100000" required></text-editor></label>
-        </div>
-        <div class="grid">
           <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
         </div>
-        <div class="row">
-          <button type="submit" id="faq-article-submit" data-i18n="action.create">Create</button>
-          <button type="button" class="link" id="faq-article-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+        <div class="row form-end">
+          <button type="button" class="secondary" id="faq-article-cancel" data-i18n="action.cancel">Cancel</button>
+          <button type="submit" id="faq-article-submit" data-i18n="action.save">Save</button>
         </div>
       </form>
     </section>

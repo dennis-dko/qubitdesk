@@ -3001,9 +3001,6 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
   width: 44px;
 }
 
-/* Nothing to do with an article is no line to keep room for. */
-#faq-article-actions:not(:has(> :not([hidden]))) { display: none; }
-
 /* What a record is: each of its facts under a small word for it, as many beside one
    another as there is room for, and below them all when it was made. */
 .record-facts {
@@ -3228,13 +3225,20 @@ body:has(.picture-overlay) { overflow: hidden; }
   width: min(560px, 100%);
 }
 
-.message-card > header { align-items: center; display: flex; gap: 4px; margin-bottom: 12px; }
-.message-card h2 { flex: 1; font-size: 17px; margin: 0; }
+.message-card > header { margin-bottom: 12px; }
+:is(.message-card, .article-card) > header { align-items: center; display: flex; gap: 4px; }
+:is(.message-card, .article-card) > header > h2 { flex: 1; font-size: 17px; margin: 0; overflow-wrap: anywhere; }
 .message-card p { margin: 0; overflow-wrap: anywhere; }
 .message-card .refusal-text { max-height: none; }
 [data-shut] > .sign { margin: 0; }
 
 @media (pointer: fine) { .overlay-card.message-card { resize: both; } }
+
+/* An article of the knowledge base read over a ticket: as wide as one on its own screen
+   reads well, what it says under a line below what it is. */
+.overlay-card.article-card { max-width: 860px; }
+.article-card > .ticket-article-body { border-top: 1px solid var(--border); padding-top: 16px; }
+.article-card > .row { margin-bottom: 0; }
 
 .calendar-day { align-items: flex-end; flex-wrap: wrap; }
 

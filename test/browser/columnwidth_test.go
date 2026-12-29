@@ -149,7 +149,7 @@ func TestATitleThatOpensItsRecordHasTheRoomOfItsWords(t *testing.T) {
 
 	p.evalJSON(`JSON.stringify((() => {
 		const words = document.createRange();
-		words.selectNodeContents([...document.querySelectorAll('#table-faq td button')].find((title) => title.textContent.includes('second floor')));
+		words.selectNodeContents([...document.querySelectorAll('#table-faq td a')].find((title) => title.textContent.includes('second floor')));
 		return [...words.getClientRects()].map((line) => Math.round(line.left));
 	})())`, &starts)
 

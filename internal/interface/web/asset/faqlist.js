@@ -7,7 +7,7 @@
 /**
  * Fills what is shown of the knowledge base: the categories, for whoever reads the
  * articles or keeps the categories, and for whoever reads the articles the search's
- * choices and what it finds, with the form of an article where nobody is filling it in.
+ * choices, what it finds, and the article that is open, read again.
  */
 async function loadFAQ() {
   if (!can('faq:read') && !can('faqcategories:write')) return;
@@ -30,8 +30,7 @@ async function loadFAQ() {
 
   await loadFAQArticles();
 
-  const form = $('#form-faq-article');
-  if (form && !beingEdited(form) && !form.elements.id.value) fillFAQArticleForm(form, null);
+  if (!$('#view-faq-article').hidden && openFAQArticleShown) await openFAQArticle(openFAQArticleShown.id, { keepPlace: true });
 }
 
 /** Reads what the search finds, and draws it. */
@@ -46,27 +45,32 @@ async function loadFAQArticles() {
   const page = await api(`/faq/articles?${query}`);
   if (!newest()) return;
 
-  cache.faqVisibilities = page?.visibilities ?? [];
-
   fillTable($('#table-faq tbody'), (page?.items ?? []).map((article) => el('tr', { 'data-record': String(article.id) },
     el('td', { class: 'text' },
-      el('button', { class: 'link', text: article.title, onclick: () => openFAQArticle(article.id) })),
+      el('a', { class: 'link', href: `#faq/${article.id}`, text: article.title })),
     el('td', { class: 'text' }, ...faqCategoryShown(article.categoryId)),
     el('td', { class: 'text', text: faqVisibilityName(article.visibility) }),
     el('td', { text: fmtMoment(article.updatedAt) }),
     el('td', { class: 'actions' }, ...(can('faq:write')
       ? [
-        el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => editFAQArticle(article) }),
+        el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => correctFAQArticle(article.id) }),
         deleteButton({
-          label: `${t('entity.faqarticle', 'FAQ article')} "${article.title}"`,
+          label: faqArticleCalled(article),
           path: `/faq/articles/${article.id}`,
           message: t('msg.faqArticleDeleted', 'Article deleted'),
-          after: async () => { closeFAQArticle(); await loadFAQ(); },
+          after: loadFAQArticles,
           things: THINGS.faqArticles,
         }),
       ]
       : [])),
   )), 5, t('faq.empty', 'Nothing found.'));
+}
+
+/** Empties the screens of the knowledge base, for whoever signs in next. */
+function forgetTheFAQ() {
+  forgetTheOpenFAQArticle();
+  resetFAQArticleForm();
+  $('#faq-article-form-title').textContent = '';
 }
 
 /** Wires the search over the articles. */

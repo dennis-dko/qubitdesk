@@ -260,6 +260,7 @@ func TestAFormOnAScreenOfItsOwnEndsWithCancelAndWhatSendsIt(t *testing.T) {
 	for _, form := range []struct{ address, selector, want string }{
 		{"tickets/new", "#form-ticket", "Cancel | Open the ticket (submit), 12 apart, 0 from the end"},
 		{"assets/new", "#form-asset", "Cancel | Save (submit), 12 apart, 0 from the end"},
+		{"faq/new", "#form-faq-article", "Cancel | Save (submit), 12 apart, 0 from the end"},
 	} {
 		p.goToAddress(form.address)
 		p.waitShown(form.selector)

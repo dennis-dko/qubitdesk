@@ -102,8 +102,8 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 	p.showView("faq")
 	p.shootCard(into, "faq", "#faq-card")
 	p.pressRowOf("#table-faq", "Connecting to the VPN")
-	p.waitShown("#faq-article")
-	p.shootCard(into, "article", "#faq-article")
+	p.waitForText("#faq-article-heading", "Connecting to the VPN")
+	p.shootCard(into, "article", "#view-faq-article")
 
 	p.showView("admin")
 	p.showTabOf("#log-card")

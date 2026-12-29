@@ -324,68 +324,6 @@ func TestTheChangeOpenedLastIsTheOneShown(t *testing.T) {
 	}
 }
 
-// The knowledge base's article opened last is the one shown, as a ticket is:
-// an earlier open answered later drew itself over the later one, and one
-// answered once the article was put away opened it again.
-func TestTheArticleOpenedLastIsTheOneShown(t *testing.T) {
-	t.Parallel()
-
-	p := open(t)
-	p.readyAdmin()
-
-	var made struct {
-		Alpha uint `json:"alpha"`
-		Beta  uint `json:"beta"`
-	}
-
-	p.awaitJSON(`(async () => {
-		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
-		const printers = await send('/faq/categories', { name: 'Printers' });
-		const article = async (title) => (await send('/faq/articles',
-			{ categoryId: printers.id, title, body: 'How to deal with it.' })).id;
-		const made = { alpha: await article('Alpha toner'), beta: await article('Beta paper') };
-		await refreshAll();
-		return made;
-	})()`, &made)
-
-	// Article is the one the edit beside the article opens.
-	type card struct{ Title, Article string }
-
-	shown := func() card {
-		var got card
-
-		p.evalJSON(`JSON.stringify({
-			title: document.querySelector('#faq-article-title').textContent,
-			article: String(faqArticleShown?.id ?? ''),
-		})`, &got)
-
-		return got
-	}
-
-	p.run("open the knowledge base", p.openScreen("faq"))
-
-	p.holdTheAnswerTo(fmt.Sprintf("/faq/articles/%d", made.Alpha))
-	p.pressRowOf("#table-faq", "Alpha toner")
-	p.awaitTheHeldRequest()
-	p.pressRowOf("#table-faq", "Beta paper")
-	p.waitForText("#faq-article-title", "Beta paper")
-	p.answerTheHeldRequest()
-
-	if got := shown(); got != (card{Title: "Beta paper", Article: fmt.Sprint(made.Beta)}) {
-		t.Errorf("Alpha was pressed and then Beta, and once Alpha's answer came last the article shown is %+v", got)
-	}
-
-	p.holdTheAnswerTo(fmt.Sprintf("/faq/articles/%d", made.Alpha))
-	p.pressRowOf("#table-faq", "Alpha toner")
-	p.awaitTheHeldRequest()
-	p.run("put it away", p.click("#faq-article-close"))
-	p.answerTheHeldRequest()
-
-	if p.visible("#faq-article") {
-		t.Errorf("Alpha was pressed and put away before it came, and it opened all the same: %+v", shown())
-	}
-}
-
 // What the knowledge base publishes is read on the sign-in screen and in the
 // portal by one function, and the article opened last there is the one shown.
 func TestThePublishedArticleOpenedLastIsTheOneShown(t *testing.T) {

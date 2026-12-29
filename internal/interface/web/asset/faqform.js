@@ -1,104 +1,151 @@
 'use strict';
 
 /*
- * The form an article of the knowledge base is written with and corrected in.
+ * The form an article of the knowledge base is written with and corrected in, on a screen of
+ * its own.
  */
 
-/**
- * Fills the article form's choices: the categories still offered and the one
- * the article is filed under, retired or not; who may read it, the staff alone
- * for a new one; and its language, any for a new one.
- */
-function fillFAQArticleForm(form, article) {
-  const offered = cache.faqCategories.filter((category) => category.valid || category.id === article?.categoryId);
+/** The article the form was filled with to correct it, or nobody while it writes one. */
+let faqArticleCorrected = null;
 
-  fillSelect(form.elements.categoryId,
-    offered.map((category) => ({ value: String(category.id), label: faqCategoryPath(category.id) }))
-      .sort((a, b) => a.label.localeCompare(b.label)),
-    { labelKey: 'label', valueKey: 'value' });
-  fillSelect(form.elements.visibility,
-    (cache.faqVisibilities.length ? cache.faqVisibilities : Object.keys(FAQ_VISIBILITY_TITLES))
-      .map((visibility) => ({ value: visibility, label: faqVisibilityName(visibility) })),
-    { labelKey: 'label', valueKey: 'value' });
-  fillSelect(form.elements.language,
-    Object.entries(LANGUAGES).map(([code, name]) => ({ value: code, label: name })),
-    { placeholder: t('faq.everyLanguage', 'every language'), labelKey: 'label', valueKey: 'value' });
-
-  form.elements.categoryId.value = article ? String(article.categoryId) : (offered[0] ? String(offered[0].id) : '');
-  form.elements.visibility.value = article?.visibility ?? 'internal';
-  form.elements.language.value = article?.language ?? '';
+/** The categories the reader may file an article under: those still offered, for whoever writes the articles. */
+function categoriesToFileUnder() {
+  return can('faq:write') ? cache.faqCategories.filter(({ valid }) => valid) : [];
 }
 
-/** Sends the article form, writing an article or correcting one. */
+/**
+ * Shows the form an article is written with, as it was left where one was begun. Whoever may
+ * file one under no category is led to the list, and told.
+ */
+function beginAnFAQArticle(how) {
+  if (!categoriesToFileUnder().length) {
+    switchView('faq', how);
+    toast(t('faq.noCategory', 'There is no category you may file an article under.'), 'error');
+
+    return;
+  }
+
+  const form = $('#form-faq-article');
+
+  if (giveTheFormTo(form, 'new')) {
+    holdFAQArticle(form, null);
+    restoreDraft(form);
+  }
+
+  redrawable('faqArticleForm', drawTheFAQForm);
+  switchView('faq', { screen: 'faq-article-form', record: 'new', ...how });
+  form.elements.title.focus({ preventScroll: true });
+}
+
+/**
+ * Shows the form holding an article to correct, as the server has it now - or as it was left,
+ * where a correction of it was begun. Whoever may only read the articles is led to this one,
+ * and told.
+ */
+async function correctFAQArticle(id, { instead = false } = {}) {
+  const article = await readRecord('faq', null, () => api(`/faq/articles/${id}`));
+  if (!article) return;
+
+  if (!can('faq:write')) {
+    toast(t('faq.readOnly', 'You may read this article, but not change it.'), 'error');
+    await openFAQArticle(article.id, { instead: true });
+
+    return;
+  }
+
+  const form = $('#form-faq-article');
+  const given = giveTheFormTo(form, article.id);
+
+  if (!beingEdited(form)) {
+    holdFAQArticle(form, article);
+    noteTheRecord(form);
+    // Once the record is noted, so that a draft always says which version it was begun on.
+    form.elements.version.value = article.version;
+  }
+  if (given) restoreDraft(form);
+
+  redrawable('faqArticleForm', drawTheFAQForm);
+  switchView('faq', { screen: 'faq-article-form', record: `${article.id}/edit`, instead });
+}
+
+/** Has the form hold an article to correct, or none, with what a new one starts as: in the reader's language, for the staff alone. */
+function holdFAQArticle(form, article) {
+  const { id, version, title, categoryId, visibility, language, keywords, body, validity } = form.elements;
+
+  faqArticleCorrected = article;
+  offerFAQChoices(form);
+
+  id.value = article ? String(article.id) : '';
+  version.value = '';
+  title.value = article?.title ?? '';
+  categoryId.value = article ? String(article.categoryId) : '';
+  visibility.value = article?.visibility ?? 'internal';
+  language.value = article?.language ?? activeLanguage();
+  keywords.value = article?.keywords ?? '';
+  body.write(article?.body ?? '', article?.bodyHtml ?? '');
+  validity.value = validityOf(article);
+}
+
+/** Offers what an article can be filed under - and what the one being corrected is, offered any more or not - who may read one, and its language. */
+function offerFAQChoices(form) {
+  const { categoryId, visibility, language } = form.elements;
+  const labelled = { labelKey: 'label', valueKey: 'value' };
+
+  fillSelect(categoryId, stillOffered(cache.faqCategories, faqArticleCorrected?.categoryId)
+    .map(({ id }) => ({ value: String(id), label: faqCategoryPath(id) }))
+    .sort((a, b) => a.label.localeCompare(b.label)), { placeholder: '–', ...labelled });
+  fillSelect(visibility, Object.keys(FAQ_VISIBILITY_TITLES)
+    .map((value) => ({ value, label: faqVisibilityName(value) })), labelled);
+  fillSelect(language, Object.entries(LANGUAGES)
+    .map(([value, label]) => ({ value, label })), { placeholder: t('faq.everyLanguage', 'every language'), ...labelled });
+}
+
+/** Writes what the form is about, and what it offers, in the reader's words. */
+function drawTheFAQForm() {
+  offerFAQChoices($('#form-faq-article'));
+
+  $('#faq-article-form-title').textContent = faqArticleCorrected
+    ? fillIn(t('faq.formTitle', 'FAQ ({0})'), [faqArticleCalled(faqArticleCorrected)])
+    : t('faq.create', 'Write an article');
+}
+
+/** Puts the form back to holding no article, throwing away what was begun in it. */
+function resetFAQArticleForm() {
+  const form = $('#form-faq-article');
+
+  form.reset();
+  delete form.dataset.writtenFor;
+  stopRedrawing('faqArticleForm');
+  holdFAQArticle(form, null);
+}
+
+/**
+ * Sends the form: an article, or what was changed of the one it holds, which says the version it
+ * was read with and is asked about where that is no longer the one there is. Either ends on the
+ * article itself, unless the reader has gone on before the answer came; see letGoOfTheForm.
+ */
 function saveFAQArticle(form) {
-  const id = form.elements.id.value;
-  const body = JSON.stringify({
-    title: form.elements.title.value.trim(),
-    categoryId: Number(form.elements.categoryId.value),
-    visibility: form.elements.visibility.value,
-    language: form.elements.language.value,
-    keywords: form.elements.keywords.value.trim(),
-    ...form.elements.body.written(),
-    validity: form.elements.validity.value,
-  });
+  const { id: { value: id }, body: text } = form.elements;
+  const { writtenFor } = form.dataset;
+  const { id: _, categoryId, body, ...said } = changedIn(form);
+
+  if (categoryId) said.categoryId = Number(categoryId);
+  if (body) Object.assign(said, text.written());
+
+  const send = (what) => api(id ? `/faq/articles/${id}` : '/faq/articles',
+    { method: id ? 'PUT' : 'POST', body: JSON.stringify(what) });
 
   mutate(
-    () => (id ? api(`/faq/articles/${id}`, { method: 'PUT', body }) : api('/faq/articles', { method: 'POST', body })),
+    () => sendOpened(send, said, 'version'),
     id ? t('msg.faqArticleSaved', 'Article saved') : t('msg.faqArticleCreated', 'Article written'),
-    async (written) => {
-      resetFAQArticleForm();
-      await loadFAQ();
-      if (written?.id) await openFAQArticle(written.id);
+    async (article) => {
+      if (letGoOfTheForm(form, writtenFor, id ? null : resetFAQArticleForm)) await openFAQArticle(article.id, { instead: true });
+      else await loadFAQArticles();
     },
   );
 }
 
-/** Opens the article that is shown in the form, to correct it. */
-function editFAQArticle(article) {
-  const form = $('#form-faq-article');
-
-  form.elements.id.value = String(article.id);
-  form.elements.title.value = article.title;
-  form.elements.keywords.value = article.keywords;
-  form.elements.body.write(article.body, article.bodyHtml);
-  form.elements.validity.value = validityOf(article);
-  fillFAQArticleForm(form, article);
-
-  // Drawn rather than declared with a key, because it carries the article's
-  // title; see editRole for why the key has to come off.
-  const heading = $('#faq-article-form-title');
-  delete heading.dataset.i18n;
-  delete heading.dataset.i18nSource;
-
-  redrawable('faqArticleFormTitle', () => {
-    heading.textContent = t('faq.edit', 'Edit the article {0}').replace('{0}', article.title);
-  });
-
-  swapTheLabel($('#faq-article-submit'), 'action.save', 'Save');
-  correctInAWindow(form, resetFAQArticleForm, $('#faq-article-cancel'));
-  form.elements.title.focus();
-}
-
-/** Puts the article form back to writing a new one. */
-function resetFAQArticleForm() {
-  const form = $('#form-faq-article');
-  if (!form) return;
-
-  form.reset();
-  form.elements.id.value = '';
-  fillFAQArticleForm(form, null);
-
-  stopRedrawing('faqArticleFormTitle');
-  swapTheLabel($('#faq-article-form-title'), 'faq.create', 'Write an article');
-  swapTheLabel($('#faq-article-submit'), 'action.create', 'Create');
-  $('#faq-article-cancel').hidden = true;
-  closeFormPopup(form);
-}
-
-/** Wires the form's answer, and the way out of it. */
+/** Wires the form. */
 function wireFAQForm() {
-  const form = $('#form-faq-article');
-
-  form.addEventListener('submit', (e) => { e.preventDefault(); saveFAQArticle(form); });
-  $('#faq-article-cancel').addEventListener('click', resetFAQArticleForm);
+  wireRecordForm($('#form-faq-article'), saveFAQArticle, resetFAQArticleForm);
 }

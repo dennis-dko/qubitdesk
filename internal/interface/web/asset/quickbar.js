@@ -39,7 +39,7 @@ const BAR_OBJECTS = [
   },
   {
     kind: 'article', place: 'faq', search: '#form-faq-search',
-    reads: 'faq:read', makes: 'faq:write', button: '#faq-article-new',
+    reads: 'faq:read', makes: 'faq:write', within: () => categoriesToFileUnder(), address: 'faq/new',
     icon: 'icon-faq', name: () => t('entity.faqarticle', 'FAQ article'), all: () => t('nav.faq', 'FAQ'),
   },
   {
@@ -252,7 +252,7 @@ function lookThrough({ place, search, finds }, words) {
 
   form.reset();
   form.elements.q.value = words;
-  switchView(place);
+  switchView(place, { filled: true });
   form.requestSubmit();
   form.closest('.card').scrollIntoView({ block: 'start' });
 }

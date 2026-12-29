@@ -64,7 +64,8 @@ func TestATextIsShownAsItWasFormatted(t *testing.T) {
 
 	p.run("look something up", p.click(`.tab[data-view="faq"]`), chromedp.WaitVisible("#table-faq", chromedp.ByID))
 	p.waitForText("#table-faq tbody", "Paper jam")
-	p.run("read it", p.click(`#table-faq tbody button.link`), chromedp.WaitVisible("#faq-article", chromedp.ByID))
+	p.pressRowOf("#table-faq", "Paper jam")
+	p.waitForText("#faq-article-heading", "Paper jam")
 	p.expectFormatted("#faq-article-body", "tray")
 
 	p.enterThePortalAs("carl@example.com")

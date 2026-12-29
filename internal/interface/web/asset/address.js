@@ -44,6 +44,12 @@ const RECORD_SCREENS = {
     forget: () => forgetTheOpenAsset(),
     list: () => readAssetList(),
   },
+  faq: {
+    screen: 'faq-article',
+    show: (record, how) => showFAQArticleAt(record, how),
+    forget: () => forgetTheOpenFAQArticle(),
+    list: () => loadFAQArticles(),
+  },
   portal: {
     screen: 'portal-ticket',
     show: (record, how) => showPortalTicketAt(record, how),
@@ -330,22 +336,23 @@ function followTheAddressBar() {
  */
 const SAID_ON_THE_TAB = {
   tickets: () => `${t('nav.tickets', 'Tickets')}: ${listedAs()}`,
-  ticket: () => ticketOnTheTab(openTicketShown),
-  'ticket-form': () => ticketOnTheTab(ticketCorrected),
+  ticket: () => onTheTab(openTicketShown, ticketName),
+  'ticket-form': () => onTheTab(ticketCorrected, ticketName),
   assets: () => `${t('nav.assets', 'Assets')}: ${assetList.called}`,
-  asset: () => assetOnTheTab(openAssetShown?.item),
-  'asset-form': () => (assetCorrected ? assetOnTheTab(assetCorrected) : t('asset.new', 'New asset')),
-  'portal-ticket': () => ticketOnTheTab(portalTicketShown),
+  asset: () => onTheTab(openAssetShown?.item, assetName),
+  'asset-form': () => onTheTab(assetCorrected, assetName) || t('asset.new', 'New asset'),
+  'faq-article': () => onTheTab(openFAQArticleShown, faqArticleName),
+  'faq-article-form': () => onTheTab(faqArticleCorrected, faqArticleName) || t('faq.newArticle', 'New FAQ article'),
+  'portal-ticket': () => onTheTab(portalTicketShown, ticketName),
 };
 
-/** A ticket as a tab names it, or nothing: its title first, because a tab shows a couple of dozen characters and the numbers of two tickets of one day begin alike. */
-function ticketOnTheTab(ticket) {
-  return ticket ? `${ticket.title} – ${ticketName(ticket.number)}` : '';
-}
-
-/** An asset as a tab names it, its name first for the same reason, or nothing. */
-function assetOnTheTab(item) {
-  return item ? `${item.name} – ${assetName(item.number)}` : '';
+/**
+ * A record as a tab names it, or nothing: what it is called before its number, as `named` writes
+ * one of its kind, because a tab shows a couple of dozen characters and the numbers of two
+ * tickets of one day begin alike.
+ */
+function onTheTab(record, named) {
+  return record ? `${record.title ?? record.name} – ${named(record.number)}` : '';
 }
 
 /** Names the browser's tab after what the screen on show says of itself, and after the installation. */

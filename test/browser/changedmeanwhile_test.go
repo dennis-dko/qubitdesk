@@ -180,3 +180,50 @@ func TestAnAssetChangedMeanwhileAsksFirst(t *testing.T) {
 	p.waitEvaluates("where a change nobody got ahead of leads", screenAndAddress, "asset #assets/2")
 	stands("with a change nobody got ahead of,", "5 | Initech | Fourteen")
 }
+
+// An article of the knowledge base a colleague changes while it is being corrected asks before
+// anything is written over theirs. Declined, nothing is written and what was typed stays - after a
+// reload too, which brings it back with the version it was begun on. Confirmed, mine is written
+// and what they changed besides stays as they left it, because a correction says what it changed.
+func TestAnFAQArticleChangedMeanwhileAsksFirst(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(twoFAQArticles)
+	p.goToAddress("faq/1/edit")
+	p.waitForText("#faq-article-form-title", "Toner smudges")
+	p.writeInTheFAQForm("title", "Mine")
+	p.makeThroughTheAPI(`await api('/faq/articles/1', { method: 'PUT', body: JSON.stringify({ title: 'Theirs', keywords: 'theirs' }) });`)
+
+	stands := func(when, want string) {
+		t.Helper()
+
+		var says string
+
+		p.awaitJSON(`api('/faq/articles/1').then(({ title, keywords }) => title + ' | ' + keywords)`, &says)
+
+		if says != want {
+			t.Errorf("%s the article is %q, want %q", when, says, want)
+		}
+	}
+
+	p.run("send it", p.click("#faq-article-submit"))
+	p.waitForText(".confirm-card h2", "Changed in the meantime")
+	p.run("keep theirs", p.click(".confirm-card button.secondary"))
+	stands("with theirs kept", "Theirs | theirs")
+
+	p.reload()
+	p.waitEvaluates("what was typed after a reload", `document.querySelector('#form-faq-article').elements.title.value`, "Mine")
+	p.run("send it again", p.click("#faq-article-submit"))
+	p.waitForText(".confirm-card h2", "Changed in the meantime")
+	p.run("save mine", p.click(".confirm-card button.confirm-proceed"))
+	p.waitForText("#faq-article-heading", "Mine")
+	stands("with mine over theirs", "Mine | theirs")
+
+	p.run("correct it again", p.click("#faq-article-edit"), chromedp.WaitVisible("#form-faq-article", chromedp.ByID))
+	p.writeInTheFAQForm("title", "Mine again")
+	p.run("send that", p.click("#faq-article-submit"))
+	p.waitForText("#faq-article-heading", "Mine again")
+	stands("with a correction nobody got ahead of", "Mine again | theirs")
+}

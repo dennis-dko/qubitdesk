@@ -40,7 +40,7 @@ func TestTheBarBeginsARecordOfThePlaceOnShow(t *testing.T) {
 		{"overview", "Ticket | New: Ticket | #tickets/new", "#form-ticket", "#ticket-cancel"},
 		{"assets", "Asset | New: Asset | #assets/new", "#form-asset", "#asset-cancel"},
 		{"customers", "Organisation | New: Organisation | #customers", "#form-organisation", "#organisation-cancel"},
-		{"faq", "FAQ article | New: FAQ article | #faq", "#form-faq-article", "#faq-article-cancel"},
+		{"faq", "FAQ article | New: FAQ article | #faq/new", "#form-faq-article", "#faq-article-cancel"},
 		{"changes", "Change | New: Change | #changes", "#form-itsmchange", "#itsmchange-cancel"},
 		{"tickets", "Ticket | New: Ticket | #tickets/new", "#form-ticket", "#ticket-cancel"},
 	}

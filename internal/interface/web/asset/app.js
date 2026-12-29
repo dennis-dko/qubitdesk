@@ -29,7 +29,7 @@ const cache = {
   mailFilters: [],
   mailOAuthProfiles: [],
   mailFilterLists: { queues: [], states: [], priorities: [], types: [], accounts: [], levels: [] },
-  faqCategories: [], faqVisibilities: [],
+  faqCategories: [],
 };
 
 /**
@@ -17761,8 +17761,7 @@ function forgetTheLastAccount() {
   cache.mailOAuthProfiles = [];
   cache.mailFilterLists = { queues: [], states: [], priorities: [], types: [], accounts: [], levels: [] };
   cache.faqCategories = [];
-  cache.faqVisibilities = [];
-  closeFAQArticle();
+  forgetTheFAQ();
   forgetThePortal();
   generalCatalogClasses = [];
   resetGeneralCatalogForm();
@@ -17894,7 +17893,6 @@ function forgetTheLastAccount() {
   resetSystemAddressForm();
   resetWidgetForm();
   resetMailboxForm();
-  resetFAQArticleForm();
   resetFAQCategoryForm();
   resetTicketForm();
 
@@ -18527,14 +18525,16 @@ const TOUR_STEPS = [
       + 'may read it: the staff alone, customers signed in as well, or anybody.'),
   },
   {
-    target: '#faq-article-new',
+    target: '#form-faq-article',
     view: 'faq',
+    record: 'new',
     permission: 'faq:write',
+    offered: () => categoriesToFileUnder().length > 0,
     title: () => t('tour.faqArticle.title', 'Writing it down'),
     text: () => t('tour.faqArticle.text',
-      'Write an article in the window "+ New article" opens. It is for the staff alone unless you say '
-      + 'otherwise; one that has stopped being true is made invalid, and then only those who write the '
-      + 'FAQ see it.'),
+      'The plus at the top leads here from the FAQ. An article is for the staff alone unless you say otherwise, '
+      + 'and is corrected in the same form; one that has stopped being true is made invalid, and then only those '
+      + 'who write the FAQ see it.'),
   },
   {
     target: '#queue-card',
@@ -25142,10 +25142,11 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   const strip = $('#settings-areas');
   if (strip) strip.hidden = !inSettings;
 
-  // In the top layer, where the screen it belonged to going away would leave it.
-  closeRowMenu();
-
   const arriving = address !== from || Boolean($(`#view-${view}`)?.hidden);
+
+  // Over the page, where the screen they were opened from going away would leave them.
+  closeRowMenu();
+  if (arriving) [...openWindows].forEach((withdraw) => withdraw());
 
   // The screens are one page shown in turn, so how far the page is scrolled is
   // how far the one being left was.
@@ -25187,8 +25188,10 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   // And the tickets, which other people change while nothing on this page moves.
   if (view === 'tickets' && arriving && !filled) readTicketList().catch((err) => toastFailure(err));
 
-  // The assets as well, which are added and changed on screens of their own.
+  // The assets as well, and the articles of the knowledge base, which are written and changed
+  // on screens of their own.
   if (view === 'assets' && arriving && !filled && can('assets:read')) readAssetList().catch((err) => toastFailure(err));
+  if (view === 'faq' && arriving && !filled && can('faq:read')) loadFAQArticles().catch((err) => toastFailure(err));
 
   // As everything the reader was told, which the bell holds the latest of alone.
   if (view === 'settings' && !filled) loadEverythingTold().catch((err) => toastFailure(err));
@@ -25402,8 +25405,8 @@ async function refreshAll() {
   await loadOpenIDLink();
   fillSettingsForm();
 
-  // The teams and the classes are read by now, without one of which there is no ticket
-  // and no asset to begin.
+  // The teams, the classes and the categories of the knowledge base are read by now, without
+  // one of which there is no ticket, no asset and no article to begin.
   offerWhatToBegin();
   await counting;
 
@@ -25514,7 +25517,7 @@ function wireForms() {
   // And every list the ticket system keeps, from the button on its card.
   for (const [kind, reset] of [
     ['organisation', () => resetCustomerForm('organisation')], ['contact', () => resetCustomerForm('contact')],
-    ['faq-article', resetFAQArticleForm], ['faq-category', resetFAQCategoryForm],
+    ['faq-category', resetFAQCategoryForm],
     ['queue', resetQueueForm], ['state', () => resetCatalogForm('state')],
     ['priority', () => resetCatalogForm('priority')], ['type', () => resetCatalogForm('type')],
     ['calendar', resetCalendarForm], ['sla', resetSlaForm],

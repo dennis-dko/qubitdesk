@@ -10,10 +10,11 @@ import (
 // openWhereItStands names every form that creates or corrects a record and
 // stands on its screen rather than in a window, with the reason.
 var openWhereItStands = map[string]string{
-	"form-ticket":     "a screen of its own, which the bar leads to from every other and an address names",
-	"form-asset":      "a screen of its own, which the bar leads to from every other and an address names",
-	"form-itsmchange": "a change's own page under the list, with its work orders and its links",
-	"form-workorder":  "a work order of the change open on its page, beside the change's others",
+	"form-ticket":      "a screen of its own, which the bar leads to from every other and an address names",
+	"form-asset":       "a screen of its own, which the bar leads to from every other and an address names",
+	"form-faq-article": "a screen of its own, which the bar leads to from every other and an address names",
+	"form-itsmchange":  "a change's own page under the list, with its work orders and its links",
+	"form-workorder":   "a work order of the change open on its page, beside the change's others",
 }
 
 // correctedOnly names the forms in a window that only ever correct, so that no

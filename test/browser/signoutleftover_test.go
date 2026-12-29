@@ -216,7 +216,6 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		"form-dynfield":     `#table-dynfield tbody button[data-action="edit"]`,
 		"form-widget":       `#overview-widgets button[data-action="edit"]`,
 		"form-faq-category": `#table-faq-category tbody td.actions button.link:not(.danger)`,
-		"form-faq-article":  `#table-faq tbody td.actions button.link:not(.danger)`,
 		"form-catalog":      `#table-catalog tbody td.actions button.link`,
 	}
 
@@ -226,10 +225,10 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 	}
 
 	// A work order's row is drawn only once its change has been read, and the
-	// buttons changing an asset and correcting a ticket stand on the screens those
-	// have to themselves, so one script waits for each in turn, rather than a click
-	// on what is not there yet.
-	scripted := []string{"form-itsmchange", "form-workorder", "form-asset", "form-ticket"}
+	// buttons changing an asset and correcting a ticket or an article stand on the
+	// screens those have to themselves, so one script waits for each in turn, rather
+	// than a click on what is not there yet.
+	scripted := []string{"form-itsmchange", "form-workorder", "form-asset", "form-faq-article", "form-ticket"}
 
 	var opened bool
 
@@ -237,6 +236,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 		await openItsmChange((await api('/changes')).items[0].id);
 		document.querySelector('#table-workorder tbody button.link').click();
 		await correctAsset((await api('/cmdb/items')).items[0].id);
+		await correctFAQArticle((await api('/faq/articles')).items[0].id);
 		await correctTicket((await api('/tickets')).items[0].id);
 		return true;
 	})()`, &opened)
