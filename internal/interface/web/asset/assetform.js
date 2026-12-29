@@ -100,6 +100,8 @@ async function correctAsset(id, { instead = false } = {}) {
     holdAsset(form, item, item.version);
     form.elements.data.show(item.classId, { ...known, keeps: true }, item.version.data);
     noteTheRecord(form);
+    // Once the record is noted, so that a draft always says which version it was begun on.
+    form.elements.basedOn.value = String(item.version.id);
   }
   if (given) restoreDraft(form);
 
@@ -113,6 +115,7 @@ function holdAsset(form, item, version) {
   offerAssetStates(form);
 
   form.elements.id.value = item ? String(item.id) : '';
+  form.elements.basedOn.value = '';
   form.elements.name.value = version?.name ?? '';
   form.elements.deploymentStateId.value = String(version?.deploymentStateId ?? '');
   form.elements.incidentStateId.value = String(version?.incidentStateId ?? '');
@@ -193,23 +196,28 @@ function resetAssetForm() {
 }
 
 /**
- * Sends the form: a new asset, or the next version of the one it holds. Either ends on the asset
- * itself, unless the reader has gone on before the answer came; see saveTicket.
+ * Sends the form: a new asset, or the next version of the one it holds, which says the version it
+ * was written from and is asked about where that is no longer the newest - a version says everything
+ * about its asset, and would take back what a colleague changed. Either ends on the asset itself,
+ * unless the reader has gone on before the answer came; see saveTicket.
  */
 function saveAsset(form) {
-  const { id: { value: id }, name, deploymentStateId, incidentStateId, data } = form.elements;
+  const { id: { value: id }, basedOn, name, deploymentStateId, incidentStateId, data } = form.elements;
   const { writtenFor } = form.dataset;
 
   const said = {
-    ...(id ? {} : { classId: data.classId }),
+    ...(id ? { basedOn: Number(basedOn.value) } : { classId: data.classId }),
     name: name.value.trim(),
     deploymentStateId: Number(deploymentStateId.value),
     incidentStateId: Number(incidentStateId.value),
     ...data.written(),
   };
 
+  const send = (body) => api(id ? `/cmdb/items/${id}/versions` : '/cmdb/items',
+    { method: 'POST', body: JSON.stringify(body) });
+
   mutate(
-    () => api(id ? `/cmdb/items/${id}/versions` : '/cmdb/items', { method: 'POST', body: JSON.stringify(said) }),
+    () => sendOpened(send, said, 'basedOn'),
     id ? t('msg.versionKept', 'Kept as a new version') : t('msg.assetAdded', 'Asset added'),
     async (item) => {
       const held = form.dataset.writtenFor === writtenFor;

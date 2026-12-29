@@ -16995,36 +16995,29 @@ function ldapPayload() {
 // ------------------------------------------------------------- mutations
 
 /**
- * putOpened saves a change of something a form was opened on, and asks before
+ * sendOpened sends a change of something a form was opened on, and asks before
  * writing it over a newer version.
  *
  * The form keeps the version it was opened on in a hidden field, and the change
- * carries it. A save made elsewhere in between used to be written over without a
- * word; now the server refuses a change of a version that is no longer the
- * record's (changedMeanwhile), and the reader decides. Saving theirs anyway sends
- * the change again without a version; declining writes nothing and leaves what
- * they typed in the form.
+ * carries it under the name `field`. A save made elsewhere in between used to be
+ * written over without a word; now the server refuses a change of a version that
+ * is no longer the record's (changedMeanwhile), and the reader decides. Saving
+ * theirs anyway sends the change again without a version; declining writes nothing
+ * and leaves what they typed in the form.
  *
  * The question names both ways the save in between comes about, because here
- * both are ordinary: the settings, the accounts and the roles are shared by
- * every administrator, and any one of them may also have the same card open on
- * a telephone or in a second tab.
+ * both are ordinary: the settings, the accounts, the roles and the assets are
+ * shared by everybody who keeps them, and any one of them may also have the same
+ * form open on a telephone or in a second tab.
  *
  * A hidden field rather than a mark on the form, because a draft keeps every
  * named field: what somebody typed comes back after a reload with the version it
  * was typed against, and is asked about rather than saved over what the reload
  * fetched.
- *
- * field names the version in the form, the change and the answer alike: version,
- * but for the branding, whose answer's version is the application's.
  */
-async function putOpened(form, path, body, field = 'version') {
-  const send = (sent) => api(path, { method: 'PUT', body: JSON.stringify(sent) });
-
-  let answer;
-
+async function sendOpened(send, body, field) {
   try {
-    answer = await send(body);
+    return await send(body);
   } catch (err) {
     if (err.refusal?.code !== 'changedMeanwhile') throw err;
 
@@ -17039,8 +17032,19 @@ async function putOpened(form, path, body, field = 'version') {
 
     const { [field]: _, ...unconditional } = body;
 
-    answer = await send(unconditional);
+    return send(unconditional);
   }
+}
+
+/**
+ * putOpened saves a change of something a form was opened on as sendOpened does, and
+ * has the form hold the version it is at from then on.
+ *
+ * field names the version in the form, the change and the answer alike: version,
+ * but for the branding, whose answer's version is the application's.
+ */
+async function putOpened(form, path, body, field = 'version') {
+  const answer = await sendOpened((sent) => api(path, { method: 'PUT', body: JSON.stringify(sent) }), body, field);
 
   if (form?.elements[field] && answer?.[field]) form.elements[field].value = answer[field];
 

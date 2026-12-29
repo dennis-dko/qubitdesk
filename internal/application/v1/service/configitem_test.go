@@ -7,15 +7,36 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
+	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
+
+// colleagueFirst is where the items are kept, with a colleague who gets in between
+// the service reading an item and keeping the version somebody else wrote of it.
+// What they do there, they do once.
+type colleagueFirst struct {
+	repository.ConfigItemRepository
+
+	does func()
+}
+
+func (r *colleagueFirst) AddVersion(ctx context.Context, version *model.ConfigItemVersion, basedOn uint) (bool, error) {
+	if does := r.does; does != nil {
+		r.does = nil
+
+		does()
+	}
+
+	return r.ConfigItemRepository.AddVersion(ctx, version, basedOn)
+}
 
 // itemWorld is the service over a catalog holding two classes - a computer
 // with a definition worth checking against, a location with a short one - the
 // states, a list to pick from, and a contact.
 type itemWorld struct {
 	items                        *service.ConfigItemApplicationService
+	store                        *colleagueFirst
 	catalog                      *memory.GeneralCatalogRepository
 	contacts                     *memory.ContactRepository
 	organisations                *memory.OrganisationRepository
@@ -96,7 +117,8 @@ func newItemWorld(t *testing.T) itemWorld {
 		}
 	}
 
-	world.items = service.NewConfigItemApplicationService(memory.NewConfigItemRepository(definitions), service.ConfigItemSources{
+	world.store = &colleagueFirst{ConfigItemRepository: memory.NewConfigItemRepository(definitions)}
+	world.items = service.NewConfigItemApplicationService(world.store, service.ConfigItemSources{
 		Definitions: definitions, Catalog: catalog, Contacts: contacts,
 		Organisations: organisations, Users: memory.NewUserRepository(),
 	})
@@ -177,6 +199,83 @@ func TestAConfigItemIsKeptInVersions(t *testing.T) {
 
 	if _, err := w.items.Get(ctx, w.as(1), made.Item.ID); apperror.KindOf(err) != apperror.KindNotFound {
 		t.Errorf("the deleted laptop reads %v, want not found", err)
+	}
+}
+
+// A version written from another than the one its item stands at is refused as
+// that and nothing else, whatever it says: the rest of it was written about a
+// version its writer has not seen. One that does not say what it was written from
+// is written.
+func TestAVersionWrittenFromAnOlderOneIsRefused(t *testing.T) {
+	ctx := context.Background()
+	w := newItemWorld(t)
+
+	made, err := w.items.Create(ctx, w.as(1), w.computer, w.version("Erika's laptop", w.laptopData()))
+	if err != nil {
+		t.Fatalf("making the laptop: %v", err)
+	}
+
+	write := func(basedOn uint, name string) (*service.ConfigItemWithVersion, error) {
+		version := w.version(name, w.laptopData())
+		version.BasedOn = basedOn
+
+		return w.items.AddVersion(ctx, w.as(2), made.Item.ID, version)
+	}
+
+	lent, err := write(made.Version.ID, "Erika's laptop, lent")
+	if err != nil {
+		t.Fatalf("writing the second version from the first: %v", err)
+	}
+
+	for says, name := range map[string]string{"something else": "Erika's old laptop", "the same": "Erika's laptop, lent", "nothing": ""} {
+		if _, err := write(made.Version.ID, name); !hasCode(err, "changedMeanwhile") {
+			t.Errorf("one saying %s written from the first as well answered %v, want changedMeanwhile", says, err)
+		}
+	}
+
+	if _, err := write(lent.Version.ID, "Erika's old laptop"); err != nil {
+		t.Errorf("writing the third version from the second: %v", err)
+	}
+
+	if last, err := write(0, "Erika's laptop"); err != nil || last.Item.VersionCount != 4 {
+		t.Errorf("writing one that does not say what it was written from answered %+v, %v; want the fourth version", last, err)
+	}
+}
+
+// A version overtaken while it is written is refused as one that comes too late is.
+// Its item stood at the version it was written from when that was asked, and at a
+// colleague's by the time it was to be kept, which goes on standing.
+func TestAVersionOvertakenWhileItIsWrittenIsRefused(t *testing.T) {
+	ctx := context.Background()
+	w := newItemWorld(t)
+
+	made, err := w.items.Create(ctx, w.as(1), w.computer, w.version("Erika's laptop", w.laptopData()))
+	if err != nil {
+		t.Fatalf("making the laptop: %v", err)
+	}
+
+	write := func(author uint, name string) error {
+		version := w.version(name, w.laptopData())
+		version.BasedOn = made.Version.ID
+
+		_, err := w.items.AddVersion(ctx, w.as(author), made.Item.ID, version)
+
+		return err
+	}
+
+	w.store.does = func() {
+		if err := write(2, "Erika's laptop, lent"); err != nil {
+			t.Errorf("writing the colleague's version: %v", err)
+		}
+	}
+
+	if err := write(3, "Erika's old laptop"); !hasCode(err, "changedMeanwhile") {
+		t.Errorf("the version overtaken answered %v, want changedMeanwhile", err)
+	}
+
+	now, err := w.items.Get(ctx, w.as(1), made.Item.ID)
+	if err != nil || now.Item.VersionCount != 2 || now.Version.Name != "Erika's laptop, lent" {
+		t.Errorf("the laptop reads %+v, %v; want the colleague's version, its second", now, err)
 	}
 }
 

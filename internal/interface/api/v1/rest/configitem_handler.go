@@ -65,7 +65,13 @@ type ConfigItemDetailResponse struct {
 // ConfigItemRequest makes an item, or writes the next version of one; the
 // class is named only when an item is made.
 type ConfigItemRequest struct {
-	ClassID           uint                `json:"classId"`
+	ClassID uint `json:"classId"`
+
+	// BasedOn, the id of the version a next one was written from, makes that one
+	// conditional: refused as changedMeanwhile if the item stands at another by
+	// now. Left out, the version is written whatever the item says now.
+	BasedOn uint `json:"basedOn"`
+
 	Name              string              `json:"name"`
 	DeploymentStateID uint                `json:"deploymentStateId"`
 	IncidentStateID   uint                `json:"incidentStateId"`
@@ -74,7 +80,8 @@ type ConfigItemRequest struct {
 
 func (r ConfigItemRequest) command() service.ConfigItemVersionCommand {
 	return service.ConfigItemVersionCommand{
-		Name: r.Name, DeploymentStateID: r.DeploymentStateID, IncidentStateID: r.IncidentStateID, Data: r.Data,
+		BasedOn: r.BasedOn, Name: r.Name, DeploymentStateID: r.DeploymentStateID, IncidentStateID: r.IncidentStateID,
+		Data: r.Data,
 	}
 }
 

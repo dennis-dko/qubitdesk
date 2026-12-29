@@ -123,3 +123,60 @@ func TestASettingsCardChangedMeanwhileAsksFirst(t *testing.T) {
 		t.Errorf("saving mine kept the other administrator's rate limit of %v the card did not hold", limit)
 	}
 }
+
+// An asset changed while a colleague changes it as well asks before its next version takes
+// theirs back, because a version says everything about its asset. Declined, nothing is written
+// and what was typed stays - after a reload too, which brings it back with the version it was
+// begun on. Confirmed, mine is the version after theirs, and the next change begins on that one.
+func TestAnAssetChangedMeanwhileAsksFirst(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(aLaptopChangedOnce)
+
+	// Looked at once before, so that the form held this version already when it is begun.
+	p.goToAddress("assets/2/edit")
+	p.waitForText("#asset-form-title", "Asset (Erika laptop)")
+	p.goToAddress("assets/2")
+	p.waitForText("#asset-heading", "Erika laptop")
+	p.goToAddress("assets/2/edit")
+	p.waitEvaluates("the form", screenAndAddress, "asset-form #assets/2/edit")
+	p.writeAttribute("Model", 0, "Fourteen")
+	p.makeThroughTheAPI(changeTheVendor + `await changeTheVendor(2, 'Hooli');`)
+
+	stands := func(when, want string) {
+		t.Helper()
+
+		var says string
+
+		p.awaitJSON(`api('/cmdb/items/2').then(({ versionCount, version: { data: { SectionGeneral: [{ sub }] } } }) =>
+			[versionCount, sub.Vendor?.[0].value, sub.Model?.[0].value].join(' | '))`, &says)
+
+		if says != want {
+			t.Errorf("%s the laptop is at %q, want %q", when, says, want)
+		}
+	}
+
+	p.saveAsset("")
+	p.waitForText(".confirm-card h2", "Changed in the meantime")
+	p.run("keep theirs", p.click(".confirm-card button.secondary"))
+	stands("with theirs kept", "3 | Hooli | ")
+	p.expectAssetFields("with theirs kept,", "Vendor=Globex", "Model=Fourteen")
+
+	p.reload()
+	p.waitForText("#asset-form-title", "Asset (Erika laptop)")
+	p.expectAssetFields("after a reload,", "Vendor=Globex", "Model=Fourteen")
+	p.saveAsset("")
+	p.waitForText(".confirm-card h2", "Changed in the meantime")
+	p.run("save mine", p.click(".confirm-card button.confirm-proceed"))
+	p.waitForText("#toast", "Kept as a new version")
+	p.waitEvaluates("where that leads", screenAndAddress, "asset #assets/2")
+	stands("with mine over theirs", "4 | Globex | Fourteen")
+
+	p.run("change it again", p.click("#asset-edit"), chromedp.WaitVisible("#form-asset", chromedp.ByID))
+	p.writeAttribute("Vendor", 0, "Initech")
+	p.saveAsset("")
+	p.waitEvaluates("where a change nobody got ahead of leads", screenAndAddress, "asset #assets/2")
+	stands("with a change nobody got ahead of,", "5 | Initech | Fourteen")
+}

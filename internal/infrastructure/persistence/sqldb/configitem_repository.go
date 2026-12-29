@@ -152,7 +152,7 @@ func (r *ConfigItemRepository) Create(
 
 		first.ItemID = id
 
-		if err := addConfigItemVersion(ctx, tx, first); err != nil {
+		if err := addConfigItemVersion(ctx, tx, first, 0); err != nil {
 			return err
 		}
 
@@ -167,36 +167,34 @@ func (r *ConfigItemRepository) Create(
 	return stored, nil
 }
 
+// errOvertaken takes back a version whose item stands at another by now than the
+// one it is based on.
+var errOvertaken = errors.New("the item stands at another version")
+
 func (r *ConfigItemRepository) AddVersion(
 	ctx context.Context,
 	version *model.ConfigItemVersion,
-) (*model.ConfigItem, error) {
-	var stored *model.ConfigItem
-
+	basedOn uint,
+) (bool, error) {
 	err := r.withTx(ctx, func(tx base) error {
 		if _, err := r.item(ctx, tx, version.ItemID); err != nil {
 			return err
 		}
 
-		if err := addConfigItemVersion(ctx, tx, version); err != nil {
-			return err
-		}
-
-		var err error
-
-		stored, err = r.item(ctx, tx, version.ItemID)
-
-		return err
+		return addConfigItemVersion(ctx, tx, version, basedOn)
 	})
-	if err != nil {
-		return nil, err
+	if errors.Is(err, errOvertaken) {
+		return false, nil
 	}
 
-	return stored, nil
+	return err == nil, err
 }
 
 // addConfigItemVersion writes a version and carries what it says onto its item.
-func addConfigItemVersion(ctx context.Context, tx base, version *model.ConfigItemVersion) error {
+// Which one the item stands at is asked by the statement that moves it on: of
+// two written at once, the second waits there for the first and finds the item
+// moved on.
+func addConfigItemVersion(ctx context.Context, tx base, version *model.ConfigItemVersion, basedOn uint) error {
 	data, err := json.Marshal(version.Data)
 	if err != nil {
 		return apperror.Internal(err)
@@ -210,11 +208,22 @@ func addConfigItemVersion(ctx context.Context, tx base, version *model.ConfigIte
 		return apperror.Internal(err)
 	}
 
-	if _, err := tx.exec(ctx, "UPDATE config_items SET name = ?, deployment_state_id = ?, incident_state_id = ?, "+
-		"version_id = ?, version_count = version_count + 1, changed_at = ?, changed_by = ? WHERE id = ?",
-		version.Name, version.DeploymentStateID, version.IncidentStateID, id, version.CreatedAt,
-		version.CreatedBy, version.ItemID); err != nil {
+	query := "UPDATE config_items SET name = ?, deployment_state_id = ?, incident_state_id = ?, " +
+		"version_id = ?, version_count = version_count + 1, changed_at = ?, changed_by = ? WHERE id = ?"
+	args := []any{version.Name, version.DeploymentStateID, version.IncidentStateID, id, version.CreatedAt,
+		version.CreatedBy, version.ItemID}
+
+	if basedOn != 0 {
+		query, args = query+" AND version_id = ?", append(args, basedOn)
+	}
+
+	moved, err := tx.exec(ctx, query, args...)
+	if err != nil {
 		return apperror.Internal(err)
+	}
+
+	if moved == 0 {
+		return errOvertaken
 	}
 
 	return nil

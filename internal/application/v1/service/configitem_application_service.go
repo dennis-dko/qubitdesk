@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
@@ -60,6 +61,12 @@ func NewConfigItemApplicationService(
 
 // ConfigItemVersionCommand is one version of an item as somebody writes it.
 type ConfigItemVersionCommand struct {
+	// BasedOn is the version a next one was written from, by its id: refused as
+	// changedMeanwhile once the item stands at another, because a version says
+	// everything about its item and would take back what that one changed. 0 says
+	// nothing about it.
+	BasedOn uint
+
 	Name              string
 	DeploymentStateID uint
 	IncidentStateID   uint
@@ -223,8 +230,10 @@ func authorOf(caller *Principal) uint {
 }
 
 // AddVersion writes an item's next version, under the definition its class has
-// now, by the caller, who maintains the class. It is refused when it says what
-// the version it stands at says, under the same definition. An item of a
+// now, by the caller, who maintains the class. It is refused when it is based on
+// another version than the one the item stands at - before anything it says is
+// looked at, because that is compared with a version its writer has not seen -
+// and when it says what that one says, under the same definition. An item of a
 // retired class goes on taking versions: retiring a class stops new items, not
 // the ones there are.
 func (s *ConfigItemApplicationService) AddVersion(
@@ -243,6 +252,10 @@ func (s *ConfigItemApplicationService) AddVersion(
 		return nil, err
 	}
 
+	if cmd.BasedOn != 0 && cmd.BasedOn != current.Version.ID {
+		return nil, common.ChangedMeanwhile()
+	}
+
 	class, err := s.catalog.GetByID(ctx, current.Item.ClassID)
 	if err != nil {
 		return nil, err
@@ -259,8 +272,13 @@ func (s *ConfigItemApplicationService) AddVersion(
 
 	version.ItemID, version.CreatedAt, version.CreatedBy = id, s.now().UTC(), authorOf(caller)
 
-	if _, err := s.items.AddVersion(ctx, version); err != nil {
+	written, err := s.items.AddVersion(ctx, version, cmd.BasedOn)
+	if err != nil {
 		return nil, err
+	}
+
+	if !written {
+		return nil, common.ChangedMeanwhile()
 	}
 
 	return s.standingByID(ctx, id)

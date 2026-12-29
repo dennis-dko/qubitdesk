@@ -177,19 +177,28 @@ func (r *ConfigItemRepository) Create(
 	version := *first
 	version.ItemID = stored.ID
 
-	return r.AddVersion(ctx, &version)
+	if _, err := r.AddVersion(ctx, &version, 0); err != nil {
+		return nil, err
+	}
+
+	return r.items.get(stored.ID)
 }
 
 func (r *ConfigItemRepository) AddVersion(
 	_ context.Context,
 	version *model.ConfigItemVersion,
-) (*model.ConfigItem, error) {
+	basedOn uint,
+) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
 	item, err := r.items.get(version.ItemID)
 	if err != nil {
-		return nil, err
+		return false, err
+	}
+
+	if basedOn != 0 && basedOn != item.VersionID {
+		return false, nil
 	}
 
 	stored := r.versions.add(version, func(v *model.ConfigItemVersion, id uint) { v.ID = id })
@@ -199,7 +208,9 @@ func (r *ConfigItemRepository) AddVersion(
 	item.VersionID, item.VersionCount = stored.ID, item.VersionCount+1
 	item.ChangedAt, item.ChangedBy = version.CreatedAt, version.CreatedBy
 
-	return r.items.update(item.ID, item)
+	_, err = r.items.update(item.ID, item)
+
+	return err == nil, err
 }
 
 func (r *ConfigItemRepository) Delete(_ context.Context, id uint) error {

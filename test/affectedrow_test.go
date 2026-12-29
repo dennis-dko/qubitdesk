@@ -31,6 +31,8 @@ func TestTheCountOfAnUpdateIsNotReadAsWhetherItsRowIsThere(t *testing.T) {
 
 		// The condition of each of these holds only for a row the statement
 		// then changes, so what MySQL changed is what it found.
+		repositories + "configitem_repository.go:addConfigItemVersion": "moves an item on to a version " +
+			"written a statement before",
 		repositories + "contact_repository.go:LinkAccount": "links a contact no account is linked to",
 		repositories + "ticket_repository.go:AddFollowUp": "moves a ticket out of the state it stands in, " +
 			"and turns a lock around",

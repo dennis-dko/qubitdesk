@@ -104,7 +104,7 @@ func TestItemsAreListedByWhomTheyName(t *testing.T) {
 			handed := made(computers, owned, "Handed on", owner(model.AttributeData{"OwnerContact": value("4")}))
 
 			if _, err := stores.items.AddVersion(ctx, &model.ConfigItemVersion{ItemID: handed.ID, DefinitionID: owned,
-				Name: handed.Name, Data: owner(model.AttributeData{"OwnerContact": value("9")}), CreatedAt: at}); err != nil {
+				Name: handed.Name, Data: owner(model.AttributeData{"OwnerContact": value("9")}), CreatedAt: at}, 0); err != nil {
 				t.Fatalf("hand the item on: %v", err)
 			}
 

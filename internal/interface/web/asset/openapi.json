@@ -11519,7 +11519,7 @@
           "assets"
         ],
         "summary": "Write an asset's next version",
-        "description": "Needs `assets:write`. Written under the definition the asset's class has now: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id. What is named has to be there, still offered and within the caller's sight - a contact or an organisation with `customers:read`, an asset in a class their roles reach - unless the asset names it already. Refused where it says what the asset says now, under the same definition.",
+        "description": "Needs `assets:write`. Written under the definition the asset's class has now: `name`, `deploymentStateId` and `incidentStateId` - values of the general catalog's deployment and incident states - and `data`: the values by the keys of the class's definition as it stands now, each key a list of occurrences `{\"value\": \"...\", \"sub\": {...}}` as often as the definition allows, every value written as a string - a date as 2006-01-02, a moment in RFC 3339, and what a list, a reference, a contact or an organisation names by its id. What is named has to be there, still offered and within the caller's sight - a contact or an organisation with `customers:read`, an asset in a class their roles reach - unless the asset names it already. Refused where it says what the asset says now, under the same definition. Sent with the id of the version it was written from as `basedOn`, it is written only if the asset still stands at that one; otherwise nothing is written and the answer is 409 changedMeanwhile. Left out, it is written whatever the asset says now.",
         "parameters": [
           {
             "name": "id",
@@ -11543,6 +11543,9 @@
           },
           "404": {
             "description": "No such asset"
+          },
+          "409": {
+            "description": "The asset has a newer version than the one named as `basedOn` (changedMeanwhile), or the version names what is no longer offered"
           }
         },
         "requestBody": {
@@ -11553,7 +11556,7 @@
                 "$ref": "#/components/schemas/ConfigItemInput"
               },
               "example": {
-                "classId": 1,
+                "basedOn": 12,
                 "name": "Laptop HH-0187",
                 "deploymentStateId": 4,
                 "incidentStateId": 1,
@@ -13078,6 +13081,10 @@
           "classId": {
             "type": "integer",
             "description": "The class an asset is made in; named only when the asset is made"
+          },
+          "basedOn": {
+            "type": "integer",
+            "description": "The id of the version a next one was written from; named only when a next version is written"
           },
           "name": {
             "type": "string",

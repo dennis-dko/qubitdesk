@@ -102,8 +102,12 @@ type ConfigItemRepository interface {
 	) (*model.ConfigItem, error)
 
 	// AddVersion writes an item's next version and carries what it says - its
-	// name and its states - onto the item, in one transaction.
-	AddVersion(ctx context.Context, version *model.ConfigItemVersion) (*model.ConfigItem, error)
+	// name and its states - onto the item, in one transaction. One based on
+	// another, named by its id, is written only while the item still stands at
+	// that one: somebody may have written a newer one since it was read, and then
+	// theirs stands and nothing is written. One based on none, 0, is written
+	// whatever the item stands at. It answers whether it wrote.
+	AddVersion(ctx context.Context, version *model.ConfigItemVersion, basedOn uint) (bool, error)
 
 	// Delete removes an item with every version of it.
 	Delete(ctx context.Context, id uint) error

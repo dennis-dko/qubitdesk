@@ -133,3 +133,65 @@ func TestASaveOfAnOlderVersionOfACardIsRefusedOverHTTP(t *testing.T) {
 
 	changeTwice(t, admin, "/settings/datasource", "/settings/datasource", "version", asItRuns(), asItRuns())
 }
+
+// An asset is changed by its next version, which says everything about it. One written from a
+// version that is no longer the newest is therefore refused: it would take back, without a word,
+// whatever a colleague wrote in between. Of two written from one version at once the first stands
+// and the other is refused, whichever comes first, and one that does not say what it was written
+// from is written as it is.
+func TestAnAssetsVersionWrittenFromAnOlderOneIsRefusedOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	_, admin, _ := startWithWorker(t)
+	office := itemOf(t, admin, "location", "Harbour office", nil)
+	versions := path("/cmdb/items/", office.ID, "/versions")
+
+	write := func(name string, basedOn uint) response {
+		said := map[string]any{
+			"name": name, "deploymentStateId": office.DeploymentStateID, "incidentStateId": office.IncidentStateID,
+			"data": office.Version.Data,
+		}
+
+		if basedOn != 0 {
+			said["basedOn"] = basedOn
+		}
+
+		return admin.api(http.MethodPost, versions, said)
+	}
+
+	stands := func(name string, count int) uint {
+		t.Helper()
+
+		var now configItem
+
+		admin.must(admin.api(http.MethodGet, path("/cmdb/items/", office.ID), nil), http.StatusOK).Data(t, &now)
+
+		if now.Name != name || now.VersionCount != count {
+			t.Errorf("the office is %q at its version %d, want %q at %d", now.Name, now.VersionCount, name, count)
+		}
+
+		return now.Version.ID
+	}
+
+	admin.must(write("Harbour office, 2nd floor", office.Version.ID), http.StatusCreated)
+
+	if late := write("Harbour office, closed", office.Version.ID); late.Status != http.StatusConflict || codeOf(late) != "changedMeanwhile" {
+		t.Errorf("a version written from the one before the newest answered %d %q, want 409 changedMeanwhile", late.Status, codeOf(late))
+	}
+
+	newest := stands("Harbour office, 2nd floor", 2)
+
+	answers := make(chan response, 2)
+	for _, name := range []string{"Harbour office, north", "Harbour office, south"} {
+		go func() { answers <- write(name, newest) }()
+	}
+
+	first, second := <-answers, <-answers
+	if first.Status+second.Status != http.StatusCreated+http.StatusConflict {
+		t.Errorf("two versions written from one at once were answered %d %q and %d %q, want one written and one refused",
+			first.Status, codeOf(first), second.Status, codeOf(second))
+	}
+
+	admin.must(write("Harbour office", 0), http.StatusCreated)
+	stands("Harbour office", 4)
+}
