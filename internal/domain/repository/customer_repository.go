@@ -92,10 +92,10 @@ type CustomerFilter struct {
 	NamesOnly bool
 
 	// ContactID narrows a listing of organisations to those one contact belongs to;
-	// OrganisationID narrows one of contacts to the people of one organisation, and
-	// OrganisationWords to those of every organisation that says these words.
+	// OrganisationIDs narrow one of contacts to the people of any of some organisations,
+	// and OrganisationWords to those of every organisation that says these words.
 	ContactID         *uint
-	OrganisationID    *uint
+	OrganisationIDs   []uint
 	OrganisationWords []string
 
 	// ValidOnly leaves out what is no longer offered.

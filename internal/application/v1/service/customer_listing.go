@@ -14,12 +14,12 @@ import (
 type CustomerListFilter struct {
 	Search string
 
-	// ContactID asks for the organisations of one contact. OrganisationID asks for one
-	// organisation's contacts, and Organisations for those of every organisation a
-	// search for these words finds.
-	ContactID      uint
-	OrganisationID uint
-	Organisations  string
+	// ContactID asks for the organisations of one contact. OrganisationIDs asks for the
+	// contacts of some organisations, and Organisations for those of every organisation
+	// a search for these words finds.
+	ContactID       uint
+	OrganisationIDs []uint
+	Organisations   string
 
 	ValidOnly bool
 	Sort      repository.CustomerSort
@@ -84,7 +84,9 @@ func customerPage(filter CustomerListFilter, keys []repository.CustomerSortKey) 
 		return repository.CustomerFilter{}, apperror.InvalidFields("sort")
 	}
 
-	page := repository.CustomerFilter{ValidOnly: filter.ValidOnly, Sort: filter.Sort, Limit: limit, Page: filter.Page}
+	page := repository.CustomerFilter{
+		OrganisationIDs: filter.OrganisationIDs, ValidOnly: filter.ValidOnly, Sort: filter.Sort, Limit: limit, Page: filter.Page,
+	}
 
 	if page.Words, err = searchedWords("q", filter.Search); err != nil {
 		return repository.CustomerFilter{}, err
@@ -96,10 +98,6 @@ func customerPage(filter CustomerListFilter, keys []repository.CustomerSortKey) 
 
 	if filter.ContactID != 0 {
 		page.ContactID = &filter.ContactID
-	}
-
-	if filter.OrganisationID != 0 {
-		page.OrganisationID = &filter.OrganisationID
 	}
 
 	return page, nil

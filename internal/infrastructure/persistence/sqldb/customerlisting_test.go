@@ -252,10 +252,11 @@ func TestContactsAreFoundByEveryWordTheySay(t *testing.T) {
 				filter repository.CustomerFilter
 				want   []string
 			}{
-				"of one organisation":              {repository.CustomerFilter{OrganisationID: &works}, []string{"Ann Zander"}},
+				"of one organisation":              {repository.CustomerFilter{OrganisationIDs: []uint{works}}, []string{"Ann Zander"}},
+				"of either organisation":           {repository.CustomerFilter{OrganisationIDs: []uint{works, acme}}, []string{"Ann Zander", "Tom Fischer"}},
 				"still offered":                    {repository.CustomerFilter{ValidOnly: true}, []string{"Ann Zander", "Tom Fischer"}},
 				"found among the organisations'":   {repository.CustomerFilter{Words: []string{"tom"}, OrganisationWords: []string{"acme"}}, []string{"Tom Fischer"}},
-				"not among those of the other one": {repository.CustomerFilter{Words: []string{"tom"}, OrganisationID: &works}, []string{}},
+				"not among those of the other one": {repository.CustomerFilter{Words: []string{"tom"}, OrganisationIDs: []uint{works}}, []string{}},
 			} {
 				if got := stores.contactsListed(t, narrowed.filter); !slices.Equal(got, narrowed.want) {
 					t.Errorf("the contacts %s are %q, want %q", says, got, narrowed.want)

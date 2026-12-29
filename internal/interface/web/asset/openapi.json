@@ -6611,9 +6611,9 @@
             "name": "organisation",
             "in": "query",
             "schema": {
-              "type": "integer"
+              "type": "string"
             },
-            "description": "Only contacts who belong to this organisation, by its id"
+            "description": "Only contacts who belong to one of these organisations, a comma-separated list of their ids"
           },
           {
             "name": "organisations",

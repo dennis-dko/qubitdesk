@@ -102,8 +102,9 @@ func (r *ContactRepository) List(ctx context.Context, filter repository.Customer
 		asked.say(filter.Words, contactSays)
 	}
 
-	if filter.OrganisationID != nil {
-		asked.meet("id IN (SELECT contact_id FROM contact_organisations WHERE organisation_id = ?)", *filter.OrganisationID)
+	if ids := filter.OrganisationIDs; len(ids) > 0 {
+		asked.meet("id IN (SELECT contact_id FROM contact_organisations WHERE organisation_id IN "+marks(len(ids))+")",
+			arguments(ids)...)
 	}
 
 	if len(filter.OrganisationWords) > 0 {

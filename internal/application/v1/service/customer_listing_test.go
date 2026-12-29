@@ -159,7 +159,7 @@ func TestAChoiceOfACustomerSaysNothingMoreThanItShows(t *testing.T) {
 	}
 
 	for asked, filter := range map[string]service.CustomerListFilter{
-		"of an organisation":                {OrganisationID: acme.ID},
+		"of an organisation":                {OrganisationIDs: []uint{acme.ID}},
 		"of the organisations a word finds": {Organisations: "lima"},
 		"ordered by a telephone":            {Sort: repository.CustomerSort{By: repository.CustomersByPhone, Descending: true}},
 	} {

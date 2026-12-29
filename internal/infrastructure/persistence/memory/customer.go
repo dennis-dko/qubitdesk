@@ -253,7 +253,9 @@ func (r *ContactRepository) List(_ context.Context, filter repository.CustomerFi
 		theirs := r.organisationsOf(c)
 
 		return (filter.ValidOnly && !c.Valid) ||
-			(filter.OrganisationID != nil && !slices.Contains(c.OrganisationIDs, *filter.OrganisationID)) ||
+			(len(filter.OrganisationIDs) > 0 && !slices.ContainsFunc(filter.OrganisationIDs, func(id uint) bool {
+				return slices.Contains(c.OrganisationIDs, id)
+			})) ||
 			(len(filter.OrganisationWords) > 0 && !slices.ContainsFunc(theirs, func(o *model.Organisation) bool {
 				return saysEvery(filter.OrganisationWords, organisationTexts(o, false)...)
 			})) ||
