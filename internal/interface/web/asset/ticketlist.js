@@ -34,6 +34,17 @@ const TEAM_LISTS = [
   { query: teamQuery(''), label: () => t('field.allTeams', 'All teams'), holds: () => true },
 ];
 
+/** The teams as a tree to pick from; see LaneTree. */
+const teamTree = new LaneTree({
+  list: '#ticket-teams',
+  kept: 'foldedteams',
+  pick: (query) => pickTickets(query),
+  below: () => t('ticket.teamsBelow', 'The teams below {0}'),
+  belowEvery: () => t('ticket.teamsBelowEvery', 'The teams below every team'),
+  foldEvery: () => t('ticket.foldEvery', 'Fold every team away'),
+  unfoldEvery: () => t('ticket.unfoldEvery', 'Fold every team out'),
+});
+
 /**
  * What the list is asked for, or null for what it shows until somebody chooses.
  * An empty query is a choice as well: it finds every ticket the reader reaches,
@@ -555,81 +566,21 @@ async function loadTicketTeams() {
  * A team out of use stays in the tree for as long as something is to do in it.
  */
 function drawTicketTeams() {
-  const list = $('#ticket-teams');
-  const byId = new Map(cache.ticketQueues.map((queue) => [queue.id, queue]));
-  const numbers = new Map(ticketTeams
-    .filter(({ queueId, all }) => byId.get(queueId)?.valid || all > 0)
-    .map((team) => [team.queueId, team]));
+  const numbers = new Map(ticketTeams.map((team) => [team.queueId, team]));
 
-  // What stands under a team that is not shown stands at the top.
-  const teams = cache.ticketQueues.filter((queue) => numbers.has(queue.id))
+  const teams = cache.ticketQueues
+    .filter(({ id, valid }) => numbers.has(id) && (valid || numbers.get(id).all > 0))
     .sort((a, b) => a.name.localeCompare(b.name));
-  const below = (parent) => teams
-    .filter((queue) => (numbers.has(queue.parentId) ? queue.parentId : null) === parent)
-    .map((queue) => teamItem(queue, numbers.get(queue.id), below(queue.id)));
 
-  const backToTheTeam = keepFocusIn(list);
-  const holding = teams.filter((queue) => teams.some((other) => other.parentId === queue.id));
-
-  list.replaceChildren(...TEAM_LISTS.map(({ query, label, holds }) => {
+  teamTree.draw(TEAM_LISTS.map(({ query, label, holds }) => {
     const sum = (which) => ticketTeams.filter(holds).reduce((so, team) => so + team[which], 0);
-    const pick = lanePick(query, { name: label(), beside: teamNumbers({ free: sum('free'), all: sum('all') }) }, pickTickets);
 
-    // Where one team alone has teams below it, its own button folds them all.
-    return el('li', {}, query === teamQuery('') && holding.length > 1
-      ? el('div', { class: 'lane-row' }, pick, foldOfEveryTeam(holding.map((queue) => queue.id)))
-      : pick);
-  }), ...below(null));
+    return { asks: query, name: label(), beside: teamNumbers({ free: sum('free'), all: sum('all') }) };
+  }), teams.map(({ id, parentId, name, icon }) => ({
+    id, parentId, asks: teamQuery(id), name, icon, beside: teamNumbers(numbers.get(id)),
+  })));
 
-  sayWhatFoldsEveryTeam();
   markTheListAsked();
-  backToTheTeam();
-}
-
-/** A team in the tree, with the teams below it under it, which fold away. */
-function teamItem(queue, numbers, below) {
-  const pick = lanePick(teamQuery(queue.id), { name: queue.name, icon: queue.icon, beside: teamNumbers(numbers) }, pickTickets);
-  if (!below.length) return el('li', {}, pick);
-
-  const list = el('ul', { class: 'lane-list', id: `teams-below-${queue.id}` }, ...below);
-  const fold = el('button', {
-    type: 'button',
-    class: 'lane-fold',
-    'aria-controls': list.id,
-    'aria-label': fillIn(t('ticket.teamsBelow', 'The teams below {0}'), [queue.name]),
-    'data-fold': String(queue.id),
-    onclick: () => foldTeams([queue.id], !list.hidden),
-  });
-
-  list.hidden = foldedTeams().includes(queue.id);
-  fold.setAttribute('aria-expanded', String(!list.hidden));
-
-  return el('li', {}, el('div', { class: 'lane-row' }, pick, fold), list);
-}
-
-/**
- * The button on the line of every team, which folds the teams below all of them
- * away with one press, and out again once none of them is out.
- */
-function foldOfEveryTeam(ids) {
-  return el('button', {
-    type: 'button',
-    class: 'lane-fold',
-    'aria-label': t('ticket.teamsBelowEvery', 'The teams below every team'),
-    'data-fold': 'every',
-    onclick: (e) => foldTeams(ids, e.currentTarget.getAttribute('aria-expanded') === 'true'),
-  });
-}
-
-/** Says on the button that folds every team whether one is out, and what a press does. */
-function sayWhatFoldsEveryTeam() {
-  const every = $('#ticket-teams [data-fold="every"]');
-  if (!every) return;
-
-  const out = $$('#ticket-teams .lane-fold:not([data-fold="every"])').some((fold) => fold.getAttribute('aria-expanded') === 'true');
-
-  every.setAttribute('aria-expanded', String(out));
-  every.title = out ? t('ticket.foldEvery', 'Fold every team away') : t('ticket.unfoldEvery', 'Fold every team out');
 }
 
 /** What stands in a team: the tickets still to do that are free, and all of them. */
@@ -639,25 +590,6 @@ function teamNumbers({ free, all }) {
   return el('span', { class: 'lane-count', title: words },
     el('span', { 'aria-hidden': 'true', text: `${fmtCount(free)} | ${fmtCount(all)}` }),
     el('span', { class: 'visually-hidden', text: words }));
-}
-
-/** The teams whose teams below the reader folded away in this browser. */
-function foldedTeams() {
-  return JSON.parse(rememberedHere('foldedteams')) ?? [];
-}
-
-/** Folds the teams below some away, or out again, and keeps it so for the next visit. */
-function foldTeams(ids, away) {
-  const folded = foldedTeams().filter((id) => !ids.includes(id));
-
-  rememberHere('foldedteams', JSON.stringify(away ? [...folded, ...ids] : folded));
-
-  for (const id of ids) {
-    $(`#teams-below-${id}`).hidden = away;
-    $(`.lane-fold[data-fold="${id}"]`).setAttribute('aria-expanded', String(!away));
-  }
-
-  sayWhatFoldsEveryTeam();
 }
 
 /** Marks the kept search the list shows, and the team whose tickets it shows or looks for words in. */

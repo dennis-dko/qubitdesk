@@ -88,7 +88,8 @@ func TestTheTeamsSayWhatStandsInThemAndListIt(t *testing.T) {
 // Where more than one team has teams below it, the line of every team folds all
 // of them away with one press and out again with the next, and says which of the
 // two a press does. What was folded so is folded on the next visit as well, and a
-// team folded out by hand is there to be folded away again.
+// team folded out by hand is there to be folded away again. A team below one that is
+// not shown stands at the top.
 func TestTheTeamsBelowEveryTeamFoldAwayAtOnce(t *testing.T) {
 	t.Parallel()
 
@@ -111,6 +112,7 @@ func TestTheTeamsBelowEveryTeamFoldAwayAtOnce(t *testing.T) {
 		const printers = await send('/queues', { name: 'Printers', parentId: desk.id });
 		await send('/queues', { name: 'Plotters', parentId: printers.id });`)
 	p.waitEvaluates("two of them with teams below", teamsInSight, out)
+	p.waitEvaluates("the line the button for every team stands on", `document.querySelector('`+every+`').closest('li').querySelector('.lane-name').textContent`, "All teams")
 
 	press := func(what, teams, said, expanded string) {
 		t.Helper()
@@ -133,9 +135,17 @@ func TestTheTeamsBelowEveryTeamFoldAwayAtOnce(t *testing.T) {
 	p.run("fold the desk out by hand", p.click(`#ticket-teams .lane-fold:not([data-fold="every"])`))
 	p.waitEvaluates("what is right below the desk", teamsInSight,
 		folded+", Monitoring 0 | 0, Printers 0 | 0")
+	p.awaitJSON(`loadTicketTeams().then(() => true)`, nil)
+	p.waitEvaluates("the teams below the printers still folded away once the teams were drawn anew", teamsInSight,
+		folded+", Monitoring 0 | 0, Printers 0 | 0")
 
 	press("fold every team away again", folded, "Fold every team out", "false")
 	press("fold every team out", out, "Fold every team away", "true")
+
+	p.makeThroughTheAPI(`const printers = (await api('/queues')).items.find((queue) => queue.name === 'Printers');
+		await api('/queues/' + printers.id, { method: 'PUT', body: JSON.stringify({ valid: false }) });`)
+	p.waitEvaluates("the team below one out of use", teamsInSight,
+		"My teams 0 | 0, All teams 0 | 0, Junk 0 | 0, Plotters 0 | 0, Service Desk 0 | 0, Monitoring 0 | 0")
 }
 
 // The list opens on what is still to do in the agent's own teams, once they

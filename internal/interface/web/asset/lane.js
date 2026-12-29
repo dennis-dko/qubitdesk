@@ -22,6 +22,108 @@ function lanePick(asks, { name, icon = null, beside = null }, pick) {
   }, iconOf(icon), el('span', { class: 'lane-name', text: name }), beside);
 }
 
+/**
+ * A tree of things to pick: under each the ones below it, which fold away one by one or all at
+ * once, and are still folded away on the next visit in this browser.
+ */
+class LaneTree {
+  /**
+   * Takes what is its own of a tree: the `list` it is drawn into, what the browser keeps it under
+   * (`kept`), what is handed the query of a line that is pressed (`pick`), and in words what is
+   * below an entry (`below`) and below every one (`belowEvery`), with what a press on the button
+   * for all of them does (`foldEvery` and `unfoldEvery`).
+   */
+  constructor(its) {
+    Object.assign(this, its);
+  }
+
+  /** The ids of the entries whose own are folded away. */
+  get away() {
+    return JSON.parse(rememberedHere(this.kept)) ?? [];
+  }
+
+  /**
+   * Draws the tree under the lines that stand `over` it, the last of which stands for every entry.
+   * Each line is what lanePick takes with what it `asks`, and an entry its `id` and `parentId`
+   * besides; one whose parent is not among the entries stands at the top.
+   */
+  draw(over, entries) {
+    const list = $(this.list);
+    const backToTheLine = keepFocusIn(list);
+    const { away } = this;
+
+    const ids = new Set(entries.map(({ id }) => id));
+    const under = (parent) => entries.filter(({ parentId }) => (ids.has(parentId) ? parentId : null) === parent);
+    const holding = [...ids].filter((id) => under(id).length);
+
+    list.replaceChildren(...over.map((line) => el('li', {},
+      // Where one entry alone has others below it, its own button folds them all.
+      this.line(line, line === over.at(-1) && holding.length > 1 ? this.foldButton('every', this.belowEvery(), holding) : null))),
+    ...under(null).map((entry) => this.item(entry, under)));
+
+    for (const id of holding) this.show(id, !away.includes(id));
+
+    this.sayWhatFoldsEvery();
+    backToTheLine();
+  }
+
+  /** An entry with the ones below it under it. */
+  item(entry, under) {
+    const below = under(entry.id);
+    if (!below.length) return el('li', {}, this.line(entry));
+
+    const list = el('ul', { class: 'lane-list', id: `${this.kept}-${entry.id}` }, ...below.map((each) => this.item(each, under)));
+    const fold = this.foldButton(entry.id, fillIn(this.below(), [entry.name]), [entry.id]);
+    fold.setAttribute('aria-controls', list.id);
+
+    return el('li', {}, this.line(entry, fold), list);
+  }
+
+  /** What is pressed to pick a line, with the button that folds something on it, where there is one. */
+  line({ asks, ...said }, fold = null) {
+    const pick = lanePick(asks, said, this.pick);
+
+    return fold ? el('div', { class: 'lane-row' }, pick, fold) : pick;
+  }
+
+  /** The button that folds what is below some entries, by what it is told apart by and called. */
+  foldButton(folds, called, ids) {
+    return el('button', {
+      type: 'button',
+      class: 'lane-fold',
+      'aria-label': called,
+      'data-fold': String(folds),
+      onclick: (e) => this.fold(ids, e.currentTarget.getAttribute('aria-expanded') === 'true'),
+    });
+  }
+
+  /** Folds what is below some entries away, or out again, and keeps it so for the next visit. */
+  fold(ids, away) {
+    const others = this.away.filter((id) => !ids.includes(id));
+
+    rememberHere(this.kept, JSON.stringify(away ? [...others, ...ids] : others));
+    for (const id of ids) this.show(id, !away);
+    this.sayWhatFoldsEvery();
+  }
+
+  /** Shows what is below an entry, or puts it away. */
+  show(id, out) {
+    $(`[data-fold="${id}"]`, $(this.list)).setAttribute('aria-expanded', String(out));
+    $(`#${this.kept}-${id}`).hidden = !out;
+  }
+
+  /** Says on the button that folds all of them whether one is out, and what a press does. */
+  sayWhatFoldsEvery() {
+    const [every, ...each] = $$('[data-fold]', $(this.list));
+    if (every?.dataset.fold !== 'every') return;
+
+    const out = each.some((fold) => fold.getAttribute('aria-expanded') === 'true');
+
+    every.setAttribute('aria-expanded', String(out));
+    every.title = out ? this.foldEvery() : this.unfoldEvery();
+  }
+}
+
 /** Marks what a screen is asked for among the things to pick on it. */
 function markWhatIsPicked(screen, isAsked) {
   for (const pick of $$('.lane-pick', screen)) pick.setAttribute('aria-current', String(isAsked(pick.dataset.asks)));
