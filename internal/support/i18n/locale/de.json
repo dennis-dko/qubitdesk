@@ -688,6 +688,7 @@
   "demo.change.vpn.description": "Das VPN-Gateway bricht Verbindungen ab, sobald mehr als ein paar offen sind, und wird durch ein aktuelles Modell ersetzt.",
   "demo.change.vpn.justification": "Wer von zu Hause arbeitet, verliert alle paar Minuten die Verbindung.",
   "demo.change.vpn.title": "Das VPN-Gateway ersetzen",
+  "demo.country": "Deutschland",
   "demo.faq.access.description": "Anmelden, Passwörter und das VPN",
   "demo.faq.access.name": "Konten und Zugänge",
   "demo.faq.blankpages.body": "<p>Meist ist der Toner leer, oder der Schutzstreifen einer neuen Kartusche steckt noch.</p><ol><li>Öffne die vordere Klappe und nimm die Kartusche heraus.</li><li>Zieh den <strong>Schutzstreifen</strong> ab und setz die Kartusche wieder ein.</li><li>Druck eine Testseite aus dem Menü des Druckers.</li></ol><p>Bleibt die Seite leer, eröffne ein Ticket und sag, wo der Drucker steht.</p>",

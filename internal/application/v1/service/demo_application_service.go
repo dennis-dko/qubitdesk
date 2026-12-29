@@ -157,7 +157,7 @@ func (s *DemoService) Seed(ctx context.Context, language string) (DemoSummary, e
 		return summary, fmt.Errorf("giving %s the service level: %w", desk.Name, err)
 	}
 
-	contacts, organisations, err := s.seedCustomers(ctx, &summary)
+	contacts, organisations, err := s.seedCustomers(ctx, t, &summary)
 	if err != nil {
 		return summary, err
 	}
@@ -207,16 +207,17 @@ func (s *DemoService) desk(ctx context.Context, caller *Principal) (*model.Queue
 // name.
 func (s *DemoService) seedCustomers(
 	ctx context.Context,
+	t i18n.Translator,
 	summary *DemoSummary,
 ) (map[string]*model.Contact, map[string]uint, error) {
 	contacts := map[string]*model.Contact{}
 	organisations := map[string]uint{}
 
 	for _, o := range demoOrganisations {
-		website := "https://www." + o.domain
-
 		organisation, err := s.customers.CreateOrganisation(ctx, command.OrganisationCommand{
-			Name: ptr(o.name), Number: ptr(o.number), URL: &website,
+			Name: ptr(o.name), Number: ptr(o.number), URL: ptr("https://www." + o.domain), Domains: &[]string{o.domain},
+			Street: ptr(o.street), PostalCode: ptr(o.postalCode), City: ptr(o.city), Country: ptr(demoCountry.in(t)),
+			Fields: map[string][]string{"Type": o.types},
 		})
 		if err != nil {
 			return nil, nil, fmt.Errorf("adding the organisation %s: %w", o.name, err)
@@ -225,17 +226,18 @@ func (s *DemoService) seedCustomers(
 		organisations[o.name] = organisation.ID
 		summary.Organisations++
 
-		for _, name := range o.contacts {
-			email := strings.ToLower(strings.ReplaceAll(name, " ", ".")) + "@" + o.domain
+		for _, person := range o.contacts {
+			email := strings.ToLower(strings.ReplaceAll(person.name, " ", ".")) + "@" + o.domain
 
 			contact, err := s.customers.CreateContact(ctx, command.ContactCommand{
-				Name: ptr(name), Email: &email, OrganisationID: &organisation.ID,
+				Name: ptr(person.name), Email: &email, OrganisationID: &organisation.ID,
+				Phone: ptr(person.phone), Mobile: ptr(person.mobile),
 			})
 			if err != nil {
-				return nil, nil, fmt.Errorf("adding the contact %s: %w", name, err)
+				return nil, nil, fmt.Errorf("adding the contact %s: %w", person.name, err)
 			}
 
-			contacts[name] = contact
+			contacts[person.name] = contact
 			summary.Contacts++
 		}
 	}

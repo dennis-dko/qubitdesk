@@ -15,21 +15,46 @@ type demoText struct{ key, english string }
 func (d demoText) in(t i18n.Translator) string { return t.Text(d.key, d.english) }
 
 // demoOrganisation is one of the demo's customers and the people who call on
-// its behalf. A name is a name, the same in every language, and every address
-// is under .example, which is reserved for exactly this.
+// its behalf. A name is a name, the same in every language, and nothing of a
+// customer leads to anybody: every address is under .example, which is reserved
+// for exactly this, the towns are made up under postal codes Germany gives no
+// place, and the telephone numbers are of the blocks its regulator keeps for
+// films.
 type demoOrganisation struct {
-	name, number, domain string
-	contacts             []string
+	name, number, domain     string
+	street, postalCode, city string
+
+	// types are the options of the shipped field Type that say what it is.
+	types    []string
+	contacts []demoContact
 }
+
+// demoContact is one of those people.
+type demoContact struct{ name, phone, mobile string }
 
 var demoOrganisations = []demoOrganisation{
 	{name: "Brightwater Bakery", number: "1001", domain: "brightwater.example",
-		contacts: []string{"Anna Becker", "Jonas Weber"}},
+		street: "Mühlenweg 7", postalCode: "05123", city: "Musterstadt", types: []string{"customer"},
+		contacts: []demoContact{
+			{name: "Anna Becker", phone: "+49 30 23125 101", mobile: "+49 171 39200 11"},
+			{name: "Jonas Weber", phone: "+49 30 23125 102"},
+		}},
 	{name: "Harbourline Logistics", number: "1002", domain: "harbourline.example",
-		contacts: []string{"Lea Hoffmann", "Tom Fischer"}},
+		street: "Kaistraße 21", postalCode: "43210", city: "Musterhafen", types: []string{"customer", "supplier-partner-external"},
+		contacts: []demoContact{
+			{name: "Lea Hoffmann", phone: "+49 40 66969 201", mobile: "+49 171 39200 21"},
+			{name: "Tom Fischer", phone: "+49 40 66969 202"},
+		}},
 	{name: "Fernhill Architects", number: "1003", domain: "fernhill.example",
-		contacts: []string{"Mia Schulz", "Paul Wagner"}},
+		street: "Farnweg 3", postalCode: "62345", city: "Musterberg", types: []string{"customer"},
+		contacts: []demoContact{
+			{name: "Mia Schulz", phone: "+49 89 99998 301", mobile: "+49 171 39200 31"},
+			{name: "Paul Wagner", phone: "+49 89 99998 302"},
+		}},
 }
+
+// demoCountry is where all of them are.
+var demoCountry = demoText{"demo.country", "Germany"}
 
 // demoLevel is the service level the demo's queue starts its tickets with: a
 // first answer within four hours, the next within a day, and a solution within
@@ -296,7 +321,7 @@ var demoItems = []demoItem{
 // demoWords is every text the demo writes, for the test that holds the
 // dictionaries to them.
 func demoWords() []demoText {
-	words := []demoText{demoLevel.name, demoLevel.description}
+	words := []demoText{demoCountry, demoLevel.name, demoLevel.description}
 
 	for _, c := range demoCategories {
 		words = append(words, c.name, c.description)

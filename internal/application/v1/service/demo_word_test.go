@@ -61,8 +61,8 @@ func TestTheDemosTimelineHasPassed(t *testing.T) {
 	contacts := map[string]bool{}
 
 	for _, o := range demoOrganisations {
-		for _, name := range o.contacts {
-			contacts[name] = true
+		for _, person := range o.contacts {
+			contacts[person.name] = true
 		}
 	}
 

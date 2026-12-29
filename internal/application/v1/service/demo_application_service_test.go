@@ -2,6 +2,8 @@ package service_test
 
 import (
 	"context"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -85,11 +87,18 @@ func newDemoWorld(t *testing.T) demoWorld {
 		WithServiceLevels(levels, calendars, func(context.Context) string { return "" })
 	templateRepo := memory.NewResponseTemplateRepository()
 	faqRepo := memory.NewFAQRepository()
+	fields := memory.NewDynamicFieldRepository()
+
+	_, _ = fields.Save(ctx, &model.DynamicField{Name: "Type", Label: "Type", Object: model.FieldOnOrganisation,
+		Type: model.DynamicMultiselect, Valid: true,
+		Options: []model.FieldOption{{Key: "customer", Label: "customer"},
+			{Key: "supplier-partner-external", Label: "supplier/partner (external)"}}})
 
 	w := demoWorld{
-		tickets:   tickets,
-		customers: service.NewCustomerApplicationService(customerRepos.Organisations, customerRepos.Contacts),
-		faq:       service.NewFAQApplicationService(faqRepo.Categories(), faqRepo.Articles(), users),
+		tickets: tickets,
+		customers: service.NewCustomerApplicationService(customerRepos.Organisations, customerRepos.Contacts).
+			WithDynamicFields(fields),
+		faq: service.NewFAQApplicationService(faqRepo.Categories(), faqRepo.Articles(), users),
 		templates: service.NewResponseTemplateApplicationService(templateRepo, tickets, service.MacroReferences{
 			Catalog: catalog, Customers: customerRepos, Queues: queues, Users: users,
 		}),
@@ -257,6 +266,50 @@ func TestTheDemoHoldsWhatNobodyHasReadYet(t *testing.T) {
 		if last.Sender != model.SenderCustomer || last.Channel != model.ChannelEmail || last.From == "" ||
 			!last.CreatedAt.Equal(w.now) {
 			t.Errorf("the newest article of %q is %+v, want the customer's message by mail", ticket.Title, last)
+		}
+	}
+}
+
+// The demo's customers say where they are, what they are and how they are reached, so that
+// their lists and their pages are filled - and nothing of it leads to anybody: a telephone
+// number is one of those kept for films, which no telephone answers.
+func TestTheDemosCustomersSayWhereTheyAreAndNobodyAnswersThere(t *testing.T) {
+	ctx := context.Background()
+	w := newDemoWorld(t)
+
+	if _, err := w.demo.Seed(ctx, "de"); err != nil {
+		t.Fatalf("seeding the demo: %v", err)
+	}
+
+	organisations, _, err := w.customers.ListOrganisations(ctx, service.CustomerListFilter{Limit: 50})
+	if err != nil || len(organisations) != 3 {
+		t.Fatalf("the demo's organisations are %d (%v), want three", len(organisations), err)
+	}
+
+	for _, o := range organisations {
+		fields, err := w.customers.OrganisationFields(ctx, o)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if o.Street == "" || o.PostalCode == "" || o.City == "" || o.Country != "Deutschland" || len(o.Domains) != 1 ||
+			!slices.Contains(fields["Type"], "customer") {
+			t.Errorf("%s is at %q, %q, %q, %q with the domains %v and is %v", o.Name, o.Street, o.PostalCode, o.City,
+				o.Country, o.Domains, fields["Type"])
+		}
+	}
+
+	contacts, _, err := w.customers.ListContacts(ctx, service.CustomerListFilter{Limit: 50})
+	if err != nil || len(contacts) != 6 {
+		t.Fatalf("the demo's contacts are %d (%v), want six", len(contacts), err)
+	}
+
+	kept := regexp.MustCompile(`^\+49 (30 23125 |40 66969 |89 99998 )\d{3}$`)
+	mobile := regexp.MustCompile(`^(\+49 171 39200 \d{2})?$`)
+
+	for _, contact := range contacts {
+		if !kept.MatchString(contact.Phone) || !mobile.MatchString(contact.Mobile) {
+			t.Errorf("%s is called at %q and %q, which are not numbers kept for films", contact.Name, contact.Phone, contact.Mobile)
 		}
 	}
 }
