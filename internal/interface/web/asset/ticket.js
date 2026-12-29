@@ -16,15 +16,15 @@ function ticketLink(id, words) {
 /**
  * Shows what an address names under the tickets: a ticket by its id, with the id of
  * one of its articles behind that the ticket at the article, and with "/edit" the
- * form correcting it; the form for another as "new" - and the list for anything
- * else, a form the reader may not have included.
+ * form correcting it; and the form for another as "new".
  */
 async function showTicketAt(record, how) {
   const [, id, part] = record.match(/^(\d+)(?:\/(edit|\d+))?$/) ?? [];
 
   if (part === 'edit') await correctTicket(id, how);
   else if (id) await openTicket(id, { ...how, article: part });
-  else if (record !== 'new' || !beginATicket(how)) switchView('tickets', how);
+  else if (record === 'new') beginATicket(how);
+  else showNothingAt('tickets', how);
 }
 
 /**

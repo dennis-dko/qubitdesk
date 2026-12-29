@@ -15,11 +15,16 @@ function teamsToOpenIn() {
 }
 
 /**
- * Shows the form a ticket is opened with, as it was left where one was begun,
- * and answers whether the reader may open one at all.
+ * Shows the form a ticket is opened with, as it was left where one was begun. Whoever may
+ * open one in no team is led to the list, and told.
  */
 function beginATicket(how) {
-  if (!teamsToOpenIn().length) return false;
+  if (!teamsToOpenIn().length) {
+    switchView('tickets', how);
+    toast(t('ticket.noTeam', 'You may not open a ticket in any team.'), 'error');
+
+    return;
+  }
 
   const form = $('#form-ticket');
 
@@ -30,31 +35,26 @@ function beginATicket(how) {
 
   switchView('tickets', { screen: 'ticket-form', record: 'new', ...how });
   form.elements.title.focus({ preventScroll: true });
-
-  return true;
 }
 
 /**
  * Shows the form holding a ticket to correct, as the server has it now - or as
- * it was left, where a correction of it was begun.
- *
- * Only where the reader's role works in its team, and the ticket itself
- * otherwise: the server answers any change to a ticket of a team only read as
- * not found, and a form that offers what the server refuses teaches somebody the
- * screen is broken.
+ * it was left, where a correction of it was begun. Whoever cannot work on the ticket
+ * is led to the ticket itself, and told.
  */
 async function correctTicket(id, { instead = false } = {}) {
   const answered = await readRecord('tickets', null, async () => {
     const ticket = await api(`/tickets/${id}`);
-    const works = can('tickets:write') && worksIn(ticket.queueId);
 
-    return [ticket, works ? (await api(`/tickets/assignees?queue=${ticket.queueId}`))?.items ?? [] : null];
+    return [ticket, canWorkOn(ticket) ? (await api(`/tickets/assignees?queue=${ticket.queueId}`))?.items ?? [] : null];
   });
   if (!answered) return;
 
   const [ticket, assignees] = answered;
 
   if (!assignees) {
+    toast(can('tickets:write') && worksIn(ticket.queueId) ? wentOnElsewhere()
+      : t('ticket.readOnly', 'You may read this ticket, but not change it.'), 'error');
     await openTicket(ticket.id, { instead: true });
 
     return;

@@ -103,8 +103,8 @@ func TestTheSettingsScreenFillsTheTelemetryCardAndTheOnesAfterIt(t *testing.T) {
 // it.
 //
 // The tabs are hidden by data-perm, and most ways to a screen were already
-// covered by that: the address bar and the remembered screen go through
-// startingView, which only accepts a view whose tab is visible, and the tour
+// covered by that: the address bar goes through goTo and the remembered screen
+// through startingView, which only accept a view whose tab is visible, and the tour
 // drops steps whose permission the reader lacks. Checked, rather than assumed -
 // the first version of this case asserted the address bar was a way in, and it
 // was not.

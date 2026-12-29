@@ -117,6 +117,8 @@ func TestAnAccountOnItsInitialPasswordIsShownOnlyWhatItCanUse(t *testing.T) {
 	// release banner's once did.
 	p.run("press the title", p.click("#app-title"))
 	p.run("ask for the tickets", chromedp.Evaluate(`switchView('tickets')`, nil))
+	p.goToAddress("tickets")
+	p.waitWhereItLeads("the tickets' address", "settings #settings", "")
 
 	if !p.visible("#view-settings") || p.visible("#view-welcome") || p.visible("#view-tickets") {
 		t.Error("a screen out of reach opened for the account on its initial password")

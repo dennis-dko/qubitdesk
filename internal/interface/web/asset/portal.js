@@ -205,10 +205,10 @@ function forgetThePortal() {
 
 // ------------------------------------------------------------- the open ticket
 
-/** Shows what an address names under the portal: a ticket by its id, and the list for anything else. */
+/** Shows what an address names under the portal: a ticket by its id. */
 async function showPortalTicketAt(record, how) {
   if (/^\d+$/.test(record)) await openPortalTicket(record, how);
-  else switchView('portal', how);
+  else showNothingAt('portal', how);
 }
 
 /** Opens one of the customer's tickets on its own screen; see readRecord and showRecord for how. */
@@ -265,7 +265,7 @@ function drawPortalTicket(ticket, articles) {
   $('#form-portal-answer').hidden = !ticket.answerable;
   $('#portal-no-answer').hidden = ticket.answerable;
   $('#portal-no-answer').textContent = ticket.answerable ? '' : ticket.stateType === 'merged'
-    ? t('portal.wentOn', 'This ticket was merged into another one, where the conversation goes on.')
+    ? wentOnElsewhere()
     : t('portal.noAnswer', 'This ticket takes no more answers. If something is still open, open a new one.');
 }
 

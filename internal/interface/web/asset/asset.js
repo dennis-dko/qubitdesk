@@ -25,8 +25,8 @@ function canChangeAsset({ classId }) {
 /**
  * Shows what an address names under the assets: an asset by its id, with "/edit" behind that the
  * form that changes it, with "/copy" the form for one like it and with a number the version it
- * is of; the form for another as "new" - and the list for anything else. `query` is what is
- * asked for behind the address, which is the class of one to add.
+ * is of; and the form for another as "new". `query` is what is asked for behind the address,
+ * which is the class of one to add.
  */
 async function showAssetAt(record, how, query) {
   const [, id, part] = record.match(/^(\d+)(?:\/(edit|copy|\d+))?$/) ?? [];
@@ -34,7 +34,7 @@ async function showAssetAt(record, how, query) {
   if (part === 'edit') await correctAsset(id, how);
   else if (part === 'copy' || record === 'new') await beginAnAsset({ ...how, copied: id, query });
   else if (id) await openAsset(id, { ...how, version: part });
-  else switchView('assets', how);
+  else showNothingAt('assets', how);
 }
 
 /**

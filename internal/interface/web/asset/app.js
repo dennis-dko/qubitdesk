@@ -25405,8 +25405,8 @@ function wireKeyCaps() {
 // when that one takes a permission the reader has not got.
 //
 // Most ways in were already covered, and it is worth saying which rather than
-// implying they were not. The address bar and the remembered screen both go
-// through startingView, which only accepts a view whose tab is visible; the tour
+// implying they were not. The address bar goes through goTo and the remembered
+// screen through startingView, which only accept a view whose tab is visible; the tour
 // drops steps whose permission the reader lacks; the rest are reached from
 // inside a screen somebody already has.
 //
@@ -25617,13 +25617,12 @@ function viewIsOffered(name) {
 }
 
 /**
- * The view to open: the one an address asks for when it is real and permitted, then
- * the one this person was last on, and otherwise the greeting.
+ * The view to open where no address names one: the one this person was last on, and
+ * otherwise the greeting.
  *
- * Checked against the tabs rather than trusted, because neither the address nor the
- * remembered name is anything more than a string that was true once - the address is
- * whatever was typed or bookmarked, and a remembered screen may belong to a tab
- * this account has since lost, or one that stopped existing between releases.
+ * Checked against the tabs rather than trusted, because a remembered name is nothing
+ * more than a string that was true once: it may belong to a tab this account has since
+ * lost, or to one that stopped existing between releases.
  *
  * The greeting has no tab of its own, so it is permitted by name: it asks for no
  * right, because it only ever says what this person already has. It is where a
@@ -25631,13 +25630,10 @@ function viewIsOffered(name) {
  * somebody who was working somewhere goes back to it instead, which is the point
  * of remembering.
  */
-function startingView(wanted) {
-  if (viewIsOffered(wanted)) return wanted;
-
+function startingView() {
   const last = rememberedView();
-  if (viewIsOffered(last)) return last;
 
-  return 'welcome';
+  return viewIsOffered(last) ? last : 'welcome';
 }
 
 /** The first place to go that the reader is offered, and My account where there is none. */

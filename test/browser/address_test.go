@@ -237,6 +237,87 @@ func TestTheTicketListsAddressSaysWhatItShows(t *testing.T) {
 	}
 }
 
+// An address that does not open says why, and leads to the nearest place there is: one of a
+// place that none of the reader's roles opens, by what the menu calls it, one that names
+// nothing there is, and the form for what the reader may only read. A link to one leaves the
+// reader where they are. What nobody asked for is not spoken of: an address naming nothing at
+// all, and the screen the account was last on where there is none of that name any more.
+func TestAnAddressThatDoesNotOpenSaysWhy(t *testing.T) {
+	t.Parallel()
+
+	const (
+		closed   = "You cannot open “%s”: none of your roles has the right to."
+		nothing  = "There is nothing at this address."
+		noTeam   = "You may not open a ticket in any team."
+		readOnly = "You may read this ticket, but not change it."
+	)
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
+		await send('/tickets', { title: 'Alpha printer', queueId: desk.id, body: 'It jams.' });`)
+	p.becomeColleague("Ticket Reader", "Ticket Agent (Service Desk)", "Agent User")
+	p.run("the tickets", p.openScreen("tickets"))
+
+	for _, c := range []struct{ address, leads, says string }{
+		{"assets", "tickets #tickets", fmt.Sprintf(closed, "Assets")},
+		{"assets/2/edit", "tickets #tickets", fmt.Sprintf(closed, "Assets")},
+		{"assetsetup", "tickets #tickets", fmt.Sprintf(closed, "Settings › Assets")},
+		{"administration", "tickets #tickets", fmt.Sprintf(closed, "Settings")},
+		{"portal/1", "tickets #tickets", fmt.Sprintf(closed, "My tickets")},
+		{"reviews", "tickets #tickets", nothing},
+		{`"]%`, "tickets #tickets", nothing},
+		{"tickets/1/nonsense", "tickets #tickets", nothing},
+		{"tickets/new", "tickets #tickets", noTeam},
+		{"tickets/1/edit", "ticket #tickets/1", readOnly},
+		{"overview/1", "overview #overview", nothing},
+		{"", "overview #overview", ""},
+	} {
+		p.run("clear what was said", chromedp.Evaluate("document.querySelector('#toast').replaceChildren()", nil))
+		p.goToAddress(c.address)
+		p.waitWhereItLeads("#"+c.address+" typed", c.leads, c.says)
+
+		p.run("stand on "+c.address, chromedp.Evaluate(
+			"history.replaceState(null, '', location.pathname + "+jsString("#"+c.address)+")", nil))
+		p.reload()
+		p.waitWhereItLeads("#"+c.address+" loaded", c.leads, c.says)
+	}
+
+	p.goToAddress("tickets/1")
+	p.waitWhereItLeads("the ticket", "ticket #tickets/1", "")
+	p.run("follow a link to the assets", chromedp.Evaluate(
+		"(() => { const link = el('a', { href: '#assets' }); $('#view-ticket').append(link); link.click(); })()", nil))
+	p.waitWhereItLeads("a link to the assets", "ticket #tickets/1", fmt.Sprintf(closed, "Assets"))
+
+	p.run("remember a screen that is gone", chromedp.Evaluate(
+		"localStorage.setItem('qubitdesk_view_' + me.user.id, 'reviews'); history.replaceState(null, '', location.pathname)", nil))
+	p.reload()
+	p.waitWhereItLeads("a page opened on nothing", "welcome #welcome", "")
+}
+
+// waitWhereItLeads waits for the screen and the address a way leads to and for what is said
+// on arriving. Where nothing is to be said that is read once: waited for, it is true as soon
+// as whatever was said has faded.
+func (p *page) waitWhereItLeads(way, leads, says string) {
+	p.t.Helper()
+
+	const said = `[...document.querySelectorAll('#toast .toast-text')].map((note) => note.textContent).join(' ')`
+
+	if says != "" {
+		p.waitEvaluates("where "+way+" leads", screenAndAddress+" + ' ' + "+said, leads+" "+says)
+
+		return
+	}
+
+	p.waitEvaluates("where "+way+" leads", screenAndAddress, leads)
+
+	var read string
+
+	if p.run("read what "+way+" says", chromedp.Evaluate(said, &read)); read != "" {
+		p.t.Errorf("%s says %q, want nothing", way, read)
+	}
+}
+
 // An address opened by somebody not signed in waits for them: what a link sent
 // to them names is what they see once they are, whether the page was loaded with
 // it or had the sign-in form up already.

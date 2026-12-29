@@ -12,8 +12,8 @@ import (
 
 // A ticket is merged into another from its card: the ticket to merge into is
 // found by its words, the merge is confirmed, and the ticket it went into opens
-// holding both tickets' articles, while the merged one says where it went and
-// offers no second merge.
+// holding both tickets' articles, while the merged one says where it went, offers no
+// second merge and is not corrected any more, by its form's address either.
 func TestATicketIsMergedFromItsCard(t *testing.T) {
 	t.Parallel()
 
@@ -66,4 +66,9 @@ func TestATicketIsMergedFromItsCard(t *testing.T) {
 	if p.visible("#form-ticket-merge") || p.visible("#ticket-merge") {
 		t.Error("the merged ticket offers to be merged again")
 	}
+
+	p.goToAddress(fmt.Sprintf("tickets/%d/edit", made.Again))
+	p.waitForText("#toast", "This ticket was merged into another one, where the conversation goes on.")
+	p.waitEvaluates("where the address of its form leads", "document.querySelector('.view:not([hidden])').id + ' ' + location.hash",
+		fmt.Sprintf("view-ticket #tickets/%d", made.Again))
 }

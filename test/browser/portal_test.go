@@ -133,6 +133,10 @@ func TestACustomerOpensAndAnswersATicketInThePortal(t *testing.T) {
 	if left := p.text(`[data-files-of="portal-answer-attach"]`); left != "" {
 		t.Errorf("after the answer was sent its form still names %q", left)
 	}
+
+	p.goToAddress("portal/nonsense")
+	p.waitForText("#toast", "There is nothing at this address.")
+	p.waitEvaluates("where an address naming no ticket leads", screenAndAddress, "portal #portal")
 }
 
 // The walk through takes a customer over the portal's screen as well, every step

@@ -247,6 +247,11 @@ function foldEveryCard(section) {
   for (const card of cards) card.open = !out;
 }
 
+/** Says of a ticket that was merged that its conversation has gone on in another. */
+function wentOnElsewhere() {
+  return t('ticket.wentOn', 'This ticket was merged into another one, where the conversation goes on.');
+}
+
 /**
  * Leads to an article of a conversation: its card is opened and gone to, with what would hide
  * it taken back - the conversation folded away, or a bar that leaves the article out. One the

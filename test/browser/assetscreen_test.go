@@ -404,6 +404,9 @@ func TestAnAssetsAddressLeadsToWhatItNames(t *testing.T) {
 			}
 		}
 	}
+
+	p.goToAddress("assets/nonsense")
+	p.waitForText("#toast", "There is nothing at this address.")
 }
 
 // The asset opened last is the one shown. An open answered later than the one after it drew

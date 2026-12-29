@@ -101,20 +101,42 @@ function addressOfTheList(place) {
   return pathOf(from) === place ? from : addressOf(place);
 }
 
-/**
- * Goes to what an address names: a record, or a place on what it is asked for,
- * where the place is offered to the reader - and otherwise the screen this reader
- * starts on.
- */
+/** Goes to what an address names: a record, or a place on what it is asked for. */
 async function goTo(address, how) {
   const path = pathOf(address);
   const query = address.slice(path.length + 1);
   const [place, ...record] = path.split('/');
-  const offered = viewIsOffered(place);
 
-  if (offered && record.length && RECORD_SCREENS[place]) await RECORD_SCREENS[place].show(record.join('/'), how, query);
-  else if (offered && !record.length && ASKED_PLACES[place]) await ASKED_PLACES[place].show(query, how);
-  else switchView(startingView(place), how);
+  if (!viewIsOffered(place)) turnAway(address, place, how);
+  else if (record.length && RECORD_SCREENS[place]) await RECORD_SCREENS[place].show(record.join('/'), how, query);
+  else if (record.length) showNothingAt(place, how);
+  else if (ASKED_PLACES[place]) await ASKED_PLACES[place].show(query, how);
+  else switchView(place, how);
+}
+
+/**
+ * Says why the place an address names does not open, and leaves the reader where they are -
+ * or, where the address bar names it already, on the screen they start on. An address that is
+ * empty asked for nothing, and while the initial password stands its banner says why.
+ */
+function turnAway(address, place, how) {
+  if (!addressShown || currentAddress() !== addressShown) switchView(startingView(), how);
+  if (address && !initialPasswordPending()) toast(whyNotOffered(place), 'error');
+}
+
+/** Why a place is not offered to the reader: no role of theirs opens it, or there is none of that name. */
+function whyNotOffered(place) {
+  const named = $$('.tab').find((tab) => tab.dataset.view === place)?.textContent.trim();
+  if (!named) return t('address.nothing', 'There is nothing at this address.');
+
+  return fillIn(t('address.closed', 'You cannot open “{0}”: none of your roles has the right to.'),
+    [isSettingsArea(place) ? `${t('nav.admin', 'Settings')} › ${named}` : named]);
+}
+
+/** Shows a place for an address naming nothing in it, and says so. */
+function showNothingAt(place, how) {
+  switchView(place, how);
+  toast(t('address.nothing', 'There is nothing at this address.'), 'error');
 }
 
 /**
