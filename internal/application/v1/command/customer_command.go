@@ -24,6 +24,9 @@ type OrganisationCommand struct {
 	// Fields sets the dynamic fields it names, by name: the values each is to
 	// hold, none to clear it. A field it does not name is left as it is.
 	Fields map[string][]string
+
+	// Version is the organisation as the change was made to it, as an article's is.
+	Version string
 }
 
 // ContactCommand creates a contact or changes one. Creating needs a last name;
@@ -70,4 +73,7 @@ type ContactCommand struct {
 
 	// Fields sets the dynamic fields it names, as an organisation's does.
 	Fields map[string][]string
+
+	// Version is the contact as the change was made to it, as an article's is.
+	Version string
 }

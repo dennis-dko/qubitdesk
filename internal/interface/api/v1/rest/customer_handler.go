@@ -6,6 +6,7 @@ import (
 	"gofr.dev/pkg/gofr"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
@@ -51,9 +52,11 @@ type OrganisationResponse struct {
 	ValidityResponse
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Fields are the values of its dynamic fields by field name, on an answer
-	// about one organisation rather than a page of them.
-	Fields map[string][]string `json:"fields,omitempty"`
+	// Fields are the values of its dynamic fields by field name, and Version is what a
+	// change of it is sent back with, on an answer about one organisation rather than a
+	// page of them. See common.OrganisationVersion.
+	Fields  map[string][]string `json:"fields,omitempty"`
+	Version string              `json:"version,omitempty"`
 }
 
 // OrganisationRequest creates or changes an organisation; on a change an absent
@@ -73,6 +76,9 @@ type OrganisationRequest struct {
 
 	// Fields sets the dynamic fields it names; one it does not name is left.
 	Fields map[string][]string `json:"fields"`
+
+	// Version is what the change was made to; see OrganisationResponse.
+	Version string `json:"version"`
 }
 
 // ContactOrganisation is an organisation a contact belongs to, named.
@@ -119,9 +125,9 @@ type ContactResponse struct {
 	SeesOrganisation bool      `json:"seesOrganisation"`
 	CreatedAt        time.Time `json:"createdAt"`
 
-	// Fields are the values of its dynamic fields by field name, on an answer
-	// about one contact rather than a page of them.
-	Fields map[string][]string `json:"fields,omitempty"`
+	// Fields and Version are the contact's as an organisation's are.
+	Fields  map[string][]string `json:"fields,omitempty"`
+	Version string              `json:"version,omitempty"`
 }
 
 // ContactRequest creates or changes a contact; on a change an absent field is
@@ -152,6 +158,9 @@ type ContactRequest struct {
 
 	// Fields sets the dynamic fields it names; one it does not name is left.
 	Fields map[string][]string `json:"fields"`
+
+	// Version is what the change was made to; see ContactResponse.
+	Version string `json:"version"`
 }
 
 // PortalAccessRequest gives a contact the portal: the initial password the
@@ -187,7 +196,7 @@ func newContactResponse(c *model.Contact, organisations map[uint]string, portal 
 }
 
 // contactResponse answers with one contact, naming its organisation, with its
-// fields' values.
+// fields' values and the version a change of it is made to.
 func (h *CustomerHandler) contactResponse(c *gofr.Context, contact *model.Contact) (any, error) {
 	names, err := h.customers.OrganisationNames(c, []*model.Contact{contact})
 	if err != nil {
@@ -205,12 +214,13 @@ func (h *CustomerHandler) contactResponse(c *gofr.Context, contact *model.Contac
 	}
 
 	answer := newContactResponse(contact, names, portal)
-	answer.Fields = fields
+	answer.Fields, answer.Version = fields, common.ContactVersion(contact)
 
 	return answer, nil
 }
 
-// organisationResponse answers with one organisation, with its fields' values.
+// organisationResponse answers with one organisation, with its fields' values and
+// the version a change of it is made to.
 func (h *CustomerHandler) organisationResponse(c *gofr.Context, organisation *model.Organisation) (any, error) {
 	fields, err := h.customers.OrganisationFields(c, organisation)
 	if err != nil {
@@ -218,7 +228,7 @@ func (h *CustomerHandler) organisationResponse(c *gofr.Context, organisation *mo
 	}
 
 	answer := newOrganisationResponse(organisation)
-	answer.Fields = fields
+	answer.Fields, answer.Version = fields, common.OrganisationVersion(organisation)
 
 	return answer, nil
 }
@@ -445,7 +455,7 @@ func (r OrganisationRequest) command() command.OrganisationCommand {
 		Name: r.Name, Number: r.Number,
 		Street: r.Street, PostalCode: r.PostalCode, City: r.City, Country: r.Country,
 		URL: r.URL, Note: r.Note, Domains: r.Domains,
-		Valid: r.Valid, Validity: r.validity(), Fields: r.Fields,
+		Valid: r.Valid, Validity: r.validity(), Fields: r.Fields, Version: r.Version,
 	}
 }
 
@@ -456,6 +466,6 @@ func (r ContactRequest) command() command.ContactCommand {
 		Street: r.Street, PostalCode: r.PostalCode, City: r.City, Country: r.Country, Note: r.Note,
 		OrganisationID: r.OrganisationID, ClearOrganisation: r.ClearOrganisation, OrganisationIDs: r.OrganisationIDs,
 		Valid: r.Valid, Validity: r.validity(),
-		SeesOrganisation: r.SeesOrganisation, Fields: r.Fields,
+		SeesOrganisation: r.SeesOrganisation, Fields: r.Fields, Version: r.Version,
 	}
 }

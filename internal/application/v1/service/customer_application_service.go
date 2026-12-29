@@ -4,11 +4,13 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/net/idna"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
@@ -60,6 +62,10 @@ type CustomerApplicationService struct {
 	organisations repository.OrganisationRepository
 	contacts      repository.ContactRepository
 	now           func() time.Time
+
+	// edits lets one change at a time compare the version it was made to and write; see
+	// common.RequireUnchanged.
+	edits sync.Mutex
 
 	// accounts are what a contact's portal account is made with and erased
 	// with; nil keeps the contacts alone - see WithPortalAccounts.
@@ -142,8 +148,15 @@ func (s *CustomerApplicationService) UpdateOrganisation(
 	id uint,
 	cmd command.OrganisationCommand,
 ) (*model.Organisation, error) {
+	s.edits.Lock()
+	defer s.edits.Unlock()
+
 	organisation, err := s.GetOrganisation(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := common.RequireUnchanged(cmd.Version, common.OrganisationVersion(organisation)); err != nil {
 		return nil, err
 	}
 
@@ -224,8 +237,15 @@ func (s *CustomerApplicationService) UpdateContact(
 	id uint,
 	cmd command.ContactCommand,
 ) (*model.Contact, error) {
+	s.edits.Lock()
+	defer s.edits.Unlock()
+
 	contact, err := s.GetContact(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := common.RequireUnchanged(cmd.Version, common.ContactVersion(contact)); err != nil {
 		return nil, err
 	}
 

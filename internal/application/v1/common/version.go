@@ -63,6 +63,20 @@ func FAQArticleVersion(article *model.FAQArticle) string {
 		article.Visibility, article.Language, article.Valid, article.InvalidForNow)
 }
 
+// OrganisationVersion is the Version of an organisation: everything its form changes.
+func OrganisationVersion(o *model.Organisation) string {
+	return Version(o.Name, o.Number, o.Street, o.PostalCode, o.City, o.Country, o.URL, o.Note, o.Domains,
+		o.Valid, o.InvalidForNow, o.Fields)
+}
+
+// ContactVersion is the Version of a contact: everything its form changes, which is not
+// the account it signs in with.
+func ContactVersion(c *model.Contact) string {
+	return Version(c.Title, c.FirstName, c.LastName, c.Email, c.OtherEmails, c.Phone, c.Mobile, c.Fax,
+		c.Street, c.PostalCode, c.City, c.Country, c.Note, c.OrganisationID, c.OrganisationIDs,
+		c.Valid, c.InvalidForNow, c.SeesOrganisation, c.Fields)
+}
+
 // RoleVersion is the Version of a role: its name, its description and its
 // rights, in either order.
 func RoleVersion(role *model.Role) string {
