@@ -6,6 +6,8 @@ import (
 	"context"
 	"testing"
 
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/css"
 	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 )
@@ -17,7 +19,10 @@ import (
 // pointer that hovers.
 //
 // The tap is made with touch events, not a click, because a click from the
-// protocol arrives as a mouse and a mouse is allowed its hover look.
+// protocol arrives as a mouse and a mouse is allowed its hover look. What it
+// leaves hovered is held so by the case: a telephone keeps it until something else
+// is touched, but Chrome tapped by the protocol takes it off again with the next
+// frame that changes the layout, before the question arrived or after it.
 func TestATappedButtonLooksAsItDidOnceTheFingerLifts(t *testing.T) {
 	t.Parallel()
 
@@ -41,6 +46,15 @@ func TestATappedButtonLooksAsItDidOnceTheFingerLifts(t *testing.T) {
 		Color      string `json:"color"`
 		Transform  string `json:"transform"`
 		Hovered    bool   `json:"hovered"`
+	}
+
+	var button []*cdp.Node
+
+	p.run("find the button", css.Enable(),
+		chromedp.Nodes(`#form-faq-search button[type="submit"]`, &button, chromedp.ByQuery))
+
+	hold := func(states ...string) {
+		p.run("hold the button in a state", css.ForcePseudoState(button[0].NodeID, append([]string{}, states...)))
 	}
 
 	read := func() look {
@@ -86,12 +100,15 @@ func TestATappedButtonLooksAsItDidOnceTheFingerLifts(t *testing.T) {
 			return input.DispatchTouchEvent(input.TouchEnd, []*input.TouchPoint{}).Do(ctx)
 		}))
 
+		hold("hover")
+
 		after := read()
 
-		// The tap has to have left the button hovered, or this case is not
-		// looking at the state the fault lived in.
+		hold()
+
+		// Or this case is not looking at the state the fault lived in.
 		if !after.Hovered {
-			t.Fatalf("%s: the tap did not leave the button hovered, so nothing here asks the question", theme)
+			t.Fatalf("%s: the button is not held hovered, so nothing here asks the question", theme)
 		}
 
 		if after.Background != rest.Background || after.Color != rest.Color || after.Transform != rest.Transform {
