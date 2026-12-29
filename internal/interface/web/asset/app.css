@@ -1731,20 +1731,20 @@ th.pick {
   z-index: 2;
 }
 
-/* The arrow takes no room of its own: it sits in the heading's right-hand
- * padding. Beside every heading it widened each column, and the accounts table,
+/* The arrow takes no room of its own: it stands behind the heading's last word,
+ * which leaves it the heading's right-hand padding where the word fills the
+ * column. With room of its own it widened each column, and the accounts table,
  * eight columns in a card that just holds them, came out 30 pixels wider than
- * its card in the faces CI draws with. Faint under the pointer or the focus,
- * so a heading says it sorts before it is pressed, and drawn whole once its
- * column is the one sorted by. */
+ * its card in the faces CI draws with; and at the end of a wide column it read
+ * as the next heading's. Faint under the pointer or the focus, so a heading
+ * says it sorts before it is pressed, and drawn whole once its column is the
+ * one sorted by. */
 th.sortable::after {
   content: '\2195';
   font-size: 11px;
+  margin: 1px 0 0 3px;
   opacity: 0;
   position: absolute;
-  right: 0;
-  top: 50%;
-  transform: translateY(-50%);
 }
 
 th.sortable:focus-within::after { opacity: 0.45; }

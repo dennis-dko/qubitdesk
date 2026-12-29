@@ -223,3 +223,45 @@ func TestTheChangeLogSortsByTheMomentAcrossPages(t *testing.T) {
 		t.Errorf("%d headings offer to sort a list the server cannot sort by them", got)
 	}
 }
+
+// The arrow of a heading stands right behind its last word, whether its column is wide, just
+// holds the word or has it folded over two lines. At the end of a wide column it read as the next
+// heading's.
+func TestTheArrowOfAHeadingStandsBehindItsLastWord(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(theHarboursCustomers)
+
+	const away = `[...document.querySelectorAll('.view:not([hidden]) th.sortable')].filter((th) => th.checkVisibility()).map((th) => {
+		const word = document.createRange();
+		word.selectNodeContents(th.firstChild);
+		const last = [...word.getClientRects()].at(-1);
+		const drawn = getComputedStyle(th, '::after');
+		const box = th.getBoundingClientRect();
+		const [left, top] = ['left', 'top'].map((side) => Math.round(box[side] + parseFloat(drawn[side]) + parseFloat(drawn['margin-' + side]) - (side === 'left' ? last.right : last.top)));
+
+		return left >= 0 && left <= 6 && Math.abs(top) <= 6 ? '' : th.firstChild.data.trim() + ' ' + left + ', ' + top;
+	}).filter(Boolean).join(' | ')`
+
+	for _, width := range []int64{1920, 1000, 700} {
+		p.run("a window", chromedp.EmulateViewport(width, 900))
+
+		for _, view := range []string{"customers", "tickets"} {
+			p.goToAddress(view)
+			p.waitShown(".view:not([hidden]) th.sortable")
+			p.drawn()
+
+			var wrong string
+
+			if p.run("where the arrows stand", chromedp.Evaluate(away, &wrong)); wrong != "" {
+				t.Errorf("in a window %d pixels wide these headings of the %s have their arrow away from their last word: %s", width, view, wrong)
+			}
+		}
+	}
+
+	if sorts := p.count(".view:not([hidden]) th.sortable"); sorts < 5 {
+		t.Errorf("only %d headings were looked at", sorts)
+	}
+}
