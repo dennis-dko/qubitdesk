@@ -9,12 +9,17 @@
 /** The ticket the form was filled with to correct it, or nobody while it opens one. */
 let ticketCorrected = null;
 
+/** The teams the reader may open a ticket in: those still offered that a role of theirs works in. */
+function teamsToOpenIn() {
+  return can('tickets:create') ? cache.ticketQueues.filter(({ valid, reach }) => valid && reach === 'write') : [];
+}
+
 /**
  * Shows the form a ticket is opened with, as it was left where one was begun,
  * and answers whether the reader may open one at all.
  */
 function beginATicket(how) {
-  if (!can('tickets:create')) return false;
+  if (!teamsToOpenIn().length) return false;
 
   const form = $('#form-ticket');
 

@@ -3,6 +3,8 @@
 package browser
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/chromedp/chromedp"
@@ -70,7 +72,8 @@ func TestTheBarBeginsARecordOfThePlaceOnShow(t *testing.T) {
 }
 
 // Behind the plus any other record is begun from wherever the reader is, at the place it
-// is kept at, and the keyboard goes back to where it was once that is given up.
+// is kept at, and the keyboard goes back to where it was once that is given up. Nor does it
+// lose its line to the page being read again while the choice is open, as it is after a save.
 func TestAnyRecordIsBegunFromWhereverTheReaderIs(t *testing.T) {
 	t.Parallel()
 
@@ -82,6 +85,15 @@ func TestAnyRecordIsBegunFromWhereverTheReaderIs(t *testing.T) {
 		chromedp.KeyEvent(kb.ArrowDown), chromedp.WaitVisible("#create-menu", chromedp.ByID),
 		chromedp.KeyEvent(kb.ArrowDown), chromedp.KeyEvent(kb.ArrowDown), chromedp.KeyEvent(kb.ArrowDown))
 	p.waitEvaluates("the line the keyboard is on", `document.activeElement.textContent.trim()`, "Contact")
+
+	var line string
+
+	p.awaitJSON(`refreshAll().then(() => document.activeElement.textContent.trim().slice(0, 40))`, &line)
+
+	if line != "Contact" {
+		t.Errorf("the page was read again under the open choice, and the keyboard is on %q, want the line it was on", line)
+	}
+
 	p.run("choose it", chromedp.KeyEvent(kb.Enter), chromedp.WaitVisible("#form-contact", chromedp.ByID))
 	p.waitEvaluates("where the keyboard is", `document.activeElement.closest('form')?.getAttribute('id') ?? ''`, "form-contact")
 
@@ -96,12 +108,17 @@ func TestAnyRecordIsBegunFromWhereverTheReaderIs(t *testing.T) {
 }
 
 // Only what the account may make is offered: no choice where it is one kind of record, and
-// nothing at all, by the key no more than by the bar, where it is none.
+// nothing at all, by the key no more than by the bar, where it is none - a ticket to whoever
+// works in no team but one that is retired, and an asset to whoever maintains none of the
+// classes. The tour shows the form for a ticket to whoever may open one.
 func TestTheBarOffersOnlyWhatTheAccountMayMake(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
+	p.makeThroughTheAPI(`const keeper = await send('/roles', { name: 'Old desk', permissions: ['tickets:read', 'tickets:create'] });
+		const desk = await send('/queues', { name: 'Old desk', access: [{ roleId: keeper.id, level: 'write' }] });
+		await api('/queues/' + desk.id, { method: 'PUT', body: JSON.stringify({ validity: 'invalid' }) });`)
 
 	for _, account := range []struct {
 		email  string
@@ -111,6 +128,7 @@ func TestTheBarOffersOnlyWhatTheAccountMayMake(t *testing.T) {
 		{"opens@example.com", []string{"Ticket Agent", "Agent User"}, "Ticket | New: Ticket | #tickets/new | no choice"},
 		{"keeps@example.com", []string{"Customer Manager", "Ticket Reader", "Agent User"},
 			"Organisation | New: Organisation | #customers | Organisation, Contact"},
+		{"waits@example.com", []string{"Old desk", "Ticket Reader", "Asset Maintainer Base Permission", "Agent User"}, "nothing"},
 		{"reads@example.com", []string{"Ticket Reader", "Agent User"}, "nothing"},
 	} {
 		p.createAccount(t, account.email, "what-they-may-make-1", account.roles...)
@@ -122,16 +140,17 @@ func TestTheBarOffersOnlyWhatTheAccountMayMake(t *testing.T) {
 
 		p.run("the tickets", p.openScreen("tickets"))
 		p.waitEvaluates("what the bar offers "+account.email, whatTheBarBegins, account.begins)
+		p.waitEvaluates("whether the tour shows the form for a ticket to "+account.email,
+			`String(applicableTourSteps().some((step) => step.target === '#form-ticket'))`,
+			strconv.FormatBool(strings.Contains(account.begins, "#tickets/new")))
 
 		if account.begins == "nothing" {
 			p.pressOnThePage("n")
 			p.settled()
 
 			if view := p.shownView(); view != "tickets" {
-				t.Errorf("N led somebody who may make nothing to %q", view)
+				t.Errorf("N led %s, who may make nothing, to %q", account.email, view)
 			}
-
-			break
 		}
 
 		p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))

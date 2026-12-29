@@ -10,18 +10,19 @@
  * list them: the place a record of it is kept at with the search over them there, the rights
  * reading and making one take, the mark and the names it goes by, and the address of the
  * form one is made with - or, while its form has none, the button at its place that brings
- * the form up. Where the list at its place can be asked for words, `finds` asks it.
+ * the form up. `within` answers what one can be made in, where the right alone does not say
+ * that there is any, and where the list at its place can be asked for words, `finds` asks it.
  */
 const BAR_OBJECTS = [
   {
     kind: 'ticket', place: 'tickets', search: '#form-ticket-filter',
-    reads: 'tickets:read', makes: 'tickets:create', address: 'tickets/new',
+    reads: 'tickets:read', makes: 'tickets:create', within: () => teamsToOpenIn(), address: 'tickets/new',
     icon: 'icon-tickets', name: () => t('entity.ticket', 'Ticket'), all: () => t('nav.tickets', 'Tickets'),
     finds: (words) => openTicketList(new URLSearchParams({ text: words }).toString()),
   },
   {
     kind: 'asset', place: 'assets', search: '#form-asset-search',
-    reads: 'assets:read', makes: 'assets:write', address: 'assets/new',
+    reads: 'assets:read', makes: 'assets:write', within: () => classesToAddTo(), address: 'assets/new',
     icon: 'icon-assets', name: () => t('entity.asset', 'Asset'), all: () => t('nav.assets', 'Assets'),
     finds: (words) => assetList.open(new URLSearchParams({ q: words }).toString()),
   },
@@ -77,6 +78,11 @@ function barGroup(said, lines, does = null) {
     el('p', { class: 'row-menu-head', 'aria-hidden': 'true', text: said }), ...lines, does);
 }
 
+/** Draws the lines of one of the bar's menus - not under somebody choosing from it, whose focus would go with the line it is on. */
+function drawBarMenu(menu, lines) {
+  if (rowMenuOpen?.menu !== menu) menu.replaceChildren(...lines);
+}
+
 /** Draws what the bar begins and looks for from here. */
 function drawTheQuickBar() {
   offerWhatToBegin();
@@ -92,9 +98,9 @@ function followThePlace() {
 
 // ------------------------------------------------------------------- begin
 
-/** The kinds of record this account may begin: at a place it is offered, with the right to make one there. */
+/** The kinds of record this account may begin: at a place it is offered, with the right to make one and something to make it in. */
 function objectsToBegin() {
-  return BAR_OBJECTS.filter(({ place, makes }) => can(makes) && viewIsOffered(place));
+  return BAR_OBJECTS.filter(({ place, makes, within }) => can(makes) && viewIsOffered(place) && (!within || within().length));
 }
 
 /** What the bar begins here: a record of the place on show, or else the first this account may begin at all. */
@@ -137,7 +143,7 @@ function offerWhatToBegin() {
   $('span', link).textContent = here.name();
 
   $('#create').classList.toggle('many', objects.length > 1);
-  $('#create-menu').replaceChildren(...objects.map((object) => barLine(object, object.name(), {
+  drawBarMenu($('#create-menu'), objects.map((object) => barLine(object, object.name(), {
     'data-new': object.kind,
     onclick: () => beginARecord(object).catch((err) => toastFailure(err)),
   })));
@@ -178,7 +184,7 @@ function offerTheSearch() {
   choice.replaceChildren(spriteIcon(here.icon), spriteIcon('icon-next', 'menu-arrow'));
 
   form.classList.toggle('many', objects.length > 1);
-  $('#search-in-menu').replaceChildren(...objects.map((object) => barLine(object, object.all(), {
+  drawBarMenu($('#search-in-menu'), objects.map((object) => barLine(object, object.all(), {
     role: 'menuitemradio',
     'aria-checked': String(object === here),
     'data-search': object.kind,

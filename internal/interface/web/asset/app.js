@@ -18798,6 +18798,7 @@ const TOUR_STEPS = [
     view: 'tickets',
     record: 'new',
     permission: 'tickets:create',
+    offered: () => teamsToOpenIn().length > 0,
     title: () => t('tour.openTicket.title', 'Opening a ticket'),
     text: () => t('tour.openTicket.text',
       'The plus at the top leads here from every screen. A title, the team it goes to and what was said - '
@@ -19437,6 +19438,7 @@ let tour = { steps: [], index: 0, active: false };
 function applicableTourSteps() {
   return TOUR_STEPS.filter((step) => {
     if (step.permission && !can(...step.permission.split(','))) return false;
+    if (step.offered && !step.offered()) return false;
     if (step.media && !window.matchMedia(step.media).matches) return false;
 
     return tourTargetIsReachable($(step.target));
@@ -25735,6 +25737,10 @@ async function refreshAll() {
   await loadPasskeys();
   await loadOpenIDLink();
   fillSettingsForm();
+
+  // The teams and the classes are read by now, without one of which there is no ticket
+  // and no asset to begin.
+  offerWhatToBegin();
   await counting;
 
   if (newest()) document.documentElement.dataset.loaded = 'yes';
