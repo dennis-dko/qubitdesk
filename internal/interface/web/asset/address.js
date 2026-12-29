@@ -42,7 +42,7 @@ const RECORD_SCREENS = {
     screen: 'asset',
     show: (record, how, query) => showAssetAt(record, how, query),
     forget: () => forgetTheOpenAsset(),
-    list: () => loadAssetPage(),
+    list: () => readAssetList(),
   },
   portal: {
     screen: 'portal-ticket',
@@ -64,6 +64,7 @@ const recordAsked = new Map();
  */
 const ASKED_PLACES = {
   tickets: { says: () => ticketsInTheAddress(), show: (query, how) => showTicketsAt(query, how) },
+  assets: { says: () => assetList.inTheAddress(), show: (query, how) => assetList.showAt(query, how) },
   portal: { says: () => portalInTheAddress(), show: (query, how) => showPortalAt(query, how) },
 };
 
@@ -288,12 +289,14 @@ function followTheAddressBar() {
 
 /**
  * What the browser's tab is called while a screen is on show, by the screen's name: a
- * record's by the record, on show or in its form, and the ticket list by what it shows.
+ * record's by the record, on show or in its form, and a list that can be asked for
+ * something by what it shows.
  */
 const SAID_ON_THE_TAB = {
   tickets: () => `${t('nav.tickets', 'Tickets')}: ${listedAs()}`,
   ticket: () => ticketOnTheTab(openTicketShown),
   'ticket-form': () => ticketOnTheTab(ticketCorrected),
+  assets: () => `${t('nav.assets', 'Assets')}: ${assetList.called}`,
   asset: () => assetOnTheTab(openAssetShown?.item),
   'asset-form': () => (assetCorrected ? assetOnTheTab(assetCorrected) : t('asset.new', 'New asset')),
   'portal-ticket': () => ticketOnTheTab(portalTicketShown),

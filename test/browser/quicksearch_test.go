@@ -66,7 +66,7 @@ func TestTheBarSearchesWhatThePlaceOnShowKeeps(t *testing.T) {
 
 	for _, at := range []struct{ view, looks, lands, field, table, finds string }{
 		{"overview", "Tickets", "tickets", ticketSearch, "#table-tickets", "Harbour printer"},
-		{"assets", "Assets", "assets", `#form-configitem-filter [name="q"]`, "#table-configitem", "Harbour office"},
+		{"assets", "Assets", "assets", assetSearch, "#table-asset", "Harbour office"},
 		{"customers", "Organisations", "customers", `#form-organisation-filter [name="q"]`, "#table-organisation",
 			"Harbour Logistics"},
 		{"faq", "FAQ", "faq", `#form-faq-search [name="q"]`, "#table-faq", "Harbour network"},
@@ -97,13 +97,37 @@ func TestTheBarSearchesWhatThePlaceOnShowKeeps(t *testing.T) {
 }
 
 // The bar looks through everything there is of a kind, whatever its list was narrowed to
-// before: another team's tickets, or the assets of one class.
+// before: another team's tickets, or the assets of one class. The list is asked for once, and
+// again for the same words, which may find more by then.
 func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 	p.makeThroughTheAPI(aRecordOfTheHarbour)
+	p.recordWhatIsAsked()
+
+	search := func(table, finds string) {
+		t.Helper()
+
+		p.atRest()
+		p.whatWasAsked()
+		p.submitSearch(barSearch, "harbour")
+		p.waitEvaluates("what was found", foundIn(table), finds)
+		p.atRest()
+
+		var asked []string
+
+		for _, request := range p.whatWasAsked() {
+			if strings.Contains(request.URL, "=harbour") {
+				asked = append(asked, request.URL)
+			}
+		}
+
+		if len(asked) != 1 {
+			t.Errorf("one search on the bar asked for its list %d times: %q", len(asked), asked)
+		}
+	}
 
 	p.run("the tickets of another team", chromedp.Evaluate(
 		`openTicketList('queue=' + cache.ticketQueues.find((queue) => queue.name === 'Junk').id)`, nil))
@@ -111,11 +135,16 @@ func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 	p.submitSearch(barSearch, "harbour")
 	p.waitEvaluates("the tickets found", foundIn("#table-tickets"), "Harbour printer")
 
-	p.run("the assets of another class", p.openScreen("assets"),
-		p.chooseOptionByText(`#form-configitem-filter [name="class"]`, "Computer"))
-	p.waitForText("#table-configitem tbody", "No")
-	p.submitSearch(barSearch, "harbour")
-	p.waitEvaluates("the assets found", foundIn("#table-configitem"), "Harbour office")
+	p.run("the assets of another class", p.openScreen("assets"))
+	p.pickAssets("Computer")
+	p.waitForText("#asset-list-card .list-said", "Computer · 0 assets")
+	search("#table-asset", "Harbour office")
+
+	// A colleague adds one, which nothing on the page has read yet.
+	p.makeThroughTheAPI(makeAPlace + `await makeAPlace('Harbour network'); return true;`)
+	search("#table-asset", "Harbour network, Harbour office")
+	p.waitEvaluates("how many assets are of each class by then", besideTheAssets,
+		"Overview 3 | All in use 3 | Building 0 | Computer 0 | Hardware 0 | Location 3 | Network 0 | Room 0 | Software 0")
 }
 
 // Another kind of record is looked for from wherever the reader is: chosen at the start of
@@ -206,7 +235,7 @@ func TestAWholeTicketNumberOnTheBarOpensTheTicket(t *testing.T) {
 	p.submitSearch(barSearch, ticket.Number)
 	p.awaitTheHeldRequest()
 	p.submitSearch(barSearch, "harbour")
-	p.waitEvaluates("the assets found", foundIn("#table-configitem"), "Harbour office")
+	p.waitEvaluates("the assets found", foundIn("#table-asset"), "Harbour office")
 	p.answerTheHeldRequest()
 	p.settled()
 

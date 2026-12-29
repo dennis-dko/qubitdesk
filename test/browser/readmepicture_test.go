@@ -91,7 +91,7 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 	p.shootCard(into, "answer", "#form-article")
 
 	p.showView("assets")
-	p.shootCard(into, "inventory", "#configitem-card")
+	p.shoot(into, "inventory")
 
 	p.showView("changes")
 	p.pressRowOf("#table-itsmchange", "Renew the certificate")

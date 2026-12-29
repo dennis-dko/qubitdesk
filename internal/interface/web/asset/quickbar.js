@@ -10,18 +10,20 @@
  * list them: the place a record of it is kept at with the search over them there, the rights
  * reading and making one take, the mark and the names it goes by, and the address of the
  * form one is made with - or, while its form has none, the button at its place that brings
- * the form up.
+ * the form up. Where the list at its place can be asked for words, `finds` asks it.
  */
 const BAR_OBJECTS = [
   {
     kind: 'ticket', place: 'tickets', search: '#form-ticket-filter',
     reads: 'tickets:read', makes: 'tickets:create', address: 'tickets/new',
     icon: 'icon-tickets', name: () => t('entity.ticket', 'Ticket'), all: () => t('nav.tickets', 'Tickets'),
+    finds: (words) => openTicketList(new URLSearchParams({ text: words }).toString()),
   },
   {
-    kind: 'asset', place: 'assets', search: '#form-configitem-filter',
+    kind: 'asset', place: 'assets', search: '#form-asset-search',
     reads: 'assets:read', makes: 'assets:write', address: 'assets/new',
     icon: 'icon-assets', name: () => t('entity.asset', 'Asset'), all: () => t('nav.assets', 'Assets'),
+    finds: (words) => assetList.open(new URLSearchParams({ q: words }).toString()),
   },
   {
     kind: 'organisation', place: 'customers', search: '#form-organisation-filter',
@@ -233,9 +235,10 @@ async function ticketNumbered(words) {
 }
 
 /** Looks for words in everything there is of one kind, and shows what is found at the place it is kept at. */
-function lookThrough({ place, search }, words) {
-  if (place === 'tickets') {
-    openTicketList(new URLSearchParams({ text: words }).toString());
+function lookThrough({ place, search, finds }, words) {
+  if (finds) {
+    finds(words);
+
     return;
   }
 

@@ -19500,14 +19500,32 @@ const TOUR_STEPS = [
       + 'ticket\'s team. Check it before you rely on it: checking sends nothing.'),
   },
   {
-    target: '#configitem-card',
+    target: '#asset-explorer',
+    view: 'assets',
+    permission: 'assets:read',
+    title: () => t('tour.assetExplorer.title', 'What there is of each class'),
+    text: () => t('tour.assetExplorer.text',
+      'Press a class to see its assets; the number beside it says how many are in use. The overview, which the '
+      + 'place opens with, lists what somebody has to see to: the assets with a warning or an incident.'),
+  },
+  {
+    target: '#asset-search-card',
+    view: 'assets',
+    permission: 'assets:read',
+    title: () => t('tour.assetSearch.title', 'Finding any asset'),
+    text: () => t('tour.assetSearch.text',
+      'Look for a number or for words from a name, among the assets no longer in use as well: in the class marked '
+      + 'beside the list, or in every one.'),
+  },
+  {
+    target: '#asset-list-card',
     view: 'assets',
     permission: 'assets:read',
     title: () => t('tour.asset.title', 'The inventory'),
     text: () => t('tour.asset.text',
-      'The organisation\'s assets, narrowed by class or by words. Press one to read what it is, what it is linked '
-      + 'with and what each of its versions said; a change is kept as the next version, so that nothing it said '
-      + 'before is lost.'),
+      'The assets you asked for. The arrow at a line\'s end folds out everything the asset says; press the line to '
+      + 'read what it is linked with and what each of its versions said. A change is kept as the next version, so '
+      + 'that nothing it said before is lost.'),
   },
   {
     target: '#itsmchange-card',
@@ -25689,7 +25707,7 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   if (view === 'tickets' && arriving && !filled) readTicketList().catch((err) => toastFailure(err));
 
   // The assets as well, which are added and changed on screens of their own.
-  if (view === 'assets' && arriving && !filled && can('assets:read')) loadAssetPage().catch((err) => toastFailure(err));
+  if (view === 'assets' && arriving && !filled && can('assets:read')) readAssetList().catch((err) => toastFailure(err));
 
   // As everything the reader was told, which the bell holds the latest of alone.
   if (view === 'settings' && !filled) loadEverythingTold().catch((err) => toastFailure(err));

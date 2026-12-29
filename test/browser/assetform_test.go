@@ -104,11 +104,13 @@ func TestAnAssetIsAddedOfTheClassChosenBesideTheForm(t *testing.T) {
 	}
 
 	p.run("back to the list", p.click("#asset-close"))
-	p.waitForText("#table-configitem tbody", "Erika laptop")
-	p.run("the software alone", p.chooseOptionByText(`#form-configitem-filter [name="class"]`, "Software"))
-	p.waitForText("#table-configitem tbody", "No assets.")
+	p.waitForText("#table-asset tbody", "Erika laptop")
+	p.waitEvaluates("what stands beside the list now", besideTheAssets,
+		"*Overview 1 | All in use 1 | Building 0 | Computer 1 | Hardware 0 | Location 0 | Network 0 | Room 0 | Software 0")
+	p.pickAssets("Software")
+	p.waitForText("#table-asset tbody", "No assets.")
 	p.run("another one", p.click("#create-here"))
-	p.waitEvaluates("the form for the class the list is narrowed to", stands, "Asset (Software) |  | software")
+	p.waitEvaluates("the form for the class the list shows", stands, "Asset (Software) |  | software")
 }
 
 // An asset is changed in a form that holds what it says now, of the class it is of for good, and
@@ -122,7 +124,7 @@ func TestAnAssetIsChangedIntoItsNextVersion(t *testing.T) {
 	p.readyAdmin()
 	p.makeThroughTheAPI(aLaptopChangedOnce)
 	p.run("open the assets", p.openScreen("assets"))
-	p.pressRowOf("#table-configitem", "Erika laptop")
+	p.pressRowOf("#table-asset", "Erika laptop")
 	p.waitForText("#asset-heading", "Erika laptop")
 	p.run("change it", p.click("#asset-edit"), chromedp.WaitVisible("#form-asset", chromedp.ByID))
 

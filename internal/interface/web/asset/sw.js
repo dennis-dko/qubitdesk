@@ -17,7 +17,7 @@ const SHELL = 'qubitdesk-shell-v1';
 
 /** What a page needs to draw itself at all, kept from the first visit. */
 const ESSENTIALS = ['/', '/theme.js', '/formattedtext.js', '/textpicture.js', '/textplace.js', '/textchange.js', '/texttable.js', '/textclip.js',
-  '/texttool.js', '/textfield.js', '/texteditor.js', '/icon.js', '/foldout.js', '/lane.js', '/ticketlist.js', '/ticketpreview.js',
+  '/texttool.js', '/textfield.js', '/texteditor.js', '/icon.js', '/foldout.js', '/lane.js', '/askedlist.js', '/ticketlist.js', '/ticketpreview.js',
   '/ticketsearch.js', '/ticketcounter.js', '/notification.js', '/record.js', '/csv.js', '/zip.js', '/link.js', '/file.js', '/conversation.js',
   '/tickethistory.js', '/ticketfile.js', '/ticketpromise.js', '/ticketaside.js', '/ticket.js', '/ticketform.js', '/ticketarticle.js',
   '/attribute.js', '/attributefield.js', '/assetlist.js', '/assethistory.js', '/asset.js', '/assetform.js', '/portal.js', '/address.js',

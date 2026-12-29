@@ -114,7 +114,7 @@ func TestALinkSaysWhatTheOtherRecordIs(t *testing.T) {
 	read := func(name string, want ...string) {
 		t.Helper()
 
-		p.pressRowOf("#table-configitem", name)
+		p.pressRowOf("#table-asset", name)
 		p.waitForText("#asset-heading", name)
 		p.showTabOf("#asset-links")
 		p.waitEvaluates("the links of "+name, `document.querySelector('#asset-heading').textContent + ' ' +

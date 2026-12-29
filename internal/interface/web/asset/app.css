@@ -2522,14 +2522,14 @@ dd:has(> .sign) { padding-inline-start: 1.7em; text-indent: -1.7em; }
 td > .status { white-space: nowrap; }
 .status > .sign { color: inherit; height: 14px; margin: 0; width: 14px; }
 
-/* The ticket list: what the tickets can be asked by beside them, and above them
-   where the table would be left too little of the window - lane.js folds the
-   lanes in there. As wide as the window, unlike every other screen, as the design
-   the maintainer approved on 2026-12-21 has it: a line of the table is all there
-   is to know of a ticket at a glance, and one of thirteen columns folds or
-   scrolls in anything less. */
-main:has(> #view-tickets:not([hidden])) { max-width: none; }
-#table-tickets { font-size: 14px; }
+/* The lists of the tickets and of the assets: what they can be asked by beside
+   them, and above them where the table would be left too little of the window -
+   lane.js folds the lanes in there. As wide as the window, unlike every other
+   screen, as the design the maintainer approved on 2026-12-21 has them: a line of
+   the table is all there is to know of a ticket or an asset at a glance, and one
+   of thirteen columns folds or scrolls in anything less. */
+main:has(> :is(#view-tickets, #view-assets):not([hidden])) { max-width: none; }
+:is(#table-tickets, #table-asset) { font-size: 14px; }
 
 .lanes {
   align-items: start;
@@ -2827,7 +2827,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
   /* The way to a version ends the line that says what was done in it. */
   .read-down tr > td[data-column="action"] ~ td[data-column="version"] { margin-inline-end: 0; }
 
-  .read-down tr > td[data-column]:is([data-column="title"], [data-column="comment"]) {
+  .read-down tr > td[data-column]:is([data-column="title"], [data-column="name"], [data-column="comment"]) {
     color: inherit;
     flex-basis: 100%;
     font-size: inherit;

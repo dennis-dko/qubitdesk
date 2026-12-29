@@ -47,12 +47,7 @@ async function openAsset(id, how) {
   const answered = await readRecord('assets', Number(id), async () => {
     const [item, kept] = await Promise.all([api(`/cmdb/items/${id}`), api(`/cmdb/items/${id}/versions`)]);
     const versions = kept?.items ?? [];
-    let definitions = await classDefinitions(item.classId);
-
-    // One written since the class was last read is under a definition nobody here knows yet.
-    if (!versions.every(({ definitionId }) => definitions.some((definition) => definition.id === definitionId))) {
-      definitions = await classDefinitions(item.classId, { anew: true });
-    }
+    const definitions = await definitionsOf(item.classId, versions);
 
     return { item, versions, definitions, newest: await readVersion(versions[0], definitions) };
   }, how);
@@ -189,7 +184,7 @@ async function deleteOpenAsset() {
   await remove(`/cmdb/items/${id}`, t('msg.assetDeleted', 'Asset deleted'), async () => {
     // Unless the reader has gone on from it before the answer came.
     if (recordAsked.get('assets') !== id) {
-      await loadAssetPage();
+      await readAssetList();
 
       return;
     }

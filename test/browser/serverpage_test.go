@@ -47,7 +47,16 @@ func TestTheConfigurationItemsPageWithThePagerEveryListHas(t *testing.T) {
 		}`)
 
 	p.run("open the assets", p.openScreen("assets"))
-	p.pagesOnTheServer(t, "#table-configitem")
+	p.pagesOnTheServer(t, "#table-asset")
+
+	// What is asked for next begins at its own first page.
+	const pager = `.table-wrap:has(> #table-asset) + .pager`
+
+	p.run("turn the page", p.click(pager+` [data-page="next"]`))
+	p.waitForText(pager+` .pager-page`, "Page 2 of 3")
+	p.pickAssets("Location")
+	p.waitForText("#asset-list-card .list-said", "Location · 26 assets")
+	p.waitForText(pager+` .pager-page`, "Page 1 of 3")
 }
 
 func TestTheChangesPageWithThePagerEveryListHas(t *testing.T) {

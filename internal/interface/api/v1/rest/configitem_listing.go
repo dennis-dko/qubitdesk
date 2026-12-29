@@ -26,7 +26,7 @@ func (h *ConfigItemHandler) List(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	filter, err := itemsAskedFor(c)
+	filter, err := itemsAskedFor(c.Param)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -39,7 +39,7 @@ func (h *ConfigItemHandler) List(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
-	if filter.Sort, err = itemSortAskedFor(c); err != nil {
+	if filter.Sort, err = itemSortAskedFor(c.Param); err != nil {
 		return nil, toHTTPError(err)
 	}
 
@@ -69,7 +69,7 @@ func (h *ConfigItemHandler) Breakdown(c *gofr.Context) (any, error) {
 		return nil, err
 	}
 
-	filter, err := itemsAskedFor(c)
+	filter, err := itemsAskedFor(c.Param)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
@@ -91,24 +91,24 @@ func (h *ConfigItemHandler) Breakdown(c *gofr.Context) (any, error) {
 // itemsAskedFor reads which items a request asks for: of which classes and in which
 // states, by their ids separated by commas, whether critical and whether in use,
 // with which words, and naming which contact or organisation.
-func itemsAskedFor(c *gofr.Context) (service.ConfigItemListFilter, error) {
-	filter := service.ConfigItemListFilter{Search: c.Param("q")}
+func itemsAskedFor(param func(string) string) (service.ConfigItemListFilter, error) {
+	filter := service.ConfigItemListFilter{Search: param("q")}
 
 	var err error
 
-	if filter.ClassIDs, err = queryUints(c.Param, "class"); err != nil {
+	if filter.ClassIDs, err = queryUints(param, "class"); err != nil {
 		return filter, err
 	}
 
-	if filter.DeploymentStateIDs, err = queryUints(c.Param, "deploymentState"); err != nil {
+	if filter.DeploymentStateIDs, err = queryUints(param, "deploymentState"); err != nil {
 		return filter, err
 	}
 
-	if filter.IncidentStateIDs, err = queryUints(c.Param, "incidentState"); err != nil {
+	if filter.IncidentStateIDs, err = queryUints(param, "incidentState"); err != nil {
 		return filter, err
 	}
 
-	switch c.Param("critical") {
+	switch param("critical") {
 	case "":
 	case "true":
 		filter.Critical = true
@@ -116,7 +116,7 @@ func itemsAskedFor(c *gofr.Context) (service.ConfigItemListFilter, error) {
 		return filter, apperror.InvalidFields("critical")
 	}
 
-	switch c.Param("inUse") {
+	switch param("inUse") {
 	case "":
 	case "true":
 		filter.InUse = true
@@ -124,11 +124,11 @@ func itemsAskedFor(c *gofr.Context) (service.ConfigItemListFilter, error) {
 		return filter, apperror.InvalidFields("inUse")
 	}
 
-	if filter.ContactID, err = queryUint(c, "contact"); err != nil {
+	if filter.ContactID, err = paramUint(param, "contact"); err != nil {
 		return filter, err
 	}
 
-	filter.OrganisationID, err = queryUint(c, "organisation")
+	filter.OrganisationID, err = paramUint(param, "organisation")
 
 	return filter, err
 }
@@ -137,10 +137,10 @@ func itemsAskedFor(c *gofr.Context) (service.ConfigItemListFilter, error) {
 // repository's words and "name" for the order it has where none is asked for. It
 // runs from the first letter, the lowest number and the earliest moment, unless
 // ?order=desc turns it round.
-func itemSortAskedFor(c *gofr.Context) (repository.ConfigItemSort, error) {
+func itemSortAskedFor(param func(string) string) (repository.ConfigItemSort, error) {
 	var sort repository.ConfigItemSort
 
-	switch c.Param("order") {
+	switch param("order") {
 	case "", "asc":
 	case "desc":
 		sort.Descending = true
@@ -148,7 +148,7 @@ func itemSortAskedFor(c *gofr.Context) (repository.ConfigItemSort, error) {
 		return sort, apperror.InvalidFields("order")
 	}
 
-	if by := c.Param("sort"); by != "name" {
+	if by := param("sort"); by != "name" {
 		sort.By = repository.ConfigItemSortKey(by)
 	}
 

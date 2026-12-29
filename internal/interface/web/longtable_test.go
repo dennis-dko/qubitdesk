@@ -107,35 +107,47 @@ var (
 	tableWrap    = regexp.MustCompile(`^<div\s[^>]*\bclass="(?:[^"]*\s)?table-wrap(?:\s[^"]*)?"[^>]*>$`)
 )
 
+// askedList is an AskedList of the page's: what it is called there, and its place.
+var askedList = regexp.MustCompile(`const (\w+) = new AskedList\(\{\s*place: '([\w-]+)'`)
+
 // A table paged on the server has a loader its page buttons call. Without one,
 // a press on "next" changes the page number the table keeps and nothing else.
+// An AskedList registers the one of its place's table itself, as it is wired.
 func TestEveryServerPagedTableHasItsLoader(t *testing.T) {
 	markup := withoutMarkupComments(readAsset(t, "index.html"))
 	script := pageScript(t)
 
+	loadedByItsList := map[string]bool{}
+	for _, list := range askedList.FindAllStringSubmatch(script, -1) {
+		loadedByItsList[list[2]] = strings.Contains(script, "SERVER_PAGE_LOADERS[this.table.id] = ") &&
+			strings.Contains(script, "\n  "+list[1]+".wire();")
+	}
+
 	var paged int
 
-	for _, tag := range tableTag.FindAllString(markup, -1) {
-		if !strings.Contains(tag, `data-pager="server"`) {
-			continue
-		}
+	for _, screen := range regexp.MustCompile(`(?s)<section id="view-([a-z-]+)".*?</section>`).FindAllStringSubmatch(markup, -1) {
+		for _, tag := range tableTag.FindAllString(screen[0], -1) {
+			if !strings.Contains(tag, `data-pager="server"`) {
+				continue
+			}
 
-		paged++
+			paged++
 
-		id := elementID.FindStringSubmatch(tag)
-		if id == nil {
-			t.Errorf("a table without an id is paged on the server: %s", tag)
+			id := elementID.FindStringSubmatch(tag)
+			if id == nil {
+				t.Errorf("a table without an id is paged on the server: %s", tag)
 
-			continue
-		}
+				continue
+			}
 
-		if !strings.Contains(script, "SERVER_PAGE_LOADERS['"+id[1]+"'] = ") {
-			t.Errorf(`%s says data-pager="server" and no script registers a loader for it in SERVER_PAGE_LOADERS`, id[1])
+			if !loadedByItsList[screen[1]] && !strings.Contains(script, "SERVER_PAGE_LOADERS['"+id[1]+"'] = ") {
+				t.Errorf(`%s says data-pager="server" and no script registers a loader for it in SERVER_PAGE_LOADERS`, id[1])
+			}
 		}
 	}
 
-	if paged == 0 {
-		t.Fatal(`no table says data-pager="server", so this test is no longer reading the markup`)
+	if all := strings.Count(markup, `data-pager="server"`); paged == 0 || paged != all {
+		t.Fatalf(`%d tables say data-pager="server" and %d were read, each on a screen; this test no longer reads the markup`, all, paged)
 	}
 }
 

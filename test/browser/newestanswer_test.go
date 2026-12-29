@@ -49,7 +49,7 @@ func TestTheConfigurationItemsShowTheirNewestSearch(t *testing.T) {
 		}`)
 
 	p.run("open the assets", p.openScreen("assets"))
-	p.newestSearchWins(t, "#table-configitem tbody", `#form-configitem-filter [name="q"]`, p.searchFor)
+	p.newestSearchWins(t, "#table-asset tbody", assetSearch, p.submitSearch)
 }
 
 func TestTheChangesShowTheirNewestSearch(t *testing.T) {

@@ -996,7 +996,7 @@
               <div class="help-text" id="portal-search-help" popover>
                 <p data-i18n="portal.searchHelpWhere">The search reads a ticket's number and title, and everything written in it that you are shown.</p>
                 <p data-i18n="portal.searchHelpSwitches">It looks among the tickets the two switches leave in the list.</p>
-                <p data-i18n="ticket.searchHelpWords">Of several words every one has to be found, wherever it stands.</p>
+                <p data-i18n="search.helpWords">Of several words every one has to be found, wherever it stands.</p>
                 <p data-i18n="ticket.searchHelpAny">An asterisk stands for anything between two parts: print*jam finds "printer jam" and "The printer reports a jam".</p>
               </div>
             </div>
@@ -1375,7 +1375,7 @@
                   <div class="help-text" id="ticket-search-help" popover>
                     <p data-i18n="ticket.searchHelpWhere">The search reads a ticket's number and title, and the subject, the text and the addresses (From, To, Cc) of everything written in it.</p>
                     <p data-i18n="ticket.searchHelpTeam">It looks in the team that is chosen, or in every one, finished tickets included.</p>
-                    <p data-i18n="ticket.searchHelpWords">Of several words every one has to be found, wherever it stands.</p>
+                    <p data-i18n="search.helpWords">Of several words every one has to be found, wherever it stands.</p>
                     <p data-i18n="ticket.searchHelpAny">An asterisk stands for anything between two parts: print*jam finds "printer jam" and "The printer reports a jam".</p>
                   </div>
                 </div>
@@ -2849,32 +2849,66 @@
       </div>
     </section>
 
-    <!-- The assets: a page of them by class and words, each opened on a screen of its own. -->
+    <!-- The assets: on the left what they can be asked by, beside it the search and a page of them,
+         each opened on a screen of its own; askedlist.js says how every way of asking is one query. -->
     <section id="view-assets" class="view" hidden>
-      <div class="card" id="configitem-card" data-perm="assets:read">
-        <h2 data-i18n="asset.title">Assets</h2>
-        <p class="muted" data-i18n="asset.hint">The organisation's inventory: every asset of a class holds what the class's definition says it holds. A change is kept as the asset's next version, so what it said before stays readable.</p>
-        <form method="post" id="form-configitem-filter" class="form">
-          <div class="grid">
-            <label data-i18n="asset.class">Class<select name="class" data-not-an-edit></select></label>
-            <label data-i18n="asset.search">Search<input type="search" name="q" maxlength="255" data-not-an-edit data-i18n-placeholder="asset.searchHint" placeholder="name or number"></label>
+      <div class="lanes">
+        <div class="lane-side">
+          <details class="card fold-card" id="asset-explorer" open>
+            <summary><h2 data-i18n="asset.explorer">Asset explorer</h2></summary>
+            <form method="post" id="form-asset-explorer" class="list-narrow" role="search" data-no-draft>
+              <label><span class="visually-hidden" data-i18n="search.narrow">Filter in the list</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="search.narrow" placeholder="Filter in the list"></label>
+            </form>
+            <ul class="lane-list" id="asset-picks"></ul>
+          </details>
+        </div>
+        <div class="lane-main">
+          <div class="card" id="asset-search-card">
+            <form method="post" id="form-asset-search" class="form" role="search" data-no-draft>
+              <div class="search-line">
+                <div class="with-help">
+                  <label><span class="visually-hidden" data-i18n="search.label">Search</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="asset.searchHint" placeholder="name or number"></label>
+                  <button type="button" class="help-mark" popovertarget="asset-search-help" data-i18n-aria="asset.searchHelp" aria-label="How the search finds assets">?</button>
+                  <div class="help-text" id="asset-search-help" popover>
+                    <p data-i18n="asset.searchHelpWhere">The search reads an asset's number and its name.</p>
+                    <p data-i18n="asset.searchHelpClass">It looks in the class that is chosen, or in every one, assets no longer in use included.</p>
+                    <p data-i18n="search.helpWords">Of several words every one has to be found, wherever it stands.</p>
+                    <p data-i18n="asset.searchHelpAny">An asterisk stands for anything between two parts: lap*north finds "Laptop North" and "Laptop in the north wing".</p>
+                  </div>
+                </div>
+                <button type="submit" data-i18n="search.now">Search</button>
+              </div>
+            </form>
           </div>
-        </form>
-        <div class="table-wrap">
-          <table id="table-configitem" data-pager="server">
-            <thead>
-              <tr>
-                <th id="asset-number-heading">A#</th>
-                <th data-i18n="field.name">Name</th>
-                <th data-i18n="asset.class">Class</th>
-                <th data-i18n="field.deploymentStateId">Deployment state</th>
-                <th data-i18n="field.incidentStateId">Incident state</th>
-                <th class="num" data-i18n="asset.versions">Versions</th>
-                <th data-i18n="asset.changed">Changed</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+
+          <div class="card" id="asset-list-card">
+            <div class="card-head">
+              <div>
+                <h2 id="asset-list-title" tabindex="-1" data-i18n="asset.list">Asset overview</h2>
+                <div class="list-said">
+                  <p class="muted" aria-live="polite"></p>
+                  <button type="button" class="link" data-wider hidden data-i18n="asset.searchWider">search in every class</button>
+                </div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="table-asset" class="read-down" data-pager="server">
+                <thead>
+                  <tr>
+                    <th data-sort="number" id="asset-number-heading">A#</th>
+                    <th data-sort="name" data-i18n="field.name">Name</th>
+                    <th data-sort="deploymentState" data-i18n="field.deploymentStateId">Deployment state</th>
+                    <th data-sort="incidentState" data-i18n="field.incidentStateId">Incident state</th>
+                    <th data-sort="class" data-i18n="asset.class">Class</th>
+                    <th data-sort="changed" data-i18n="record.changed">Changed</th>
+                    <th data-sort="changedBy" data-i18n="record.changedBy">Changed by</th>
+                    <th data-column="says" class="actions"><span class="visually-hidden" data-i18n="asset.says">What it says</span></th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -4536,6 +4570,7 @@
   <script src="/icon.js"></script>
   <script src="/foldout.js"></script>
   <script src="/lane.js"></script>
+  <script src="/askedlist.js"></script>
   <script src="/ticketlist.js"></script>
   <script src="/ticketpreview.js"></script>
   <script src="/ticketsearch.js"></script>

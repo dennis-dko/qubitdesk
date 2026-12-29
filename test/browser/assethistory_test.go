@@ -365,8 +365,9 @@ func TestAnAssetsHistoryKeepsToWhatItsReaderMaySee(t *testing.T) {
 	p.makeThroughTheAPI(aLaptopWithAPast)
 
 	p.run("open the assets", p.openScreen("assets"))
+	p.pickAssets("Computer")
 	p.holdTheAnswerTo("/contacts/2")
-	p.pressRowOf("#table-configitem", "Max laptop")
+	p.pressRowOf("#table-asset", "Max laptop")
 	p.awaitTheHeldRequest()
 	p.goToAddress("assets/1")
 	p.waitEvaluates("the history of the office", named, "Harbour office")

@@ -22,8 +22,8 @@ function classesToAddTo() {
 /**
  * Shows the form for another asset, holding what the one `copied` does where it names one by its
  * id - and as it was left where one was begun. It is of the class the address asks for in
- * `query`, or else of the one that was begun, that the copied asset is of, that the list is
- * narrowed to or that comes first; what was begun or copied under another class is brought along
+ * `query`, or else of the one that was begun, that the copied asset is of, that the list shows
+ * or that comes first; what was begun or copied under another class is brought along
  * as far as both ask alike.
  */
 async function beginAnAsset({ copied = '', query = '', ...how } = {}) {
@@ -48,7 +48,7 @@ async function beginAnAsset({ copied = '', query = '', ...how } = {}) {
     const wanted = [
       Number(new URLSearchParams(query).get('class')),
       first,
-      Number($('#form-configitem-filter').elements.class.value),
+      Number(assetList.query.get('class')),
       ...offered,
     ].find((id) => offered.includes(id));
 
@@ -222,7 +222,7 @@ function saveAsset(form) {
       forgetDraft(form, writtenFor);
 
       if (waiting) await openAsset(item.id, { instead: true });
-      else await loadAssetPage();
+      else await readAssetList();
     },
   );
 }

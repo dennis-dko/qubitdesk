@@ -39,15 +39,23 @@ const versionsListed = `JSON.stringify([...document.querySelectorAll('#table-ass
 		row.querySelector('[data-fold-out]').getAttribute('aria-expanded')].join(' | ')))`
 
 // saidUnder reads what a version of the open asset says, by the version's id, once it is laid out
-// under its line: what stands in no section, and then each section behind its heading. A fact is
-// its word, its values in order, and in brackets what stands beneath a value.
+// under its line.
 func (p *page) saidUnder(version int) []string {
 	p.t.Helper()
-	p.waitShown(fmt.Sprintf("#table-asset-versions-%d", version))
+
+	return p.sheetSays(fmt.Sprintf("#table-asset-versions-%d", version))
+}
+
+// sheetSays reads what a version of an asset says, once it is folded out in the row named: what
+// stands in no section, and then each section behind its heading. A fact is its word, its values
+// in order, and in brackets what stands beneath a value.
+func (p *page) sheetSays(row string) []string {
+	p.t.Helper()
+	p.waitShown(row)
 
 	var said []string
 
-	p.evalJSON(fmt.Sprintf(`JSON.stringify((() => {
+	p.evalJSON(`JSON.stringify((() => {
 		const read = (list) => [...list.children].map((fact) => fact.querySelector('dt').textContent + ': ' +
 			[...fact.querySelectorAll(':scope > dd')].map((value) => {
 				const beneath = value.querySelector(':scope > dl');
@@ -56,9 +64,9 @@ func (p *page) saidUnder(version int) []string {
 				return beneath ? own + ' [' + read(beneath) + ']' : own;
 			}).join(' / ')).join(', ');
 
-		return [...document.querySelector('#table-asset-versions-%d .fold-out-sheet').children].map((part) =>
+		return [...document.querySelector('`+row+` .fold-out-sheet').children].map((part) =>
 			(part.matches('dl') ? read(part) : part.querySelector('h3').textContent + ': ' + read(part.querySelector('dl'))));
-	})())`, version), &said)
+	})())`, &said)
 
 	return said
 }
@@ -93,8 +101,8 @@ func TestAnAssetIsReadOnAScreenOfItsOwn(t *testing.T) {
 	p.readyAdmin()
 	p.makeThroughTheAPI(aLaptopChangedOnce)
 	p.run("open the assets", p.openScreen("assets"))
-	p.waitForText("#table-configitem tbody", "Erika laptop")
-	p.run("press the laptop's class", p.click(`#table-configitem tbody tr:first-child td:nth-child(3)`))
+	p.waitForText("#table-asset tbody", "Erika laptop")
+	p.run("press the laptop's class", p.click(`#table-asset tbody tr:first-child td[data-column="class"]`))
 
 	const (
 		stands = `[document.querySelector('.view:not([hidden])').id, location.hash,
@@ -159,7 +167,7 @@ func TestAnAssetIsReadOnAScreenOfItsOwn(t *testing.T) {
 	p.waitEvaluates("the laptop after a reload", stands, laptop)
 	expect("after a reload,", listed("false"))
 	p.run("back to the list", p.click("#asset-close"))
-	p.waitEvaluates("where that leads", stands, "view-assets #assets #assets/2 QubitDesk")
+	p.waitEvaluates("where that leads", stands, "view-assets #assets #assets/2 Assets: Overview – QubitDesk")
 }
 
 // What an asset holds is laid out as its class asks for it: section by section, what occurs
@@ -308,10 +316,7 @@ func TestAnAssetIsDeletedFromItsScreen(t *testing.T) {
 	p.readyAdmin()
 	p.makeThroughTheAPI(makeAPlace + `for (const name of ['Harbour office', 'Depot', 'Yard']) await makeAPlace(name);`)
 
-	const (
-		sure   = `.confirm-actions button.danger`
-		listed = `[...document.querySelectorAll('#table-configitem tbody tr')].map((row) => row.cells[1].textContent).join(' ')`
-	)
+	const sure = `.confirm-actions button.danger`
 
 	p.goToAddress("assets/1")
 	p.waitForText("#asset-heading", "Harbour office")
@@ -331,7 +336,9 @@ func TestAnAssetIsDeletedFromItsScreen(t *testing.T) {
 	p.run("delete it after all", p.click("#asset-delete"), chromedp.WaitVisible(sure, chromedp.ByQuery), p.click(sure))
 	p.waitForText("#toast", "Asset deleted")
 	p.waitEvaluates("where that leads", screenAndAddress, "assets #assets")
-	p.waitEvaluates("what is left in the list", listed, "Depot Yard")
+	p.waitEvaluates("what is left in the list", assetsListed, "Overview · 2 assets | #assets | Depot, Yard")
+	p.waitEvaluates("what is left beside it", besideTheAssets,
+		"*Overview 2 | All in use 2 | Building 0 | Computer 0 | Hardware 0 | Location 2 | Network 0 | Room 0 | Software 0")
 
 	p.goToAddress("assets/2")
 	p.waitForText("#asset-heading", "Depot")
@@ -342,7 +349,7 @@ func TestAnAssetIsDeletedFromItsScreen(t *testing.T) {
 	p.waitForText("#asset-heading", "Yard")
 	p.answerTheHeldRequest()
 	p.waitForText("#toast", "Asset deleted")
-	p.waitEvaluates("what is left after the depot", listed, "Yard")
+	p.waitEvaluates("what is left after the depot", assetsListed, "Overview · 1 asset | #assets/3 | Yard")
 	p.waitEvaluates("where the reader stays", screenAndAddress, "asset #assets/3")
 }
 
@@ -409,16 +416,16 @@ func TestTheAssetOpenedLastIsTheOneShown(t *testing.T) {
 
 	p.run("open the assets", p.openScreen("assets"))
 	p.holdTheAnswerTo("/cmdb/items/1/versions")
-	p.pressRowOf("#table-configitem", "Alpha office")
+	p.pressRowOf("#table-asset", "Alpha office")
 	p.awaitTheHeldRequest()
-	p.pressRowOf("#table-configitem", "Beta office")
+	p.pressRowOf("#table-asset", "Beta office")
 	p.waitEvaluates("Beta open", shown, beta)
 	p.answerTheHeldRequest()
 	p.waitEvaluates("Alpha pressed first, and answered last", shown, beta)
 
 	p.run("back to the list", p.click("#asset-close"))
 	p.holdTheAnswerTo("/cmdb/items/1/versions")
-	p.pressRowOf("#table-configitem", "Alpha office")
+	p.pressRowOf("#table-asset", "Alpha office")
 	p.awaitTheHeldRequest()
 	p.run("on to the changes", p.openScreen("changes"))
 	p.answerTheHeldRequest()
@@ -426,12 +433,12 @@ func TestTheAssetOpenedLastIsTheOneShown(t *testing.T) {
 	p.waitEvaluates("where somebody who went on stays", screenAndAddress, "changes #changes")
 
 	p.run("the assets again", p.openScreen("assets"))
-	p.waitForText("#table-configitem tbody", "Gamma office")
+	p.waitForText("#table-asset tbody", "Gamma office")
 	p.lose("/cmdb/items/3")
 	p.holdTheAnswerTo("/cmdb/items/3/versions")
-	p.pressRowOf("#table-configitem", "Gamma office")
+	p.pressRowOf("#table-asset", "Gamma office")
 	p.awaitTheHeldRequest()
-	p.pressRowOf("#table-configitem", "Beta office")
+	p.pressRowOf("#table-asset", "Beta office")
 	p.waitEvaluates("Beta open again", shown, beta)
 	p.answerTheHeldRequest()
 	p.waitEvaluates("Gamma, gone, pressed first and refused last", shown, beta)
