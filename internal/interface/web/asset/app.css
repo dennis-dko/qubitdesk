@@ -3052,10 +3052,11 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 
 /* One promise beside the other, or under it where there is no room, each in the same lines.
    The words before a moment fold before the moment does, on a telephone and where three
-   promises stand beside one another. */
+   promises stand beside one another - which leaves a moment its line in the widest letters
+   only as close as this, with the longest German word before it. */
 .promises-in-full {
   display: grid;
-  gap: 20px 28px;
+  gap: 20px;
   grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   margin-top: 16px;
 }
@@ -3064,7 +3065,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 .promise > dl {
   display: grid;
   font-size: 14px;
-  gap: 6px 12px;
+  gap: 6px 10px;
   grid-template-columns: fit-content(36%) minmax(0, 1fr);
   margin: 0;
 }
