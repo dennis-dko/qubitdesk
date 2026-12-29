@@ -10,7 +10,8 @@ import (
 
 // What can be done with a ticket stands on one line in Firefox as well, the rest behind
 // its ⋯. The page finds out by asking a box that does not scroll how wide what is in it
-// is, and each browser answers that by a rule of its own.
+// is, and each browser answers that by a rule of its own. The wide card is wider than its
+// column, because the cards beside a ticket leave it less than its actions take in German.
 func TestWhatATicketsLineHasNoRoomForWaitsBehindItsMenuInFirefox(t *testing.T) {
 	const line = `document.querySelector('#ticket-actions')`
 
@@ -32,8 +33,8 @@ func TestWhatATicketsLineHasNoRoomForWaitsBehindItsMenuInFirefox(t *testing.T) {
 	for _, card := range []struct {
 		wide   string
 		behind bool
-	}{{"1000px", false}, {"420px", true}, {"1000px", false}} {
-		b.eval(`(() => { document.querySelector('#ticket-detail').style.maxWidth = '` + card.wide + `'; return true; })()`)
+	}{{"1200px", false}, {"420px", true}, {"1200px", false}} {
+		b.eval(`(() => { document.querySelector('#ticket-detail').style.width = '` + card.wide + `'; return true; })()`)
 
 		want := `=== 0`
 		if card.behind {
