@@ -84,8 +84,8 @@ func TestHoldingCtrlShowsTheKeysInFirefox(t *testing.T) {
 		t.Errorf("2 with the caps up opened %q, want the second place, %q", view, second)
 	}
 
-	b.eval(`(() => {
-		beginATicket();
+	b.eval(`(async () => {
+		await beginATicket();
 		document.querySelector('#ticket-submit').scrollIntoView({ block: 'center' });
 		return true;
 	})()`)
