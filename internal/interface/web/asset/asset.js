@@ -104,11 +104,6 @@ function drawAssetDetail(item) {
   keepOnOneLine($('#asset-actions'));
 }
 
-/** Who wrote something of an asset: the name, the number alone once the account is erased, or nobody where the application did. */
-function whoWrote(name, id) {
-  return name || (id ? `#${id}` : '');
-}
-
 /**
  * Draws the versions of the open asset, each with what it held under it, by the arrow at its
  * end. The newest is folded out by itself while it is `unseen`; read again, it says what was

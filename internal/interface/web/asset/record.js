@@ -3,7 +3,7 @@
 /*
  * What the screen of one record is made of, whichever kind of record it is: its facts,
  * each under the word for it and in the group it belongs to, and what can be done with
- * it, on one line.
+ * it, on one line - and what becomes of its form once that was sent.
  */
 
 /** One fact of a record, its value under the word for it, or null where there is no value to show. */
@@ -35,6 +35,11 @@ function factGroup(heading, facts, { folds = false } = {}) {
   return folds
     ? el('details', { class: 'record-group', open: true }, el('summary', {}, said), list)
     : el('div', { class: 'record-group' }, said, list);
+}
+
+/** Who wrote something of a record: the name, the number alone once the account is erased, or nobody where the application did. */
+function whoWrote(name, id) {
+  return name || (id ? `#${id}` : '');
 }
 
 /**
@@ -74,6 +79,27 @@ function standIn(button) {
     text: button.textContent,
     onclick: () => button.click(),
   });
+}
+
+/**
+ * Lets go of what a record's form was sent with, once the answer is in, and answers whether
+ * the reader still waits at it for what becomes of that: the form may be another record's by
+ * then, which it holds and keeps, and the reader on another screen.
+ *
+ * `empty` has the form of a record just made hold nothing. One that was corrected stays in it
+ * until it is on screen, for whoever comes to correct it again - but no longer as something
+ * begun, which would hold what was saved now whatever becomes of the record until then.
+ */
+function letGoOfTheForm(form, writtenFor, empty = null) {
+  const held = form.dataset.writtenFor === writtenFor;
+  const waiting = held && !form.closest('.view').hidden;
+
+  if (held && empty) empty();
+  else if (held) delete form.dataset.editing;
+
+  forgetDraft(form, writtenFor);
+
+  return waiting;
 }
 
 /** Has every line of actions laid out again whenever it is given another width, which it is as its screen is shown as well. */

@@ -223,14 +223,9 @@ function saveTicket(form) {
   const id = form.elements.id.value;
   const value = (name) => (form.elements[name].value ? Number(form.elements[name].value) : undefined);
 
-  const writtenFor = form.dataset.writtenFor;
-  const saved = async (ticket, finish) => {
-    const held = form.dataset.writtenFor === writtenFor;
-    const waiting = held && !$('#view-ticket-form').hidden;
-
-    if (held) finish();
-    forgetDraft(form, writtenFor);
-    if (waiting) await openTicket(ticket, { instead: true });
+  const { writtenFor } = form.dataset;
+  const saved = async (ticket) => {
+    if (letGoOfTheForm(form, writtenFor, id ? null : resetTicketForm)) await openTicket(ticket, { instead: true });
   };
 
   if (!id) {
@@ -253,16 +248,13 @@ function saveTicket(form) {
     mutate(async () => api('/tickets', {
       method: 'POST',
       body: JSON.stringify({ ...fields, ...await textAndFiles(form.elements.body, files) }),
-    }), t('msg.ticketOpened', 'Ticket opened'), (opened) => saved(opened.id, resetTicketForm));
+    }), t('msg.ticketOpened', 'Ticket opened'), (opened) => saved(opened.id));
 
     return;
   }
 
-  // The ticket stays in the form, for whoever comes to correct it again - but no
-  // longer as something begun, which would hold what was saved now whatever
-  // becomes of the ticket until then.
   mutate(() => api(`/tickets/${id}`, { method: 'PUT', body: JSON.stringify(correctionIn(form)) }),
-    t('msg.ticketSaved', 'Ticket saved'), () => saved(id, () => { delete form.dataset.editing; }));
+    t('msg.ticketSaved', 'Ticket saved'), () => saved(id));
 }
 
 /** What a correction can say of a ticket by naming something of it, and how it says that there is none. */

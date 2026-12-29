@@ -199,7 +199,7 @@ function resetAssetForm() {
  * Sends the form: a new asset, or the next version of the one it holds, which says the version it
  * was written from and is asked about where that is no longer the newest - a version says everything
  * about its asset, and would take back what a colleague changed. Either ends on the asset itself,
- * unless the reader has gone on before the answer came; see saveTicket.
+ * unless the reader has gone on before the answer came; see letGoOfTheForm.
  */
 function saveAsset(form) {
   const { id: { value: id }, basedOn, name, deploymentStateId, incidentStateId, data } = form.elements;
@@ -220,16 +220,7 @@ function saveAsset(form) {
     () => sendOpened(send, said, 'basedOn'),
     id ? t('msg.versionKept', 'Kept as a new version') : t('msg.assetAdded', 'Asset added'),
     async (item) => {
-      const held = form.dataset.writtenFor === writtenFor;
-      const waiting = held && !$('#view-asset-form').hidden;
-
-      // One changed stays in the form until it is on screen, as a ticket corrected does.
-      if (held && id) delete form.dataset.editing;
-      else if (held) resetAssetForm();
-
-      forgetDraft(form, writtenFor);
-
-      if (waiting) await openAsset(item.id, { instead: true });
+      if (letGoOfTheForm(form, writtenFor, id ? null : resetAssetForm)) await openAsset(item.id, { instead: true });
       else await readAssetList();
     },
   );
