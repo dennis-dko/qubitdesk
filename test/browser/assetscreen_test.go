@@ -429,7 +429,8 @@ func TestTheAssetOpenedLastIsTheOneShown(t *testing.T) {
 	p.run("the assets again", p.openScreen("assets"))
 	p.waitForText("#table-asset tbody", "Gamma office")
 	p.lose("/cmdb/items/3")
-	p.holdTheAnswerTo("/cmdb/items/3/versions")
+	// Both answers an asset is opened with, because a refusal that comes before anybody has gone on is rightly said.
+	p.holdTheAnswerTo("/cmdb/items/3")
 	p.pressRowOf("#table-asset", "Gamma office")
 	p.awaitTheHeldRequest()
 	p.pressRowOf("#table-asset", "Beta office")
