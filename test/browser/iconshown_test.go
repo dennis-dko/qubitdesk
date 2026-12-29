@@ -100,6 +100,28 @@ func TestATicketIsShownWithTheIconsOfWhatItIsSortedBy(t *testing.T) {
 	}
 }
 
+// laidOnEachOther gives a page two functions: what is seen on the screen where the colours given
+// lie on each other, the lowest first, and the colours an element stands on, its own the last.
+const laidOnEachOther = `
+	const paint = document.createElement('canvas').getContext('2d');
+	const laid = (...colours) => {
+		for (const colour of colours) {
+			paint.fillStyle = '#010203';
+			paint.fillStyle = colour;
+			if (paint.fillStyle === '#010203') throw new Error('a canvas cannot read ' + colour);
+			paint.fillRect(0, 0, 1, 1);
+		}
+
+		return 'rgb(' + [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3).join(', ') + ')';
+	};
+	const groundsOf = (element) => {
+		const grounds = [];
+		for (let at = element; at; at = at.parentElement) grounds.unshift(getComputedStyle(at).backgroundColor);
+
+		return grounds;
+	};
+`
+
 // Every colour an icon can have is seen on the ground it stands on, in both themes:
 // a shape from three to one on, and the words of a state, which are in its icon's
 // colour on a tint of it, from the four and a half that words are read from.
@@ -118,23 +140,9 @@ func TestEveryColourOfAnIconIsSeenOnItsGround(t *testing.T) {
 
 		p.evalJSON(fmt.Sprintf(`JSON.stringify((() => {
 			document.documentElement.dataset.theme = %q;
-
-			// What stands on the screen where the colours given lie on each other.
-			const paint = document.createElement('canvas').getContext('2d');
-			const laid = (...colours) => {
-				for (const colour of colours) {
-					paint.fillStyle = '#010203';
-					paint.fillStyle = colour;
-					if (paint.fillStyle === '#010203') throw new Error('a canvas cannot read ' + colour);
-					paint.fillRect(0, 0, 1, 1);
-				}
-
-				return 'rgb(' + [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3).join(', ') + ')';
-			};
-
+			%s
 			const card = [...document.querySelectorAll('.card')].find((shown) => shown.checkVisibility());
-			const grounds = [];
-			for (let at = card; at; at = at.parentElement) grounds.unshift(getComputedStyle(at).backgroundColor);
+			const grounds = groundsOf(card);
 
 			return ICON_TONES.map((tone) => {
 				const sign = iconOf({ name: 'dot', tone });
@@ -153,7 +161,7 @@ func TestEveryColourOfAnIconIsSeenOnItsGround(t *testing.T) {
 
 				return seen;
 			});
-		})())`, theme), &tones)
+		})())`, theme, laidOnEachOther), &tones)
 
 		if len(tones) == 0 {
 			t.Fatal("no colour was measured, so this compares nothing")

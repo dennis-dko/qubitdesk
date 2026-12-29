@@ -20,8 +20,8 @@ const ESSENTIALS = ['/', '/theme.js', '/formattedtext.js', '/textpicture.js', '/
   '/textclip.js', '/texttool.js', '/textfield.js', '/texteditor.js', '/icon.js', '/foldout.js', '/lane.js', '/askedlist.js', '/chart.js',
   '/ticketlist.js', '/ticketpreview.js', '/ticketsearch.js', '/ticketcounter.js', '/notification.js', '/record.js', '/csv.js', '/zip.js',
   '/link.js', '/file.js', '/conversation.js', '/tickethistory.js', '/ticketfile.js', '/ticketpromise.js', '/ticketaside.js', '/ticket.js',
-  '/ticketform.js', '/ticketarticle.js', '/attribute.js', '/attributefield.js', '/assetlist.js', '/assethistory.js', '/asset.js',
-  '/assetform.js', '/portal.js', '/address.js', '/frame.js', '/quickbar.js', '/help.js', '/app.js', '/app.css', '/icon.svg',
+  '/ticketform.js', '/ticketarticle.js', '/attribute.js', '/attributefield.js', '/assetlist.js', '/assetchart.js', '/assethistory.js',
+  '/asset.js', '/assetform.js', '/portal.js', '/address.js', '/frame.js', '/quickbar.js', '/help.js', '/app.js', '/app.css', '/icon.svg',
   '/favicon.svg'];
 
 self.addEventListener('install', (event) => {

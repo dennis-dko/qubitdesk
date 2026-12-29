@@ -119,7 +119,7 @@ func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 		var asked []string
 
 		for _, request := range p.whatWasAsked() {
-			if strings.Contains(request.URL, "=harbour") {
+			if strings.Contains(request.URL, "=harbour") && !strings.Contains(request.URL, "/breakdown") {
 				asked = append(asked, request.URL)
 			}
 		}

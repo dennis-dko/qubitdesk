@@ -34,6 +34,8 @@ class AskedList {
    * - `takes`, every parameter an address may ask it by;
    * - `lines`, what stands beside it to be picked, each with its `name` and the query it `asks`,
    *   and `by`, the parameter they are told apart by;
+   * - `narrows`, what else a line can be narrowed by, each parameter with what a value of it is
+   *   called;
    * - `row`, a record as a row under the headings, `counted`, how many there are in words, and
    *   `nothing`, why there is none;
    * - `read`, what reads the page and whatever stands beside it.
@@ -62,22 +64,28 @@ class AskedList {
   }
 
   /**
-   * The line whose records it shows, or in which it looks for words; nothing where it is asked
-   * for anything further.
+   * The line whose records it shows, all of them or narrowed, or in which it looks for words;
+   * nothing where it is asked for anything further.
    */
   get line() {
-    const asked = askedFor(this.query, ['q']);
+    const { query, by } = this;
+    const narrowed = ['q', ...Object.keys(this.narrows)];
+    const lineFor = (aside) => this.lines().find(({ asks }) => askedFor(asks) === askedFor(query, aside));
 
-    return this.lines().find(({ asks }) => askedFor(asks) === asked)
-      ?? (askedFor(asked, [this.by]) ? undefined : this.lineOf(this.query.get(this.by)));
+    return lineFor(['q']) ?? lineFor(narrowed)
+      ?? (askedFor(query, [by, ...narrowed]) ? undefined : this.lineOf(query.get(by)));
   }
 
-  /** What it shows, in words: a line, or that it was searched for, and in which line. */
+  /** What it shows, in words: a line, or that it was searched for and in which line, and what narrows that. */
   get called() {
-    const { line } = this;
+    const { line, query, narrows } = this;
+    const own = new URLSearchParams(line?.asks);
+    const names = Object.keys(narrows);
+    const aLine = line && askedFor(own, names) === askedFor(query, names);
+    const further = names.filter((name) => query.has(name) && query.get(name) !== own.get(name));
 
-    return line && askedFor(line.asks) === askedFor(this.query) ? line.name
-      : [t('search.found', 'Search result'), line?.name].filter(Boolean).join(' · ');
+    return [aLine ? '' : t('search.found', 'Search result'), line?.name, ...further.map((name) => narrows[name](query.get(name)))]
+      .filter(Boolean).join(' · ');
   }
 
   /**
@@ -103,7 +111,7 @@ class AskedList {
   show(query) {
     this.ask(query);
 
-    return this.readPage().catch((err) => toastFailure(err));
+    return this.read().catch((err) => toastFailure(err));
   }
 
   /** Shows what was picked beside it. */
@@ -171,21 +179,24 @@ class AskedList {
     return query.toString();
   }
 
-  /** Reads the page it is on and draws it; what the server refuses is not asked for again, see loadTicketPage. */
-  async readPage() {
+  /**
+   * Reads the page it is on and draws it, once what is read `beside` it is in; what the server
+   * refuses is not asked for again, see loadTicketPage.
+   */
+  async readPage(beside = null) {
     const { table } = this;
     const [tbody] = table.tBodies;
     const newest = beginLoad(table);
     let page;
 
     try {
-      page = await api(`${this.path}?${serverPageQuery(table, this.inOrder())}`);
+      [page] = await Promise.all([api(`${this.path}?${serverPageQuery(table, this.inOrder())}`), beside]);
     } catch (err) {
       if (err.status !== 400 || this.asked === null || !newest()) throw err;
 
       toastFailure(err);
       this.ask(null);
-      await this.readPage();
+      await this.read();
 
       return;
     }

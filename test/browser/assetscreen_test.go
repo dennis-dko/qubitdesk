@@ -76,15 +76,22 @@ func (p *page) sheetSays(row string) []string {
 func (p *page) becomeKeeperOfThePlaces() {
 	p.t.Helper()
 
-	const keeper, password = "keeper@example.com", "a-keepers-own-password"
-
 	p.makeThroughTheAPI(`const classes = (await api('/cmdb/classes')).items;
 		await send('/roles', { name: 'Keeper of the places', permissions: ['assets:read', 'assets:write'],
 			classes: [['location', 'write'], ['computer', 'read']].map(([name, level]) =>
 				({ classId: classes.find((entry) => entry.name === name).id, level })) });`)
-	p.createAccount(p.t, keeper, password, "Keeper of the places")
+	p.becomeColleague("Keeper of the places")
+}
+
+// becomeColleague makes an account holding the roles given, signs out and signs in with it.
+func (p *page) becomeColleague(roles ...string) {
+	p.t.Helper()
+
+	const colleague, password = "colleague@example.com", "a-colleagues-own-password"
+
+	p.createAccount(p.t, colleague, password, roles...)
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
-	p.signIn(keeper, password)
+	p.signIn(colleague, password)
 	p.waitGone("#login-screen")
 	p.settled()
 	p.settleWelcome()

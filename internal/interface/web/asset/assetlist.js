@@ -13,12 +13,17 @@ const assetLists = {
   catalogs: new Map(),
   definitions: new Map(),
 
-  // How many assets in use are of each class and in each of its pairs of states.
+  // How many assets are of each class and in each of its pairs of states: of those in use, and
+  // of those the charts count.
   counted: [],
+  charted: [],
 };
 
 /** What somebody has to see to, which the list opens with: the assets in use that have a warning or an incident. */
 const ASSETS_TO_SEE_TO = 'critical=true&inUse=true';
+
+/** What the incident state of such an asset means to the code, the less urgent first. */
+const CRITICAL = ['warning', 'incident'];
 
 /** The assets as a list; see AskedList. */
 const assetList = new AskedList({
@@ -29,6 +34,11 @@ const assetList = new AskedList({
   takes: ['class', 'deploymentState', 'incidentState', 'critical', 'inUse', 'contact', 'organisation', 'q', 'sort', 'order'],
   lines: () => assetLines(),
   by: 'class',
+  narrows: {
+    critical: () => t('asset.critical', 'with a warning or an incident'),
+    deploymentState: (ids) => statesCalled(assetLists.deployment, ids),
+    incidentState: (ids) => statesCalled(assetLists.incident, ids),
+  },
   row: (item, headings) => assetRow(item, headings),
   counted: (total) => assetsCounted(total),
   nothing: () => (assetList.asked === null
@@ -63,17 +73,40 @@ async function loadAssets() {
   if (!$('#view-asset').hidden && openAssetShown) await readTheAssetAgain(openAssetShown.item.id);
 }
 
-/** Reads the list as it stands: how many assets are in use of each class, and then the page it is on. */
-async function readAssetList() {
+/** Reads the list as it stands: the page it is on, with the lines beside it and the charts over it. */
+function readAssetList() {
+  return assetList.readPage(readAssetCounts());
+}
+
+/** Reads how many assets the lines beside the list count and how many the charts do, asking once where both count the same. */
+async function readAssetCounts() {
   const newest = beginLoad($('#asset-picks'));
-  const counted = await api('/cmdb/items/breakdown?inUse=true');
+  const asked = new Set(['inUse=true', whatTheChartsCount().toString()]);
+  const [counted, charted = counted] = await Promise.all([...asked].map((query) => api(`/cmdb/items/breakdown?${query}`)));
+  if (!newest()) return;
 
-  if (newest()) {
-    assetLists.counted = counted?.items ?? [];
-    redrawable('assetLines', drawAssetLines);
-  }
+  assetLists.counted = counted?.items ?? [];
+  assetLists.charted = charted?.items ?? [];
 
-  await assetList.readPage();
+  redrawable('assetCounts', () => {
+    drawAssetLines();
+    drawAssetCharts();
+  });
+}
+
+/** How many assets a breakdown counts. */
+function countedIn(breakdown) {
+  return breakdown.reduce((sum, { count }) => sum + count, 0);
+}
+
+/** The incident states that mean something to the code, by their ids. */
+function incidentStatesOf(functionality) {
+  return assetLists.incident.filter((state) => state.functionality === functionality).map(({ id }) => id);
+}
+
+/** What the states a query names by their ids are called. */
+function statesCalled(states, ids) {
+  return ids.split(',').map((id) => catalogEntryTitle(states, Number(id))).join(', ');
 }
 
 /**
@@ -82,10 +115,8 @@ async function readAssetList() {
  * offered for as long as an asset of it is in use.
  */
 function assetLines() {
-  const inUse = (holds) => assetLists.counted.filter(holds).reduce((sum, { count }) => sum + count, 0);
-  const critical = assetLists.incident
-    .filter(({ functionality }) => ['warning', 'incident'].includes(functionality))
-    .map(({ id }) => id);
+  const inUse = (holds) => countedIn(assetLists.counted.filter(holds));
+  const critical = CRITICAL.flatMap(incidentStatesOf);
 
   const classes = assetLists.classes
     .map(({ id, name, icon, valid, reach }) => ({
@@ -191,8 +222,10 @@ function forgetTheAssets() {
   assetLists.catalogs.clear();
   assetLists.definitions.clear();
   assetLists.counted = [];
+  assetLists.charted = [];
   assetList.forget();
   $('#asset-picks').replaceChildren();
+  forgetTheAssetCharts();
   forgetTheOpenAsset();
   resetAssetForm();
   $('#asset-form-title').textContent = '';
@@ -202,6 +235,7 @@ function forgetTheAssets() {
 /** Wires the assets' list and their screens. */
 function wireAssets() {
   assetList.wire();
+  wireAssetCharts();
   wireOpenAsset();
   wireAssetForm();
 }

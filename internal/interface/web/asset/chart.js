@@ -6,22 +6,33 @@
  */
 
 /**
- * How many there are of each kind of something: a bar for each, as long as its count is against
- * the largest, between its name with its icon and the count, both in the text's own colours.
- * Pressed, it opens what it counts.
+ * How many there are of each kind of something, as the bars of one `.count-bars`: each as long as
+ * its count is against the largest, between its name with the `sign` before it and the count, both
+ * in the text's own colours. One made of `parts` shows each in its tone, and says what they are in
+ * words of its own. Pressed, a bar opens what it counts; one that narrows what is on show says what
+ * it `asks` for and whether that is on show already.
  */
 function countBars(counted) {
-  const most = Math.max(...counted.map(({ count }) => count));
+  const most = Math.max(1, ...counted.map(({ count }) => count));
 
-  return el('div', { class: 'count-bars' }, ...counted.map(({ name, icon = null, count, open }) => {
-    const fill = el('span', { class: 'count-bar-fill' });
-    fill.style.width = `${Math.max(2, Math.round((count / most) * 100))}%`;
+  return counted.map(({ name, sign, count, parts = [{ count }], said, asks, pressed, open }) => {
+    const words = `${name}: ${fmtCount(count)}${said ? ` (${said})` : ''}`;
+    const fill = el('span', { class: 'count-bar-fill' }, ...parts.filter((part) => part.count).map((part) => {
+      const drawn = el('span', { 'data-tone': part.tone });
+      drawn.style.flexGrow = String(part.count);
 
-    return el('button', { type: 'button', class: 'count-bar', 'aria-label': `${name}: ${fmtCount(count)}`, onclick: open },
-      el('span', { class: 'count-bar-name' }, iconOf(icon), name),
-      el('span', { class: 'count-bar-track' }, fill),
-      el('span', { class: 'count-bar-count', text: fmtCount(count) }));
-  }));
+      return drawn;
+    }));
+    fill.style.width = `${(count / most) * 100}%`;
+
+    return el('button', {
+      type: 'button', class: 'count-bar', 'aria-label': words, title: words,
+      'data-asks': asks, 'aria-pressed': pressed === undefined ? undefined : String(pressed), onclick: open,
+    },
+    el('span', { class: 'count-bar-name' }, sign, name),
+    el('span', { class: 'count-bar-track' }, fill),
+    el('span', { class: 'count-bar-count', text: fmtCount(count) }));
+  });
 }
 
 /** A day as a chart's axis writes it. */

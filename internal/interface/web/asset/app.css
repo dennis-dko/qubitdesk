@@ -128,6 +128,12 @@
   --icon-violet: light-dark(#8a45e0, #b99bff);
   --icon-grey: light-dark(#5f6b7c, #98a2b3);
 
+  /* The two parts of one bar, the assets with a warning and those with an incident:
+     further from each other than the orange and the red an icon is drawn in, which
+     somebody who sees no red cannot tell apart where one ends in the other. */
+  --series-warning: light-dark(#c98500, #c98f05);
+  --series-incident: light-dark(#c8261d, #d93a32);
+
   /* Tells form controls and scrollbars which palette they are sitting on. */
   color-scheme: light;
 }
@@ -881,29 +887,50 @@ nav { display: flex; gap: 4px; flex-wrap: wrap; }
 .widget-list li { align-items: baseline; display: flex; gap: 8px; min-width: 0; }
 .widget-ticket-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* A chart of a search: a bar for each value, the most first, as wide as its
-   count is against the largest, its words and its count in the text's own
-   colours beside it. */
-.count-bars { display: grid; gap: 6px; }
+/* A bar for each value of something, the most first, as wide as its count is
+   against the largest, its words and its count in the text's own colours beside
+   it. The bars share their columns, because one that made room for its own count
+   alone would be drawn on a scale of its own; a long name is cut short before it
+   leaves them none. */
+.count-bars {
+  display: grid;
+  gap: 2px 8px;
+  grid-template-columns: fit-content(min(9rem, 58%)) minmax(0, 1fr) auto;
+}
 
 .count-bar {
   align-items: center;
   background: none;
   border: 0;
+  border-radius: 8px;
   color: var(--text);
   cursor: pointer;
   display: grid;
   font: inherit;
-  gap: 8px;
-  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr) auto;
-  padding: 2px 0;
-  text-align: left;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  margin-inline: -8px;
+  padding: 2px 8px;
+  text-align: start;
 }
 
+.count-bar[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .count-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .count-bar-track { background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 4px; height: 10px; }
-.count-bar-fill { background: var(--accent); border-radius: 4px; display: block; height: 100%; }
-.count-bar-count { font-variant-numeric: tabular-nums; }
+.count-bar-count { font-variant-numeric: tabular-nums; text-align: end; }
+
+/* However little there is of something, its bar is seen. */
+.count-bar-fill { border-radius: 4px; display: flex; gap: 2px; height: 100%; min-width: min-content; overflow: hidden; }
+.count-bar-fill > * { background: var(--tone, var(--accent)); min-width: 3px; }
+
+/* The charts over a list: three stand beside each other wherever the lanes stand
+   beside the list, because a second row of them would push it out of sight. */
+.chart-cards { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+.chart-total { align-items: baseline; display: flex; flex-wrap: wrap; gap: 0 8px; margin: 0; }
+.chart-held > .link { margin-top: 8px; }
+
+/* What a colour stands for, in the room of the icon of the bars around it. */
+.count-bar-name > .chart-key { margin-inline: 3px 10px; }
 
 @media (hover: hover) {
   .count-bar:hover .count-bar-name { text-decoration: underline; }
@@ -2492,6 +2519,8 @@ td.actions > .row-more:active,
 [data-tone="blue"] { --tone: var(--icon-blue); }
 [data-tone="violet"] { --tone: var(--icon-violet); }
 [data-tone="grey"] { --tone: var(--icon-grey); }
+[data-tone="warning"] { --tone: var(--series-warning); }
+[data-tone="incident"] { --tone: var(--series-incident); }
 
 /* An icon before a name, in its own colour or in the name's; see iconOf. */
 .sign {
@@ -6601,6 +6630,7 @@ input[readonly]:focus, textarea[readonly]:focus {
 .chart-key { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 2px; vertical-align: -1px; }
 .chart-key-opened { background: var(--series-opened); }
 .chart-key-closed { background: var(--series-closed); }
+.chart-key[data-tone] { background: var(--tone); }
 .overview-chart { position: relative; margin-top: 8px; }
 .overview-chart svg { display: block; width: 100%; overflow: visible; }
 .chart-grid { stroke: var(--border); stroke-width: 1; }

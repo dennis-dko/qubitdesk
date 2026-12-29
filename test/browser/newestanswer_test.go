@@ -43,13 +43,14 @@ func TestTheConfigurationItemsShowTheirNewestSearch(t *testing.T) {
 		const offered = async (list) => (await api('/general-catalog?class=' + list)).items.find((v) => v.valid).id;
 		const deployment = await offered('ITSM::ConfigItem::DeploymentState');
 		const incident = await offered('ITSM::Core::IncidentState');
-		for (const name of ['Alpha office', 'Beta office']) {
+		for (const name of ['Alpha office', 'Alpha shed', 'Beta office']) {
 			await send('/cmdb/items', { classId: place.id, name,
 				deploymentStateId: deployment, incidentStateId: incident, data: least(definition.attributes) });
 		}`)
 
 	p.run("open the assets", p.openScreen("assets"))
 	p.newestSearchWins(t, "#table-asset tbody", assetSearch, p.submitSearch)
+	p.waitEvaluates("how many the charts count", `document.querySelector('#asset-class-chart .chart-total').textContent`, "1 in 1 class")
 }
 
 func TestTheChangesShowTheirNewestSearch(t *testing.T) {

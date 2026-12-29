@@ -2877,8 +2877,24 @@
                   </div>
                 </div>
                 <button type="submit" data-i18n="search.now">Search</button>
+                <button type="button" class="link" id="asset-charts-turn" aria-controls="asset-charts"></button>
               </div>
             </form>
+          </div>
+
+          <div class="chart-cards" id="asset-charts" hidden>
+            <div class="card" id="asset-class-chart">
+              <h2 data-i18n="asset.chartCount">Number of assets</h2>
+              <div class="chart-held"></div>
+            </div>
+            <div class="card" id="asset-deployment-chart">
+              <h2 data-i18n="field.deploymentStateId">Deployment state</h2>
+              <div class="chart-held"></div>
+            </div>
+            <div class="card" id="asset-critical-chart">
+              <h2 data-i18n="asset.chartCritical">Critical incident state</h2>
+              <div class="chart-held"></div>
+            </div>
           </div>
 
           <div class="card" id="asset-list-card">
@@ -4593,6 +4609,7 @@
   <script src="/attribute.js"></script>
   <script src="/attributefield.js"></script>
   <script src="/assetlist.js"></script>
+  <script src="/assetchart.js"></script>
   <script src="/assethistory.js"></script>
   <script src="/asset.js"></script>
   <script src="/assetform.js"></script>

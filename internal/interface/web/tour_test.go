@@ -82,6 +82,9 @@ var notInTheTour = map[string]string{
 	"sync-card":                      "the directory's step describes the run below the directory",
 	"itsmchange-detail":              "one change, shown only once it is opened from the list or added, whose step says how",
 	"faq-article":                    "one article, shown only once it is opened from the search, whose step says how",
+	"asset-class-chart":              "one of the charts over the assets, which a step rings together",
+	"asset-deployment-chart":         "one of the charts over the assets, which a step rings together",
+	"asset-critical-chart":           "one of the charts over the assets, which a step rings together",
 }
 
 // screenCard is a card on one of the screens, and every id inside it -

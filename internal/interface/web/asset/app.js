@@ -2085,9 +2085,9 @@ function el(tag, props = {}, ...children) {
 
 /**
  * Puts lines into a list, the `first` of them until the rest is asked for, which then stays for as
- * long as the `card` they stand on keeps it. Answers the list with what stands under it: the way to
- * the rest, or what is `said` once every line is there. Whoever asks goes on at the first line that
- * brought.
+ * long as the `card` they stand on keeps it; a single one more is there at once, because the way to
+ * it would take its place. Answers the list with what stands under it: the way to the rest, or what
+ * is `said` once every line is there. Whoever asks goes on at the first line that brought.
  */
 function firstOf(card, list, lines, first, said = '') {
   const rest = lines.slice(first);
@@ -2105,7 +2105,7 @@ function firstOf(card, list, lines, first, said = '') {
   });
 
   list.append(...lines.slice(0, first));
-  if (rest.length && !('whole' in card.dataset)) return [list, more];
+  if (rest.length > 1 && !('whole' in card.dataset)) return [list, more];
 
   list.append(...rest);
 
@@ -12955,12 +12955,12 @@ async function fillWidget(widget) {
 function widgetChart(widget, counted) {
   if (!counted.length) return el('p', { class: 'muted', text: t('ticket.empty', 'No tickets.') });
 
-  return countBars(counted.map((item) => ({
+  return el('div', { class: 'count-bars' }, ...countBars(counted.map((item) => ({
     name: breakdownLabel(widget.breakdown, item),
-    icon: breakdownEntry(widget.breakdown, item)?.icon,
+    sign: iconOf(breakdownEntry(widget.breakdown, item)?.icon),
     count: item.count,
     open: () => openTicketList(breakdownQuery(widget, item)),
-  })));
+  }))));
 }
 
 /** A chart's search narrowed to what one of its bars counts: the value it stands for, or none for what nobody has. */
@@ -19314,6 +19314,15 @@ const TOUR_STEPS = [
     text: () => t('tour.assetSearch.text',
       'Look for a number or for words from a name, among the assets no longer in use as well: in the class marked '
       + 'beside the list, or in every one.'),
+  },
+  {
+    target: '#asset-charts',
+    view: 'assets',
+    permission: 'assets:read',
+    title: () => t('tour.assetChart.title', 'The inventory in numbers'),
+    text: () => t('tour.assetChart.text',
+      'The charts count everything in use, or all that your search found, rather than the page the list is on. '
+      + 'Press a bar to list what it counts, and once more to take that back. Beside the search they are put away.'),
   },
   {
     target: '#asset-list-card',

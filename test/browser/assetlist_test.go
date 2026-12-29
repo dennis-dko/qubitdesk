@@ -32,10 +32,12 @@ const theHarboursAssets = makeAPlace + `
 // assetSearch is the box over the assets that looks for words.
 const assetSearch = `#form-asset-search [name="q"]`
 
-// assetsListed reads what the list of assets says it shows, its address with the class by its
-// name, and the assets by theirs - or why there are none.
+// assetsListed reads what the list of assets says it shows, its address with the class and the
+// states by their names, and the assets by theirs - or why there are none.
 const assetsListed = `[document.querySelector('#asset-list-card .list-said > p').textContent,
-	location.hash.replace(/class=(\d+)/, (said, id) => 'class=' + assetLists.classes.find((entry) => entry.id === Number(id))?.name),
+	location.hash.replace(/(class|deploymentState|incidentState)=(\d+)/g, (said, name, id) => name + '=' +
+		{ class: assetLists.classes, deploymentState: assetLists.deployment, incidentState: assetLists.incident }[name]
+			.find((entry) => entry.id === Number(id))?.name),
 	[...document.querySelectorAll('#table-asset tbody tr:not(.fold-out)')].map((row) => (row.cells[1] ?? row).textContent).join(', '),
 ].join(' | ')`
 
@@ -139,7 +141,7 @@ func TestAssetsAreListedByWhatIsPickedBesideThem(t *testing.T) {
 
 	p.goToAddress("assets?critical=true&colour=red")
 	p.waitEvaluates("what is critical, past its use or not", assetsListed,
-		"Search result · 3 assets | #assets?critical=true | Harbour office, Old server, Web server")
+		"Search result · with a warning or an incident · 3 assets | #assets?critical=true | Harbour office, Old server, Web server")
 	p.waitEvaluates("what stands paler, because it is past its use", `(() => {
 		const pale = getComputedStyle(document.querySelector('#asset-list-card .list-said > p')).color;
 
@@ -149,12 +151,15 @@ func TestAssetsAreListedByWhatIsPickedBesideThem(t *testing.T) {
 	p.run("the computers that are critical", chromedp.Evaluate(
 		`location.hash = 'assets?class=' + assetLists.classes.find((entry) => entry.name === 'computer').id + '&critical=true'`, nil))
 	p.waitEvaluates("what is critical in a class", assetsListed,
-		"Search result · 2 assets | #assets?class=computer&critical=true | Old server, Web server")
+		"Search result · Computer · with a warning or an incident · 2 assets | #assets?class=computer&critical=true | Old server, Web server")
+	p.goToAddress("assets?contact=1")
+	p.waitEvaluates("what names a contact", assetsListed, "Search result · 0 assets | #assets?contact=1 | No assets.")
 	p.waitEvaluates("nothing marked for what no line stands for", `String(document.querySelectorAll('#asset-picks [aria-current="true"]').length)`, "0")
-	p.goToAddress("assets?critical=perhaps")
-	p.waitForText("#toast", "critical")
+	p.goToAddress("assets?contact=nobody")
+	p.waitForText("#toast", "ontact")
 	p.waitEvaluates("the list as it opens, for an address it cannot answer", assetsListed,
 		"Overview · 2 assets | #assets | Harbour office, Web server")
+	p.waitEvaluates("what the charts count by then", `document.querySelector('#asset-class-chart .chart-total').textContent`, "4 in 3 classes")
 }
 
 // Words are looked for in the class that is picked, which the list says and offers to widen, and
