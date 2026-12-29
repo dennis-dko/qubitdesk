@@ -168,7 +168,7 @@ func TestASearchSavedUnderAKeptNameTakesItsPlace(t *testing.T) {
 // savedSearch is where one of the agent's own kept searches stands, by a part of
 // what it asks for: what runs it, and what can be done to it behind its ⋯.
 func savedSearch(asking string) string {
-	return `#ticket-saved .lane-row:has([data-tickets*="` + asking + `"])`
+	return `#ticket-saved .lane-row:has([data-asks*="` + asking + `"])`
 }
 
 // keepWhatIsListed keeps what the ticket list shows under a name of its own, for

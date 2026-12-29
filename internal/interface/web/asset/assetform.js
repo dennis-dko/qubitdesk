@@ -138,14 +138,11 @@ function drawTheAssetForm() {
   offerAssetStates(form);
 
   $('#asset-classes').hidden = Boolean(assetCorrected);
-  $('#asset-class-list').replaceChildren(...classesToAddTo().map((id) => el('li', {}, el('button', {
-    type: 'button',
-    class: 'lane-pick',
-    'data-class': String(id),
-    onclick: () => pickAssetClass(id).catch((err) => toastFailure(err)),
-  }, iconOf(assetLists.classes.find((entry) => entry.id === id).icon),
-  el('span', { class: 'lane-name', text: catalogEntryTitle(assetLists.classes, id) })))));
-  narrowTheClasses();
+  $('#asset-class-list').replaceChildren(...classesToAddTo().map((id) => el('li', {}, lanePick(`class=${id}`, {
+    name: catalogEntryTitle(assetLists.classes, id),
+    icon: assetLists.classes.find((entry) => entry.id === id).icon,
+  }, () => pickAssetClass(id).catch((err) => toastFailure(err))))));
+  narrowThePicks($('#asset-class-card'));
 
   $('#asset-form-class').hidden = !assetCorrected;
   nameTheAssetForm();
@@ -159,16 +156,7 @@ function nameTheAssetForm() {
   $('#asset-form-title').textContent = fillIn(t('asset.formTitle', 'Asset ({0})'), [assetCorrected?.name ?? said]);
   $('#asset-form-class input').value = said;
 
-  for (const pick of $$('#asset-class-list .lane-pick')) {
-    pick.setAttribute('aria-current', String(pick.dataset.class === String(classId)));
-  }
-}
-
-/** Leaves of the classes beside the form those whose names say the words typed over them. */
-function narrowTheClasses() {
-  const words = folded($('#form-asset-class-narrow').elements.q.value.trim());
-
-  for (const line of $('#asset-class-list').children) line.hidden = !folded(line.textContent).includes(words);
+  markWhatIsPicked($('#view-asset-form'), (query) => query === `class=${classId}`);
 }
 
 /** Has the asset to be added be of another class, holding what is filled in as far as both classes ask alike. */
@@ -243,10 +231,9 @@ function saveAsset(form) {
   );
 }
 
-/** Wires the form's answer, the way out of it, which gives up what was begun, and the words the classes are narrowed by. */
+/** Wires the form's answer, and the way out of it, which gives up what was begun. */
 function wireAssetForm() {
   const form = $('#form-asset');
-  const narrow = $('#form-asset-class-narrow');
 
   wireAttributeFields();
 
@@ -255,6 +242,4 @@ function wireAssetForm() {
     resetAssetForm();
     goBackFromTheRecord().catch((err) => toastFailure(err));
   });
-  narrow.addEventListener('submit', (e) => e.preventDefault());
-  narrow.elements.q.addEventListener('input', narrowTheClasses);
 }

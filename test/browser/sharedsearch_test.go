@@ -52,7 +52,7 @@ func TestASearchSharedFromTheTicketListIsOfferedToTheOtherAgents(t *testing.T) {
 			offered)
 	}
 
-	p.run("run it", p.click(`#ticket-saved [data-tickets*="text=jams"]`))
+	p.run("run it", p.click(`#ticket-saved [data-asks*="text=jams"]`))
 	p.waitEvaluates("what it finds for this agent", listedTitles, "Printer jams")
 	p.waitForText("#ticket-list-said", "Jams · 1 ticket")
 

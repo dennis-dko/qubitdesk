@@ -144,7 +144,7 @@ function drawTheSearchesBesideTheList(groups) {
   ]));
   if (!groups.length) list.append(el('li', { class: 'muted', text: noSearchKept() }));
 
-  markWhatIsAsked();
+  markTheListAsked();
   backToTheSearch();
 }
 
@@ -184,10 +184,12 @@ function savedSearchName({ mine, ownerName, name }) {
 
 /** A kept search to show the tickets of, the agent's own with what can be done to it. */
 function savedSearchItem(search) {
-  if (!search.mine) return el('li', {}, lanePick(search.query, savedSearchName(search)));
+  if (!search.mine) return el('li', {}, lanePick(search.query, { name: savedSearchName(search) }, pickTickets));
 
-  const row = el('div', { class: 'lane-row' }, lanePick(search.query, search.name,
-    search.shared ? el('span', { class: 'lane-count', text: t('ticket.shared', 'shared') }) : null));
+  const row = el('div', { class: 'lane-row' }, lanePick(search.query, {
+    name: search.name,
+    beside: search.shared ? el('span', { class: 'lane-count', text: t('ticket.shared', 'shared') }) : null,
+  }, pickTickets));
   const [more, menu] = rowMenu(row, [
     el('button', {
       class: 'link',
@@ -326,7 +328,7 @@ function wireTicketSearch() {
     else showTickets(searchedTickets().toString(), { refined: true });
 
     // Sent by its button or by Enter, rather than because the box was emptied.
-    if (e.submitter) seeTheTickets();
+    if (e.submitter) seeWhatWasPicked($('#ticket-list-card'));
   });
   search.addEventListener('change', (e) => {
     if (e.target !== search.elements.text) showTickets(searchedTickets().toString(), { refined: true });

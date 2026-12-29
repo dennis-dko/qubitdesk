@@ -34,9 +34,6 @@ const TEAM_LISTS = [
   { query: teamQuery(''), label: () => t('field.allTeams', 'All teams'), holds: () => true },
 ];
 
-/** Where the lanes stand under each other, as app.css puts them. */
-const LANES_STACKED = window.matchMedia('(max-width: 1000px)');
-
 /**
  * What the list is asked for, or null for what it shows until somebody chooses.
  * An empty query is a choice as well: it finds every ticket the reader reaches,
@@ -169,7 +166,7 @@ function askForTickets(query, { refined = false } = {}) {
 
   firstPage(table);
   showInTheSearch(askedTickets());
-  markWhatIsAsked();
+  markTheListAsked();
 }
 
 /**
@@ -218,7 +215,7 @@ function openTicketList(query) {
 
   if (!arriving) loadTicketPage().catch((err) => toastFailure(err));
 
-  seeTheTickets();
+  seeWhatWasPicked($('#ticket-list-card'));
 }
 
 /**
@@ -579,7 +576,7 @@ function drawTicketTeams() {
 
   list.replaceChildren(...TEAM_LISTS.map(({ query, label, holds }) => {
     const sum = (which) => ticketTeams.filter(holds).reduce((so, team) => so + team[which], 0);
-    const pick = lanePick(query, label(), teamNumbers({ free: sum('free'), all: sum('all') }));
+    const pick = lanePick(query, { name: label(), beside: teamNumbers({ free: sum('free'), all: sum('all') }) }, pickTickets);
 
     // Where one team alone has teams below it, its own button folds them all.
     return el('li', {}, query === teamQuery('') && holding.length > 1
@@ -588,13 +585,13 @@ function drawTicketTeams() {
   }), ...below(null));
 
   sayWhatFoldsEveryTeam();
-  markWhatIsAsked();
+  markTheListAsked();
   backToTheTeam();
 }
 
 /** A team in the tree, with the teams below it under it, which fold away. */
 function teamItem(queue, numbers, below) {
-  const pick = lanePick(teamQuery(queue.id), queue.name, teamNumbers(numbers), queue.icon);
+  const pick = lanePick(teamQuery(queue.id), { name: queue.name, icon: queue.icon, beside: teamNumbers(numbers) }, pickTickets);
   if (!below.length) return el('li', {}, pick);
 
   const list = el('ul', { class: 'lane-list', id: `teams-below-${queue.id}` }, ...below);
@@ -666,48 +663,17 @@ function foldTeams(ids, away) {
   sayWhatFoldsEveryTeam();
 }
 
-/** One thing to ask the tickets by: what it asks for, what it is called and what stands beside its name. */
-function lanePick(query, name, beside = null, icon = null) {
-  return el('button', {
-    type: 'button',
-    class: 'lane-pick',
-    'data-tickets': query,
-    onclick: () => pickTickets(query),
-  }, iconOf(icon), el('span', { class: 'lane-name', text: name }), beside);
-}
-
 /** Marks the kept search the list shows, and the team whose tickets it shows or looks for words in. */
-function markWhatIsAsked() {
+function markTheListAsked() {
   const team = teamListAsked()?.query;
 
-  for (const pick of $$('#view-tickets .lane-pick')) {
-    const { tickets } = pick.dataset;
-
-    pick.setAttribute('aria-current', String(tickets === team || listShows(tickets)));
-  }
+  markWhatIsPicked($('#view-tickets'), (query) => query === team || listShows(query));
 }
 
 /** Shows the tickets of what was picked. */
 function pickTickets(query) {
-  seeTheTickets();
+  seeWhatWasPicked($('#ticket-list-card'));
   showTickets(query);
-}
-
-/**
- * Brings the tickets into view where the lanes stand under each other, with the
- * lanes to pick from folded away over them: a tree of teams alone pushed the
- * tickets off a telephone's screen.
- */
-function seeTheTickets() {
-  if (!LANES_STACKED.matches) return;
-
-  foldTheLanes(true);
-  $('#ticket-list-card').scrollIntoView({ block: 'start' });
-}
-
-/** Folds the cards to pick from away, or out again. */
-function foldTheLanes(away) {
-  for (const card of $$('.lane-side > .fold-card')) card.open = !away;
 }
 
 // -------------------------------------------------------------- the whole list
@@ -773,7 +739,4 @@ function wireTicketList() {
     delete rows.dataset.behind;
     again();
   });
-
-  foldTheLanes(LANES_STACKED.matches);
-  LANES_STACKED.addEventListener('change', () => foldTheLanes(LANES_STACKED.matches));
 }

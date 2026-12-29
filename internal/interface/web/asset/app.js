@@ -25980,6 +25980,7 @@ function wireForms() {
   $('#role-done').addEventListener('click', resetRoleForm);
 
   wireRecordActions();
+  wireLanes();
   wireTickets();
   wireCustomers();
   wirePortal();

@@ -25,7 +25,7 @@ func TestAnArticleIsReadAsItsCardIsOpened(t *testing.T) {
 	p := open(t)
 	p.readyCountedAgent(t)
 
-	p.run("open the tickets of every team", p.openScreen("tickets"), p.click(`#ticket-teams [data-tickets="unfinished=true"]`))
+	p.run("open the tickets of every team", p.openScreen("tickets"), p.click(`#ticket-teams [data-asks="unfinished=true"]`))
 	p.waitEvaluates("what is new", ticketNews, "Screen dark 1|Printer jams 1")
 
 	// Two to read, and a third while the two are on their way to the card.
