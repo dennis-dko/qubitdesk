@@ -6,8 +6,14 @@
  * headings.
  */
 
-/** Where the lanes stand under each other, as app.css puts them. */
+/**
+ * A window with no room for a column beside a list, where app.css puts it over the list. Read
+ * only as it changes: in Chromium a read between a change and its event takes the event away.
+ */
 const LANES_STACKED = window.matchMedia('(max-width: 1000px)');
+
+/** Whether the window is one; see LANES_STACKED. */
+let lanesAreStacked = false;
 
 /**
  * One thing to pick: its icon and its name, what stands beside that, and what it `asks` for, in
@@ -149,7 +155,7 @@ function narrowThePicks(card) {
  * sight with its card, and the focus on it goes to the heading of what it brought.
  */
 function seeWhatWasPicked(card) {
-  if (!LANES_STACKED.matches) return;
+  if (!lanesAreStacked) return;
 
   const picked = document.activeElement.closest('.lane-side');
 
@@ -163,13 +169,52 @@ function foldTheLanes(away) {
   for (const card of $$('.lane-side > .fold-card')) card.open = !away;
 }
 
-/** Wires the cards to pick from, and the box over the names on one that has it. */
+/** What this browser remembers of a column the account has put away. */
+function awayUnder(lane) {
+  return `away_${lane.id}`;
+}
+
+/**
+ * Puts the columns the account has put away out of sight, so that the list beside each has the
+ * whole window, and says on each one's button what a press does. One is put away only where it
+ * is a column: over the list it folds to its headings instead.
+ */
+function showTheLanes() {
+  for (const turn of $$('.lane-turn')) {
+    const lane = $(`#${turn.getAttribute('aria-controls')}`);
+    const away = !lanesAreStacked && rememberedHere(awayUnder(lane)) !== null;
+    const says = away ? t('column.show', 'Show column') : t('column.hide', 'Hide column');
+
+    lane.hidden = away;
+    turn.hidden = lanesAreStacked;
+    turn.setAttribute('aria-expanded', String(!away));
+    turn.setAttribute('aria-label', says);
+    turn.title = says;
+  }
+}
+
+/** Wires the cards to pick from, the box over the names on one that has it, and what puts a column away. */
 function wireLanes() {
   for (const narrow of $$('.lane-side > .fold-card > .list-narrow')) {
     narrow.addEventListener('submit', (e) => e.preventDefault());
     narrow.addEventListener('input', () => narrowThePicks(narrow.parentElement));
   }
 
-  foldTheLanes(LANES_STACKED.matches);
-  LANES_STACKED.addEventListener('change', () => foldTheLanes(LANES_STACKED.matches));
+  for (const turn of $$('.lane-turn')) {
+    turn.addEventListener('click', () => {
+      const lane = $(`#${turn.getAttribute('aria-controls')}`);
+
+      rememberHere(awayUnder(lane), lane.hidden ? null : 'yes');
+      showTheLanes();
+    });
+  }
+
+  const placeTheLanes = () => {
+    lanesAreStacked = LANES_STACKED.matches;
+    foldTheLanes(lanesAreStacked);
+    showTheLanes();
+  };
+
+  placeTheLanes();
+  LANES_STACKED.addEventListener('change', placeTheLanes);
 }

@@ -3164,7 +3164,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 .file-marks { display: flex; flex: 1; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; min-width: 0; padding: 0; }
 [data-files="under"] .file-marks { flex-direction: column; }
 [data-files="under"] [data-layout] > :first-child, [data-files="beside"] [data-layout] > :last-child { display: none; }
-:is(.file-mark, .picture-card, [data-layout]) .sign { margin: 0; }
+:is(.file-mark, .picture-card, [data-layout], .lane-turn) .sign { margin: 0; }
 
 /* One file: what opens it and the arrow that saves it, a chip in two parts. */
 .file-mark { display: inline-flex; gap: 1px; max-width: 100%; }

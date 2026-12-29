@@ -53,7 +53,7 @@ function offerTheAside(ticket) {
 
   aside.hidden = nothing || away;
   turn.hidden = nothing || stacked;
-  turn.textContent = away ? t('ticket.showAside', 'Show column') : t('ticket.hideAside', 'Hide column');
+  turn.textContent = away ? t('column.show', 'Show column') : t('column.hide', 'Hide column');
   turn.setAttribute('aria-expanded', String(!away));
 }
 

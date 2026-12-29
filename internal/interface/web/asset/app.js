@@ -6426,6 +6426,7 @@ async function loadMe() {
   $("#password-banner").hidden = !me.user.mustChangePassword;
   $("#logout").hidden = !me.authEnabled;
   showPlaceNames(rememberedHere('places') === 'named');
+  redrawable('lanes', showTheLanes);
 
   await applyLanguage(activeLanguage());
   applyAccountTheme();
@@ -18434,7 +18435,8 @@ const TOUR_STEPS = [
     title: () => t('tour.ticketTeams.title', 'What stands in each team'),
     text: () => t('tour.ticketTeams.text',
       'Press a team to see its tickets. The numbers beside it say how many of those still to do are free '
-      + 'and how many there are. The list opens with the teams you follow.'),
+      + 'and how many there are. The list opens with the teams you follow. The button before the search puts the '
+      + 'column away.'),
   },
   {
     target: '#ticket-saved-card',
@@ -18527,7 +18529,8 @@ const TOUR_STEPS = [
     title: () => t('tour.faqExplorer.title', 'What is filed where'),
     text: () => t('tour.faqExplorer.text',
       'Press a category to see its articles, with those of every category below it; the number beside it says how '
-      + 'many that is. The arrow at a line\'s end folds away what is below it.'),
+      + 'many that is. The arrow at a line\'s end folds away what is below it, and the button before the search '
+      + 'puts the column away.'),
   },
   {
     target: '#faq-search-card',
@@ -18991,7 +18994,8 @@ const TOUR_STEPS = [
     title: () => t('tour.assetExplorer.title', 'What there is of each class'),
     text: () => t('tour.assetExplorer.text',
       'Press a class to see its assets; the number beside it says how many are in use. The overview, which the '
-      + 'place opens with, lists what somebody has to see to: the assets with a warning or an incident.'),
+      + 'place opens with, lists what somebody has to see to: the assets with a warning or an incident. The button '
+      + 'before the search puts the column away.'),
   },
   {
     target: '#asset-search-card',

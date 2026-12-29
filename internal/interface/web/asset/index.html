@@ -355,6 +355,10 @@
       <symbol id="icon-files-under" viewBox="0 0 24 24">
         <g fill="currentColor"><rect x="4" y="3.6" width="16" height="4.4" rx="2"/><rect x="4" y="9.8" width="16" height="4.4" rx="2"/><rect x="4" y="16" width="16" height="4.4" rx="2"/></g>
       </symbol>
+      <!-- The column beside a list, put away and brought back: a window with one at its side. -->
+      <symbol id="icon-lane" viewBox="0 0 24 24">
+        <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M6.2 4.6h11.6a2.6 2.6 0 0 1 2.6 2.6v9.6a2.6 2.6 0 0 1-2.6 2.6H6.2a2.6 2.6 0 0 1-2.6-2.6V7.2a2.6 2.6 0 0 1 2.6-2.6ZM9.8 4.6v14.8"/>
+      </symbol>
       <symbol id="icon-previous" viewBox="0 0 24 24">
         <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M14.8 5.2 8 12l6.8 6.8"/>
       </symbol>
@@ -1350,7 +1354,7 @@
       <!-- What the tickets can be asked by on the left, the tickets beside it;
            ticketlist.js says how every way of asking is one query. -->
       <div class="lanes">
-        <div class="lane-side">
+        <div class="lane-side" id="ticket-lane">
           <!-- Cards that fold to their heading, for whoever needs the room; where
                the lanes stand under each other they start folded. -->
           <details class="card fold-card" id="ticket-teams-card" open>
@@ -1370,6 +1374,7 @@
                  as it is chosen. -->
             <form method="post" id="form-ticket-filter" class="form" role="search" data-no-draft>
               <div class="search-line">
+                <button type="button" class="link lane-turn" aria-controls="ticket-lane"><svg class="sign" aria-hidden="true" focusable="false"><use href="#icon-lane"/></svg></button>
                 <div class="with-help">
                   <label><span class="visually-hidden" data-i18n="search.label">Search</span><input type="search" name="text" maxlength="255" data-i18n-placeholder="ticket.searchHint" placeholder="a number, or words from a title or an article"></label>
                   <button type="button" class="help-mark" popovertarget="ticket-search-help" data-i18n-aria="ticket.searchHelp" aria-label="How the search finds tickets">?</button>
@@ -1878,7 +1883,7 @@
          search and a page of the articles, each read on a screen of its own; see askedlist.js. -->
     <section id="view-faq" class="view" hidden>
       <div class="lanes">
-        <div class="lane-side">
+        <div class="lane-side" id="faq-lane">
           <details class="card fold-card" id="faq-explorer" open>
             <summary><h2 data-i18n="faq.categories">FAQ categories</h2></summary>
             <ul class="lane-list" id="faq-picks"></ul>
@@ -1888,6 +1893,7 @@
           <div class="card" id="faq-search-card">
             <form method="post" id="form-faq-search" class="form" role="search" data-no-draft>
               <div class="search-line">
+                <button type="button" class="link lane-turn" aria-controls="faq-lane"><svg class="sign" aria-hidden="true" focusable="false"><use href="#icon-lane"/></svg></button>
                 <div class="with-help">
                   <label><span class="visually-hidden" data-i18n="search.label">Search</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="faq.searchHint" placeholder="words in the title or the text"></label>
                   <button type="button" class="help-mark" popovertarget="faq-search-help" data-i18n-aria="faq.searchHelp" aria-label="How the search finds articles">?</button>
@@ -2848,7 +2854,7 @@
          each opened on a screen of its own; askedlist.js says how every way of asking is one query. -->
     <section id="view-assets" class="view" hidden>
       <div class="lanes">
-        <div class="lane-side">
+        <div class="lane-side" id="asset-lane">
           <details class="card fold-card" id="asset-explorer" open>
             <summary><h2 data-i18n="asset.explorer">Asset explorer</h2></summary>
             <form method="post" id="form-asset-explorer" class="list-narrow" role="search" data-no-draft>
@@ -2861,6 +2867,7 @@
           <div class="card" id="asset-search-card">
             <form method="post" id="form-asset-search" class="form" role="search" data-no-draft>
               <div class="search-line">
+                <button type="button" class="link lane-turn" aria-controls="asset-lane"><svg class="sign" aria-hidden="true" focusable="false"><use href="#icon-lane"/></svg></button>
                 <div class="with-help">
                   <label><span class="visually-hidden" data-i18n="search.label">Search</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="asset.searchHint" placeholder="name or number"></label>
                   <button type="button" class="help-mark" popovertarget="asset-search-help" data-i18n-aria="asset.searchHelp" aria-label="How the search finds assets">?</button>
