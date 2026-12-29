@@ -132,8 +132,8 @@ func TestOrganisationsAreFoundByEveryWordTheySay(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			stores.organisation(t, model.Organisation{Name: "Nordwind Logistik", Number: "K-100", URL: "https://nordwind.example",
 				Street: "Am Hafen 4", PostalCode: "20457", City: "Hamburg", Country: "Germany", Note: "a secret"})
-			stores.organisation(t, model.Organisation{Name: "Hamburger Ärztehaus", Number: "K-200", City: "Altona"})
-			stores.organisation(t, model.Organisation{Name: "Resting", City: "Hamburg", InvalidForNow: true})
+			doctors := stores.organisation(t, model.Organisation{Name: "Hamburger Ärztehaus", Number: "K-200", City: "Altona"})
+			resting := stores.organisation(t, model.Organisation{Name: "Resting", City: "Hamburg", InvalidForNow: true})
 
 			for _, search := range []struct {
 				words     []string
@@ -165,6 +165,16 @@ func TestOrganisationsAreFoundByEveryWordTheySay(t *testing.T) {
 
 			if got := stores.organisationsListed(t, repository.CustomerFilter{ValidOnly: true}); len(got) != 2 {
 				t.Errorf("the organisations still offered are %q", got)
+			}
+
+			named := repository.CustomerFilter{IDs: []uint{resting, doctors}}
+			if got, want := stores.organisationsListed(t, named), []string{"Hamburger Ärztehaus", "Resting"}; !slices.Equal(got, want) {
+				t.Errorf("the organisations asked for by their ids are %q, want %q", got, want)
+			}
+
+			named.Words = []string{"altona"}
+			if got, want := stores.organisationsListed(t, named), []string{"Hamburger Ärztehaus"}; !slices.Equal(got, want) {
+				t.Errorf("those of them in Altona are %q, want %q", got, want)
 			}
 		})
 	}
@@ -257,6 +267,8 @@ func TestContactsAreFoundByEveryWordTheySay(t *testing.T) {
 				"still offered":                    {repository.CustomerFilter{ValidOnly: true}, []string{"Ann Zander", "Tom Fischer"}},
 				"found among the organisations'":   {repository.CustomerFilter{Words: []string{"tom"}, OrganisationWords: []string{"acme"}}, []string{"Tom Fischer"}},
 				"not among those of the other one": {repository.CustomerFilter{Words: []string{"tom"}, OrganisationIDs: []uint{works}}, []string{}},
+				"asked for by their ids":           {repository.CustomerFilter{IDs: []uint{carl, ann}}, []string{"Ann Zander", "Carl Öztürk"}},
+				"among those still offered":        {repository.CustomerFilter{IDs: []uint{carl, ann}, ValidOnly: true}, []string{"Ann Zander"}},
 			} {
 				if got := stores.contactsListed(t, narrowed.filter); !slices.Equal(got, narrowed.want) {
 					t.Errorf("the contacts %s are %q, want %q", says, got, narrowed.want)

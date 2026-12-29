@@ -106,6 +106,7 @@ func TestTheKnowledgeBaseIsListedAndCountedAsItIsAskedForOverHTTP(t *testing.T) 
 	expect(admin, "/faq/articles?q=open*pull", 1, "Paper jam")
 	expect(admin, "/faq/articles?q=FAQ%23"+written["password"].Number, 1, "password")
 	expect(admin, "/faq/articles?q="+written["password"].Number+"+jam", 0)
+	expect(admin, path("/faq/articles?id=", written["Old driver"].ID, ",", written["Paper jam"].ID), 2, "Old driver", "Paper jam")
 
 	admin.must(admin.api(http.MethodPut, "/settings/sysconfig/FAQ::Hook", map[string]any{"value": "KB-"}),
 		http.StatusOK, http.StatusNoContent)
@@ -156,6 +157,7 @@ func TestTheKnowledgeBaseIsListedAndCountedAsItIsAskedForOverHTTP(t *testing.T) 
 	reader.signIn("rita@example.com", "another-password-1")
 
 	expect(reader, "/faq/articles", 3, "password", "New screen", "Paper jam")
+	expect(reader, path("/faq/articles?id=", written["Old driver"].ID, ",", written["Paper jam"].ID), 1, "Paper jam")
 
 	if got, want := counted(reader, ""), []count{{hardware, 1}, {printers, 1}, {accounts, 1}}; !slices.Equal(got, want) {
 		t.Errorf("whoever only reads the knowledge base has it counted as %+v, want %+v", got, want)
@@ -166,6 +168,7 @@ func TestTheKnowledgeBaseIsListedAndCountedAsItIsAskedForOverHTTP(t *testing.T) 
 	expect(nobody, "/portal/faq/articles", 1, "Paper jam")
 	expect(nobody, path("/portal/faq/articles?sort=title&order=asc&q=jam&category=", hardware), 1, "Paper jam")
 	expect(nobody, "/portal/faq/articles?q="+written["password"].Number, 0)
+	expect(nobody, path("/portal/faq/articles?id=", written["Paper jam"].ID, ",", written["New screen"].ID), 1, "Paper jam")
 
 	refused := func(c *client, asked, name string) {
 		t.Helper()
@@ -178,7 +181,7 @@ func TestTheKnowledgeBaseIsListedAndCountedAsItIsAskedForOverHTTP(t *testing.T) 
 
 	for asked, name := range map[string]string{
 		"sort=colour": "sort", "order=up": "order", "valid=false": "valid", "category=printers": "category",
-		"limit=201": "limit", "page=-1": "page", "q=" + strings.Repeat("word+", 11): "q",
+		"limit=201": "limit", "page=-1": "page", "q=" + strings.Repeat("word+", 11): "q", "id=1,jam": "id",
 	} {
 		refused(agent, "/faq/articles?"+asked, name)
 	}

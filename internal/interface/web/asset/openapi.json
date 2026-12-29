@@ -6395,6 +6395,14 @@
             "description": "Only organisations holding each of up to ten words, an asterisk in one standing for anything, whatever their order and the case of their letters: in the name, the number, the website, the street, the postal code, the city or the country"
           },
           {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only these organisations, by their ids, comma-separated; one that is gone or that the caller may not see is left out"
+          },
+          {
             "name": "contact",
             "in": "query",
             "schema": {
@@ -6606,6 +6614,14 @@
               "type": "string"
             },
             "description": "Only contacts holding each of up to ten words, an asterisk in one standing for anything, whatever their order and the case of their letters: in the title or the name, any address they write from, the phone, mobile or fax number, the street, the postal code, the city, the country or the comment, or in the name or the number of an organisation they belong to"
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only these contacts, by their ids, comma-separated; one that is gone or that the caller may not see is left out"
           },
           {
             "name": "organisation",
@@ -10351,6 +10367,14 @@
             "description": "Only articles holding each of up to ten words in the title, the keywords or the text, an asterisk in a word standing for anything; a word that is an article's number finds that article, the installation's sign before it left out"
           },
           {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only these articles, by their ids, comma-separated; one that is gone or that the caller may not see is left out"
+          },
+          {
             "name": "category",
             "in": "query",
             "schema": {
@@ -10521,6 +10545,14 @@
               "type": "string"
             },
             "description": "Only articles holding each of up to ten words in the title, the keywords or the text, an asterisk in a word standing for anything; a word that is an article's number finds that article, the installation's sign before it left out"
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only these articles, by their ids, comma-separated; one that is gone or that the caller may not see is left out"
           },
           {
             "name": "category",
@@ -11158,6 +11190,14 @@
             "description": "Only articles holding each of up to ten words in the title, the keywords or the text, an asterisk in a word standing for anything; a word that is an article's number finds that article, the installation's sign before it left out"
           },
           {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only these articles, by their ids, comma-separated; one that is gone or that the caller may not see is left out"
+          },
+          {
             "name": "category",
             "in": "query",
             "schema": {
@@ -11521,6 +11561,14 @@
         "description": "Needs `assets:read`, and lists the assets of the classes the caller's roles reach. A page of them, narrowed by class and by either state, to those that are `critical` or still `inUse`, to those whose name or number holds every word of `q`, and to those of somebody with `contact` and `organisation`; `totalCount` is how many the filter allows. They come by name unless `sort` says otherwise, a class and a state being ordered by what the caller's language calls it.",
         "parameters": [
           {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only these assets, by their ids, comma-separated; one that is gone or that the caller may not see is left out"
+          },
+          {
             "name": "class",
             "in": "query",
             "schema": {
@@ -11704,6 +11752,14 @@
         "summary": "Count the assets",
         "description": "Needs `assets:read`. Reads the listing's narrowing and counts the assets it finds for the caller: how many of each class are in each of its pairs of states, as `classId`, `deploymentStateId`, `incidentStateId` and `count`, by the ids of these. A pair no asset is in is left out.",
         "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only these assets, by their ids, comma-separated; one that is gone or that the caller may not see is left out"
+          },
           {
             "name": "class",
             "in": "query",

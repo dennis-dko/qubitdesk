@@ -31,7 +31,7 @@ const assetList = new AskedList({
   path: '/cmdb/items',
   opensWith: ASSETS_TO_SEE_TO,
   order: 'name',
-  takes: ['class', 'deploymentState', 'incidentState', 'critical', 'inUse', 'contact', 'organisation', 'q', 'sort', 'order'],
+  takes: ['id', 'class', 'deploymentState', 'incidentState', 'critical', 'inUse', 'contact', 'organisation', 'q', 'sort', 'order'],
   lines: () => assetLines(),
   by: 'class',
   narrows: {

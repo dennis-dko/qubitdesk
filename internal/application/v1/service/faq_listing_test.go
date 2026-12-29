@@ -31,7 +31,7 @@ func TestAListingAsksForACategoryWithEverythingBelowIt(t *testing.T) {
 		k.article(t, command.FAQArticleCommand{Title: ptr(title), Body: ptr("How to."), CategoryID: &category.ID})
 	}
 
-	k.article(t, command.FAQArticleCommand{Title: ptr("Drum"), Body: ptr("Gone."), CategoryID: &laser.ID, Valid: ptr(false)})
+	drum := k.article(t, command.FAQArticleCommand{Title: ptr("Drum"), Body: ptr("Gone."), CategoryID: &laser.ID, Valid: ptr(false)})
 
 	expect := func(says string, caller *service.Principal, filter service.FAQListFilter, want ...string) {
 		t.Helper()
@@ -74,6 +74,8 @@ func TestAListingAsksForACategoryWithEverythingBelowIt(t *testing.T) {
 	expect("the printers", k.writer, service.FAQListFilter{CategoryID: printers.ID}, "Drum", "Jam", "Toner")
 	expect("the lowest category", k.reader, service.FAQListFilter{CategoryID: laser.ID}, "Toner")
 	expect("a category there is not", k.reader, service.FAQListFilter{CategoryID: 99})
+	expect("a retired one by its id, for a writer", k.writer, service.FAQListFilter{IDs: []uint{drum.ID}}, "Drum")
+	expect("a retired one by its id, for a reader", k.reader, service.FAQListFilter{IDs: []uint{drum.ID}})
 }
 
 // An article is found by its number, with the installation's word before it as the

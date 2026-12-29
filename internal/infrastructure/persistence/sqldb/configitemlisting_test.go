@@ -41,6 +41,8 @@ func TestItemsAreNarrowedOrderedAndCounted(t *testing.T) {
 
 	for name, items := range stores {
 		t.Run(name, func(t *testing.T) {
+			ids := map[string]uint{}
+
 			for _, made := range []struct {
 				name                        string
 				class, deployment, incident uint
@@ -53,12 +55,16 @@ func TestItemsAreNarrowedOrderedAndCounted(t *testing.T) {
 				{"Delta", computers, inProduction, broken, 4, leaving.ID},
 			} {
 				then := at.Add(time.Duration(made.hour) * time.Hour)
-				if _, err := items.Create(ctx, &model.ConfigItem{ClassID: made.class, CreatedAt: then, CreatedBy: made.by},
+
+				kept, err := items.Create(ctx, &model.ConfigItem{ClassID: made.class, CreatedAt: then, CreatedBy: made.by},
 					&model.ConfigItemVersion{Name: made.name, DeploymentStateID: made.deployment, IncidentStateID: made.incident,
 						CreatedAt: then, CreatedBy: made.by},
-					func(id uint) string { return fmt.Sprintf("%08d", id) }); err != nil {
+					func(id uint) string { return fmt.Sprintf("%08d", id) })
+				if err != nil {
 					t.Fatalf("make %s: %v", made.name, err)
 				}
+
+				ids[made.name] = kept.ID
 			}
 
 			expect := func(says string, filter repository.ConfigItemFilter, total uint, want ...string) {
@@ -117,6 +123,8 @@ func TestItemsAreNarrowedOrderedAndCounted(t *testing.T) {
 			narrowed("a sign that means anything to a database", repository.ConfigItemFilter{Words: []string{"_"}})
 			narrowed("a sold computer that is broken", repository.ConfigItemFilter{DeploymentStateIDs: []uint{sold},
 				IncidentStateIDs: []uint{broken}})
+			narrowed("two by their ids", repository.ConfigItemFilter{IDs: []uint{ids["gamma"], ids["Alpha"]}}, "Alpha", "gamma")
+			narrowed("by its id one of another class", repository.ConfigItemFilter{IDs: []uint{ids["Alpha"]}, ClassIDs: []uint{computers}})
 
 			counts, err := items.Breakdown(ctx, repository.ConfigItemFilter{})
 			if err != nil {

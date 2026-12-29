@@ -14,6 +14,9 @@ import (
 type CustomerListFilter struct {
 	Search string
 
+	// IDs asks for the entries of these ids.
+	IDs []uint
+
 	// ContactID asks for the organisations of one contact. OrganisationIDs asks for the
 	// contacts of some organisations, and Organisations for those of every organisation
 	// a search for these words finds.
@@ -85,7 +88,8 @@ func customerPage(filter CustomerListFilter, keys []repository.CustomerSortKey) 
 	}
 
 	page := repository.CustomerFilter{
-		OrganisationIDs: filter.OrganisationIDs, ValidOnly: filter.ValidOnly, Sort: filter.Sort, Limit: limit, Page: filter.Page,
+		IDs: filter.IDs, OrganisationIDs: filter.OrganisationIDs, ValidOnly: filter.ValidOnly,
+		Sort: filter.Sort, Limit: limit, Page: filter.Page,
 	}
 
 	if page.Words, err = searchedWords("q", filter.Search); err != nil {

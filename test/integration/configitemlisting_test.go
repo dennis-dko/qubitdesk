@@ -97,6 +97,8 @@ func TestAssetsAreListedAndCountedAsTheyAreAskedForOverHTTP(t *testing.T) {
 	expect(admin, "q=s*r", 1, "Server")
 	expect(admin, path("q=", printer.Number, "+PRINTER"), 1, "Printer")
 	expect(admin, "q=A%23"+printer.Number, 1, "Printer")
+	expect(admin, path("id=", server.ID, ",", depot.ID), 2, "Depot", "Server")
+	expect(admin, path("id=", server.ID, ",", depot.ID, "&incidentState=", doing("incident")), 1, "Server")
 
 	admin.must(admin.api(http.MethodPut, "/settings/sysconfig/Asset::Hook", map[string]any{"value": "INV-"}),
 		http.StatusOK, http.StatusNoContent)
@@ -151,6 +153,7 @@ func TestAssetsAreListedAndCountedAsTheyAreAskedForOverHTTP(t *testing.T) {
 
 	expect(reader, "", 2, "laptop", "Server")
 	expect(reader, path("class=", printer.ClassID), 0)
+	expect(reader, path("id=", server.ID, ",", depot.ID), 1, "Server")
 
 	if got := counted(reader, ""); len(got) != 2 || got[0].ClassID != laptop.ClassID || got[1].ClassID != laptop.ClassID {
 		t.Errorf("whoever reads the computers has the assets counted as %+v", got)
@@ -159,7 +162,7 @@ func TestAssetsAreListedAndCountedAsTheyAreAskedForOverHTTP(t *testing.T) {
 	for asked, name := range map[string]string{
 		"sort=colour": "sort", "order=up": "order", "critical=yes": "critical", "inUse=false": "inUse",
 		"class=computer": "class", "deploymentState=x": "deploymentState", "incidentState=-1": "incidentState",
-		"q=" + strings.Repeat("word+", 11): "q",
+		"q=" + strings.Repeat("word+", 11): "q", "id=laptop": "id",
 	} {
 		refused := admin.api(http.MethodGet, "/cmdb/items?"+asked, nil)
 		if refused.Status != http.StatusBadRequest || !slices.Equal(refusalOf(t, refused).Param, []string{name}) {

@@ -56,7 +56,8 @@ func (r *OrganisationRepository) List(
 	}
 
 	matching := slices.DeleteFunc(r.items.all(), func(o *model.Organisation) bool {
-		return (filter.ValidOnly && !o.Valid) || (filter.ContactID != nil && !slices.Contains(theirs, o.ID)) ||
+		return (filter.ValidOnly && !o.Valid) || (len(filter.IDs) > 0 && !slices.Contains(filter.IDs, o.ID)) ||
+			(filter.ContactID != nil && !slices.Contains(theirs, o.ID)) ||
 			!saysEvery(filter.Words, organisationTexts(o, filter.NamesOnly)...)
 	})
 
@@ -252,7 +253,7 @@ func (r *ContactRepository) List(_ context.Context, filter repository.CustomerFi
 	matching := slices.DeleteFunc(r.items.all(), func(c *model.Contact) bool {
 		theirs := r.organisationsOf(c)
 
-		return (filter.ValidOnly && !c.Valid) ||
+		return (filter.ValidOnly && !c.Valid) || (len(filter.IDs) > 0 && !slices.Contains(filter.IDs, c.ID)) ||
 			(len(filter.OrganisationIDs) > 0 && !slices.ContainsFunc(filter.OrganisationIDs, func(id uint) bool {
 				return slices.Contains(c.OrganisationIDs, id)
 			})) ||

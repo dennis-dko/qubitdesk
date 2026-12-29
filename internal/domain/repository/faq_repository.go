@@ -50,6 +50,9 @@ type FAQFilter struct {
 	// for whatever is said there.
 	Words []string
 
+	// IDs narrow it to these articles, when given.
+	IDs []uint
+
 	// CategoryIDs narrow it to the articles filed under one of these, when given.
 	CategoryIDs []uint
 

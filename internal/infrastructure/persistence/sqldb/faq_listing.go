@@ -92,6 +92,11 @@ func articlesAllowed(filter repository.FAQFilter) (string, []any) {
 		args = append(args, string(visibility))
 	}
 
+	if len(filter.IDs) > 0 {
+		where = append(where, "id IN "+marks(len(filter.IDs)))
+		args = append(args, arguments(filter.IDs)...)
+	}
+
 	if len(filter.CategoryIDs) > 0 {
 		where = append(where, "category_id IN "+marks(len(filter.CategoryIDs)))
 		args = append(args, arguments(filter.CategoryIDs)...)

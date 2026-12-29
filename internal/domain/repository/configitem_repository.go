@@ -8,6 +8,9 @@ import (
 
 // ConfigItemFilter narrows a listing of configuration items.
 type ConfigItemFilter struct {
+	// IDs narrow it to these items, when given.
+	IDs []uint
+
 	// ClassIDs narrows it to the items of these classes, when given: a reference
 	// to another item may point at items of several.
 	ClassIDs []uint

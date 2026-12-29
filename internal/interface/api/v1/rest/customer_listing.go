@@ -84,10 +84,10 @@ func customersAskedFor(param func(string) string) (service.CustomerListFilter, e
 }
 
 // customerListingAskedFor reads what the customers' own listings can be asked for
-// beside that: whose organisations, by a contact's id, or whose contacts, by the ids of
-// some organisations or by the words a search of them takes, and what the list is ordered
-// by, in the repository's words. It runs from the first letter unless ?order=desc turns it
-// round.
+// beside that: some by their ids separated by commas, whose organisations, by a contact's
+// id, or whose contacts, by the ids of some organisations or by the words a search of them
+// takes, and what the list is ordered by, in the repository's words. It runs from the first
+// letter unless ?order=desc turns it round.
 func customerListingAskedFor(param func(string) string) (service.CustomerListFilter, error) {
 	filter, err := customersAskedFor(param)
 	if err != nil {
@@ -95,6 +95,10 @@ func customerListingAskedFor(param func(string) string) (service.CustomerListFil
 	}
 
 	filter.Organisations = param("organisations")
+
+	if filter.IDs, err = queryUints(param, "id"); err != nil {
+		return filter, err
+	}
 
 	if filter.ContactID, err = paramUint(param, "contact"); err != nil {
 		return filter, err

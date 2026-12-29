@@ -12,6 +12,9 @@ import (
 
 // ConfigItemListFilter is what a listing of items asks for.
 type ConfigItemListFilter struct {
+	// IDs asks for these items.
+	IDs []uint
+
 	ClassIDs           []uint
 	DeploymentStateIDs []uint
 	IncidentStateIDs   []uint
@@ -90,7 +93,8 @@ func (s *ConfigItemApplicationService) asked(
 	}
 
 	asked := repository.ConfigItemFilter{
-		ClassIDs: filter.ClassIDs, DeploymentStateIDs: filter.DeploymentStateIDs, IncidentStateIDs: filter.IncidentStateIDs,
+		IDs: filter.IDs, ClassIDs: filter.ClassIDs,
+		DeploymentStateIDs: filter.DeploymentStateIDs, IncidentStateIDs: filter.IncidentStateIDs,
 		Words: words, ContactID: filter.ContactID, OrganisationID: filter.OrganisationID,
 	}
 

@@ -237,6 +237,7 @@ func (a faqArticles) allowed(filter repository.FAQFilter) []*model.FAQArticle {
 
 	for _, article := range a.r.articles {
 		if !slices.Contains(filter.Visibilities, article.Visibility) || (filter.ValidOnly && !article.Valid) ||
+			(len(filter.IDs) > 0 && !slices.Contains(filter.IDs, article.ID)) ||
 			(len(filter.CategoryIDs) > 0 && !slices.Contains(filter.CategoryIDs, article.CategoryID)) ||
 			slices.ContainsFunc(filter.Words, func(word string) bool { return !articleHolds(article, word) }) {
 			continue

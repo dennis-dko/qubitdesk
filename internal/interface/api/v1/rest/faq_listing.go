@@ -86,8 +86,9 @@ func (h *FAQHandler) Breakdown(c *gofr.Context) (any, error) {
 	return listResponse[FAQArticleCountResponse]{Items: counted, TotalCount: uint(len(counted))}, nil
 }
 
-// articlesAskedFor reads which articles a request asks for: with which words, filed
-// under which category or below it, and whether only those still offered.
+// articlesAskedFor reads which articles a request asks for: which ones, by their ids
+// separated by commas, with which words, filed under which category or below it, and
+// whether only those still offered.
 func articlesAskedFor(param func(string) string) (service.FAQListFilter, error) {
 	filter := service.FAQListFilter{Search: param("q")}
 
@@ -100,6 +101,10 @@ func articlesAskedFor(param func(string) string) (service.FAQListFilter, error) 
 	}
 
 	var err error
+
+	if filter.IDs, err = queryUints(param, "id"); err != nil {
+		return filter, err
+	}
 
 	filter.CategoryID, err = paramUint(param, "category")
 

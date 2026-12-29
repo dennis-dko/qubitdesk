@@ -88,13 +88,17 @@ func (h *ConfigItemHandler) Breakdown(c *gofr.Context) (any, error) {
 	return listResponse[ConfigItemCountResponse]{Items: counted, TotalCount: uint(len(counted))}, nil
 }
 
-// itemsAskedFor reads which items a request asks for: of which classes and in which
-// states, by their ids separated by commas, whether critical and whether in use,
+// itemsAskedFor reads which items a request asks for: which ones, of which classes and
+// in which states, each by ids separated by commas, whether critical and whether in use,
 // with which words, and naming which contact or organisation.
 func itemsAskedFor(param func(string) string) (service.ConfigItemListFilter, error) {
 	filter := service.ConfigItemListFilter{Search: param("q")}
 
 	var err error
+
+	if filter.IDs, err = queryUints(param, "id"); err != nil {
+		return filter, err
+	}
 
 	if filter.ClassIDs, err = queryUints(param, "class"); err != nil {
 		return filter, err

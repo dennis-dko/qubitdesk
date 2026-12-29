@@ -15,7 +15,7 @@ const faqList = new AskedList({
   opensWith: OFFERED_ARTICLES,
   order: 'changed',
   falls: true,
-  takes: ['category', 'valid', 'q', 'sort', 'order'],
+  takes: ['id', 'category', 'valid', 'q', 'sort', 'order'],
   lines: () => faqCategoryLines(),
   by: 'category',
   narrows: {},

@@ -15,6 +15,9 @@ import (
 type FAQListFilter struct {
 	Search string
 
+	// IDs asks for these articles.
+	IDs []uint
+
 	// CategoryID asks for what is filed under a category or under any below it, as
 	// the category's line in a tree counts it.
 	CategoryID uint
@@ -103,7 +106,7 @@ func (s *FAQApplicationService) asked(
 	filter FAQListFilter,
 ) (repository.FAQFilter, error) {
 	asked := repository.FAQFilter{
-		Visibilities: sight.visibilities, ValidOnly: sight.validOnly || filter.Valid, Sort: filter.Sort,
+		IDs: filter.IDs, Visibilities: sight.visibilities, ValidOnly: sight.validOnly || filter.Valid, Sort: filter.Sort,
 	}
 
 	if strings.TrimSpace(filter.Search) != "" {

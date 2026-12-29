@@ -113,7 +113,7 @@ func itemsAllowed(filter repository.ConfigItemFilter) (string, []any) {
 		column string
 		ids    []uint
 	}{
-		{"class_id", filter.ClassIDs}, {"deployment_state_id", filter.DeploymentStateIDs},
+		{"id", filter.IDs}, {"class_id", filter.ClassIDs}, {"deployment_state_id", filter.DeploymentStateIDs},
 		{"incident_state_id", filter.IncidentStateIDs},
 	} {
 		if len(narrowed.ids) > 0 {

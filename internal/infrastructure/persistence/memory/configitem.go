@@ -102,7 +102,7 @@ func (r *ConfigItemRepository) allowed(filter repository.ConfigItemFilter) []*mo
 			ids []uint
 			id  uint
 		}{
-			{filter.ClassIDs, item.ClassID}, {filter.DeploymentStateIDs, item.DeploymentStateID},
+			{filter.IDs, item.ID}, {filter.ClassIDs, item.ClassID}, {filter.DeploymentStateIDs, item.DeploymentStateID},
 			{filter.IncidentStateIDs, item.IncidentStateID},
 		} {
 			if len(narrowed.ids) > 0 && !slices.Contains(narrowed.ids, narrowed.id) {

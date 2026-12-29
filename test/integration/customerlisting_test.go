@@ -86,6 +86,7 @@ func TestCustomersAreListedAsTheyAreAskedForOverHTTP(t *testing.T) {
 
 	expect(path("/organisations?contact=", ann.ID), 2, "acme", "Fischer Werke")
 	expect(path("/organisations?q=husum&contact=", tom.ID), 0)
+	expect(path("/organisations?id=", works.ID, ",", acme.ID), 2, "acme", "Fischer Werke")
 
 	expect("/contacts?q=fischer+tom", 1, "Tom Fischer")
 	expect("/contacts?q=fischer", 2, "Tom Fischer", "Ann Zander")
@@ -110,6 +111,8 @@ func TestCustomersAreListedAsTheyAreAskedForOverHTTP(t *testing.T) {
 	expect(path("/contacts?organisation=", works.ID), 1, "Ann Zander")
 	expect(path("/contacts?organisation=", works.ID, ",", acme.ID), 2, "Tom Fischer", "Ann Zander")
 	expect(path("/contacts?q=dr.&organisation=", works.ID, ",", acme.ID), 1, "Tom Fischer")
+	expect(path("/contacts?id=", ann.ID, ",", tom.ID, "&sort=firstName"), 2, "Ann Zander", "Tom Fischer")
+	expect(path("/contacts?organisation=", works.ID, "&id=", tom.ID), 0)
 
 	for _, contact := range []struct {
 		customer
@@ -127,8 +130,8 @@ func TestCustomersAreListedAsTheyAreAskedForOverHTTP(t *testing.T) {
 
 	for asked, name := range map[string]string{
 		"/organisations?sort=lastName": "sort", "/organisations?order=up": "order", "/organisations?limit=201": "limit",
-		"/organisations?contact=ann": "contact",
-		"/contacts?sort=number":      "sort", "/contacts?order=down": "order", "/contacts?page=-1": "page",
+		"/organisations?contact=ann": "contact", "/organisations?id=acme": "id", "/contacts?id=1,tom": "id",
+		"/contacts?sort=number": "sort", "/contacts?order=down": "order", "/contacts?page=-1": "page",
 		"/contacts?organisation=1,acme":                          "organisation",
 		"/contacts?organisation=" + strings.Repeat("1,", 500):    "organisation",
 		"/contacts?q=" + strings.Repeat("word+", 11):             "q",

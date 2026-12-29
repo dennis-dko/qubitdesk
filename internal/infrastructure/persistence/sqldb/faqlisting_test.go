@@ -132,6 +132,10 @@ func TestArticlesAreNarrowedOrderedAndCounted(t *testing.T) {
 				Words: []string{fmt.Sprintf("%08d", numbers["VPN"]), "toner"}})
 			narrowed("a number no article can have", repository.FAQFilter{Words: []string{"99999999999999999999"}})
 			narrowed("part of a number", repository.FAQFilter{Words: []string{"0000"}})
+			narrowed("two by their ids", repository.FAQFilter{IDs: []uint{numbers["VPN"], numbers["Old driver"]}}, "Old driver", "VPN")
+			narrowed("by its id what is no longer offered", repository.FAQFilter{IDs: []uint{numbers["Old driver"]}, ValidOnly: true})
+			narrowed("by its id what is not for its reader", repository.FAQFilter{IDs: []uint{numbers["toner"]},
+				Visibilities: []model.FAQVisibility{model.VisibilityPublic}})
 
 			counts, err := articles.Breakdown(ctx, repository.FAQFilter{Visibilities: everybody, ValidOnly: true})
 			if err != nil {

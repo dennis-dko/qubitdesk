@@ -91,6 +91,9 @@ type CustomerFilter struct {
 	// rest: one found by a word in its note says that the note holds the word.
 	NamesOnly bool
 
+	// IDs narrow it to the entries of these ids, when given.
+	IDs []uint
+
 	// ContactID narrows a listing of organisations to those one contact belongs to;
 	// OrganisationIDs narrow one of contacts to the people of any of some organisations,
 	// and OrganisationWords to those of every organisation that says these words.

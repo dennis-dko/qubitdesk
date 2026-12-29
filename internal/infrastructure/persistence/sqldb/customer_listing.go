@@ -205,6 +205,10 @@ func listCustomers[T any](
 		asked.meet("valid = ?", true)
 	}
 
+	if len(filter.IDs) > 0 {
+		asked.meet("id IN "+marks(len(filter.IDs)), arguments(filter.IDs)...)
+	}
+
 	where := ""
 	if len(asked.where) > 0 {
 		where = " WHERE " + asked.together()
