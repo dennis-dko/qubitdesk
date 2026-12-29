@@ -3,12 +3,10 @@
 package browser
 
 import (
-	"context"
 	"testing"
 
 	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/css"
-	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/chromedp"
 )
 
@@ -85,20 +83,7 @@ func TestATappedButtonLooksAsItDidOnceTheFingerLifts(t *testing.T) {
 
 		rest := read()
 
-		var box struct{ X, Y float64 }
-
-		p.evalJSON(`JSON.stringify((() => {
-			const r = document.querySelector('#form-faq-search button[type="submit"]').getBoundingClientRect();
-			return { X: r.x + r.width / 2, Y: r.y + r.height / 2 };
-		})())`, &box)
-
-		p.run("tap Find", chromedp.ActionFunc(func(ctx context.Context) error {
-			if err := input.DispatchTouchEvent(input.TouchStart, []*input.TouchPoint{{X: box.X, Y: box.Y}}).Do(ctx); err != nil {
-				return err
-			}
-
-			return input.DispatchTouchEvent(input.TouchEnd, []*input.TouchPoint{}).Do(ctx)
-		}))
+		p.tap(`#form-faq-search button[type="submit"]`)
 
 		hold("hover")
 

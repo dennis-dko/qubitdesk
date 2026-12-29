@@ -133,6 +133,44 @@ func standsStill(expression string) chromedp.Action {
 	})()`, nil, awaitPromise)
 }
 
+// tap puts a finger on the middle of what the selector names, and lifts it.
+//
+// Brought into view only once the page stands still. A window made a telephone's is laid out anew, and
+// what was scrolled to before that stood 500 pixels below its foot: the finger came down on nothing, and
+// the case said that the page had not answered it. So what lies under the finger is asked first.
+func (p *page) tap(selector string) {
+	p.t.Helper()
+
+	named := `document.querySelector(` + jsString(selector) + `)`
+
+	p.run("bring "+selector+" into view", standsStill(named),
+		chromedp.Evaluate(named+`.scrollIntoView({ block: 'center' })`, nil), standsStill(named))
+
+	var at struct {
+		X, Y float64
+		On   string
+	}
+
+	p.evalJSON(`JSON.stringify((() => {
+		const { x, y, width, height } = `+named+`.getBoundingClientRect();
+		const [X, Y] = [x + width / 2, y + height / 2];
+		const under = document.elementFromPoint(X, Y);
+		return { X, Y, On: `+named+`.contains(under) ? '' : under?.outerHTML.slice(0, 80) ?? 'nothing' };
+	})())`, &at)
+
+	if at.On != "" {
+		p.t.Fatalf("a finger on %s comes down on %s", selector, at.On)
+	}
+
+	p.run("tap "+selector, chromedp.ActionFunc(func(ctx context.Context) error {
+		if err := input.DispatchTouchEvent(input.TouchStart, []*input.TouchPoint{{X: at.X, Y: at.Y}}).Do(ctx); err != nil {
+			return err
+		}
+
+		return input.DispatchTouchEvent(input.TouchEnd, []*input.TouchPoint{}).Do(ctx)
+	}))
+}
+
 // click scrolls an element clear of the sticky top bar, then clicks it.
 //
 // chromedp scrolls a target to the top of the viewport, which is where the top

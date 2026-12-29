@@ -3,7 +3,6 @@
 package browser
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -340,22 +339,9 @@ func TestThePaperclipSavesTheFilesOfItsArticle(t *testing.T) {
 
 	p.waitEvaluates("whether the card was folded out", card, "false")
 
-	var at struct{ X, Y float64 }
-
-	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch),
-		chromedp.ScrollIntoView(clip, chromedp.ByQuery))
+	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
 	p.atRest()
-	p.evalJSON(`JSON.stringify((() => {
-		const { x, y, width, height } = document.querySelector('`+clip+`').getBoundingClientRect();
-		return { X: x + width / 2, Y: y + height / 2 };
-	})())`, &at)
-	p.run("tap the paperclip", chromedp.ActionFunc(func(ctx context.Context) error {
-		if err := input.DispatchTouchEvent(input.TouchStart, []*input.TouchPoint{{X: at.X, Y: at.Y}}).Do(ctx); err != nil {
-			return err
-		}
-
-		return input.DispatchTouchEvent(input.TouchEnd, []*input.TouchPoint{}).Do(ctx)
-	}))
+	p.tap(clip)
 	p.waitEvaluates("whether the card is folded out", card, "true")
 
 	if left := saved.left(); len(left) != 0 {
