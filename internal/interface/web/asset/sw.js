@@ -21,8 +21,8 @@ const ESSENTIALS = ['/', '/theme.js', '/formattedtext.js', '/textpicture.js', '/
   '/ticketlist.js', '/ticketpreview.js', '/ticketsearch.js', '/ticketcounter.js', '/notification.js', '/record.js', '/csv.js', '/zip.js',
   '/link.js', '/file.js', '/conversation.js', '/tickethistory.js', '/ticketfile.js', '/ticketpromise.js', '/ticketaside.js', '/ticket.js',
   '/ticketform.js', '/ticketarticle.js', '/attribute.js', '/attributefield.js', '/assetlist.js', '/assetchart.js', '/assethistory.js',
-  '/asset.js', '/assetform.js', '/portal.js', '/address.js', '/frame.js', '/quickbar.js', '/help.js', '/app.js', '/app.css', '/icon.svg',
-  '/favicon.svg'];
+  '/asset.js', '/assetform.js', '/faqcategory.js', '/faqlist.js', '/faqarticle.js', '/faqform.js', '/portal.js', '/address.js',
+  '/frame.js', '/quickbar.js', '/help.js', '/app.js', '/app.css', '/icon.svg', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
   // The shell is kept for opening offline and for nothing else, so a browser
