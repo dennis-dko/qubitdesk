@@ -189,7 +189,7 @@ func TestTheDemoFillsAnEmptyInstallationInTheLanguageAsked(t *testing.T) {
 		t.Error("the Service Desk starts its tickets with no service level")
 	}
 
-	articles, err := w.faq.Search(ctx, w.admin, "", 0)
+	articles, _, err := w.faq.List(ctx, w.admin, service.FAQListFilter{})
 	if err != nil || len(articles) != 4 {
 		t.Fatalf("the knowledge base holds %d articles (%v), want the demo's four", len(articles), err)
 	}

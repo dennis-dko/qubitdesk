@@ -22,6 +22,7 @@ type FAQApplicationService struct {
 	categories repository.FAQCategoryRepository
 	articles   repository.FAQArticleRepository
 	users      repository.UserRepository
+	config     ConfigReader
 	now        func() time.Time
 }
 
@@ -38,6 +39,14 @@ func NewFAQApplicationService(
 // WithClock reads the time from now instead of the wall.
 func (s *FAQApplicationService) WithClock(now func() time.Time) *FAQApplicationService {
 	s.now = now
+
+	return s
+}
+
+// WithConfig reads the word the installation writes before an article's number.
+// Optional: without it that is the one it ships with.
+func (s *FAQApplicationService) WithConfig(config ConfigReader) *FAQApplicationService {
+	s.config = config
 
 	return s
 }
@@ -186,21 +195,6 @@ func (s *FAQApplicationService) placeable(ctx context.Context, category *model.F
 	}
 
 	return nil
-}
-
-// Search is the articles the caller may read that a search takes, the latest
-// written first: every visibility for the staff, and the retired ones only for
-// whoever writes the knowledge base.
-func (s *FAQApplicationService) Search(
-	ctx context.Context,
-	caller *Principal,
-	words string,
-	categoryID uint,
-) ([]*model.FAQArticle, error) {
-	return s.articles.Search(ctx, repository.FAQFilter{
-		Words: words, CategoryID: categoryID, Visibilities: model.FAQVisibilities(),
-		ValidOnly: !writesFAQ(caller), Limit: model.MaxFAQArticlesListed,
-	})
 }
 
 // Article is one article the caller may read; a retired one is not found for

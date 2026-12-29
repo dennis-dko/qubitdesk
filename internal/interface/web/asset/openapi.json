@@ -10140,27 +10140,85 @@
         "tags": [
           "tickets"
         ],
-        "summary": "Search the knowledge base",
-        "description": "The articles whose title, keywords or text hold `q`, in the `category` given, the latest written first and at most two hundred; retired ones only for whoever writes the knowledge base. Under `visibilities` who an article can be for. An article says its text in plain words as `body` and as it was formatted as `bodyHtml`, which is empty where it was not. Takes `faq:read`.",
+        "summary": "List the articles of the knowledge base",
+        "description": "A page of the articles, narrowed to those holding every word of `q` and to a `category` with everything below it, the retired ones among them only for whoever writes the knowledge base; `totalCount` is how many the filter allows, and `visibilities` who an article can be for. They come the one written last first unless `sort` says otherwise: a category by its name, a language by its code with an article for every language last, and who may read it from the staff alone to anybody. An article says its `number`, its text in plain words as `body` and as it was formatted as `bodyHtml`, which is empty where it was not. Takes `faq:read`.",
         "parameters": [
           {
             "name": "q",
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Only articles holding each of up to ten words in the title, the keywords or the text, an asterisk in a word standing for anything; a word that is an article's number finds that article, the installation's sign before it left out"
           },
           {
             "name": "category",
             "in": "query",
             "schema": {
               "type": "integer"
-            }
+            },
+            "description": "Only articles filed under this category or under any below it, by its id"
+          },
+          {
+            "name": "valid",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` leaves out the retired articles for whoever writes the knowledge base; nobody else is shown one"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "changed",
+                "number",
+                "title",
+                "language",
+                "visibility",
+                "category",
+                "changedBy"
+              ]
+            },
+            "description": "What the articles are ordered by, `changed` unless said; articles alike in it come the one written last first"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            },
+            "description": "`asc` runs from the earliest moment, the lowest number, the first letter or the staff alone; `desc`, the other way, unless said"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Articles a page, 200 unless said, which is the most"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The page, from 1"
           }
         ],
         "responses": {
           "200": {
             "description": "The articles"
+          },
+          "400": {
+            "description": "A page that cannot be, or a value the listing does not know"
           },
           "403": {
             "description": "Missing permission"
@@ -10241,6 +10299,52 @@
           },
           "400": {
             "description": "A field the article cannot be stored with"
+          }
+        }
+      }
+    },
+    "/faq/articles/breakdown": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "Count the articles of the knowledge base",
+        "description": "Reads the listing's narrowing and counts the articles it finds for the caller: how many are filed under each category itself, as `categoryId` and `count`, by the ids of the categories; one holding none of them is not named, and what is filed below a category is counted there. Takes `faq:read`.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only articles holding each of up to ten words in the title, the keywords or the text, an asterisk in a word standing for anything; a word that is an article's number finds that article, the installation's sign before it left out"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Only articles filed under this category or under any below it, by its id"
+          },
+          {
+            "name": "valid",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` leaves out the retired articles for whoever writes the knowledge base; nobody else is shown one"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts"
+          },
+          "400": {
+            "description": "A value the listing does not know"
+          },
+          "403": {
+            "description": "Missing permission"
           }
         }
       }
@@ -10804,7 +10908,7 @@
           "tickets"
         ],
         "summary": "Suggest articles for what somebody writes about",
-        "description": "The articles still offered that hold any of the words of `about` - a ticket's title, the subject of a message - in their title, their keywords or their text, by `id` and `title`: the one that says most of them first, a word in the title or the keywords counting for more than one in the text, and the latest written first among equals; at most a hundred. Words of fewer than three letters and those every sentence is made of, `the` and `und` among them, are not looked for, nor is any after the first twenty, and a text of nothing else is suggested nothing. Takes `faq:read`.",
+        "description": "The articles still offered that hold any of the words of `about` - a ticket's title, the subject of a message - in their title, their keywords or their text, by `id`, `number` and `title`: the one that says most of them first, a word in the title or the keywords counting for more than one in the text, and the latest written first among equals; at most a hundred. Words of fewer than three letters and those every sentence is made of, `the` and `und` among them, are not looked for, nor is any after the first twenty, and a text of nothing else is suggested nothing. Takes `faq:read`.",
         "parameters": [
           {
             "name": "about",
@@ -10830,9 +10934,9 @@
         "tags": [
           "portal"
         ],
-        "summary": "Search the published knowledge base",
+        "summary": "List the published articles",
         "security": [],
-        "description": "Anybody may ask, signed in or not: a customer signed in to the portal reads what is meant for customers and what is public, and everybody else what is public alone. Never a retired article, and never one for the staff alone - the staff read those under `/faq`. By the words in the title, the keywords or the text with `q`, and by `category`, the latest written first. An article names its category, and nothing of who wrote it. An article says its text in plain words as `body` and as it was formatted as `bodyHtml`, which is empty where it was not.",
+        "description": "Anybody may ask, signed in or not: a customer signed in to the portal reads what is meant for customers and what is public, and everybody else what is public alone. Never a retired article, and never one for the staff alone - the staff read those under `/faq`. A page of them, narrowed to those holding every word of `q` and to a `category` with everything below it, the one written last first unless `sort` says otherwise; `totalCount` is how many there are. An article names its `number` and its category, and nothing of who wrote it. An article says its text in plain words as `body` and as it was formatted as `bodyHtml`, which is empty where it was not.",
         "parameters": [
           {
             "name": "q",
@@ -10840,7 +10944,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Words the article holds"
+            "description": "Only articles holding each of up to ten words in the title, the keywords or the text, an asterisk in a word standing for anything; a word that is an article's number finds that article, the installation's sign before it left out"
           },
           {
             "name": "category",
@@ -10848,7 +10952,50 @@
             "schema": {
               "type": "integer"
             },
-            "description": "A category"
+            "description": "Only articles filed under this category or under any below it, by its id"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "changed",
+                "number",
+                "title",
+                "language",
+                "category"
+              ]
+            },
+            "description": "What the articles are ordered by, `changed` unless said; articles alike in it come the one written last first"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            },
+            "description": "`asc` runs from the earliest moment, the lowest number, the first letter or the staff alone; `desc`, the other way, unless said"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Articles a page, 200 unless said, which is the most"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The page, from 1"
           }
         ],
         "responses": {
@@ -10856,7 +11003,7 @@
             "description": "The articles"
           },
           "400": {
-            "description": "A category that is no number"
+            "description": "A page that cannot be, or a value the listing does not know"
           }
         }
       }

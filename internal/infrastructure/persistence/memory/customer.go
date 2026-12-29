@@ -53,7 +53,7 @@ func (r *OrganisationRepository) List(
 
 	slices.SortFunc(matching, func(a, b *model.Organisation) int { return strings.Compare(a.Name, b.Name) })
 
-	return page(matching, filter), uint(len(matching)), nil
+	return page(matching, filter.Page, filter.Limit), uint(len(matching)), nil
 }
 
 func (r *OrganisationRepository) GetByID(_ context.Context, id uint) (*model.Organisation, error) {
@@ -224,7 +224,7 @@ func (r *ContactRepository) List(_ context.Context, filter repository.CustomerFi
 
 	slices.SortFunc(matching, func(a, b *model.Contact) int { return strings.Compare(a.Name, b.Name) })
 
-	return page(matching, filter), uint(len(matching)), nil
+	return page(matching, filter.Page, filter.Limit), uint(len(matching)), nil
 }
 
 func (r *ContactRepository) GetByID(_ context.Context, id uint) (*model.Contact, error) {
@@ -399,12 +399,12 @@ func contactEmailTaken(email string) error {
 		WithCode("contactEmailTaken", email)
 }
 
-// page is one page of a sorted listing.
-func page[T any](items []*T, filter repository.CustomerFilter) []*T {
-	start := (max(filter.Page, 1) - 1) * filter.Limit
-	if filter.Limit <= 0 || start >= len(items) {
+// page is one page of a sorted listing, the first being 1.
+func page[T any](items []*T, number, limit int) []*T {
+	start := (max(number, 1) - 1) * limit
+	if limit <= 0 || start >= len(items) {
 		return []*T{}
 	}
 
-	return items[start:min(start+filter.Limit, len(items))]
+	return items[start:min(start+limit, len(items))]
 }

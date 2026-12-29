@@ -3,6 +3,7 @@ package memory
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -157,23 +158,87 @@ func (c faqCategories) taken(name string, except uint) bool {
 
 type faqArticles struct{ r *FAQRepository }
 
-func (a faqArticles) Search(_ context.Context, filter repository.FAQFilter) ([]*model.FAQArticle, error) {
+// articleOrders compare two articles by what a listing can be ordered by here. Who
+// wrote one last is ordered by a name another repository holds, and answering in
+// some other order would pass for the right one.
+var articleOrders = map[repository.FAQSortKey]func(sort repository.FAQSort, a, b *model.FAQArticle) int{
+	repository.FAQByChanged: func(_ repository.FAQSort, a, b *model.FAQArticle) int { return byWriting(a, b) },
+	repository.FAQByNumber:  func(_ repository.FAQSort, a, b *model.FAQArticle) int { return cmp.Compare(a.ID, b.ID) },
+	repository.FAQByTitle: func(_ repository.FAQSort, a, b *model.FAQArticle) int {
+		return strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
+	},
+	repository.FAQByLanguage: func(_ repository.FAQSort, a, b *model.FAQArticle) int {
+		return strings.Compare(a.Language, b.Language)
+	},
+	repository.FAQByVisibility: func(_ repository.FAQSort, a, b *model.FAQArticle) int {
+		all := model.FAQVisibilities()
+
+		return cmp.Compare(slices.Index(all, a.Visibility), slices.Index(all, b.Visibility))
+	},
+	repository.FAQByCategory: func(sort repository.FAQSort, a, b *model.FAQArticle) int {
+		return cmp.Compare(slices.Index(sort.Order, a.CategoryID), slices.Index(sort.Order, b.CategoryID))
+	},
+}
+
+// byWriting compares two articles by when each was written last, and by id where
+// that was the same moment.
+func byWriting(a, b *model.FAQArticle) int {
+	return cmp.Or(a.UpdatedAt.Compare(b.UpdatedAt), cmp.Compare(a.ID, b.ID))
+}
+
+func (a faqArticles) List(_ context.Context, filter repository.FAQFilter) ([]*model.FAQArticle, uint, error) {
+	compare, known := articleOrders[filter.Sort.By]
+	if !known {
+		return nil, 0, apperror.Internal(fmt.Errorf("the in-memory articles cannot be ordered by %q", filter.Sort.By))
+	}
+
+	found := a.allowed(filter)
+
+	slices.SortFunc(found, func(x, y *model.FAQArticle) int {
+		everyX, everyY := x.Language == "", y.Language == ""
+		if filter.Sort.By == repository.FAQByLanguage && everyX != everyY {
+			if everyX {
+				return 1
+			}
+
+			return -1
+		}
+
+		if filter.Sort.Ascending {
+			return cmp.Or(compare(filter.Sort, x, y), byWriting(y, x))
+		}
+
+		return cmp.Or(compare(filter.Sort, y, x), byWriting(y, x))
+	})
+
+	return page(found, filter.Page, filter.Limit), uint(len(found)), nil
+}
+
+func (a faqArticles) Breakdown(_ context.Context, filter repository.FAQFilter) ([]model.FAQArticleCount, error) {
+	filed := map[uint]uint{}
+	for _, article := range a.allowed(filter) {
+		filed[article.CategoryID]++
+	}
+
+	counts := make([]model.FAQArticleCount, 0, len(filed))
+	for _, category := range slices.Sorted(maps.Keys(filed)) {
+		counts = append(counts, model.FAQArticleCount{CategoryID: category, Articles: filed[category]})
+	}
+
+	return counts, nil
+}
+
+// allowed is every article a filter allows, in no order it says.
+func (a faqArticles) allowed(filter repository.FAQFilter) []*model.FAQArticle {
 	a.r.mu.Lock()
 	defer a.r.mu.Unlock()
 
-	words := strings.ToLower(strings.TrimSpace(filter.Words))
 	found := make([]*model.FAQArticle, 0)
 
 	for _, article := range a.r.articles {
-		if !slices.Contains(filter.Visibilities, article.Visibility) ||
-			(filter.CategoryID != 0 && article.CategoryID != filter.CategoryID) ||
-			(filter.ValidOnly && !article.Valid) {
-			continue
-		}
-
-		if words != "" && !strings.Contains(strings.ToLower(article.Title), words) &&
-			!strings.Contains(strings.ToLower(article.Keywords), words) &&
-			!strings.Contains(strings.ToLower(article.Body), words) {
+		if !slices.Contains(filter.Visibilities, article.Visibility) || (filter.ValidOnly && !article.Valid) ||
+			(len(filter.CategoryIDs) > 0 && !slices.Contains(filter.CategoryIDs, article.CategoryID)) ||
+			slices.ContainsFunc(filter.Words, func(word string) bool { return !articleHolds(article, word) }) {
 			continue
 		}
 
@@ -181,19 +246,18 @@ func (a faqArticles) Search(_ context.Context, filter repository.FAQFilter) ([]*
 		found = append(found, &copied)
 	}
 
-	slices.SortFunc(found, func(x, y *model.FAQArticle) int {
-		if c := y.UpdatedAt.Compare(x.UpdatedAt); c != 0 {
-			return c
-		}
+	return found
+}
 
-		return int(y.ID) - int(x.ID)
-	})
-
-	if len(found) > filter.Limit {
-		found = found[:filter.Limit]
+// articleHolds says whether an article says a word or goes by it as its number.
+func articleHolds(article model.FAQArticle, word string) bool {
+	if id, numbered := model.FAQNumbered(word); numbered && id == article.ID {
+		return true
 	}
 
-	return found, nil
+	word = strings.ToLower(word)
+
+	return holds(article.Title, word) || holds(article.Keywords, word) || holds(article.Body, word)
 }
 
 func (a faqArticles) Suggest(_ context.Context, words []string, limit int) ([]*model.FAQSuggestion, error) {

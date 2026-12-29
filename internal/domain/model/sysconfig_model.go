@@ -79,6 +79,7 @@ const (
 	ConfigTicketQueueDefault = "Ticket::Queue::Default"
 
 	ConfigAssetHook = "Asset::Hook"
+	ConfigFAQHook   = "FAQ::Hook"
 
 	// ConfigTimeWorkingHours names the calendar the installation works in, under
 	// the name QubitDesk gives its main calendar's working hours: a queue's unlock
@@ -137,6 +138,11 @@ func ConfigOptions() []ConfigOption {
 			Name: ConfigAssetHook, Group: "Asset", Type: ConfigString, Access: ConfigExternal,
 			Default: "A#", MaxLength: 20,
 			Description: "The word written before an asset's number, as in A#00000012.",
+		},
+		{
+			Name: ConfigFAQHook, Group: "FAQ", Type: ConfigString, Access: ConfigExternal,
+			Default: "FAQ#", MaxLength: 20,
+			Description: "The word written before an FAQ article's number, as in FAQ#00000012.",
 		},
 		{
 			Name: ConfigTimeWorkingHours, Group: "Framework", Type: ConfigCalendar, Access: ConfigInternal,

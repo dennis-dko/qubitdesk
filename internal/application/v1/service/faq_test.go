@@ -122,12 +122,13 @@ func TestAnArticleIsWrittenAndFound(t *testing.T) {
 	}
 
 	for words, want := range map[string]int{"TONER": 1, "Smudge": 1, "cartridge": 1, "": 2, "nothing": 0} {
-		if found, err := k.faq.Search(ctx, k.reader, words, 0); err != nil || len(found) != want {
+		if found, _, err := k.faq.List(ctx, k.reader, service.FAQListFilter{Search: words}); err != nil || len(found) != want {
 			t.Errorf("searching for %q found %d, %v; want %d", words, len(found), err, want)
 		}
 	}
 
-	if found, _ := k.faq.Search(ctx, k.reader, "", network.ID); len(found) != 1 || found[0].Title != "VPN" {
+	if found, _, _ := k.faq.List(ctx, k.reader, service.FAQListFilter{CategoryID: network.ID}); len(found) != 1 ||
+		found[0].Title != "VPN" {
 		t.Errorf("the network's category holds %v", found)
 	}
 
@@ -135,7 +136,7 @@ func TestAnArticleIsWrittenAndFound(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if found, _ := k.faq.Search(ctx, k.reader, "toner", 0); len(found) != 0 {
+	if found, _, _ := k.faq.List(ctx, k.reader, service.FAQListFilter{Search: "toner"}); len(found) != 0 {
 		t.Errorf("a reader finds the retired article: %v", found)
 	}
 
@@ -143,7 +144,7 @@ func TestAnArticleIsWrittenAndFound(t *testing.T) {
 		t.Errorf("a reader opening the retired article was answered %v", err)
 	}
 
-	if found, _ := k.faq.Search(ctx, k.writer, "toner", 0); len(found) != 1 {
+	if found, _, _ := k.faq.List(ctx, k.writer, service.FAQListFilter{Search: "toner"}); len(found) != 1 {
 		t.Errorf("a writer does not find the retired article: %v", found)
 	}
 }

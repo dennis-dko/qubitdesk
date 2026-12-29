@@ -15,6 +15,7 @@ import (
 // else may read it.
 type PublishedArticleResponse struct {
 	ID         uint      `json:"id"`
+	Number     string    `json:"number"`
 	CategoryID uint      `json:"categoryId"`
 	Title      string    `json:"title"`
 	Body       string    `json:"body"`
@@ -34,8 +35,9 @@ type PublishedCategoryResponse struct {
 
 func newPublishedArticleResponse(article *model.FAQArticle) PublishedArticleResponse {
 	return PublishedArticleResponse{
-		ID: article.ID, CategoryID: article.CategoryID, Title: article.Title, Body: article.Body, BodyHTML: article.BodyHTML,
-		Keywords: article.Keywords, Language: article.Language, UpdatedAt: article.UpdatedAt,
+		ID: article.ID, Number: model.FAQNumber(article.ID), CategoryID: article.CategoryID, Title: article.Title,
+		Body: article.Body, BodyHTML: article.BodyHTML, Keywords: article.Keywords, Language: article.Language,
+		UpdatedAt: article.UpdatedAt,
 	}
 }
 
@@ -63,26 +65,28 @@ func (h *FAQHandler) reader(c *gofr.Context) (service.FAQReader, error) {
 	return service.Anybody, nil
 }
 
-// PublishedArticles handles GET /api/v1/portal/faq/articles: what a search by
-// words and by category takes of the articles the caller may read from outside
-// the staff, the latest written first.
+// PublishedArticles handles GET /api/v1/portal/faq/articles: a page of the articles
+// the caller may read from outside the staff, asked for as the staff ask for theirs.
 func (h *FAQHandler) PublishedArticles(c *gofr.Context) (any, error) {
 	reader, err := h.reader(c)
 	if err != nil {
 		return nil, err
 	}
 
-	category, err := queryUint(c, "category")
+	filter, err := articlePageAskedFor(c.Param)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	articles, err := h.faq.Published(c, reader, c.Param("q"), category)
+	articles, total, err := h.faq.Published(c, reader, filter)
 	if err != nil {
 		return nil, toHTTPError(err)
 	}
 
-	return listOf(articles, newPublishedArticleResponse), nil
+	listed := listOf(articles, newPublishedArticleResponse)
+	listed.TotalCount = total
+
+	return listed, nil
 }
 
 // PublishedArticle handles GET /api/v1/portal/faq/articles/{id}.

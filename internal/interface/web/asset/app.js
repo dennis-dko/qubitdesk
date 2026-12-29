@@ -696,6 +696,7 @@ const FIELD_NAMES = {
   usageContext: 'Usage context',
   userFilter: 'User filter',
   username: 'User name',
+  valid: 'Only valid entries',
   validity: 'Validity',
   value: 'Value',
   visibility: 'Who may read it',

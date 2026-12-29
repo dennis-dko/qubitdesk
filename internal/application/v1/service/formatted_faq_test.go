@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/command"
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
@@ -23,7 +24,7 @@ func TestAnArticleOfTheKnowledgeBaseIsKeptAsItWasFormatted(t *testing.T) {
 	})
 
 	for words, want := range map[string]int{"shake the cartridge": 1, "strong": 0} {
-		if found, err := k.faq.Search(ctx, k.reader, words, 0); err != nil || len(found) != want {
+		if found, _, err := k.faq.List(ctx, k.reader, service.FAQListFilter{Search: words}); err != nil || len(found) != want {
 			t.Errorf("searching for %q found %d, %v; want %d", words, len(found), err, want)
 		}
 	}

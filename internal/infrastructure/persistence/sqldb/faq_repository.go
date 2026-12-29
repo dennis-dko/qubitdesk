@@ -188,63 +188,6 @@ func scanFAQArticle(row interface{ Scan(dest ...any) error }) (*model.FAQArticle
 	return &article, nil
 }
 
-func (r *FAQArticleRepository) Search(ctx context.Context, filter repository.FAQFilter) ([]*model.FAQArticle, error) {
-	if len(filter.Visibilities) == 0 {
-		return []*model.FAQArticle{}, nil
-	}
-
-	visibilities := make([]any, 0, len(filter.Visibilities))
-	for _, visibility := range filter.Visibilities {
-		visibilities = append(visibilities, string(visibility))
-	}
-
-	where := []string{"visibility IN " + marks(len(visibilities))}
-	args := visibilities
-
-	if filter.CategoryID != 0 {
-		where = append(where, "category_id = ?")
-		args = append(args, filter.CategoryID)
-	}
-
-	if filter.ValidOnly {
-		where = append(where, "valid = ?")
-		args = append(args, true)
-	}
-
-	if words := strings.TrimSpace(filter.Words); words != "" {
-		where = append(where, "(LOWER(title) LIKE ? ESCAPE '!' OR LOWER(keywords) LIKE ? ESCAPE '!' "+
-			"OR LOWER(body) LIKE ? ESCAPE '!')")
-		pattern := "%" + strings.ToLower(likeLiteral(words)) + "%"
-		args = append(args, pattern, pattern, pattern)
-	}
-
-	args = append(args, filter.Limit)
-
-	rows, err := r.db.QueryContext(ctx, r.rebind("SELECT "+faqArticleColumns+" FROM faq_articles WHERE "+
-		strings.Join(where, " AND ")+" ORDER BY updated_at DESC, id DESC LIMIT ?"), args...)
-	if err != nil {
-		return nil, apperror.Internal(err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	articles := make([]*model.FAQArticle, 0)
-
-	for rows.Next() {
-		article, scanErr := scanFAQArticle(rows)
-		if scanErr != nil {
-			return nil, apperror.Internal(scanErr)
-		}
-
-		articles = append(articles, article)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, apperror.Internal(err)
-	}
-
-	return articles, nil
-}
-
 // faqWordCounted is what one word counts for in an article.
 const faqWordCounted = "CASE WHEN LOWER(title) LIKE ? ESCAPE '!' OR LOWER(keywords) LIKE ? ESCAPE '!' THEN ? " +
 	"WHEN LOWER(body) LIKE ? ESCAPE '!' THEN ? ELSE 0 END"

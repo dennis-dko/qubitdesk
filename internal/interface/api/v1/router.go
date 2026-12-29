@@ -429,6 +429,7 @@ func RegisterRoutes(app *gofr.App, h Handlers) {
 	app.PUT(base+"/faq/categories/{id}", h.FAQ.UpdateCategory)
 	app.DELETE(base+"/faq/categories/{id}", h.FAQ.DeleteCategory)
 	app.GET(base+"/faq/articles", h.FAQ.Articles)
+	app.GET(base+"/faq/articles/breakdown", h.FAQ.Breakdown)
 	app.GET(base+"/faq/articles/{id}", h.FAQ.Article)
 	app.POST(base+"/faq/articles", h.FAQ.CreateArticle)
 	app.PUT(base+"/faq/articles/{id}", h.FAQ.UpdateArticle)

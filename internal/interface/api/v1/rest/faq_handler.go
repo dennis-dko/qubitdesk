@@ -50,6 +50,7 @@ type FAQCategoryRequest struct {
 // empty where it is words alone.
 type FAQArticleResponse struct {
 	ID         uint   `json:"id"`
+	Number     string `json:"number"`
 	CategoryID uint   `json:"categoryId"`
 	Title      string `json:"title"`
 	Body       string `json:"body"`
@@ -65,18 +66,11 @@ type FAQArticleResponse struct {
 	UpdatedByName string    `json:"updatedByName"`
 }
 
-// FAQArticleListResponse is the articles a search took, and the visibilities an
-// article can have, so a form offers what the server takes.
-type FAQArticleListResponse struct {
-	Items        []FAQArticleResponse `json:"items"`
-	TotalCount   uint                 `json:"totalCount"`
-	Visibilities []string             `json:"visibilities"`
-}
-
 // FAQSuggestionResponse is an article suggested for what somebody writes about.
 type FAQSuggestionResponse struct {
-	ID    uint   `json:"id"`
-	Title string `json:"title"`
+	ID     uint   `json:"id"`
+	Number string `json:"number"`
+	Title  string `json:"title"`
 }
 
 // FAQArticleRequest creates or changes an article. On a change an absent field
@@ -102,8 +96,8 @@ func newFAQCategoryResponse(category *model.FAQCategory) FAQCategoryResponse {
 
 func newFAQArticleResponse(article *model.FAQArticle, names map[uint]string) FAQArticleResponse {
 	response := FAQArticleResponse{
-		ID: article.ID, CategoryID: article.CategoryID, Title: article.Title, Body: article.Body,
-		BodyHTML: article.BodyHTML, Keywords: article.Keywords, Visibility: string(article.Visibility),
+		ID: article.ID, Number: model.FAQNumber(article.ID), CategoryID: article.CategoryID, Title: article.Title,
+		Body: article.Body, BodyHTML: article.BodyHTML, Keywords: article.Keywords, Visibility: string(article.Visibility),
 		Language: article.Language, Valid: article.Valid,
 		ValidityResponse: validityResponse(article.Valid, article.InvalidForNow),
 		CreatedAt:        article.CreatedAt, UpdatedAt: article.UpdatedAt, UpdatedBy: article.UpdatedBy,
@@ -191,43 +185,6 @@ func (h *FAQHandler) DeleteCategory(c *gofr.Context) (any, error) {
 	return map[string]string{"status": "deleted"}, nil
 }
 
-// Articles handles GET /api/v1/faq/articles?q=&category=: the articles the
-// reader may read that the words and the category take, the latest written
-// first.
-func (h *FAQHandler) Articles(c *gofr.Context) (any, error) {
-	caller, err := h.authz.Require(c, model.PermFAQRead)
-	if err != nil {
-		return nil, err
-	}
-
-	category, err := queryUint(c, "category")
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	articles, err := h.faq.Search(c, caller, c.Param("q"), category)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	names, err := h.faq.Names(c)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	items := make([]FAQArticleResponse, 0, len(articles))
-	for _, article := range articles {
-		items = append(items, newFAQArticleResponse(article, names))
-	}
-
-	visibilities := make([]string, 0)
-	for _, visibility := range model.FAQVisibilities() {
-		visibilities = append(visibilities, string(visibility))
-	}
-
-	return FAQArticleListResponse{Items: items, TotalCount: uint(len(items)), Visibilities: visibilities}, nil
-}
-
 // Suggestions handles GET /api/v1/faq/suggestions?about=: the articles about
 // what is written about, by their names.
 func (h *FAQHandler) Suggestions(c *gofr.Context) (any, error) {
@@ -241,7 +198,7 @@ func (h *FAQHandler) Suggestions(c *gofr.Context) (any, error) {
 	}
 
 	return listOf(suggested, func(suggestion *model.FAQSuggestion) FAQSuggestionResponse {
-		return FAQSuggestionResponse{ID: suggestion.ID, Title: suggestion.Title}
+		return FAQSuggestionResponse{ID: suggestion.ID, Number: model.FAQNumber(suggestion.ID), Title: suggestion.Title}
 	}), nil
 }
 

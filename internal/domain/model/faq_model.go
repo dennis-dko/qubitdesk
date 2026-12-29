@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"fmt"
+	"strconv"
+	"time"
+)
 
 // FAQCategory is a heading of the knowledge base: a tree, each category under
 // one or none. A retired one is offered for no new article and keeps the ones
@@ -49,6 +53,26 @@ type FAQArticle struct {
 	UpdatedBy *uint
 }
 
+// FAQNumber is the number an article goes by: its id, which no other article is
+// ever given, written as long as an asset's number is.
+func FAQNumber(id uint) string { return fmt.Sprintf("%08d", id) }
+
+// FAQNumbered is the article a word is the number of, its leading zeros written or
+// not, and whether it is a number at all - one no id reaches is none, because
+// PostgreSQL refuses to compare an id with it.
+func FAQNumbered(word string) (uint, bool) {
+	id, err := strconv.ParseUint(word, 10, 31)
+
+	return uint(id), err == nil
+}
+
+// FAQArticleCount is how many articles are filed under a category itself; what is
+// filed below it is counted there.
+type FAQArticleCount struct {
+	CategoryID uint
+	Articles   uint
+}
+
 // FAQSuggestion is an article suggested for what somebody writes about, by its
 // name: what it says is read once it is opened.
 type FAQSuggestion struct {
@@ -93,6 +117,7 @@ func FAQVisibilities() []FAQVisibility {
 // article of the knowledge base is a page, not a manual.
 const MaxFAQBodyLength = 100000
 
-// MaxFAQArticlesListed bounds how many articles one search hands out. Chosen
-// rather than derived: a reader who needs more than that needs better words.
+// MaxFAQArticlesListed is how many articles a page of them holds where nobody says
+// how many, and the most one can. Chosen rather than derived: a reader who needs
+// more than that at once needs better words.
 const MaxFAQArticlesListed = 200

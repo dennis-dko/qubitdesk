@@ -4,11 +4,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 )
 
-// tieOrder is the order of tickets that are alike in what a listing is ordered
-// by: the list's own.
+// tieOrder is the order of tickets, and of articles of the knowledge base, that are
+// alike in what a listing is ordered by: the list's own.
 const tieOrder = "updated_at DESC, id DESC"
 
 // emptiableOrders are what a ticket may have none of, by what a listing is
@@ -66,25 +67,25 @@ func ticketOrder(sort repository.TicketSort) (string, []any) {
 	return "updated_at " + direction + ", id " + direction, nil
 }
 
-// placedOrder orders a listing by the place the id in column has among ids, one
+// placedOrder orders a listing by the place what is in column has among values, one
 // not among them having the last, and what has the same place by tie. The places
 // are written out: handed over as arguments PostgreSQL takes them for texts, in
 // which the tenth comes before the second.
-func placedOrder(column string, ids []uint, direction, tie string) (string, []any) {
-	if len(ids) == 0 {
+func placedOrder[T uint | model.FAQVisibility](column string, values []T, direction, tie string) (string, []any) {
+	if len(values) == 0 {
 		return tie, nil
 	}
 
 	var places strings.Builder
 
-	args := make([]any, 0, len(ids))
+	args := make([]any, 0, len(values))
 
-	for place, id := range ids {
+	for place, value := range values {
 		places.WriteString(" WHEN ? THEN " + strconv.Itoa(place))
 
-		args = append(args, id)
+		args = append(args, value)
 	}
 
-	return "CASE " + column + places.String() + " ELSE " + strconv.Itoa(len(ids)) + " END " + direction + ", " +
+	return "CASE " + column + places.String() + " ELSE " + strconv.Itoa(len(values)) + " END " + direction + ", " +
 		tie, args
 }

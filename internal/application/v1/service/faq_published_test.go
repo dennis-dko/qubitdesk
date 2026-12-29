@@ -41,7 +41,7 @@ func TestTheKnowledgeBaseIsPublishedToWhoeverMayReadIt(t *testing.T) {
 	}
 
 	titles := func(reader service.FAQReader) []string {
-		found, err := k.faq.Published(ctx, reader, "", 0)
+		found, _, err := k.faq.Published(ctx, reader, service.FAQListFilter{})
 		if err != nil {
 			t.Fatalf("search the published knowledge base: %v", err)
 		}

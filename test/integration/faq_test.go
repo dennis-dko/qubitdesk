@@ -49,8 +49,8 @@ func TestAFreshInstallationShipsAFAQCategory(t *testing.T) {
 
 // The knowledge base is written and searched over HTTP and through the
 // database: a category with one under it, an article for the staff found by its
-// words and its category, a category holding an article or another category
-// refused its deletion, the export naming what an account wrote, and the
+// words, its category and the one above, a category holding an article or another
+// category refused its deletion, the export naming what an account wrote, and the
 // article staying, unsigned, once its writer is erased.
 func TestTheKnowledgeBaseIsWrittenAndSearchedOverHTTP(t *testing.T) {
 	t.Parallel()
@@ -81,7 +81,7 @@ func TestTheKnowledgeBaseIsWrittenAndSearchedOverHTTP(t *testing.T) {
 	for query, want := range map[string]int{
 		"?q=CARTRIDGE": 1, "?q=nothing": 0,
 		"?category=" + strconv.FormatUint(uint64(laser.ID), 10):    1,
-		"?category=" + strconv.FormatUint(uint64(printers.ID), 10): 0,
+		"?category=" + strconv.FormatUint(uint64(printers.ID), 10): 1,
 	} {
 		var found struct {
 			Items []faqArticleResponse `json:"items"`

@@ -890,7 +890,7 @@ func main() {
 
 	templates := appservice.NewResponseTemplateApplicationService(templateRepo, tickets, automationRefs)
 	faq := appservice.NewFAQApplicationService(sqldb.NewFAQCategoryRepository(db, cfg.Dialect),
-		sqldb.NewFAQArticleRepository(db, cfg.Dialect), userRepo)
+		sqldb.NewFAQArticleRepository(db, cfg.Dialect), userRepo).WithConfig(sysConfig)
 	configItems := appservice.NewConfigItemApplicationService(sqldb.NewConfigItemRepository(db, cfg.Dialect),
 		appservice.ConfigItemSources{
 			Definitions: classDefinitionRepo, Catalog: generalCatalogRepo, Contacts: contactRepo,
