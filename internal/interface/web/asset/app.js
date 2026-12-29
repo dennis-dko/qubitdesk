@@ -2084,6 +2084,35 @@ function el(tag, props = {}, ...children) {
 }
 
 /**
+ * Puts lines into a list, the `first` of them until the rest is asked for, which then stays for as
+ * long as the `card` they stand on keeps it. Answers the list with what stands under it: the way to
+ * the rest, or what is `said` once every line is there. Whoever asks goes on at the first line that
+ * brought.
+ */
+function firstOf(card, list, lines, first, said = '') {
+  const rest = lines.slice(first);
+  const more = el('button', {
+    type: 'button',
+    class: 'link',
+    'data-rest': '',
+    text: fillIn(t('action.showMore', 'Show {0} more'), [fmtCount(rest.length)]),
+    onclick: () => {
+      card.dataset.whole = '';
+      list.append(...rest);
+      more.replaceWith(said);
+      (rest[0].matches('a, button') ? rest[0] : $('a, button', rest[0])).focus();
+    },
+  });
+
+  list.append(...lines.slice(0, first));
+  if (rest.length && !('whole' in card.dataset)) return [list, more];
+
+  list.append(...rest);
+
+  return [list, said];
+}
+
+/**
  * Gives the focus back to a button that is turned off while its request runs.
  *
  * A focused button that becomes disabled loses the focus to the page, so

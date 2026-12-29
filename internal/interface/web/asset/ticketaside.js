@@ -84,37 +84,14 @@ function ticketsOpenFor(whom, id, limit) {
   return api(`/tickets?${whom}=${id}&${TO_DO}&limit=${limit}`);
 }
 
-/**
- * The lines of a card, the first ten of them until the rest is asked for, which then stays
- * for as long as the card is about the same ticket. Whoever asked goes on at the first line
- * that brought. How many there are is said once more where not even the rest is all.
- */
+/** The lines of a card, the first ten at once. How many there are is said once more where not even the rest is all. */
 function linesBeside(card, lines, found) {
   if (!lines.length) return [el('p', { class: 'muted', text: t('faq.empty', 'Nothing found.') })];
 
-  const list = el('ul', { class: 'beside-list' }, ...lines.slice(0, LINES_BESIDE));
-  const rest = lines.slice(LINES_BESIDE);
   const listed = [1, lines.length, found].map(fmtCount);
   const all = found > lines.length ? el('p', { class: 'muted', text: fillIn(t('pager.range', '{0}–{1} of {2}'), listed) }) : '';
 
-  const more = el('button', {
-    type: 'button',
-    class: 'link',
-    'data-rest': '',
-    text: fillIn(t('ticket.showMore', 'Show {0} more'), [fmtCount(rest.length)]),
-    onclick: () => {
-      card.dataset.whole = '';
-      list.append(...rest);
-      more.replaceWith(all);
-      $('a, button', rest[0]).focus();
-    },
-  });
-
-  if (rest.length && !('whole' in card.dataset)) return [list, more];
-
-  list.append(...rest);
-
-  return [list, all];
+  return firstOf(card, el('ul', { class: 'beside-list' }), lines, LINES_BESIDE, all);
 }
 
 /**
