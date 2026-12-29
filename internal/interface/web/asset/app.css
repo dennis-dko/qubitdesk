@@ -1872,7 +1872,7 @@ table.claiming tr.self td.actions { background: color-mix(in srgb, var(--accent)
    is where the headings and the actions lie over it: it asks for the room they take,
    see fitOrClaim. It asks rather than the box, which would then scroll for the
    controls in those cells as well, and they never leave their place. */
-.table-wrap.paged tbody :is(a, button, input, select) { scroll-margin-block-start: var(--pinned-top, 0); }
+.table-wrap.paged tbody :is(tr, a, button, input, select) { scroll-margin-block-start: var(--pinned-top, 0); }
 
 table.claiming :is(td, th):not(.actions) :is(a, button, input, select) {
   scroll-margin-inline-end: var(--pinned-end, 0);

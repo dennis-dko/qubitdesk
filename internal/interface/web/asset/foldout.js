@@ -78,7 +78,9 @@ async function foldOut(table, name, read, draw) {
   // Given up meanwhile, or asked for again and there already.
   if (out.get(name) !== null) return;
 
-  layUnder(table, name, () => draw(answered)).scrollIntoView({ block: 'nearest' });
+  // Its line last, which stays where there is no room for both.
+  const sheet = layUnder(table, name, () => draw(answered));
+  for (const part of [sheet, lineCalled($(`#${table}`), name)]) part.scrollIntoView({ block: 'nearest' });
 }
 
 /** Lays under a line what `draw` makes, now and again in whatever language is read next, and answers its row. */

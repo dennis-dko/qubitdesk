@@ -294,7 +294,8 @@ func TestAFirstArticleAtTheListsEdgeComesIntoSight(t *testing.T) {
 		const row = document.querySelector('#table-tickets-7');
 		if (!row) return 'not yet';
 		const line = row.previousElementSibling.getBoundingClientRect();
-		const heading = document.querySelector('#table-tickets thead').getBoundingClientRect();
+		// A cell of the headings, which stays: their row goes with the list.
+		const heading = document.querySelector('#table-tickets th').getBoundingClientRect();
 		return (row.getBoundingClientRect().bottom <= below + 1 ? 'in sight' : 'below the edge')
 			+ (line.top >= heading.bottom - 1 ? ', its line too' : ', its line gone');
 	})()`, "in sight, its line too")
