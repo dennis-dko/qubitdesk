@@ -28,58 +28,11 @@ var _ repository.ContactRepository = (*ContactRepository)(nil)
 
 const contactColumns = "id, organisation_id, title, first_name, last_name, name, email, phone, mobile, fax, " +
 	"street, postal_code, city, country, note, valid, invalid_for_now, user_id, sees_organisation, created_at, " +
-	"(SELECT MIN(u.id) FROM users u WHERE u.contact_id = contacts.id)"
+	"(SELECT MIN(u.id) FROM users u WHERE u.contact_id = contacts.id), " + worksHere
 
-func (r *ContactRepository) List(ctx context.Context, filter repository.CustomerFilter) ([]*model.Contact, uint, error) {
-	where, args := customerConditions(filter, "(LOWER(name) LIKE ? ESCAPE '!' OR "+
-		"id IN (SELECT contact_id FROM contact_emails WHERE email LIKE ? ESCAPE '!'))")
-
-	if filter.OrganisationID != nil {
-		where += " AND id IN (SELECT contact_id FROM contact_organisations WHERE organisation_id = ?)"
-		args = append(args, *filter.OrganisationID)
-	}
-
-	var total uint
-
-	if err := r.db.QueryRowContext(ctx,
-		r.rebind("SELECT COUNT(*) FROM contacts WHERE "+where), args...).Scan(&total); err != nil {
-		return nil, 0, apperror.Internal(err)
-	}
-
-	args = append(args, filter.Limit, (max(filter.Page, 1)-1)*filter.Limit)
-
-	rows, err := r.db.QueryContext(ctx, r.rebind(
-		"SELECT "+contactColumns+" FROM contacts WHERE "+where+" ORDER BY name, id LIMIT ? OFFSET ?"), args...)
-	if err != nil {
-		return nil, 0, apperror.Internal(err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	contacts := make([]*model.Contact, 0)
-
-	for rows.Next() {
-		contact, scanErr := scanContact(rows)
-		if scanErr != nil {
-			return nil, 0, apperror.Internal(scanErr)
-		}
-
-		contacts = append(contacts, contact)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, 0, apperror.Internal(err)
-	}
-
-	if err := r.readEmails(ctx, contacts...); err != nil {
-		return nil, 0, err
-	}
-
-	if err := r.readOrganisations(ctx, contacts...); err != nil {
-		return nil, 0, err
-	}
-
-	return contacts, total, nil
-}
+// worksHere is the condition of model.Contact.WorksHere.
+const worksHere = "EXISTS (SELECT 1 FROM users u JOIN user_roles h ON h.user_id = u.id JOIN roles r ON r.id = h.role_id " +
+	"WHERE (u.contact_id = contacts.id OR u.id = contacts.user_id) AND r.usage_context <> 'customer')"
 
 func (r *ContactRepository) GetByID(ctx context.Context, id uint) (*model.Contact, error) {
 	contact, err := scanContact(r.db.QueryRowContext(ctx,
@@ -467,7 +420,7 @@ func scanContact(row scanner) (*model.Contact, error) {
 	err := row.Scan(&contact.ID, &organisation, &contact.Title, &contact.FirstName, &contact.LastName,
 		&contact.Name, &email, &contact.Phone, &contact.Mobile, &contact.Fax,
 		&contact.Street, &contact.PostalCode, &contact.City, &contact.Country, &contact.Note,
-		&contact.Valid, &contact.InvalidForNow, &userID, &contact.SeesOrganisation, &created, &account)
+		&contact.Valid, &contact.InvalidForNow, &userID, &contact.SeesOrganisation, &created, &account, &contact.WorksHere)
 	if err != nil {
 		return nil, err
 	}

@@ -473,7 +473,8 @@ function recordBox(attribute, value, known) {
 
 /** Looks for the records an attribute may name, and offers what the newest search for its choice found. */
 async function findRecords(attribute, words, choice, offer) {
-  const query = new URLSearchParams({ q: words.trim(), limit: String(SEARCH_OFFERS) });
+  const kind = recordKindOf(attribute.type);
+  const query = new URLSearchParams({ q: words.trim(), limit: String(SEARCH_OFFERS), ...kind.asks });
 
   if (attribute.type === 'CIClassReference') {
     const classes = assetLists.classes.filter(({ name }) => (attribute.classes ?? []).includes(name));
@@ -481,7 +482,7 @@ async function findRecords(attribute, words, choice, offer) {
   }
 
   const newest = beginLoad(choice);
-  const found = (await api(`${recordKindOf(attribute.type).path}?${query}`))?.items ?? [];
+  const found = (await api(`${kind.path}?${query}`))?.items ?? [];
 
   if (newest()) offer(found);
 }

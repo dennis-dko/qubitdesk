@@ -21,6 +21,10 @@ type OrganisationRepository struct {
 
 	mu   sync.Mutex
 	uses map[uint][2]int
+
+	// contacts answers which organisations a contact belongs to, for a listing of those;
+	// without it a contact belongs to none - see ContactRepository.KnowOrganisations.
+	contacts *ContactRepository
 }
 
 // NewOrganisationRepository creates an empty organisation repository.
@@ -43,17 +47,36 @@ func (r *OrganisationRepository) List(
 	_ context.Context,
 	filter repository.CustomerFilter,
 ) ([]*model.Organisation, uint, error) {
-	words := strings.ToLower(strings.TrimSpace(filter.Search))
+	var theirs []uint
+
+	if filter.ContactID != nil && r.contacts != nil {
+		if contact, err := r.contacts.items.get(*filter.ContactID); err == nil {
+			theirs = contact.OrganisationIDs
+		}
+	}
 
 	matching := slices.DeleteFunc(r.items.all(), func(o *model.Organisation) bool {
-		return (filter.ValidOnly && !o.Valid) ||
-			(words != "" && !strings.Contains(strings.ToLower(o.Name), words) &&
-				!strings.Contains(strings.ToLower(o.Number), words))
+		return (filter.ValidOnly && !o.Valid) || (filter.ContactID != nil && !slices.Contains(theirs, o.ID)) ||
+			!saysEvery(filter.Words, organisationTexts(o, filter.NamesOnly)...)
 	})
 
-	slices.SortFunc(matching, func(a, b *model.Organisation) int { return strings.Compare(a.Name, b.Name) })
+	if err := inOrder(matching, filter, organisationOrders, func(o *model.Organisation) string { return o.Name }); err != nil {
+		return nil, 0, err
+	}
 
 	return page(matching, filter.Page, filter.Limit), uint(len(matching)), nil
+}
+
+func (r *OrganisationRepository) Names(_ context.Context, ids []uint) (map[uint]string, error) {
+	names := map[uint]string{}
+
+	for _, organisation := range r.items.all() {
+		if slices.Contains(ids, organisation.ID) {
+			names[organisation.ID] = organisation.Name
+		}
+	}
+
+	return names, nil
 }
 
 func (r *OrganisationRepository) GetByID(_ context.Context, id uint) (*model.Organisation, error) {
@@ -170,6 +193,10 @@ type ContactRepository struct {
 	// users answers which role a linked account holds, for
 	// CountLinkedWithRole; without it none holds any - see KnowAccounts.
 	users *UserRepository
+
+	// organisations answers what a contact's organisations say, for a listing that
+	// looks for it; without it they say nothing - see KnowOrganisations.
+	organisations *OrganisationRepository
 }
 
 // NewContactRepository creates an empty contact repository.
@@ -186,6 +213,17 @@ func (r *ContactRepository) KnowAccounts(users *UserRepository) {
 	defer r.mu.Unlock()
 
 	r.users = users
+}
+
+// KnowOrganisations lets the repository find contacts by what the organisations they
+// belong to say, and the organisations be found by who belongs to them, as the database
+// answers both by joining the tables.
+func (r *ContactRepository) KnowOrganisations(organisations *OrganisationRepository) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.organisations = organisations
+	organisations.contacts = r
 }
 
 // ForgetAccount takes the account off the contact that signs in with it, which
@@ -211,20 +249,38 @@ func (r *ContactRepository) UseInTickets(id uint, count int) {
 }
 
 func (r *ContactRepository) List(_ context.Context, filter repository.CustomerFilter) ([]*model.Contact, uint, error) {
-	words := strings.ToLower(strings.TrimSpace(filter.Search))
-
 	matching := slices.DeleteFunc(r.items.all(), func(c *model.Contact) bool {
+		theirs := r.organisationsOf(c)
+
 		return (filter.ValidOnly && !c.Valid) ||
 			(filter.OrganisationID != nil && !slices.Contains(c.OrganisationIDs, *filter.OrganisationID)) ||
-			(words != "" && !strings.Contains(strings.ToLower(c.Name), words) &&
-				!slices.ContainsFunc(c.Addresses(), func(address string) bool {
-					return strings.Contains(strings.ToLower(address), words)
-				}))
+			(len(filter.OrganisationWords) > 0 && !slices.ContainsFunc(theirs, func(o *model.Organisation) bool {
+				return saysEvery(filter.OrganisationWords, organisationTexts(o, false)...)
+			})) ||
+			!saysEvery(filter.Words, contactTexts(c, theirs, filter.NamesOnly)...)
 	})
 
-	slices.SortFunc(matching, func(a, b *model.Contact) int { return strings.Compare(a.Name, b.Name) })
+	if err := inOrder(matching, filter, contactOrders, func(c *model.Contact) string { return c.Name }); err != nil {
+		return nil, 0, err
+	}
 
 	return page(matching, filter.Page, filter.Limit), uint(len(matching)), nil
+}
+
+// organisationsOf are the organisations a contact belongs to, of those the repository
+// knows.
+func (r *ContactRepository) organisationsOf(contact *model.Contact) []*model.Organisation {
+	r.mu.Lock()
+	organisations := r.organisations
+	r.mu.Unlock()
+
+	if organisations == nil {
+		return nil
+	}
+
+	return slices.DeleteFunc(organisations.items.all(), func(o *model.Organisation) bool {
+		return !slices.Contains(contact.OrganisationIDs, o.ID)
+	})
 }
 
 func (r *ContactRepository) GetByID(_ context.Context, id uint) (*model.Contact, error) {

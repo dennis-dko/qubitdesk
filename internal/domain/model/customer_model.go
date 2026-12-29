@@ -147,6 +147,10 @@ type Contact struct {
 	// account of the staff hangs on one without signing in to the portal as it.
 	AccountID *uint
 
+	// WorksHere says that an account of the contact's, either of the two above, holds
+	// a role the agents use: whoever it is signs in to the staff side.
+	WorksHere bool
+
 	// SeesOrganisation lets the contact follow their organisation's tickets in
 	// the portal as well as their own. Off unless somebody says otherwise: a
 	// colleague's ticket is not news to everybody at the same company.

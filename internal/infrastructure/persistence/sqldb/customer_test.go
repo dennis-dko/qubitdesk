@@ -62,7 +62,7 @@ func TestTheCustomerTablesKeepTheirRules(t *testing.T) {
 		t.Errorf("Acme has %d contact(s) and %d ticket(s), %v; want one of each", people, tickets, err)
 	}
 
-	if found, total, _ := contacts.List(ctx, repository.CustomerFilter{Search: "ANN@", Limit: 10}); total != 1 ||
+	if found, total, _ := contacts.List(ctx, repository.CustomerFilter{Words: []string{"ANN@"}, Limit: 10}); total != 1 ||
 		found[0].ID != ann.ID {
 		t.Errorf("searching for her address found %d", total)
 	}

@@ -6338,15 +6338,89 @@
           "customers"
         ],
         "summary": "List organisations",
-        "description": "One page of them by name and `totalCount` saying how many there are altogether: `q` narrows to a name or a number holding the words, `valid=true` to what is still offered; `limit` is 50 unless given and at most 200, more refused rather than quietly lowered, and `page` counts from 1. Takes `customers:read`.",
+        "description": "A page of the organisations holding every word of `q`, by name unless `sort` says otherwise; `totalCount` is how many the filter allows. More than 200 a page is refused rather than quietly lowered. Takes `customers:read`.",
         "responses": {
           "200": {
             "description": "A page of organisations"
           },
           "400": {
-            "description": "A limit above 200, or a filter that is not a number"
+            "description": "A page that cannot be, too many words, or a value the listing does not know"
+          },
+          "403": {
+            "description": "Missing permission"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only organisations holding each of up to ten words, an asterisk in one standing for anything, whatever their order and the case of their letters: in the name, the number, the website, the street, the postal code, the city or the country"
+          },
+          {
+            "name": "contact",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Only organisations this contact belongs to, by its id"
+          },
+          {
+            "name": "valid",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` leaves out what is no longer offered"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "name",
+                "number",
+                "country",
+                "city",
+                "street",
+                "validity"
+              ]
+            },
+            "description": "What they are ordered by; those alike in it come by name, and one that has none of it comes last whichever way the order runs. By `validity` one withdrawn for a while stands between those offered and those withdrawn for good. By `relevance` those whose name holds every word of `q` come before those found by something else, which is what a choice of one wants"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            },
+            "description": "`desc` turns the order round"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Organisations a page, 50 unless said, at most 200"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The page, from 1"
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -6476,15 +6550,103 @@
           "customers"
         ],
         "summary": "List contacts",
-        "description": "One page of them by name, each naming its organisation in `organisationName`, and `totalCount` saying how many there are altogether: `q` narrows to a name or an address holding the words, `valid=true` to what is still offered, `organisation` to one organisation's; `limit` is 50 unless given and at most 200, more refused rather than quietly lowered, and `page` counts from 1. Takes `customers:read`.",
+        "description": "A page of the contacts holding every word of `q`, each naming its organisations, by last name unless `sort` says otherwise; `totalCount` is how many the filter allows. More than 200 a page is refused rather than quietly lowered. Takes `customers:read`.",
         "responses": {
           "200": {
             "description": "A page of contacts"
           },
           "400": {
-            "description": "A limit above 200, or a filter that is not a number"
+            "description": "A page that cannot be, too many words, or a value the listing does not know"
+          },
+          "403": {
+            "description": "Missing permission"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only contacts holding each of up to ten words, an asterisk in one standing for anything, whatever their order and the case of their letters: in the title or the name, any address they write from, the phone, mobile or fax number, the street, the postal code, the city, the country or the comment, or in the name or the number of an organisation they belong to"
+          },
+          {
+            "name": "organisation",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Only contacts who belong to this organisation, by its id"
+          },
+          {
+            "name": "organisations",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only contacts who belong to one of the organisations a search for these words finds, as `q` on `/organisations` does; `*` for everybody who belongs to one"
+          },
+          {
+            "name": "valid",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` leaves out what is no longer offered"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "name",
+                "firstName",
+                "lastName",
+                "email",
+                "organisation",
+                "portal",
+                "agent",
+                "phone",
+                "country",
+                "city",
+                "street",
+                "validity"
+              ]
+            },
+            "description": "What they are ordered by; those alike in it come by name, and one that has none of it comes last whichever way the order runs. `organisation` is the name of the one they belong to first; by `portal` and `agent` those who sign in there come first. By `relevance` those whose name holds every word of `q` come before those found by something else, which is what a choice of one wants"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            },
+            "description": "`desc` turns the order round"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Contacts a page, 50 unless said, at most 200"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "The page, from 1"
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -6543,7 +6705,7 @@
           "customers"
         ],
         "summary": "Read a contact",
-        "description": "`hasAccount` says an account hangs on the contact, as every account hangs on one, and `hasPortalAccount` that it is the contact's alone and signs in to the portal - neither says which account; `seesOrganisation` whether the portal shows them the tickets of their organisations as well as their own. Takes `customers:read`.",
+        "description": "`hasAccount` says an account hangs on the contact, as every account hangs on one, and `hasPortalAccount` that it is the contact's alone and signs in to the portal; `signsInToPortal` says that an account signs in to the portal as the contact, and `signsInAsAgent` that one of theirs holds a role the agents use - none of them says which account; `seesOrganisation` whether the portal shows them the tickets of their organisations as well as their own. Takes `customers:read`.",
         "responses": {
           "200": {
             "description": "Contact"
@@ -7605,7 +7767,7 @@
             }
           }
         ],
-        "description": "A page of contacts by name and address, narrowed by q and valid; with id, the one a step or a mail filter names. Takes `automation:write` or `communication:write`, as the choices do.",
+        "description": "A page of the contacts holding every word of q in their name or an address, narrowed by valid; with id, the one a step or a mail filter names. Takes `automation:write` or `communication:write`, as the choices do.",
         "responses": {
           "200": {
             "description": "OK"
@@ -7649,7 +7811,7 @@
             }
           }
         ],
-        "description": "A page of organisations by name and number, narrowed by q and valid; with id, the one a step or a mail filter names. Takes `automation:write` or `communication:write`, as the choices do.",
+        "description": "A page of the organisations holding every word of q in their name or their number, narrowed by valid; with id, the one a step or a mail filter names. Takes `automation:write` or `communication:write`, as the choices do.",
         "responses": {
           "200": {
             "description": "OK"

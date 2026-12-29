@@ -190,8 +190,11 @@ func TestAnAssistantFindsWhatItChangesATicketBy(t *testing.T) {
 		}
 	}
 
-	admin.must(admin.api(http.MethodPost, "/contacts", map[string]any{"name": "Ann Anders", "email": "ann@example.com"}),
-		http.StatusCreated, http.StatusOK)
+	for _, contact := range []map[string]any{
+		{"name": "Bea Abel", "note": "Covers for Ann"}, {"name": "Ann Anders", "email": "ann@example.com"},
+	} {
+		admin.must(admin.api(http.MethodPost, "/contacts", contact), http.StatusCreated, http.StatusOK)
+	}
 
 	ai := assistant{t: t, url: a.BaseURL(), token: token.Secret}
 
@@ -225,6 +228,13 @@ func TestAnAssistantFindsWhatItChangesATicketBy(t *testing.T) {
 	}
 
 	ann := idOf("find_contacts", `{"search":"Ann"}`, "Ann Anders")
+
+	// Whoever is called so comes before whoever is found by what is noted of them.
+	if said, _ := ai.use("find_contacts", `{"search":"ann"}`); strings.Index(said, "Ann Anders") > strings.Index(said, "Bea Abel") ||
+		!strings.Contains(said, "Bea Abel") {
+		t.Errorf("looking for Ann answered %s; want her first, and then whoever covers for her", said)
+	}
+
 	closed := idOf("list_ticket_states", `{}`, "closed")
 	wera := idOf("list_assignees", `{"queueId":`+jsonNumber(desk)+`}`, "Wera")
 

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"strconv"
-	"strings"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -27,50 +26,6 @@ var _ repository.OrganisationRepository = (*OrganisationRepository)(nil)
 
 const organisationColumns = "id, name, number, street, postal_code, city, country, url, note, valid, invalid_for_now, created_at"
 
-func (r *OrganisationRepository) List(
-	ctx context.Context,
-	filter repository.CustomerFilter,
-) ([]*model.Organisation, uint, error) {
-	where, args := customerConditions(filter, "(LOWER(name) LIKE ? ESCAPE '!' OR LOWER(number) LIKE ? ESCAPE '!')")
-
-	var total uint
-
-	if err := r.db.QueryRowContext(ctx,
-		r.rebind("SELECT COUNT(*) FROM organisations WHERE "+where), args...).Scan(&total); err != nil {
-		return nil, 0, apperror.Internal(err)
-	}
-
-	args = append(args, filter.Limit, (max(filter.Page, 1)-1)*filter.Limit)
-
-	rows, err := r.db.QueryContext(ctx, r.rebind(
-		"SELECT "+organisationColumns+" FROM organisations WHERE "+where+" ORDER BY name, id LIMIT ? OFFSET ?"), args...)
-	if err != nil {
-		return nil, 0, apperror.Internal(err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	organisations := make([]*model.Organisation, 0)
-
-	for rows.Next() {
-		organisation, scanErr := scanOrganisation(rows)
-		if scanErr != nil {
-			return nil, 0, apperror.Internal(scanErr)
-		}
-
-		organisations = append(organisations, organisation)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, 0, apperror.Internal(err)
-	}
-
-	if err := r.readDomains(ctx, organisations...); err != nil {
-		return nil, 0, err
-	}
-
-	return organisations, total, nil
-}
-
 func (r *OrganisationRepository) GetByID(ctx context.Context, id uint) (*model.Organisation, error) {
 	organisation, err := scanOrganisation(r.db.QueryRowContext(ctx,
 		r.rebind("SELECT "+organisationColumns+" FROM organisations WHERE id = ?"), id))
@@ -91,6 +46,36 @@ func (r *OrganisationRepository) GetByID(ctx context.Context, id uint) (*model.O
 	}
 
 	return organisation, nil
+}
+
+func (r *OrganisationRepository) Names(ctx context.Context, ids []uint) (map[uint]string, error) {
+	rows, err := r.db.QueryContext(ctx,
+		r.rebind("SELECT id, name FROM organisations WHERE id IN "+marks(len(ids))), arguments(ids)...)
+	if err != nil {
+		return nil, apperror.Internal(err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	names := make(map[uint]string, len(ids))
+
+	for rows.Next() {
+		var (
+			id   uint
+			name string
+		)
+
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, apperror.Internal(err)
+		}
+
+		names[id] = name
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, apperror.Internal(err)
+	}
+
+	return names, nil
 }
 
 // Save stores a new organisation with its domains, in one transaction: an
@@ -316,27 +301,6 @@ func (r *OrganisationRepository) CountUses(ctx context.Context, id uint) (int, i
 	}
 
 	return contacts, tickets, nil
-}
-
-// customerConditions is what a customer filter asks of the rows, whichever table:
-// the search clause the caller names, given the words twice, and validity.
-func customerConditions(filter repository.CustomerFilter, search string) (string, []any) {
-	where := []string{"1 = 1"}
-
-	var args []any
-
-	if words := strings.TrimSpace(filter.Search); words != "" {
-		pattern := "%" + strings.ToLower(likeLiteral(words)) + "%"
-		where = append(where, search)
-		args = append(args, pattern, pattern)
-	}
-
-	if filter.ValidOnly {
-		where = append(where, "valid = ?")
-		args = append(args, true)
-	}
-
-	return strings.Join(where, " AND "), args
 }
 
 func scanOrganisation(row scanner) (*model.Organisation, error) {

@@ -1421,6 +1421,7 @@
   "field.organisation": "Organisation",
   "field.organisationId": "Organisation",
   "field.organisationIds": "Weitere Organisationen",
+  "field.organisations": "Organisationen",
   "field.otherEmails": "Weitere E-Mail-Adressen",
   "field.overdue": "Nur überfällige Tickets",
   "field.owner": "Bearbeiter",

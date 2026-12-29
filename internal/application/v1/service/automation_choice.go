@@ -117,10 +117,9 @@ func (s *MacroApplicationService) workers(ctx context.Context) ([]*model.User, e
 }
 
 // FindContacts are a page of the contacts a step can name whose name or address
-// holds the words - there are too many to list whole - bounded as the
-// customers' own listing is.
+// holds every word - there are too many to list whole; see customerChoices.
 func (s *MacroApplicationService) FindContacts(ctx context.Context, filter CustomerListFilter) ([]*model.Contact, error) {
-	page, err := customerPage(filter)
+	page, err := customerChoices(filter)
 	if err != nil {
 		return nil, err
 	}
@@ -131,12 +130,12 @@ func (s *MacroApplicationService) FindContacts(ctx context.Context, filter Custo
 }
 
 // FindOrganisations are a page of the organisations a step can name whose name
-// or number holds the words.
+// or number holds every word.
 func (s *MacroApplicationService) FindOrganisations(
 	ctx context.Context,
 	filter CustomerListFilter,
 ) ([]*model.Organisation, error) {
-	page, err := customerPage(filter)
+	page, err := customerChoices(filter)
 	if err != nil {
 		return nil, err
 	}

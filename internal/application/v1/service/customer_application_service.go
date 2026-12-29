@@ -45,15 +45,6 @@ type CustomerService interface {
 	TakePortalAccess(ctx context.Context, id uint) error
 }
 
-// CustomerListFilter is what a listing of organisations or contacts asks for.
-type CustomerListFilter struct {
-	Search         string
-	OrganisationID uint
-	ValidOnly      bool
-	Limit          int
-	Page           int
-}
-
 // CustomerApplicationService is the CustomerService the application runs with.
 //
 // Customers are not narrowed by queue: a customer is the same customer whichever
@@ -114,18 +105,6 @@ func NewCustomerApplicationService(
 }
 
 var _ CustomerService = (*CustomerApplicationService)(nil)
-
-func (s *CustomerApplicationService) ListOrganisations(
-	ctx context.Context,
-	filter CustomerListFilter,
-) ([]*model.Organisation, uint, error) {
-	page, err := customerPage(filter)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	return s.organisations.List(ctx, page)
-}
 
 func (s *CustomerApplicationService) GetOrganisation(ctx context.Context, id uint) (*model.Organisation, error) {
 	if id == 0 {
@@ -201,55 +180,12 @@ func (s *CustomerApplicationService) DeleteOrganisation(ctx context.Context, id 
 	return s.organisations.Delete(ctx, id)
 }
 
-func (s *CustomerApplicationService) ListContacts(
-	ctx context.Context,
-	filter CustomerListFilter,
-) ([]*model.Contact, uint, error) {
-	page, err := customerPage(filter)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	return s.contacts.List(ctx, page)
-}
-
 func (s *CustomerApplicationService) GetContact(ctx context.Context, id uint) (*model.Contact, error) {
 	if id == 0 {
 		return nil, apperror.InvalidFields("id")
 	}
 
 	return s.contacts.GetByID(ctx, id)
-}
-
-// OrganisationNames are the names of every organisation the contacts belong
-// to, so a contact says where it works by itself: a screen that read the
-// organisations to name them got two hundred at most, and named a contact of
-// the next one as working nowhere. One that is gone has none.
-func (s *CustomerApplicationService) OrganisationNames(
-	ctx context.Context,
-	contacts []*model.Contact,
-) (map[uint]string, error) {
-	names := map[uint]string{}
-
-	for _, contact := range contacts {
-		for _, id := range primaryFirst(contact.OrganisationID, contact.OrganisationIDs) {
-			if _, known := names[id]; known {
-				continue
-			}
-
-			organisation, err := s.organisations.GetByID(ctx, id)
-			if err != nil && apperror.KindOf(err) != apperror.KindNotFound {
-				return nil, err
-			}
-
-			names[id] = ""
-			if organisation != nil {
-				names[id] = organisation.Name
-			}
-		}
-	}
-
-	return names, nil
 }
 
 func (s *CustomerApplicationService) CreateContact(ctx context.Context, cmd command.ContactCommand) (*model.Contact, error) {
@@ -761,24 +697,4 @@ func otherEmails(own string, sent []string) []string {
 	}
 
 	return others
-}
-
-// customerPage is a listing's page as the repositories take it, the same bounds
-// as a page of tickets.
-func customerPage(filter CustomerListFilter) (repository.CustomerFilter, error) {
-	limit, err := pageAsked(filter.Limit, filter.Page)
-	if err != nil {
-		return repository.CustomerFilter{}, err
-	}
-
-	page := repository.CustomerFilter{
-		Search: filter.Search, ValidOnly: filter.ValidOnly, Limit: limit, Page: filter.Page,
-	}
-
-	if filter.OrganisationID != 0 {
-		id := filter.OrganisationID
-		page.OrganisationID = &id
-	}
-
-	return page, nil
 }

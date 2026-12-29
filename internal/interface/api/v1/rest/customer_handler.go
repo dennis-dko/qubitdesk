@@ -87,8 +87,10 @@ type ContactOrganisation struct {
 // HasAccount says an account hangs on the contact, as every account hangs on
 // one; HasPortalAccount that it is the contact's alone, signing in to the
 // portal and nowhere else - an account of the staff's or the directory's is
-// administered where accounts are. Neither says which account it is, which is
-// the account's own business.
+// administered where accounts are. SignsInToPortal says that one signs in to the
+// portal as the contact, and SignsInAsAgent that one of theirs holds a role the
+// agents use. None of them says which account it is, which is the account's own
+// business.
 type ContactResponse struct {
 	ID               uint                  `json:"id"`
 	OrganisationID   *uint                 `json:"organisationId"`
@@ -112,6 +114,8 @@ type ContactResponse struct {
 	ValidityResponse
 	HasAccount       bool      `json:"hasAccount"`
 	HasPortalAccount bool      `json:"hasPortalAccount"`
+	SignsInToPortal  bool      `json:"signsInToPortal"`
+	SignsInAsAgent   bool      `json:"signsInAsAgent"`
 	SeesOrganisation bool      `json:"seesOrganisation"`
 	CreatedAt        time.Time `json:"createdAt"`
 
@@ -177,6 +181,7 @@ func newContactResponse(c *model.Contact, organisations map[uint]string, portal 
 		OtherEmails: append([]string{}, c.OtherEmails...), Phone: c.Phone, Mobile: c.Mobile, Fax: c.Fax,
 		Street: c.Street, PostalCode: c.PostalCode, City: c.City, Country: c.Country, Note: c.Note,
 		Valid: c.Valid, ValidityResponse: validityResponse(c.Valid, c.InvalidForNow), HasAccount: c.AccountID != nil || c.UserID != nil, HasPortalAccount: portal[c.ID],
+		SignsInToPortal: c.UserID != nil, SignsInAsAgent: c.WorksHere,
 		SeesOrganisation: c.SeesOrganisation, CreatedAt: c.CreatedAt,
 	}
 }
@@ -216,28 +221,6 @@ func (h *CustomerHandler) organisationResponse(c *gofr.Context, organisation *mo
 	answer.Fields = fields
 
 	return answer, nil
-}
-
-// ListOrganisations handles GET /api/v1/organisations.
-func (h *CustomerHandler) ListOrganisations(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermCustomerRead); err != nil {
-		return nil, err
-	}
-
-	filter, err := customerListFilter(c)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	organisations, total, err := h.customers.ListOrganisations(c, filter)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	page := listOf(organisations, newOrganisationResponse)
-	page.TotalCount = total
-
-	return page, nil
 }
 
 // GetOrganisation handles GET /api/v1/organisations/{id}.
@@ -318,40 +301,6 @@ func (h *CustomerHandler) DeleteOrganisation(c *gofr.Context) (any, error) {
 	}
 
 	return map[string]string{"status": "deleted"}, nil
-}
-
-// ListContacts handles GET /api/v1/contacts.
-func (h *CustomerHandler) ListContacts(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermCustomerRead); err != nil {
-		return nil, err
-	}
-
-	filter, err := customerListFilter(c)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	contacts, total, err := h.customers.ListContacts(c, filter)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	names, err := h.customers.OrganisationNames(c, contacts)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	portal, err := h.customers.PortalAccounts(c, contacts)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	page := listOf(contacts, func(contact *model.Contact) ContactResponse {
-		return newContactResponse(contact, names, portal)
-	})
-	page.TotalCount = total
-
-	return page, nil
 }
 
 // GetContact handles GET /api/v1/contacts/{id}.
@@ -489,29 +438,6 @@ func (h *CustomerHandler) TakePortalAccess(c *gofr.Context) (any, error) {
 	}
 
 	return map[string]string{"status": "deleted"}, nil
-}
-
-// customerListFilter reads what a listing of organisations or contacts asks for.
-func customerListFilter(c *gofr.Context) (service.CustomerListFilter, error) {
-	organisation, err := queryUint(c, "organisation")
-	if err != nil {
-		return service.CustomerListFilter{}, err
-	}
-
-	limit, err := strictInt(c.Param("limit"), "limit")
-	if err != nil {
-		return service.CustomerListFilter{}, err
-	}
-
-	page, err := strictInt(c.Param("page"), "page")
-	if err != nil {
-		return service.CustomerListFilter{}, err
-	}
-
-	return service.CustomerListFilter{
-		Search: c.Param("q"), OrganisationID: organisation, ValidOnly: c.Param("valid") == "true",
-		Limit: limit, Page: page,
-	}, nil
 }
 
 func (r OrganisationRequest) command() command.OrganisationCommand {

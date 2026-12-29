@@ -50,7 +50,7 @@ func TestAContactsAddressesAreUniqueAcrossEveryContact(t *testing.T) {
 		t.Errorf("her other address finds %+v, %v; want Jana with her addresses", found, err)
 	}
 
-	page, total, err := contacts.List(ctx, repository.CustomerFilter{Search: "example.net", Limit: 10})
+	page, total, err := contacts.List(ctx, repository.CustomerFilter{Words: []string{"example.net"}, Limit: 10})
 	if err != nil || total != 1 || page[0].ID != jana.ID {
 		t.Errorf("a search for her other address found %d: %v", total, err)
 	}

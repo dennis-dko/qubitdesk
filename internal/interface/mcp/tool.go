@@ -221,10 +221,11 @@ func tools() []tool {
 		{
 			name:  "find_contacts",
 			title: "Find a customer",
-			description: "Finds the customers' contacts whose name or address holds the words given: id, name, " +
-				"address and the organisation they are at. A ticket is opened for a customer by the contact's id.",
+			description: "Finds the customers' contacts who hold every word given - in their name, an address, a " +
+				"telephone number, where they are, the comment or their organisation: id, name, address and the " +
+				"organisation they are at. A ticket is opened for a customer by the contact's id.",
 			input: object([]string{"search"}, map[string]any{
-				"search": textProperty("Words of the name or the address."),
+				"search": textProperty("Words to find them by, of the name or anything else they hold; an asterisk stands for anything."),
 			}),
 			readOnly: true,
 			routes:   []string{contactsRoute},
@@ -241,7 +242,7 @@ func tools() []tool {
 					return nil, missing("search")
 				}
 
-				return e.call(r, apiCall{route: contactsRoute, query: queryOf("q", args.Search)})
+				return e.call(r, apiCall{route: contactsRoute, query: queryOf("q", args.Search, "sort", "relevance")})
 			},
 		},
 		{

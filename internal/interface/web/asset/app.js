@@ -611,6 +611,7 @@ const FIELD_NAMES = {
   organisation: 'Organisation',
   organisationId: 'Organisation',
   organisationIds: 'Further organisations',
+  organisations: 'Organisations',
   otherEmails: 'Other email addresses',
   overdue: 'Only overdue tickets',
   covering: 'Only tickets I cover for somebody away',
@@ -10599,15 +10600,18 @@ function ticketFieldFacts(ticket) {
  * saves the record as naming nobody: filled that way, the organisation came off
  * every contact and every ticket of an organisation past the two hundredth the
  * moment either was saved. Each such choice is therefore a select with a search
- * box beside it.
+ * box beside it. Whoever types into it types a name, so the listing is asked, by
+ * `asks`, for those called so before those found by the rest of what they say.
  */
 const SEARCHED_KINDS = {
   contact: {
     path: '/contacts',
+    asks: { sort: 'relevance' },
     describe: (contact) => (contact.email ? `${contact.name} <${contact.email}>` : contact.name),
   },
   organisation: {
     path: '/organisations',
+    asks: { sort: 'relevance' },
     describe: (organisation) => (organisation.number
       ? `${organisation.name} (${organisation.number})` : organisation.name),
   },
@@ -10643,7 +10647,7 @@ const SEARCHED = {
     none: () => t('ticket.nobody', 'nobody'),
   },
   // A mail filter's, searched where the right to set communication up reads,
-  // which is not the customers' own list.
+  // which is not the customers' own list and has the one order.
   mailFilterContact: {
     form: '#form-mailfilter', search: 'contactSearch', select: 'contactId', kind: 'contact',
     path: '/automation/contacts', none: () => t('mailfilter.sendersContact', 'the sender'),
@@ -10727,13 +10731,14 @@ async function searchChoices(name) {
   const search = { entries: cache.found[name]?.entries ?? [] };
   cache.found[name] = search;
 
-  const query = new URLSearchParams({ limit: String(SEARCH_OFFERS) });
+  const kind = SEARCHED_KINDS[choice.kind];
+  const query = new URLSearchParams({ limit: String(SEARCH_OFFERS), ...choice.path ? {} : kind.asks });
   if (!choice.retired) query.set('valid', 'true');
 
   const words = form.elements[choice.search].value.trim();
   if (words) query.set('q', words);
 
-  const entries = (await api(`${choice.path ?? SEARCHED_KINDS[choice.kind].path}?${query}`))?.items ?? [];
+  const entries = (await api(`${choice.path ?? kind.path}?${query}`))?.items ?? [];
   if (cache.found[name] !== search) return;
 
   search.entries = entries;
@@ -10820,7 +10825,7 @@ async function loadOrganisationPage() {
   const filter = $('#form-organisation-filter');
   if (!tbody || !filter) return;
 
-  const query = new URLSearchParams({ limit: String(CUSTOMER_PAGE) });
+  const query = new URLSearchParams({ limit: String(CUSTOMER_PAGE), ...SEARCHED_KINDS.organisation.asks });
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
 
   const newest = beginLoad(tbody);
@@ -10863,7 +10868,7 @@ async function loadContactPage() {
   const filter = $('#form-contact-filter');
   if (!tbody || !filter) return;
 
-  const query = new URLSearchParams({ limit: String(CUSTOMER_PAGE) });
+  const query = new URLSearchParams({ limit: String(CUSTOMER_PAGE), ...SEARCHED_KINDS.contact.asks });
   if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
   if (filter.elements.organisation.value) query.set('organisation', filter.elements.organisation.value);
 

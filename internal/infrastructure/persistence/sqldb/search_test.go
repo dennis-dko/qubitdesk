@@ -52,7 +52,7 @@ func TestSearchingOrganisationsFindsANameWhateverTheCaseOfItsLetters(t *testing.
 	}
 
 	for _, search := range []string{"ärztehaus", "ÄRZTEHAUS", "Ärztehaus"} {
-		found, _, err := organisations.List(ctx, repository.CustomerFilter{Search: search, Limit: 10})
+		found, _, err := organisations.List(ctx, repository.CustomerFilter{Words: []string{search}, Limit: 10})
 		if err != nil {
 			t.Fatalf("search for %q: %v", search, err)
 		}

@@ -173,7 +173,7 @@ func (h *MacroHandler) Contacts(c *gofr.Context) (any, error) {
 
 		contacts = []*model.Contact{contact}
 	} else {
-		filter, err := customerListFilter(c)
+		filter, err := customersAskedFor(c.Param)
 		if err != nil {
 			return nil, toHTTPError(err)
 		}
@@ -211,7 +211,7 @@ func (h *MacroHandler) Organisations(c *gofr.Context) (any, error) {
 
 		organisations = []*model.Organisation{organisation}
 	} else {
-		filter, err := customerListFilter(c)
+		filter, err := customersAskedFor(c.Param)
 		if err != nil {
 			return nil, toHTTPError(err)
 		}
