@@ -6473,6 +6473,9 @@ input[readonly]:focus, textarea[readonly]:focus {
     min-height: 44px;
   }
 
+  /* As wide as that too, because a link's word can be a number of one figure. */
+  :is(button, a).link { justify-content: center; min-width: 44px; }
+
   /* The fields and the buttons that act are as high as a finger needs on every
      screen already; written again here so the line above does not lower them. */
   button:where(:not(.link, .link-button, .tab, .screen-tab, .app-title, .who, .nav-toggle, .dock-item, .crop-use-button,

@@ -300,6 +300,8 @@ func (p *page) showANotice(view string) {
 // the cell holding it, header cells included - the one that selects every row
 // lives in a th. A file field is drawn by the browser and hardly restylable; its
 // label is what can be given room. A summary is pressed to open what it heads.
+// A link is measured across as well: its word can be a single figure, as the
+// number of an article is, where every other button's is long enough.
 //
 // Measured once whatever is coming in has arrived: a notice comes in from 98 per
 // cent of its size, and its 44-pixel cross measured on the way is 43 - a size no
@@ -329,11 +331,11 @@ func (p *page) tooSmallToPress(within string) []string {
 				// no space from what stands around it.
 				const box = el.getBoundingClientRect();
 				const drawn = getComputedStyle(el, '::after');
-				const reach = drawn.content !== 'none' && drawn.position === 'absolute'
+				const high = drawn.content !== 'none' && drawn.position === 'absolute'
 					? Math.max(box.height, parseFloat(drawn.height) || 0)
 					: box.height;
 
-				return { el, height: box.height, reach };
+				return { el, height: box.height, reach: el.matches('.link') ? Math.min(high, box.width) : high };
 			})
 			.filter(({ height, reach }) => height > 0 && reach < 43.99)
 			.map(({ el, reach }) => (el.id || el.className || el.tagName) + ':' + Math.round(reach))
