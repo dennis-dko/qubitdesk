@@ -181,7 +181,7 @@ func walkEveryScreen(t *testing.T, check func(*page, *testing.T, string)) {
 		views []string
 	}{
 		{"administrator", (*page).readyAdmin, []string{"welcome", "overview", "tickets", "customers", "faq", "users", "roles",
-			"ticketsetup", "assets", "communication", "changes", "automation", "assetsetup", "settings", "admin"}},
+			"ticketsetup", "assets", "communication", "changes", "automation", "assetsetup", "faqsetup", "settings", "admin"}},
 		{"agent", (*page).readyWorker, []string{"welcome", "overview", "tickets", "customers", "faq", "assets", "changes", "settings"}},
 	} {
 		t.Run(who.name, func(t *testing.T) {

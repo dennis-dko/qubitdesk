@@ -98,7 +98,7 @@ func TestATableOnATelephoneGivesItsTextRoom(t *testing.T) {
 	})()`, &made)
 
 	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))
-	p.run("open the knowledge base", chromedp.Evaluate(`switchView('faq')`, nil))
+	p.run("open the FAQ's categories", chromedp.Evaluate(`switchView('faqsetup')`, nil))
 	p.waitForText("#table-faq-category tbody", "Printers")
 
 	var got columnWidth

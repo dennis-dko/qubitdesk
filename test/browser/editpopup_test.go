@@ -407,7 +407,7 @@ func TestEveryListOpensItsFormInAWindow(t *testing.T) {
 
 	for _, list := range []struct{ view, kind string }{
 		{"customers", "organisation"}, {"customers", "contact"},
-		{"faq", "faq-category"}, {"faq", "faq-article"},
+		{"faqsetup", "faq-category"}, {"faq", "faq-article"},
 		{"ticketsetup", "queue"}, {"ticketsetup", "state"}, {"ticketsetup", "priority"},
 		{"ticketsetup", "type"}, {"ticketsetup", "calendar"}, {"ticketsetup", "sla"},
 		{"communication", "notification"}, {"communication", "template"},

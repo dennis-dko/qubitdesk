@@ -4,6 +4,7 @@ package integration
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -63,19 +64,38 @@ func TestCommunicationIsSetUpWithARightOfItsOwn(t *testing.T) {
 }
 
 // The knowledge base's categories are kept with a right of their own: whoever
-// holds faqcategories:write files a heading, and whoever writes the articles
-// with faq:write does not.
+// holds faqcategories:write alone reads them and files a heading, and no article;
+// whoever writes the articles with faq:write files none, and whoever holds neither
+// reads none.
 func TestTheKnowledgeBasesCategoriesAreKeptWithARightOfTheirOwn(t *testing.T) {
 	t.Parallel()
 
 	a, admin, _ := startWithWorker(t)
-	librarian := signInHolding(t, a, admin, "librarian", "faqcategories:write", "faq:read")
+	librarian := signInHolding(t, a, admin, "librarian", "faqcategories:write")
 	writer := signInHolding(t, a, admin, "writer", "faq:write", "faq:read")
+	other := signInHolding(t, a, admin, "ticketreader", "tickets:read")
 
 	librarian.must(librarian.api(http.MethodPost, "/faq/categories", map[string]any{"name": "Printing"}),
 		http.StatusCreated, http.StatusOK)
 
+	if read := librarian.must(librarian.api(http.MethodGet, "/faq/categories", nil), http.StatusOK); !strings.Contains(
+		string(read.Body), "Printing") {
+		t.Errorf("whoever keeps the categories reads %s, want the one they filed among them", read.Body)
+	}
+
 	if refused := writer.api(http.MethodPost, "/faq/categories", map[string]any{"name": "Scanning"}); refused.Status != http.StatusForbidden {
 		t.Errorf("the right to write the articles filed a category with %d, want 403", refused.Status)
+	}
+
+	for who, asked := range map[string]struct {
+		by   *client
+		path string
+	}{
+		"whoever keeps the categories read the articles":  {librarian, "/faq/articles"},
+		"whoever holds neither right read the categories": {other, "/faq/categories"},
+	} {
+		if refused := asked.by.api(http.MethodGet, asked.path, nil); refused.Status != http.StatusForbidden {
+			t.Errorf("%s with %d, want 403", who, refused.Status)
+		}
 	}
 }

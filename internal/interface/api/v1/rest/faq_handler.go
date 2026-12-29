@@ -110,9 +110,10 @@ func newFAQArticleResponse(article *model.FAQArticle, names map[uint]string) FAQ
 	return response
 }
 
-// Categories handles GET /api/v1/faq/categories.
+// Categories handles GET /api/v1/faq/categories, for whoever reads the articles
+// filed under them and for whoever keeps them, who may read none.
 func (h *FAQHandler) Categories(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermFAQRead); err != nil {
+	if _, err := h.authz.RequireAny(c, model.PermFAQRead, model.PermFAQCategoryWrite); err != nil {
 		return nil, err
 	}
 

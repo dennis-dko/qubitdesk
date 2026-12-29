@@ -20,14 +20,12 @@ func TestTheKnowledgeBaseIsWrittenAndFoundOnItsScreen(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("open the knowledge base", p.click(`.tab[data-view="faq"]`), p.startCreating("faq-category"))
-
-	p.run("make a category",
+	p.run("make a category", p.openScreen("faqsetup"), p.startCreating("faq-category"),
 		chromedp.SetValue(`#form-faq-category [name="name"]`, "Printers", chromedp.ByQuery),
 		p.click("#faq-category-submit"))
 	p.waitForText("#table-faq-category tbody", "Printers")
 
-	p.run("write an article", p.startCreating("faq-article"),
+	p.run("write an article", p.openScreen("faq"), p.startCreating("faq-article"),
 		chromedp.SetValue(`#form-faq-article [name="title"]`, "Toner smudges", chromedp.ByQuery),
 		p.chooseOptionByText(`#form-faq-article [name="categoryId"]`, "Printers"),
 		p.chooseOption(`#form-faq-article [name="visibility"]`, "external"),
@@ -69,7 +67,7 @@ func TestTheKnowledgeBaseIsWrittenAndFoundOnItsScreen(t *testing.T) {
 		t.Errorf("the article given another title reads %q in bold; want what was formatted so", got)
 	}
 
-	p.run("try to delete its category", chromedp.Evaluate(`[...document.querySelectorAll('#table-faq-category tbody tr')]
+	p.run("try to delete its category", p.openScreen("faqsetup"), chromedp.Evaluate(`[...document.querySelectorAll('#table-faq-category tbody tr')]
 		.find((row) => row.textContent.includes('Printers')).querySelector('button.danger').click()`, nil),
 		chromedp.WaitVisible(".confirm-overlay", chromedp.ByQuery),
 		p.click(`.confirm-actions button.danger`))

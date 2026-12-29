@@ -9963,7 +9963,7 @@
           "tickets"
         ],
         "summary": "List the knowledge base's categories",
-        "description": "Takes `faq:read`.",
+        "description": "Open to `faq:read` and to `faqcategories:write`: whoever keeps the categories lists them, and may read no article.",
         "responses": {
           "200": {
             "description": "The categories"

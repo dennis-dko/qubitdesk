@@ -9973,15 +9973,18 @@ function faqCategoryShown(id) {
 }
 
 /**
- * Fills the knowledge base's screen, for whoever reads it: the categories, the
- * search's choices and what it finds, and - for whoever writes it - the forms
- * where nobody is filling them in.
+ * Fills what is shown of the knowledge base: the categories, for whoever reads the
+ * articles or keeps the categories, and for whoever reads the articles the search's
+ * choices and what it finds, with the form of an article where nobody is filling it in.
  */
 async function loadFAQ() {
-  if (!can('faq:read')) return;
+  if (!can('faq:read') && !can('faqcategories:write')) return;
 
   const categories = await api('/faq/categories');
   cache.faqCategories = categories?.items ?? [];
+  drawFAQCategories();
+
+  if (!can('faq:read')) return;
 
   const choices = cache.faqCategories
     .map((category) => ({ value: String(category.id), label: faqCategoryPath(category.id) }))
@@ -9993,7 +9996,6 @@ async function loadFAQ() {
       { placeholder: t('faq.everyCategory', 'every category'), labelKey: 'label', valueKey: 'value' });
   }
 
-  drawFAQCategories();
   await loadFAQArticles();
 
   const form = $('#form-faq-article');
@@ -18649,12 +18651,13 @@ const TOUR_STEPS = [
   {
     target: '#settings-areas',
     view: 'administration',
-    permission: 'settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write,catalog:write',
+    permission: 'settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write,catalog:write,faqcategories:write',
     title: () => t('tour.settingsAreas.title', 'Setting the installation up'),
     text: () => t('tour.settingsAreas.text',
       "Settings, in your account's menu, holds everything that sets the installation up - the "
-      + 'system, the people and their roles, how tickets are sorted, the mail, the automation and what '
-      + 'an asset holds - each an area of its own. You only see the areas your roles allow.'),
+      + 'system, the people and their roles, how tickets are sorted, the mail, the automation, what an '
+      + 'asset holds and where the FAQ is filed - each an area of its own. You only see the areas your roles '
+      + 'allow.'),
   },
   {
     target: '#user-new',
@@ -18868,15 +18871,6 @@ const TOUR_STEPS = [
       'Write an article in the window "+ New article" opens. It is for the staff alone unless you say '
       + 'otherwise; one that has stopped being true is made invalid, and then only those who write the '
       + 'FAQ see it.'),
-  },
-  {
-    target: '#faq-category-card',
-    view: 'faq',
-    permission: 'faqcategories:write',
-    title: () => t('tour.faqCategories.title', 'Where it is filed'),
-    text: () => t('tour.faqCategories.text',
-      'Categories are headings, each under one or none. One that holds articles is made invalid rather than '
-      + 'deleted.'),
   },
   {
     target: '#queue-card',
@@ -19404,6 +19398,15 @@ const TOUR_STEPS = [
     text: () => t('tour.classdef.text',
       'Each class\'s definition: the attributes an asset of it holds, written as one document. A change is kept '
       + 'as a new version, so an asset written before it is still read the way it was written.'),
+  },
+  {
+    target: '#faq-category-card',
+    view: 'faqsetup',
+    permission: 'faqcategories:write',
+    title: () => t('tour.faqCategories.title', 'Where an article is filed'),
+    text: () => t('tour.faqCategories.text',
+      'The categories of the FAQ are headings, each under one or none. One that holds articles is made '
+      + 'invalid rather than deleted.'),
   },
   {
     target: '#topbar-controls',

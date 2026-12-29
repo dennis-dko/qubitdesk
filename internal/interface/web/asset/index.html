@@ -479,7 +479,7 @@
                  firstSettingsArea. -->
             <nav id="account-places" class="account-places" data-i18n-aria="nav.accountPlaces" aria-label="Your account">
               <button class="tab" data-view="settings" data-i18n="nav.settings">My account<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-account"/></svg></button>
-              <button class="tab" data-view="administration" id="tab-admin" hidden data-perm="settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write,catalog:write" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
+              <button class="tab" data-view="administration" id="tab-admin" hidden data-perm="settings:manage,users:read,roles:read,queues:write,communication:write,textmodules:write,automation:write,catalog:write,faqcategories:write" data-i18n="nav.admin">Settings<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-admin"/></svg></button>
               <button class="tab" data-view="welcome" data-i18n="nav.help">Help<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-help"/></svg></button>
             </nav>
             <button id="logout" class="secondary" hidden data-i18n="nav.logout">Sign out</button>
@@ -873,6 +873,7 @@
       <button class="tab" data-view="communication" data-perm="communication:write,textmodules:write" data-i18n="nav.communication">Communication<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-communication"/></svg></button>
       <button class="tab" data-view="automation" data-perm="automation:write" data-i18n="nav.automation">Automation<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-automation"/></svg></button>
       <button class="tab" data-view="assetsetup" data-perm="catalog:write" data-i18n="nav.assets">Assets<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-assets"/></svg></button>
+      <button class="tab" data-view="faqsetup" data-perm="faqcategories:write" data-i18n="nav.faq">FAQ<svg class="tab-icon" aria-hidden="true" focusable="false"><use href="#icon-faq"/></svg></button>
     </nav>
     <!-- The greeting, as a screen rather than something that interrupts one.
          It used to be a modal on a first sign-in and a card wedged above the
@@ -1873,8 +1874,8 @@
       </div>
     </section>
 
-    <!-- The knowledge base: searched by everybody who
-         reads it, written - categories included - by whoever writes it. -->
+    <!-- The knowledge base: searched by everybody who reads it, written by whoever
+         writes it. -->
     <section id="view-faq" class="view" hidden>
       <div class="card" id="faq-card">
         <div class="card-head">
@@ -1941,46 +1942,6 @@
           <button type="button" class="link" id="faq-article-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
         </div>
       </form>
-
-      <div class="card" id="faq-category-card" data-perm="faqcategories:write">
-        <div class="card-head">
-          <h2 data-i18n="faq.categories">Categories</h2>
-          <div class="row">
-            <button type="button" id="faq-category-new" data-i18n="faq.categoryNew">+ New category</button>
-          </div>
-        </div>
-        <p class="muted" data-i18n="faq.categoriesHint">The headings the articles are filed under, each under one or none. A category holding articles is made invalid rather than deleted.</p>
-        <div class="table-wrap">
-          <table id="table-faq-category">
-            <thead>
-              <tr>
-                <th data-i18n="field.name">Name</th>
-                <th data-i18n="field.comment">Comment</th>
-                <th data-i18n="catalog.valid">Valid</th>
-                <th class="actions" data-i18n="field.action">Action</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-        <form method="post" id="form-faq-category" class="form popup-form">
-          <h3 id="faq-category-form-title" data-i18n="faq.categoryCreate">Add a category</h3>
-          <input type="hidden" name="id">
-          <div class="grid">
-            <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
-            <label data-i18n="field.parentId">Under<select name="parentId"></select></label>
-            <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
-            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
-          </div>
-          <div class="grid">
-            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
-          </div>
-          <div class="row">
-            <button type="submit" id="faq-category-submit" data-i18n="action.create">Create</button>
-            <button type="button" class="link" id="faq-category-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
-          </div>
-        </form>
-      </div>
     </section>
 
     <section id="view-users" class="view" hidden>
@@ -3142,6 +3103,50 @@
             <tbody></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <!-- What the knowledge base is set up with: the headings its articles are filed
+         under. -->
+    <section id="view-faqsetup" class="view" hidden>
+      <div class="card" id="faq-category-card" data-perm="faqcategories:write">
+        <div class="card-head">
+          <h2 data-i18n="faq.categories">FAQ categories</h2>
+          <div class="row">
+            <button type="button" id="faq-category-new" data-i18n="faq.categoryNew">+ New category</button>
+          </div>
+        </div>
+        <p class="muted" data-i18n="faq.categoriesHint">The headings the FAQ's articles are filed under, each under one or none. A category holding articles is made invalid rather than deleted.</p>
+        <div class="table-wrap">
+          <table id="table-faq-category">
+            <thead>
+              <tr>
+                <th data-i18n="field.name">Name</th>
+                <th data-i18n="field.comment">Comment</th>
+                <th data-i18n="catalog.valid">Valid</th>
+                <th class="actions" data-i18n="field.action">Action</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <form method="post" id="form-faq-category" class="form popup-form">
+          <h3 id="faq-category-form-title" data-i18n="faq.categoryCreate">Add a category</h3>
+          <input type="hidden" name="id">
+          <div class="grid">
+            <label data-i18n="field.name">Name<input type="text" name="name" maxlength="255" required></label>
+            <label data-i18n="field.parentId">Under<select name="parentId"></select></label>
+            <label data-i18n="field.icon">Icon<icon-field name="icon"></icon-field></label>
+            <label class="wide" data-i18n="field.comment">Comment<textarea name="description" rows="2" maxlength="2000" data-i18n-placeholder="field.optional" placeholder="optional"></textarea></label>
+          </div>
+          <div class="grid">
+            <label data-i18n="field.validity">Validity<select name="validity"><option value="valid" data-i18n="validity.valid">valid</option><option value="invalid" data-i18n="validity.invalid">invalid</option><option value="invalid-temporarily" data-i18n="validity.invalidTemporarily">invalid-temporarily</option></select></label>
+          </div>
+          <div class="row">
+            <button type="submit" id="faq-category-submit" data-i18n="action.create">Create</button>
+            <button type="button" class="link" id="faq-category-cancel" data-i18n="action.cancelEdit" hidden>cancel editing</button>
+          </div>
+        </form>
       </div>
     </section>
 
