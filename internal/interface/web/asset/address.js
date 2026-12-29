@@ -48,7 +48,7 @@ const RECORD_SCREENS = {
     screen: 'faq-article',
     show: (record, how) => showFAQArticleAt(record, how),
     forget: () => forgetTheOpenFAQArticle(),
-    list: () => loadFAQArticles(),
+    list: () => readFAQList(),
   },
   portal: {
     screen: 'portal-ticket',
@@ -71,6 +71,7 @@ const recordAsked = new Map();
 const ASKED_PLACES = {
   tickets: { says: () => ticketsInTheAddress(), show: (query, how) => showTicketsAt(query, how) },
   assets: { says: () => assetList.inTheAddress(), show: (query, how) => assetList.showAt(query, how) },
+  faq: { says: () => faqList.inTheAddress(), show: (query, how) => faqList.showAt(query, how) },
   portal: { says: () => portalInTheAddress(), show: (query, how) => showPortalAt(query, how) },
 };
 
@@ -341,6 +342,7 @@ const SAID_ON_THE_TAB = {
   assets: () => `${t('nav.assets', 'Assets')}: ${assetList.called}`,
   asset: () => onTheTab(openAssetShown?.item, assetName),
   'asset-form': () => onTheTab(assetCorrected, assetName) || t('asset.new', 'New asset'),
+  faq: () => `${t('nav.faq', 'FAQ')}: ${faqList.called}`,
   'faq-article': () => onTheTab(openFAQArticleShown, faqArticleName),
   'faq-article-form': () => onTheTab(faqArticleCorrected, faqArticleName) || t('faq.newArticle', 'New FAQ article'),
   'portal-ticket': () => onTheTab(portalTicketShown, ticketName),

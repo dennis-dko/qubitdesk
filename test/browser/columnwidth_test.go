@@ -111,10 +111,10 @@ func TestATableOnATelephoneGivesItsTextRoom(t *testing.T) {
 }
 
 // TestATitleThatOpensItsRecordHasTheRoomOfItsWords holds the same of a title
-// pressed to open what it names: a knowledge base article's is a button, and a
-// cell holding a control claimed nothing, so on a telephone the title stood a
-// word to a line. Each of its lines starts where the first does, as every other
-// title's: a button centres its words.
+// pressed to open what it names, in a window too narrow for its list: a knowledge
+// base article's was a button, and a cell holding a control claimed nothing, so the
+// title stood a word to a line. Each of its lines starts where the first does, as
+// every other title's: a button centres its words.
 func TestATitleThatOpensItsRecordHasTheRoomOfItsWords(t *testing.T) {
 	t.Parallel()
 
@@ -133,7 +133,7 @@ func TestATitleThatOpensItsRecordHasTheRoomOfItsWords(t *testing.T) {
 		return true;
 	})()`, &made)
 
-	p.run("a telephone", chromedp.EmulateViewport(390, 844, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	p.run("a small window", chromedp.EmulateViewport(700, 844))
 	p.run("open the knowledge base", chromedp.Evaluate(`switchView('faq')`, nil))
 	p.waitForText("#table-faq tbody", "second floor")
 
@@ -211,7 +211,7 @@ func TestACellOfTwoLinesHasTheRoomOfTheLongerOne(t *testing.T) {
 // TestAWordLongerThanItsColumnLeavesTheListAsWideAsItWas holds a list to the width it has
 // without one. A column is no narrower than its longest word, so a title that is an address
 // pushed every column after it past the edge, and the other titles lost the room their words
-// ask for - in the ticket list, and in the knowledge base, where a title is a button.
+// ask for - in the ticket list, and in the knowledge base.
 func TestAWordLongerThanItsColumnLeavesTheListAsWideAsItWas(t *testing.T) {
 	t.Parallel()
 
@@ -221,21 +221,19 @@ func TestAWordLongerThanItsColumnLeavesTheListAsWideAsItWas(t *testing.T) {
 
 	for _, list := range []struct {
 		screen, table, make string
-		window              []chromedp.EmulateViewportOption
 		width               int64
 	}{
 		{"tickets", "#table-tickets", `const desk = (await api('/queues')).items.find((queue) => queue.name === 'Service Desk');
-			await send('/tickets', { title, queueId: desk.id, body: 'It keeps asking.' });`, nil, 1280},
+			await send('/tickets', { title, queueId: desk.id, body: 'It keeps asking.' });`, 1280},
 		{"faq", "#table-faq", `const misc = (await api('/faq/categories')).items[0];
-			await send('/faq/articles', { categoryId: misc.id, title, body: 'Take it out and put it back.', visibility: 'internal' });`,
-			[]chromedp.EmulateViewportOption{chromedp.EmulateMobile, chromedp.EmulateTouch}, 390},
+			await send('/faq/articles', { categoryId: misc.id, title, body: 'Take it out and put it back.', visibility: 'internal' });`, 700},
 	} {
 		t.Run(list.screen, func(t *testing.T) {
 			t.Parallel()
 
 			p := open(t)
 			p.readyAdmin()
-			p.run("a window its list is too wide for", chromedp.EmulateViewport(list.width, 844, list.window...))
+			p.run("a window its list is too wide for", chromedp.EmulateViewport(list.width, 844))
 
 			measured := func(title string) (seen struct{ Box, List, Ordinary, Over float64 }) {
 				p.makeThroughTheAPI(fmt.Sprintf("const title = '%s'; %s", title, list.make))

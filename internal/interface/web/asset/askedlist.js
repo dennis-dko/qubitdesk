@@ -14,6 +14,11 @@ function askedFor(query, aside = []) {
     .join('&');
 }
 
+/** How many records a breakdown counts. */
+function countedIn(breakdown) {
+  return breakdown.reduce((sum, { count }) => sum + count, 0);
+}
+
 /**
  * AskedList is a list of records the server finds for one query, the listing's own parameters.
  * Every way of asking puts its query in the place of the last one, and the line marked beside
@@ -30,7 +35,8 @@ class AskedList {
    *
    * - `place`, where it is, and `path`, where its records are read;
    * - `opensWith`, the query it shows until it is asked for another, and `order`, what its
-   *   records are in the order of until a heading says otherwise;
+   *   records are in the order of until a heading says otherwise, with `falls` where the listing
+   *   goes from the last to the first unless it is told which way round;
    * - `takes`, every parameter an address may ask it by;
    * - `lines`, what stands beside it to be picked, each with its `name` and the query it `asks`,
    *   and `by`, the parameter they are told apart by;
@@ -41,7 +47,7 @@ class AskedList {
    * - `read`, what reads the page and whatever stands beside it.
    */
   constructor(its) {
-    Object.assign(this, its);
+    Object.assign(this, { falls: false }, its);
 
     /** What it is asked for, or null for what it opens with. */
     this.asked = null;
@@ -96,7 +102,7 @@ class AskedList {
     const asked = new URLSearchParams(query ?? '');
 
     if (asked.has('sort') || asked.has('order')) {
-      sortLike(this.table, asked.get('sort') ?? this.order, asked.get('order') === 'desc');
+      sortLike(this.table, asked.get('sort') ?? this.order, asked.has('order') ? asked.get('order') === 'desc' : this.falls);
       asked.delete('sort');
       asked.delete('order');
     }
@@ -237,6 +243,7 @@ class AskedList {
   forget() {
     this.asked = null;
     $('.list-said > p', this.card).textContent = '';
+    $('[data-wider]', this.card).hidden = true;
   }
 
   /** Wires its search and the steps through its pages. */

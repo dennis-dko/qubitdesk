@@ -94,11 +94,6 @@ async function readAssetCounts() {
   });
 }
 
-/** How many assets a breakdown counts. */
-function countedIn(breakdown) {
-  return breakdown.reduce((sum, { count }) => sum + count, 0);
-}
-
 /** The incident states that mean something to the code, by their ids. */
 function incidentStatesOf(functionality) {
   return assetLists.incident.filter((state) => state.functionality === functionality).map(({ id }) => id);
@@ -142,7 +137,7 @@ function drawAssetLines() {
   const backToTheLine = keepFocusIn(list);
 
   list.replaceChildren(...assetLines().map(({ asks, name, icon, count }) => el('li', {}, lanePick(asks, {
-    name, icon, beside: el('span', { class: 'lane-count', title: assetsCounted(count), text: fmtCount(count) }),
+    name, icon, beside: laneCount(count, assetsCounted),
   }, (query) => assetList.pick(query)))));
 
   narrowThePicks($('#asset-explorer'));

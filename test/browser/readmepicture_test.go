@@ -100,7 +100,7 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 		"#itsmchange-fields .form-grid > label:not(:first-child)", "#form-itsmchange > .row", "#itsmchange-links")
 
 	p.showView("faq")
-	p.shootCard(into, "faq", "#faq-card")
+	p.shoot(into, "faq")
 	p.pressRowOf("#table-faq", "Connecting to the VPN")
 	p.waitForText("#faq-article-heading", "Connecting to the VPN")
 	p.shootCard(into, "article", "#view-faq-article")

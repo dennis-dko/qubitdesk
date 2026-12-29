@@ -19,7 +19,7 @@ func TestWhoKeepsTheCategoriesAloneIsLedToThemUnderSettings(t *testing.T) {
 	p.makeThroughTheAPI(`await send('/faq/categories', { name: 'Printers' });
 		await send('/roles', { name: 'librarian', permissions: ['faqcategories:write'] });`)
 	p.run("open the knowledge base", p.openScreen("faq"))
-	p.waitShown("#faq-card")
+	p.waitShown("#faq-list-card")
 
 	if p.visible("#faq-category-card") {
 		t.Error("the articles' screen shows how the categories are set up")

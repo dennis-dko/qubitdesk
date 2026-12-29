@@ -140,7 +140,7 @@ function saveFAQArticle(form) {
     id ? t('msg.faqArticleSaved', 'Article saved') : t('msg.faqArticleCreated', 'Article written'),
     async (article) => {
       if (letGoOfTheForm(form, writtenFor, id ? null : resetFAQArticleForm)) await openFAQArticle(article.id, { instead: true });
-      else await loadFAQArticles();
+      else await readFAQList();
     },
   );
 }

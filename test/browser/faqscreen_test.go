@@ -83,7 +83,7 @@ func TestAnFAQArticleIsReadOnAScreenOfItsOwn(t *testing.T) {
 	p.reload()
 	reads("after a reload")
 	p.run("back to the list", p.click("#faq-article-close"))
-	p.waitEvaluates("where that leads", whereTheReaderIs, "faq #faq | #faq/1 | QubitDesk")
+	p.waitEvaluates("where that leads", whereTheReaderIs, "faq #faq | #faq/1 | FAQ: All categories – QubitDesk")
 
 	p.pressRowOf("#table-faq", "Paper jams")
 	p.waitForText("#faq-article-body", "Open the tray.")

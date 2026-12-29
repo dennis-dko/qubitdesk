@@ -22,6 +22,11 @@ function lanePick(asks, { name, icon = null, beside = null }, pick) {
   }, iconOf(icon), el('span', { class: 'lane-name', text: name }), beside);
 }
 
+/** How many records a thing to pick stands for, to stand `beside` its name: `counted` says a number of them in words. */
+function laneCount(count, counted) {
+  return el('span', { class: 'lane-count', title: counted(count), text: fmtCount(count) });
+}
+
 /**
  * A tree of things to pick: under each the ones below it, which fold away one by one or all at
  * once, and are still folded away on the next visit in this browser.

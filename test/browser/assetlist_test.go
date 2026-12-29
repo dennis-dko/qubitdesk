@@ -41,18 +41,14 @@ const assetsListed = `[document.querySelector('#asset-list-card .list-said > p')
 	[...document.querySelectorAll('#table-asset tbody tr:not(.fold-out)')].map((row) => (row.cells[1] ?? row).textContent).join(', '),
 ].join(' | ')`
 
-// besideTheAssets reads what stands beside the list to be picked, each line with how many assets
-// stand in it, and the one picked behind a star.
-const besideTheAssets = `[...document.querySelectorAll('#asset-picks > li')].filter((line) => line.checkVisibility()).map((line) =>
-	(line.querySelector('[aria-current="true"]') ? '*' : '') + line.querySelector('.lane-name').textContent + ' ' +
-		line.querySelector('.lane-count').textContent).join(' | ')`
+// besideTheAssets is what stands beside the list to be picked, with how many assets stand in each.
+var besideTheAssets = besideTheList("#asset-picks")
 
 // pickAssets picks one of the lines beside the list of assets.
 func (p *page) pickAssets(name string) {
 	p.t.Helper()
 
-	p.run("pick "+name, chromedp.Evaluate(`[...document.querySelectorAll('#asset-picks .lane-pick')]
-		.find((pick) => pick.querySelector('.lane-name').textContent === `+jsString(name)+`).click()`, nil))
+	p.pickBeside("#asset-picks", name)
 }
 
 // The list opens on the assets somebody has to see to: those with a warning or an incident that
@@ -463,34 +459,4 @@ func TestOnATelephoneAClassPickedLeadsToItsAssets(t *testing.T) {
 	}
 
 	p.saveShot(t, "assetlist-phone.png")
-}
-
-// The assets have the whole of a wide window, as the tickets do: beside the classes there is all
-// there is to know of an asset on one line.
-func TestTheAssetListHasTheWholeWindow(t *testing.T) {
-	t.Parallel()
-
-	p := open(t)
-	p.readyAdmin()
-	p.makeThroughTheAPI(theHarboursAssets)
-	p.run("a wide window", chromedp.EmulateViewport(1920, 1000))
-	p.run("open the assets", p.openScreen("assets"))
-	p.waitForText("#table-asset tbody", "Web server")
-
-	var at struct{ Lanes, Side, Main, Box, Table int }
-
-	p.evalJSON(`JSON.stringify((() => {
-		const at = (selector) => document.querySelector('#view-assets ' + selector).getBoundingClientRect();
-		const box = document.querySelector('#table-asset').closest('.table-wrap');
-
-		return { Lanes: Math.round(at('.lanes').width), Side: Math.ceil(at('.lane-side').right), Main: Math.floor(at('.lane-main').left),
-			Box: box.clientWidth, Table: box.scrollWidth };
-	})())`, &at)
-
-	if at.Lanes < 1800 || at.Side > at.Main || at.Table > at.Box+1 {
-		t.Errorf("in a window 1920 pixels wide the assets and their classes have %d of them, the classes end at %d and the list begins at %d, "+
-			"its line %d wide in a box of %d", at.Lanes, at.Side, at.Main, at.Table, at.Box)
-	}
-
-	p.saveShot(t, "assetlist.png")
 }

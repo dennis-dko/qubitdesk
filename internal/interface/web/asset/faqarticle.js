@@ -17,6 +17,11 @@ function faqVisibilityName(visibility) {
   return t(`faqvisibility.${visibility}`, FAQ_VISIBILITY_TITLES[visibility] ?? visibility);
 }
 
+/** The language an article is written in, by its own name for itself. */
+function faqLanguageName(language) {
+  return language ? LANGUAGES[language] ?? language : t('faq.everyLanguage', 'every language');
+}
+
 /** An article's number, behind the installation's own word for one. */
 function faqArticleName(number) {
   return `${configValue('FAQ::Hook') ?? ''}${number}`;
@@ -71,8 +76,7 @@ function whatAnArticleIs(article) {
   return factGroup(t('record.summary', 'Summary'), [
     recordFact(t('field.categoryId', 'Category'), ...faqCategoryShown(article.categoryId)),
     recordFact(t('field.visibility', 'Who may read it'), faqVisibilityName(article.visibility)),
-    recordFact(t('field.language', 'Language'), article.language
-      ? LANGUAGES[article.language] ?? article.language : t('faq.everyLanguage', 'every language')),
+    recordFact(t('field.language', 'Language'), faqLanguageName(article.language)),
     recordFact(t('field.keywords', 'Keywords'), article.keywords),
     recordFact(t('field.validity', 'Validity'), validityWord(article)),
   ]);
@@ -84,7 +88,7 @@ function deleteOpenFAQArticle() {
 
   return removeAfterConfirm(faqArticleCalled(openFAQArticleShown), `/faq/articles/${id}`,
     t('msg.faqArticleDeleted', 'Article deleted'), async () => {
-      if (!leaveTheDeleted('faq', id)) await loadFAQArticles();
+      if (!leaveTheDeleted('faq', id)) await readFAQList();
     });
 }
 

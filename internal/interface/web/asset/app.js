@@ -29,7 +29,7 @@ const cache = {
   mailFilters: [],
   mailOAuthProfiles: [],
   mailFilterLists: { queues: [], states: [], priorities: [], types: [], accounts: [], levels: [] },
-  faqCategories: [],
+  faqCategories: [], faqCounted: [],
 };
 
 /**
@@ -2861,9 +2861,12 @@ function cellsUnder(headings, cells, ...said) {
   });
 }
 
-/** Opens a row's record where it was pressed beside its link, unless words are being marked there to be copied. */
+/**
+ * Opens a row's record where it was pressed beside its link, unless words are being marked there to
+ * be copied, or the press was for the row's tick box or for its menu and landed beside either.
+ */
 function openFromTheRow(e, open) {
-  if (e.target.closest('a, button') || String(window.getSelection())) return;
+  if (e.target.closest('a, button, .pick, .row-menu') || String(window.getSelection())) return;
 
   open();
 }
@@ -14329,22 +14332,23 @@ function wireAccessForm() {
 }
 
 /**
- * A queue's place in the tree: its parents' names before its own.
+ * An entry of a tree - a queue, or a category of the knowledge base - behind those above it,
+ * from the top down.
  *
- * Stops at a queue it has passed, as the server's walk up the tree does, so a
- * tree somebody broke by hand in the database draws a name rather than hanging
- * the page.
+ * Stops at one it has passed, as the server's walk up the tree does, so a tree somebody
+ * broke by hand in the database draws a name rather than hanging the page.
  */
-function queuePath(queue, byId) {
-  const names = [queue.name];
-  const passed = new Set([queue.id]);
+function withThoseAbove(entry, byId) {
+  const path = [];
 
-  for (let at = byId.get(queue.parentId); at && !passed.has(at.id); at = byId.get(at.parentId)) {
-    names.unshift(at.name);
-    passed.add(at.id);
-  }
+  for (let at = entry; at && path.every(({ id }) => id !== at.id); at = byId.get(at.parentId)) path.unshift(at);
 
-  return names.join(' › ');
+  return path;
+}
+
+/** An entry's place in its tree: the names above it before its own. */
+function queuePath(entry, byId) {
+  return withThoseAbove(entry, byId).map(({ name }) => name).join(' › ');
 }
 
 /** Queues as choices, by their place in the tree. */
@@ -17761,6 +17765,7 @@ function forgetTheLastAccount() {
   cache.mailOAuthProfiles = [];
   cache.mailFilterLists = { queues: [], states: [], priorities: [], types: [], accounts: [], levels: [] };
   cache.faqCategories = [];
+  cache.faqCounted = [];
   forgetTheFAQ();
   forgetThePortal();
   generalCatalogClasses = [];
@@ -18516,13 +18521,31 @@ const TOUR_STEPS = [
       'Open a ticket here: what it is about, what happened, and any files that show it.'),
   },
   {
-    target: '#faq-card',
+    target: '#faq-explorer',
+    view: 'faq',
+    permission: 'faq:read',
+    title: () => t('tour.faqExplorer.title', 'What is filed where'),
+    text: () => t('tour.faqExplorer.text',
+      'Press a category to see its articles, with those of every category below it; the number beside it says how '
+      + 'many that is. The arrow at a line\'s end folds away what is below it.'),
+  },
+  {
+    target: '#faq-search-card',
+    view: 'faq',
+    permission: 'faq:read',
+    title: () => t('tour.faqSearch.title', 'Finding an article'),
+    text: () => t('tour.faqSearch.text',
+      'Look for a number or for words from an article\'s title, keywords or text: in the category marked beside the '
+      + 'list, or in every one.'),
+  },
+  {
+    target: '#faq-list-card',
     view: 'faq',
     permission: 'faq:read',
     title: () => t('tour.faq.title', 'What is known'),
     text: () => t('tour.faq.text',
-      'The FAQ, searched by the words in an article\'s title, keywords or text. Each article says who '
-      + 'may read it: the staff alone, customers signed in as well, or anybody.'),
+      'The articles you asked for, the one changed last first. Press a line to read it. Each says who may read it: '
+      + 'the staff alone, customers signed in as well, or anybody.'),
   },
   {
     target: '#form-faq-article',
@@ -25191,7 +25214,7 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   // The assets as well, and the articles of the knowledge base, which are written and changed
   // on screens of their own.
   if (view === 'assets' && arriving && !filled && can('assets:read')) readAssetList().catch((err) => toastFailure(err));
-  if (view === 'faq' && arriving && !filled && can('faq:read')) loadFAQArticles().catch((err) => toastFailure(err));
+  if (view === 'faq' && arriving && !filled && can('faq:read')) readFAQList().catch((err) => toastFailure(err));
 
   // As everything the reader was told, which the bell holds the latest of alone.
   if (view === 'settings' && !filled) loadEverythingTold().catch((err) => toastFailure(err));
@@ -25502,7 +25525,7 @@ function wireForms() {
   wireTemplates();
   wireWidgets();
   wireFAQCategories();
-  wireFAQList();
+  faqList.wire();
   wireOpenFAQArticle();
   wireFAQForm();
 

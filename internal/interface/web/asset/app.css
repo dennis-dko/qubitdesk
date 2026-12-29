@@ -2551,14 +2551,14 @@ dd:has(> .sign) { padding-inline-start: 1.7em; text-indent: -1.7em; }
 td > .status { white-space: nowrap; }
 .status > .sign { color: inherit; height: 14px; margin: 0; width: 14px; }
 
-/* The lists of the tickets and of the assets: what they can be asked by beside
-   them, and above them where the table would be left too little of the window -
-   lane.js folds the lanes in there. As wide as the window, unlike every other
-   screen, as the design the maintainer approved on 2026-12-21 has them: a line of
-   the table is all there is to know of a ticket or an asset at a glance, and one
+/* The lists of the tickets, the assets and the knowledge base's articles: what they
+   can be asked by beside them, and above them where the table would be left too
+   little of the window - lane.js folds the lanes in there. As wide as the window,
+   unlike every other screen, as the design the maintainer approved on 2026-12-21 has
+   them: a line of the table is all there is to know of a record at a glance, and one
    of thirteen columns folds or scrolls in anything less. */
-main:has(> :is(#view-tickets, #view-assets):not([hidden])) { max-width: none; }
-:is(#table-tickets, #table-asset) { font-size: 14px; }
+main:has(> :is(#view-tickets, #view-assets, #view-faq):not([hidden])) { max-width: none; }
+:is(#table-tickets, #table-asset, #table-faq) { font-size: 14px; }
 
 .lanes {
   align-items: start;
@@ -2623,7 +2623,7 @@ main:has(> :is(#view-tickets, #view-assets):not([hidden])) { max-width: none; }
 .lane-row > button { grid-area: 1 / 1; }
 .lane-row > :is(.lane-fold, .row-more) { justify-self: end; margin-inline-end: 4px; }
 .lane-list .lane-row > .lane-pick,
-#ticket-teams:has(.lane-fold) .lane-pick { padding-inline-end: calc(var(--line-button) + 8px); }
+.lane-list:has(.lane-fold) .lane-pick { padding-inline-end: calc(var(--line-button) + 8px); }
 
 /* The whole line is what is pressed, and the one the list shows is tinted. */
 .lane-pick {
@@ -2659,7 +2659,7 @@ main:has(> :is(#view-tickets, #view-assets):not([hidden])) { max-width: none; }
   width: var(--line-button);
 }
 
-/* What folds every team has the arrow twice, one behind the other in the
+/* What folds a whole tree has the arrow twice, one behind the other in the
    direction they point. */
 .lane-fold[data-fold="every"] { gap: 0; grid-auto-flow: column; place-content: center; }
 .lane-fold[data-fold="every"]::before, .lane-fold[data-fold="every"]::after { margin-inline: -1px; }

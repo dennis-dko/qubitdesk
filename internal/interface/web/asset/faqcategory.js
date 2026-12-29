@@ -5,9 +5,14 @@
  * they are kept on under Settings.
  */
 
+/** The categories of the knowledge base by their ids. */
+function faqCategoriesById() {
+  return new Map(cache.faqCategories.map((category) => [category.id, category]));
+}
+
 /** A category of the knowledge base by the path of the categories above it. */
 function faqCategoryPath(id) {
-  const byId = new Map(cache.faqCategories.map((category) => [category.id, category]));
+  const byId = faqCategoriesById();
   const category = byId.get(id);
 
   return category ? queuePath(category, byId) : `#${id}`;

@@ -41,6 +41,7 @@ const BAR_OBJECTS = [
     kind: 'article', place: 'faq', search: '#form-faq-search',
     reads: 'faq:read', makes: 'faq:write', within: () => categoriesToFileUnder(), address: 'faq/new',
     icon: 'icon-faq', name: () => t('entity.faqarticle', 'FAQ article'), all: () => t('nav.faq', 'FAQ'),
+    finds: (words) => faqList.open(new URLSearchParams({ q: words }).toString()),
   },
   {
     kind: 'change', place: 'changes', search: '#form-itsmchange-filter',

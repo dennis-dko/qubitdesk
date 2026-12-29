@@ -97,8 +97,8 @@ func TestTheBarSearchesWhatThePlaceOnShowKeeps(t *testing.T) {
 }
 
 // The bar looks through everything there is of a kind, whatever its list was narrowed to
-// before: another team's tickets, or the assets of one class. The list is asked for once, and
-// again for the same words, which may find more by then.
+// before: another team's tickets, the assets of one class, or the articles of one category. The
+// list is asked for once, and again for the same words, which may find more by then.
 func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 	t.Parallel()
 
@@ -147,6 +147,17 @@ func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 	search("#table-asset", "Harbour network, Harbour office")
 	p.waitEvaluates("how many assets are of each class by then", besideTheAssets,
 		"Overview 3 | All in use 3 | Building 0 | Computer 0 | Hardware 0 | Location 3 | Network 0 | Room 0 | Software 0")
+
+	p.makeThroughTheAPI(`await send('/faq/categories', { name: 'Printers' });`)
+	p.run("the articles of another category", p.openScreen("faq"))
+	p.pickBeside(faqPicks, "Printers")
+	p.waitForText("#faq-list-card .list-said", "Printers · 0 articles")
+	search("#table-faq", "Harbour network")
+
+	p.makeThroughTheAPI(`const printers = (await api('/faq/categories')).items.find(({ name }) => name === 'Printers');
+		await send('/faq/articles', { categoryId: printers.id, title: 'Harbour printer', body: 'Turn it on.' }); return true;`)
+	search("#table-faq", "Harbour printer, Harbour network")
+	p.waitEvaluates("how many articles stand in each category by then", besideTheArticles, "All categories 3 | Misc 2 | Printers 1")
 }
 
 // Another kind of record is looked for from wherever the reader is: chosen at the start of

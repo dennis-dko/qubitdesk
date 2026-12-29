@@ -1874,33 +1874,63 @@
       </div>
     </section>
 
-    <!-- The knowledge base: its articles, searched by everybody who reads them. -->
+    <!-- The knowledge base: on the left the categories its articles are filed under, beside them the
+         search and a page of the articles, each read on a screen of its own; see askedlist.js. -->
     <section id="view-faq" class="view" hidden>
-      <div class="card" id="faq-card">
-        <h2 data-i18n="faq.title">FAQ</h2>
-        <p class="muted" data-i18n="faq.hint">What is known, filed in categories, each article saying who may read it. Search by the words in its title, its keywords or its text.</p>
-        <form method="post" id="form-faq-search" class="form">
-          <div class="grid">
-            <label data-i18n="search.label">Search<input type="search" name="q" maxlength="255" data-i18n-placeholder="faq.searchHint" placeholder="words in the title or the text"></label>
-            <label data-i18n="field.categoryId">Category<select name="category"></select></label>
+      <div class="lanes">
+        <div class="lane-side">
+          <details class="card fold-card" id="faq-explorer" open>
+            <summary><h2 data-i18n="faq.categories">FAQ categories</h2></summary>
+            <ul class="lane-list" id="faq-picks"></ul>
+          </details>
+        </div>
+        <div class="lane-main">
+          <div class="card" id="faq-search-card">
+            <form method="post" id="form-faq-search" class="form" role="search" data-no-draft>
+              <div class="search-line">
+                <div class="with-help">
+                  <label><span class="visually-hidden" data-i18n="search.label">Search</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="faq.searchHint" placeholder="words in the title or the text"></label>
+                  <button type="button" class="help-mark" popovertarget="faq-search-help" data-i18n-aria="faq.searchHelp" aria-label="How the search finds articles">?</button>
+                  <div class="help-text" id="faq-search-help" popover>
+                    <p data-i18n="faq.searchHelpWhere">The search reads an article's number, its title, its keywords and its text.</p>
+                    <p data-i18n="faq.searchHelpCategory">It looks in the category that is chosen and in those below it, or in every one. Whoever writes the FAQ also finds the articles that are no longer offered.</p>
+                    <p data-i18n="search.helpWords">Of several words every one has to be found, wherever it stands.</p>
+                    <p data-i18n="faq.searchHelpAny">An asterisk stands for anything between two parts: print*set finds "Printer settings" and "Print a data set".</p>
+                  </div>
+                </div>
+                <button type="submit" data-i18n="search.now">Search</button>
+              </div>
+            </form>
           </div>
-          <div class="row">
-            <button type="submit" class="secondary" data-i18n="faq.find">Find</button>
+
+          <div class="card" id="faq-list-card">
+            <div class="card-head">
+              <div>
+                <h2 id="faq-list-title" tabindex="-1" data-i18n="faq.list">FAQ overview</h2>
+                <div class="list-said">
+                  <p class="muted" aria-live="polite"></p>
+                  <button type="button" class="link" data-wider hidden data-i18n="faq.searchWider">search in every category</button>
+                </div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table id="table-faq" class="read-down" data-pager="server">
+                <thead>
+                  <tr>
+                    <th data-sort="number" id="faq-number-heading">FAQ#</th>
+                    <th data-sort="title" data-i18n="field.title">Title</th>
+                    <th data-sort="language" data-i18n="field.language">Language</th>
+                    <th data-sort="visibility" data-i18n="field.visibility">Who may read it</th>
+                    <th data-sort="category" data-i18n="field.categoryId">Category</th>
+                    <th data-sort="changed" data-i18n="record.changed">Changed</th>
+                    <th data-sort="changedBy" data-i18n="record.changedBy">Changed by</th>
+                    <th data-column="actions" class="actions" data-i18n="field.action">Action</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
           </div>
-        </form>
-        <div class="table-wrap">
-          <table id="table-faq">
-            <thead>
-              <tr>
-                <th data-i18n="field.title">Title</th>
-                <th data-i18n="field.categoryId">Category</th>
-                <th data-i18n="field.visibility">Who may read it</th>
-                <th data-i18n="faq.updated">Written</th>
-                <th class="actions" data-i18n="field.action">Action</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
         </div>
       </div>
     </section>
