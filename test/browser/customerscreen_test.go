@@ -223,6 +223,54 @@ func TestTheTicketsCountedForACustomerAreListedAtAPress(t *testing.T) {
 	p.waitForText("#ticket-list-said", "Harbour Logistics · 2 tickets")
 }
 
+// What names an organisation or a contact leads to their screen: what a ticket says of itself, the
+// card beside it with the round in it, and what an asset holds. Back from there is where it was
+// opened from. Whoever may not read the customers is told whom a ticket is for in words alone.
+func TestATicketAndAnAssetLeadToTheCustomersTheyName(t *testing.T) {
+	t.Parallel()
+
+	// Every link to a customer on the screen on show, by what it says and where it leads.
+	const leads = `[...document.querySelectorAll('.view:not([hidden]) :is(a[href^="#organisations/"], a[href^="#contacts/"])')]
+		.filter((link) => link.checkVisibility()).map((link) => link.textContent + ' ' + link.hash).join(', ')`
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(theHarboursCustomers + `await send('/roles', { name: 'Tickets alone', permissions: ['tickets:read'], allTeams: 'read' });`)
+
+	p.goToAddress("tickets/1")
+	p.waitForText("#ticket-contact", "Open tickets of the organisation")
+	p.waitEvaluates("whom the links of a ticket lead to", leads, "Harbour Logistics #organisations/1, Ann Anders #contacts/2, "+
+		"AA #contacts/2, Ann Anders #contacts/2, Harbour Logistics #organisations/1")
+	p.waitEvaluates("where Tab stops among those beside it", `[...document.querySelectorAll('#ticket-contact .contact-who a')]
+		.filter((link) => link.tabIndex >= 0).map((link) => link.textContent).join()`, "Ann Anders,Harbour Logistics")
+
+	for _, stands := range []string{"#ticket-facts", "#ticket-contact .contact-who"} {
+		p.run("whom it is for", p.click(stands+` a[href="#contacts/2"]:not([aria-hidden])`))
+		p.waitEvaluates("where the contact in "+stands+" leads", whereTheReaderIs, "contact #contacts/2 | contact-heading | Ann Anders – QubitDesk")
+		p.run("back", chromedp.Evaluate("history.back()", nil))
+		p.waitEvaluates("where Back leads", screenAndAddress+` + ' ' + (document.activeElement.closest('`+stands+`') ? document.activeElement.hash : '')`,
+			"ticket #tickets/1 #contacts/2")
+	}
+
+	// How far to the right of the word above it each of those among the facts begins.
+	const inLine = `[...document.querySelectorAll('.view:not([hidden]) .record-facts dd > a.link')].map((link) => {
+		const words = document.createRange();
+		words.selectNodeContents(link);
+
+		return Math.round(words.getBoundingClientRect().left - link.closest('div').querySelector('dt').getBoundingClientRect().left);
+	}).join()`
+
+	p.waitEvaluates("whether they stand in line with the other facts", inLine, "0,0")
+	p.goToAddress("assets/1")
+	p.waitEvaluates("whom the links of an asset lead to", leads, "Harbour Logistics #organisations/1, Ann Anders #contacts/2")
+	p.waitEvaluates("whether they stand in line with the other facts", inLine, "0,0")
+
+	p.becomeColleague("Tickets alone", "Agent User")
+	p.goToAddress("tickets/1")
+	p.waitForText("#ticket-facts", "Ann Anders")
+	p.waitEvaluates("whom the links of a ticket lead to, for whoever may not read the customers", leads, "")
+}
+
 // Every address of an organisation and of a contact can be typed, followed from elsewhere or come
 // back to by a reload, and one that names nothing there is leads to the lists of them.
 func TestTheAddressesOfTheCustomersLeadToWhatTheyName(t *testing.T) {

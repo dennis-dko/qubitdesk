@@ -199,9 +199,9 @@ function drawTicketFacts(ticket, into) {
 
   $('#ticket-facts').replaceChildren(...[
     factGroup(t('record.summary', 'Summary'), [
-      recordFact(t('field.organisationId', 'Organisation'), ticket.organisationName),
+      recordFact(t('field.organisationId', 'Organisation'), linkToCustomer('organisation', ticket.organisationId, ticket.organisationName)),
       recordFact(t('field.type', 'Type'), iconOf(type?.icon), type ? ticketTypeName(type.name) : null),
-      recordFact(t('field.contactId', 'Contact'), ticket.contactName),
+      recordFact(t('field.contactId', 'Contact'), linkToCustomer('contact', ticket.contactId, ticket.contactName)),
       recordFact(t('field.priority', 'Priority'), iconOf(priority?.icon), priority ? priorityName(priority.name) : null),
       recordFact(t('field.state', 'State'), state ? statusBadge(state) : `#${ticket.stateId}`),
     ]),

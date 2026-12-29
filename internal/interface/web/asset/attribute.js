@@ -84,15 +84,15 @@ function attributeName({ key, name }) {
 
 /**
  * The kind of record an attribute of a type names by its id - where one is read and looked
- * for, the right that takes, and how one is written among others - or nothing for a type that
- * holds its value itself.
+ * for, the right that takes, the address of its screen, and how one is written among others -
+ * or nothing for a type that holds its value itself.
  */
 function recordKindOf(type) {
   switch (type) {
     case 'Contact':
-      return { ...SEARCHED_KINDS.contact, right: 'customers:read' };
+      return { ...SEARCHED_KINDS.contact, right: 'customers:read', address: (id) => `contacts/${id}` };
     case 'Organisation':
-      return { ...SEARCHED_KINDS.organisation, right: 'customers:read' };
+      return { ...SEARCHED_KINDS.organisation, right: 'customers:read', address: (id) => `organisations/${id}` };
     case 'CIClassReference':
       return LINK_KINDS.configitem;
     default:
@@ -220,7 +220,7 @@ function attributeFacts(attributes, data, known) {
   });
 }
 
-/** One value as it is read: a day and a moment as dates are, a value of a list by its icon and its name, another asset by its link, and words as they are. */
+/** One value as it is read: a day and a moment as dates are, a value of a list by its icon and its name, another record by its link, and words as they are. */
 function valueShown({ type, catalog }, value, { lists, names }) {
   switch (type) {
     case 'Date':
@@ -232,10 +232,10 @@ function valueShown({ type, catalog }, value, { lists, names }) {
     case 'Contact':
     case 'Organisation':
     case 'CIClassReference': {
-      const { name, said } = calledIn(names, recordKindOf(type), value);
+      const kind = recordKindOf(type);
+      const { name, said } = calledIn(names, kind, value);
 
-      return [name && type === 'CIClassReference'
-        ? linkToRecord({ object: 'configitem', objectId: Number(value), name }) : name ?? said];
+      return [name ? el('a', { class: 'link', href: `#${kind.address(value)}`, text: name }) : said];
     }
     default:
       return [value];

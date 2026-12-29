@@ -327,20 +327,22 @@ function forgetTheAddress() {
 /**
  * Takes the reader to where a screen just shown begins. A record begins at its
  * top, with the focus on its heading, because the link that opened it is out of
- * sight. Its place, come back to, is where they left it, with the focus on that
- * link; and so is any other it was opened from, with the focus on what led away
- * where that is no link to it, because the bar begins a record from everywhere.
- * Any other place begins at its top.
+ * sight. What it was opened from, come back to, is where they left it, with the
+ * focus on that link; and where no link led away, because the bar begins a
+ * record from everywhere, a place has it on what did, and a record on its
+ * heading. Any other place begins at its top.
  */
 function bringTheReader(view, address, from) {
   const back = address === openedFrom || from.startsWith(`${pathOf(address)}/`)
     || (namesARecord(from) && placeAt(from) === pathOf(address));
   const { scrolled = 0, focused } = (back && leftAt.get(address)) || {};
   const screen = $(`#view-${view}`);
+  const ledAway = `a[href="#${from}"]`;
 
   window.scrollTo({ top: scrolled, left: 0, behavior: 'instant' });
 
-  const mark = namesARecord(address) ? $('h2[tabindex="-1"]', screen) : back && ($(`a[href="#${from}"]`, screen) ?? focused);
+  const link = back && (focused?.isConnected && focused.matches(ledAway) ? focused : $(ledAway, screen));
+  const mark = link || (namesARecord(address) ? $('h2[tabindex="-1"]', screen) : focused);
   if (mark) mark.focus({ preventScroll: true });
 }
 

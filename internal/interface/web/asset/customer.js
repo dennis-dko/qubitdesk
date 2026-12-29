@@ -8,6 +8,12 @@
 /** What an address and the server call the two kinds of customer. */
 const CUSTOMER_RECORDS = { organisation: 'organisations', contact: 'contacts' };
 
+/** What a customer is called, leading to their screen for whoever may read the customers. */
+function linkToCustomer(kind, id, name) {
+  return name && can('customers:read')
+    ? el('a', { class: 'link', href: `#${CUSTOMER_RECORDS[kind]}/${id}`, text: name }) : name;
+}
+
 /** The organisation and the contact that are open, each as the server last answered it, or nobody. */
 const customersShown = { organisation: null, contact: null };
 
@@ -82,8 +88,8 @@ const CUSTOMER_FACTS = {
       recordFact(t('field.title', 'Title'), contact.title),
       recordFact(t('field.firstName', 'First name'), contact.firstName),
       recordFact(t('field.lastName', 'Last name'), contact.lastName),
-      recordFact(t('customer.primaryOrganisation', 'Primary organisation'), contact.organisationId
-        ? el('a', { class: 'link', href: `#organisations/${contact.organisationId}`, text: contact.organisationName }) : null),
+      recordFact(t('customer.primaryOrganisation', 'Primary organisation'),
+        linkToCustomer('organisation', contact.organisationId, contact.organisationName)),
       recordFact(t('field.validity', 'Validity'), validityWord(contact)),
       recordFact(t('customer.access', 'Access'), accessesOf(contact).join(', ')),
       recordFact(t('customer.seesTickets', 'Sees in the portal'), contact.signsInToPortal ? portalTicketsOf(contact) : null),

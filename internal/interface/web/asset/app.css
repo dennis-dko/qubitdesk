@@ -2987,12 +2987,22 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 }
 
 /* The lines of a card beside a record: what each is about, and at its end what is said of
-   it - or under it, where what it is about would be left too little. What leads on is read
-   as the words it is, and tinted only under the pointer. */
+   it - or under it, where what it is about would be left too little. */
 .beside-list { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); list-style: none; margin: 0; padding: 0; }
 .beside-list > li { align-items: baseline; display: flex; flex-wrap: wrap; gap: 2px 10px; justify-content: space-between; }
 .beside-list > li > :is(:first-child, .sign-alone + *) { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
-.beside-list .link { --link-ground: transparent; margin: -2px -8px; padding: 2px 8px; text-align: start; text-wrap: wrap; }
+
+/* What leads on from there, and from among what a record is, is read as the words it is, in
+   line with those beside it, and tinted only under the pointer. */
+:is(.beside-list, .contact-who, .record-facts) .link {
+  --link-ground: transparent;
+  justify-content: start;
+  margin: -2px -8px;
+  padding: 2px 8px;
+  text-align: start;
+  text-wrap: wrap;
+}
+
 .beside-held > * + * { margin-top: 12px; }
 
 /* A sign stands before its line, which goes on under itself, and as every drawing here on
@@ -3017,6 +3027,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
   height: 44px;
   justify-content: center;
   letter-spacing: 0.02em;
+  text-decoration: none;
   width: 44px;
 }
 

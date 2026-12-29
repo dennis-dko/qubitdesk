@@ -106,6 +106,7 @@ async function readWhomItIsFor({ contactId, organisationId, organisationName }, 
   ]);
 
   const name = contact?.name ?? organisationName;
+  const who = contact ? linkToCustomer('contact', contactId, name) : linkToCustomer('organisation', organisationId, name);
   const { street, postalCode, city, country } = contact ?? {};
   const address = [street, [postalCode, city].filter(Boolean).join(' '), country].filter(Boolean).join(', ');
   const ways = [
@@ -126,9 +127,10 @@ async function readWhomItIsFor({ contactId, organisationId, organisationName }, 
   return {
     held: [
       el('div', { class: 'contact-who' },
-        el('span', { class: 'contact-round', 'aria-hidden': 'true', text: initialsOf(name) }),
-        el('div', {}, el('strong', { text: name }),
-          contact && organisationName ? el('span', { class: 'under', text: organisationName }) : null)),
+        // The round leads where the name does, for a pointer alone: said once and stopped at once is enough.
+        el('a', { class: 'contact-round', href: who.hash, tabindex: '-1', 'aria-hidden': 'true', text: initialsOf(name) }),
+        el('div', {}, el('strong', {}, who),
+          contact && organisationName ? el('span', { class: 'under' }, linkToCustomer('organisation', organisationId, organisationName)) : null)),
       ways.length ? el('ul', { class: 'beside-list' }, ...ways) : '',
       el('ul', { class: 'beside-list' },
         openTickets('contact', contactId, ofTheContact, t('contact.openTickets', 'Open tickets of the contact ({0})')),

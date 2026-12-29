@@ -89,7 +89,7 @@ func TestWhoATicketIsForStandsBesideIt(t *testing.T) {
 	p.evalJSON(`JSON.stringify([...document.querySelectorAll('#ticket-aside a')].map((link) => link.getAttribute('href')))`, &leads)
 
 	want = []string{
-		"tel:+493012345", "https://www.openstreetmap.org/search?query=Lange%20Stra%C3%9Fe%201%2C%2010115%20Berlin",
+		"#contacts/2", "#contacts/2", "#organisations/1", "tel:+493012345", "https://www.openstreetmap.org/search?query=Lange%20Stra%C3%9Fe%201%2C%2010115%20Berlin",
 		"#tickets?contact=2&unfinished=true", "#tickets?organisation=1&unfinished=true", "#assets/1", "#assets/2", "#tickets/2",
 	}
 	if !slices.Equal(leads, want) {

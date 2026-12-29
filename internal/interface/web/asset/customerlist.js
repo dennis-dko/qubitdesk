@@ -26,7 +26,7 @@ function countedCells(whom) {
 /** What a list says about an organisation, by the name of the column; see cellsUnder. */
 const ORGANISATION_CELLS = {
   number: asWritten('number'),
-  name: ({ id, name }) => el('td', { class: 'text' }, el('a', { class: 'link', href: `#organisations/${id}`, text: name })),
+  name: ({ id, name }) => el('td', { class: 'text' }, linkToCustomer('organisation', id, name)),
   country: asWritten('country'),
   city: asWritten('city'),
   street: asWritten('street'),
@@ -44,7 +44,7 @@ const ORGANISATION_CELLS = {
 /** What a list says about a contact, by the name of the column. */
 const CONTACT_CELLS = {
   firstName: asWritten('firstName'),
-  lastName: ({ id, lastName }) => el('td', { class: 'text' }, el('a', { class: 'link', href: `#contacts/${id}`, text: lastName })),
+  lastName: ({ id, lastName }) => el('td', { class: 'text' }, linkToCustomer('contact', id, lastName)),
   email: asWritten('email'),
   organisation: asWritten('organisationName'),
   access: (contact) => namedOrNobody(accessesOf(contact).join('; ')),
