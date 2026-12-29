@@ -270,7 +270,8 @@ const pinnedActionsOf = `((selector) => {
 // were drawn in windows up to 900 pixels alone, because a wider one's tables
 // fit - and the teams' did not: at 920 it was 1,104 pixels in a box of 827, its
 // heading "Action" letter on letter with "Access" and each row's button on the
-// words that passed beneath it.
+// words that passed beneath it. It fits a wide window whatever letters it is
+// written in, which is more than one of 1,600 pixels does.
 func TestThePinnedActionsStandApartWhereverATableScrolls(t *testing.T) {
 	t.Parallel()
 
@@ -280,17 +281,17 @@ func TestThePinnedActionsStandApartWhereverATableScrolls(t *testing.T) {
 	p.makeThroughTheAPI(`await send('/queues', { name: 'Telekommunikationsinfrastruktur' });`)
 	p.chooseLanguage("de")
 
-	p.run("open the teams", chromedp.EmulateViewport(1600, 900), p.openScreen("ticketsetup"))
+	p.run("open the teams", chromedp.EmulateViewport(2560, 900), p.openScreen("ticketsetup"))
 	p.waitShown("#table-queue tbody td.actions")
 
 	for _, at := range []struct {
 		width int64
 		want  string
 	}{
-		{1600, "fits, clear, clear"},
+		{2560, "fits, clear, clear"},
 		{920, "scrolls, drawn, drawn"},
 		{390, "scrolls, drawn, drawn"},
-		{1600, "fits, clear, clear"},
+		{2560, "fits, clear, clear"},
 	} {
 		p.run(fmt.Sprintf("%d pixels", at.width), chromedp.EmulateViewport(at.width, 900))
 		p.waitEvaluates(fmt.Sprintf("the teams at %d pixels", at.width), pinnedActionsOf+`('#table-queue')`, at.want)

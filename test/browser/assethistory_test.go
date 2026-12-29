@@ -400,7 +400,8 @@ func TestAnAssetsHistoryKeepsToWhatItsReaderMaySee(t *testing.T) {
 
 // On a telephone what happened to an asset is read down as a ticket's history is: what was done
 // and, at the line's end, the way to its version, what changed under it, and then when and by
-// whom, nothing wider than the screen and everything large enough for a finger.
+// whom, the one after the other, nothing wider than the screen and everything large enough for
+// a finger.
 func TestOnATelephoneAnAssetsHistoryIsReadDown(t *testing.T) {
 	t.Parallel()
 
@@ -436,8 +437,11 @@ func TestOnATelephoneAnAssetsHistoryIsReadDown(t *testing.T) {
 		t.Errorf("a window %d pixels wide holds a page of %d, and the history's box of %d a list of %d", seen.Window, seen.Page, seen.Box, seen.List)
 	}
 
+	// By whom stands beside when, or on a line of its own where the letters are too wide for both.
+	follows := seen.Whom.Top >= seen.Created.Bottom || seen.Whom.Top == seen.Created.Top && seen.Whom.Left >= seen.Created.Right
+
 	if seen.Action.Bottom <= seen.Version.Top || seen.Version.Right < seen.End-1 || seen.Comment.Top < seen.Version.Bottom ||
-		seen.Created.Top < seen.Comment.Bottom || seen.Whom.Left < seen.Created.Right || seen.Whom.Top != seen.Created.Top {
+		seen.Created.Top < seen.Comment.Bottom || !follows {
 		t.Errorf("what was done, its version, what changed, when and by whom stand at %+v, %+v, %+v, %+v and %+v in a list that ends at %d",
 			seen.Action, seen.Version, seen.Comment, seen.Created, seen.Whom, seen.End)
 	}

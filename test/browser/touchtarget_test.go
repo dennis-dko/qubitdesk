@@ -99,7 +99,7 @@ func TestEveryControlIsBigEnoughToPressOnATabletHeldSideways(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	for _, size := range []struct{ w, h int64 }{{1024, 768}, {1180, 820}, {1366, 1024}} {
+	for _, size := range []struct{ w, h int64 }{{912, 1368}, {1024, 768}, {1180, 820}, {1366, 1024}} {
 		p.run(fmt.Sprintf("a tablet, %dx%d", size.w, size.h),
 			chromedp.EmulateViewport(size.w, size.h, chromedp.EmulateMobile, chromedp.EmulateTouch))
 

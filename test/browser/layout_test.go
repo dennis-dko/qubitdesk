@@ -301,7 +301,9 @@ func (p *page) showANotice(view string) {
 // lives in a th. A file field is drawn by the browser and hardly restylable; its
 // label is what can be given room. A summary is pressed to open what it heads.
 // A link is measured across as well: its word can be a single figure, as the
-// number of an article is, where every other button's is long enough.
+// number of an article is, where every other button's is long enough. What is
+// clipped away to a pixel is there for the keyboard alone, as the search is on a
+// bar short of room, which a finger opens by its mark.
 //
 // Measured once whatever is coming in has arrived: a notice comes in from 98 per
 // cent of its size, and its 44-pixel cross measured on the way is 43 - a size no
@@ -325,6 +327,7 @@ func (p *page) tooSmallToPress(within string) []string {
 			.map((el) => (['checkbox', 'radio', 'file'].includes(el.type)
 				? (el.closest('label, td, th') ?? el)
 				: el))
+			.filter((el) => getComputedStyle(el).clipPath !== 'inset(50%)')
 			.map((el) => {
 				// What a finger can reach: the box, or the room drawn round it by
 				// nothing - a fold's line gets its 44 pixels that way, so they take

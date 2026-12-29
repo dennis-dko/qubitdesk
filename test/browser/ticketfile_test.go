@@ -34,23 +34,22 @@ const allFiles = `[...document.querySelectorAll('.conversation button')].filter(
 
 // The files of an article are saved with one press where there are several, by whoever
 // reads the ticket: as one archive named after it, each file with what it says and the
-// moment it came, under its own name or the nearest a folder can hold beside the others.
+// moment it came, by the clock of whoever saves it, under its own name or the nearest a
+// folder can hold beside the others.
 func TestTheFilesOfAnArticleAreSavedTogether(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
-	p.makeThroughTheAPI(aTicketWithFiles)
+	p.makeThroughTheAPI(aTicketWithFiles + `
+		await api('/me/timezone', { method: 'PUT', body: JSON.stringify({ timezone: 'Asia/Tokyo' }) });
+		await loadMe();`)
 
 	saved := p.takeDownloads()
 
-	var then string
+	var written string
 
-	p.awaitJSON(`api('/tickets/1/articles').then((page) => {
-		const { day, time } = dayAndTimeIn(page.items.at(-1).createdAt, readerZone());
-
-		return day + ' ' + time;
-	})`, &then)
+	p.awaitJSON(`api('/tickets/1/articles').then((page) => page.items.at(-1).createdAt)`, &written)
 
 	want := map[string]string{"roller.txt": "before", "Roller (2).txt": "after", "Prüfung_ Walze_.txt": "passed"}
 
@@ -71,6 +70,10 @@ func TestTheFilesOfAnArticleAreSavedTogether(t *testing.T) {
 		if !maps.Equal(said, want) {
 			t.Errorf("the archive %s saved holds %q, want %q", reader, said, want)
 		}
+
+		var then string
+
+		p.evalJSON(`JSON.stringify(Object.values(dayAndTimeIn(`+jsString(written)+`, readerZone())).join(' '))`, &then)
 
 		for file, moment := range came {
 			if moment != then {
