@@ -212,10 +212,10 @@ type TicketFilter struct {
 	WithoutOwner       bool
 	WithoutResponsible bool
 
-	// ContactID and OrganisationID narrow it to one customer's tickets, when
-	// given.
-	ContactID      *uint
-	OrganisationID *uint
+	// ContactIDs and OrganisationIDs narrow it to the tickets for these customers,
+	// when given.
+	ContactIDs      []uint
+	OrganisationIDs []uint
 
 	// Follower narrows it to the tickets a contact follows in the portal, when
 	// given.

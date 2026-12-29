@@ -105,12 +105,14 @@ func (r *TicketRepository) CountByQueue(ctx context.Context, filter repository.T
 // breakdownColumns are the columns tickets are counted by, by the field each
 // is; nothing else reaches the statement.
 var breakdownColumns = map[repository.TicketBreakdown]string{
-	repository.BreakdownQueue:       "queue_id",
-	repository.BreakdownState:       "state_id",
-	repository.BreakdownPriority:    "priority_id",
-	repository.BreakdownType:        "type_id",
-	repository.BreakdownOwner:       "owner_id",
-	repository.BreakdownResponsible: "responsible_id",
+	repository.BreakdownQueue:        "queue_id",
+	repository.BreakdownState:        "state_id",
+	repository.BreakdownPriority:     "priority_id",
+	repository.BreakdownType:         "type_id",
+	repository.BreakdownOwner:        "owner_id",
+	repository.BreakdownResponsible:  "responsible_id",
+	repository.BreakdownContact:      "contact_id",
+	repository.BreakdownOrganisation: "organisation_id",
 }
 
 func (r *TicketRepository) CountBy(
@@ -228,16 +230,6 @@ func ticketConditions(filter repository.TicketFilter) (string, []any) {
 		where = append(where, "responsible_id IS NULL")
 	}
 
-	if filter.ContactID != nil {
-		where = append(where, "contact_id = ?")
-		args = append(args, *filter.ContactID)
-	}
-
-	if filter.OrganisationID != nil {
-		where = append(where, "organisation_id = ?")
-		args = append(args, *filter.OrganisationID)
-	}
-
 	switch follower := filter.Follower; {
 	case follower == nil:
 	case len(follower.OrganisationIDs) > 0:
@@ -274,7 +266,10 @@ func narrowedFurther(filter repository.TicketFilter, where []string, args []any)
 	for _, in := range []struct {
 		column string
 		ids    []uint
-	}{{"priority_id", filter.PriorityIDs}, {"type_id", filter.TypeIDs}} {
+	}{
+		{"priority_id", filter.PriorityIDs}, {"type_id", filter.TypeIDs},
+		{"contact_id", filter.ContactIDs}, {"organisation_id", filter.OrganisationIDs},
+	} {
 		if len(in.ids) == 0 {
 			continue
 		}

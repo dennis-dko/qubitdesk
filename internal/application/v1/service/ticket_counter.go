@@ -4,7 +4,9 @@ import (
 	"context"
 	"slices"
 
+	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
+	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
 // TicketCounters are what the bar tells an agent whatever screen they are on:
@@ -31,6 +33,16 @@ type QueueCount struct {
 	Free     uint
 	All      uint
 	Followed bool
+}
+
+// CustomerCount is how many of the tickets for one customer nobody has worked on
+// yet, how many are being worked on, and how many wait for a moment somebody is
+// reminded of.
+type CustomerCount struct {
+	ID       uint
+	New      uint
+	Open     uint
+	Reminder uint
 }
 
 // Counters counts what the bar tells the caller. Where nobody is signed in no
@@ -111,6 +123,74 @@ func (s *TicketApplicationService) QueueCounts(ctx context.Context, caller *Prin
 		counts = append(counts, QueueCount{
 			QueueID: queue, Free: free[queue], All: all[queue], Followed: slices.Contains(followed, queue),
 		})
+	}
+
+	return counts, nil
+}
+
+// CustomerCounts counts the tickets for each of the contacts, or of the
+// organisations, with these ids, in the queues the caller reaches. One there is
+// nothing for is counted as well, and so is one that is not there: a count says
+// what the caller's tickets say, and not who is kept as a customer.
+func (s *TicketApplicationService) CustomerCounts(
+	ctx context.Context,
+	caller *Principal,
+	by repository.TicketBreakdown,
+	ids []uint,
+) ([]CustomerCount, error) {
+	var customers repository.TicketFilter
+
+	switch by {
+	case repository.BreakdownContact:
+		customers.ContactIDs = ids
+	case repository.BreakdownOrganisation:
+		customers.OrganisationIDs = ids
+	default:
+		return nil, apperror.InvalidFields("by")
+	}
+
+	counts := make([]CustomerCount, len(ids))
+	for i, id := range ids {
+		counts[i].ID = id
+	}
+
+	if len(ids) == 0 {
+		return counts, nil
+	}
+
+	queues, err := s.queues.GetAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	states, err := s.states.GetAll(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	customers.QueueIDs = reachedIn(caller, queues)
+
+	for _, counted := range []struct {
+		in   model.StateType
+		into func(*CustomerCount) *uint
+	}{
+		{model.StateTypeNew, func(count *CustomerCount) *uint { return &count.New }},
+		{model.StateTypeOpen, func(count *CustomerCount) *uint { return &count.Open }},
+		{model.StateTypePendingReminder, func(count *CustomerCount) *uint { return &count.Reminder }},
+	} {
+		// No state of a type is no ticket in one: an empty list would ask for all.
+		if customers.StateIDs = ofType(states, counted.in); len(customers.StateIDs) == 0 {
+			continue
+		}
+
+		found, err := s.tickets.CountBy(ctx, customers, by)
+		if err != nil {
+			return nil, err
+		}
+
+		for i := range counts {
+			*counted.into(&counts[i]) = found[counts[i].ID]
+		}
 	}
 
 	return counts, nil

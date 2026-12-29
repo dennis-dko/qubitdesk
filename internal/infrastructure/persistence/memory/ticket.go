@@ -156,9 +156,6 @@ func (r *TicketRepository) matching(filter repository.TicketFilter) []*model.Tic
 		case len(filter.StateIDs) > 0 && !slices.Contains(filter.StateIDs, ticket.StateID):
 		case filter.OwnerID != nil && (ticket.OwnerID == nil || *ticket.OwnerID != *filter.OwnerID):
 		case filter.WithoutOwner && ticket.OwnerID != nil, filter.WithoutResponsible && ticket.ResponsibleID != nil:
-		case filter.ContactID != nil && (ticket.ContactID == nil || *ticket.ContactID != *filter.ContactID):
-		case filter.OrganisationID != nil &&
-			(ticket.OrganisationID == nil || *ticket.OrganisationID != *filter.OrganisationID):
 		case filter.Follower != nil && !follows(filter.Follower, &ticket):
 		case search != "" && !strings.Contains(strings.ToLower(ticket.Title), search) &&
 			!strings.Contains(ticket.Number, search):
@@ -200,12 +197,14 @@ func (r *TicketRepository) CountBy(
 	defer r.mu.Unlock()
 
 	valueOf := map[repository.TicketBreakdown]func(*model.Ticket) uint{
-		repository.BreakdownQueue:       func(t *model.Ticket) uint { return t.QueueID },
-		repository.BreakdownState:       func(t *model.Ticket) uint { return t.StateID },
-		repository.BreakdownPriority:    func(t *model.Ticket) uint { return t.PriorityID },
-		repository.BreakdownType:        func(t *model.Ticket) uint { return t.TypeID },
-		repository.BreakdownOwner:       func(t *model.Ticket) uint { return idOr0(t.OwnerID) },
-		repository.BreakdownResponsible: func(t *model.Ticket) uint { return idOr0(t.ResponsibleID) },
+		repository.BreakdownQueue:        func(t *model.Ticket) uint { return t.QueueID },
+		repository.BreakdownState:        func(t *model.Ticket) uint { return t.StateID },
+		repository.BreakdownPriority:     func(t *model.Ticket) uint { return t.PriorityID },
+		repository.BreakdownType:         func(t *model.Ticket) uint { return t.TypeID },
+		repository.BreakdownOwner:        func(t *model.Ticket) uint { return idOr0(t.OwnerID) },
+		repository.BreakdownResponsible:  func(t *model.Ticket) uint { return idOr0(t.ResponsibleID) },
+		repository.BreakdownContact:      func(t *model.Ticket) uint { return idOr0(t.ContactID) },
+		repository.BreakdownOrganisation: func(t *model.Ticket) uint { return idOr0(t.OrganisationID) },
 	}[by]
 	if valueOf == nil {
 		return nil, apperror.InvalidFields("by")
@@ -259,6 +258,8 @@ func (r *TicketRepository) narrowedFurther(filter repository.TicketFilter, ticke
 	switch {
 	case len(filter.PriorityIDs) > 0 && !slices.Contains(filter.PriorityIDs, ticket.PriorityID):
 	case len(filter.TypeIDs) > 0 && !slices.Contains(filter.TypeIDs, ticket.TypeID):
+	case len(filter.ContactIDs) > 0 && !slices.Contains(filter.ContactIDs, idOr0(ticket.ContactID)):
+	case len(filter.OrganisationIDs) > 0 && !slices.Contains(filter.OrganisationIDs, idOr0(ticket.OrganisationID)):
 	case !is(filter.ResponsibleID, ticket.ResponsibleID), !is(filter.ServiceLevelID, ticket.ServiceLevelID):
 	case filter.WatcherID != nil && !r.watchers[ticket.ID][*filter.WatcherID]:
 	case filter.UnreadBy != nil && len(r.unread(*filter.UnreadBy, ticket.ID)) == 0:

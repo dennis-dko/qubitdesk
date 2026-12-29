@@ -23,6 +23,7 @@ type TicketService interface {
 	Overview(ctx context.Context, caller *Principal) (*TicketOverview, error)
 	Counters(ctx context.Context, caller *Principal) (*TicketCounters, error)
 	QueueCounts(ctx context.Context, caller *Principal) ([]QueueCount, error)
+	CustomerCounts(ctx context.Context, caller *Principal, by repository.TicketBreakdown, ids []uint) ([]CustomerCount, error)
 	Report(ctx context.Context, caller *Principal, query ReportQuery) (*TicketReport, error)
 	GetTicket(ctx context.Context, caller *Principal, id uint) (*model.Ticket, error)
 	CreateTicket(ctx context.Context, caller *Principal, cmd command.CreateTicketCommand) (*model.Ticket, error)

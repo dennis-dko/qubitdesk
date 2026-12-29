@@ -5983,6 +5983,41 @@
         }
       }
     },
+    "/tickets/customers": {
+      "get": {
+        "tags": [
+          "tickets"
+        ],
+        "summary": "What stands with each customer",
+        "description": "Takes `tickets:read`. The tickets for each of the customers asked for, in the queues the caller reaches: those nobody has worked on yet (`new`), those being worked on (`open`) and those that wait for a moment somebody is reminded of (`reminder`). Customers are asked for by `contact` or by `organisation`, by one of the two and never by both, and each is counted in the order asked, one there is nothing for included.",
+        "parameters": [
+          {
+            "name": "contact",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "A comma-separated list of contact ids"
+          },
+          {
+            "name": "organisation",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "A comma-separated list of organisation ids"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts by customer"
+          },
+          "400": {
+            "description": "Neither a contact nor an organisation, or both, or an id that is none"
+          }
+        }
+      }
+    },
     "/tickets/assignees": {
       "get": {
         "tags": [

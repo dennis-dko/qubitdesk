@@ -160,13 +160,19 @@ func (s *TicketApplicationService) searched(
 	filter TicketListFilter,
 ) (repository.TicketFilter, error) {
 	narrowed := repository.TicketFilter{
-		OwnerID: given(filter.OwnerID), ContactID: given(filter.ContactID),
-		OrganisationID: given(filter.OrganisationID),
-		PriorityIDs:    filter.PriorityIDs, TypeIDs: filter.TypeIDs,
+		OwnerID: given(filter.OwnerID), PriorityIDs: filter.PriorityIDs, TypeIDs: filter.TypeIDs,
 		ResponsibleID: given(filter.ResponsibleID), WatcherID: given(filter.WatcherID),
 		WithoutOwner: filter.WithoutOwner, WithoutResponsible: filter.WithoutResponsible,
 		Locked: filter.Locked, ServiceLevelID: given(filter.ServiceLevelID),
 		Limit: filter.Limit, Page: filter.Page,
+	}
+
+	if filter.ContactID != 0 {
+		narrowed.ContactIDs = []uint{filter.ContactID}
+	}
+
+	if filter.OrganisationID != 0 {
+		narrowed.OrganisationIDs = []uint{filter.OrganisationID}
 	}
 
 	var err error
