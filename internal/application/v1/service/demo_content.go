@@ -155,7 +155,7 @@ var demoTickets = []demoTicket{
 		opening: demoText{"demo.ticket.printer.opening", "Anna Becker called: since this morning the printer on " +
 			"the second floor prints every page blank. A new toner cartridge went in yesterday."},
 		kind: "incident", priority: model.PriorityNormal, state: model.StateOpen, contact: "Anna Becker",
-		opened: 28 * time.Hour, minutes: 5, owned: true,
+		opened: 28 * time.Hour, minutes: 5, owned: true, about: "printer",
 		steps: []demoStep{
 			{ago: 27*time.Hour + 30*time.Minute, channel: model.ChannelNote, minutes: 10,
 				subject: demoText{"demo.ticket.printer.note.subject", "Probably the cartridge"},
@@ -245,7 +245,8 @@ var demoTickets = []demoTicket{
 		opened: 40 * time.Minute, minutes: 5},
 }
 
-// demoItem is one of the demo's configuration items: its class, its name, and
+// demoItem is one of the demo's configuration items: its class, its name, the
+// incident state it stands in, which says what the ticket about it tells, and
 // what it holds by the keys of where each value stands. Everything else its
 // class's definition asks for occurs as often as it has to, empty. A value
 // naming a record says which by a mark the seed reads: @contact: and
@@ -253,18 +254,18 @@ var demoTickets = []demoTicket{
 // @list: a value of the list the attribute picks from, and @day: a day that many
 // days from the demo's.
 type demoItem struct {
-	key, class string
-	name       demoText
-	values     map[string]string
+	key, class, stands string
+	name               demoText
+	values             map[string]string
 }
 
 var demoItems = []demoItem{
-	{key: "shop", class: "location", name: demoText{"demo.item.shop.name", "Brightwater Bakery, main shop"},
+	{key: "shop", class: "location", stands: "operational", name: demoText{"demo.item.shop.name", "Brightwater Bakery, main shop"},
 		values: map[string]string{
 			"SectionAddress::Street": "Mill Lane 4", "SectionAddress::City": "Millbrook",
 			"SectionAddress::ZIP": "10115",
 		}},
-	{key: "laptop", class: "computer", name: demoText{"demo.item.laptop.name", "Anna Becker's laptop"},
+	{key: "laptop", class: "computer", stands: "operational", name: demoText{"demo.item.laptop.name", "Anna Becker's laptop"},
 		values: map[string]string{
 			"SectionGeneral::Type": "@list:laptop", "SectionGeneral::Vendor": "Acme",
 			"SectionGeneral::Model": "Book 14", "SectionGeneral::Location": "@item:shop",
@@ -273,13 +274,22 @@ var demoItems = []demoItem{
 			"SectionHardware::SerialNumber":   "BW-0042", "SectionSoftware::OperatingSystem": "Linux",
 			"SectionWarranty::FirstUsageDate": "@day:-270",
 		}},
-	{key: "server", class: "computer", name: demoText{"demo.item.server.name", "Harbourline's web server"},
+	{key: "server", class: "computer", stands: "incident", name: demoText{"demo.item.server.name", "Harbourline's web server"},
 		values: map[string]string{
 			"SectionGeneral::Type": "@list:server", "SectionGeneral::Vendor": "Acme",
 			"SectionGeneral::Model":           "Rack 2U",
 			"SectionOwner::OwnerOrganisation": "@organisation:Harbourline Logistics",
 			"SectionHardware::SerialNumber":   "HL-0007", "SectionSoftware::OperatingSystem": "Linux",
 			"SectionWarranty::FirstUsageDate": "@day:-700",
+		}},
+	{key: "printer", class: "hardware", stands: "warning",
+		name: demoText{"demo.item.printer.name", "Printer on the second floor"},
+		values: map[string]string{
+			"SectionGeneral::Type": "@list:printer", "SectionGeneral::Vendor": "Acme",
+			"SectionGeneral::Model": "Laser 300", "SectionGeneral::Location": "@item:shop",
+			"SectionOwner::OwnerOrganisation": "@organisation:Brightwater Bakery",
+			"SectionHardware::SerialNumber":   "BW-0107",
+			"SectionWarranty::FirstUsageDate": "@day:-1100",
 		}},
 }
 

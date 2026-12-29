@@ -38,13 +38,16 @@ func TestTheInstallerCanFillTheNewDatabaseWithDemoData(t *testing.T) {
 
 	titles := map[string]bool{}
 
-	var certificate uint
+	var certificate, printer uint
 
 	for _, ticket := range tickets.Items {
 		titles[ticket.Title] = true
 
-		if ticket.Title == "Das Kundenportal warnt vor einem abgelaufenen Zertifikat" {
+		switch ticket.Title {
+		case "Das Kundenportal warnt vor einem abgelaufenen Zertifikat":
 			certificate = ticket.ID
+		case "Der Drucker im zweiten Stock druckt leere Seiten":
+			printer = ticket.ID
 		}
 	}
 
@@ -78,19 +81,42 @@ func TestTheInstallerCanFillTheNewDatabaseWithDemoData(t *testing.T) {
 		named[item.Name] = true
 	}
 
-	if items.TotalCount != 3 || !named["Laptop von Anna Becker"] {
-		t.Errorf("the administrator finds the items %v, want the demo's three in German\n%s", named, c.app.Log())
+	if items.TotalCount != 4 || !named["Laptop von Anna Becker"] {
+		t.Errorf("the administrator finds the items %v, want the demo's four in German\n%s", named, c.app.Log())
+	}
+
+	// What the assets open on: the ones a ticket tells of something wrong with.
+	admin.must(admin.api(http.MethodGet, "/cmdb/items?critical=true&inUse=true", nil), http.StatusOK).Data(t, &items)
+
+	stands := map[string]uint{}
+	for _, item := range items.Items {
+		stands[item.Name] = item.IncidentStateID
+	}
+
+	if len(stands) != 2 || stands["Webserver von Harbourline"] != catalogValue(t, admin, "ITSM::Core::IncidentState", "incident") ||
+		stands["Drucker im zweiten Stock"] != catalogValue(t, admin, "ITSM::Core::IncidentState", "warning") {
+		t.Errorf("the assets open on %v, want the server's incident and the printer's warning", stands)
 	}
 
 	var linked listOf[linkedRecord]
 
-	admin.must(admin.api(http.MethodGet, "/links?object=ticket&record="+path(certificate), nil),
-		http.StatusOK).Data(t, &linked)
+	endsOf := func(ticket uint) map[string]string {
+		admin.must(admin.api(http.MethodGet, "/links?object=ticket&record="+path(ticket), nil),
+			http.StatusOK).Data(t, &linked)
 
-	ends := map[string]string{}
-	for _, link := range linked.Items {
-		ends[link.Object] = link.Label
+		ends := map[string]string{}
+		for _, link := range linked.Items {
+			ends[link.Object] = link.Label
+		}
+
+		return ends
 	}
+
+	if ends := endsOf(printer); len(linked.Items) != 1 || ends["configitem"] != "00000004 Drucker im zweiten Stock" {
+		t.Errorf("the printer's ticket is linked to %+v, want the printer alone", linked.Items)
+	}
+
+	ends := endsOf(certificate)
 
 	if len(linked.Items) != 2 || ends["configitem"] != "00000003 Webserver von Harbourline" ||
 		!strings.HasSuffix(ends["change"], " Das Zertifikat des Webservers von Harbourline erneuern") {

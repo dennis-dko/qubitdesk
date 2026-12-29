@@ -22,7 +22,8 @@ type demoInventory struct {
 }
 
 // seedInventory adds the configuration items, each under its class's definition
-// as it stands, in production and operational, and answers them by their keys.
+// as it stands, in production and in its own incident state, and answers them by
+// their keys.
 func (s *DemoService) seedInventory(
 	ctx context.Context,
 	caller *Principal,
@@ -55,11 +56,6 @@ func (s *DemoService) seedInventory(
 		return nil, err
 	}
 
-	incident, err := find(model.CatalogIncidentState, "operational")
-	if err != nil {
-		return nil, err
-	}
-
 	marks := demoMarks{find: find, contacts: contacts, organisations: organisations, items: map[string]uint{},
 		today: s.now()}
 
@@ -77,6 +73,11 @@ func (s *DemoService) seedInventory(
 		data, err := marks.data(definition.Attributes, item.values, "")
 		if err != nil {
 			return nil, fmt.Errorf("writing the values of %s: %w", item.key, err)
+		}
+
+		incident, err := find(model.CatalogIncidentState, item.stands)
+		if err != nil {
+			return nil, err
 		}
 
 		made, err := s.inventory.items.Create(ctx, caller, class, ConfigItemVersionCommand{
