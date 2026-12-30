@@ -12164,8 +12164,24 @@
           "changes"
         ],
         "summary": "A page of the changes",
-        "description": "The most recently changed first, narrowed by state - one or several, comma-separated - and by words in the title or the number. Takes `changes:read`.",
+        "description": "A page of the changes, narrowed as the parameters say; `totalCount` is how many they find. They come the one changed last first unless `sort` says otherwise: what is picked from the general catalog by the word for it in the caller's language, an account by its name. A change that says nothing there - unmanaged, asked for by no moment, or not planned in every one of its work orders - comes last whichever way the rest runs. Takes `changes:read`.",
         "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only changes holding each of up to ten words in the title, the number, the description or the justification, an asterisk in a word standing for anything and the installation's sign before a number left out"
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only these changes, by their ids, comma-separated; one that is gone is left out"
+          },
           {
             "name": "state",
             "in": "query",
@@ -12175,12 +12191,103 @@
             "description": "One state or several, by their ids, comma-separated"
           },
           {
-            "name": "q",
+            "name": "category",
             "in": "query",
             "schema": {
               "type": "string"
             },
-            "description": "Words in the title or the number"
+            "description": "One category or several, by their ids, comma-separated"
+          },
+          {
+            "name": "impact",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One impact or several, by their ids, comma-separated"
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One priority or several, by their ids, comma-separated"
+          },
+          {
+            "name": "unfinished",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` leaves out the changes whose state ends them"
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` for the changes the caller manages or builds"
+          },
+          {
+            "name": "manager",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only changes this account manages, by its id, or `me`"
+          },
+          {
+            "name": "builder",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only changes this account builds, by its id, or `me`"
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only changes with a work order given to this account, by its id, or `me`; beside `unfinished`, with one it still has to do"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "changed",
+                "number",
+                "title",
+                "state",
+                "priority",
+                "category",
+                "impact",
+                "manager",
+                "builder",
+                "plannedStart",
+                "plannedEnd",
+                "requested",
+                "workOrders"
+              ]
+            },
+            "description": "What the changes are ordered by, `changed` unless said; changes alike in it come the one changed last first"
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            },
+            "description": "`asc` runs from the earliest moment, the lowest number or the first letter; `desc`, the other way, unless said"
           },
           {
             "name": "limit",
@@ -12201,7 +12308,13 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "The changes"
+          },
+          "400": {
+            "description": "A page that cannot be, or a value the listing does not know"
+          },
+          "403": {
+            "description": "Missing permission"
           }
         }
       },
@@ -12277,6 +12390,116 @@
         "responses": {
           "201": {
             "description": "Created"
+          }
+        }
+      }
+    },
+    "/changes/breakdown": {
+      "get": {
+        "tags": [
+          "changes"
+        ],
+        "summary": "Count the changes",
+        "description": "Reads the listing's narrowing and counts the changes it finds by the state they are in, as `stateId` and `count`: every state a change can be in, by its id and with 0 where it finds none. `ends` says whether that state ends a change. Takes `changes:read`.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only changes holding each of up to ten words in the title, the number, the description or the justification, an asterisk in a word standing for anything and the installation's sign before a number left out"
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only these changes, by their ids, comma-separated; one that is gone is left out"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One state or several, by their ids, comma-separated"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One category or several, by their ids, comma-separated"
+          },
+          {
+            "name": "impact",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One impact or several, by their ids, comma-separated"
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "One priority or several, by their ids, comma-separated"
+          },
+          {
+            "name": "unfinished",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` leaves out the changes whose state ends them"
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "`true` for the changes the caller manages or builds"
+          },
+          {
+            "name": "manager",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only changes this account manages, by its id, or `me`"
+          },
+          {
+            "name": "builder",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only changes this account builds, by its id, or `me`"
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "description": "Only changes with a work order given to this account, by its id, or `me`; beside `unfinished`, with one it still has to do"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts"
+          },
+          "400": {
+            "description": "A value the listing does not know"
+          },
+          "403": {
+            "description": "Missing permission"
           }
         }
       }

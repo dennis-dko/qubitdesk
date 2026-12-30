@@ -46,6 +46,11 @@ type Change struct {
 	ChangedBy     uint
 }
 
+// ChangeCount is how many changes are in one state.
+type ChangeCount struct {
+	StateID, Changes uint
+}
+
 // StateTransition is one step a change's or a work order's state machine
 // allows: from a state, or from nowhere for the state one starts in, to the
 // next. A state nothing leads out of ends the change or the work order.

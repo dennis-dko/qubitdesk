@@ -1,10 +1,8 @@
 package memory
 
 import (
-	"cmp"
 	"context"
 	"slices"
-	"strings"
 	"sync"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
@@ -13,45 +11,27 @@ import (
 )
 
 // ChangeRepository keeps the changes in memory, with the state machine and the
-// matrix a test gives it.
+// matrix a test gives it, and beside the store of their work orders.
 type ChangeRepository struct {
 	mu          sync.Mutex
 	changes     *store[model.Change]
+	orders      *WorkOrderRepository
 	transitions []model.StateTransition
 	matrix      []model.CIPEntry
 }
 
 // NewChangeRepository creates a store holding no change, following the state
 // machine and the matrix given.
-func NewChangeRepository(transitions []model.StateTransition, matrix []model.CIPEntry) *ChangeRepository {
-	return &ChangeRepository{changes: newStore[model.Change]("change"), transitions: transitions, matrix: matrix}
+func NewChangeRepository(
+	orders *WorkOrderRepository,
+	transitions []model.StateTransition,
+	matrix []model.CIPEntry,
+) *ChangeRepository {
+	return &ChangeRepository{changes: newStore[model.Change]("change"), orders: orders, transitions: transitions,
+		matrix: matrix}
 }
 
 var _ repository.ChangeRepository = (*ChangeRepository)(nil)
-
-func (r *ChangeRepository) List(_ context.Context, filter repository.ChangeFilter) ([]*model.Change, uint, error) {
-	search := strings.ToLower(strings.TrimSpace(filter.Search))
-
-	changes := slices.DeleteFunc(r.changes.all(), func(change *model.Change) bool {
-		if len(filter.StateIDs) > 0 && !slices.Contains(filter.StateIDs, change.StateID) {
-			return true
-		}
-
-		return search != "" && !strings.Contains(strings.ToLower(change.Title), search) &&
-			!strings.Contains(change.Number, search)
-	})
-
-	slices.SortStableFunc(changes, func(a, b *model.Change) int {
-		return cmp.Or(b.ChangedAt.Compare(a.ChangedAt), cmp.Compare(b.ID, a.ID))
-	})
-
-	total := uint(len(changes))
-	page := max(filter.Page, 1)
-	from := min((page-1)*filter.Limit, len(changes))
-	to := min(from+filter.Limit, len(changes))
-
-	return changes[from:to], total, nil
-}
 
 func (r *ChangeRepository) GetByID(_ context.Context, id uint) (*model.Change, error) {
 	return r.changes.get(id)
@@ -78,8 +58,23 @@ func (r *ChangeRepository) Update(_ context.Context, change *model.Change) (*mod
 	return r.changes.update(change.ID, &kept)
 }
 
-func (r *ChangeRepository) Delete(_ context.Context, id uint) error {
-	return r.changes.delete(id)
+func (r *ChangeRepository) Delete(ctx context.Context, id uint) error {
+	if err := r.changes.delete(id); err != nil {
+		return err
+	}
+
+	for _, order := range r.ordersOf(id) {
+		if err := r.orders.Delete(ctx, order.ID); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// ordersOf are the work orders of a change, in no order.
+func (r *ChangeRepository) ordersOf(id uint) []*model.WorkOrder {
+	return slices.DeleteFunc(r.orders.orders.all(), func(order *model.WorkOrder) bool { return order.ChangeID != id })
 }
 
 func (r *ChangeRepository) Transitions(_ context.Context) ([]model.StateTransition, error) {

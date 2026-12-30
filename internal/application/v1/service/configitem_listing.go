@@ -172,9 +172,8 @@ func (s *ConfigItemApplicationService) meaning(
 	return ids, nil
 }
 
-// sorted checks what a listing of items is ordered by, and completes it for a
-// class and a state: those are ordered by the word the page writes for them, which
-// is the reader's language's and not what an item is kept with.
+// sorted checks what a listing of items is ordered by, and completes it for a class
+// and a state, which come of the general catalog.
 func (s *ConfigItemApplicationService) sorted(
 	ctx context.Context,
 	caller *Principal,
@@ -193,9 +192,25 @@ func (s *ConfigItemApplicationService) sorted(
 		return sort, nil
 	}
 
-	entries, err := s.catalog.Items(ctx, class)
+	var err error
+
+	sort.Order, err = catalogOrder(ctx, s.catalog, class, caller)
+
+	return sort, err
+}
+
+// catalogOrder are the ids of a list of the general catalog in the order the caller
+// looks up the words the page writes for its values, which are their language's and not
+// what a value is kept as.
+func catalogOrder(
+	ctx context.Context,
+	catalog repository.GeneralCatalogRepository,
+	class string,
+	caller *Principal,
+) ([]uint, error) {
+	entries, err := catalog.Items(ctx, class)
 	if err != nil {
-		return sort, err
+		return nil, err
 	}
 
 	read := languageOf(caller)
@@ -205,7 +220,5 @@ func (s *ConfigItemApplicationService) sorted(
 		written[entry.ID] = catalogWord(read, "catalogvalue.", entry.Name)
 	}
 
-	sort.Order = inReadingOrder(written, read)
-
-	return sort, nil
+	return inReadingOrder(written, read), nil
 }

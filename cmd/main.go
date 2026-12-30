@@ -896,8 +896,8 @@ func main() {
 			Definitions: classDefinitionRepo, Catalog: generalCatalogRepo, Contacts: contactRepo,
 			Organisations: customerRepos.Organisations, Users: userRepo, Config: sysConfig,
 		})
-	changeRepo := sqldb.NewChangeRepository(db, cfg.Dialect)
-	changes := appservice.NewChangeApplicationService(changeRepo, generalCatalogRepo,
+	changeRepo, workOrderRepo := sqldb.NewChangeRepository(db, cfg.Dialect), sqldb.NewWorkOrderRepository(db, cfg.Dialect)
+	changes := appservice.NewChangeApplicationService(changeRepo, workOrderRepo, generalCatalogRepo,
 		userRepo, roleRepo, func(ctx context.Context) string {
 			name, err := settingsService.Timezone(ctx)
 			if err != nil {
@@ -905,9 +905,9 @@ func main() {
 			}
 
 			return name
-		})
-	workOrders := appservice.NewWorkOrderApplicationService(sqldb.NewWorkOrderRepository(db, cfg.Dialect),
-		changeRepo, generalCatalogRepo, userRepo, roleRepo)
+		}).WithConfig(sysConfig)
+	workOrders := appservice.NewWorkOrderApplicationService(workOrderRepo, changeRepo, generalCatalogRepo, userRepo,
+		roleRepo)
 	links := appservice.NewLinkApplicationService(sqldb.NewLinkRepository(db, cfg.Dialect), tickets, configItems).
 		WithChanges(changes)
 	ticketSearches := appservice.NewTicketSearchApplicationService(sqldb.NewTicketSearchRepository(db, cfg.Dialect))

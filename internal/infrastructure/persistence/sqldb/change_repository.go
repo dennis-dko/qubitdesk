@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"strconv"
-	"strings"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
@@ -52,61 +51,6 @@ func scanChange(row scanner) (*model.Change, error) {
 	}
 
 	return &change, nil
-}
-
-func (r *ChangeRepository) List(ctx context.Context, filter repository.ChangeFilter) ([]*model.Change, uint, error) {
-	where := []string{"1 = 1"}
-	args := make([]any, 0, 4)
-
-	if len(filter.StateIDs) > 0 {
-		where = append(where, "state_id IN (?"+strings.Repeat(", ?", len(filter.StateIDs)-1)+")")
-
-		for _, state := range filter.StateIDs {
-			args = append(args, state)
-		}
-	}
-
-	if search := strings.TrimSpace(filter.Search); search != "" {
-		where = append(where, "(LOWER(title) LIKE ? ESCAPE '!' OR number LIKE ? ESCAPE '!')")
-		pattern := "%" + strings.ToLower(likeLiteral(search)) + "%"
-		args = append(args, pattern, pattern)
-	}
-
-	condition := strings.Join(where, " AND ")
-
-	var total uint
-
-	if err := r.db.QueryRowContext(ctx, r.rebind("SELECT COUNT(*) FROM changes WHERE "+condition), args...).
-		Scan(&total); err != nil {
-		return nil, 0, apperror.Internal(err)
-	}
-
-	page := max(filter.Page, 1)
-	args = append(args, filter.Limit, (page-1)*filter.Limit)
-
-	rows, err := r.db.QueryContext(ctx, r.rebind("SELECT "+changeColumns+" FROM changes WHERE "+condition+
-		" ORDER BY changed_at DESC, id DESC LIMIT ? OFFSET ?"), args...)
-	if err != nil {
-		return nil, 0, apperror.Internal(err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	changes := make([]*model.Change, 0, filter.Limit)
-
-	for rows.Next() {
-		change, scanErr := scanChange(rows)
-		if scanErr != nil {
-			return nil, 0, apperror.Internal(scanErr)
-		}
-
-		changes = append(changes, change)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, 0, apperror.Internal(err)
-	}
-
-	return changes, total, nil
 }
 
 func (r *ChangeRepository) GetByID(ctx context.Context, id uint) (*model.Change, error) {

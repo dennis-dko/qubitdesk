@@ -11,12 +11,13 @@ import (
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// changeWorld is the change catalog, the state machine and the matrix as they
+// changeWorld is the change catalog, the state machines and the matrix as they
 // ship, an administrator who may work on changes and an agent who may only read
 // them.
 type changeWorld struct {
 	changes *service.ChangeApplicationService
 	repo    *memory.ChangeRepository
+	plans   *memory.WorkOrderRepository
 	users   *memory.UserRepository
 	roles   *memory.RoleRepository
 	catalog *memory.GeneralCatalogRepository
@@ -41,6 +42,8 @@ func newChangeWorld(t *testing.T) changeWorld {
 		model.CatalogChangeCategory: scale, model.CatalogChangeImpact: scale, model.CatalogChangePriority: scale,
 		model.CatalogChangeState: {"requested", "pending-approval", "rejected", "approved", "in-progress",
 			"pending-pir", "successful", "failed", "canceled", "retracted"},
+		model.CatalogWorkOrderState: {"created", "accepted", "ready", "in-progress", "closed", "canceled"},
+		model.CatalogWorkOrderType:  {"approval", "workorder", "backout", "decision", "pir"},
 	} {
 		for _, name := range names {
 			entry, err := catalog.Save(ctx, &model.CatalogItem{Class: class, Name: name, Valid: true})
@@ -53,21 +56,31 @@ func newChangeWorld(t *testing.T) changeWorld {
 	}
 
 	value := func(class, name string) uint { return ids[class+"/"+name] }
-	state := func(name string) uint { return value(model.CatalogChangeState, name) }
 
-	transitions := []model.StateTransition{{ToID: state("requested")}}
-	for from, tos := range map[string][]string{
+	machine := func(class, start string, steps map[string][]string) []model.StateTransition {
+		transitions := []model.StateTransition{{ToID: value(class, start)}}
+
+		for from, tos := range steps {
+			for _, to := range tos {
+				id := value(class, from)
+				transitions = append(transitions, model.StateTransition{FromID: &id, ToID: value(class, to)})
+			}
+		}
+
+		return transitions
+	}
+
+	transitions := machine(model.CatalogChangeState, "requested", map[string][]string{
 		"requested":        {"rejected", "retracted", "pending-approval", "in-progress"},
 		"pending-approval": {"rejected", "retracted", "approved"},
 		"approved":         {"retracted", "in-progress"},
 		"in-progress":      {"pending-pir", "retracted", "failed", "successful", "canceled"},
 		"pending-pir":      {"failed", "successful"},
-	} {
-		for _, to := range tos {
-			id := state(from)
-			transitions = append(transitions, model.StateTransition{FromID: &id, ToID: state(to)})
-		}
-	}
+	})
+	plans := memory.NewWorkOrderRepository(machine(model.CatalogWorkOrderState, "created", map[string][]string{
+		"created": {"accepted", "canceled"}, "accepted": {"ready", "canceled"},
+		"ready": {"in-progress", "canceled"}, "in-progress": {"closed", "canceled"},
+	}))
 
 	matrix := [5][5]int{{0, 0, 1, 1, 2}, {0, 1, 1, 2, 3}, {1, 1, 2, 3, 3}, {1, 2, 3, 3, 4}, {2, 3, 3, 4, 4}}
 
@@ -88,12 +101,12 @@ func newChangeWorld(t *testing.T) changeWorld {
 	admin, _ := users.Save(ctx, &model.User{Name: "Ada Admin", Email: "ada@example.com", RoleID: adminRole.ID})
 	agent, _ := users.Save(ctx, &model.User{Name: "Agnes Agent", Email: "agnes@example.com", RoleID: agentRole.ID})
 	now := time.Date(2026, 11, 21, 23, 30, 0, 0, time.UTC)
-	repo := memory.NewChangeRepository(transitions, cip)
+	repo := memory.NewChangeRepository(plans, transitions, cip)
 
 	return changeWorld{
-		changes: service.NewChangeApplicationService(repo, catalog, users, roles,
+		changes: service.NewChangeApplicationService(repo, plans, catalog, users, roles,
 			func(context.Context) string { return "Europe/Berlin" }).WithClock(func() time.Time { return now }),
-		repo: repo, users: users, roles: roles, catalog: catalog, value: value, admin: admin, agent: agent,
+		repo: repo, plans: plans, users: users, roles: roles, catalog: catalog, value: value, admin: admin, agent: agent,
 		adminCaller: &service.Principal{User: admin, Permissions: model.AdminPermissions()},
 	}
 }

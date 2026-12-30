@@ -1,7 +1,6 @@
 package rest
 
 import (
-	"strings"
 	"time"
 
 	"gofr.dev/pkg/gofr"
@@ -139,68 +138,6 @@ func (h *ChangeHandler) respond(c *gofr.Context, change *model.Change) (any, err
 	}
 
 	return newChangeResponse(change, names, next, schedules[change.ID]), nil
-}
-
-// List handles GET /api/v1/changes: a page of the changes, narrowed by ?state=
-// - one state or several, comma-separated - and ?q=.
-func (h *ChangeHandler) List(c *gofr.Context) (any, error) {
-	if _, err := h.authz.Require(c, model.PermChangeRead); err != nil {
-		return nil, err
-	}
-
-	var states []uint
-
-	for _, raw := range strings.Split(c.Param("state"), ",") {
-		if raw = strings.TrimSpace(raw); raw == "" {
-			continue
-		}
-
-		state, err := parseUint(raw, "state")
-		if err != nil {
-			return nil, toHTTPError(err)
-		}
-
-		states = append(states, state)
-	}
-
-	limit, err := strictInt(c.Param("limit"), "limit")
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	page, err := strictInt(c.Param("page"), "page")
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	changes, total, err := h.changes.List(c, service.ChangeListFilter{
-		StateIDs: states, Search: c.Param("q"), Limit: limit, Page: page,
-	})
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	names, err := h.changes.Names(c)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	ids := make([]uint, 0, len(changes))
-	for _, change := range changes {
-		ids = append(ids, change.ID)
-	}
-
-	schedules, err := h.workOrders.Schedules(c, ids)
-	if err != nil {
-		return nil, toHTTPError(err)
-	}
-
-	listed := listOf(changes, func(change *model.Change) ChangeResponse {
-		return newChangeResponse(change, names, nil, schedules[change.ID])
-	})
-	listed.TotalCount = total
-
-	return listed, nil
 }
 
 // ChangePersonResponse is an account a change or a work order can name, and

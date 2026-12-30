@@ -2766,6 +2766,7 @@
   "sysaddress.new": "+ Neue E-Mail-Adresse",
   "sysaddress.title": "E-Mail-Adressen",
   "sysconfig.Asset::Hook": "Das Wort vor der Nummer eines Assets, wie in A#00000012.",
+  "sysconfig.Change::Hook": "Das Wort vor der Nummer eines Changes, wie in Change#2026111500000001.",
   "sysconfig.FAQ::Hook": "Das Wort vor der Nummer eines FAQ-Artikels, wie in FAQ#00000012.",
   "sysconfig.Help::AdminManual": "Das Handbuch für alle, die die Installation einrichten und betreiben, mit einer Adresse je Sprache, in der es geschrieben ist. Die Hilfe führt dorthin wie zum Handbuch für Agenten.",
   "sysconfig.Help::PortalManual": "Das Handbuch für die Kunden im Kundenportal, mit einer Adresse je Sprache, in der es geschrieben ist. Die Hilfe führt Kunden und Agenten dorthin; ohne Adresse nennt sie keines.",

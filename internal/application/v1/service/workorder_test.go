@@ -7,17 +7,15 @@ import (
 
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
-	"github.com/dennis-dko/qubitdesk/internal/infrastructure/persistence/memory"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
 )
 
-// workOrderWorld is a change world with the work order states, types and
-// state machine, a change to carry out, a clock a test moves, and beside the
-// agent a colleague who may see changes as well and a customer who may not.
+// workOrderWorld is a change world with a change to carry out, a clock a test
+// moves, and beside the agent a colleague who may see changes as well and a
+// customer who may not.
 type workOrderWorld struct {
 	changeWorld
 	orders    *service.WorkOrderApplicationService
-	ids       map[string]uint
 	change    *model.Change
 	clock     *time.Time
 	colleague *model.User
@@ -28,32 +26,7 @@ func newWorkOrderWorld(t *testing.T) workOrderWorld {
 	t.Helper()
 
 	ctx := context.Background()
-	w := workOrderWorld{changeWorld: newChangeWorld(t), ids: map[string]uint{}}
-
-	for class, names := range map[string][]string{
-		model.CatalogWorkOrderState: {"created", "accepted", "ready", "in-progress", "closed", "canceled"},
-		model.CatalogWorkOrderType:  {"approval", "workorder", "backout", "decision", "pir"},
-	} {
-		for _, name := range names {
-			entry, err := w.catalog.Save(ctx, &model.CatalogItem{Class: class, Name: name, Valid: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			w.ids[class+"/"+name] = entry.ID
-		}
-	}
-
-	transitions := []model.StateTransition{{ToID: w.state("created")}}
-	for from, tos := range map[string][]string{
-		"created": {"accepted", "canceled"}, "accepted": {"ready", "canceled"},
-		"ready": {"in-progress", "canceled"}, "in-progress": {"closed", "canceled"},
-	} {
-		for _, to := range tos {
-			id := w.state(from)
-			transitions = append(transitions, model.StateTransition{FromID: &id, ToID: w.state(to)})
-		}
-	}
+	w := workOrderWorld{changeWorld: newChangeWorld(t)}
 
 	agentRole, _ := w.roles.GetByName(ctx, model.RoleChangeReader)
 	customerRole, _ := w.roles.GetByName(ctx, model.RoleCustomer)
@@ -64,8 +37,8 @@ func newWorkOrderWorld(t *testing.T) workOrderWorld {
 
 	clock := time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
 	w.clock = &clock
-	w.orders = service.NewWorkOrderApplicationService(memory.NewWorkOrderRepository(transitions), w.repo,
-		w.catalog, w.users, w.roles).WithClock(func() time.Time { return *w.clock })
+	w.orders = service.NewWorkOrderApplicationService(w.plans, w.repo, w.catalog, w.users, w.roles).
+		WithClock(func() time.Time { return *w.clock })
 
 	change, err := w.changes.Create(ctx, w.adminCaller, service.ChangeCommand{Title: ptr("Replace the core switch")})
 	if err != nil {
@@ -79,9 +52,9 @@ func newWorkOrderWorld(t *testing.T) workOrderWorld {
 
 // state is the id of a work order state; the change world's own state method
 // answers a change's.
-func (w workOrderWorld) state(name string) uint { return w.ids[model.CatalogWorkOrderState+"/"+name] }
+func (w workOrderWorld) state(name string) uint { return w.value(model.CatalogWorkOrderState, name) }
 
-func (w workOrderWorld) kind(name string) uint { return w.ids[model.CatalogWorkOrderType+"/"+name] }
+func (w workOrderWorld) kind(name string) uint { return w.value(model.CatalogWorkOrderType, name) }
 
 // caller is an account as a request arrives from it, holding what an agent's
 // role holds.

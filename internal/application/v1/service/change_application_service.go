@@ -22,9 +22,11 @@ import (
 // rule a ticket keeps for its state.
 type ChangeApplicationService struct {
 	changes repository.ChangeRepository
+	orders  repository.WorkOrderRepository
 	catalog repository.GeneralCatalogRepository
 	users   repository.UserRepository
 	roles   repository.RoleRepository
+	config  ConfigReader
 	zone    func(ctx context.Context) string
 	now     func() time.Time
 }
@@ -33,13 +35,22 @@ type ChangeApplicationService struct {
 // zone, which a change's number is dated in.
 func NewChangeApplicationService(
 	changes repository.ChangeRepository,
+	orders repository.WorkOrderRepository,
 	catalog repository.GeneralCatalogRepository,
 	users repository.UserRepository,
 	roles repository.RoleRepository,
 	zone func(ctx context.Context) string,
 ) *ChangeApplicationService {
-	return &ChangeApplicationService{changes: changes, catalog: catalog, users: users, roles: roles, zone: zone,
-		now: time.Now}
+	return &ChangeApplicationService{changes: changes, orders: orders, catalog: catalog, users: users, roles: roles,
+		zone: zone, now: time.Now}
+}
+
+// WithConfig reads the word the installation writes before a change's number.
+// Optional: without it that is the one it ships with.
+func (s *ChangeApplicationService) WithConfig(config ConfigReader) *ChangeApplicationService {
+	s.config = config
+
+	return s
 }
 
 // WithClock reads the time from now instead of the wall.
@@ -67,30 +78,9 @@ type ChangeCommand struct {
 	ClearRequestedAt bool
 }
 
-// ChangeListFilter is what a listing of changes asks for.
-type ChangeListFilter struct {
-	StateIDs []uint
-	Search   string
-	Limit    int
-	Page     int
-}
-
 // normal is the middle of the scale, which a change's category and impact are
 // ranked at where nobody says otherwise.
 const normal = "3-normal"
-
-// List is one page of the changes the filter allows, the most recently changed
-// first, and how many it allows altogether.
-func (s *ChangeApplicationService) List(ctx context.Context, filter ChangeListFilter) ([]*model.Change, uint, error) {
-	limit, err := pageAsked(filter.Limit, filter.Page)
-	if err != nil {
-		return nil, 0, err
-	}
-
-	return s.changes.List(ctx, repository.ChangeFilter{
-		StateIDs: filter.StateIDs, Search: filter.Search, Limit: limit, Page: filter.Page,
-	})
-}
 
 func (s *ChangeApplicationService) Get(ctx context.Context, id uint) (*model.Change, error) {
 	return s.changes.GetByID(ctx, id)
