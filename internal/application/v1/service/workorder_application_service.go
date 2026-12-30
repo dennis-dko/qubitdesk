@@ -54,9 +54,10 @@ func (s *WorkOrderApplicationService) WithClock(now func() time.Time) *WorkOrder
 
 // WorkOrderCommand is a work order as somebody writes it, a partial one where
 // it corrects a work order: nil leaves a field as it is. ClearAgent takes the
-// agent away, ClearPlanned both planned moments and ClearActual both actual
-// ones, which nil cannot say. Minutes is time accounted on top of what the work
-// order has accounted, as a report adds it.
+// agent away, ClearPlanned both planned moments, ClearActual both actual ones
+// and ClearActualEnd the end alone, for work that goes on after all, which nil
+// cannot say. Minutes is time accounted on top of what the work order has
+// accounted, as a report adds it.
 type WorkOrderCommand struct {
 	Title, Instruction, Report *string
 	TypeID, StateID            *uint
@@ -67,7 +68,7 @@ type WorkOrderCommand struct {
 	PlannedStartAt, PlannedEndAt *time.Time
 	ClearPlanned                 bool
 	ActualStartAt, ActualEndAt   *time.Time
-	ClearActual                  bool
+	ClearActual, ClearActualEnd  bool
 
 	PlannedMinutes *int
 	Minutes        int
@@ -359,10 +360,14 @@ func written(order *model.WorkOrder, cmd WorkOrderCommand, fresh bool) []string 
 		invalid = append(invalid, "actualStartAt")
 	}
 
+	if cmd.ClearActualEnd && cmd.ActualEndAt != nil {
+		invalid = append(invalid, "actualEndAt")
+	}
+
 	order.PlannedStartAt = momentWritten(order.PlannedStartAt, cmd.PlannedStartAt, cmd.ClearPlanned)
 	order.PlannedEndAt = momentWritten(order.PlannedEndAt, cmd.PlannedEndAt, cmd.ClearPlanned)
 	order.ActualStartAt = momentWritten(order.ActualStartAt, cmd.ActualStartAt, cmd.ClearActual)
-	order.ActualEndAt = momentWritten(order.ActualEndAt, cmd.ActualEndAt, cmd.ClearActual)
+	order.ActualEndAt = momentWritten(order.ActualEndAt, cmd.ActualEndAt, cmd.ClearActual || cmd.ClearActualEnd)
 
 	return invalid
 }

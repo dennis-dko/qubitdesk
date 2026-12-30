@@ -39,10 +39,10 @@ type WorkOrderResponse struct {
 }
 
 // WorkOrderRequest adds or corrects a work order. A correction names only what
-// it changes; the clear fields take the agent, both planned moments or both
-// actual ones away, and minutes are accounted on top of what is accounted. Its
-// type travels under the work order's own name, because the plain one names a
-// ticket's type wherever a refusal names a field.
+// it changes; the clear fields take the agent, both planned moments, both
+// actual ones or the actual end alone away, and minutes are accounted on top of
+// what is accounted. Its type travels under the work order's own name, because
+// the plain one names a ticket's type wherever a refusal names a field.
 type WorkOrderRequest struct {
 	Title           *string    `json:"title"`
 	Instruction     *string    `json:"instruction"`
@@ -57,6 +57,7 @@ type WorkOrderRequest struct {
 	ActualStartAt   *time.Time `json:"actualStartAt"`
 	ActualEndAt     *time.Time `json:"actualEndAt"`
 	ClearActual     bool       `json:"clearActual"`
+	ClearActualEnd  bool       `json:"clearActualEnd"`
 	PlannedMinutes  *int       `json:"plannedMinutes"`
 	Minutes         int        `json:"minutes"`
 }
@@ -66,7 +67,8 @@ func (r WorkOrderRequest) command() service.WorkOrderCommand {
 		Title: r.Title, Instruction: r.Instruction, Report: r.Report, TypeID: r.WorkOrderTypeID, StateID: r.StateID,
 		AgentID: r.AgentID, ClearAgent: r.ClearAgent, PlannedStartAt: r.PlannedStartAt, PlannedEndAt: r.PlannedEndAt,
 		ClearPlanned: r.ClearPlanned, ActualStartAt: r.ActualStartAt, ActualEndAt: r.ActualEndAt,
-		ClearActual: r.ClearActual, PlannedMinutes: r.PlannedMinutes, Minutes: r.Minutes,
+		ClearActual: r.ClearActual, ClearActualEnd: r.ClearActualEnd, PlannedMinutes: r.PlannedMinutes,
+		Minutes: r.Minutes,
 	}
 }
 

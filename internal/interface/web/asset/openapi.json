@@ -12769,6 +12769,9 @@
                   "clearActual": {
                     "type": "boolean"
                   },
+                  "clearActualEnd": {
+                    "type": "boolean"
+                  },
                   "plannedMinutes": {
                     "type": "integer"
                   },
@@ -12834,7 +12837,7 @@
             }
           }
         ],
-        "description": "What the request names; the state only as the machine allows, giving the moment it began once it is in progress and the moment it ended once its state ends it, unless they are given. Minutes are accounted on top of what is. Takes `changes:write`, or `changes:read` for the work order's agent reporting on it: the report, the state, the actual moments and minutes.",
+        "description": "What the request names; the state only as the machine allows, giving the moment it began once it is in progress and the moment it ended once its state ends it, unless they are given. The clear fields take the agent, both planned moments, both actual ones or the actual end alone away, and minutes are accounted on top of what is. Takes `changes:write`, or `changes:read` for the work order's agent reporting on it: the report, the state, the actual moments and minutes.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12884,6 +12887,9 @@
                     "format": "date-time"
                   },
                   "clearActual": {
+                    "type": "boolean"
+                  },
+                  "clearActualEnd": {
                     "type": "boolean"
                   },
                   "plannedMinutes": {

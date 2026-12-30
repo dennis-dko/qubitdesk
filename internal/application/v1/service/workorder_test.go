@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -202,6 +203,33 @@ func TestAWorkOrderMovesAsTheMachineAllowsAndIsTimedByItsState(t *testing.T) {
 	if err != nil || said.ActualStartAt == nil || !said.ActualStartAt.Equal(early) {
 		t.Errorf("a work order said to have begun earlier began at %v (%v), want the moment said",
 			said.ActualStartAt, err)
+	}
+}
+
+// The end somebody noted for a work order is taken away by itself, because work
+// that goes on after all began when it began; noting another end and taking the
+// end away at once says two things, and is refused by the field.
+func TestTheEndOfAWorkOrderIsTakenAwayByItself(t *testing.T) {
+	ctx := context.Background()
+	w := newWorkOrderWorld(t)
+	begun, ended := w.clock.Add(-3*time.Hour), w.clock.Add(-time.Hour)
+
+	order, err := w.orders.Update(ctx, w.adminCaller, w.create(t, "Install").ID,
+		service.WorkOrderCommand{ActualStartAt: &begun, ActualEndAt: &ended})
+	if err != nil || order.ActualEndAt == nil {
+		t.Fatalf("noting when the work order ran was answered %+v (%v)", order, err)
+	}
+
+	_, err = w.orders.Update(ctx, w.adminCaller, order.ID,
+		service.WorkOrderCommand{ActualEndAt: w.clock, ClearActualEnd: true})
+	if detail, ok := apperror.Detail(err); !ok || !slices.Equal(detail.Fields, []string{"actualEndAt"}) {
+		t.Errorf("an end noted and taken away at once was answered %v, want it refused by its field", err)
+	}
+
+	order, err = w.orders.Update(ctx, w.adminCaller, order.ID, service.WorkOrderCommand{ClearActualEnd: true})
+	if err != nil || order.ActualEndAt != nil || order.ActualStartAt == nil || !order.ActualStartAt.Equal(begun) {
+		t.Errorf("without its end the work order runs from %v to %v (%v), want it begun at %v and going on",
+			order.ActualStartAt, order.ActualEndAt, err, begun)
 	}
 }
 

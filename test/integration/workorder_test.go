@@ -17,14 +17,16 @@ type workOrderResponse struct {
 	AgentID          *uint      `json:"agentId"`
 	AgentName        string     `json:"agentName"`
 	ActualStartAt    *time.Time `json:"actualStartAt"`
+	ActualEndAt      *time.Time `json:"actualEndAt"`
 	AccountedMinutes int        `json:"accountedMinutes"`
 }
 
 // A change's work orders are kept over HTTP on every database: added by whoever
 // may work on changes and in the order of the change's plan; reported on by
 // their agent, who may only see changes, and by nobody else who may only see
-// them; given the moment they began as they go into progress; released when
-// their agent is erased; and gone with their change.
+// them; given the moment they began as they go into progress, and going on once
+// the end noted for them is taken away; released when their agent is erased; and
+// gone with their change.
 func TestAChangesWorkOrdersAreKeptOverHTTP(t *testing.T) {
 	t.Parallel()
 
@@ -137,7 +139,24 @@ func TestAChangesWorkOrdersAreKeptOverHTTP(t *testing.T) {
 	}
 
 	if reported.ActualStartAt == nil {
-		t.Error("a work order gone into progress has not begun")
+		t.Fatal("a work order gone into progress has not begun")
+	}
+
+	begun := *reported.ActualStartAt
+
+	agent.must(agent.api(http.MethodPut, order, map[string]any{"actualEndAt": begun.Add(time.Hour)}), http.StatusOK).
+		Data(t, &reported)
+
+	if reported.ActualEndAt == nil {
+		t.Error("the end its agent noted did not stay with the work order")
+	}
+
+	agent.must(agent.api(http.MethodPut, order, map[string]any{"clearActualEnd": true}), http.StatusOK).
+		Data(t, &reported)
+
+	if reported.ActualEndAt != nil || reported.ActualStartAt == nil || !reported.ActualStartAt.Equal(begun) {
+		t.Errorf("with its end taken away the work order runs from %v to %v, want it going on since %v",
+			reported.ActualStartAt, reported.ActualEndAt, begun)
 	}
 
 	if refused := admin.api(http.MethodPut, order, map[string]any{"stateId": state("accepted")}); refused.Status !=
