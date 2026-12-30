@@ -401,7 +401,7 @@ func TestOnAShortBarTheSearchClosesToItsMark(t *testing.T) {
 	p.pressOnThePage("/")
 	p.waitEvaluates("the search opened by its key", field, open)
 	p.run("look for somebody", chromedp.KeyEvent("nobody"), chromedp.KeyEvent(kb.Enter))
-	p.waitEvaluates("where that led", `location.hash`, "#customers")
+	p.waitEvaluates("where that led", `location.hash`, "#customers?q=nobody")
 }
 
 // The key for the screen's search leads to the bar's where the screen has none of its own,
