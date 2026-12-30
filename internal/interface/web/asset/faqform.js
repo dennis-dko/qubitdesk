@@ -86,18 +86,26 @@ function holdFAQArticle(form, article) {
   validity.value = validityOf(article);
 }
 
-/** Offers what an article can be filed under - and what the one being corrected is, offered any more or not - who may read one, and its language. */
+/**
+ * What is chosen of an article, by the field it is chosen in: the category it is filed under, with
+ * one kept that is offered no more, who may read it, and the language it is written in.
+ */
+const FAQ_CHOICES = {
+  categoryId: (kept) => stillOffered(cache.faqCategories, kept)
+    .map(({ id }) => ({ value: String(id), label: faqCategoryPath(id) }))
+    .sort((a, b) => a.label.localeCompare(b.label)),
+  visibility: () => Object.keys(FAQ_VISIBILITY_TITLES).map((value) => ({ value, label: faqVisibilityName(value) })),
+  language: () => Object.entries(LANGUAGES).map(([value, label]) => ({ value, label })),
+};
+
+/** Offers what is chosen of an article, the category of the one being corrected among it. */
 function offerFAQChoices(form) {
   const { categoryId, visibility, language } = form.elements;
   const labelled = { labelKey: 'label', valueKey: 'value' };
 
-  fillSelect(categoryId, stillOffered(cache.faqCategories, faqArticleCorrected?.categoryId)
-    .map(({ id }) => ({ value: String(id), label: faqCategoryPath(id) }))
-    .sort((a, b) => a.label.localeCompare(b.label)), { placeholder: '–', ...labelled });
-  fillSelect(visibility, Object.keys(FAQ_VISIBILITY_TITLES)
-    .map((value) => ({ value, label: faqVisibilityName(value) })), labelled);
-  fillSelect(language, Object.entries(LANGUAGES)
-    .map(([value, label]) => ({ value, label })), { placeholder: t('faq.everyLanguage', 'every language'), ...labelled });
+  fillSelect(categoryId, FAQ_CHOICES.categoryId(faqArticleCorrected?.categoryId), { placeholder: '–', ...labelled });
+  fillSelect(visibility, FAQ_CHOICES.visibility(), labelled);
+  fillSelect(language, FAQ_CHOICES.language(), { placeholder: t('faq.everyLanguage', 'every language'), ...labelled });
 }
 
 /** Writes what the form is about, and what it offers, in the reader's words. */

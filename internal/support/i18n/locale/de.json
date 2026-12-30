@@ -1306,6 +1306,7 @@
   "export.page": "Aktuelle Seite",
   "export.title": "Alles über mich",
   "faq.allCategories": "Alle Kategorien",
+  "faq.articlesReadOnly": "Die Artikel darfst du lesen, aber nicht ändern.",
   "faq.backToFound": "zurück zu dem, was gefunden wurde",
   "faq.categories": "FAQ-Kategorien",
   "faq.categoriesBelow": "Die Kategorien unter {0}",

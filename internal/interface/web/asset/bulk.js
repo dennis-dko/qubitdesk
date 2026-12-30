@@ -16,6 +16,9 @@ const BULK_WAYS = {
 /** Some values with more of them, each once. */
 const withMore = (says, more) => [...new Set([...says, ...more])];
 
+/** Words parted by commas with more of them behind, each once. */
+const withMoreWords = (says, more) => withMore(...[says, more].map((words) => words.split(',').map((word) => word.trim()).filter(Boolean))).join(', ');
+
 /** A text with a line more under it, or as it is where it has that line already. */
 const withALineMore = (says, line) => (`\n${says}\n`.includes(`\n${line}\n`) ? says : `${says}\n${line}`);
 
@@ -34,6 +37,15 @@ function propertyIn(form, name, { ways = ['set', 'clear'], more } = {}) {
     into: async (body, value = '', way, read) => {
       body[name] = way === 'add' ? more((await read())[name], value.trim()) : value;
     },
+  };
+}
+
+/** A property chosen from what is offered now, called as the field of the form is, which offers it once the form is open. */
+function choiceIn(form, name, offered, sent = (value) => value) {
+  return {
+    ...propertyIn(form, name, { ways: ['set'] }),
+    box: (value) => choiceBox(value, offered(), true),
+    into: (body, value) => { body[name] = sent(value); },
   };
 }
 
@@ -104,6 +116,11 @@ const SEES_ITS_ORGANISATION = {
   into: (body, value) => { body.seesOrganisation = value === 'true'; },
 };
 
+/** The language an article is written in. That it is for readers of every one is chosen here like another, and sent as none. */
+const LANGUAGE_OF_AN_ARTICLE = choiceIn('#form-faq-article', 'language',
+  () => [{ value: 'every', label: t('faq.everyLanguage', 'every language') }, ...FAQ_CHOICES.language()],
+  (value) => (value === 'every' ? '' : value));
+
 const ADDRESS = ['street', 'postalCode', 'city', 'country'];
 
 /**
@@ -144,6 +161,22 @@ const BULK_KINDS = {
       SEES_ITS_ORGANISATION,
       ...[...ADDRESS, 'phone', 'mobile', 'fax'].map((name) => propertyIn('#form-contact', name)),
       ...ownProperties('contact'),
+    ],
+  },
+  faq: {
+    path: '/faq/articles',
+    list: '#table-faq',
+    cells: FAQ_ARTICLE_CELLS,
+    called: faqArticleCalled,
+    things: () => THINGS.faqArticles(),
+    mayChange: () => can('faq:write'),
+    readOnly: () => t('faq.articlesReadOnly', 'You may read the articles, but not change them.'),
+    properties: () => [
+      choiceIn('#form-faq-article', 'categoryId', FAQ_CHOICES.categoryId, Number),
+      choiceIn('#form-faq-article', 'visibility', FAQ_CHOICES.visibility),
+      LANGUAGE_OF_AN_ARTICLE,
+      propertyIn('#form-faq-article', 'keywords', { more: withMoreWords }),
+      propertyIn('#form-faq-article', 'validity', { ways: ['set'] }),
     ],
   },
 };
@@ -335,8 +368,8 @@ function drawTheBulkPage() {
 }
 
 /**
- * Draws the records under the headings of their list, but for what is done with one of them there.
- * Each is ticked, unless it was there before and was not.
+ * Draws the records under the headings of their list, but for what is done with one of them there,
+ * one no longer offered paler as it is there. Each is ticked, unless it was there before and was not.
  */
 function drawTheChosen() {
   const { kind, records } = bulkShown;
@@ -353,7 +386,7 @@ function drawTheChosen() {
 
   const headings = cellsOf(table.tHead.rows[0]);
   const rows = records.map((record) => Object.assign(
-    el('tr', { 'data-record': String(record.id) }, ...cellsUnder(headings, cells, record)),
+    el('tr', { class: record.valid === false ? 'finished' : '', 'data-record': String(record.id) }, ...cellsUnder(headings, cells, record)),
     { picks: { id: record.id, label: called(record) } },
   ));
 

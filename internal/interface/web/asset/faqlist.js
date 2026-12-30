@@ -165,7 +165,7 @@ function faqArticleRow(article, headings) {
     onclick: (e) => openFromTheRow(e, () => openFAQArticle(article.id)),
   }, ...cellsUnder(headings, FAQ_ARTICLE_CELLS, article));
 
-  row.picks = { label: faqArticleCalled(article) };
+  row.picks = { id: article.id, label: faqArticleCalled(article), changes: can('faq:write') && 'faq' };
 
   return row;
 }

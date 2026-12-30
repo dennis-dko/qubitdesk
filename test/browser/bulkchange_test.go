@@ -3,6 +3,7 @@
 package browser
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -54,8 +55,10 @@ func theChosen(columns string) string {
 func (p *page) sayOnABulkLine(block, what, how, value string) {
 	p.t.Helper()
 
-	line := block + ` .bulk-line:nth-last-child(2) `
-	p.run("choose "+what, p.chooseOptionByText(block+` .bulk-line:last-child .bulk-what`, what), p.chooseOptionByText(line+`.bulk-how`, how))
+	p.waitShown(block + " .bulk-line")
+
+	line := fmt.Sprintf(`%s .bulk-line:nth-child(%d) `, block, p.count(block+" .bulk-line"))
+	p.run("choose "+what, p.chooseOptionByText(line+`.bulk-what`, what), p.chooseOptionByText(line+`.bulk-how`, how))
 
 	if value == "" {
 		return
@@ -92,9 +95,9 @@ func (p *page) runTheBulkAction(asks string) {
 	p.run("yes", p.click(sureOfTheBulkAction))
 }
 
-// saidOfTheCustomers reads some contacts and organisations as the server has them, each as what its fields say in the order
-// given, those with nothing to say as nothing.
-func (p *page) saidOfTheCustomers(fields string, paths ...string) string {
+// saysOnTheServer reads some records as the server has them, by the paths they are read at, each as what its fields say in the
+// order given, those with nothing to say as nothing.
+func (p *page) saysOnTheServer(fields string, paths ...string) string {
 	p.t.Helper()
 
 	var said string
@@ -156,7 +159,7 @@ func TestContactsTickedAreChangedAtOnce(t *testing.T) {
 	p.waitEvaluates("what the list says of them", columnsOf("#table-contact", "lastName organisation country city"),
 		"Administrator | – | – | –, Anders | Quay Works | Norway | –, Berg | Quay Works | Norway | –, Kim | Quay Works | – | –")
 
-	if said, want := p.saidOfTheCustomers(fields, "/contacts/2", "/contacts/3", "/contacts/4"),
+	if said, want := p.saysOnTheServer(fields, "/contacts/2", "/contacts/3", "/contacts/4"),
 		"Ann Anders | Quay Works | true |  | Norway | +49 30 23125 001 | Knows the cranes. | , "+
 			"Bob Berg | Quay Works | true |  | Norway |  |  | , "+kim; said != want {
 		t.Errorf("the contacts are\n%q, want\n%q", said, want)
@@ -190,7 +193,7 @@ func TestAnOrganisationIsAddedToEveryContactTicked(t *testing.T) {
 	p.runTheBulkAction("Contacts that are changed: 1")
 	p.waitEvaluates("where one begun at its address leads", screenAndAddress, "customers #customers")
 
-	if said, want := p.saidOfTheCustomers("name organisationName organisations seesOrganisation", "/contacts/2", "/contacts/3", "/contacts/5"),
+	if said, want := p.saysOnTheServer("name organisationName organisations seesOrganisation", "/contacts/2", "/contacts/3", "/contacts/5"),
 		"Ann Anders | Harbour Logistics | Harbour Logistics+Quay Works | false, "+
 			"Bob Berg | Harbour Logistics | Harbour Logistics+Quay Works+Tide Tables | false, Nobody | Quay Works | Quay Works | false"; said != want {
 		t.Errorf("the contacts belong to\n%q, want\n%q", said, want)
@@ -202,7 +205,7 @@ func TestAnOrganisationIsAddedToEveryContactTicked(t *testing.T) {
 	p.runTheBulkAction("Contacts that are changed: 2")
 	p.waitEvaluates("where that leads", screenAndAddress, "customers #customers")
 
-	if said, want := p.saidOfTheCustomers("name organisationName organisations", "/contacts/2", "/contacts/3", "/contacts/5"),
+	if said, want := p.saysOnTheServer("name organisationName organisations", "/contacts/2", "/contacts/3", "/contacts/5"),
 		"Ann Anders | Harbour Logistics | Harbour Logistics+Quay Works, Bob Berg |  | , Nobody |  | "; said != want {
 		t.Errorf("the contacts belong to\n%q, want\n%q", said, want)
 	}
@@ -242,7 +245,7 @@ func TestMoreIsAddedToWhatSeveralRecordsSay(t *testing.T) {
 	const want = "Harbour Logistics | Rings twice.\nMoves in March. Or later.\nMoves in March. | Loud.\nQuiet at noon.+customer+service-provider, " +
 		"Quay Works | Moves in March. | Quiet at noon.+service-provider"
 
-	if once := p.saidOfTheCustomers("name note fields", "/organisations/1", "/organisations/2"); once != want {
+	if once := p.saysOnTheServer("name note fields", "/organisations/1", "/organisations/2"); once != want {
 		t.Errorf("with more added, the organisations are\n%q, want\n%q", once, want)
 	}
 
@@ -250,7 +253,7 @@ func TestMoreIsAddedToWhatSeveralRecordsSay(t *testing.T) {
 	p.runTheBulkAction("Organisations that are changed: 2")
 	p.waitEvaluates("where adding it again leads", screenAndAddress, "customers #customers")
 
-	if twice := p.saidOfTheCustomers("name note fields", "/organisations/1", "/organisations/2"); twice != want {
+	if twice := p.saysOnTheServer("name note fields", "/organisations/1", "/organisations/2"); twice != want {
 		t.Errorf("with the same added again, the organisations are\n%q, want\n%q", twice, want)
 	}
 }
@@ -382,7 +385,7 @@ func TestTheLinesOfABulkActionNameEachPropertyOnce(t *testing.T) {
 		return named.length + ' ' + new Set(named).size;
 	})()`, "12 12")
 
-	if said, want := p.saidOfTheCustomers("name street city country", "/contacts/2", "/contacts/3"),
+	if said, want := p.saysOnTheServer("name street city country", "/contacts/2", "/contacts/3"),
 		"Ann Anders | Quay 2 | Harbourtown | Germany, Bob Berg |  |  | "; said != want {
 		t.Errorf("without anything run, the contacts are %q, want %q", said, want)
 	}
@@ -590,7 +593,7 @@ func TestASignOutEndsABulkAction(t *testing.T) {
 	p.answerTheHeldRequest()
 	p.atRest()
 
-	if said, want := p.saidOfTheCustomers("name country", "/contacts/2", "/contacts/3"), "Ann Anders | Norway, Bob Berg | "; said != want {
+	if said, want := p.saysOnTheServer("name country", "/contacts/2", "/contacts/3"), "Ann Anders | Norway, Bob Berg | "; said != want {
 		t.Errorf("once somebody else has signed in, the contacts are %q, want %q", said, want)
 	}
 
