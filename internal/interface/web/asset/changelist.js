@@ -241,13 +241,14 @@ function workOrderSaid(order) {
 
 /** One change as a row of the list, opened by a press anywhere on it. One that is over stands paler. */
 function changeRow(change, headings) {
+  const { id } = change;
   const row = el('tr', {
-    class: changeIsOver(change) ? 'opens finished' : 'opens', onclick: (e) => openFromTheRow(e, () => openChange(change.id)),
+    class: changeIsOver(change) ? 'opens finished' : 'opens', onclick: (e) => openFromTheRow(e, () => openChange(id)),
   }, ...cellsUnder(headings, CHANGE_CELLS, change));
 
   row.picks = {
-    id: change.id, label: changeCalled(change),
-    ...can('changes:write') ? { path: `/changes/${change.id}`, things: THINGS.changes, copy: `changes/${change.id}/copy` } : {},
+    id, label: changeCalled(change),
+    ...can('changes:write') ? { path: `/changes/${id}`, things: THINGS.changes, changes: 'changes', copy: `changes/${id}/copy` } : {},
   };
 
   return row;

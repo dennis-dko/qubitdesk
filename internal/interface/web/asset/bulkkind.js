@@ -213,6 +213,45 @@ function changeOne({ path, now }, said) {
   return api(path, { method: 'PUT', body: JSON.stringify({ ...said, version: now?.version }) });
 }
 
+/**
+ * The state changes are moved on to, among those one of them at least may go to from where it
+ * stands: whichever may not is refused it, as it would be alone. Nothing where all of them are over.
+ */
+function movedOnTo(next) {
+  const offered = changeLists.states.filter(({ id, valid }) => valid && next.includes(id));
+
+  return offered.length ? [{
+    name: 'stateId',
+    ways: ['set'],
+    called: () => t('field.stateId', 'State'),
+    box: (value) => choiceBox(value, catalogChoices(offered), true),
+    into: (body, value) => { body.stateId = Number(value); },
+  }] : [];
+}
+
+/** How urgent changes are. That their category and their impact say so is chosen here like another, as in the form of one. */
+const PRIORITY_OF_A_CHANGE = {
+  ...choiceIn('#form-change', 'priorityId',
+    () => [{ value: 'matrix', label: t('itsmchange.byMatrix', 'from category and impact') }, ...CHANGE_CHOICES.priorityId()]),
+  into: (body, value) => Object.assign(body, value === 'matrix' ? { clearPriority: true } : { priorityId: Number(value) }),
+};
+
+/** Who manages or builds changes, or that nobody does. */
+function personOfAChange(name) {
+  return {
+    ...choiceIn('#form-change', name, CHANGE_CHOICES[name]),
+    ways: ['set', 'clear'],
+    into: (body, value, way) => Object.assign(body, way === 'clear' ? { [NAMED_BY_A_CHANGE[name]]: true } : { [name]: Number(value) }),
+  };
+}
+
+/** The moment changes are asked for by, or none. */
+const REQUESTED_FOR = {
+  ...propertyIn('#form-change', 'requestedDay'),
+  box: (value) => momentBox(value, true),
+  into: (body, value, way) => Object.assign(body, way === 'clear' ? { clearRequestedAt: true } : { requestedAt: value }),
+};
+
 const ADDRESS = ['street', 'postalCode', 'city', 'country'];
 
 /**
@@ -295,6 +334,28 @@ const BULK_KINDS = {
     past: pastItsUse,
     change: keepTheNextVersion,
     linked: 'configitem',
+  },
+  changes: {
+    path: '/changes',
+    list: '#table-change',
+    cells: CHANGE_CELLS,
+    called: changeCalled,
+    things: () => THINGS.changes(),
+    mayChange: () => can('changes:write'),
+    readOnly: () => t('itsmchange.readOnly', 'You may read the changes, but not change them.'),
+    reads: (changes) => changes.flatMap(({ nextStateIds }) => nextStateIds),
+    properties: (next) => [
+      ...movedOnTo(next),
+      choiceIn('#form-change', 'categoryId', CHANGE_CHOICES.categoryId, Number),
+      choiceIn('#form-change', 'impactId', CHANGE_CHOICES.impactId, Number),
+      PRIORITY_OF_A_CHANGE,
+      personOfAChange('managerId'),
+      personOfAChange('builderId'),
+      REQUESTED_FOR,
+      ...['description', 'justification'].map((name) => propertyIn('#form-change', name, { more: withALineMore })),
+    ],
+    past: changeIsOver,
+    linked: 'change',
   },
 };
 

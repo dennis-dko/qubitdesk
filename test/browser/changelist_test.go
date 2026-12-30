@@ -507,10 +507,10 @@ func TestTheChangesAreReadAnewAsTheListIsOpened(t *testing.T) {
 	p.waitEvaluates("counted with the rest", counted, "3,2,1,4,1")
 }
 
-// Changes are ticked to be deleted together, for one like the only one ticked, or to be saved as a
-// file - and by whoever only reads them for the file alone. What is deleted is gone from what is
-// counted beside the list. Whoever signs in next finds nothing of what was asked for before, nor
-// of what was still being counted.
+// Changes are ticked to be deleted together, for one like the only one ticked, to be changed at once
+// or to be saved as a file - and by whoever only reads them for the file alone, who is told so by an
+// address that asks for more. What is deleted is gone from what is counted beside the list. Whoever
+// signs in next finds nothing of what was asked for before, nor of what was still being counted.
 func TestWhatTheChangesTickedAreForGoesByTheRightsOfTheirReader(t *testing.T) {
 	t.Parallel()
 
@@ -524,7 +524,7 @@ func TestWhatTheChangesTickedAreForGoesByTheRightsOfTheirReader(t *testing.T) {
 	p := openTheHarboursChanges(t)
 	p.waitForText("#table-change tbody", "Renew the certificate")
 	p.tickOf("#table-change", "Renew the certificate")
-	p.waitEvaluates("what one is for", offered, "1 selected | Duplicate | CSV export | Delete selected")
+	p.waitEvaluates("what one is for", offered, "1 selected | Duplicate | Bulk action | CSV export | Delete selected")
 	p.run("one like it", p.click(bar+` [data-for-ticked="copy"]`))
 	p.waitEvaluates("where that leads", screenAndAddress+` + ' | ' + document.activeElement.value`, "change-form #changes/2/copy | Copy of Renew the certificate")
 	p.run("give it up", p.click("#change-cancel"))
@@ -532,7 +532,7 @@ func TestWhatTheChangesTickedAreForGoesByTheRightsOfTheirReader(t *testing.T) {
 
 	p.tickOf("#table-change", "Renew the certificate")
 	p.tickOf("#table-change", "Paint the server room")
-	p.waitEvaluates("what two are for", offered, "2 selected | CSV export | Delete selected")
+	p.waitEvaluates("what two are for", offered, "2 selected | Bulk action | CSV export | Delete selected")
 	p.run("delete them", p.click(bar+` [data-for-ticked="delete"]`), chromedp.WaitVisible(sure, chromedp.ByQuery))
 
 	if asked := p.text(".confirm-card .minus"); !strings.Contains(asked, "00000004 – Paint the server room, Change#") || !strings.HasSuffix(asked, "00000002 – Renew the certificate") {
@@ -566,6 +566,8 @@ func TestWhatTheChangesTickedAreForGoesByTheRightsOfTheirReader(t *testing.T) {
 	p.waitEvaluates("what is theirs", `[...document.querySelectorAll('#change-picks .lane-count')].slice(0, 4).map((count) => count.textContent).join()`, "1,0,0,2")
 	p.tickOf("#table-change", "Replace the core switch")
 	p.waitEvaluates("what one is for to whoever only reads it", offered, "1 selected | CSV export")
+	p.goToAddress("changes/bulk?ids=1")
+	p.waitWhereItLeads("#changes/bulk?ids=1", "changes #changes", "You may read the changes, but not change them.")
 }
 
 // On a telephone what stands beside the changes starts folded away over the list, and folds away

@@ -30,12 +30,14 @@ func TestARecordIsDuplicatedFromItsList(t *testing.T) {
 	p.readyAdmin()
 	p.makeThroughTheAPI(theHarboursCustomers + `await makeAnItem('computer', 'Web server');`)
 	p.makeThroughTheAPI(aFiledFAQ)
+	p.makeThroughTheAPI(twoChanges)
 
 	for _, c := range []struct{ list, kind, card, table, name, another, form, holds string }{
 		{"customers", "organisation", "#organisation-card", "#table-organisation", "Harbour Logistics", "Quay Works", "organisations/1", "Copy of Harbour Logistics"},
 		{"customers", "contact", "#contact-card", "#table-contact", "Anders", "Berg", "contacts/2", "Ann"},
 		{"assets", "asset", "#asset-list-card", "#table-asset", "Harbour laptop", "Web server", "assets/1", "Harbour laptop"},
 		{"faq", "faq-article", "#faq-list-card", "#table-faq", "Toner smudges", "Paper jams", "faq/2", "Copy of Toner smudges"},
+		{"changes", "change", "#change-list-card", "#table-change", "Renew the certificate", "Replace the core switch", "changes/2", "Copy of Renew the certificate"},
 	} {
 		leadsToTheForm := func(from string) {
 			t.Helper()
@@ -57,7 +59,7 @@ func TestARecordIsDuplicatedFromItsList(t *testing.T) {
 		p.run("duplicate it", p.click(c.card+` .bulk-bar.shown [data-for-ticked="copy"]`))
 		leadsToTheForm("the bar")
 
-		if c.list == "assets" {
+		if c.list == "assets" || c.list == "changes" {
 			continue
 		}
 
