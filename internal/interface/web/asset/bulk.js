@@ -13,27 +13,49 @@ const BULK_WAYS = {
   clear: () => t('bulk.clearValue', 'Clear'),
 };
 
-/** A property the form of its kind of record has a field for, called and bounded as that field is. */
-function propertyIn(form, name, ways = ['set', 'clear']) {
+/** Some values with more of them, each once. */
+const withMore = (says, more) => [...new Set([...says, ...more])];
+
+/** A text with a line more under it, or as it is where it has that line already. */
+const withALineMore = (says, line) => (`\n${says}\n`.includes(`\n${line}\n`) ? says : `${says}\n${line}`);
+
+/**
+ * A property the form of its kind of record has a field for, called and bounded as that field is.
+ * One whose text can be added to says how that is done, as `more`.
+ */
+function propertyIn(form, name, { ways = ['set', 'clear'], more } = {}) {
   const field = () => $(form).elements[name];
 
   return {
     name,
-    ways,
+    ways: more ? ['set', 'add', 'clear'] : ways,
     called: () => leadingText(field().closest('label')).trim(),
     box: (value) => boxLike(field(), value),
-    into: (body, value = '') => { body[name] = value; },
+    into: async (body, value = '', way, read) => {
+      body[name] = way === 'add' ? more((await read())[name], value.trim()) : value;
+    },
   };
 }
+
+/** How the values of one of the installation's own fields are added to, by the types whose can be. */
+const OWN_FIELD_MORE = {
+  multiselect: withMore,
+  textarea: ([says = ''], [line = '']) => [withALineMore(says, line)],
+};
 
 /** The installation's own fields of a kind of record as properties, as long as they are offered. */
 function ownProperties(object) {
   return cache.dynamicFields.filter((field) => field.object === object && field.valid).map((field) => ({
     name: `fields.${field.name}`,
-    ways: field.type === 'checkbox' ? ['set'] : ['set', 'clear'],
+    ways: ['set', ...(OWN_FIELD_MORE[field.type] ? ['add'] : []), ...(field.type === 'checkbox' ? [] : ['clear'])],
     called: () => fieldLabel(field),
     box: (value) => ownFieldBox(field, value),
-    into: (body, value) => { body.fields = { ...body.fields, [field.name]: ownFieldSays(field, value) }; },
+    into: async (body, value, way, read) => {
+      let says = ownFieldSays(field, value);
+      if (way === 'add') says = OWN_FIELD_MORE[field.type]((await read()).fields?.[field.name] ?? [], says);
+
+      body.fields = { ...body.fields, [field.name]: says };
+    },
   }));
 }
 
@@ -60,23 +82,16 @@ function ownFieldSays(field, value = []) {
   return [value].flat().map((each) => each.trim()).filter(Boolean);
 }
 
-/**
- * The organisations a contact belongs to: made one alone, given one more, or taken away. One more
- * is given to those the contact belongs to by then, or a colleague's choice would be taken back.
- */
+/** The organisations a contact belongs to: made one alone, given one more, or taken away. */
 const ORGANISATIONS_OF_A_CONTACT = {
   name: 'organisationIds',
   ways: ['set', 'add', 'clear'],
   called: () => t('field.organisationIds', 'Organisations'),
   box: (value) => recordBox(value, recordKindOf('Organisation'), { required: true, names: bulkShown.names }),
-  into: async (body, value, way, { id }) => {
+  into: async (body, value, way, read) => {
     if (way === 'clear') body.clearOrganisation = true;
     if (way === 'set') body.organisationIds = [Number(value)];
-    if (way !== 'add') return;
-
-    const { organisations, version } = await api(`/contacts/${id}`);
-
-    Object.assign(body, { organisationIds: [...organisations.map((organisation) => organisation.id), Number(value)], version });
+    if (way === 'add') body.organisationIds = withMore((await read()).organisations.map(({ id }) => id), [Number(value)]);
   },
 };
 
@@ -108,8 +123,9 @@ const BULK_KINDS = {
     mayChange: () => can('customers:write'),
     readOnly: () => t('customer.readOnly', 'You may read the customers, but not change them.'),
     properties: () => [
-      ...['url', ...ADDRESS, 'note'].map((name) => propertyIn('#form-organisation', name)),
-      propertyIn('#form-organisation', 'validity', ['set']),
+      ...['url', ...ADDRESS].map((name) => propertyIn('#form-organisation', name)),
+      propertyIn('#form-organisation', 'note', { more: withALineMore }),
+      propertyIn('#form-organisation', 'validity', { ways: ['set'] }),
       ...ownProperties('organisation'),
     ],
   },
@@ -123,8 +139,8 @@ const BULK_KINDS = {
     readOnly: () => t('customer.readOnly', 'You may read the customers, but not change them.'),
     properties: () => [
       ORGANISATIONS_OF_A_CONTACT,
-      propertyIn('#form-contact', 'note'),
-      propertyIn('#form-contact', 'validity', ['set']),
+      propertyIn('#form-contact', 'note', { more: withALineMore }),
+      propertyIn('#form-contact', 'validity', { ways: ['set'] }),
       SEES_ITS_ORGANISATION,
       ...[...ADDRESS, 'phone', 'mobile', 'fax'].map((name) => propertyIn('#form-contact', name)),
       ...ownProperties('contact'),
@@ -463,6 +479,9 @@ async function runTheBulkAction() {
  * One after another, and each through the request that changes it alone, so that it meets every rule a
  * change of its own meets. A refusal stops none of the others. A server that is not reached any more
  * stops the run, because every record after would wait for it as long.
+ *
+ * What is added to is read as the record's turn comes and sent back with the version it was read in,
+ * or what a colleague wrote meanwhile would be taken back.
  */
 async function runFor(shown, records, said) {
   const { path } = BULK_KINDS[shown.kind];
@@ -472,11 +491,15 @@ async function runFor(shown, records, said) {
   for (const [done, record] of records.entries()) {
     if (bulkShown === shown) showTheRun(done, records.length);
 
+    const its = `${path}/${record.id}`;
+    let now;
+    const read = async () => (now ??= await api(its));
+
     try {
       const body = {};
-      for (const { property, way, value } of said) await property.into(body, value, way, record);
+      for (const { property, way, value } of said) await property.into(body, value, way, read);
 
-      await api(`${path}/${record.id}`, { method: 'PUT', body: JSON.stringify(body) });
+      await api(its, { method: 'PUT', body: JSON.stringify({ ...body, version: now?.version }) });
     } catch (err) {
       const rest = err.unreachable || err.tooSlow ? records.slice(done) : [record];
 

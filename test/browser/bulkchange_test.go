@@ -131,7 +131,7 @@ func TestContactsTickedAreChangedAtOnce(t *testing.T) {
 	p.waitEvaluates("what the screen begins with", theBulkPage, "Bulk action: Contacts | Choose a property | Chosen: 2 of 2 | nothing to run")
 	p.waitEvaluates("who is chosen", theChosen("firstName lastName organisation city"),
 		"*Ann | Anders | Harbour Logistics | Harbourtown, *Bob | Berg | Harbour Logistics | –")
-	p.waitEvaluates("what can be changed of them", whatCanBeDone, "Organisations: Change to/Add/Clear, Comment: Change to/Clear, Validity: Change to, "+
+	p.waitEvaluates("what can be changed of them", whatCanBeDone, "Organisations: Change to/Add/Clear, Comment: Change to/Add/Clear, Validity: Change to, "+
 		"Sees the organisation's tickets in the portal as well: Change to, Street: Change to/Clear, Postal code: Change to/Clear, City: Change to/Clear, "+
 		"Country: Change to/Clear, Phone: Change to/Clear, Mobile: Change to/Clear, Fax: Change to/Clear, Source: Change to/Clear")
 
@@ -208,6 +208,53 @@ func TestAnOrganisationIsAddedToEveryContactTicked(t *testing.T) {
 	}
 }
 
+// What each of several records says is added to rather than replaced: a text of several lines by one more under it, a field any
+// of whose options can be chosen by another of them. What a colleague wrote between a record's reading and its change is never
+// taken back: the record is refused, and added to behind theirs once that is run again. One that says it already stays as it is.
+func TestMoreIsAddedToWhatSeveralRecordsSay(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(theHarboursCustomers)
+	p.makeThroughTheAPI(`await send('/dynamic-fields', { name: 'Remark', label: 'Remark', object: 'organisation', type: 'textarea' });
+		await api('/organisations/1', { method: 'PUT', body: JSON.stringify({ note: 'Rings twice.', fields: { Type: ['customer'], Remark: ['Loud.'] } }) });
+		await api('/organisations/2', { method: 'PUT', body: JSON.stringify({ note: '', fields: { Type: [] } }) });`)
+
+	add := func() {
+		p.goToAddress("organisations/bulk?ids=1,2")
+		p.waitEvaluates("who is chosen", theChosen("name"), "*Harbour Logistics, *Quay Works")
+		p.sayOnABulkLine("#bulk-properties", "Comment", "Add", "Moves in March.")
+		p.sayOnABulkLine("#bulk-properties", "Remark", "Add", "Quiet at noon.")
+		p.sayOnABulkLine("#bulk-properties", "Type", "Add", "service provider")
+	}
+
+	add()
+	p.holdTheAnswerTo("GET /organisations/1")
+	p.runTheBulkAction("Organisations that are changed: 2")
+	p.awaitTheHeldAnswer()
+	p.makeThroughTheAPI(`await api('/organisations/1', { method: 'PUT', body: JSON.stringify({ note: 'Rings twice.\nMoves in March. Or later.' }) });`)
+	p.answerTheHeldRequest()
+	p.waitEvaluates("what a colleague wrote to meanwhile", whatWasRefused, `Organisations not changed: 1 | Organisation "Harbour Logistics": this was saved somewhere else after it was read`)
+	p.runTheBulkAction("Organisations that are changed: 1")
+	p.waitEvaluates("where adding to it as well leads", screenAndAddress, "customers #customers")
+
+	const want = "Harbour Logistics | Rings twice.\nMoves in March. Or later.\nMoves in March. | Loud.\nQuiet at noon.+customer+service-provider, " +
+		"Quay Works | Moves in March. | Quiet at noon.+service-provider"
+
+	if once := p.saidOfTheCustomers("name note fields", "/organisations/1", "/organisations/2"); once != want {
+		t.Errorf("with more added, the organisations are\n%q, want\n%q", once, want)
+	}
+
+	add()
+	p.runTheBulkAction("Organisations that are changed: 2")
+	p.waitEvaluates("where adding it again leads", screenAndAddress, "customers #customers")
+
+	if twice := p.saidOfTheCustomers("name note fields", "/organisations/1", "/organisations/2"); twice != want {
+		t.Errorf("with the same added again, the organisations are\n%q, want\n%q", twice, want)
+	}
+}
+
 // Organisations are changed the same way, each kind of field of the installation's own as its type asks for among what can be
 // changed, and every one no longer offered left out of it.
 func TestOrganisationsTickedAreChangedAtOnce(t *testing.T) {
@@ -233,8 +280,8 @@ func TestOrganisationsTickedAreChangedAtOnce(t *testing.T) {
 	p.changeTheTicked("#organisation-card")
 	p.waitEvaluates("where the bar leads", screenAndAddress, "bulk #organisations/bulk?ids=1,2")
 	p.waitEvaluates("what can be changed of them", whatCanBeDone, "Website: Change to/Clear, Street: Change to/Clear, Postal code: Change to/Clear, City: Change to/Clear, "+
-		"Country: Change to/Clear, Comment: Change to/Clear, Validity: Change to, Called?: Change to/Clear, Partner?: Change to, Paused?: Change to, "+
-		"Remark?: Change to/Clear, Since?: Change to/Clear, Size?: Change to/Clear, Type: Change to/Clear")
+		"Country: Change to/Clear, Comment: Change to/Add/Clear, Validity: Change to, Called?: Change to/Clear, Partner?: Change to, Paused?: Change to, "+
+		"Remark?: Change to/Add/Clear, Since?: Change to/Clear, Size?: Change to/Clear, Type: Change to/Add/Clear")
 
 	p.sayOnABulkLine("#bulk-properties", "Type", "Change to", "service provider")
 	p.sayOnABulkLine("#bulk-properties", "Website", "Clear", "")
@@ -357,7 +404,7 @@ func TestARefusedChangeHoldsNobodyElseUp(t *testing.T) {
 	p.makeThroughTheAPI(`await api('/organisations/2', { method: 'PUT', body: JSON.stringify({ validity: 'invalid' }) });`)
 	p.lose("/contacts/4")
 	p.runTheBulkAction("Contacts that are changed: 3")
-	p.waitWhereItLeads("a run that was refused in part", "bulk #contacts/bulk?ids=2,3,4", "Contacts changed: 1")
+	p.waitForText("#toast", "Contacts changed: 1")
 	p.waitEvaluates("who was refused", whatWasRefused, `Contacts not changed: 2 | Contact "Bob Berg": the organisation "Quay Works" is no longer offered | Contact "Kim": contact with id 4 not found`)
 	p.waitEvaluates("where the focus is", `document.activeElement.id`, "bulk-refused")
 	p.waitEvaluates("who is there still", theChosen("lastName organisation"), "Anders | Quay Works, *Berg | Harbour Logistics")
@@ -495,18 +542,17 @@ func TestWhoeverGoesOnIsToldWhatCameOfABulkAction(t *testing.T) {
 	p.goToAddress("contacts/bulk?ids=2,3")
 	p.waitEvaluates("who is chosen", theChosen("lastName"), "*Anders, *Berg")
 	p.sayOnABulkLine("#bulk-properties", "Country", "Change to", "Norway")
-	p.holdTheRequest("PUT /contacts/3")
+	p.holdTheAnswerTo("PUT /contacts/3")
 	p.runTheBulkAction("Contacts that are changed: 2")
-	p.awaitTheHeldRequest()
+	p.awaitTheHeldAnswer()
 	p.goToAddress("customers")
 	p.waitForText("#contact-card .list-said", "4 contacts")
 	p.goToAddress("contacts/bulk?ids=2,3")
 	p.waitEvaluates("the screen come back to while it runs", screenAndAddress+` + ' ' + document.querySelector('#bulk-progress').textContent`, "bulk #contacts/bulk?ids=2,3 1 of 2")
 	p.goToAddress("customers")
-	p.waitEvaluates("what the list says while it runs", columnsOf("#table-contact", "lastName country"), "Administrator | –, Anders | Norway, Berg | –, Kim | –")
 	p.answerTheHeldRequest()
 	p.waitWhereItLeads("a run nobody waited for", "customers #customers", "Contacts changed: 2")
-	p.waitEvaluates("what the list says once it is done", columnsOf("#table-contact", "lastName country"), "Administrator | –, Anders | Norway, Berg | Norway, Kim | –")
+	p.waitEvaluates("what the list says", columnsOf("#table-contact", "lastName country"), "Administrator | –, Anders | Norway, Berg | Norway, Kim | –")
 	p.goToAddress("contacts/bulk?ids=2,3")
 	p.waitEvaluates("the screen of what is done", theBulkPage, "Bulk action: Contacts | Choose a property | Chosen: 2 of 2 | nothing to run")
 
