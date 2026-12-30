@@ -93,6 +93,16 @@ func TestAPortSomebodyListensOnIsPassedOver(t *testing.T) {
 	}
 }
 
+// The one port of the blocks that browsers refuse to open is passed over: an application on it
+// answers, and no page of it ever loads.
+func TestThePortNoBrowserOpensIsPassedOver(t *testing.T) {
+	blocks := &portBlocks{next: 10080, end: 10100}
+
+	if port := taken(t, blocks, 1)[0]; port == 10080 {
+		t.Errorf("port %d was given out, which browsers refuse as one of another protocol's", port)
+	}
+}
+
 // What is given out can be listened on, as the application does, on every address.
 func TestFreePortIsFree(t *testing.T) {
 	listener, err := net.ListenTCP("tcp", &net.TCPAddr{Port: FreePort(t)})

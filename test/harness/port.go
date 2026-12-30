@@ -17,6 +17,12 @@ const (
 	blockLength = 1000
 )
 
+// refusedByBrowsers is the one port of those blocks that a browser opens for nobody: it is
+// among the ports of other protocols that the Fetch standard blocks, which end below the first
+// block but for this one. A suite long enough to reach it lost the case whose application was
+// given it.
+const refusedByBrowsers = 10080
+
 // ports are the ones this process gives out.
 var ports portBlocks
 
@@ -65,7 +71,7 @@ func (b *portBlocks) take() (int, error) {
 		port := b.next
 		b.next++
 
-		if unused(port) {
+		if port != refusedByBrowsers && unused(port) {
 			return port, nil
 		}
 	}
