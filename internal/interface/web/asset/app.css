@@ -2787,6 +2787,8 @@ tr.finished { color: var(--muted); }
 /* What a line folds out under it, by the arrow at its end; see foldout.js. The two are
    one, and it stands within the part of a wider list that is in sight. */
 td.actions > .lane-fold { margin-block: -6px; margin-inline-start: auto; }
+td.actions:has(> * + .lane-fold) { white-space: nowrap; }
+td.actions > * + .lane-fold { display: inline-grid; margin-inline-start: 4px; vertical-align: middle; }
 .table-wrap:has([data-fold-out]) { container-type: inline-size; }
 tr:has(+ .fold-out) > td { border-bottom: 0; }
 .fold-out > td { padding: 0; }
@@ -2810,7 +2812,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 }
 
 /* A line of its own under a cell's value: the person a ticket is for, under the
-   organisation they are from. */
+   organisation they are from, or a work order's type under its title. */
 .under { display: block; }
 
 /* A day and its time stand on one line where there is room for both, and one under
@@ -2940,14 +2942,16 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
   .read-down.by-name tr > td[data-column="number"] { color: var(--muted); margin-inline-end: 0; order: 2; }
   .read-down.by-name tr > td[data-column="begin"] { order: 0; }
 
-  .read-down .under { display: inline; }
-  .read-down .under::before { content: ', '; }
+  .read-down td:not([data-column="title"]) > .under { display: inline; }
+  .read-down td:not([data-column="title"]) > .under::before { content: ', '; }
 
   .read-down tr.opens > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
   [data-column="age"], [data-column="contact"], [data-column="created"], [data-column="portal"], [data-column="agent"],
   [data-column="new"], [data-column="open"], [data-column="reminder"])::before,
   .read-down.by-name td[data-column="number"]::before,
-  .read-down td:is([data-column="as"], [data-column="definition"])::before { content: attr(data-label) ': '; }
+  .read-down td:is([data-column="as"], [data-column="definition"])::before,
+  #table-workorder td:is([data-column="agent"], [data-column="planned"], [data-column="ran"],
+  [data-column="accounted"])::before { content: attr(data-label) ': '; }
 }
 
 /* A record's heading takes the focus as its screen or its window opens, which is where

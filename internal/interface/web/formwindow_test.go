@@ -16,7 +16,7 @@ var openWhereItStands = map[string]string{
 	"form-organisation": "a screen of its own, which the bar leads to from every other and an address names",
 	"form-contact":      "a screen of its own, which the bar leads to from every other and an address names",
 	"form-change":       "a screen of its own, which the bar leads to from every other and an address names",
-	"form-workorder":    "a work order of the change open on its page, beside the change's others",
+	"form-workorder":    "a screen of its own, which its change leads to and an address names",
 }
 
 // correctedOnly names the forms in a window that only ever correct, so that no

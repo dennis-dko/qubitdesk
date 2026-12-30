@@ -70,7 +70,7 @@ func TestAChangeIsReadOnAScreenOfItsOwn(t *testing.T) {
 		p.waitEvaluates("the change "+when, whereTheReaderIs, "change #changes/1 | change-heading | Replace the core switch – "+said.Name+" – QubitDesk")
 		p.waitEvaluates("how it is headed "+when, `document.querySelector('#change-heading').textContent`, said.Name+" – Replace the core switch")
 		p.waitEvaluates("the work orders "+when, `document.querySelector('#change-workorders h2').textContent + ': ' +
-			[...document.querySelectorAll('#table-workorder tbody tr')].map((row) => row.cells[1].textContent).join(', ')`,
+			[...document.querySelectorAll('#table-workorder [data-column="title"] a')].map((link) => link.textContent).join(', ')`,
 			"Work orders (2): Rack the new one, Tell the offices")
 	}
 
@@ -284,8 +284,8 @@ func TestAChangeIsDuplicatedWithItsWorkOrders(t *testing.T) {
 
 	const (
 		says   = " | 4 high | 4 high | 4 high | System Administrator | nobody |  |  | Rack 4, at the top.\nAt night. | It is out of support."
-		orders = `[...document.querySelectorAll('#table-workorder tbody tr')].map((row) => [...row.cells].slice(1, 3).concat(row.cells[5])
-			.map((cell) => cell.textContent).join(' ')).join(' | ')`
+		orders = `[...document.querySelectorAll('#table-workorder tbody tr')].map((row) => ['title"] a', 'state"]', 'planned"]']
+			.map((part) => row.querySelector('[data-column="' + part)?.textContent).join(' ')).join(' | ')`
 		offered = `(({ elements }) => [document.querySelector('#change-orders').checkVisibility() && document.querySelector('#change-orders-said').textContent,
 			elements.withOrders.checked, document.querySelector('#change-plan').checkVisibility(), elements.planDay.value, elements.planTime.value].join(' | '))(document.querySelector('#form-change'))`
 	)
@@ -313,11 +313,11 @@ func TestAChangeIsDuplicatedWithItsWorkOrders(t *testing.T) {
 	p.waitForText("#toast", "Change added")
 	p.waitEvaluates("where that leads", screenAndAddress, "change #changes/3")
 	p.waitEvaluates("the state of the new one", `document.querySelector('#change-facts dd').textContent`, "requested")
-	p.waitEvaluates("its work orders", orders, "Rack the new one created 05/06/2031, 06:30 PM to 05/06/2031, 08:30 PM | Tell the offices created –")
+	p.waitEvaluates("its work orders", orders, "Rack the new one created 05/06/2031, 06:30 PM to 08:30 PM | Tell the offices created –")
 
 	p.goToAddress("changes/1")
 	p.waitForText("#change-heading", "Replace the core switch")
-	p.waitEvaluates("the work orders of the one it is like", orders, "Rack the new one created 03/03/2031, 09:00 PM to 03/03/2031, 11:00 PM | Tell the offices created –")
+	p.waitEvaluates("the work orders of the one it is like", orders, "Rack the new one created 03/03/2031, 09:00 PM to 11:00 PM | Tell the offices created –")
 
 	p.run("one like it without them", p.click("#change-copy"), chromedp.WaitVisible("#form-change", chromedp.ByID),
 		chromedp.Click(`#change-orders .switch`, chromedp.ByQuery))
@@ -438,7 +438,7 @@ func TestAChangeIsChangedByWhoeverWorksOnThem(t *testing.T) {
 	p.goToAddress("changes/1")
 	p.waitForText("#change-heading", "Replace the core switch")
 
-	if offers := p.actionsOffered("#change-actions"); !slices.Equal(offers, []string{"Edit", "Duplicate", "Edit links", "Delete"}) {
+	if offers := p.actionsOffered("#change-actions"); !slices.Equal(offers, []string{"Edit", "Duplicate", "New work order", "Edit links", "Delete"}) {
 		t.Errorf("whoever works on the changes is offered %q at one", offers)
 	}
 
@@ -449,7 +449,7 @@ func TestAChangeIsChangedByWhoeverWorksOnThem(t *testing.T) {
 	p.waitForText("#change-heading", "Replace the core switch")
 	p.waitForText("#table-workorder tbody", "Rack the new one")
 
-	for _, control := range []string{"#change-actions", "#form-change-move", "#form-change-link", "#workorder-new", "#create"} {
+	for _, control := range []string{"#change-actions", "#form-change-move", "#form-change-link", "#create"} {
 		if p.visible(control) {
 			t.Errorf("whoever only reads the changes is offered %s", control)
 		}

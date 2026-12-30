@@ -222,10 +222,9 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 			fmt.Sprintf(`void document.querySelector(%s)?.click()`, jsString(opener)), nil))
 	}
 
-	// A work order's row is drawn only once its change has been read, and the
-	// forms that stand on a screen of their own are gone to one after another, so
-	// one script waits for each in turn, rather than a click on what is not there
-	// yet.
+	// The forms that stand on a screen of their own are gone to one after another,
+	// so one script waits for each in turn, rather than a click on what is not
+	// there yet.
 	scripted := []string{"form-workorder", "form-change", "form-asset", "form-faq-article", "form-organisation", "form-contact", "form-ticket"}
 
 	var opened bool
@@ -233,7 +232,7 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 	p.awaitJSON(`(async () => {
 		const change = (await api('/changes')).items[0].id;
 		await openChange(change);
-		document.querySelector('#table-workorder tbody button.link').click();
+		await correctWorkOrder(change, openChangeShown.orders[0].id);
 		await correctChange(change);
 		await correctAsset((await api('/cmdb/items')).items[0].id);
 		await correctFAQArticle((await api('/faq/articles')).items[0].id);

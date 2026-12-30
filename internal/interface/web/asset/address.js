@@ -410,6 +410,8 @@ const SAID_ON_THE_TAB = {
   'faq-article-form': () => onTheTab(faqArticleCorrected, faqArticleName) || t('faq.newArticle', 'New FAQ article'),
   change: () => onTheTab(openChangeShown, changeName),
   'change-form': () => onTheTab(changeCorrected, changeName) || t('itsmchange.newChange', 'New change'),
+  'workorder-form': () => onTheTab(workOrderCorrected, (number) => fillIn(t('workorder.edit', 'Work order {0}'), [number]))
+    || t('workorder.new', 'New work order'),
   'portal-ticket': () => onTheTab(portalTicketShown, ticketName),
   bulk: () => bulkTitle(),
 };

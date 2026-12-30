@@ -471,8 +471,7 @@ function fmtRecently(iso) {
 
   if (day !== today && day !== yesterday) return fmtMoment(iso);
 
-  const time = new Intl.DateTimeFormat(activeLocale(), { hour: '2-digit', minute: '2-digit', timeZone: zone })
-    .format(new Date(iso));
+  const time = fmtTimeOfDay(iso);
 
   return day === today ? time
     : `${new Intl.RelativeTimeFormat(activeLocale(), { numeric: 'auto' }).format(-1, 'day')}, ${time}`;

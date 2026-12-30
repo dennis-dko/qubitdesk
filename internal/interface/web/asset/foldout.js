@@ -20,10 +20,11 @@ function outUnder(table) {
 
 /**
  * The cell at the end of a line with the arrow that folds out what the line has to say, and
- * away again. `read` brings it and `draw` makes of it what stands under the line.
+ * away again. `read` brings it and `draw` makes of it what stands under the line. What else can
+ * be done with the line stands before the arrow, as `actions`.
  */
-function foldOutCell(table, line, { title, name, read, draw }) {
-  return el('td', { class: 'actions' }, el('button', {
+function foldOutCell(table, line, { title, name, read, draw }, ...actions) {
+  return el('td', { class: 'actions' }, ...actions, el('button', {
     type: 'button',
     class: 'lane-fold',
     title,

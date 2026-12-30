@@ -2759,6 +2759,13 @@ function fmtMoment(iso, zoned = false) {
   }).format(at);
 }
 
+/** The time of day of a moment, as the reader writes one, where its day is said already. */
+function fmtTimeOfDay(iso) {
+  return new Intl.DateTimeFormat(activeLocale(), {
+    hour: '2-digit', minute: '2-digit', timeZone: me.user?.effectiveTimezone || undefined,
+  }).format(new Date(iso));
+}
+
 /**
  * A figure with two decimal places, written the way the reader writes one.
  *
@@ -3235,6 +3242,7 @@ const THINGS = {
   organisations: () => t('things.organisations', 'Organisations'),
   contacts: () => t('things.contacts', 'Contacts'),
   assets: () => t('things.assets', 'Assets'),
+  workOrders: () => t('things.workOrders', 'Work orders'),
   mailboxes: () => t('things.mailboxes', 'Mailboxes'),
   mailfilters: () => t('things.mailfilters', 'Mail filters'),
   mailoauth: () => t('things.mailoauth', 'Sign-in profiles'),
@@ -3330,13 +3338,16 @@ const ROW_ACTION_ICONS = {
 function foldRowActions(rows) {
   const cells = rows.map((row) => [...(row.cells ?? [])].find((cell) => cell.classList.contains('actions')))
     .filter(Boolean);
-  const actionsOf = (cell) => [...cell.children].filter((node) => node.matches('button'));
+  const actionsOf = (cell) => [...cell.children].filter((node) => node.matches('button:not([data-fold-out])'));
 
   if (!cells.some((cell) => actionsOf(cell).length > 1)) return;
 
   for (const cell of cells) {
+    const row = cell.closest('tr');
     const actions = actionsOf(cell);
-    if (actions.length) cell.append(...rowMenu(cell.closest('tr'), actions));
+
+    // Before the arrow that folds the line out, which stays at the line's end.
+    if (actions.length) for (const part of rowMenu(row, actions)) cell.insertBefore(part, arrowOf(row));
   }
 }
 
@@ -5307,6 +5318,12 @@ function setDateField(native, iso) {
 
   native.value = iso ?? '';
   native.dispatchEvent(new Event('change'));
+}
+
+/** Has a date field be one that has to be filled in, or no longer: the box that is seen as well, or the browser points at the one that is not. */
+function needDateField(native, needed) {
+  native.required = needed;
+  $('.date-shown', native.closest('.date-wrap')).required = needed;
 }
 
 function calendarIcon() {
@@ -11125,9 +11142,6 @@ const itsmChangeLists = {
   categories: [], impacts: [], priorities: [], states: [], orderStates: [], orderTypes: [], people: [],
 };
 
-/** The work order open in its form, or null while the form adds one or is closed. */
-let workOrderShown = null;
-
 /**
  * The people a field can name, as choices: those who may work on changes for a
  * manager or a builder, anybody who may see them for a work order's agent -
@@ -11145,19 +11159,20 @@ function peopleChoices(working, kept, keptName) {
   return people;
 }
 
-/** From when to when something is planned or ran, since when where it goes on, or a dash. */
+/** From when to when something is planned or ran, the day said once where it is the same, since when where it goes on, or a dash. */
 function momentSpan(start, end) {
-  if (start && end) return fillIn(t('itsmchange.span', '{0} to {1}'), [fmtMoment(start), fmtMoment(end)]);
-  if (start) return fillIn(t('workorder.since', 'since {0}'), [fmtMoment(start)]);
+  if (!start) return '–';
+  if (!end) return fillIn(t('workorder.since', 'since {0}'), [fmtMoment(start)]);
 
-  return '–';
+  const [from, to] = [start, end].map((moment) => dayAndTimeIn(moment, readerZone()).day);
+
+  return fillIn(t('itsmchange.span', '{0} to {1}'), [fmtMoment(start), from === to ? fmtTimeOfDay(end) : fmtMoment(end)]);
 }
 
 /**
  * Fills the changes' screens for whoever may read changes: the lists a change and
  * its work orders pick from, the people they can name, the page of changes,
- * and the open change, read again - unless somebody is writing in one of its work
- * orders.
+ * and the open change, read again.
  */
 async function loadItsmChanges() {
   if (!can('changes:read')) return;
@@ -11184,7 +11199,7 @@ async function loadItsmChanges() {
 
   await loadItsmChangePage();
 
-  if (!$('#view-change').hidden && openChangeShown && !beingEdited($('#form-workorder'))) await readTheChangeAgain(openChangeShown.id);
+  if (!$('#view-change').hidden && openChangeShown) await readTheChangeAgain(openChangeShown.id);
 }
 
 /** Reads the page of changes the filter asks for, and draws it. */
@@ -11218,200 +11233,6 @@ function itsmChangeRow(change) {
   );
 }
 
-/** Draws the open change's work orders, in the order of its plan. */
-function drawWorkOrders(orders) {
-  fillTable($('#table-workorder tbody'), orders.map(workOrderRow), 8, t('workorder.empty', 'No work orders yet.'));
-  $('.beside-count', $('#change-workorders')).textContent = `(${fmtCount(orders.length)})`;
-}
-
-/** One work order as a row of its change's table. */
-function workOrderRow(order) {
-  return el('tr', {},
-    el('td', { class: 'num', text: String(order.number) }),
-    el('td', { class: 'text' },
-      el('button', { type: 'button', class: 'link', text: order.title, onclick: () => openWorkOrder(order) })),
-    el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.orderStates, order.stateId)),
-    el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.orderTypes, order.workOrderTypeId)),
-    el('td', { class: 'text', text: order.agentName || '–' }),
-    el('td', { text: momentSpan(order.plannedStartAt, order.plannedEndAt) }),
-    el('td', { text: momentSpan(order.actualStartAt, order.actualEndAt) }),
-    el('td', { class: 'num', text: fillIn(t('ticket.minutes', '{0} minutes'), [order.accountedMinutes]) }),
-  );
-}
-
-/**
- * Fills the work order form from a work order, or empty and of the default
- * type for a new one. Its state offers where it stands and where the machine
- * lets it go from there.
- */
-function fillWorkOrderForm(form, order) {
-  const choose = { labelKey: 'label', valueKey: 'value' };
-  const states = order ? [order.stateId, ...(order.nextStateIds ?? [])] : [];
-
-  fillSelect(form.elements.workOrderTypeId,
-    catalogChoices(stillOffered(itsmChangeLists.orderTypes, order?.workOrderTypeId)), choose);
-  fillSelect(form.elements.agentId, peopleChoices(false, order?.agentId, order?.agentName),
-    { ...choose, placeholder: t('ticket.nobody', 'nobody') });
-  fillSelect(form.elements.stateId,
-    states.map((id) => ({ value: String(id), label: catalogEntryTitle(itsmChangeLists.orderStates, id) })), choose);
-
-  const plain = itsmChangeLists.orderTypes.find((entry) => entry.name === 'workorder')?.id;
-
-  form.elements.workOrderTypeId.value = String(order?.workOrderTypeId ?? plain ?? '');
-  form.elements.agentId.value = order?.agentId ? String(order.agentId) : '';
-  form.elements.stateId.value = order ? String(order.stateId) : '';
-  form.elements.title.value = order?.title ?? '';
-  form.elements.instruction.value = order?.instruction ?? '';
-  form.elements.report.value = order?.report ?? '';
-  form.elements.plannedMinutes.value = order ? String(order.plannedMinutes) : '';
-  form.elements.minutes.value = '';
-
-  for (const moment of ['plannedStart', 'plannedEnd', 'actualStart', 'actualEnd']) holdMoment(form, moment, order?.[`${moment}At`]);
-}
-
-/** Opens the form for a new work order of the open change, without the report a new one has nothing for. */
-function startWorkOrder() {
-  const form = $('#form-workorder');
-
-  resetWorkOrderForm();
-  form.hidden = false;
-  fillWorkOrderForm(form, null);
-  form.scrollIntoView({ block: 'nearest' });
-  form.elements.title.focus();
-}
-
-/**
- * Opens a work order in its form: all of it for whoever may work on changes,
- * the report alone for its agent - whom the server lets write nothing else -
- * and read only for anybody else.
- */
-function openWorkOrder(order) {
-  const form = $('#form-workorder');
-  const plans = can('changes:write');
-  const reports = plans || (Boolean(order.agentId) && order.agentId === me.user?.id);
-
-  resetWorkOrderForm();
-  workOrderShown = order;
-  form.hidden = false;
-  form.elements.id.value = String(order.id);
-  fillWorkOrderForm(form, order);
-
-  $('#workorder-plan').disabled = !plans;
-  $('#workorder-report').hidden = false;
-  $('#workorder-report').disabled = !reports;
-  $('#workorder-submit').hidden = !reports;
-  $('#workorder-delete').hidden = !plans;
-
-  // Drawn rather than declared with a key, because it carries the work
-  // order's number; see editRole for why the key has to come off.
-  const heading = $('#workorder-form-title');
-  delete heading.dataset.i18n;
-  delete heading.dataset.i18nSource;
-
-  redrawable('workOrderFormTitle', () => {
-    heading.textContent = fillIn(t('workorder.edit', 'Work order {0}'), [order.number]);
-  });
-
-  swapTheLabel($('#workorder-submit'), 'workorder.save', 'Save the work order');
-  form.scrollIntoView({ block: 'nearest' });
-}
-
-/**
- * Writes the work order: a new one of the open change, or what the open one
- * says now - only what the reader may write of it, so that its agent's report
- * is not refused for the plan beside it.
- */
-async function saveWorkOrder(form) {
-  if (!openChangeShown) return;
-
-  const changeId = openChangeShown.id;
-  const order = workOrderShown;
-  const moments = (startField, endField, startKey, endKey, clearKey) => {
-    const [start, end] = [momentSaid(form, startField), momentSaid(form, endField)];
-
-    if (!start && !end) return { [clearKey]: true };
-
-    return { ...(start ? { [startKey]: start } : {}), ...(end ? { [endKey]: end } : {}) };
-  };
-  const body = {};
-
-  if (!$('#workorder-plan').disabled) {
-    const agent = Number(form.elements.agentId.value) || 0;
-
-    Object.assign(body, {
-      title: form.elements.title.value,
-      instruction: form.elements.instruction.value,
-      workOrderTypeId: Number(form.elements.workOrderTypeId.value) || 0,
-      plannedMinutes: Number(form.elements.plannedMinutes.value) || 0,
-      ...(agent ? { agentId: agent } : { clearAgent: true }),
-      ...moments('plannedStart', 'plannedEnd', 'plannedStartAt', 'plannedEndAt', 'clearPlanned'),
-    });
-  }
-
-  if (order && !$('#workorder-report').disabled) {
-    const state = Number(form.elements.stateId.value) || 0;
-
-    Object.assign(body, {
-      report: form.elements.report.value,
-      minutes: Number(form.elements.minutes.value) || 0,
-      ...(state && state !== order.stateId ? { stateId: state } : {}),
-      ...moments('actualStart', 'actualEnd', 'actualStartAt', 'actualEndAt', 'clearActual'),
-    });
-  }
-
-  await mutate(() => api(order ? `/work-orders/${order.id}` : `/changes/${changeId}/work-orders`,
-    { method: order ? 'PUT' : 'POST', body: JSON.stringify(body) }),
-  order ? t('msg.workOrderSaved', 'Work order saved') : t('msg.workOrderAdded', 'Work order added'),
-  async () => {
-    resetWorkOrderForm();
-    await readTheChangeAgain(changeId);
-    await loadItsmChangePage();
-  });
-}
-
-/** Deletes the open work order, once asked. */
-async function deleteWorkOrder() {
-  const order = workOrderShown;
-  if (!order || !openChangeShown) return;
-
-  const changeId = openChangeShown.id;
-  const sure = await confirmDialog({
-    title: t('workorder.deleteTitle', 'Delete the work order?'),
-    text: fillIn(t('workorder.deleteText', '{0} goes, with its report and the time accounted on it.'),
-      [order.title]),
-    confirmLabel: t('workorder.deleteConfirm', 'Delete it'),
-  });
-
-  if (!sure) return;
-
-  await mutate(() => api(`/work-orders/${order.id}`, { method: 'DELETE' }),
-    t('msg.workOrderDeleted', 'Work order deleted'),
-    async () => {
-      resetWorkOrderForm();
-      await readTheChangeAgain(changeId);
-      await loadItsmChangePage();
-    });
-}
-
-/** Puts the work order form back to adding one, empty and closed. */
-function resetWorkOrderForm() {
-  const form = $('#form-workorder');
-
-  form.reset();
-  form.elements.id.value = '';
-  delete form.dataset.editing;
-  workOrderShown = null;
-  $('#workorder-plan').disabled = false;
-  $('#workorder-report').disabled = false;
-  $('#workorder-report').hidden = true;
-  stopRedrawing('workOrderFormTitle');
-  swapTheLabel($('#workorder-form-title'), 'workorder.create', 'Add a work order');
-  swapTheLabel($('#workorder-submit'), 'workorder.add', 'Add the work order');
-  $('#workorder-submit').hidden = false;
-  $('#workorder-delete').hidden = true;
-  form.hidden = true;
-}
-
 function wireItsmChanges() {
   const filter = $('#form-itsmchange-filter');
   const reload = () => loadItsmChangePage().catch((err) => toastFailure(err));
@@ -11437,11 +11258,7 @@ function wireItsmChanges() {
 
   wireOpenChange();
   wireChangeForm();
-
-  $('#workorder-new').addEventListener('click', startWorkOrder);
-  $('#form-workorder').addEventListener('submit', (e) => { e.preventDefault(); saveWorkOrder(e.target); });
-  $('#workorder-close').addEventListener('click', resetWorkOrderForm);
-  $('#workorder-delete').addEventListener('click', () => deleteWorkOrder());
+  wireWorkOrderForm();
 }
 
 // ----------------------------------------------------------------- tickets
@@ -16888,7 +16705,8 @@ function forgetTheLastAccount() {
   Object.keys(itsmChangeLists).forEach((list) => { itsmChangeLists[list] = []; });
   forgetTheOpenChange();
   resetChangeForm();
-  $('#change-form-title').textContent = '';
+  resetWorkOrderForm();
+  for (const said of ['#change-form-title', '#workorder-form-title', '#workorder-of', '#workorder-facts']) $(said).replaceChildren();
   $('#form-itsmchange-filter').reset();
   closePublishedFAQ('portal');
   $('#form-portal-faq').reset();

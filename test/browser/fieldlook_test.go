@@ -260,6 +260,13 @@ func TestADayAndItsTimeAreOneField(t *testing.T) {
 	p.goToAddress("changes/new")
 	p.waitShown("#form-change .box-pair")
 	expect("in German, in the form for a change,", "#form-change", "Gewünscht für | Gewünscht für, Uhrzeit")
+
+	p.makeThroughTheAPI(`const { id } = await send('/changes', { title: 'Replace the core switch' });
+		await send('/changes/' + id + '/work-orders', { title: 'Rack the new one' });`)
+	p.goToAddress("changes/1/1/edit")
+	p.waitForValue(`#form-workorder [name="id"]`)
+	expect("in the form of a work order,", "#form-workorder", "Geplanter Beginn | Geplanter Beginn, Uhrzeit", "Geplantes Ende | Geplantes Ende, Uhrzeit",
+		"Tatsächlicher Beginn | Tatsächlicher Beginn, Uhrzeit", "Tatsächliches Ende | Tatsächliches Ende, Uhrzeit")
 }
 
 // A form on a screen of its own ends with what is done with it, at its right: giving it up, and
@@ -269,6 +276,7 @@ func TestAFormOnAScreenOfItsOwnEndsWithCancelAndWhatSendsIt(t *testing.T) {
 
 	p := open(t)
 	p.readyAdmin()
+	p.makeThroughTheAPI(`await send('/changes', { title: 'Replace the core switch' });`)
 
 	for _, form := range []struct{ address, selector, want string }{
 		{"tickets/new", "#form-ticket", "Cancel | Open the ticket (submit), 12 apart, 0 from the end"},
@@ -277,6 +285,7 @@ func TestAFormOnAScreenOfItsOwnEndsWithCancelAndWhatSendsIt(t *testing.T) {
 		{"organisations/new", "#form-organisation", "Cancel | Save (submit), 12 apart, 0 from the end"},
 		{"contacts/new", "#form-contact", "Cancel | Save (submit), 12 apart, 0 from the end"},
 		{"changes/new", "#form-change", "Cancel | Save (submit), 12 apart, 0 from the end"},
+		{"changes/1/new", "#form-workorder", "Cancel | Save (submit), 12 apart, 0 from the end"},
 	} {
 		p.goToAddress(form.address)
 		p.waitShown(form.selector)

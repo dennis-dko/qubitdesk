@@ -3539,6 +3539,7 @@
         <div class="row record-actions" id="change-actions" data-perm="changes:write">
           <button type="button" id="change-edit" data-action="edit" data-i18n="record.edit">Edit</button>
           <button type="button" class="secondary" id="change-copy" data-action="copy" data-i18n="record.duplicate">Duplicate</button>
+          <button type="button" class="secondary" id="change-new-workorder" data-action="new-workorder" data-i18n="workorder.new">New work order</button>
           <button type="button" class="secondary" id="change-link" data-action="link" data-i18n="link.edit">Edit links</button>
           <button type="button" class="secondary danger" id="change-delete" data-action="delete" data-i18n="record.delete">Delete</button>
         </div>
@@ -3593,59 +3594,27 @@
         </form>
       </div>
 
-      <!-- The work orders, in the order of the change's plan: planned by whoever may work on
-           changes, and reported on by their agent, who may only see them. -->
+      <!-- The work orders, in the order of the change's plan, each with what is to be done and what
+           was done folded out under its line; see workorder.js. -->
       <details class="card fold-card" id="change-workorders" open>
         <summary><h2><span data-i18n="workorder.title">Work orders</span> <span class="beside-count"></span></h2></summary>
         <div class="table-wrap">
-          <table id="table-workorder">
+          <table id="table-workorder" class="read-down">
             <thead>
               <tr>
-                <th class="num" data-i18n="workorder.number">No.</th>
-                <th data-i18n="field.title">Title</th>
-                <th data-i18n="field.stateId">State</th>
-                <th data-i18n="field.workOrderTypeId">Work order type</th>
-                <th data-i18n="field.agentId">Agent</th>
-                <th data-i18n="itsmchange.planned">Planned</th>
-                <th data-i18n="workorder.ran">Ran</th>
-                <th class="num" data-i18n="workorder.accounted">Accounted</th>
+                <th class="num" data-column="number" data-i18n="workorder.number">No.</th>
+                <th data-column="title" data-i18n="field.title">Title</th>
+                <th data-column="state" data-filter data-i18n="field.stateId">State</th>
+                <th data-column="agent" data-i18n="field.agentId">Agent</th>
+                <th data-column="planned" data-i18n="itsmchange.planned">Planned</th>
+                <th data-column="ran" data-i18n="workorder.ran">Ran</th>
+                <th class="num" data-column="accounted" data-i18n="workorder.accounted">Accounted</th>
+                <th class="actions" data-column="says" data-i18n="field.action">Action</th>
               </tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
-        <div class="row" data-perm="changes:write">
-          <button type="button" id="workorder-new" data-i18n="workorder.new">Add a work order</button>
-        </div>
-        <form method="post" id="form-workorder" class="form" hidden>
-          <h4 id="workorder-form-title" data-i18n="workorder.create">Add a work order</h4>
-          <input type="hidden" name="id">
-          <fieldset id="workorder-plan">
-            <div class="form-grid">
-              <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="250" required></label>
-              <label data-i18n="field.workOrderTypeId">Work order type<select name="workOrderTypeId"></select></label>
-              <label data-i18n="field.agentId">Agent<select name="agentId"></select></label>
-              <label data-i18n="field.plannedStartAt">Planned start<span class="box-pair"><input type="date" name="plannedStartDay"><input type="time" name="plannedStartTime"></span></label>
-              <label data-i18n="field.plannedEndAt">Planned end<span class="box-pair"><input type="date" name="plannedEndDay"><input type="time" name="plannedEndTime"></span></label>
-              <label data-i18n="field.plannedMinutes">Planned effort (minutes)<input type="number" name="plannedMinutes" min="0" max="527040" step="1"></label>
-              <label class="wide" data-i18n="field.instruction">Instruction<textarea name="instruction" rows="3" maxlength="50000"></textarea></label>
-            </div>
-          </fieldset>
-          <fieldset id="workorder-report" hidden>
-            <div class="form-grid">
-              <label data-i18n="field.stateId">State<select name="stateId"></select></label>
-              <label data-i18n="field.actualStartAt">Actual start<span class="box-pair"><input type="date" name="actualStartDay"><input type="time" name="actualStartTime"></span></label>
-              <label data-i18n="field.actualEndAt">Actual end<span class="box-pair"><input type="date" name="actualEndDay"><input type="time" name="actualEndTime"></span></label>
-              <label data-i18n="workorder.account">Account (minutes)<input type="number" name="minutes" min="0" max="1440" step="1"></label>
-              <label class="wide" data-i18n="field.report">Report<textarea name="report" rows="3" maxlength="50000"></textarea></label>
-            </div>
-          </fieldset>
-          <div class="row">
-            <button type="submit" id="workorder-submit" data-i18n="workorder.add">Add the work order</button>
-            <button type="button" class="secondary" id="workorder-close" data-i18n="workorder.close">Close</button>
-            <button type="button" class="danger" id="workorder-delete" hidden data-i18n="workorder.delete">Delete the work order</button>
-          </div>
-        </form>
       </details>
     </section>
 
@@ -3684,6 +3653,52 @@
         <div class="row form-end">
           <button type="button" class="secondary" id="change-cancel" data-i18n="action.cancel">Cancel</button>
           <button type="submit" id="change-submit" data-i18n="action.save">Save</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- The form a work order of a change is made with and corrected in, and one like another: its
+         plan for whoever works on changes, and the report on it for its agent as well; see
+         workorderform.js. -->
+    <section id="view-workorder-form" class="view" hidden>
+      <form method="post" id="form-workorder" class="card form" data-perm="changes:read">
+        <h2 id="workorder-form-title" class="form-name" tabindex="-1"></h2>
+        <p id="workorder-of"></p>
+        <input type="hidden" name="id">
+        <div id="workorder-facts"></div>
+        <div class="form-grid">
+          <fieldset class="form-group" id="workorder-plan">
+            <legend data-i18n="workorder.plan">Plan</legend>
+            <div class="form-grid">
+              <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="250" required></label>
+              <label data-i18n="field.workOrderTypeId">Work order type<select name="workOrderTypeId"></select></label>
+              <label data-i18n="field.agentId">Agent<select name="agentId"></select></label>
+              <label data-i18n="field.plannedMinutes">Planned effort (minutes)<input type="number" name="plannedMinutes" min="0" max="527040" step="1"></label>
+              <label data-i18n="field.plannedStartAt">Planned start<span class="box-pair"><input type="date" name="plannedStartDay"><input type="time" name="plannedStartTime"></span></label>
+              <label data-i18n="field.plannedEndAt">Planned end<span class="box-pair"><input type="date" name="plannedEndDay"><input type="time" name="plannedEndTime"></span></label>
+              <label class="wide" data-i18n="field.instruction">Instruction<textarea name="instruction" rows="5" maxlength="50000"></textarea></label>
+            </div>
+          </fieldset>
+          <fieldset class="form-group" id="workorder-report">
+            <legend data-i18n="workorder.carriedOut">Carried out</legend>
+            <div class="form-grid">
+              <label data-i18n="field.stateId">State<select name="stateId"></select></label>
+              <label data-i18n="field.actualStartAt">Actual start<span class="box-pair"><input type="date" name="actualStartDay"><input type="time" name="actualStartTime"></span></label>
+              <label data-i18n="field.actualEndAt">Actual end<span class="box-pair"><input type="date" name="actualEndDay"><input type="time" name="actualEndTime"></span></label>
+              <div class="with-help">
+                <label data-i18n="workorder.account">Account (minutes)<input type="number" name="minutes" min="0" max="1440" step="1"></label>
+                <button type="button" class="help-mark" popovertarget="workorder-account-help" data-i18n-aria="workorder.accountHelp" aria-label="What becomes of the minutes">?</button>
+                <div class="help-text" id="workorder-account-help" popover>
+                  <p id="workorder-accounted"></p>
+                </div>
+              </div>
+              <label class="wide" data-i18n="field.report">Report<textarea name="report" rows="5" maxlength="50000"></textarea></label>
+            </div>
+          </fieldset>
+        </div>
+        <div class="row form-end">
+          <button type="button" class="secondary" id="workorder-cancel" data-i18n="action.cancel">Cancel</button>
+          <button type="submit" id="workorder-submit" data-i18n="action.save">Save</button>
         </div>
       </form>
     </section>
@@ -5020,6 +5035,8 @@
   <script src="/customerform.js"></script>
   <script src="/change.js"></script>
   <script src="/changeform.js"></script>
+  <script src="/workorder.js"></script>
+  <script src="/workorderform.js"></script>
   <script src="/bulkkind.js"></script>
   <script src="/bulk.js"></script>
   <script src="/portal.js"></script>
