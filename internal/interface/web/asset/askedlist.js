@@ -1,8 +1,8 @@
 'use strict';
 
 /*
- * A list that shows what it is asked for: what stands beside it to be picked, the search for
- * words over it, its headings and its address.
+ * A list that shows what it is asked for: what stands beside it to be picked, the search over it
+ * with its criteria, its headings and its address.
  */
 
 /** What a query asks for, as text that is the same for two asking the same, but for what is put `aside`. */
@@ -20,14 +20,35 @@ function countedIn(breakdown) {
 }
 
 /**
+ * Chooses a value in one of a search's criteria, and offers it for as long as it is asked for where
+ * the box does not: several at once, or one that only a link or a chart asks for. `called` says one
+ * of them in words.
+ */
+function chooseInPassing(select, value, called) {
+  select.querySelector('[data-passing]')?.remove();
+
+  if (value && ![...select.options].some((option) => option.value === value)) {
+    select.append(el('option', { value, 'data-passing': '', text: value.split(',').map(called).join(', ') }));
+  }
+
+  select.value = value;
+}
+
+/** Shows the criteria of a search, or puts them away. */
+function showTheCriteria(search, open) {
+  $('.search-criteria', search).hidden = !open;
+  $('[data-criteria]', search).setAttribute('aria-expanded', String(open));
+}
+
+/**
  * AskedList is a list of records the server finds for one query, the listing's own parameters.
  * Every way of asking puts its query in the place of the last one, and the line marked beside
  * the list, the words in its search, what it is called and its address are read off that query,
  * so that no two of them can say something different.
  *
- * Its parts are found on its place's screen by what they are: the search with its box `q`, the
- * table paged on the server, and in that table's card the heading, the sentence under it and the
- * button that looks for the words in every line.
+ * Its parts are found on its place's screen by what they are: the search with its box `q` and the
+ * boxes of its criteria, the table paged on the server, and in that table's card the heading, the
+ * sentence under it and the button that looks for the words in every line.
  */
 class AskedList {
   /**
@@ -42,12 +63,14 @@ class AskedList {
    *   and `by`, the parameter they are told apart by;
    * - `narrows`, what else a line can be narrowed by, each parameter with what a value of it is
    *   called;
+   * - `offers`, the criteria of its search, which narrow a line as well: each parameter with the
+   *   choices of the box that is named after it;
    * - `row`, a record as a row under the headings, `counted`, how many there are in words, and
    *   `nothing`, why there is none;
    * - `read`, what reads the page and whatever stands beside it.
    */
   constructor(its) {
-    Object.assign(this, { falls: false }, its);
+    Object.assign(this, { falls: false, narrows: {}, offers: {} }, its);
 
     /** What it is asked for, or null for what it opens with. */
     this.asked = null;
@@ -64,34 +87,56 @@ class AskedList {
   /** What it is asked for, without its order and its page. */
   get query() { return new URLSearchParams(this.asked ?? this.opensWith); }
 
+  /** The parameters a line can be narrowed by. */
+  get narrowing() { return [...Object.keys(this.narrows), ...Object.keys(this.offers)]; }
+
   /** The line that stands for a value of what they are told apart by. */
   lineOf(value) {
     return value ? this.lines().find(({ asks }) => new URLSearchParams(asks).get(this.by) === value) : undefined;
   }
 
   /**
-   * The line whose records it shows, all of them or narrowed, or in which it looks for words;
-   * nothing where it is asked for anything further.
+   * The line whose records it shows, all of them or narrowed, or in which it looks for words -
+   * where several could be, the one that says the most of what it is asked for; nothing where it
+   * looks for words in every line, or is asked for anything further.
    */
   get line() {
     const { query, by } = this;
-    const narrowed = ['q', ...Object.keys(this.narrows)];
-    const lineFor = (aside) => this.lines().find(({ asks }) => askedFor(asks) === askedFor(query, aside));
+    const aside = ['q', ...this.narrowing];
+    const own = ({ asks }) => [...new URLSearchParams(asks)];
 
-    return lineFor(['q']) ?? lineFor(narrowed)
-      ?? (askedFor(query, [by, ...narrowed]) ? undefined : this.lineOf(query.get(by)));
+    const [most] = this.lines()
+      .filter((line) => (line.asks || !query.has('q')) && askedFor(line.asks, aside) === askedFor(query, aside)
+        && own(line).every(([name, value]) => query.get(name) === value))
+      .sort((a, b) => own(b).length - own(a).length);
+
+    return most ?? (askedFor(query, [by, ...aside]) ? undefined : this.lineOf(query.get(by)));
   }
 
   /** What it shows, in words: a line, or that it was searched for and in which line, and what narrows that. */
   get called() {
-    const { line, query, narrows } = this;
+    const { line, query, narrowing } = this;
     const own = new URLSearchParams(line?.asks);
-    const names = Object.keys(narrows);
-    const aLine = line && askedFor(own, names) === askedFor(query, names);
-    const further = names.filter((name) => query.has(name) && query.get(name) !== own.get(name));
+    const aLine = line && askedFor(own, narrowing) === askedFor(query, narrowing);
+    const further = narrowing.filter((name) => query.has(name) && query.get(name) !== own.get(name));
 
-    return [aLine ? '' : t('search.found', 'Search result'), line?.name, ...further.map((name) => narrows[name](query.get(name)))]
+    return [aLine ? '' : t('search.found', 'Search result'), line?.name, ...further.map((name) => this.narrowedBy(name))]
       .filter(Boolean).join(' · ');
+  }
+
+  /** What it is narrowed by, in words: what is chosen of a criterion behind the name of its box. */
+  narrowedBy(name) {
+    const asked = this.query.get(name);
+    if (this.narrows[name]) return this.narrows[name](asked);
+
+    const box = this.search.elements[name].closest('label');
+
+    return `${leadingText(box).trim()}: ${asked.split(',').map((value) => this.choiceCalled(name, value)).join(', ')}`;
+  }
+
+  /** A value of a criterion in words, as its box offers it. */
+  choiceCalled(name, value) {
+    return this.offers[name]().find((choice) => choice.value === value)?.label ?? `#${value}`;
   }
 
   /**
@@ -154,13 +199,25 @@ class AskedList {
 
   /**
    * Looks for words in the line marked, or in every one where none is, or it is to be `everywhere`.
-   * What the line itself leaves out is found too, and without words that line is back.
+   * What the line itself leaves out is found too, and without words that line is back. Either is
+   * narrowed by the criteria chosen while those are on show: put away, they are asked for no
+   * longer, because what cannot be seen would narrow a search without a word.
    */
   lookFor(words, { everywhere = false } = {}) {
-    const value = everywhere ? null : this.query.get(this.by);
-    if (!words) return this.show(this.lineOf(value)?.asks ?? null);
+    const { by, offers, search } = this;
+    const value = everywhere ? null : this.query.get(by);
+    const asks = new URLSearchParams(words ? { ...(value ? { [by]: value } : {}), q: words } : this.line?.asks ?? this.opensWith);
 
-    return this.show(new URLSearchParams({ ...(value ? { [this.by]: value } : {}), q: words }).toString());
+    if ($('.search-criteria:not([hidden])', search)) {
+      for (const name of Object.keys(offers)) {
+        const chosen = search.elements[name].value;
+
+        if (chosen) asks.set(name, chosen);
+        else asks.delete(name);
+      }
+    }
+
+    return this.show(asks.toString());
   }
 
   /** What it is asked for in the order its headings stand for. */
@@ -219,11 +276,24 @@ class AskedList {
     $('[data-wider]', this.card).hidden = !(this.query.has('q') && this.query.has(this.by));
   }
 
-  /** Marks the line it shows or looks for words in. */
+  /** Marks the line it shows or looks for words in, and shows its criteria in their boxes. */
   mark() {
-    const asks = this.line?.asks;
+    const { line, query, search } = this;
 
-    markWhatIsPicked(this.screen, (query) => query === asks);
+    markWhatIsPicked(this.screen, (asks) => asks === line?.asks);
+
+    for (const name of Object.keys(this.offers)) {
+      chooseInPassing(search.elements[name], query.get(name) ?? '', (value) => this.choiceCalled(name, value));
+    }
+  }
+
+  /** Fills the boxes of its criteria, once what they are filled from was read. */
+  offer() {
+    for (const [name, choices] of Object.entries(this.offers)) {
+      fillSelect(this.search.elements[name], choices(), { placeholder: t('search.any', 'any'), labelKey: 'label', valueKey: 'value' });
+    }
+
+    this.mark();
   }
 
   /** Puts it back to how it opens, for whoever signs in next. */
@@ -231,6 +301,7 @@ class AskedList {
     this.asked = null;
     $('.list-said > p', this.card).textContent = '';
     $('[data-wider]', this.card).hidden = true;
+    if ($('.search-criteria', this.search)) showTheCriteria(this.search, false);
   }
 
   /** Wires its search and the steps through its pages. */
@@ -251,11 +322,28 @@ class AskedList {
     words.addEventListener('input', () => {
       if (!words.value && this.query.has('q')) this.search.requestSubmit();
     });
+    if ($('.search-criteria', this.search)) this.wireTheCriteria();
 
     // The button goes once it was pressed, and the focus to what it changed.
     $('[data-wider]', this.card).addEventListener('click', () => {
       $('h2', this.card).focus({ preventScroll: true });
       this.lookFor(this.query.get('q'), { everywhere: true });
+    });
+  }
+
+  /** Wires the criteria of its search, each of which is asked for as it is chosen, and what resets them. */
+  wireTheCriteria() {
+    const { search } = this;
+    const { q } = search.elements;
+    const ask = () => this.lookFor(q.value.trim());
+
+    $('[data-criteria]', search).addEventListener('click', () => showTheCriteria(search, $('.search-criteria', search).hidden));
+    $('[data-clear]', search).addEventListener('click', () => {
+      for (const name of Object.keys(this.offers)) search.elements[name].value = '';
+      ask();
+    });
+    search.addEventListener('change', (e) => {
+      if (e.target !== q) ask();
     });
   }
 }

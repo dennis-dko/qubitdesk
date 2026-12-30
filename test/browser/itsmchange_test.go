@@ -69,8 +69,8 @@ func TestAChangeIsCarriedOutInWorkOrdersOnTheChangesScreen(t *testing.T) {
 	p.settleWelcome()
 
 	p.run("open the changes as the agent", p.click(`.tab[data-view="changes"]`),
-		chromedp.WaitVisible("#itsmchange-card", chromedp.ByID))
-	p.pressRowOf("#table-itsmchange", "Replace the core switch")
+		chromedp.WaitVisible("#change-list-card", chromedp.ByID))
+	p.pressRowOf("#table-change", "Replace the core switch")
 	p.waitForText("#change-heading", "Replace the core switch")
 	p.waitEvaluates("what the agent can do on the change's screen", `[...document.querySelectorAll('#view-change :is(button, select, input)')]
 		.filter((control) => control.checkVisibility() && !control.closest('thead, .record-head > .row:not(#change-actions)'))

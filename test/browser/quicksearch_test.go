@@ -69,7 +69,7 @@ func TestTheBarSearchesWhatThePlaceOnShowKeeps(t *testing.T) {
 		{"assets", "Assets", "assets", assetSearch, "#table-asset", "Harbour office"},
 		{"customers", "Organisations", "customers", customerSearch, "#table-organisation", "Harbour Logistics"},
 		{"faq", "FAQ", "faq", `#form-faq-search [name="q"]`, "#table-faq", "Harbour network"},
-		{"changes", "Changes", "changes", `#form-itsmchange-filter [name="q"]`, "#table-itsmchange", "Harbour switch"},
+		{"changes", "Changes", "changes", changeSearch, "#table-change", "Harbour switch"},
 		{"tickets", "Tickets", "tickets", ticketSearch, "#table-tickets", "Harbour printer"},
 	} {
 		p.run("go to "+at.view, p.openScreen(at.view))
@@ -96,9 +96,9 @@ func TestTheBarSearchesWhatThePlaceOnShowKeeps(t *testing.T) {
 }
 
 // The bar looks through everything there is of a kind, whatever its list was narrowed to
-// before: another team's tickets, the assets of one class, the articles of one category, or the
-// contacts of the organisations over them and what either's filter leaves. The list is asked for
-// once, and again for the same words, which may find more by then.
+// before: another team's tickets, the assets of one class, the articles of one category, the
+// changes in one state, or the contacts of the organisations over them and what either's filter
+// leaves. The list is asked for once, and again for the same words, which may find more by then.
 func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 	t.Parallel()
 
@@ -158,6 +158,11 @@ func TestTheBarSearchesPastWhatTheListWasNarrowedTo(t *testing.T) {
 		await send('/faq/articles', { categoryId: printers.id, title: 'Harbour printer', body: 'Turn it on.' }); return true;`)
 	search("#table-faq", "/faq/articles", "Harbour printer, Harbour network")
 	p.waitEvaluates("how many articles stand in each category by then", besideTheArticles, "All categories 3 | Misc 2 | Printers 1")
+
+	p.run("the changes in another state", p.openScreen("changes"))
+	p.pickBeside(changePicks, "failed")
+	p.waitForText("#change-list-card .list-said", "failed · 0 changes")
+	search("#table-change", "/changes", "Harbour switch")
 
 	const narrowed = "customers?coupled=true&organisationFilter=airport&contactFilter=pilot"
 
@@ -223,7 +228,7 @@ func TestAnotherKindIsSearchedFromWhereverTheReaderIs(t *testing.T) {
 
 	p.run("type first and choose then", chromedp.SendKeys(barSearch, "harbour", chromedp.ByQuery),
 		p.click("#search-in"), p.click(`#search-in-menu [data-search="change"]`))
-	p.waitEvaluates("the changes found", foundIn("#table-itsmchange"), "Harbour switch")
+	p.waitEvaluates("the changes found", foundIn("#table-change"), "Harbour switch")
 
 	if view := p.currentView(); view != "changes" {
 		t.Errorf("words looked for among the changes show %q", view)

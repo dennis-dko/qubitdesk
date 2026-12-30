@@ -94,7 +94,7 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 	p.shoot(into, "inventory")
 
 	p.showView("changes")
-	p.pressRowOf("#table-itsmchange", "Renew the certificate")
+	p.pressRowOf("#table-change", "Renew the certificate")
 	p.waitForText("#change-heading", "Renew the certificate")
 	p.shootCard(into, "change", "#view-change")
 

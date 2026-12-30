@@ -1392,9 +1392,9 @@
                   </div>
                 </div>
                 <button type="submit" data-i18n="search.now">Search</button>
-                <button type="button" class="secondary" id="ticket-search-more" aria-controls="ticket-search" aria-expanded="false" data-i18n="search.more">More criteria</button>
+                <button type="button" class="secondary" id="ticket-search-more" data-criteria aria-controls="ticket-search" aria-expanded="false" data-i18n="search.more">More criteria</button>
               </div>
-              <div id="ticket-search" hidden>
+              <div id="ticket-search" class="search-criteria" hidden>
                 <div class="grid">
                   <label data-i18n="field.queue">Team<select name="queue"></select></label>
                   <label data-i18n="field.state">State<select name="state"></select></label>
@@ -3496,34 +3496,83 @@
       </div>
     </section>
 
-    <!-- The changes: a page of them by state and
-         words, and the one opened below it with where it stands, the work
-         orders it is carried out in and what it is linked to. -->
+    <!-- The changes: on the left the ones under way and the states, beside them the search with its
+         criteria and a page of the changes, each opened on a screen of its own; see askedlist.js. -->
     <section id="view-changes" class="view" hidden>
-      <div class="card" id="itsmchange-card" data-perm="changes:read">
-        <h2 data-i18n="itsmchange.title">Changes</h2>
-        <p class="muted" data-i18n="itsmchange.hint">Changes to what the organisation runs, each carried out in work orders. A change moves on only as its states allow, and is ranked by its category and impact unless it is given a priority.</p>
-        <form method="post" id="form-itsmchange-filter" class="form">
-          <div class="grid">
-            <label data-i18n="field.stateId">State<select name="state" data-not-an-edit></select></label>
-            <label data-i18n="itsmchange.search">Search<input type="search" name="q" maxlength="255" data-not-an-edit data-i18n-placeholder="itsmchange.searchHint" placeholder="title or number"></label>
+      <div class="lanes">
+        <div class="lane-side" id="change-lane">
+          <details class="card fold-card" id="change-explorer" open>
+            <summary><h2 data-i18n="itsmchange.explorer">Change explorer</h2></summary>
+            <ul class="lane-list" id="change-picks"></ul>
+          </details>
+        </div>
+        <div class="lane-main">
+          <div class="card" id="change-search-card">
+            <form method="post" id="form-change-search" class="form" role="search" data-no-draft>
+              <div class="search-line">
+                <button type="button" class="link lane-turn" aria-controls="change-lane"><svg class="sign" aria-hidden="true" focusable="false"><use href="#icon-lane"/></svg></button>
+                <div class="with-help">
+                  <label><span class="visually-hidden" data-i18n="search.label">Search</span><input type="search" name="q" maxlength="255" data-i18n-placeholder="itsmchange.searchHint" placeholder="a number, or words from a title or a description"></label>
+                  <button type="button" class="help-mark" popovertarget="change-search-help" data-i18n-aria="itsmchange.searchHelp" aria-label="How the search finds changes">?</button>
+                  <div class="help-text" id="change-search-help" popover>
+                    <p data-i18n="itsmchange.searchHelpWhere">The search reads a change's number, its title, its description and its justification.</p>
+                    <p data-i18n="itsmchange.searchHelpState">It looks in the state that is chosen, or in every one, changes that are over included.</p>
+                    <p data-i18n="search.helpWords">Of several words every one has to be found, wherever it stands.</p>
+                    <p data-i18n="itsmchange.searchHelpAny">An asterisk stands for anything between two parts: core*switch finds "Core switch" and "The core router and its switch".</p>
+                  </div>
+                </div>
+                <button type="submit" data-i18n="search.now">Search</button>
+                <button type="button" class="secondary" data-criteria aria-controls="change-criteria" aria-expanded="false" data-i18n="search.more">More criteria</button>
+              </div>
+              <div id="change-criteria" class="search-criteria" hidden>
+                <div class="grid">
+                  <label data-i18n="field.priorityId">Priority<select name="priority"></select></label>
+                  <label data-i18n="field.categoryId">Category<select name="category"></select></label>
+                  <label data-i18n="field.impactId">Impact<select name="impact"></select></label>
+                  <label data-i18n="field.managerId">Change manager<select name="manager"></select></label>
+                  <label data-i18n="field.builderId">Change builder<select name="builder"></select></label>
+                  <label data-i18n="itsmchange.workOrderFor">Work order for<select name="agent"></select></label>
+                </div>
+                <div class="row">
+                  <button type="button" class="link" data-clear data-i18n="search.clear">reset the criteria</button>
+                </div>
+              </div>
+            </form>
           </div>
-        </form>
-        <div class="table-wrap">
-          <table id="table-itsmchange" data-pager="server">
-            <thead>
-              <tr>
-                <th data-i18n="itsmchange.number">Number</th>
-                <th data-i18n="field.title">Title</th>
-                <th data-i18n="field.stateId">State</th>
-                <th data-i18n="field.priorityId">Priority</th>
-                <th data-i18n="field.managerId">Change manager</th>
-                <th data-i18n="itsmchange.planned">Planned</th>
-                <th class="num" data-i18n="itsmchange.workOrders">Work orders</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+
+          <div class="card" id="change-list-card">
+            <div class="card-head">
+              <div>
+                <h2 id="change-list-title" tabindex="-1" data-i18n="itsmchange.list">Change overview</h2>
+                <div class="list-said">
+                  <p class="muted" aria-live="polite"></p>
+                  <button type="button" class="link" data-wider hidden data-i18n="itsmchange.searchWider">search in every state</button>
+                </div>
+              </div>
+              <button type="button" class="secondary" data-csv data-i18n="table.csv">CSV export</button>
+            </div>
+            <div class="table-wrap">
+              <table id="table-change" class="read-down" data-pager="server">
+                <thead>
+                  <tr>
+                    <th data-sort="number" data-hook="Change::Hook">Change#</th>
+                    <th data-sort="title" data-i18n="field.title">Title</th>
+                    <th data-sort="state" data-i18n="field.stateId">State</th>
+                    <th data-sort="priority" data-i18n="field.priorityId">Priority</th>
+                    <th data-sort="plannedStart" data-i18n="itsmchange.plannedFrom">Planned from</th>
+                    <th data-sort="plannedEnd" data-i18n="itsmchange.plannedUntil">Planned until</th>
+                    <th data-sort="manager" data-i18n="itsmchange.manager">Manager</th>
+                    <th data-sort="builder" data-i18n="itsmchange.builder">Builder</th>
+                    <th data-sort="workOrders" class="num" data-i18n="itsmchange.workOrders">Work orders</th>
+                    <th data-sort="requested" data-i18n="field.requestedAt">Requested for</th>
+                    <th data-sort="changed" data-i18n="record.changed">Changed</th>
+                    <th data-column="says" class="actions"><span class="visually-hidden" data-i18n="itsmchange.says">What it is about, and its work orders</span></th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </section>

@@ -18,7 +18,6 @@ const faqList = new AskedList({
   takes: ['id', 'category', 'valid', 'q', 'sort', 'order'],
   lines: () => faqCategoryLines(),
   by: 'category',
-  narrows: {},
   row: (article, headings) => faqArticleRow(article, headings),
   counted: (total) => articlesCounted(total),
   nothing: () => t('faq.none', 'No articles.'),

@@ -57,13 +57,14 @@ func TestEveryRowDeletionGoesThroughTheSharedButton(t *testing.T) {
 	// And each says what its rows are, so a batch of them is reported as what it
 	// was - "Templates deleted: 3" - rather than as rows. The one row builder that
 	// serves several tables - the ticket states, priorities and types - names the
-	// entry by the key its table carries. An asset's line has no such button: ticking
-	// it takes its deletion where the reader may change it, and says so itself.
+	// entry by the key its table carries. An asset's line has no such button, and neither
+	// has a change's: ticking it takes its deletion where the reader may change it, and
+	// says so itself.
 	calls := strings.Count(js, "deleteButton({") - strings.Count(js, "function deleteButton({")
-	ticked := strings.Count(js, "canChangeAsset(item) ? { path: ")
+	ticked := strings.Count(js, "canChangeAsset(item) ? { path: ") + strings.Count(js, "can('changes:write') ? { path: ")
 	named := strings.Count(js, "things: THINGS.") + strings.Count(js, "things: THINGS[")
 
-	if ticked != 1 || calls+ticked != named {
+	if ticked != 2 || calls+ticked != named {
 		t.Errorf("%d tables ask deleteButton() for their delete button, %d say themselves what deleting a ticked row takes "+
 			"and %d say what their rows are; one without things reports a batch deletion as rows", calls, ticked, named)
 	}

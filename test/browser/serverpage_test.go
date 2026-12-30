@@ -118,7 +118,7 @@ func TestTheChangesPageWithThePagerEveryListHas(t *testing.T) {
 		}`)
 
 	p.run("open the changes", p.openScreen("changes"))
-	p.pagesOnTheServer(t, "#table-itsmchange")
+	p.pagesOnTheServer(t, "#table-change")
 }
 
 // makeThroughTheAPI runs a script making records through the API, with send at

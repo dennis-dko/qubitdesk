@@ -63,7 +63,7 @@ func TestTheChangesShowTheirNewestSearch(t *testing.T) {
 		await send('/changes', { title: 'Beta swap' });`)
 
 	p.run("open the changes", p.openScreen("changes"))
-	p.newestSearchWins(t, "#table-itsmchange tbody", `#form-itsmchange-filter [name="q"]`, p.searchFor)
+	p.newestSearchWins(t, "#table-change tbody", changeSearch, p.submitSearch)
 }
 
 func TestTheOrganisationsShowTheirNewestSearch(t *testing.T) {

@@ -7,47 +7,47 @@
 
 /**
  * BAR_OBJECTS are the kinds of record the bar begins and looks for, in the order its menus
- * list them: the place a record of it is kept at with the search over them there, the rights
- * reading and making one take, the mark and the names it goes by, and the address of the
- * form one is made with. `within` answers what one can be made in, where the right alone
- * does not say that there is any, and where the list at its place can be asked for words,
- * `finds` asks it.
+ * list them: the place a record of it is kept at, the rights reading and making one take, the
+ * mark and the names it goes by, the address of the form one is made with, and what `finds`
+ * those that say some words, in the list at its place. `within` answers what one can be made in,
+ * where the right alone does not say that there is any.
  */
 const BAR_OBJECTS = [
   {
-    kind: 'ticket', place: 'tickets', search: '#form-ticket-filter',
+    kind: 'ticket', place: 'tickets',
     reads: 'tickets:read', makes: 'tickets:create', within: () => teamsToOpenIn(), address: 'tickets/new',
     icon: 'icon-tickets', name: () => t('entity.ticket', 'Ticket'), all: () => t('nav.tickets', 'Tickets'),
     finds: (words) => openTicketList(new URLSearchParams({ text: words }).toString()),
   },
   {
-    kind: 'asset', place: 'assets', search: '#form-asset-search',
+    kind: 'asset', place: 'assets',
     reads: 'assets:read', makes: 'assets:write', within: () => classesToAddTo(), address: 'assets/new',
     icon: 'icon-assets', name: () => t('entity.asset', 'Asset'), all: () => t('nav.assets', 'Assets'),
     finds: (words) => assetList.open(new URLSearchParams({ q: words }).toString()),
   },
   {
-    kind: 'organisation', place: 'customers', search: '#form-customer-search',
+    kind: 'organisation', place: 'customers',
     reads: 'customers:read', makes: 'customers:write', address: 'organisations/new',
     icon: 'icon-customers', name: () => t('entity.organisation', 'Organisation'),
     all: () => t('customer.organisations', 'Organisations'), finds: (words) => findCustomers(words),
   },
   {
-    kind: 'contact', place: 'customers', search: '#form-customer-search',
+    kind: 'contact', place: 'customers',
     reads: 'customers:read', makes: 'customers:write', address: 'contacts/new',
     icon: 'icon-account', name: () => t('entity.contact', 'Contact'), all: () => t('customer.contacts', 'Contacts'),
     finds: (words) => findCustomers(words, { contacts: true }),
   },
   {
-    kind: 'article', place: 'faq', search: '#form-faq-search',
+    kind: 'article', place: 'faq',
     reads: 'faq:read', makes: 'faq:write', within: () => categoriesToFileUnder(), address: 'faq/new',
     icon: 'icon-faq', name: () => t('entity.faqarticle', 'FAQ article'), all: () => t('nav.faq', 'FAQ'),
     finds: (words) => faqList.open(new URLSearchParams({ q: words }).toString()),
   },
   {
-    kind: 'change', place: 'changes', search: '#form-itsmchange-filter',
+    kind: 'change', place: 'changes',
     reads: 'changes:read', makes: 'changes:write', address: 'changes/new',
     icon: 'icon-changes', name: () => t('entity.change', 'Change'), all: () => t('nav.changes', 'Changes'),
+    finds: (words) => changeList.open(new URLSearchParams({ q: words }).toString()),
   },
 ];
 
@@ -220,7 +220,7 @@ async function searchFromTheBar() {
   showNavigationMenu(false);
 
   if (ticket) await goTo(`tickets/${ticket.id}`);
-  else lookThrough(object, words);
+  else object.finds(words);
 }
 
 /** The ticket whose whole number the words are, written as the screen or the subject of a mail writes it. */
@@ -233,23 +233,6 @@ async function ticketNumbered(words) {
   const found = await api(`/tickets?${new URLSearchParams({ q: number, limit: '200' })}`);
 
   return found?.items?.find((ticket) => ticket.number === number);
-}
-
-/** Looks for words in everything there is of one kind, and shows what is found at the place it is kept at. */
-function lookThrough({ place, search, finds }, words) {
-  if (finds) {
-    finds(words);
-
-    return;
-  }
-
-  const form = $(search);
-
-  form.reset();
-  form.elements.q.value = words;
-  switchView(place, { filled: true });
-  form.requestSubmit();
-  form.closest('.card').scrollIntoView({ block: 'start' });
 }
 
 /** Wires the bar's own ways to a record, new or there already. */

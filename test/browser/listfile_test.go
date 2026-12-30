@@ -53,6 +53,7 @@ func TestAListOfRecordsIsSavedWithEveryOneItFinds(t *testing.T) {
 		const { id: dark } = await send('/tickets', { title: 'Screen', queueId, body: 'It stays dark.' });
 		await send('/faq/articles', { categoryId, title: 'Screens', body: 'Ask us.' });
 		await makeAPlace('Shed');
+		await send('/changes', { title: 'Shed' });
 
 		for (let i = 1; i <= 12; i += 1) {
 			const name = 'Printer ' + String(i).padStart(2, '0');
@@ -60,6 +61,7 @@ func TestAListOfRecordsIsSavedWithEveryOneItFinds(t *testing.T) {
 			await send('/tickets', { title: name, queueId, body: 'It jams.', contactId });
 			await send('/faq/articles', { categoryId, title: name, body: 'Open the tray.' });
 			await makeAPlace(name);
+			await send('/changes', { title: name, requestedAt: '2031-03-04T08:00:00Z' });
 		}
 
 		const change = (id, body) => api('/tickets/' + id, { method: 'PUT', body: JSON.stringify(body) });
@@ -90,6 +92,12 @@ func TestAListOfRecordsIsSavedWithEveryOneItFinds(t *testing.T) {
 			"faq", "#faq-list-card", faqSearch, "title", `['/faq/articles', 'title', 'updatedAt']`, "FAQ overview",
 			[]string{"FAQ#", "Title", "Language", "Who may read it", "Category", "Changed", "Changed by"},
 			[]string{"FAQ#{number}", "Printer 12", "every language", "the staff alone", "Printers › Toner", "{moment}", "System Administrator"},
+		},
+		{
+			"changes", "#change-list-card", changeSearch, "title", `['/changes', 'title', 'changedAt']`, "Change overview",
+			[]string{"Change#", "Title", "State", "Priority", "Planned from", "Planned until", "Manager", "Builder", "Work orders",
+				"Requested for", "Changed"},
+			[]string{"Change#{number}", "Printer 12", "requested", "3 normal", "", "", "", "", "0", "2031-03-04 09:00", "{moment}"},
 		},
 	} {
 		heading := list.card + ` th[data-sort="` + list.sort + `"] .sort-toggle`

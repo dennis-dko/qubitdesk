@@ -3242,6 +3242,7 @@ const THINGS = {
   organisations: () => t('things.organisations', 'Organisations'),
   contacts: () => t('things.contacts', 'Contacts'),
   assets: () => t('things.assets', 'Assets'),
+  changes: () => t('things.changes', 'Changes'),
   workOrders: () => t('things.workOrders', 'Work orders'),
   mailboxes: () => t('things.mailboxes', 'Mailboxes'),
   mailfilters: () => t('things.mailfilters', 'Mail filters'),
@@ -16587,12 +16588,7 @@ function forgetTheLastAccount() {
     '#table-report-rows tbody']) {
     $(drawn).replaceChildren();
   }
-  Object.keys(changeLists).forEach((list) => { changeLists[list] = []; });
-  forgetTheOpenChange();
-  resetChangeForm();
-  resetWorkOrderForm();
-  for (const said of ['#change-form-title', '#workorder-form-title', '#workorder-of', '#workorder-facts']) $(said).replaceChildren();
-  $('#form-itsmchange-filter').reset();
+  forgetTheChanges();
   closePublishedFAQ('portal');
   $('#form-portal-faq').reset();
   $('#portal-faq-list').replaceChildren();
@@ -17838,14 +17834,32 @@ const TOUR_STEPS = [
       + 'that nothing it said before is lost.'),
   },
   {
-    target: '#itsmchange-card',
+    target: '#change-explorer',
+    view: 'changes',
+    permission: 'changes:read',
+    title: () => t('tour.changeExplorer.title', 'Which changes are under way'),
+    text: () => t('tour.changeExplorer.text',
+      'Press a line to list what it counts: the changes that go on, your own, those with a work order you still '
+      + 'have to do, or those in one state. The button before the search puts the column away.'),
+  },
+  {
+    target: '#change-search-card',
+    view: 'changes',
+    permission: 'changes:read',
+    title: () => t('tour.changeSearch.title', 'Finding any change'),
+    text: () => t('tour.changeSearch.text',
+      'Look for a number or for words from what a change says, among those that are over as well: in the state '
+      + 'marked beside the list, or in every one. The further criteria narrow whatever the list shows.'),
+  },
+  {
+    target: '#change-list-card',
     view: 'changes',
     permission: 'changes:read',
     title: () => t('tour.itsmchange.title', 'Changes and their work orders'),
     text: () => t('tour.itsmchange.text',
-      'The changes to what the organisation runs, a page of them by state and words, each opened on a screen of '
-      + 'its own with the work orders it is carried out in. A change moves on only as its states allow, and '
-      + 'whoever a work order is given to reports on it there.'),
+      'The changes you asked for. The arrow at a line\'s end folds out what one is about and the work orders it is '
+      + 'carried out in; press the line to open it. A change moves on only as its states allow, and whoever a '
+      + 'work order is given to reports on it there.'),
   },
   {
     target: '#macro-card',
@@ -24033,6 +24047,7 @@ function switchView(name, { filled = false, instead = false, screen = name, reco
   if (view === 'assets' && arriving && !filled && can('assets:read')) readAssetList().catch((err) => toastFailure(err));
   if (view === 'customers' && arriving && !filled && can('customers:read')) readCustomers().catch((err) => toastFailure(err));
   if (view === 'faq' && arriving && !filled && can('faq:read')) readFAQList().catch((err) => toastFailure(err));
+  if (view === 'changes' && arriving && !filled && can('changes:read')) readChangeList().catch((err) => toastFailure(err));
 
   // As everything the reader was told, which the bell holds the latest of alone.
   if (view === 'settings' && !filled) loadEverythingTold().catch((err) => toastFailure(err));

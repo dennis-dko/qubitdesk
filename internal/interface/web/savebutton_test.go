@@ -11,11 +11,10 @@ import (
 // with what their fields are for instead: each decides what its card shows or
 // what it does next, and nothing chosen in them is kept as a setting.
 var decidesWhatIsShown = map[string]string{
-	"report-card":     "its fields are the period evaluated and what it is counted by",
-	"itsmchange-card": "its fields filter the changes listed",
-	"run-card":        "its choice is the job whose runs are listed",
-	"changes-card":    "its fields filter the administration log",
-	"log-card":        "its fields decide what the log viewer shows",
+	"report-card":  "its fields are the period evaluated and what it is counted by",
+	"run-card":     "its choice is the job whose runs are listed",
+	"changes-card": "its fields filter the administration log",
+	"log-card":     "its fields decide what the log viewer shows",
 }
 
 // narrows is a form that narrows what is listed under it, of the class list-narrow, which

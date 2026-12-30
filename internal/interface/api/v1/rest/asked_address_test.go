@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"slices"
 	"testing"
+
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 )
 
 // TestTheAssetListsAddressTakesWhateverTheListingIsAskedFor holds what the page
@@ -27,6 +29,16 @@ func TestTheAssetListsAddressTakesWhateverTheListingIsAskedFor(t *testing.T) {
 func TestTheFAQListsAddressTakesWhateverTheListingIsAskedFor(t *testing.T) {
 	theAddressTakes(t, "faqlist.js", func(param func(string) string) error {
 		_, err := articlePageAskedFor(param)
+
+		return err
+	})
+}
+
+// TestTheChangeListsAddressTakesWhateverTheListingIsAskedFor holds the address of the
+// changes to their listing in the same way.
+func TestTheChangeListsAddressTakesWhateverTheListingIsAskedFor(t *testing.T) {
+	theAddressTakes(t, "changelist.js", func(param func(string) string) error {
+		_, err := changePageAskedFor(param, &service.Principal{})
 
 		return err
 	})

@@ -56,26 +56,9 @@ function showInTheSearch(query, { words = true } = {}) {
 
     if (field.type === 'checkbox') field.checked = value === 'true';
     else if (field.type === 'date') { if (field.value !== value) setDateField(field, value); }
-    else if (field.tagName === 'SELECT') chooseInTheSearch(field, value);
+    else if (field.tagName === 'SELECT') chooseInPassing(field, value, (one) => searchedInWords(field.name, one));
     else field.value = value;
   }
-}
-
-/**
- * Chooses a value in one of the search's lists, and offers it for as long as it is
- * asked for where the list does not: several teams at once, or a colleague's
- * tickets, which a kept search and a bar of a chart ask for.
- */
-function chooseInTheSearch(select, value) {
-  select.querySelector('[data-passing]')?.remove();
-
-  if (value && ![...select.options].some((option) => option.value === value)) {
-    select.append(el('option', {
-      value, 'data-passing': '', text: value.split(',').map((one) => searchedInWords(select.name, one)).join(', '),
-    }));
-  }
-
-  select.value = value;
 }
 
 /** One value the search is asked for, in words. */
@@ -99,12 +82,6 @@ function searchedTickets() {
   }
 
   return query;
-}
-
-/** Shows the search's criteria, or puts them away. */
-function showTheCriteria(open) {
-  $('#ticket-search').hidden = !open;
-  $('#ticket-search-more').setAttribute('aria-expanded', String(open));
 }
 
 // ------------------------------------------------------- the searches kept
@@ -309,7 +286,7 @@ function forgetTheTicketSearch() {
   $('#favourites-menu').replaceChildren();
   $$('#form-ticket-filter [data-passing]').forEach((option) => option.remove());
   resetSavedSearchForm();
-  showTheCriteria(false);
+  showTheCriteria($('#form-ticket-filter'), false);
 }
 
 /** Wires the search and the searches kept from it. */
@@ -343,7 +320,7 @@ function wireTicketSearch() {
     lookForWords(askedTickets().get('text'));
   });
 
-  $('#ticket-search-more').addEventListener('click', () => showTheCriteria($('#ticket-search').hidden));
+  $('#ticket-search-more').addEventListener('click', () => showTheCriteria(search, $('#ticket-search').hidden));
   $('#ticket-search-clear').addEventListener('click', () => showTickets(null));
 
   menuBehind($('#favourites-open'), $('#favourites-menu'));

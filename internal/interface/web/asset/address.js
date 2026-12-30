@@ -100,6 +100,7 @@ const ASKED_PLACES = {
   assets: { says: () => assetList.inTheAddress(), show: (query, how) => assetList.showAt(query, how) },
   customers: { says: () => customersInTheAddress(), show: (query, how) => showCustomersAt(query, how) },
   faq: { says: () => faqList.inTheAddress(), show: (query, how) => faqList.showAt(query, how) },
+  changes: { says: () => changeList.inTheAddress(), show: (query, how) => changeList.showAt(query, how) },
   portal: { says: () => portalInTheAddress(), show: (query, how) => showPortalAt(query, how) },
 };
 
@@ -408,6 +409,7 @@ const SAID_ON_THE_TAB = {
   faq: () => `${t('nav.faq', 'FAQ')}: ${faqList.called}`,
   'faq-article': () => onTheTab(openFAQArticleShown, faqArticleName),
   'faq-article-form': () => onTheTab(faqArticleCorrected, faqArticleName) || t('faq.newArticle', 'New FAQ article'),
+  changes: () => `${t('nav.changes', 'Changes')}: ${changeList.called}`,
   change: () => onTheTab(openChangeShown, changeName),
   'change-form': () => onTheTab(changeCorrected, changeName) || t('itsmchange.newChange', 'New change'),
   'workorder-form': () => onTheTab(workOrderCorrected, (number) => fillIn(t('workorder.edit', 'Work order {0}'), [number]))

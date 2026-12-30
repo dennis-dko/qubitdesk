@@ -2593,15 +2593,15 @@ dd:has(> .sign) { padding-inline-start: 1.7em; text-indent: -1.7em; }
 td > .status { white-space: nowrap; }
 .status > .sign { color: inherit; height: 14px; margin: 0; width: 14px; }
 
-/* The lists of the tickets, the assets, the knowledge base's articles and the customers:
-   what the first three can be asked by beside them, and above them where the table would be
-   left too little of the window - lane.js folds the lanes in there. As wide as the window,
+/* The lists of the tickets, the assets, the knowledge base's articles, the changes and the
+   customers: what all but the last can be asked by beside them, and above them where the table
+   would be left too little of the window - lane.js folds the lanes in there. As wide as the window,
    unlike every other screen, as the design the maintainer approved on 2026-12-21 has
    them: a line of the table is all there is to know of a record at a glance, and one
    of thirteen columns folds or scrolls in anything less. So is the screen several of
    them are changed on, which shows them under the same headings. */
-main:has(> :is(#view-tickets, #view-assets, #view-faq, #view-customers, #view-bulk):not([hidden])) { max-width: none; }
-:is(#table-tickets, #table-asset, #table-faq, #table-organisation, #table-contact, #table-bulk) { font-size: 14px; }
+main:has(> :is(#view-tickets, #view-assets, #view-faq, #view-customers, #view-changes, #view-bulk):not([hidden])) { max-width: none; }
+:is(#table-tickets, #table-asset, #table-faq, #table-organisation, #table-contact, #table-change, #table-bulk) { font-size: 14px; }
 
 .lanes {
   align-items: start;
@@ -2754,7 +2754,7 @@ main:has(> :is(#view-tickets, #view-assets, #view-faq, #view-customers, #view-bu
 @supports (position-area: block-end) {
   .help-text { inset: auto; margin: 8px 12px; position-area: block-end span-all; position-try-fallbacks: flip-block; }
 }
-#ticket-search { margin-top: var(--line-space); }
+.search-criteria { margin-top: var(--line-space); }
 
 /* The list's own filter, small beside its heading, and its way out as a file at the end of
    that line - which stays beside the heading where the filter needs a line of its own. What
@@ -2851,7 +2851,8 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
    number stood past the edge: how urgent it is, its number and the arrow at its end
    on a line, what it is about under them, and then its signs and the rest, each after
    its heading's word where it would not say itself what it is - because a second sign
-   beside the number left the arrow no room there. So is what happened to it:
+   beside the number left the arrow no room there, and a priority in words, as a change
+   has one, no more. So is what happened to it:
    what was done, what it said, and when and by whom - and its files: their names,
    how large they are and when they came. The headings stay over the list to sort
    it by, on a line that scrolls. */
@@ -2898,7 +2899,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
   .read-down tr > .pick { padding: 0; width: auto; }
   .read-down tr > td.pick { border: 0; }
 
-  .read-down tr > td[data-column]:is([data-column="priority"], [data-column="number"], [data-column="kind"],
+  .read-down tr > td[data-column]:is([data-column="priority"]:not(.text), [data-column="number"], [data-column="kind"],
   [data-column="action"], [data-column="file"], [data-column="article"], [data-column="version"], .actions) {
     color: inherit;
     order: 0;
@@ -2951,7 +2952,8 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 
   .read-down tr.opens > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
   [data-column="age"], [data-column="contact"], [data-column="created"], [data-column="portal"], [data-column="agent"],
-  [data-column="new"], [data-column="open"], [data-column="reminder"])::before,
+  [data-column="new"], [data-column="open"], [data-column="reminder"], [data-column="plannedStart"], [data-column="plannedEnd"],
+  [data-column="manager"], [data-column="builder"], [data-column="workOrders"], [data-column="requested"])::before,
   .read-down.by-name td[data-column="number"]::before,
   .read-down td:is([data-column="as"], [data-column="definition"])::before,
   #table-workorder td:is([data-column="agent"], [data-column="planned"], [data-column="ran"],
@@ -3113,6 +3115,8 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 .record-facts > .long { grid-column: 1 / -1; }
 .record-facts > .long > dd { white-space: pre-line; }
 .record-facts dd + dd { margin-top: 4px; }
+/* What is said of a record a fact leads to stands beside its link, or whole under it. */
+.record-facts .link + .muted { display: inline-block; }
 .record-facts .record-facts { border-inline-start: 2px solid var(--border); margin-top: 6px; padding-inline-start: 12px; }
 .record-group { margin-bottom: 0; }
 :is(.record-group, .record-facts) + .record-group { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px; }

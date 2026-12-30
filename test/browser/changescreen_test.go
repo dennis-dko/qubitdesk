@@ -56,7 +56,7 @@ func TestAChangeIsReadOnAScreenOfItsOwn(t *testing.T) {
 	p.readyAdmin()
 	p.makeThroughTheAPI(twoChanges)
 	p.run("open the changes", p.openScreen("changes"))
-	p.pressRowOf("#table-itsmchange", "Replace the core switch")
+	p.pressRowOf("#table-change", "Replace the core switch")
 	p.waitForText("#change-heading", "Replace the core switch")
 
 	var said struct{ Name, Requested, Planned, Made string }
@@ -97,7 +97,7 @@ func TestAChangeIsReadOnAScreenOfItsOwn(t *testing.T) {
 	p.run("back to the list", p.click("#change-close"))
 	p.waitEvaluates("where that leads", screenAndAddress+` + ' | ' + document.activeElement.hash`, "changes #changes | #changes/1")
 
-	p.pressRowOf("#table-itsmchange", "Renew the certificate")
+	p.pressRowOf("#table-change", "Renew the certificate")
 	p.waitForText("#change-heading", "Renew the certificate")
 
 	p.evalJSON(strings.ReplaceAll(factsShown, "#ticket-facts", "#change-facts"), &facts)
@@ -166,7 +166,7 @@ func TestAChangeIsMadeAndCorrectedInAFormOfItsOwn(t *testing.T) {
 	p.run("back", chromedp.Evaluate("history.back()", nil))
 	p.waitEvaluates("where Back leads", screenAndAddress, "changes #changes")
 
-	p.pressRowOf("#table-itsmchange", "Replace the core switch")
+	p.pressRowOf("#table-change", "Replace the core switch")
 	p.waitForText("#change-heading", "Replace the core switch")
 	p.run("correct it", p.click("#change-edit"), chromedp.WaitVisible("#form-change", chromedp.ByID))
 	p.waitEvaluates("the form holding it", `(`+inTheChangeForm+` + ' | ' + document.title).replaceAll(openChangeShown.number, 'N')`,
@@ -201,7 +201,7 @@ func TestAChangeIsMadeAndCorrectedInAFormOfItsOwn(t *testing.T) {
 
 	p.run("back", chromedp.Evaluate("history.back()", nil))
 	p.waitEvaluates("where Back leads from the corrected change", screenAndAddress, "changes #changes")
-	p.waitForText("#table-itsmchange tbody", "Replace both core switches")
+	p.waitForText("#table-change tbody", "Replace both core switches")
 }
 
 // The priority a change is given follows from its category and impact, so the form lets go of the
@@ -253,15 +253,13 @@ func TestWhatIsNoLongerOfferedStaysInTheChangeThatHasIt(t *testing.T) {
 }
 
 // A change moves on from its screen, to the states its own allows and no others, until one ends
-// it, and its line in the list follows.
+// it, and the list goes with it: it is gone from what goes on, and among all there are its line
+// says where it ended.
 func TestAChangeMovesOnUntilAStateEndsIt(t *testing.T) {
 	t.Parallel()
 
-	const (
-		stands = `document.querySelector('#change-facts dd').textContent + ' > ' + (document.querySelector('#form-change-move').checkVisibility()
-			? [...document.querySelector('#form-change-move').elements.stateId.options].map((state) => state.textContent).join(', ') : 'nowhere')`
-		listed = `document.querySelector('#table-itsmchange tbody tr').cells[2].textContent`
-	)
+	const stands = `document.querySelector('#change-facts dd').textContent + ' > ' + (document.querySelector('#form-change-move').checkVisibility()
+		? [...document.querySelector('#form-change-move').elements.stateId.options].map((state) => state.textContent).join(', ') : 'nowhere')`
 
 	p := open(t)
 	p.readyAdmin()
@@ -272,7 +270,10 @@ func TestAChangeMovesOnUntilAStateEndsIt(t *testing.T) {
 	p.run("reject it", p.chooseOptionByText(`#form-change-move [name="stateId"]`, "rejected"), p.click(`#form-change-move button`))
 	p.waitForText("#toast", "Change moved on")
 	p.waitEvaluates("where it stands once a state ended it", stands, "rejected > nowhere")
-	p.waitEvaluates("its line in the list", listed, "rejected")
+	p.run("back to the list", p.click("#change-close"))
+	p.waitEvaluates("what goes on without it", changesListed, "Open changes · 0 changes | #changes | No changes.")
+	p.pickBeside(changePicks, "All changes")
+	p.waitEvaluates("its line among all there are", `document.querySelector('#table-change tbody [data-column="state"]')?.textContent ?? 'none'`, "rejected")
 }
 
 // A change like another starts with what that one says, under a title of its own, for no moment yet, ranked as that one is and in
@@ -478,7 +479,7 @@ func TestAChangeIsDeletedFromItsScreen(t *testing.T) {
 
 	const (
 		sure   = `.confirm-actions button.danger`
-		listed = `[...document.querySelectorAll('#table-itsmchange tbody a')].map((title) => title.textContent).sort().join()`
+		listed = `[...document.querySelectorAll('#table-change tbody a')].map((title) => title.textContent).sort().join()`
 	)
 
 	p.goToAddress("changes/1")
