@@ -37,14 +37,15 @@ let openFAQArticleShown = null;
 
 /**
  * Shows what an address names under the knowledge base: an article by its id, with "/edit" behind
- * that the form that corrects it; and the form for another as "new".
+ * that the form that corrects it and with "/copy" the form for one like it; and the form for
+ * another as "new".
  */
 async function showFAQArticleAt(record, how) {
-  const [, id, edit] = record.match(/^(\d+)(\/edit)?$/) ?? [];
+  const [, id, part] = record.match(/^(\d+)(?:\/(edit|copy))?$/) ?? [];
 
-  if (edit) await correctFAQArticle(id, how);
+  if (part === 'edit') await correctFAQArticle(id, how);
+  else if (part === 'copy' || record === 'new') await beginAnFAQArticle({ ...how, copied: id });
   else if (id) await openFAQArticle(id, how);
-  else if (record === 'new') beginAnFAQArticle(how);
   else showNothingAt('faq', how);
 }
 
@@ -65,6 +66,7 @@ async function openFAQArticle(id, how) {
     ]),
   );
   showText($('#faq-article-body'), article.body, article.bodyHtml);
+  $('#faq-article-copy').hidden = !categoriesToFileUnder().length;
   nameTheTab();
 
   $('#faq-article-detail').hidden = false;
@@ -104,5 +106,6 @@ function forgetTheOpenFAQArticle() {
 /** Wires what can be done with the open article. */
 function wireOpenFAQArticle() {
   $('#faq-article-edit').addEventListener('click', () => correctFAQArticle(openFAQArticleShown.id));
+  $('#faq-article-copy').addEventListener('click', () => beginAnFAQArticle({ copied: openFAQArticleShown.id }));
   $('#faq-article-delete').addEventListener('click', deleteOpenFAQArticle);
 }

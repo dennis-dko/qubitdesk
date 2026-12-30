@@ -143,10 +143,16 @@ const FAQ_ARTICLE_CELLS = {
   actions: (article) => el('td', { class: 'actions' }, ...(can('faq:write') ? whatToDoWithAnArticle(article) : [])),
 };
 
+/** The address of the form for an article like one, for whoever may file it under some category. */
+const faqArticleCopied = ({ id }) => categoriesToFileUnder().length > 0 && `faq/${id}/copy`;
+
 /** What whoever writes the articles can do with one from its line. */
 function whatToDoWithAnArticle(article) {
+  const copy = faqArticleCopied(article);
+
   return [
     el('button', { class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'), onclick: () => correctFAQArticle(article.id) }),
+    ...copy ? [copyButton(copy)] : [],
     deleteButton({
       label: faqArticleCalled(article),
       path: `/faq/articles/${article.id}`,
@@ -165,7 +171,9 @@ function faqArticleRow(article, headings) {
     onclick: (e) => openFromTheRow(e, () => openFAQArticle(article.id)),
   }, ...cellsUnder(headings, FAQ_ARTICLE_CELLS, article));
 
-  row.picks = { id: article.id, label: faqArticleCalled(article), changes: can('faq:write') && 'faq' };
+  row.picks = {
+    id: article.id, label: faqArticleCalled(article), changes: can('faq:write') && 'faq', copy: faqArticleCopied(article),
+  };
 
   return row;
 }

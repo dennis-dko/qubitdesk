@@ -223,11 +223,9 @@ func TestAListOfRecordsIsSavedWithEveryOneItFinds(t *testing.T) {
 func TestTickedRowsAreSavedAsAFileOfTheirOwn(t *testing.T) {
 	t.Parallel()
 
-	const (
-		bar     = "#faq-list-card .bulk-bar.shown"
-		offered = `[...document.querySelectorAll('` + bar + ` :is(.bulk-count, [data-for-ticked])')]
-			.filter((part) => part.checkVisibility()).map((part) => part.textContent).join(' | ')`
-	)
+	const bar = "#faq-list-card .bulk-bar.shown"
+
+	offered := whatTheTickedAreFor("#faq-list-card")
 
 	box := func(title string) string {
 		return `(() => [...document.querySelectorAll('#table-faq tbody tr')].find((row) => row.textContent.includes('` + title + `')).querySelector('.row-pick'))()`
@@ -283,7 +281,7 @@ func TestTickedRowsAreSavedAsAFileOfTheirOwn(t *testing.T) {
 
 	rather("delete them")
 	tick("Connecting to the VPN")
-	p.waitEvaluates("what the other takes", offered, "1 selected | Bulk action | CSV export")
+	p.waitEvaluates("what the other takes", offered, "1 selected | Duplicate | Bulk action | CSV export")
 
 	const within = `(() => {
 		const bar = document.querySelector('` + bar + `');
@@ -298,7 +296,7 @@ func TestTickedRowsAreSavedAsAFileOfTheirOwn(t *testing.T) {
 	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
 	p.waitEvaluates("what the bar holds there", within, "3 | true | 2 | CSV exportDelete selected (1)")
 	tick("Paper jams")
-	p.waitEvaluates("what it holds once one is ticked no more", within, "3 | true | 2 | CSV exportDelete selected")
+	p.waitEvaluates("what it holds once one is ticked no more", within, "3 | true | 2 | Bulk actionCSV exportDelete selected")
 	rather("delete it from there")
 	p.run("a wide window", chromedp.EmulateViewport(1600, 900))
 

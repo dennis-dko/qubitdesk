@@ -84,7 +84,7 @@ async function whatAnotherSays(kind, id) {
 
   return kind === 'contact'
     ? { ...said, email: '', otherEmails: [], organisations: theirs?.items ?? [] }
-    : { ...said, number: '', domains: [], name: fillIn(t('customer.copyOf', 'Copy of {0}'), [another.name]) };
+    : { ...said, number: '', domains: [], name: fillIn(t('record.copyOf', 'Copy of {0}'), [another.name]) };
 }
 
 /**

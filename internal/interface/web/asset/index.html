@@ -281,6 +281,12 @@
       <symbol id="icon-action-edit" viewBox="0 0 24 24">
         <path fill="currentColor" d="M4 16.9 14.6 6.3l3.1 3.1L7.1 20H4zM15.9 5l1.5-1.5a1.6 1.6 0 0 1 2.2 0l.9.9a1.6 1.6 0 0 1 0 2.2L19 8.1z"/>
       </symbol>
+      <symbol id="icon-action-copy" viewBox="0 0 24 24">
+        <g fill="currentColor">
+          <path d="M9.6 7.5h9c.9 0 1.6.7 1.6 1.6v10.3c0 .9-.7 1.6-1.6 1.6h-9c-.9 0-1.6-.7-1.6-1.6V9.1c0-.9.7-1.6 1.6-1.6z"/>
+          <path d="M5.4 3h9c.9 0 1.6.7 1.6 1.6v1H9.6a3.5 3.5 0 0 0-3.5 3.5v7.4h-.7c-.9 0-1.6-.7-1.6-1.6V4.6C3.8 3.7 4.5 3 5.4 3z"/>
+        </g>
+      </symbol>
       <symbol id="icon-action-view" viewBox="0 0 24 24">
         <path fill="currentColor" fill-rule="evenodd" d="M12 5.5c4.6 0 8.3 3 9.8 6.5-1.5 3.5-5.2 6.5-9.8 6.5S3.7 15.5 2.2 12C3.7 8.5 7.4 5.5 12 5.5zm0 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/>
         <circle fill="currentColor" cx="12" cy="12" r="1.6"/>
@@ -2209,6 +2215,7 @@
         <a class="link" id="faq-article-close" href="#faq" data-i18n="record.close">back to the list</a>
         <div class="row record-actions" id="faq-article-actions" data-perm="faq:write">
           <button type="button" id="faq-article-edit" data-action="edit" data-i18n="record.edit">Edit</button>
+          <button type="button" class="secondary" id="faq-article-copy" data-action="copy" data-i18n="record.duplicate">Duplicate</button>
           <button type="button" class="secondary danger" id="faq-article-delete" data-action="delete" data-i18n="record.delete">Delete</button>
         </div>
       </div>

@@ -123,10 +123,13 @@ function prepareSelection(tbody, rows) {
 /**
  * What ticked rows are for in a table that says nothing else as its `forTicked`, in the order
  * the bar offers it, what cannot be undone last: each by its `name`, with the word on its button
- * and the button's class, whether a row `takes` it, and what a press runs, given what those of the
- * ticked rows take, the button and the table.
+ * and the button's class, whether a row `takes` it, whether that has to be the one row ticked, and
+ * what a press runs, given what those of the ticked rows take, the button and the table.
  */
 const FOR_TICKED = [
+  {
+    name: 'copy', word: () => t('record.duplicate', 'Duplicate'), kind: 'secondary', alone: true, takes: ({ copy }) => Boolean(copy), run: ([{ copy }]) => goTo(copy).catch((err) => toastFailure(err)),
+  },
   {
     name: 'change', word: () => t('bulk.change', 'Bulk action'), kind: 'secondary', takes: ({ changes }) => Boolean(changes), run: (picked) => changeTicked(picked),
   },
@@ -241,12 +244,13 @@ function refreshBulkBar(table) {
   bar.querySelector('.bulk-count').textContent = t('bulk.count', '{n} selected')
     .replace('{n}', String(picked.length));
 
-  // What only some of them take says how many, and what none does is not offered.
-  for (const { name, word, takes } of forTicked(table)) {
+  // What only some of them take says how many. What none does is not offered, and neither is what
+  // is for one row while several are ticked.
+  for (const { name, word, takes, alone } of forTicked(table)) {
     const button = bar.querySelector(`[data-for-ticked="${name}"]`);
     const taking = picked.filter((box) => takes(box.picks)).length;
 
-    button.hidden = !taking;
+    button.hidden = !taking || (alone && picked.length > 1);
     button.textContent = taking < picked.length ? `${word()} (${fmtCount(taking)})` : word();
   }
 

@@ -336,11 +336,9 @@ func TestTheAssetsTickedAreDeletedWhereTheirReaderKeepsTheirClass(t *testing.T) 
 	p.pickAssets("All in use")
 	p.waitForText("#table-asset tbody", "Erika laptop")
 
-	const (
-		offered = `[...document.querySelectorAll('#asset-list-card .bulk-bar.shown :is(.bulk-count, [data-for-ticked])')]
-			.filter((part) => part.checkVisibility()).map((part) => part.textContent).join(' | ')`
-		sure = `.confirm-actions button.danger`
-	)
+	const sure = `.confirm-actions button.danger`
+
+	offered := whatTheTickedAreFor("#asset-list-card")
 
 	tick := func(name string) {
 		p.run("tick "+name, chromedp.Evaluate(`[...document.querySelectorAll('#table-asset tbody tr')]

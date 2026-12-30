@@ -473,8 +473,7 @@ func TestTheAddressOfABulkActionNamesItsRecords(t *testing.T) {
 func TestABulkActionIsForWhoeverMayChangeTheRecords(t *testing.T) {
 	t.Parallel()
 
-	const offered = `[...document.querySelectorAll('#contact-card .bulk-bar.shown :is(.bulk-count, [data-for-ticked])')]
-		.filter((part) => part.checkVisibility()).map((part) => part.textContent).join(' | ')`
+	offered := whatTheTickedAreFor("#contact-card")
 
 	p := open(t)
 	p.readyAdmin()

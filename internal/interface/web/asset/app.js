@@ -3273,6 +3273,13 @@ function deleteButton({ label, path, message, after, ask, text, things }) {
   return button;
 }
 
+/** A row's button that leads to the form for a record like the row's own, at the address that form has. */
+function copyButton(address) {
+  return el('button', {
+    class: 'link', 'data-action': 'copy', text: t('action.copy', 'duplicate'), onclick: () => goTo(address).catch((err) => toastFailure(err)),
+  });
+}
+
 /**
  * The mark each row action carries in a row's menu, by its data-action, from the
  * sprite in the document. An action without one is drawn with an empty place, so
@@ -3281,6 +3288,7 @@ function deleteButton({ label, path, message, after, ask, text, things }) {
 const ROW_ACTION_ICONS = {
   edit: 'icon-action-edit',
   change: 'icon-action-edit',
+  copy: 'icon-action-copy',
   view: 'icon-action-view',
   'reset-password': 'icon-action-key',
   'remove-second-factor': 'icon-action-factor',

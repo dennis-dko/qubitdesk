@@ -109,14 +109,20 @@ func TestAnFAQArticlesAddressLeadsToWhatItNames(t *testing.T) {
 		{"faq/1", "faq-article #faq/1", "FAQ#00000001 – Toner smudges"},
 		{"faq/1/edit", "faq-article-form #faq/1/edit", "FAQ (FAQ#00000001 – Toner smudges)"},
 		{"faq/new", "faq-article-form #faq/new", "Write an article"},
+		{"faq/1/copy", "faq-article-form #faq/1/copy", "Write an article"},
 		{"faq/404", "faq #faq", ""},
 		{"faq/404/edit", "faq #faq", ""},
+		{"faq/404/copy", "faq #faq", ""},
 		{"faq/1/nonsense", "faq #faq", ""},
 		{"faq/nonsense", "faq #faq", ""},
 	})
 
 	p.goToAddress("faq/nonsense")
 	p.waitForText("#toast", "There is nothing at this address.")
+
+	p.run("take off what was said", chromedp.Evaluate("document.querySelector('#toast').replaceChildren()", nil))
+	p.goToAddress("faq/404/copy")
+	p.waitWhereItLeads("the form for one like none there is", "faq #faq", "knowledge base article with id 404 not found")
 }
 
 // An article is written in a form on a screen of its own, which the bar's plus leads to: in the
@@ -167,6 +173,63 @@ func TestAnFAQArticleIsWrittenAndCorrectedInAFormOfItsOwn(t *testing.T) {
 	p.run("back", chromedp.Evaluate("history.back()", nil))
 	p.waitEvaluates("where Back leads from the corrected article", screenAndAddress, "faq #faq")
 	p.waitForText("#table-faq tbody", "Toner smudges on paper")
+}
+
+// An article like another starts with what that one says, under a title of its own, and is offered whatever that one is by now.
+// What was begun of it outlasts a reload, and the one it is like stays as it was. Where that one's category takes no article any
+// more, another has to be chosen. An answer that comes once its reader has gone on draws nothing, and what was begun like an
+// article outlasts the article.
+func TestAnFAQArticleIsDuplicated(t *testing.T) {
+	t.Parallel()
+
+	const (
+		says  = " | customers signed in, and the staff | Deutsch | toner, smudge | Shake the cartridge gently. | valid"
+		facts = `[...document.querySelector('#faq-article-facts dl').querySelectorAll('dd')].map((fact) => fact.textContent).join(' | ')`
+	)
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(twoFAQArticles + `
+		await send('/faq/categories', { name: 'Network' });
+		await api('/faq/articles/1', { method: 'PUT', body: JSON.stringify({ validity: 'invalid' }) });`)
+	p.goToAddress("faq/1")
+	p.waitForText("#faq-article-heading", "Toner smudges")
+	p.run("one like it", p.click("#faq-article-copy"), chromedp.WaitVisible("#form-faq-article", chromedp.ByID))
+	p.waitEvaluates("the form for one like it", inTheFAQForm+` + ' | ' + [location.hash, document.activeElement.name, document.title].join(' | ')`,
+		"Write an article | Copy of Toner smudges | Printers"+says+" | #faq/1/copy | title | New FAQ article – QubitDesk")
+
+	p.writeInTheFAQForm("title", "Toner smudges on cloth")
+	p.reload()
+	p.waitEvaluates("what was begun of it after a reload", inTheFAQForm, "Write an article | Toner smudges on cloth | Printers"+says)
+	p.run("write it", p.click("#faq-article-submit"))
+	p.waitForText("#toast", "Article written")
+	p.waitEvaluates("where that leads", screenAndAddress, "faq-article #faq/3")
+	p.waitEvaluates("what the new one says", saidByTheFAQArticle, "<p>Shake the cartridge <strong>gently</strong>.</p>")
+	p.waitEvaluates("what the new one is", facts, "Printers"+strings.Replace(says, " | Shake the cartridge gently.", "", 1))
+
+	p.goToAddress("faq/1")
+	p.waitForText("#faq-article-heading", "FAQ#00000001 – Toner smudges")
+	p.waitEvaluates("what the one it is like is", facts, "Printers | customers signed in, and the staff | Deutsch | toner, smudge | invalid")
+
+	p.holdTheAnswerTo("/faq/articles/1")
+	p.run("another like it", p.click("#faq-article-copy"))
+	p.awaitTheHeldRequest()
+	p.run("on to the changes", p.openScreen("changes"))
+	p.answerTheHeldRequest()
+	p.atRest()
+	p.waitEvaluates("where somebody who went on stays", screenAndAddress+` + document.querySelector('#toast').textContent`, "changes #changes")
+
+	p.goToAddress("faq/2/copy")
+	p.waitEvaluates("one like the other", `document.querySelector('#form-faq-article').elements.title.value`, "Copy of Paper jams")
+	p.writeInTheFAQForm("title", "Jammed again")
+	p.lose("/faq/articles/2")
+	p.reload()
+	p.waitEvaluates("what was begun like an article deleted since", inTheFAQForm,
+		"Write an article | Jammed again | Printers | the staff alone | every language |  | Open the tray. | valid")
+
+	p.makeThroughTheAPI(`await api('/faq/categories/' + cache.faqCategories.find(({ name }) => name === 'Printers').id, { method: 'PUT', body: JSON.stringify({ valid: false }) });`)
+	p.goToAddress("faq/1/copy")
+	p.waitEvaluates("one like an article whose category takes none any more", inTheFAQForm, "Write an article | Copy of Toner smudges | –"+says)
 }
 
 // The article opened last is the one shown: an open answered later than the one after it draws
@@ -224,6 +287,9 @@ func TestWhatWasBegunOfAnFAQArticleOutlastsAReload(t *testing.T) {
 	holds("faq/new", "Write an article", "")
 	p.writeInTheFAQForm("title", "A third")
 	p.run("file it", p.chooseOptionByText(`#form-faq-article [name="categoryId"]`, "Printers"))
+	p.goToAddress("faq")
+	p.waitEvaluates("where somebody who looks something up goes", screenAndAddress, "faq #faq")
+	holds("faq/new", "Write an article", "A third")
 	holds("faq/1/edit", "Toner smudges", "Toner smudges")
 	p.writeInTheFAQForm("title", "Toner smudges on paper")
 	holds("faq/2/edit", "Paper jams", "Paper jams")
@@ -243,13 +309,22 @@ func TestWhatWasBegunOfAnFAQArticleOutlastsAReload(t *testing.T) {
 }
 
 // The form speaks the language chosen while it is begun, its heading and its choices, with
-// everything filled in as it was.
+// everything filled in as it was - and one nothing was written in yet is for an article in the
+// language its reader has chosen since.
 func TestAnFAQArticlesFormSpeaksTheLanguageChosenWhileItIsBegun(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
 	p.makeThroughTheAPI(twoFAQArticles)
+	p.goToAddress("faq/new")
+	p.waitForText("#faq-article-form-title", "Write an article")
+	p.goToAddress("faq")
+	p.chooseLanguage("de")
+	p.goToAddress("faq/new")
+	p.waitEvaluates("the form nobody began, in German", inTheFAQForm, "Artikel schreiben |  | – | nur die Mitarbeiter | Deutsch |  |  | gültig")
+	p.goToAddress("faq")
+	p.chooseLanguage("en")
 	p.goToAddress("faq/new")
 	p.waitForText("#faq-article-form-title", "Write an article")
 	p.writeInTheFAQForm("title", "A third")
@@ -282,12 +357,28 @@ func TestAnFAQArticleIsChangedByWhoeverWritesThem(t *testing.T) {
 	p.goToAddress("faq/1")
 	p.waitForText("#faq-article-heading", "Toner smudges")
 
-	if offers := p.actionsOffered("#faq-article-actions"); !slices.Equal(offers, []string{"Edit", "Delete"}) {
+	if offers := p.actionsOffered("#faq-article-actions"); !slices.Equal(offers, []string{"Edit", "Duplicate", "Delete"}) {
 		t.Errorf("whoever writes the articles is offered %q at one", offers)
 	}
 
 	p.waitEvaluates("what the bar begins", whatTheBarBegins, "FAQ article | New: FAQ article | #faq/new | "+everyRecord)
 	p.makeThroughTheAPI(noneIsValid)
+	p.goToAddress("faq")
+	p.waitForText("#table-faq tbody", "Toner smudges")
+
+	if menu := p.readRowMenu(`#table-faq tbody tr[data-record="1"]`); !slices.Equal(menu.Items, []string{"edit", "delete"}) {
+		t.Errorf("with every category retired an article's line offers %q", menu.Items)
+	}
+
+	p.tickOf("#table-faq", "Toner smudges")
+	p.waitEvaluates("what an article is for with every category retired", whatTheTickedAreFor("#faq-list-card"), "1 selected | Bulk action | CSV export | Delete selected")
+	p.goToAddress("faq/1")
+	p.waitForText("#faq-article-heading", "Toner smudges")
+
+	if offers := p.actionsOffered("#faq-article-actions"); !slices.Equal(offers, []string{"Edit", "Delete"}) {
+		t.Errorf("with every category retired an article offers %q", offers)
+	}
+
 	p.waitEvaluates("what it begins with every category retired", whatTheBarBegins,
 		"Ticket | New: Ticket | #tickets/new | "+strings.Replace(everyRecord, "FAQ article, ", "", 1))
 	p.goToAddress("faq/new")
@@ -310,6 +401,9 @@ func TestAnFAQArticleIsChangedByWhoeverWritesThem(t *testing.T) {
 	p.run("clear what was said", chromedp.Evaluate("document.querySelector('#toast').replaceChildren()", nil))
 	p.goToAddress("faq/new")
 	p.waitWhereItLeads("the form for another", "faq #faq", noCategory)
+	p.run("clear what was said", chromedp.Evaluate("document.querySelector('#toast').replaceChildren()", nil))
+	p.goToAddress("faq/1/copy")
+	p.waitWhereItLeads("the form for one like it", "faq #faq", noCategory)
 }
 
 // An article goes from its own screen, once that was asked, and the reader is led to the list it

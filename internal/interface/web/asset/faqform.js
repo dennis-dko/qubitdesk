@@ -14,10 +14,11 @@ function categoriesToFileUnder() {
 }
 
 /**
- * Shows the form an article is written with, as it was left where one was begun. Whoever may
- * file one under no category is led to the list, and told.
+ * Shows the form an article is written with, as it was left where one was begun, and for one like
+ * the one `copied` where it names one by its id. Whoever may file one under no category is led to
+ * the list, and told.
  */
-function beginAnFAQArticle(how) {
+async function beginAnFAQArticle({ copied = '', ...how } = {}) {
   if (!categoriesToFileUnder().length) {
     switchView('faq', how);
     toast(t('faq.noCategory', 'There is no category you may file an article under.'), 'error');
@@ -26,15 +27,31 @@ function beginAnFAQArticle(how) {
   }
 
   const form = $('#form-faq-article');
+  const record = copied ? `${copied}/copy` : 'new';
+  const begun = (form.dataset.writtenFor === record && beingEdited(form)) || draftKept(form, record);
 
-  if (giveTheFormTo(form, 'new')) {
-    holdFAQArticle(form, null);
-    restoreDraft(form);
-  }
+  const said = await readRecord('faq', null, async () => (copied && !begun ? whatAnotherArticleSays(copied) : {}));
+  if (!said) return;
+
+  const given = giveTheFormTo(form, record);
+
+  if (!beingEdited(form)) holdFAQArticle(form, null, said);
+  if (given) restoreDraft(form);
 
   redrawable('faqArticleForm', drawTheFAQForm);
-  switchView('faq', { screen: 'faq-article-form', record: 'new', ...how });
+  switchView('faq', { screen: 'faq-article-form', record, ...how });
   form.elements.title.focus({ preventScroll: true });
+}
+
+/**
+ * What an article like another starts with: what that one says, under a title of its own, and
+ * offered. A category that takes no article any more is none of the form's choices, so that the
+ * form asks for another.
+ */
+async function whatAnotherArticleSays(id) {
+  const { validity: _, valid: __, ...said } = await api(`/faq/articles/${id}`);
+
+  return { ...said, title: fillIn(t('record.copyOf', 'Copy of {0}'), [said.title]) };
 }
 
 /**
@@ -68,22 +85,25 @@ async function correctFAQArticle(id, { instead = false } = {}) {
   switchView('faq', { screen: 'faq-article-form', record: `${article.id}/edit`, instead });
 }
 
-/** Has the form hold an article to correct, or none, with what a new one starts as: in the reader's language, for the staff alone. */
-function holdFAQArticle(form, article) {
+/**
+ * Has the form hold an article to correct, or another one, with what is `said` of it - and else
+ * with what a new one starts as: in the reader's language, for the staff alone.
+ */
+function holdFAQArticle(form, corrected, said = corrected ?? {}) {
   const { id, version, title, categoryId, visibility, language, keywords, body, validity } = form.elements;
 
-  faqArticleCorrected = article;
+  faqArticleCorrected = corrected;
   offerFAQChoices(form);
 
-  id.value = article ? String(article.id) : '';
+  id.value = corrected ? String(corrected.id) : '';
   version.value = '';
-  title.value = article?.title ?? '';
-  categoryId.value = article ? String(article.categoryId) : '';
-  visibility.value = article?.visibility ?? 'internal';
-  language.value = article?.language ?? activeLanguage();
-  keywords.value = article?.keywords ?? '';
-  body.write(article?.body ?? '', article?.bodyHtml ?? '');
-  validity.value = validityOf(article);
+  title.value = said.title ?? '';
+  categoryId.value = said.categoryId ?? '';
+  visibility.value = said.visibility ?? 'internal';
+  language.value = said.language ?? activeLanguage();
+  keywords.value = said.keywords ?? '';
+  body.write(said.body ?? '', said.bodyHtml ?? '');
+  validity.value = validityOf(said);
 }
 
 /**

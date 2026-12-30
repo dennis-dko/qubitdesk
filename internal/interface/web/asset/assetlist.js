@@ -184,6 +184,7 @@ function assetRow(item, headings) {
 
   row.picks = {
     id: item.id, label: assetCalled(item), ...canChangeAsset(item) ? { path: `/cmdb/items/${item.id}`, things: THINGS.assets, changes: 'assets' } : {},
+    copy: classesToAddTo().includes(item.classId) && `assets/${item.id}/copy`,
   };
 
   return row;

@@ -78,6 +78,9 @@ function tickedCell(holds) {
   return holds ? el('td', {}, signInWords({ name: 'check', tone: 'green' }, t('catalog.validYes', 'yes'))) : namedOrNobody('');
 }
 
+/** The address of the form for an organisation or a contact like one. */
+const customerCopied = (kind, { id }) => `${CUSTOMER_RECORDS[kind]}/${id}/copy`;
+
 /** What whoever keeps the customers can do with one from its line. */
 function customerActionsCell(kind, customer, ...further) {
   return el('td', { class: 'actions' }, ...(can('customers:write') ? [
@@ -85,6 +88,7 @@ function customerActionsCell(kind, customer, ...further) {
       class: 'link', 'data-action': 'edit', text: t('action.edit', 'edit'),
       onclick: () => correctCustomer(kind, customer.id).catch((err) => toastFailure(err)),
     }),
+    copyButton(customerCopied(kind, customer)),
     ...further.filter(Boolean),
   ] : []));
 }
@@ -109,7 +113,9 @@ function customerRow(kind, cells, called, customer, headings, counted) {
     'data-record': String(customer.id),
     onclick: (e) => openFromTheRow(e, () => openCustomer(kind, customer.id).catch((err) => toastFailure(err))),
   }, ...cellsUnder(headings, cells, customer, counted)), {
-    picks: { id: customer.id, label: called(customer), changes: can('customers:write') && CUSTOMER_RECORDS[kind] },
+    picks: {
+      id: customer.id, label: called(customer), ...can('customers:write') ? { changes: CUSTOMER_RECORDS[kind], copy: customerCopied(kind, customer) } : {},
+    },
   });
 }
 
