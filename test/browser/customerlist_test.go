@@ -27,10 +27,12 @@ const theCustomers = `(() => {
 	return [location.hash, listed('organisation', 'name'), listed('contact', 'lastName')].join(' | ');
 })()`
 
-// tickOf ticks the row of a list that says some words, or unticks it.
+// tickOf ticks the row of a list that says some words, or unticks it, once nothing is on its way that would draw the list
+// again: what is drawn again has no ticks.
 func (p *page) tickOf(table, words string) {
 	p.t.Helper()
 
+	p.atRest()
 	p.run("tick "+words, chromedp.Evaluate(`[...document.querySelectorAll('`+table+` tbody tr')]
 		.find((row) => row.textContent.includes('`+words+`')).querySelector('.row-pick').click()`, nil))
 }

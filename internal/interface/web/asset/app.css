@@ -1023,7 +1023,8 @@ main {
    from what is below it. A row of links is left as it is: the link to the
    Android app is the measure, and its words already stand a line away. */
 :is(.card, form, .login-fields) > :is(.row, .form-actions, .file-actions):has(> button),
-:is(.card, form, .login-fields) > button:only-of-type:not(.link) {
+:is(.card, form, .login-fields) > button:only-of-type:not(.link),
+fieldset > .form-end {
   margin-block: var(--line-space);
 }
 
@@ -1115,15 +1116,16 @@ label {
    Its label is a grid for that: the words and the star share the first line, on which words
    that fold leave the star its room, and what else the label holds has the whole width below
    them. The star is drawn alone, since the field itself says that it is required to whoever
-   listens. The sign-in goes without: it asks for nothing else. */
-label:has(:is(:required, [required])):not(.login-fields > *) {
+   listens. The sign-in goes without: it asks for nothing else. So does a line of a bulk action,
+   which names its value in the boxes before it. */
+label:has(:is(:required, [required])):not(.login-fields > *, .bulk-value) {
   column-gap: 0.25em;
   display: grid;
   grid-template-columns: fit-content(calc(100% - 0.75em)) minmax(0, 1fr);
 }
 
-label:has(:is(:required, [required])):not(.login-fields > *)::after { content: "*" / ""; grid-area: 1 / 2; }
-label:has(:is(:required, [required])):not(.login-fields > *) > * { grid-column: 1 / -1; }
+label:has(:is(:required, [required])):not(.login-fields > *, .bulk-value)::after { content: "*" / ""; grid-area: 1 / 2; }
+label:has(:is(:required, [required])):not(.login-fields > *, .bulk-value) > * { grid-column: 1 / -1; }
 
 /* Two boxes under one name: a search and the choice of what it finds, or the day and the time
    of a moment, which are drawn closer to what stands in them, so that a column of a form holds
@@ -2222,24 +2224,48 @@ body:has(.import-overlay:not([hidden])) { overflow: hidden; }
    share, so that they are read down as well as across. A telephone has room
    for none of them beside another, and cut the field and the question to
    their first letters when they shared a line, so there they stand one under
-   the other, the way to take the condition away beside the first. */
-.filter-conditions {
+   the other, the way to take the condition away beside the first. A line of a
+   bulk action reads the same way: the property, what is done to it, and its
+   value. */
+:is(.filter-conditions, .bulk-lines) {
   display: grid;
   gap: 10px 8px;
   grid-template-columns: minmax(0, max-content) minmax(0, max-content) minmax(0, 1fr) auto;
 }
 
-.filter-condition { align-items: start; display: grid; gap: 8px; grid-column: 1 / -1; grid-template-columns: subgrid; }
+:is(.filter-condition, .bulk-line) { align-items: start; display: grid; gap: 8px; grid-column: 1 / -1; grid-template-columns: subgrid; }
 
 @media (max-width: 640px) {
-  .filter-conditions { grid-template-columns: minmax(0, 1fr) auto; row-gap: 20px; }
-  .filter-condition > :is(select, .filter-values) { grid-column: 1; }
-  .filter-condition > button { grid-column: 2; grid-row: 1; }
+  :is(.filter-conditions, .bulk-lines) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 20px; }
+  :is(.filter-condition, .bulk-line) > :is(select, .filter-values, .bulk-value) { grid-column: 1; }
+  :is(.filter-condition, .bulk-line) > button { grid-column: 2; grid-row: 1; }
   .filter-values:empty { display: none; }
 }
 
-.filter-condition > select, .filter-values > select, .filter-values > input { min-width: 0; max-width: 100%; }
-.filter-values { display: flex; min-width: 0; }
+:is(.filter-condition, .bulk-line) > select, .filter-values > select, .filter-values > input { min-width: 0; max-width: 100%; }
+:is(.filter-values, .bulk-value) { display: flex; min-width: 0; }
+
+/* A value has the room of a line of words beside what it is of, however long the longest of the
+   properties is called, and the way to take a line away is as high as its boxes. */
+.bulk-lines { max-width: 1200px; }
+@media (min-width: 641px) { .bulk-lines { grid-template-columns: fit-content(37%) minmax(0, max-content) minmax(0, 1fr) auto; } }
+.bulk-value { color: inherit; font-size: inherit; }
+.bulk-line > button { align-items: center; display: inline-flex; grid-column: -2; height: var(--control); justify-content: center; padding: 0; width: var(--control); }
+.bulk-line > button > svg { height: 16px; width: 16px; }
+.bulk-lines + .row { margin-top: var(--button-space); }
+
+/* What was refused of several records, over them: how many, and each reason with those it kept. */
+.refused {
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  border-inline-start: 3px solid var(--danger);
+  border-radius: 8px;
+  margin-bottom: var(--line-space);
+  overflow-wrap: anywhere;
+  padding: 10px 14px;
+}
+
+.refused > p { font-weight: 600; margin: 0 0 6px; }
+.refused > ul { margin: 0; padding-inline-start: 20px; }
 
 .filter-or, .filter-none { margin: 0; text-align: center; }
 
@@ -2572,9 +2598,10 @@ td > .status { white-space: nowrap; }
    left too little of the window - lane.js folds the lanes in there. As wide as the window,
    unlike every other screen, as the design the maintainer approved on 2026-12-21 has
    them: a line of the table is all there is to know of a record at a glance, and one
-   of thirteen columns folds or scrolls in anything less. */
-main:has(> :is(#view-tickets, #view-assets, #view-faq, #view-customers):not([hidden])) { max-width: none; }
-:is(#table-tickets, #table-asset, #table-faq, #table-organisation, #table-contact) { font-size: 14px; }
+   of thirteen columns folds or scrolls in anything less. So is the screen several of
+   them are changed on, which shows them under the same headings. */
+main:has(> :is(#view-tickets, #view-assets, #view-faq, #view-customers, #view-bulk):not([hidden])) { max-width: none; }
+:is(#table-tickets, #table-asset, #table-faq, #table-organisation, #table-contact, #table-bulk) { font-size: 14px; }
 
 .lanes {
   align-items: start;

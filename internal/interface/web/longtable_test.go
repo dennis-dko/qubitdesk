@@ -13,6 +13,7 @@ import (
 // card - and a table that says it should have a reason a reader can check.
 var fixedLength = map[string]string{
 	"table-overview-days": "the last two weeks are fourteen days",
+	"table-bulk":          "it holds what was ticked on one page of a list, all of which is changed",
 }
 
 // Every table that is filled from data sits in the box it scrolls in.

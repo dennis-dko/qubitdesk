@@ -57,6 +57,35 @@ function choiceBox(value, offered, required) {
   return oneBox(list);
 }
 
+/** The list any number of those offered are chosen from. */
+function choicesBox(values, offered, required) {
+  const list = el('select', { multiple: true, required, size: String(Math.min(Math.max(offered.length, 2), 5)) },
+    ...offered.map(({ value, label }) => el('option', { value, text: label })));
+  for (const option of list.options) option.selected = values.includes(option.value);
+
+  return { ...oneBox(list), said: () => [...list.selectedOptions].map(({ value }) => value) };
+}
+
+/** The list it is chosen from whether something holds, `true` or `false`. */
+function yesOrNoBox(value, required) {
+  return choiceBox(value, [
+    { value: 'true', label: t('filter.yes', 'yes') },
+    { value: 'false', label: t('filter.no', 'no') },
+  ], required);
+}
+
+/** A box like a field of a form, held to what that takes and offering what that offers, which has to be filled in here whether it has to be there or not. */
+function boxLike(field, value) {
+  const box = field.cloneNode(true);
+
+  for (const its of ['id', 'name', ...field.dataset.i18nPlaceholder ? ['placeholder', 'data-i18n-placeholder'] : []]) box.removeAttribute(its);
+  if (box.options) box.prepend(el('option', { value: '', text: '–' }));
+  box.required = true;
+  box.value = value;
+
+  return oneBox(box);
+}
+
 /**
  * The boxes a record of a kind is chosen in: a search, and the choice of what it finds, which
  * always keeps the one already chosen, called what `names` knows it by. Whoever may not read

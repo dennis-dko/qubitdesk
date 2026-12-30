@@ -151,6 +151,7 @@ async function goTo(address, how) {
   const place = placeAt(address);
 
   if (!viewIsOffered(place)) turnAway(address, place, how);
+  else if (record.join('/') === 'bulk' && BULK_KINDS[kind]) await showBulkAt(kind, how, query);
   else if (record.length && RECORD_SCREENS[kind]) await RECORD_SCREENS[kind].show(record.join('/'), how, query);
   else if (record.length) showNothingAt(place, how);
   else if (ASKED_PLACES[place]) await ASKED_PLACES[place].show(query, how);
@@ -402,6 +403,7 @@ const SAID_ON_THE_TAB = {
   'faq-article': () => onTheTab(openFAQArticleShown, faqArticleName),
   'faq-article-form': () => onTheTab(faqArticleCorrected, faqArticleName) || t('faq.newArticle', 'New FAQ article'),
   'portal-ticket': () => onTheTab(portalTicketShown, ticketName),
+  bulk: () => bulkTitle(),
 };
 
 /**

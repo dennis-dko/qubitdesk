@@ -3280,6 +3280,7 @@ function deleteButton({ label, path, message, after, ask, text, things }) {
  */
 const ROW_ACTION_ICONS = {
   edit: 'icon-action-edit',
+  change: 'icon-action-edit',
   view: 'icon-action-view',
   'reset-password': 'icon-action-key',
   'remove-second-factor': 'icon-action-factor',
@@ -17122,6 +17123,7 @@ function forgetTheLastAccount() {
   searchChosen = '';
   forgetTheAssets();
   forgetTheCustomers();
+  forgetTheBulkPage();
   forgetTheTicketList();
   forgetTheTicketSearch();
   forgetTheTicketCounters();
@@ -24871,6 +24873,7 @@ function wireForms() {
   wireListFiles();
   wireTickets();
   wireCustomers();
+  wireTheBulkPage();
   wirePortal();
   wirePublishedFAQ();
   wireGeneralCatalog();

@@ -99,17 +99,22 @@ function contactCalled({ name }) {
   return `${t('field.contactId', 'Contact')} "${name}"`;
 }
 
-/** One organisation or one contact as a row of a list, opened by a press anywhere on it. One no longer offered stands paler. */
-function customerRow(kind, cells, customer, headings, counted) {
-  return el('tr', {
+/**
+ * One organisation or one contact as a row of a list, opened by a press anywhere on it. One no
+ * longer offered stands paler.
+ */
+function customerRow(kind, cells, called, customer, headings, counted) {
+  return Object.assign(el('tr', {
     class: customer.valid ? 'opens' : 'opens finished',
     'data-record': String(customer.id),
     onclick: (e) => openFromTheRow(e, () => openCustomer(kind, customer.id).catch((err) => toastFailure(err))),
-  }, ...cellsUnder(headings, cells, customer, counted));
+  }, ...cellsUnder(headings, cells, customer, counted)), {
+    picks: { id: customer.id, label: called(customer), changes: can('customers:write') && CUSTOMER_RECORDS[kind] },
+  });
 }
 
-const organisationRow = (...said) => customerRow('organisation', ORGANISATION_CELLS, ...said);
-const contactRow = (...said) => customerRow('contact', CONTACT_CELLS, ...said);
+const organisationRow = (...said) => customerRow('organisation', ORGANISATION_CELLS, organisationCalled, ...said);
+const contactRow = (...said) => customerRow('contact', CONTACT_CELLS, contactCalled, ...said);
 
 /** Counts what stands in the states counted for some customers, by their ids, for whoever reads tickets. */
 async function ticketsCountedFor(whom, customers) {
@@ -133,18 +138,12 @@ const contactsAreTheirs = () => $('#form-contact-filter').elements.coupled.check
 
 /**
  * CustomerList is one of the two lists under the search. Beside what a PagedList takes, it takes
- * what one of its records is `called`, for its row to be ticked, how many there are in words, as
- * `counted`, and what it `shows`, where that is not every one there is. Both stand under its
- * heading, and its filter is there however few there are.
+ * how many of its records there are in words, as `counted`, and what it `shows`, where that is not
+ * every one there is. Both stand under its heading, and its filter is there however few there are.
  */
 class CustomerList extends PagedList {
   constructor(its) {
     super({ reads: 'customers:read', ...its });
-
-    const { row, called } = this;
-    this.row = (customer, headings) => Object.assign(row(customer, headings), {
-      picks: { id: customer.id, label: called(customer) },
-    });
 
     /** What it was last read for, or nothing until it is. */
     this.readFor = '';
@@ -202,7 +201,6 @@ const CUSTOMER_LISTS = [
     path: '/organisations',
     asks: () => ({ q: customersSought, sort: 'name' }),
     row: organisationRow,
-    called: organisationCalled,
     counted: (total) => (total === 1 ? t('customer.organisationCountOne', '1 organisation')
       : fillIn(t('customer.organisationCount', '{0} organisations'), [fmtCount(total)])),
     shows: foundBySearch,
@@ -212,7 +210,6 @@ const CUSTOMER_LISTS = [
     path: '/contacts',
     asks: () => ({ ...contactsAsked(), sort: 'lastName' }),
     row: contactRow,
-    called: contactCalled,
     counted: (total) => (total === 1 ? t('customer.contactCountOne', '1 contact')
       : fillIn(t('customer.contactCount', '{0} contacts'), [fmtCount(total)])),
     shows: () => {

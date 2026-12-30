@@ -127,6 +127,9 @@ function prepareSelection(tbody, rows) {
  * ticked rows take, the button and the table.
  */
 const FOR_TICKED = [
+  {
+    name: 'change', word: () => t('bulk.change', 'Bulk action'), kind: 'secondary', takes: ({ changes }) => Boolean(changes), run: (picked) => changeTicked(picked),
+  },
   { name: 'csv', word: () => t('table.csv', 'CSV export'), kind: 'secondary', takes: () => true, run: saveTicked },
   {
     name: 'delete', word: () => t('bulk.delete', 'Delete selected'), kind: 'danger', takes: ({ path }) => Boolean(path), run: deleteTicked,
@@ -146,10 +149,10 @@ function useTicked(table, { takes, run }, button) {
   if (picked.length > 0) run(picked, button, table);
 }
 
-/** The bar that says how many rows are ticked and offers what they are for. */
+/** The bar that says how many rows are ticked and offers what they are for, where the table has it that they are for anything. */
 function ensureBulkBar(table) {
   const existing = bulkBarOf(table);
-  if (existing) return existing;
+  if (existing || !forTicked(table).length) return existing;
 
   const anchor = tableAnchor(table);
   if (!anchor.parentElement) return null;
@@ -214,13 +217,22 @@ function focusOverTheTable(table) {
  * table's `whenTicked`. A table drawn again says so as well: its rows are new, and none is ticked.
  */
 function refreshBulkBar(table) {
+  const boxes = [...table.querySelectorAll('tbody .row-pick')];
+  const picked = boxes.filter((box) => box.checked);
+  const all = table.querySelector('thead .pick-all');
+
+  if (all) {
+    all.checked = boxes.length > 0 && picked.length === boxes.length;
+
+    // Some but not all: neither ticked nor empty is the truth, and the browser
+    // draws that third state itself.
+    all.indeterminate = picked.length > 0 && picked.length < boxes.length;
+  }
+
   table.whenTicked?.();
 
   const bar = bulkBarOf(table);
   if (!bar) return;
-
-  const boxes = [...table.querySelectorAll('tbody .row-pick')];
-  const picked = boxes.filter((box) => box.checked);
 
   if (!picked.length && bar.contains(document.activeElement)) focusOverTheTable(table);
 
@@ -239,15 +251,6 @@ function refreshBulkBar(table) {
   }
 
   keepOnOneLine($('.record-actions', bar));
-
-  const all = table.querySelector('thead .pick-all');
-  if (all) {
-    all.checked = boxes.length > 0 && picked.length === boxes.length;
-
-    // Some but not all: neither ticked nor empty is the truth, and the browser
-    // draws that third state itself.
-    all.indeterminate = picked.length > 0 && picked.length < boxes.length;
-  }
 }
 
 /** Saves the ticked rows as a file, under the name of the list they are from. */
