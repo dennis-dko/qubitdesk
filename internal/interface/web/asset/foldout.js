@@ -97,6 +97,22 @@ function layUnder(table, name, draw) {
   return row;
 }
 
+/**
+ * Leads to a line of a table by its name: its card is unfolded, the line turned to and gone to,
+ * and what it has to say stands under it. A name that no line has leads nowhere.
+ */
+function leadToLine(table, name) {
+  const line = lineCalled(table, name);
+  if (!line) return;
+
+  table.closest('details').open = true;
+  turnToLine(table, line);
+  if (!outUnder(table.getAttribute('id')).has(name)) arrowOf(line).click();
+
+  arrowOf(line).focus({ preventScroll: true });
+  holdInPlace(line);
+}
+
 /** Says on a line's arrow whether it is folded out, and at the table's lower edge whether more is below. */
 function sayWhatIsOut(table, name) {
   const lines = $(`#${table}`);

@@ -148,26 +148,12 @@ function drawAssetVersions(unseen) {
   $('.beside-count', $('#asset-versions')).textContent = `(${fmtCount(versions.length)})`;
 }
 
-/**
- * Leads to a version of the open asset, by its number: the versions are unfolded, the version's
- * line is turned to and gone to, and what it says stands under it. A number there is no version
- * of is an address's mistake, and leads nowhere.
- */
+/** Leads to a version of the open asset, by its number. One there is no version of is an address's mistake, and leads nowhere. */
 function showVersion(number) {
   const { versions } = openAssetShown;
   const version = versions[versions.length - number];
-  if (!version) return;
 
-  const name = String(version.id);
-  const table = $('#table-asset-versions');
-  const line = lineCalled(table, name);
-
-  $('#asset-versions').open = true;
-  turnToLine(table, line);
-  if (!outUnder('table-asset-versions').has(name)) arrowOf(line).click();
-
-  arrowOf(line).focus({ preventScroll: true });
-  holdInPlace(line);
+  if (version) leadToLine($('#table-asset-versions'), String(version.id));
 }
 
 /** Deletes the open asset with every version of it, once that was asked, and goes to the list it is gone from. */
