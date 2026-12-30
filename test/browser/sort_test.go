@@ -182,7 +182,7 @@ func TestTheChangeLogSortsByTheMomentAcrossPages(t *testing.T) {
 				permissions: ['tickets:read'],
 			}) });
 		}
-		await loadChanges();
+		await loadAdminChanges();
 		return (await api('/admin/changes?limit=1')).totalCount;
 	})()`, &total)
 

@@ -13,10 +13,10 @@ let changeToCarryOut = null;
 
 /** What is chosen of a work order, by the field it is chosen in: what is still offered, and what the one being corrected has already. */
 const WORK_ORDER_CHOICES = {
-  workOrderTypeId: (order) => catalogChoices(stillOffered(itsmChangeLists.orderTypes, order?.workOrderTypeId)),
+  workOrderTypeId: (order) => catalogChoices(stillOffered(changeLists.orderTypes, order?.workOrderTypeId)),
   agentId: (order) => peopleChoices(false, order?.agentId, order?.agentName),
   stateId: (order) => (order ? [order.stateId, ...(order.nextStateIds ?? [])] : [])
-    .map((id) => ({ value: String(id), label: catalogEntryTitle(itsmChangeLists.orderStates, id) })),
+    .map((id) => ({ value: String(id), label: catalogEntryTitle(changeLists.orderStates, id) })),
 };
 
 /** Reads a change with its work orders for the form of one of them, or answers nothing where it did not open. */
@@ -134,7 +134,7 @@ function offerWorkOrderChoices(form) {
     });
   }
 
-  if (!typed) workOrderTypeId.value = String(itsmChangeLists.orderTypes.find(({ name }) => name === 'workorder')?.id ?? '');
+  if (!typed) workOrderTypeId.value = String(changeLists.orderTypes.find(({ name }) => name === 'workorder')?.id ?? '');
 }
 
 /** Writes what the form is about and what it asks its reader for, in their words. */
@@ -143,7 +143,7 @@ function drawTheWorkOrderForm() {
   const plans = can('changes:write');
   const order = workOrderCorrected;
   const plan = order && !plans && factGroup(t('workorder.plan', 'Plan'), [
-    recordFact(t('field.workOrderTypeId', 'Work order type'), ...catalogEntryShown(itsmChangeLists.orderTypes, order.workOrderTypeId)),
+    recordFact(t('field.workOrderTypeId', 'Work order type'), ...catalogEntryShown(changeLists.orderTypes, order.workOrderTypeId)),
     recordFact(t('itsmchange.planned', 'Planned'), order.plannedStartAt && momentSpan(order.plannedStartAt, order.plannedEndAt)),
     recordFact(t('itsmchange.effort', 'Planned effort'), order.plannedMinutes ? fillIn(t('ticket.minutes', '{0} minutes'), [order.plannedMinutes]) : null),
     longFact(t('field.instruction', 'Instruction'), order.instruction),
@@ -209,7 +209,7 @@ function saveWorkOrder(form) {
         await openChange(order.changeId, { instead: true, order: order.id });
       }
 
-      await loadItsmChangePage();
+      await readChangeList();
     },
   );
 }

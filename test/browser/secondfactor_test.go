@@ -119,7 +119,7 @@ func TestTheLogNamesTheCommandLineForARecovery(t *testing.T) {
 				}],
 				more: false,
 			};
-			redrawable('changes', drawChanges);
+			redrawable('changes', drawAdminChanges);
 
 			const row = document.querySelector('#table-changes tbody tr');
 			return [...row.cells].map((cell) => cell.textContent);

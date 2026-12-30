@@ -11146,136 +11146,6 @@ function wireClassDefinitions() {
   form.addEventListener('submit', (e) => { e.preventDefault(); saveClassDefinition(e.target); });
 }
 
-// ------------------------------------------------------------------ changes
-
-/**
- * The lists the Changes screen picks from and the people it can name, read on
- * each load: a change's category, impact, priority and state, and a work
- * order's state and type.
- */
-const itsmChangeLists = {
-  categories: [], impacts: [], priorities: [], states: [], orderStates: [], orderTypes: [], people: [],
-};
-
-/**
- * The people a field can name, as choices: those who may work on changes for a
- * manager or a builder, anybody who may see them for a work order's agent -
- * and the one named already, who may since have lost the right.
- */
-function peopleChoices(working, kept, keptName) {
-  const people = itsmChangeLists.people
-    .filter((person) => !working || person.works)
-    .map((person) => ({ value: String(person.id), label: person.name }));
-
-  if (kept && !people.some((person) => person.value === String(kept))) {
-    people.push({ value: String(kept), label: keptName || `#${kept}` });
-  }
-
-  return people;
-}
-
-/** From when to when something is planned or ran, the day said once where it is the same, since when where it goes on, or a dash. */
-function momentSpan(start, end) {
-  if (!start) return '–';
-  if (!end) return fillIn(t('workorder.since', 'since {0}'), [fmtMoment(start)]);
-
-  const [from, to] = [start, end].map((moment) => dayAndTimeIn(moment, readerZone()).day);
-
-  return fillIn(t('itsmchange.span', '{0} to {1}'), [fmtMoment(start), from === to ? fmtTimeOfDay(end) : fmtMoment(end)]);
-}
-
-/**
- * Fills the changes' screens for whoever may read changes: the lists a change and
- * its work orders pick from, the people they can name, the page of changes,
- * and the open change, read again.
- */
-async function loadItsmChanges() {
-  if (!can('changes:read')) return;
-
-  const list = (name) => api(`/general-catalog?class=${encodeURIComponent(`ITSM::ChangeManagement::${name}`)}`);
-  const [categories, impacts, priorities, states, orderStates, orderTypes, people] = await Promise.all([
-    list('Category'), list('Impact'), list('Priority'), list('Change::State'), list('WorkOrder::State'),
-    list('WorkOrder::Type'), api('/changes/people'),
-  ]);
-
-  Object.assign(itsmChangeLists, {
-    categories: categories?.items ?? [],
-    impacts: impacts?.items ?? [],
-    priorities: priorities?.items ?? [],
-    states: states?.items ?? [],
-    orderStates: orderStates?.items ?? [],
-    orderTypes: orderTypes?.items ?? [],
-    people: people?.items ?? [],
-  });
-
-  fillSelect($('#form-itsmchange-filter').elements.state,
-    itsmChangeLists.states.map((entry) => ({ value: String(entry.id), label: catalogValueTitle(entry.name) })),
-    { placeholder: t('itsmchange.everyState', 'every state'), labelKey: 'label', valueKey: 'value' });
-
-  await loadItsmChangePage();
-
-  if (!$('#view-change').hidden && openChangeShown) await readTheChangeAgain(openChangeShown.id);
-}
-
-/** Reads the page of changes the filter asks for, and draws it. */
-async function loadItsmChangePage() {
-  const table = $('#table-itsmchange');
-  const filter = $('#form-itsmchange-filter');
-  const query = serverPageQuery(table);
-
-  if (filter.elements.state.value) query.set('state', filter.elements.state.value);
-  if (filter.elements.q.value.trim()) query.set('q', filter.elements.q.value.trim());
-
-  const newest = beginLoad(table);
-  const page = await api(`/changes?${query}`);
-  if (!newest()) return;
-
-  fillTable(table.tBodies[0], (page?.items ?? []).map(itsmChangeRow), 7,
-    t('itsmchange.empty', 'No changes.'));
-  pagedOnServer(table, page?.totalCount ?? 0);
-}
-
-/** One change as a row of the list. */
-function itsmChangeRow(change) {
-  return el('tr', {},
-    el('td', { class: 'text', text: change.number }),
-    el('td', { class: 'text' }, el('a', { class: 'link', href: `#changes/${change.id}`, text: change.title })),
-    el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.states, change.stateId)),
-    el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.priorities, change.priorityId)),
-    el('td', { class: 'text', text: change.managerName || '–' }),
-    el('td', { text: momentSpan(change.plannedStartAt, change.plannedEndAt) }),
-    el('td', { class: 'num', text: String(change.workOrders) }),
-  );
-}
-
-function wireItsmChanges() {
-  const filter = $('#form-itsmchange-filter');
-  const reload = () => loadItsmChangePage().catch((err) => toastFailure(err));
-  // From the first page, because a page of the old answer is not a page of the new one.
-  const narrowed = () => {
-    firstPage($('#table-itsmchange'));
-    reload();
-  };
-  let pending;
-
-  SERVER_PAGE_LOADERS['table-itsmchange'] = reload;
-
-  filter.addEventListener('submit', (e) => {
-    e.preventDefault();
-    clearTimeout(pending);
-    narrowed();
-  });
-  filter.elements.state.addEventListener('change', narrowed);
-  filter.elements.q.addEventListener('input', () => {
-    clearTimeout(pending);
-    pending = setTimeout(narrowed, 250);
-  });
-
-  wireOpenChange();
-  wireChangeForm();
-  wireWorkOrderForm();
-}
-
 // ----------------------------------------------------------------- tickets
 
 /** The zone a moment is read and written in: the account's, or the browser's before it has one. */
@@ -14734,7 +14604,7 @@ async function loadAdmin() {
   }
 
   // Last, so a log that cannot be read leaves every card above it filled.
-  await loadChanges();
+  await loadAdminChanges();
 }
 
 // ------------------------------------------------------- administration log
@@ -14776,7 +14646,7 @@ function actionsSaying(search) {
  * Only the newest load's answer is kept, as every list a search fills keeps it:
  * see beginLoad.
  */
-async function loadChanges() {
+async function loadAdminChanges() {
   const table = $('#table-changes');
   if (!can('settings:manage') || !table) return;
 
@@ -14799,7 +14669,7 @@ async function loadChanges() {
     narrowed,
   };
 
-  redrawable('changes', drawChanges);
+  redrawable('changes', drawAdminChanges);
 }
 
 /**
@@ -14839,7 +14709,7 @@ function changeFilters() {
   return params;
 }
 
-function drawChanges() {
+function drawAdminChanges() {
   const rows = adminChanges.entries.map((entry) => el('tr', {},
     el('td', { text: fmtMoment(entry.at) }),
     el('td', { text: changedBy(entry.actor) }),
@@ -15073,12 +14943,12 @@ function wireAdmin() {
   // The log's pages, and its search and area: an area at once, the search once
   // the typing pauses, Enter without waiting - each from the first page, because
   // a page of the old answer is not a page of the new one.
-  SERVER_PAGE_LOADERS['table-changes'] = () => mutate(loadChanges, null, null);
+  SERVER_PAGE_LOADERS['table-changes'] = () => mutate(loadAdminChanges, null, null);
 
   const changeFilters = $('#form-changes-filters');
   const searchChanges = () => {
     firstPage($('#table-changes'));
-    mutate(loadChanges, null, null);
+    mutate(loadAdminChanges, null, null);
   };
 
   let changeSearchPause = null;
@@ -16717,7 +16587,7 @@ function forgetTheLastAccount() {
     '#table-report-rows tbody']) {
     $(drawn).replaceChildren();
   }
-  Object.keys(itsmChangeLists).forEach((list) => { itsmChangeLists[list] = []; });
+  Object.keys(changeLists).forEach((list) => { changeLists[list] = []; });
   forgetTheOpenChange();
   resetChangeForm();
   resetWorkOrderForm();
@@ -24361,7 +24231,7 @@ async function refreshAll() {
   await loadGeneralCatalog();
   await loadClassDefinitions();
   await loadAssets();
-  await loadItsmChanges();
+  await loadChanges();
   await loadPortal();
   await loadFAQ();
   await loadTickets();
@@ -24463,7 +24333,7 @@ function wireForms() {
   wireGeneralCatalog();
   wireClassDefinitions();
   wireAssets();
-  wireItsmChanges();
+  wireChanges();
   wireSysConfig();
   wireDynamicFields();
   wireCalendars();

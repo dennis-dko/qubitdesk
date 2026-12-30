@@ -75,7 +75,7 @@ const RECORD_SCREENS = {
     screen: 'change',
     show: (record, how) => showChangeAt(record, how),
     forget: () => forgetTheOpenChange(),
-    list: () => loadItsmChangePage(),
+    list: () => readChangeList(),
   },
   portal: {
     screen: 'portal-ticket',

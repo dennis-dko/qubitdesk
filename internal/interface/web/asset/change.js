@@ -73,7 +73,7 @@ async function readTheChangeAgain(id) {
 
 /** What the open change is, when it runs, and which state it may move on to. */
 function drawChangeDetail(change) {
-  const { categories, impacts, priorities, states } = itsmChangeLists;
+  const { categories, impacts, priorities, states } = changeLists;
   const span = (start, end) => (start ? momentSpan(start, end) : null);
   const effort = (count) => (count ? fillIn(t('ticket.minutes', '{0} minutes'), [count]) : null);
 
@@ -117,7 +117,7 @@ function offerWhereToMoveIt({ nextStateIds }) {
   const next = nextStateIds ?? [];
 
   fillSelect(move.elements.stateId,
-    next.map((id) => ({ value: String(id), label: catalogEntryTitle(itsmChangeLists.states, id) })),
+    next.map((id) => ({ value: String(id), label: catalogEntryTitle(changeLists.states, id) })),
     { labelKey: 'label', valueKey: 'value' });
   move.hidden = !next.length || !can('changes:write');
 }
@@ -129,7 +129,7 @@ function moveChangeOn(form) {
   return patch(`/changes/${id}`, { stateId: Number(form.elements.stateId.value) },
     t('msg.itsmChangeMoved', 'Change moved on'), async () => {
       await readTheChangeAgain(id);
-      await loadItsmChangePage();
+      await readChangeList();
     });
 }
 
@@ -146,7 +146,7 @@ async function deleteOpenChange() {
 
   await remove(`/changes/${id}`, t('msg.itsmChangeDeleted', 'Change deleted'), async () => {
     leaveTheDeleted('changes', id);
-    await loadItsmChangePage();
+    await readChangeList();
   });
 }
 

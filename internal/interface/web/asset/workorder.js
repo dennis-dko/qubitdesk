@@ -23,10 +23,10 @@ function mayReportOn({ agentId }) {
 /** What the table says of a work order, by the names its headings carry. */
 const WORK_ORDER_CELLS = {
   number: ({ number }) => el('td', { class: 'num', text: fmtCount(number) }),
-  title: (order) => el('td', { class: 'text', 'data-in-file': `${order.title} (${catalogEntryTitle(itsmChangeLists.orderTypes, order.workOrderTypeId)})` },
+  title: (order) => el('td', { class: 'text', 'data-in-file': `${order.title} (${catalogEntryTitle(changeLists.orderTypes, order.workOrderTypeId)})` },
     el('a', { class: 'link', href: `#${workOrderAddress(order)}`, text: order.title }),
-    el('span', { class: 'muted under' }, ...catalogEntryShown(itsmChangeLists.orderTypes, order.workOrderTypeId))),
-  state: ({ stateId }) => el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.orderStates, stateId)),
+    el('span', { class: 'muted under' }, ...catalogEntryShown(changeLists.orderTypes, order.workOrderTypeId))),
+  state: ({ stateId }) => el('td', { class: 'text' }, ...catalogEntryShown(changeLists.orderStates, stateId)),
   agent: ({ agentName }) => namedOrNobody(agentName),
   planned: ({ plannedStartAt, plannedEndAt }) => spanCell(plannedStartAt, plannedEndAt),
   ran: ({ actualStartAt, actualEndAt }) => spanCell(actualStartAt, actualEndAt),
@@ -138,7 +138,7 @@ function whereToMoveItOn(order) {
   // The one that is there where this is drawn again in another language, with what was chosen in it.
   const states = $(`#table-workorder-${order.id} .record-move select`) ?? el('select');
 
-  fillSelect(states, next.map((id) => ({ value: String(id), label: catalogEntryTitle(itsmChangeLists.orderStates, id) })),
+  fillSelect(states, next.map((id) => ({ value: String(id), label: catalogEntryTitle(changeLists.orderStates, id) })),
     { labelKey: 'label', valueKey: 'value' });
 
   return el('div', { class: 'record-move' }, el('div', { class: 'row' },
@@ -166,5 +166,5 @@ async function deleteWorkOrder(order) {
 /** Reads the change of a work order again, whose plan and times go by its work orders, and the list that says them. */
 async function readAfterAWorkOrder({ changeId }) {
   await readTheChangeAgain(changeId);
-  await loadItsmChangePage();
+  await readChangeList();
 }

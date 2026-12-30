@@ -23,7 +23,7 @@ func TestTheSettingsScreenShowsWhoChangedWhat(t *testing.T) {
 	// nothing else; the log is read again as the account screen's save would.
 	var read bool
 
-	p.awaitJSON(`(async () => { await loadChanges(); return true; })()`, &read)
+	p.awaitJSON(`(async () => { await loadAdminChanges(); return true; })()`, &read)
 
 	p.run("open Settings", p.openFromTheAccount("admin"),
 		p.click(`#admin-tabs [data-card-tab="logs"]`),
@@ -68,7 +68,7 @@ func TestTheChangeLogIsSearchedNarrowedAndPagedOnItsCard(t *testing.T) {
 		await api('/users', { method: 'POST', body: JSON.stringify({
 			name: 'Greta Grün', email: 'greta@example.com', role: 'Ticket Agent', password: 'greta-password-1',
 		}) });
-		await loadChanges();
+		await loadAdminChanges();
 		return (await api('/admin/changes?limit=1')).totalCount;
 	})()`, &total)
 
@@ -144,7 +144,7 @@ func TestTheChangeLogIsFoundByTheWordsItsSentencesSay(t *testing.T) {
 		await api('/users', { method: 'POST', body: JSON.stringify({
 			name: 'Greta Grün', email: 'greta@example.com', role: 'Ticket Agent', password: 'greta-password-1',
 		}) });
-		await loadChanges();
+		await loadAdminChanges();
 		return true;
 	})()`, &made)
 

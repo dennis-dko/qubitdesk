@@ -22,9 +22,9 @@ const NAMED_BY_A_CHANGE = {
 
 /** What is chosen of a change, by the field it is chosen in: what is still offered, and what the change being corrected has already. */
 const CHANGE_CHOICES = {
-  categoryId: (change) => catalogChoices(stillOffered(itsmChangeLists.categories, change?.categoryId)),
-  impactId: (change) => catalogChoices(stillOffered(itsmChangeLists.impacts, change?.impactId)),
-  priorityId: (change) => catalogChoices(stillOffered(itsmChangeLists.priorities, change?.priorityId)),
+  categoryId: (change) => catalogChoices(stillOffered(changeLists.categories, change?.categoryId)),
+  impactId: (change) => catalogChoices(stillOffered(changeLists.impacts, change?.impactId)),
+  priorityId: (change) => catalogChoices(stillOffered(changeLists.priorities, change?.priorityId)),
   managerId: (change) => peopleChoices(true, change?.managerId, change?.managerName),
   builderId: (change) => peopleChoices(true, change?.builderId, change?.builderName),
 };
@@ -126,7 +126,7 @@ function holdChange(form, corrected, said = corrected ?? {}) {
   for (const name of Object.keys(NAMED_BY_A_CHANGE)) form.elements[name].value = String(said[name] ?? '');
 
   // The middle of the scale, also in place of a rank that is no longer offered.
-  for (const [name, scale] of [['categoryId', itsmChangeLists.categories], ['impactId', itsmChangeLists.impacts]]) {
+  for (const [name, scale] of [['categoryId', changeLists.categories], ['impactId', changeLists.impacts]]) {
     if (!form.elements[name].value) form.elements[name].value = String(scale.find((entry) => entry.name === '3-normal')?.id ?? '');
   }
 
@@ -198,7 +198,7 @@ function saveChange(form) {
     async (change) => {
       if (letGoOfTheForm(form, writtenFor, id ? null : resetChangeForm)) await openChange(change.id, { instead: true });
 
-      await loadItsmChangePage();
+      await readChangeList();
     },
   );
 }
