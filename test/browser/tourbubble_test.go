@@ -99,8 +99,7 @@ func (p *page) walkTheTourOn(t *testing.T, screen telephone, label string) {
 	t.Helper()
 
 	p.run(label, screen.emulate())
-	p.run("start the tour", chromedp.Evaluate(`startTour()`, nil))
-	p.run("wait for it", chromedp.WaitVisible("#tour-bubble", chromedp.ByQuery))
+	p.startTheTour()
 
 	var total int
 
@@ -139,8 +138,7 @@ func TestTurningTheTelephoneKeepsTheStepOnScreen(t *testing.T) {
 	upright, onItsSide := telephones[1], telephones[2]
 
 	p.run(upright.name, upright.emulate())
-	p.run("start the tour", chromedp.Evaluate(`startTour()`, nil))
-	p.run("wait for it", chromedp.WaitVisible("#tour-bubble", chromedp.ByQuery))
+	p.startTheTour()
 
 	var total int
 

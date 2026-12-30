@@ -26,8 +26,7 @@ func TestTheTourRingFollowsATargetThatGrows(t *testing.T) {
 	p := open(t)
 	p.readyAdmin()
 
-	p.run("start the tour", chromedp.Evaluate(`startTour()`, nil))
-	p.run("wait for it", chromedp.WaitVisible("#tour-bubble", chromedp.ByQuery))
+	p.startTheTour()
 
 	// On to the first step about a card on a screen: the steps before it point at
 	// the bar, which holds nothing that arrives late.

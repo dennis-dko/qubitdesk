@@ -35,10 +35,7 @@ func TestNoTourStepPointsAtSomethingFoldedAway(t *testing.T) {
 
 	p.run("a telephone", chromedp.EmulateViewport(390, 760))
 
-	// readyAdmin has already recorded the walk as seen, so it is asked for here
-	// rather than waited for.
-	p.run("start the tour", chromedp.Evaluate(`startTour()`, nil))
-	p.run("wait for it", chromedp.WaitVisible("#tour-bubble", chromedp.ByQuery))
+	p.startTheTour()
 
 	var total int
 
@@ -74,6 +71,21 @@ func TestNoTourStepPointsAtSomethingFoldedAway(t *testing.T) {
 		p.run("next step", chromedp.Evaluate(`document.querySelector('#tour-next').click()`, nil))
 		p.waitChanged("#tour-title", ring.Title)
 	}
+}
+
+// startTheTour asks for the walk, which readyAdmin has recorded as seen, once the
+// page has drawn itself at the width it has now.
+//
+// Its steps are chosen as it starts, by what is on the screens, and what a width
+// leaves out is put away only when the page next draws. Started in between, the
+// walk on a telephone still held the step about the charts over the assets, and
+// pointed at nothing when it came to them.
+func (p *page) startTheTour() {
+	p.t.Helper()
+
+	p.drawn()
+	p.run("start the tour", chromedp.Evaluate(`startTour()`, nil))
+	p.run("wait for it", chromedp.WaitVisible("#tour-bubble", chromedp.ByQuery))
 }
 
 // box is a rectangle read out of the page.

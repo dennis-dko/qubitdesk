@@ -32,9 +32,7 @@ func TestTheTourTakesThePageOutOfReachWhileItRuns(t *testing.T) {
 	// be up - but this asks for it rather than relying on that, because what is
 	// being tested is the sealing and not when the walk begins. The administrator,
 	// because it has tabs to press besides the one it is on.
-	p.run("start the tour", chromedp.Evaluate(`startTour()`, nil))
-
-	p.run("wait for it", chromedp.WaitVisible("#tour-bubble", chromedp.ByQuery))
+	p.startTheTour()
 
 	onStep := p.text("#tour-title")
 	if onStep == "" {
