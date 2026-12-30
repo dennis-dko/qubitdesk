@@ -350,7 +350,7 @@ func TestTheAssetsTickedAreDeletedWhereTheirReaderKeepsTheirClass(t *testing.T) 
 	tick("Erika laptop")
 	p.waitEvaluates("what a computer they only read is for", offered, "1 selected | CSV export")
 	tick("Harbour office")
-	p.waitEvaluates("what the two are for", offered, "2 selected | CSV export | Delete selected (1)")
+	p.waitEvaluates("what the two are for", offered, "2 selected | Bulk action (1) | CSV export | Delete selected (1)")
 	p.run("delete what can be", p.click(`#asset-list-card .bulk-bar.shown [data-for-ticked="delete"]`), chromedp.WaitVisible(sure, chromedp.ByQuery))
 
 	if asked := p.text(".confirm-card .minus"); asked != "A#00000004 – Harbour office" {

@@ -22,14 +22,16 @@ const (
 			document.querySelector('#bulk-run').matches(':disabled') ? 'nothing to run' : 'ready'].join(' | ');
 	})()`
 
-	// whatCanBeDone reads each property that screen offers with what can be done to it, and leaves nothing chosen.
+	// whatCanBeDone reads each property that screen offers, behind what it stands under, with what can be done to it, and leaves
+	// nothing chosen.
 	whatCanBeDone = `(() => {
 		const [what, how] = document.querySelectorAll('#bulk-properties .bulk-line:first-child select');
 		const said = [...what.options].filter(({ value }) => value).map((property) => {
 			what.value = property.value;
 			what.dispatchEvent(new Event('change', { bubbles: true }));
 
-			return property.textContent + ': ' + [...how.options].map((way) => way.textContent).join('/');
+			return (property.parentElement.label ? property.parentElement.label + ' › ' : '') + property.textContent + ': ' +
+				[...how.options].map((way) => way.textContent).join('/');
 		});
 
 		document.querySelector('#bulk-reset').click();
@@ -37,7 +39,10 @@ const (
 		return said.join(', ');
 	})()`
 
-	// whatWasRefused reads how many of the records were not changed, and each reason with those it kept.
+	// thePartsOfTheBulkPage reads what stands over each part of that screen that is shown.
+	thePartsOfTheBulkPage = `[...document.querySelectorAll('#view-bulk legend')].filter((legend) => legend.checkVisibility()).map((legend) => legend.textContent).join()`
+
+	// whatWasRefused reads how many of the records were not changed or not linked, and each reason with those it kept.
 	whatWasRefused = `[...document.querySelectorAll('#bulk-refused > p, #bulk-refused li')].map((line) => line.textContent).join(' | ')`
 
 	// sureOfTheBulkAction is what the question before a bulk action runs is answered yes with.
@@ -51,7 +56,7 @@ func theChosen(columns string) string {
 }
 
 // sayOnABulkLine says on the line of a block that says nothing yet what is changed, how, and what to. A record is looked for
-// before it is chosen.
+// before it is chosen, by what it is called behind its number.
 func (p *page) sayOnABulkLine(block, what, how, value string) {
 	p.t.Helper()
 
@@ -64,13 +69,22 @@ func (p *page) sayOnABulkLine(block, what, how, value string) {
 		return
 	}
 
-	if search := line + `[type="search"]`; p.count(search) > 0 {
-		p.searchFor(search, value)
-	}
+	choice := line + `.bulk-value select`
 
-	if choice := line + `.bulk-value select`; p.count(choice) > 0 {
+	switch search := line + `[type="search"]`; {
+	case p.count(search) > 0:
+		p.searchFor(search, value)
+		p.waitEvaluates("the "+what+" found by "+value, `(() => {
+			const choice = document.querySelector('`+choice+`');
+			const found = [...choice.options].find((option) => option.value && option.textContent.endsWith('`+value+`'));
+			choice.value = found?.value ?? '';
+			choice.dispatchEvent(new Event('change', { bubbles: true }));
+
+			return found ? 'chosen' : choice.innerHTML;
+		})()`, "chosen")
+	case p.count(choice) > 0:
 		p.run("choose "+value, p.chooseOptionByText(choice, value))
-	} else {
+	default:
 		p.searchFor(line+`.bulk-value :is(textarea, input:not(.date-native))`, value)
 	}
 }
@@ -132,6 +146,7 @@ func TestContactsTickedAreChangedAtOnce(t *testing.T) {
 	p.changeTheTicked("#contact-card")
 	p.waitEvaluates("where the bar leads", whereTheReaderIs, "bulk #contacts/bulk?ids=2,3 | bulk-title | Bulk action: Contacts – QubitDesk")
 	p.waitEvaluates("what the screen begins with", theBulkPage, "Bulk action: Contacts | Choose a property | Chosen: 2 of 2 | nothing to run")
+	p.waitEvaluates("the parts of it, without links, which a contact has none of", thePartsOfTheBulkPage, "Properties,Chosen: 2 of 2")
 	p.waitEvaluates("who is chosen", theChosen("firstName lastName organisation city"),
 		"*Ann | Anders | Harbour Logistics | Harbourtown, *Bob | Berg | Harbour Logistics | –")
 	p.waitEvaluates("what can be changed of them", whatCanBeDone, "Organisations: Change to/Add/Clear, Comment: Change to/Add/Clear, Validity: Change to, "+

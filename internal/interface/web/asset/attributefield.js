@@ -148,13 +148,15 @@ function placesSaid({ countMin }, occurrences) {
   return places;
 }
 
-/** What of some attributes is said, as the API takes it. */
+/** What of some attributes is said, as the API takes it: each as often as it has to occur, with nothing said where there is no more to say. */
 function saidOf(attributes, data) {
   const said = {};
 
   for (const attribute of attributes) {
-    const { key, sub } = attribute;
-    const occurrences = data[key] ?? [];
+    const { key, sub, countMin } = attribute;
+    const occurrences = [...data[key] ?? []];
+    while (occurrences.length < countMin) occurrences.push({});
+
     const kept = placesSaid(attribute, occurrences).map((at) => (
       sub?.length ? { ...occurrences[at], sub: saidOf(sub, occurrences[at].sub ?? {}) } : occurrences[at]));
 
@@ -165,15 +167,15 @@ function saidOf(attributes, data) {
 }
 
 /**
- * What an asset's form calls the field a refusal is about. The server names it by the keys that
- * lead to it, each with which of several it is among those that were said; the form by their
- * names, numbered as its fields are. A key the form knows nothing of stands for itself: its class
- * asks for it only since the form was opened.
+ * What the attribute a refusal is about is called. The server names it by the keys that lead to
+ * it, each with which of several it is among those that were said; the screen by their names,
+ * numbered as they were `sent` - the `data`, under the `attributes` it was filled in by - or as an
+ * asset's form has them. A key neither knows anything of stands for itself: its class asks for it
+ * only since they were read.
  */
-function attributePath(path) {
+function attributePath(path, sent) {
   const { data: fields } = $('#form-asset').elements;
-  let { attributes } = fields.known;
-  let data = fields.read();
+  let { attributes, data } = sent ?? { attributes: fields.known.attributes, data: fields.read() };
 
   return path.split('::').map((step) => {
     const [key, place] = step.split('[');

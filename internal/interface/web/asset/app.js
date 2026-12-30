@@ -781,10 +781,10 @@ function describeRefusal(err) {
 
   if (err.code) {
     const translated = t(`err.${err.code}`, '');
-    if (translated) return fillIn(translated, refusalValues(err.code, err.values));
+    if (translated) return fillIn(translated, refusalValues(err.code, err.values, err.sent));
   }
 
-  if (err.message) return serversSentence(err.message, err.code, err.values);
+  if (err.message) return serversSentence(err.message, err.code, err.values, err.sent);
 
   return JSON.stringify(err);
 }
@@ -909,13 +909,13 @@ const REFUSAL_VALUES = {
   workOrderStateNotAllowed: { 0: catalogValueTitle, 1: catalogValueTitle },
 };
 
-/** The values of one refusal, each written the way the rest of the screen writes it. */
-function refusalValues(code, values) {
+/** The values of one refusal, each written the way the rest of the screen writes it. One that says where something stood is read with what was `sent`. */
+function refusalValues(code, values, sent) {
   const written = REFUSAL_VALUES[code];
   if (!written || !Array.isArray(values)) return values;
 
   return values.map((value, i) => (written[i] && typeof value === 'string'
-    ? written[i](value)
+    ? written[i](value, sent)
     : value));
 }
 
@@ -924,8 +924,8 @@ function refusalValues(code, values) {
  * values written the way the rest of the screen writes them as well. The server puts a name in
  * quotes, by which a state called "open" is told from the word; a day is found as it stands.
  */
-function serversSentence(sentence, code, values) {
-  return (refusalValues(code, values) ?? []).reduce((said, written, i) => {
+function serversSentence(sentence, code, values, sent) {
+  return (refusalValues(code, values, sent) ?? []).reduce((said, written, i) => {
     if (written === values[i]) return said;
 
     return REFUSAL_VALUES[code][i] === fmtDate

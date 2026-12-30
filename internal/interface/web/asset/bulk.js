@@ -2,8 +2,8 @@
 
 /*
  * Several records changed at once, on a screen the ticked rows of a list lead to: what is changed
- * of them, a line for each property, over the records it is done to, each of which can still be
- * left out - and the run through them, one after another.
+ * of them and what they are linked with, a line for each, over the records it is done to, each of
+ * which can still be left out - and the run through them, one after another.
  */
 
 /** What can be done to a property. Clearing it alone takes no value. */
@@ -20,7 +20,7 @@ const withMore = (says, more) => [...new Set([...says, ...more])];
 const withMoreWords = (says, more) => withMore(...[says, more].map((words) => words.split(',').map((word) => word.trim()).filter(Boolean))).join(', ');
 
 /** A text with a line more under it, or as it is where it has that line already. */
-const withALineMore = (says, line) => (`\n${says}\n`.includes(`\n${line}\n`) ? says : `${says}\n${line}`);
+const withALineMore = (says, line) => (`\n${says}\n`.includes(`\n${line}\n`) ? says : [says, line].filter(Boolean).join('\n'));
 
 /**
  * A property the form of its kind of record has a field for, called and bounded as that field is.
@@ -121,6 +121,98 @@ const LANGUAGE_OF_AN_ARTICLE = choiceIn('#form-faq-article', 'language',
   () => [{ value: 'every', label: t('faq.everyLanguage', 'every language') }, ...FAQ_CHOICES.language()],
   (value) => (value === 'every' ? '' : value));
 
+/** Whether two classes ask for the same with an attribute each, as often and within the same bounds, which a section has none of. */
+const asksTheSame = (one, other) => asksAlike(one, other) && (one.type === 'Section'
+  || ['countMin', 'countMax', 'required', 'maxLength'].every((bound) => (one[bound] || 0) === (other[bound] || 0)));
+
+/**
+ * What every one of some classes asks for, each attribute behind those it stands beneath. One that
+ * can occur several times with others beneath it is left out, and these with it: a line says one
+ * value.
+ */
+function attributesInCommon([first = [], ...others], above = []) {
+  return first.flatMap((attribute) => {
+    const same = others.map((asked) => asked.find((other) => asksTheSame(attribute, other)));
+    if (!same.every(Boolean) || (attribute.countMax > 1 && attribute.sub?.length)) return [];
+
+    const path = [...above, attribute];
+    const beneath = attributesInCommon([attribute, ...same].map(({ sub = [] }) => sub), path);
+
+    return attribute.type === 'Section' ? beneath : [path, ...beneath];
+  });
+}
+
+/** Reads what the classes of some assets ask for by now, by their ids, and what of it they have in common, with the lists that picks from. */
+async function readWhatIsAsked(items) {
+  const classes = [...new Set(items.map(({ classId }) => classId))];
+  const asked = await Promise.all(classes.map(async (id) => (await classDefinitions(id, { anew: true }))[0]?.attributes ?? []));
+  const common = attributesInCommon(asked);
+
+  return { asked: new Map(classes.map((id, i) => [id, asked[i]])), common, lists: await readListsOf(common.map((path) => path.at(-1))) };
+}
+
+/**
+ * What an asset says of an attribute, under the section it stands in. One that can occur several
+ * times is made one alone or given one more; whatever stands beneath any other stays.
+ */
+function attributeProperty(path) {
+  const attribute = path.at(-1);
+  const { key, type, countMin, countMax, required } = attribute;
+  const called = (section) => () => path.filter((each) => (each.type === 'Section') === section).map(attributeName).join(' › ');
+
+  return {
+    name: `data.${path.map((each) => each.key).join('.')}`,
+    ways: ['set', ...(countMax > 1 || type === 'TextArea' ? ['add'] : []), ...(countMin && required ? [] : ['clear'])],
+    under: called(true),
+    called: called(false),
+    box: (value) => valueBox({ ...attribute, required: true }, value, { lists: bulkShown.known.lists, names: bulkShown.names }),
+    into: async (body, value = '', way, read) => {
+      let { version: { data } } = await read();
+      for (const above of path.slice(0, -1)) data = ((data[above.key] ??= [])[0] ??= {}).sub ??= {};
+
+      const says = data[key] ?? [];
+      const said = value.trim();
+
+      if (countMax === 1) data[key] = [{ ...says[0], value: way === 'add' ? withALineMore(says[0]?.value ?? '', said) : said }];
+      else if (way !== 'add') data[key] = [{ value: said }];
+      else if (!says.some((each) => each.value === said)) data[key] = [...says, { value: said }];
+    },
+  };
+}
+
+/** The attributes some assets have in common as properties, but for those naming what the reader may not see. */
+function attributeProperties({ common }) {
+  return common.filter((path) => can(recordKindOf(path.at(-1).type)?.right ?? 'assets:write')).map(attributeProperty);
+}
+
+/**
+ * Keeps the next version of an asset: what it says now and what is said of it here, as far as its
+ * class asks for it by now. One that says all of that already gets none. A refusal names an
+ * attribute as it was sent.
+ */
+async function keepTheNextVersion({ path, read, known }, said) {
+  const { classId, version: { id: basedOn, name, deploymentStateId, incidentStateId, data } } = await read();
+  const attributes = known.asked.get(classId);
+  const sent = { attributes, data: saidOf(attributes, data) };
+
+  try {
+    await api(`${path}/versions`, {
+      method: 'POST',
+      body: JSON.stringify({ basedOn, name, deploymentStateId, incidentStateId, ...said, data: sent.data }),
+    });
+  } catch (err) {
+    if (err.refusal?.code === 'configItemUnchanged') return;
+    if (err.refusal) err.refusal.sent = sent;
+
+    throw err;
+  }
+}
+
+/** Changes a record a request says nothing of but what is changed, with the version it was read in where it was read for that. */
+function changeOne({ path, now }, said) {
+  return api(path, { method: 'PUT', body: JSON.stringify({ ...said, version: now?.version }) });
+}
+
 const ADDRESS = ['street', 'postalCode', 'city', 'country'];
 
 /**
@@ -128,7 +220,13 @@ const ADDRESS = ['street', 'postalCode', 'city', 'country'];
  * they are read and changed, the list they are chosen in with what its cells say, what one is
  * called where it stands alone and several are, whether the reader may change one and what is said
  * where they may not, and which of their properties can be changed, in the order the form asks for
- * them. What tells one from another, a name or a number, is not among those.
+ * them. What tells one from another, a name or a number, is not among those; several assets can be
+ * called the same, and are.
+ *
+ * A kind says as well what its properties are worked out from, which is what it `reads` with the
+ * records; which of them are `past` their use, where that is not said by their validity; how one is
+ * changed, where that takes more than sending what is; and what it is called where it is `linked`,
+ * which not every kind can be.
  */
 const BULK_KINDS = {
   organisations: {
@@ -179,18 +277,63 @@ const BULK_KINDS = {
       propertyIn('#form-faq-article', 'validity', { ways: ['set'] }),
     ],
   },
+  assets: {
+    path: '/cmdb/items',
+    list: '#table-asset',
+    cells: ASSET_CELLS,
+    called: assetCalled,
+    things: () => THINGS.assets(),
+    mayChange: canChangeAsset,
+    readOnly: () => t('asset.someReadOnly', 'You may read these assets, but not change them.'),
+    reads: readWhatIsAsked,
+    properties: (known) => [
+      propertyIn('#form-asset', 'name', { ways: ['set'] }),
+      choiceIn('#form-asset', 'deploymentStateId', () => catalogChoices(stillOffered(assetLists.deployment)), Number),
+      choiceIn('#form-asset', 'incidentStateId', () => catalogChoices(stillOffered(assetLists.incident)), Number),
+      ...attributeProperties(known),
+    ],
+    past: pastItsUse,
+    change: keepTheNextVersion,
+    linked: 'configitem',
+  },
 };
 
-// ---------------------------------------------------------------- what is changed
+/** The kinds of record the reader can link one with, each called and found as it is on the record's own screen. */
+function kindsToLinkWith() {
+  return Object.entries(LINK_KINDS).filter(([, { right }]) => can(right)).map(([name, kind]) => ({
+    name,
+    ways: Object.keys(LINKED_AS),
+    called: kind.word,
+    box: (value) => recordBox(value, kind, { required: true, names: bulkShown.names }),
+  }));
+}
 
-/** A line saying what is changed, how, and what to: nothing yet, or what it is given of that. */
+// ---------------------------------------------------------------- what is changed and linked
+
+/** What a line can name as options, those that stand `under` something together under its name. */
+function groupedOptions(offered) {
+  const groups = new Map([['', []]]);
+
+  for (const { name, called, under = () => '' } of offered) {
+    if (!groups.has(under())) groups.set(under(), []);
+    groups.get(under()).push(el('option', { value: name, text: called() }));
+  }
+
+  return [...groups].flatMap(([label, options]) => (label ? el('optgroup', { label }, ...options) : options));
+}
+
+/**
+ * A line saying what is changed, how, and what to - or what is linked with, as what, and which
+ * one: nothing yet, or what it is given of that.
+ */
 class BulkLine {
   constructor(lines, { what = '', how = '', value } = {}) {
+    const { offered, words } = lines;
+
     this.lines = lines;
-    this.what = el('select', { class: 'bulk-what', 'aria-label': t('bulk.what', 'Property') },
-      el('option', { value: '', text: t('bulk.choose', 'Choose a property') }),
-      ...lines.offered.map(({ name, called }) => el('option', { value: name, text: called() })));
-    this.how = el('select', { class: 'bulk-how', 'aria-label': t('bulk.how', 'What is done') });
+    this.what = el('select', { class: 'bulk-what', 'aria-label': words.what() },
+      el('option', { value: '', text: words.choose() }), ...groupedOptions(offered));
+    this.how = el('select', { class: 'bulk-how', 'aria-label': words.how() });
     this.fewer = el('button', { type: 'button', class: 'link' }, spriteIcon('icon-minus'));
     this.row = el('div', { class: 'bulk-line' }, this.what, this.how, this.fewer);
 
@@ -220,7 +363,7 @@ class BulkLine {
     this.value?.remove();
     if (!property) return;
 
-    const called = property.called();
+    const called = [property.under?.(), property.called()].filter(Boolean).join(' › ');
     const { boxes, said, call } = property.box(value);
 
     this.says = said;
@@ -228,7 +371,7 @@ class BulkLine {
     enhanceDateFields(this.value, { kept: false });
     call(called);
 
-    this.how.replaceChildren(...property.ways.map((way) => el('option', { value: way, text: BULK_WAYS[way]() })));
+    this.how.replaceChildren(...property.ways.map((way) => el('option', { value: way, text: this.lines.words.ways[way]() })));
     if (property.ways.includes(how)) this.how.value = how;
     this.fewer.setAttribute('aria-label', fillIn(t('asset.removeOne', 'Remove: {0}'), [called]));
     this.askForAValue();
@@ -242,17 +385,19 @@ class BulkLine {
 }
 
 /**
- * The lines of a bulk action. One of them says nothing yet, for as long as there is a property left
- * to choose, and what one says is offered on none of the others.
+ * The lines of a bulk action in a block of its screen. One of them says nothing yet, for as long as
+ * there is anything left to choose, and what can be said `once` is offered on no line but the one
+ * that says it.
  */
-const bulkLines = {
-  offered: [],
-  lines: [],
+class BulkLines {
+  constructor(block, words, { once = false } = {}) {
+    Object.assign(this, { block, words, once, offered: [], lines: [] });
+  }
 
-  get box() { return $('#bulk-properties'); },
+  get box() { return $(this.block); }
 
   /** What the lines say, but for the one that says nothing. */
-  get said() { return this.lines.filter(({ property }) => property).map(({ said }) => said); },
+  get said() { return this.lines.filter(({ property }) => property).map(({ said }) => said); }
 
   /** Offers some properties, and draws the lines anew in the reader's words, each saying of these what it said. */
   offer(offered) {
@@ -262,13 +407,13 @@ const bulkLines = {
     this.lines = held.map((said) => new BulkLine(this, said));
     this.box.replaceChildren(...this.lines.map(({ row }) => row));
     this.settle();
-  },
+  }
 
   /** Takes every line away but one that says nothing. */
   empty() {
     this.lines = [];
     this.offer(this.offered);
-  },
+  }
 
   /** Takes one line away, and leaves the focus on what takes its place. */
   drop(line) {
@@ -278,12 +423,13 @@ const bulkLines = {
     line.row.remove();
     this.settle();
     this.lines[Math.min(at, this.lines.length - 1)].what.focus();
-  },
+  }
 
   settle() {
     const taken = this.lines.map(({ what }) => what.value);
+    const left = this.offered.length - (this.once ? taken.length : 0);
 
-    if (!taken.includes('') && taken.length < this.offered.length) {
+    if (left > 0 && !taken.includes('')) {
       const empty = new BulkLine(this);
 
       this.lines.push(empty);
@@ -292,21 +438,38 @@ const bulkLines = {
 
     for (const { what } of this.lines) {
       for (const option of what.options) {
-        option.disabled = option.value !== what.value && (!option.value || taken.includes(option.value));
+        option.disabled = option.value !== what.value && (!option.value || (this.once && taken.includes(option.value)));
         option.hidden = option.disabled;
       }
+      for (const group of $$('optgroup', what)) group.hidden = [...group.children].every(({ hidden }) => hidden);
     }
 
     sayWhatIsChosen();
-  },
-};
+  }
+}
+
+/** The lines saying what is changed, a property each. */
+const bulkLines = new BulkLines('#bulk-properties', {
+  what: () => t('bulk.what', 'Property'),
+  choose: () => t('bulk.choose', 'Choose a property'),
+  how: () => t('bulk.how', 'What is done'),
+  ways: BULK_WAYS,
+}, { once: true });
+
+/** The lines saying what is linked with, any number of the same kind among them, as the target of each link. */
+const bulkLinks = new BulkLines('#bulk-links', {
+  what: () => t('link.with', 'Link with'),
+  choose: () => t('bulk.chooseKind', 'Choose a kind of object'),
+  how: () => t('link.as', 'Linked as'),
+  ways: Object.fromEntries(Object.entries(LINKED_AS).map(([type, { target }]) => [type, target])),
+});
 
 // ---------------------------------------------------------------- the screen
 
 /**
  * What the screen is open on, or nothing: a `kind` of record, the `ids` its address names, the
- * `records` there are of these, the `names` of the records its lines name, which were `refused` when
- * it was run, each with the error, and whether it is `running`.
+ * `records` there are of these, what is `known` for their properties, the `names` of the records its
+ * lines name, which were `refused` something when it was run, and whether it is `running`.
  */
 let bulkShown = null;
 
@@ -325,16 +488,15 @@ function changeTicked(picked) {
  */
 async function showBulkAt(kind, how, query) {
   const ids = [...new Set((new URLSearchParams(query).get('ids') ?? '').split(',').filter((id) => /^\d+$/.test(id)))];
-  const { mayChange, readOnly } = BULK_KINDS[kind];
-  const found = await readRecord(kind, null, () => readInOrder(kind, ids));
-  if (!found) return;
+  const answered = await readRecord(kind, null, () => readTheChosen(kind, ids));
+  if (!answered) return;
 
-  const records = found.filter(mayChange);
+  const { found, records, known } = answered;
 
   if (!records.length) {
     if (!found.length) return void showNothingAt(placeAt(kind), how);
     switchView(kind, how);
-    toast(readOnly(), 'error');
+    toast(BULK_KINDS[kind].readOnly(), 'error');
 
     return;
   }
@@ -344,36 +506,40 @@ async function showBulkAt(kind, how, query) {
     bulkShown = { kind, names: new Map(), refused: [], running: false };
   }
 
-  Object.assign(bulkShown, { ids: records.map(({ id }) => id), records });
+  Object.assign(bulkShown, { ids: records.map(({ id }) => id), records, known });
   redrawable('bulk', drawTheBulkPage);
   switchView(kind, { ...how, screen: 'bulk', record: `bulk?ids=${bulkShown.ids.join(',')}` });
 }
 
-/** Reads the records some ids name, in the order of these. */
-async function readInOrder(kind, ids) {
-  if (!ids.length) return [];
-
-  const found = await everyRowFound($('#table-bulk'), BULK_KINDS[kind].path, new URLSearchParams({ id: ids.join(',') }), (record) => record);
+/** Reads the records some ids name, in the order of these: those `found`, the `records` its reader may change, and what is `known` for the properties of these. */
+async function readTheChosen(kind, ids) {
+  const { path, mayChange, reads = () => null } = BULK_KINDS[kind];
   const place = new Map(ids.map((id, at) => [String(id), at]));
+  const found = ids.length ? await everyRowFound($('#table-bulk'), path, new URLSearchParams({ id: ids.join(',') }), (record) => record) : [];
+  const records = found.filter(mayChange).sort((one, other) => place.get(String(one.id)) - place.get(String(other.id)));
 
-  return found.sort((one, other) => place.get(String(one.id)) - place.get(String(other.id)));
+  return { found, records, known: await reads(records) };
 }
 
 /** Draws what the screen says beside its fixed words, in the reader's. */
 function drawTheBulkPage() {
+  const { properties, linked } = BULK_KINDS[bulkShown.kind];
+
   $('#bulk-title').textContent = bulkTitle();
-  bulkLines.offer(BULK_KINDS[bulkShown.kind].properties());
+  bulkLines.offer(properties(bulkShown.known));
+  $('#bulk-linking').hidden = !linked;
+  bulkLinks.offer(linked ? kindsToLinkWith() : []);
   drawTheChosen();
   sayWhatWasRefused();
 }
 
 /**
  * Draws the records under the headings of their list, but for what is done with one of them there,
- * one no longer offered paler as it is there. Each is ticked, unless it was there before and was not.
+ * one past its use paler as it is there. Each is ticked, unless it was there before and was not.
  */
 function drawTheChosen() {
   const { kind, records } = bulkShown;
-  const { cells, called, list } = BULK_KINDS[kind];
+  const { cells, called, list, past = ({ valid }) => !valid } = BULK_KINDS[kind];
   const table = $('#table-bulk');
   const out = new Set($$('tbody .row-pick:not(:checked)', table).map(({ picks }) => picks.id));
 
@@ -386,7 +552,7 @@ function drawTheChosen() {
 
   const headings = cellsOf(table.tHead.rows[0]);
   const rows = records.map((record) => Object.assign(
-    el('tr', { class: record.valid === false ? 'finished' : '', 'data-record': String(record.id) }, ...cellsUnder(headings, cells, record)),
+    el('tr', { class: past(record) ? 'finished' : '', 'data-record': String(record.id) }, ...cellsUnder(headings, cells, record)),
     { picks: { id: record.id, label: called(record) } },
   ));
 
@@ -406,38 +572,53 @@ function sayWhatIsChosen() {
   if (!bulkShown) return;
 
   const ticked = tickedBoxes($('#table-bulk')).length;
-  const { length } = bulkLines.said;
+  const { length } = [...bulkLines.said, ...bulkLinks.said];
 
   $('#bulk-chosen').textContent = fillIn(t('bulk.chosen', 'Chosen: {0} of {1}'), [fmtCount(ticked), fmtCount(bulkShown.records.length)]);
   $('#bulk-reset').disabled = !length;
   $('#bulk-run').disabled = !length || !ticked;
 }
 
-/** Says over the records which were not changed, those with the same reason together. */
+/** Says over the records what was refused, those with the same reason together. */
 function sayWhatWasRefused() {
-  const { kind, refused } = bulkShown;
+  const { kind, refused, names } = bulkShown;
   const { called } = BULK_KINDS[kind];
-  const reasons = new Map();
-
-  for (const { record, err } of refused) {
-    const why = err.refusal && !err.unreachable ? describeRefusal(err.refusal) : err.message;
-
-    reasons.set(why, [...reasons.get(why) ?? [], called(record)]);
-  }
 
   $('#bulk-refused').hidden = !refused.length;
-  $('#bulk-refused').replaceChildren(el('p', { text: notChanged(kind, refused.length) }),
-    el('ul', {}, ...[...reasons].map(([why, whose]) => el('li', { text: `${whose.join(', ')}: ${why}` }))));
+  $('#bulk-refused').replaceChildren(...refusedInWords(kind, refused).flatMap(({ says, those }) => {
+    const reasons = new Map();
+
+    for (const each of those) {
+      const why = whyRefused(each, names);
+
+      reasons.set(why, [...reasons.get(why) ?? [], called(each.record)]);
+    }
+
+    return [el('p', { text: says }), el('ul', {}, ...[...reasons].map(([why, whose]) => el('li', { text: `${whose.join(', ')}: ${why}` })))];
+  }));
 }
 
-/** How many of a kind of record were not changed, in words. */
-const notChanged = (kind, count) => fillIn(t('bulk.notChanged', '{0} not changed: {1}'), [BULK_KINDS[kind].things(), count]);
+/** How many of a kind of record were not changed and how many not linked, in words, each with `those` it counts. */
+function refusedInWords(kind, refused) {
+  return [
+    [t('bulk.notChanged', '{0} not changed: {1}'), refused.filter(({ link }) => !link)],
+    [t('bulk.notLinked', '{0} not linked: {1}'), refused.filter(({ link }) => link)],
+  ].filter(([, those]) => those.length).map(([words, those]) => ({ says: fillIn(words, [BULK_KINDS[kind].things(), those.length]), those }));
+}
+
+/** Why a record was not changed, or what it was not linked with and why. */
+function whyRefused({ err, link }, names) {
+  const why = err.refusal && !err.unreachable ? describeRefusal(err.refusal) : err.message;
+  if (!link) return why;
+
+  return fillIn(t('bulk.linkWith', 'with {0}: {1}'), [calledIn(names, LINK_KINDS[link.property.name], link.value).said, why]);
+}
 
 /** Empties the screen, for what is changed next and for whoever signs in next. */
 function forgetTheBulkPage() {
   bulkShown = null;
   stopRedrawing('bulk');
-  bulkLines.empty();
+  for (const lines of [bulkLines, bulkLinks]) lines.empty();
   $('#table-bulk tbody').replaceChildren();
   for (const words of ['#bulk-title', '#bulk-chosen', '#bulk-refused']) $(words).textContent = '';
   $('#bulk-refused').hidden = true;
@@ -454,7 +635,7 @@ function wireTheBulkPage() {
 
   wireRecordForm($('#form-bulk'), () => runTheBulkAction().catch((err) => toastFailure(err)), forgetTheBulkPage);
   $('#bulk-reset').addEventListener('click', () => {
-    bulkLines.empty();
+    for (const lines of [bulkLines, bulkLinks]) lines.empty();
     bulkLines.lines[0].what.focus();
   });
 }
@@ -477,8 +658,9 @@ async function runTheBulkAction() {
   const ticked = new Set(tickedBoxes($('#table-bulk')).map(({ picks }) => picks.id));
   const records = shown.records.filter(({ id }) => ticked.has(id));
   const { said } = bulkLines;
+  const { said: linked } = bulkLinks;
 
-  if (!said.length || !records.length || shown.running) return;
+  if (!(said.length || linked.length) || !records.length || shown.running) return;
 
   const sure = await confirmDialog({
     title: t('bulk.runTitle', 'Run the bulk action?'),
@@ -489,54 +671,58 @@ async function runTheBulkAction() {
   if (!sure) return;
 
   shown.running = true;
-  const refused = await runFor(shown, records, said);
+  const refused = await runFor(shown, records, said, linked);
   if (!refused) return;
 
   Object.assign(shown, { refused, running: false });
 
-  const changed = records.length - refused.length;
+  const changed = records.length - refused.filter(({ link }) => !link || !said.length).length;
   const waited = bulkShown === shown && !$('#view-bulk').hidden;
   const broken = refused.find(({ err }) => broke(err));
   const told = broken ?? (waited ? null : refused[0]);
 
   if (changed) toast(fillIn(t('bulk.changed', '{0} changed: {1}'), [things(), changed]), 'ok');
-  if (told) sayFailure(`${notChanged(shown.kind, refused.length)} – ${called(told.record)}: ${told.err.message}`, told.err);
+  if (told) {
+    const { says } = refusedInWords(shown.kind, refused).find(({ those }) => those.includes(told));
+
+    sayFailure(`${says} – ${called(told.record)}: ${whyRefused(told, shown.names)}`, told.err);
+  }
   if (bulkShown === shown) await showWhatCameOfIt(waited);
   if (!waited && !$(`#view-${placeAt(shown.kind)}`).hidden) await RECORD_SCREENS[shown.kind].list();
 }
 
 /**
- * Changes some records as the lines say, and answers those that were not, each with the error - or
- * nothing where somebody signed out meanwhile, whose changes are not whoever's signs in next.
+ * Changes some records as the lines say, and answers those that were refused something, each with the
+ * error and with the link that was, where it is changed already and this alone is left - or nothing
+ * where somebody signed out meanwhile, whose changes are not whoever's signs in next.
  *
  * One after another, and each through the request that changes it alone, so that it meets every rule a
  * change of its own meets. A refusal stops none of the others. A server that is not reached any more
  * stops the run, because every record after would wait for it as long.
  *
  * What is added to is read as the record's turn comes and sent back with the version it was read in,
- * or what a colleague wrote meanwhile would be taken back.
+ * or what a colleague wrote meanwhile would be taken back. A record is linked once it is changed.
  */
-async function runFor(shown, records, said) {
-  const { path } = BULK_KINDS[shown.kind];
+async function runFor(shown, records, said, linked) {
+  const { path, change = changeOne, linked: object } = BULK_KINDS[shown.kind];
   const signedIn = signOuts;
   const refused = [];
 
   for (const [done, record] of records.entries()) {
     if (bulkShown === shown) showTheRun(done, records.length);
 
-    const its = `${path}/${record.id}`;
-    let now;
-    const read = async () => (now ??= await api(its));
+    const its = { path: `${path}/${record.id}`, known: shown.known, read: async () => (its.now ??= await api(its.path)) };
+    let link;
 
     try {
       const body = {};
-      for (const { property, way, value } of said) await property.into(body, value, way, read);
-
-      await api(its, { method: 'PUT', body: JSON.stringify({ ...body, version: now?.version }) });
+      for (const { property, way, value } of said) await property.into(body, value, way, its.read);
+      if (said.length) await change(its, body);
+      for (link of linked) await linkOne(object, record.id, link);
     } catch (err) {
       const rest = err.unreachable || err.tooSlow ? records.slice(done) : [record];
 
-      refused.push(...rest.map((each) => ({ record: each, err })));
+      refused.push(...rest.map((each) => ({ record: each, err, link: each === record || !said.length ? link : undefined })));
       if (rest.length > 1) break;
     }
 
@@ -544,6 +730,25 @@ async function runFor(shown, records, said) {
   }
 
   return signOuts === signedIn ? refused : null;
+}
+
+/**
+ * Links a record with what a line names, as the line says. One linked with it so already is left as
+ * it is, and where one of those chosen is what the others are linked with, it is not with itself.
+ */
+async function linkOne(sourceObject, sourceId, { property: { name: targetObject }, way: type, value }) {
+  const targetId = Number(value);
+  if (targetObject === sourceObject && targetId === sourceId) return;
+
+  try {
+    await api('/links', { method: 'POST', body: JSON.stringify({ sourceObject, sourceId, targetObject, targetId, type }) });
+  } catch (err) {
+    if (err.refusal?.code !== 'linkTaken') throw err;
+
+    const links = (await api(`/links?object=${sourceObject}&record=${sourceId}`))?.items ?? [];
+    const standing = links.find(({ object, objectId }) => object === targetObject && objectId === targetId);
+    if (standing?.type !== type || !(standing.outward || type === 'Normal')) throw err;
+  }
 }
 
 /**
@@ -564,14 +769,13 @@ async function showWhatCameOfIt(waited) {
 
   showTheRun(0, 0);
 
-  const again = await readInOrder(kind, ids).catch(() => shown.records);
+  const { records, known } = await readTheChosen(kind, ids).catch(() => shown);
   if (bulkShown !== shown) return;
 
   const left = new Set(refused.map(({ record }) => record.id));
 
-  shown.records = again;
-  drawTheChosen();
-  tickAllBut(new Set(again.map(({ id }) => id).filter((id) => !left.has(id))));
-  sayWhatWasRefused();
+  Object.assign(shown, { records, known });
+  drawTheBulkPage();
+  tickAllBut(new Set(records.map(({ id }) => id).filter((id) => !left.has(id))));
   if (waited) $('#bulk-refused').focus();
 }

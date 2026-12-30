@@ -169,17 +169,21 @@ const ASSET_CELLS = {
   }),
 };
 
+/** Whether an asset is past its use, by what the state it is in means. */
+function pastItsUse({ deploymentStateId }) {
+  return assetLists.deployment.find(({ id }) => id === deploymentStateId)?.functionality === 'postproductive';
+}
+
 /**
  * One asset as a row of the list, opened by a press anywhere on it, and ticked to be deleted by
- * whoever may change it. One past its use stands paler.
+ * whoever may change it, or changed with others. One past its use stands paler.
  */
 function assetRow(item, headings) {
-  const past = assetLists.deployment.find(({ id }) => id === item.deploymentStateId)?.functionality === 'postproductive';
-  const row = el('tr', { class: past ? 'opens finished' : 'opens', onclick: (e) => openFromTheRow(e, () => openAsset(item.id)) },
+  const row = el('tr', { class: pastItsUse(item) ? 'opens finished' : 'opens', onclick: (e) => openFromTheRow(e, () => openAsset(item.id)) },
     ...cellsUnder(headings, ASSET_CELLS, item));
 
   row.picks = {
-    label: assetCalled(item), ...canChangeAsset(item) ? { path: `/cmdb/items/${item.id}`, things: THINGS.assets } : {},
+    id: item.id, label: assetCalled(item), ...canChangeAsset(item) ? { path: `/cmdb/items/${item.id}`, things: THINGS.assets, changes: 'assets' } : {},
   };
 
   return row;

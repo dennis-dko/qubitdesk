@@ -2243,8 +2243,8 @@
       </form>
     </section>
 
-    <!-- Several records changed at once, whichever list they were ticked in: what is changed of them, a
-         line each, over the records it is run for; see bulk.js. -->
+    <!-- Several records changed at once, whichever list they were ticked in: what is changed of them and
+         what those that can be are linked with, a line each, over the records it is run for; see bulk.js. -->
     <section id="view-bulk" class="view" hidden>
       <form method="post" id="form-bulk" class="card form" data-no-draft>
         <h2 id="bulk-title" class="form-name" tabindex="-1"></h2>
@@ -2253,10 +2253,14 @@
             <fieldset class="form-group">
               <legend data-i18n="bulk.properties">Properties</legend>
               <div class="bulk-lines" id="bulk-properties"></div>
-              <div class="row">
-                <button type="button" class="secondary" id="bulk-reset" data-i18n="bulk.reset" disabled>Reset the entries</button>
-              </div>
             </fieldset>
+            <fieldset class="form-group" id="bulk-linking" hidden>
+              <legend data-i18n="bulk.links">Links</legend>
+              <div class="bulk-lines" id="bulk-links"></div>
+            </fieldset>
+            <div class="row wide">
+              <button type="button" class="secondary" id="bulk-reset" data-i18n="bulk.reset" disabled>Reset the entries</button>
+            </div>
             <fieldset class="form-group">
               <legend id="bulk-chosen"></legend>
               <div id="bulk-refused" class="refused" role="alert" tabindex="-1" hidden></div>

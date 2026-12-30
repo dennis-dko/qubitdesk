@@ -80,11 +80,19 @@ func (p *page) sheetSays(row string) []string {
 func (p *page) becomeKeeperOfThePlaces() {
 	p.t.Helper()
 
+	p.becomeKeeperOf("['location', 'write'], ['computer', 'read']")
+}
+
+// becomeKeeperOf makes an account whose role reaches some classes, each named with how far, and
+// signs in as it.
+func (p *page) becomeKeeperOf(classes string) {
+	p.t.Helper()
+
 	p.makeThroughTheAPI(`const classes = (await api('/cmdb/classes')).items;
-		await send('/roles', { name: 'Keeper of the places', permissions: ['assets:read', 'assets:write'],
-			classes: [['location', 'write'], ['computer', 'read']].map(([name, level]) =>
+		await send('/roles', { name: 'Keeper of some classes', permissions: ['assets:read', 'assets:write'],
+			classes: [` + classes + `].map(([name, level]) =>
 				({ classId: classes.find((entry) => entry.name === name).id, level })) });`)
-	p.becomeColleague("Keeper of the places")
+	p.becomeColleague("Keeper of some classes")
 }
 
 // becomeColleague makes an account holding the roles given, signs out and signs in with it.
