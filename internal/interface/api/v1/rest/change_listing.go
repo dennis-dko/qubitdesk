@@ -40,6 +40,11 @@ func (h *ChangeHandler) List(c *gofr.Context) (any, error) {
 		return nil, toHTTPError(err)
 	}
 
+	next, err := h.changes.NextStatesOf(c, changes)
+	if err != nil {
+		return nil, toHTTPError(err)
+	}
+
 	ids := make([]uint, 0, len(changes))
 	for _, change := range changes {
 		ids = append(ids, change.ID)
@@ -51,7 +56,7 @@ func (h *ChangeHandler) List(c *gofr.Context) (any, error) {
 	}
 
 	listed := listOf(changes, func(change *model.Change) ChangeResponse {
-		return newChangeResponse(change, names, nil, schedules[change.ID])
+		return newChangeResponse(change, names, next[change.ID], schedules[change.ID])
 	})
 	listed.TotalCount = total
 

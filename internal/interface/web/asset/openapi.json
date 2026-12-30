@@ -12164,7 +12164,7 @@
           "changes"
         ],
         "summary": "A page of the changes",
-        "description": "A page of the changes, narrowed as the parameters say; `totalCount` is how many they find. They come the one changed last first unless `sort` says otherwise: what is picked from the general catalog by the word for it in the caller's language, an account by its name. A change that says nothing there - unmanaged, asked for by no moment, or not planned in every one of its work orders - comes last whichever way the rest runs. Takes `changes:read`.",
+        "description": "A page of the changes, narrowed as the parameters say; `totalCount` is how many they find. They come the one changed last first unless `sort` says otherwise: what is picked from the general catalog by the word for it in the caller's language, an account by its name. A change that says nothing there - unmanaged, asked for by no moment, or not planned in every one of its work orders - comes last whichever way the rest runs. Each names in `nextStateIds` the states the machine lets it move to, none where its state ends it. Takes `changes:read`.",
         "parameters": [
           {
             "name": "q",

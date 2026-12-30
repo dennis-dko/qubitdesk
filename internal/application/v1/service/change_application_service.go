@@ -114,6 +114,22 @@ func (s *ChangeApplicationService) NextStates(ctx context.Context, change *model
 	return nextStates(transitions, change.StateID), nil
 }
 
+// NextStatesOf are the states the machine allows each change given to move to, by its
+// id, reading the machine once for them all.
+func (s *ChangeApplicationService) NextStatesOf(ctx context.Context, changes []*model.Change) (map[uint][]uint, error) {
+	transitions, err := s.changes.Transitions(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	next := make(map[uint][]uint, len(changes))
+	for _, change := range changes {
+		next[change.ID] = nextStates(transitions, change.StateID)
+	}
+
+	return next, nil
+}
+
 // Create makes a change, by the caller, in the state the machine starts with.
 func (s *ChangeApplicationService) Create(ctx context.Context, caller *Principal, cmd ChangeCommand) (*model.Change, error) {
 	transitions, err := s.changes.Transitions(ctx)

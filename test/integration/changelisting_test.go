@@ -13,8 +13,9 @@ import (
 // Changes are listed in the order asked for, narrowed by what each picked, by who
 // manages, builds or works on it and by every word of a search, and counted as they are
 // narrowed, on every database. What is somebody's to do leaves them with it; a change
-// that says nothing in what the list runs by comes last either way; and what the listing
-// does not know is refused by the name it was asked by.
+// that says nothing in what the list runs by comes last either way; each says which states
+// it may move on to, as it does on its own; and what the listing does not know is refused by
+// the name it was asked by.
 func TestChangesAreListedAndCountedAsTheyAreAskedForOverHTTP(t *testing.T) {
 	t.Parallel()
 
@@ -150,6 +151,20 @@ func TestChangesAreListedAndCountedAsTheyAreAskedForOverHTTP(t *testing.T) {
 	admin.must(admin.api(http.MethodPut, "/settings/sysconfig/Change::Hook", map[string]any{"value": "RFC-"}),
 		http.StatusOK, http.StatusNoContent)
 	expect(agent, "q=rfc-"+made["audit"].Number, 1, "audit")
+
+	var listed listOf[changeResponse]
+
+	agent.must(agent.api(http.MethodGet, "/changes", nil), http.StatusOK).Data(t, &listed)
+
+	for _, change := range listed.Items {
+		var alone changeResponse
+
+		agent.must(agent.api(http.MethodGet, path("/changes/", change.ID), nil), http.StatusOK).Data(t, &alone)
+
+		if change.NextStateIDs == nil || !slices.Equal(change.NextStateIDs, alone.NextStateIDs) {
+			t.Errorf("listed, %s may move on to %v, and on its own to %v", change.Title, change.NextStateIDs, alone.NextStateIDs)
+		}
+	}
 
 	type standing struct {
 		StateID uint `json:"stateId"`
