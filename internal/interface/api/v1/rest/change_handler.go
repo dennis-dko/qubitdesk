@@ -5,6 +5,7 @@ import (
 
 	"gofr.dev/pkg/gofr"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/application/v1/service"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 )
@@ -31,9 +32,11 @@ func NewChangeHandler(
 // ChangeResponse is a change, with the names of the accounts it names, the
 // states the machine lets it move to from where it stands, and what its work
 // orders say of it: when it is planned and when it ran, the effort planned and
-// the time accounted, and how many there are.
+// the time accounted, and how many there are. Version is sent back with a
+// correction; see common.Version.
 type ChangeResponse struct {
 	ID            uint       `json:"id"`
+	Version       string     `json:"version"`
 	Number        string     `json:"number"`
 	Title         string     `json:"title"`
 	Description   string     `json:"description"`
@@ -66,7 +69,7 @@ type ChangeResponse struct {
 
 // ChangeRequest makes or corrects a change. A correction names only what it
 // changes; the clear fields take a manager, a builder or the requested moment
-// away.
+// away. Version is what a correction is made to.
 type ChangeRequest struct {
 	Title            *string    `json:"title"`
 	Description      *string    `json:"description"`
@@ -81,6 +84,7 @@ type ChangeRequest struct {
 	StateID          *uint      `json:"stateId"`
 	RequestedAt      *time.Time `json:"requestedAt"`
 	ClearRequestedAt bool       `json:"clearRequestedAt"`
+	Version          string     `json:"version"`
 }
 
 func (r ChangeRequest) command() service.ChangeCommand {
@@ -88,7 +92,7 @@ func (r ChangeRequest) command() service.ChangeCommand {
 		Title: r.Title, Description: r.Description, Justification: r.Justification, ManagerID: r.ManagerID,
 		ClearManager: r.ClearManager, BuilderID: r.BuilderID, ClearBuilder: r.ClearBuilder, CategoryID: r.CategoryID,
 		ImpactID: r.ImpactID, PriorityID: r.PriorityID, StateID: r.StateID, RequestedAt: r.RequestedAt,
-		ClearRequestedAt: r.ClearRequestedAt,
+		ClearRequestedAt: r.ClearRequestedAt, Version: r.Version,
 	}
 }
 
@@ -107,7 +111,8 @@ func newChangeResponse(
 	}
 
 	return ChangeResponse{
-		ID: change.ID, Number: change.Number, Title: change.Title, Description: change.Description,
+		ID: change.ID, Version: common.ChangeVersion(change), Number: change.Number, Title: change.Title,
+		Description:   change.Description,
 		Justification: change.Justification, ManagerID: change.ManagerID, ManagerName: name(change.ManagerID),
 		BuilderID: change.BuilderID, BuilderName: name(change.BuilderID), CategoryID: change.CategoryID,
 		ImpactID: change.ImpactID, PriorityID: change.PriorityID, StateID: change.StateID, NextStateIDs: next,

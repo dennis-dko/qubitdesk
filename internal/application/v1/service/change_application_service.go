@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/dennis-dko/qubitdesk/internal/application/v1/common"
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/domain/repository"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
@@ -29,6 +31,10 @@ type ChangeApplicationService struct {
 	config  ConfigReader
 	zone    func(ctx context.Context) string
 	now     func() time.Time
+
+	// edits lets one correction of a change through at a time, from the change as it
+	// stands to the write; see RoleApplicationService.edits.
+	edits sync.Mutex
 }
 
 // NewChangeApplicationService keeps the changes. zone answers the installation's
@@ -63,7 +69,12 @@ func (s *ChangeApplicationService) WithClock(now func() time.Time) *ChangeApplic
 // ChangeCommand is a change as somebody writes it, a partial one where it
 // corrects a change: nil leaves a field as it is, and the Clear fields take a
 // manager, a builder or the requested moment away, which nil cannot say.
+//
+// Version is what the change said when it was read, for a correction; see
+// common.RequireUnchanged.
 type ChangeCommand struct {
+	Version string
+
 	Title, Description, Justification *string
 
 	ManagerID    *uint
@@ -144,19 +155,26 @@ func (s *ChangeApplicationService) Create(ctx context.Context, caller *Principal
 }
 
 // Update corrects a change, by the caller: what the command names, the state
-// only as the machine allows from where it stands.
+// only as the machine allows from where it stands. A command that says nothing the
+// change does not say already leaves it as it is, last changed when it was.
 func (s *ChangeApplicationService) Update(
 	ctx context.Context,
 	caller *Principal,
 	id uint,
 	cmd ChangeCommand,
 ) (*model.Change, error) {
+	s.edits.Lock()
+	defer s.edits.Unlock()
+
 	change, err := s.changes.GetByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 
-	stood := *change
+	stood, version := *change, common.ChangeVersion(change)
+	if err := common.RequireUnchanged(cmd.Version, version); err != nil {
+		return nil, err
+	}
 
 	if cmd.StateID != nil && *cmd.StateID != change.StateID {
 		if err := s.moving(ctx, &stood, *cmd.StateID); err != nil {
@@ -172,6 +190,10 @@ func (s *ChangeApplicationService) Update(
 
 	if err := s.stillOfferedWhereChosen(ctx, &stood, change); err != nil {
 		return nil, err
+	}
+
+	if change.StateID == stood.StateID && common.ChangeVersion(change) == version {
+		return change, nil
 	}
 
 	change.ChangedAt, change.ChangedBy = s.now().UTC(), caller.User.ID

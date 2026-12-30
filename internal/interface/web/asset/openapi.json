@@ -12371,6 +12371,10 @@
                   },
                   "clearRequestedAt": {
                     "type": "boolean"
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "What a correction is made to; see PUT. Making a new change passes it over"
                   }
                 }
               },
@@ -12534,7 +12538,7 @@
             }
           }
         ],
-        "description": "With the states the machine lets it move to, and what its work orders say of it: when it is planned and when it ran, the effort planned and the time accounted. Takes `changes:read`.",
+        "description": "With the states the machine lets it move to, what its work orders say of it - when it is planned and when it ran, the effort planned and the time accounted - and its `version`, which a correction sends back. Takes `changes:read`.",
         "responses": {
           "200": {
             "description": "OK"
@@ -12556,7 +12560,7 @@
             }
           }
         ],
-        "description": "What the request names; the state only as the machine allows. Takes `changes:write`.",
+        "description": "What the request names; the state only as the machine allows. Sent with the `version` the change was read with, a correction is refused as `changedMeanwhile` where the change says something else by now; its state has no part in that. One that changes nothing leaves the change as it is. Takes `changes:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12604,13 +12608,18 @@
                   },
                   "clearRequestedAt": {
                     "type": "boolean"
+                  },
+                  "version": {
+                    "type": "string",
+                    "description": "The version the change was read with; see the description."
                   }
                 }
               },
               "example": {
                 "title": "Replace the core switch in Hamburg",
                 "stateId": 2,
-                "clearBuilder": true
+                "clearBuilder": true,
+                "version": "6f1c2b7d90a4e358"
               }
             }
           }

@@ -202,3 +202,46 @@ func TestChangesAreListedAndCountedAsTheyAreAskedForOverHTTP(t *testing.T) {
 
 	refused("/breakdown?mine=yes", "mine")
 }
+
+// A correction says which version of the change it was made to, and is refused once
+// somebody has changed that, on every database.
+func TestAChangeIsKeptFromAStaleCorrectionOverHTTP(t *testing.T) {
+	t.Parallel()
+
+	_, admin, _ := startWithWorker(t)
+	wanted := time.Date(2027, 1, 8, 12, 0, 0, 0, time.UTC)
+
+	var first changeResponse
+
+	admin.must(admin.api(http.MethodPost, "/changes", map[string]any{"title": "Patch the servers in January",
+		"requestedAt": wanted}), http.StatusCreated, http.StatusOK).Data(t, &first)
+
+	route := path("/changes/", first.ID)
+
+	type versioned struct {
+		Version   string    `json:"version"`
+		ChangedAt time.Time `json:"changedAt"`
+	}
+
+	var opened, saved versioned
+
+	admin.must(admin.api(http.MethodGet, route, nil), http.StatusOK).Data(t, &opened)
+	admin.must(admin.api(http.MethodPut, route, map[string]any{"requestedAt": wanted, "version": opened.Version}),
+		http.StatusOK).Data(t, &saved)
+
+	if opened.Version == "" || saved != opened {
+		t.Errorf("a correction that says the same answered %+v, want the change as it was: %+v", saved, opened)
+	}
+
+	admin.must(admin.api(http.MethodPut, route, map[string]any{"description": "Every one.", "version": opened.Version}),
+		http.StatusOK).Data(t, &saved)
+
+	if saved.Version == opened.Version {
+		t.Error("a change that says something else has the version it had")
+	}
+
+	stale := admin.api(http.MethodPut, route, map[string]any{"title": "Patch some", "version": opened.Version})
+	if stale.Status != http.StatusConflict || refusalOf(t, stale).Code != "changedMeanwhile" {
+		t.Errorf("a stale correction was answered %d: %s", stale.Status, stale.Body)
+	}
+}

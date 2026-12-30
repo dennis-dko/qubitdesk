@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"slices"
+	"time"
 
 	"github.com/dennis-dko/qubitdesk/internal/domain/model"
 	"github.com/dennis-dko/qubitdesk/internal/support/apperror"
@@ -75,6 +76,19 @@ func ContactVersion(c *model.Contact) string {
 	return Version(c.Title, c.FirstName, c.LastName, c.Email, c.OtherEmails, c.Phone, c.Mobile, c.Fax,
 		c.Street, c.PostalCode, c.City, c.Country, c.Note, c.OrganisationID, c.OrganisationIDs,
 		c.Valid, c.InvalidForNow, c.SeesOrganisation, c.Fields)
+}
+
+// ChangeVersion is the Version of a change: everything its form changes, which is not
+// the state it is in. The moment it is asked for is read in one zone, because the same
+// one comes back from a database in its server's.
+func ChangeVersion(c *model.Change) string {
+	requested := ""
+	if c.RequestedAt != nil {
+		requested = c.RequestedAt.UTC().Format(time.RFC3339Nano)
+	}
+
+	return Version(c.Title, c.Description, c.Justification, c.ManagerID, c.BuilderID, c.CategoryID, c.ImpactID,
+		c.PriorityID, requested)
 }
 
 // RoleVersion is the Version of a role: its name, its description and its
