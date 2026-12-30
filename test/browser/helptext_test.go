@@ -90,3 +90,41 @@ func TestAQuestionMarkSaysWhatItsFieldTakes(t *testing.T) {
 		p.waitEvaluates("the cursor in the field", `document.activeElement.name`, "text")
 	}
 }
+
+// A question mark stands at the middle of the box it is beside, whether that has its name above it
+// or none on screen - of the last one where a field has two.
+func TestAQuestionMarkStandsAtTheMiddleOfItsBox(t *testing.T) {
+	t.Parallel()
+
+	const besideTheirBoxes = `[...document.querySelectorAll('.with-help')].filter((field) => field.checkVisibility()).map((field) => {
+		const mark = field.querySelector('.help-mark').getBoundingClientRect();
+		const box = [...field.querySelectorAll('input:not([type="date"])')].at(-1).getBoundingClientRect();
+		const off = (mark.top + mark.bottom - box.top - box.bottom) / 2;
+
+		return field.querySelector('.help-text').id + (Math.abs(off) <= 1 ? ' beside it' : ' off by ' + off);
+	}).join(' | ')`
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(aChangeInTwoSteps)
+
+	for _, window := range []struct {
+		name    string
+		width   int64
+		options []chromedp.EmulateViewportOption
+	}{
+		{name: "a desktop", width: 1280},
+		{name: "a telephone", width: 360, options: []chromedp.EmulateViewportOption{chromedp.EmulateMobile, chromedp.EmulateTouch}},
+	} {
+		p.run(window.name, chromedp.EmulateViewport(window.width, 780, window.options...))
+
+		p.goToAddress("tickets")
+		p.waitEvaluates("on "+window.name+", the mark beside a box without a name", besideTheirBoxes, "ticket-search-help beside it")
+		p.goToAddress("changes/1/1/edit")
+		p.waitEvaluates("on "+window.name+", the mark beside a box under its name", besideTheirBoxes, "workorder-account-help beside it")
+		p.goToAddress("changes/1/copy")
+		p.waitForText("#change-orders-said", "(2)")
+		p.run("with its work orders", chromedp.Evaluate(`(({ withOrders }) => { if (!withOrders.checked) withOrders.click(); })(document.querySelector('#form-change').elements)`, nil))
+		p.waitEvaluates("on "+window.name+", the mark beside the two boxes of a moment", besideTheirBoxes, "change-plan-help beside it")
+	}
+}

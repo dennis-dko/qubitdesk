@@ -2726,6 +2726,10 @@ main:has(> :is(#view-tickets, #view-assets, #view-faq, #view-customers, #view-bu
 .with-help { align-items: center; display: flex; gap: var(--button-space); }
 .with-help > label { flex: 1; min-width: 0; }
 
+/* In a form a box has its name above it, and the mark stands at the middle of the box alone - of
+   the lower one where the two of a moment stand under each other. */
+.form-grid > .with-help > .help-mark { align-self: flex-end; margin-block-end: calc((var(--control) - 30px) / 2); }
+
 .help-mark {
   background: var(--quiet);
   border-radius: 50%;
@@ -6644,7 +6648,7 @@ input[readonly]:focus, textarea[readonly]:focus {
   .beside-list [data-insert] { min-width: 44px; }
   .attribute-does > button.link { width: 44px; }
   .attribute-first { min-height: 44px; }
-  :is(.attribute-value > .attribute-does, .attribute-first) { margin-block-end: calc((var(--control) - 44px) / 2); }
+  :is(.attribute-value > .attribute-does, .attribute-first, .form-grid > .with-help > .help-mark) { margin-block-end: calc((var(--control) - 44px) / 2); }
 
   /* A summary is pressed to open what it heads, and is a line of text. The 44
      pixels a finger needs are drawn round it by nothing rather than added to
