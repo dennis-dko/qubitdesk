@@ -217,7 +217,7 @@ func TestWhenAWorkOrderRanIsSaidWithItsReport(t *testing.T) {
 	p.goToAddress("changes/1/1/edit")
 	p.waitForText("#workorder-form-title", "Rack the new one")
 	p.sayWhenInTheWorkOrderForm("actualEnd", "2031-03-03", "22:15")
-	p.waitEvaluates("what it cannot do without once it ended", askedOfAWorkOrder, "title | Planned start | Planned end | Actual start")
+	p.waitEvaluates("what it cannot do without once it ended", askedOfAWorkOrder, "title | Planned start | Planned end | Actual start | Actual end")
 	p.sayWhenInTheWorkOrderForm("actualStart", "2031-03-03", "21:05")
 	p.writeInTheWorkOrderForm("minutes", "70")
 	p.writeInTheWorkOrderForm("report", "Racked and cabled.")

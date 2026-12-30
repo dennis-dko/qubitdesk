@@ -4533,10 +4533,9 @@ function enhanceDateFields(root = document, { kept = true } = {}) {
     native.replaceWith(wrap);
     wrap.append(shown, native, open);
 
-    if (native.required) shown.required = true;
-
     // A moment's time stands beside its day under the same label, which names the first box alone.
-    const time = wrap.closest('label')?.querySelector('input[type="time"]');
+    const time = timeBeside(native);
+    let held = native.value;
 
     const draw = () => {
       const called = dateFieldLabel(wrap);
@@ -4545,10 +4544,20 @@ function enhanceDateFields(root = document, { kept = true } = {}) {
       shown.placeholder = datePattern();
       shown.setAttribute('aria-label', called);
       time?.setAttribute('aria-label', fillIn(t('field.timeOf', '{0}, time'), [called]));
+
+      // Taken away, a day takes its time with it, and whoever clears one box has cleared the moment.
+      if (time?.value && held && !native.value) {
+        time.value = '';
+        time.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+
+      held = native.value;
+      needDateField(native);
     };
 
     native.addEventListener('change', draw);
     native.addEventListener('input', draw);
+    time?.addEventListener('input', () => needDateField(native));
 
     // Typed by hand. Parsed on every keystroke so a complete date takes effect
     // at once, and left alone while it is still half-written.
@@ -5320,10 +5329,19 @@ function setDateField(native, iso) {
   native.dispatchEvent(new Event('change'));
 }
 
-/** Has a date field be one that has to be filled in, or no longer: the box that is seen as well, or the browser points at the one that is not. */
-function needDateField(native, needed) {
+/**
+ * Has a date field be one that has to be filled in, or no longer: the box that is seen as well, or
+ * the browser points at the one that is not. That one has to be filled in as soon as the time
+ * beside it is as well, because a time without its day names no moment and would be dropped.
+ */
+function needDateField(native, needed = native.required) {
   native.required = needed;
-  $('.date-shown', native.closest('.date-wrap')).required = needed;
+  $('.date-shown', native.closest('.date-wrap')).required = needed || Boolean(timeBeside(native)?.value);
+}
+
+/** The box a moment's time is written in, beside the one for its day, or nothing beside a day alone. */
+function timeBeside(day) {
+  return day.closest('.box-pair')?.querySelector('input[type="time"]');
 }
 
 function calendarIcon() {
@@ -10238,12 +10256,9 @@ function fillFieldControls(form, field, values) {
     case 'date':
       setDateField(control, values[0] ?? '');
       break;
-    case 'datetime': {
-      const moment = values[0] ? dayAndTimeIn(values[0], readerZone()) : { day: '', time: '' };
-      setDateField(control, moment.day);
-      form.elements[`dynamic.${field.name}.time`].value = moment.time;
+    case 'datetime':
+      holdMomentIn(control, form.elements[`dynamic.${field.name}.time`], values[0]);
       break;
-    }
     default:
       control.value = values[0] ?? '';
   }

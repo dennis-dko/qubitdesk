@@ -244,7 +244,11 @@ function wireChangeForm() {
   const { categoryId, impactId, priorityId, withOrders } = form.elements;
 
   wireRecordForm(form, saveChange, resetChangeForm);
-  withOrders.addEventListener('change', () => offerItsWorkOrders(form));
+  // Without them there is no plan to start, and what is no longer shown may hold back no form.
+  withOrders.addEventListener('change', () => {
+    if (!withOrders.checked) holdMoment(form, 'plan');
+    offerItsWorkOrders(form);
+  });
 
   // Ranked anew by the server as soon as either says something else, so the form says that too -
   // until somebody chooses a priority after it. A draft put back has what was chosen in it.

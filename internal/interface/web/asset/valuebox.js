@@ -48,12 +48,17 @@ function momentBox(value, required) {
   };
 }
 
-/** Puts a moment into the two boxes a form's markup has for it, by what their names begin with, or empties them. */
-function holdMoment(form, name, moment) {
-  const { day, time } = moment ? dayAndTimeIn(moment, readerZone()) : { day: '', time: '' };
+/** Puts a moment into the two boxes it is written in, or empties them: the day last, because whether it has to be filled in goes by its time. */
+function holdMomentIn(day, time, moment) {
+  const held = moment ? dayAndTimeIn(moment, readerZone()) : { day: '', time: '' };
 
-  setDateField(form.elements[`${name}Day`], day);
-  form.elements[`${name}Time`].value = time;
+  time.value = held.time;
+  setDateField(day, held.day);
+}
+
+/** Puts one into the two a form's markup has for it, by what their names begin with, or empties them. */
+function holdMoment({ elements }, name, moment) {
+  holdMomentIn(elements[`${name}Day`], elements[`${name}Time`], moment);
 }
 
 /** The moment that two such boxes name, or nothing where they name no day. */
