@@ -26,6 +26,10 @@ import (
 // anything follows it in its container; at the container's foot its padding is
 // the space, and the cards' is the same line.
 //
+// A button at the end of a heading's line, as a list's way to a file is, stands
+// across from the heading rather than beside it: it is held to at least the
+// space, and what follows the line keeps the heading's own.
+//
 // Left out, each for its reason: a screen's tabs and the bar's controls, which
 // are navigation; a table's buttons, which are a row's; a pager's arrows, a
 // chart's legend and the tools over a formatted text, which are one control of
@@ -64,9 +68,11 @@ const measureButtonSpace = `JSON.stringify((() => {
 		while (before && !seen(before)) before = before.previousElementSibling;
 		if (before) {
 			const r = before.getBoundingClientRect();
+			const apart = box.left - r.right;
+			const acrossFromAHeading = button.matches('.card-head > *') && before.querySelector('h2, h3');
 			if (r.bottom > box.top + 1 && r.top < box.bottom - 1 && r.right <= box.left + 1
-				&& Math.abs(box.left - r.right - space) > 1) {
-				problems.push(name + ': ' + Math.round(box.left - r.right) + 'px beside ' + (before.id || before.className || before.tagName));
+				&& (acrossFromAHeading ? apart < space - 1 : Math.abs(apart - space) > 1)) {
+				problems.push(name + ': ' + Math.round(apart) + 'px beside ' + (before.id || before.className || before.tagName));
 			}
 		}
 
@@ -95,7 +101,7 @@ const measureButtonSpace = `JSON.stringify((() => {
 		// buttons with text under it does not sit on that text. Not under a card's
 		// head - a heading with a link beside it - which keeps the heading's own
 		// space from what follows, as every card's title does.
-		const head = standing !== button && standing.querySelector(':scope > h2, :scope > h3');
+		const head = standing !== button && (standing.matches('.card-head') || standing.querySelector(':scope > h2, :scope > h3'));
 		let below = standing.nextElementSibling;
 		while (below && (!seen(below) || below.getBoundingClientRect().top < bottom - 1)) below = below.nextElementSibling;
 
