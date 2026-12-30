@@ -273,6 +273,26 @@ func TestWhatWasBegunOfAnAssetOutlastsAReload(t *testing.T) {
 	p.expectAssetFields("of the office, which nobody gave up,", "City=Kiel")
 }
 
+// Whom an asset names is looked for among those still offered: the server refuses anybody else to an
+// asset that does not name them already, so the form finds nobody it could not be sent with.
+func TestAnAssetsFormFindsNoCustomerNoLongerOffered(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(`for (const [name, valid] of [['Erika Musterfrau', true], ['Erika Vormals', false]]) {
+		await send('/contacts', { name, valid });
+		await send('/organisations', { name: name + ' & Co', valid });
+	}`)
+	p.beginAnAsset("Computer")
+
+	for key, found := range map[string]string{"OwnerContact": "–, Erika Musterfrau", "OwnerOrganisation": "–, Erika Musterfrau & Co"} {
+		p.searchFor(`#form-asset [data-key="`+key+`"] input[type="search"]`, "Erika")
+		p.waitEvaluates("who can be chosen as "+key, `[...document.querySelector('#form-asset [data-key="`+key+`"] select').options]
+			.map((option) => option.textContent).join(', ')`, found)
+	}
+}
+
 // The form speaks the language chosen while it is begun: its heading, the states and values to
 // choose from, and what adds a field or takes one away - with everything filled in as it was.
 func TestAnAssetsFormSpeaksTheLanguageChosenWhileItIsBegun(t *testing.T) {

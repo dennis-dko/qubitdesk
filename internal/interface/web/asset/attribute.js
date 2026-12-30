@@ -82,6 +82,11 @@ function attributeName({ key, name }) {
   return shipped ? t(`attribute.${shipped}`, name) : name;
 }
 
+/** A kind of customer an asset names, looked for among those still offered: the server takes no other that it does not name already. */
+function customersToName(kind, address) {
+  return { ...SEARCHED_KINDS[kind], asks: { ...SEARCHED_KINDS[kind].asks, valid: 'true' }, right: 'customers:read', address };
+}
+
 /**
  * The kind of record an attribute of a type names by its id - where one is read and looked
  * for, the right that takes, the address of its screen, and how one is written among others -
@@ -90,9 +95,9 @@ function attributeName({ key, name }) {
 function recordKindOf(type) {
   switch (type) {
     case 'Contact':
-      return { ...SEARCHED_KINDS.contact, right: 'customers:read', address: (id) => `contacts/${id}` };
+      return customersToName('contact', (id) => `contacts/${id}`);
     case 'Organisation':
-      return { ...SEARCHED_KINDS.organisation, right: 'customers:read', address: (id) => `organisations/${id}` };
+      return customersToName('organisation', (id) => `organisations/${id}`);
     case 'CIClassReference':
       return LINK_KINDS.configitem;
     default:
