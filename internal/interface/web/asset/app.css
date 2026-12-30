@@ -2899,7 +2899,9 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
   .read-down tr > .pick { padding: 0; width: auto; }
   .read-down tr > td.pick { border: 0; }
 
-  .read-down tr > td[data-column]:is([data-column="priority"]:not(.text), [data-column="number"], [data-column="kind"],
+  /* What excepts a priority in words weighs nothing here: an :is() weighs what the heaviest of
+     its list does, and would take a customer's number back in front of their name. */
+  .read-down tr > td[data-column]:is([data-column="priority"]:where(:not(.text)), [data-column="number"], [data-column="kind"],
   [data-column="action"], [data-column="file"], [data-column="article"], [data-column="version"], .actions) {
     color: inherit;
     order: 0;
