@@ -13220,7 +13220,7 @@ function showAccessUntil(form) {
   const locked = form.elements.access.value === 'locked';
 
   $('#access-until-field').hidden = !locked;
-  form.elements.until.required = locked;
+  needDateField(form.elements.until, locked);
 }
 
 /** wireAccessForm saves the access chosen for an account, and closes the window. */

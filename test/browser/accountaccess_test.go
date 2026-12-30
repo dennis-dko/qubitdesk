@@ -48,16 +48,15 @@ func TestAnAccountIsLockedFromItsRowAndToldSoAtTheSignIn(t *testing.T) {
 
 	p.run("open its access", p.click(row+` [data-action="access"]`))
 	p.waitShown("#form-access")
-	p.run("lock it until a day", chromedp.Evaluate(fmt.Sprintf(`(() => {
-		const form = document.querySelector('#form-access');
-		form.elements.access.value = 'locked';
-		form.elements.access.dispatchEvent(new Event('change'));
-		setDateField(form.elements.until, %q);
-	})()`, lastDay.Format(time.DateOnly)), nil))
-
-	if !p.visible("#access-until-field") {
-		t.Error("the lock's last day is not asked for once a lock is chosen")
-	}
+	p.run("lock it, for no day yet", chromedp.Evaluate(`(({ elements: { access } }) => {
+		access.value = 'locked';
+		access.dispatchEvent(new Event('change'));
+	})(document.querySelector('#form-access'))`, nil), p.click(`#form-access button[type="submit"]`))
+	// In the box that is seen: the browser's own one beside it is out of sight.
+	p.waitEvaluates("where the day is asked for", `document.activeElement.className + ': ' + document.activeElement.validationMessage`,
+		"date-shown: Bitte fülle dieses Feld aus.")
+	p.run("say the day", chromedp.Evaluate(fmt.Sprintf(
+		`setDateField(document.querySelector('#form-access').elements.until, %q)`, lastDay.Format(time.DateOnly)), nil))
 
 	p.run("save", p.click(`#form-access button[type="submit"]`))
 	p.waitGone("#form-access")
