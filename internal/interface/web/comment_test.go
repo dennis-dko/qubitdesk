@@ -22,7 +22,7 @@ func TestEveryCommentIsAskedForTheSameWay(t *testing.T) {
 	asked := 0
 
 	for _, form := range forms {
-		if form[1] == "form-itsmchange" {
+		if form[1] == "form-change" {
 			continue
 		}
 

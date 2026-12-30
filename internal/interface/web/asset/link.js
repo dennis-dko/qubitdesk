@@ -18,8 +18,7 @@ const LINKED_AS = {
 
 /**
  * The kinds of record a link reaches: what one is called and drawn with, how it is searched
- * for and with which right, how what was found is written, and how it is opened - by its
- * address where it has one.
+ * for and with which right, how what was found is written, and the address it is opened at.
  */
 const LINK_KINDS = {
   ticket: {
@@ -44,7 +43,7 @@ const LINK_KINDS = {
     path: '/changes',
     right: 'changes:read',
     describe: (change) => `${change.number} ${change.title}`,
-    open: (id) => { switchView('changes'); return openItsmChange(id); },
+    address: (id) => `changes/${id}`,
   },
 };
 
@@ -116,18 +115,9 @@ function listsLinksOf(section, object, id) {
   return section.dataset.object === object && section.dataset.record === String(id);
 }
 
-/** What a link names, pressed to open it. */
-function linkToRecord(link) {
-  const kind = LINK_KINDS[link.object];
-
-  return kind.address
-    ? el('a', { class: 'link', href: `#${kind.address(link.objectId)}`, text: link.name })
-    : el('button', {
-      type: 'button',
-      class: 'link',
-      text: link.name,
-      onclick: () => kind.open(link.objectId).catch((err) => toastFailure(err)),
-    });
+/** What a link names, as the way to it. */
+function linkToRecord({ object, objectId, name }) {
+  return el('a', { class: 'link', href: `#${LINK_KINDS[object].address(objectId)}`, text: name });
 }
 
 /**

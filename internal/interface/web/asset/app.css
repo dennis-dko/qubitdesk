@@ -3116,6 +3116,10 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
 .record-group > summary > h3 { display: inline; font-size: inherit; margin: 0; }
 .card > .record-foot { color: var(--muted); font-size: 12px; font-style: italic; margin-bottom: 0; }
 
+/* Where a record may move on to, on one line under what it is. */
+.record-move { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px; }
+.record-move > .row { align-items: flex-end; }
+
 /* How the promises of a ticket's SLA stand; see ticketpromise.js. The whole head takes the
    colour, out to the card's edges, so that it is seen while the card is folded. Its corners
    are the card's within the line around it, and not inherited: a summary inherits from the

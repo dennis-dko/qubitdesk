@@ -15,7 +15,7 @@ var openWhereItStands = map[string]string{
 	"form-faq-article":  "a screen of its own, which the bar leads to from every other and an address names",
 	"form-organisation": "a screen of its own, which the bar leads to from every other and an address names",
 	"form-contact":      "a screen of its own, which the bar leads to from every other and an address names",
-	"form-itsmchange":   "a change's own page under the list, with its work orders and its links",
+	"form-change":       "a screen of its own, which the bar leads to from every other and an address names",
 	"form-workorder":    "a work order of the change open on its page, beside the change's others",
 }
 

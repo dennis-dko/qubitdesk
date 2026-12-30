@@ -11125,9 +11125,6 @@ const itsmChangeLists = {
   categories: [], impacts: [], priorities: [], states: [], orderStates: [], orderTypes: [], people: [],
 };
 
-/** The change open below the list, or null. */
-let itsmChangeShown = null;
-
 /** The work order open in its form, or null while the form adds one or is closed. */
 let workOrderShown = null;
 
@@ -11157,10 +11154,10 @@ function momentSpan(start, end) {
 }
 
 /**
- * Fills the Changes screen for whoever may read changes: the lists a change and
+ * Fills the changes' screens for whoever may read changes: the lists a change and
  * its work orders pick from, the people they can name, the page of changes,
- * and the open change, read again - unless somebody is writing in it or in one
- * of its work orders.
+ * and the open change, read again - unless somebody is writing in one of its work
+ * orders.
  */
 async function loadItsmChanges() {
   if (!can('changes:read')) return;
@@ -11187,9 +11184,7 @@ async function loadItsmChanges() {
 
   await loadItsmChangePage();
 
-  if (itsmChangeShown && !beingEdited($('#form-itsmchange')) && !beingEdited($('#form-workorder'))) {
-    await openItsmChange(itsmChangeShown.id);
-  }
+  if (!$('#view-change').hidden && openChangeShown && !beingEdited($('#form-workorder'))) await readTheChangeAgain(openChangeShown.id);
 }
 
 /** Reads the page of changes the filter asks for, and draws it. */
@@ -11213,9 +11208,8 @@ async function loadItsmChangePage() {
 /** One change as a row of the list. */
 function itsmChangeRow(change) {
   return el('tr', {},
-    el('td', { class: 'text' },
-      el('button', { class: 'link', text: change.number, onclick: () => openItsmChange(change.id) })),
-    el('td', { class: 'text', text: change.title }),
+    el('td', { class: 'text', text: change.number }),
+    el('td', { class: 'text' }, el('a', { class: 'link', href: `#changes/${change.id}`, text: change.title })),
     el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.states, change.stateId)),
     el('td', { class: 'text' }, ...catalogEntryShown(itsmChangeLists.priorities, change.priorityId)),
     el('td', { class: 'text', text: change.managerName || '–' }),
@@ -11224,246 +11218,10 @@ function itsmChangeRow(change) {
   );
 }
 
-/** Fills the change form's lists, keeping what a change already names. */
-function fillItsmChangeForm(form, change) {
-  const choose = { labelKey: 'label', valueKey: 'value' };
-  const nobody = { ...choose, placeholder: t('ticket.nobody', 'nobody') };
-
-  const offered = (list, kept) => catalogChoices(stillOffered(itsmChangeLists[list], kept));
-
-  fillSelect(form.elements.categoryId, offered('categories', change?.categoryId), choose);
-  fillSelect(form.elements.impactId, offered('impacts', change?.impactId), choose);
-  fillSelect(form.elements.priorityId, offered('priorities', change?.priorityId),
-    { ...choose, placeholder: t('itsmchange.byMatrix', 'from category and impact') });
-  fillSelect(form.elements.managerId, peopleChoices(true, change?.managerId, change?.managerName), nobody);
-  fillSelect(form.elements.builderId, peopleChoices(true, change?.builderId, change?.builderName), nobody);
-}
-
-/** Opens the form for a new change, ranked in the middle of the scale where nobody ranks it. */
-function startItsmChange() {
-  const form = $('#form-itsmchange');
-  const normal = (entries) => String(entries.find((entry) => entry.name === '3-normal')?.id ?? '');
-
-  dropLoads($('#itsmchange-detail'));
-  resetItsmChangeForm();
-  $('#itsmchange-detail').hidden = false;
-  fillItsmChangeForm(form, null);
-  form.elements.categoryId.value = normal(itsmChangeLists.categories);
-  form.elements.impactId.value = normal(itsmChangeLists.impacts);
-  form.elements.priorityId.value = '';
-  form.elements.managerId.value = '';
-  form.elements.builderId.value = '';
-
-  $('#itsmchange-detail').scrollIntoView({ block: 'start' });
-  form.elements.title.focus();
-}
-
-/**
- * Opens a change below the list: its form, read only for whoever may not work
- * on changes; where it stands and where it may go; its work orders; and what it
- * is linked to.
- *
- * The change opened last is the one shown: an open overtaken by a later one, by
- * a new change begun or by the change being put away stops at its next answer,
- * as a ticket's does - see openTicket.
- */
-async function openItsmChange(id) {
-  const newest = beginLoad($('#itsmchange-detail'));
-  let change;
-  let orders;
-
-  try {
-    [change, orders] = await Promise.all([api(`/changes/${id}`), api(`/changes/${id}/work-orders`)]);
-  } catch (err) {
-    if (!newest()) return;
-
-    toastFailure(err);
-    closeItsmChange();
-    await loadItsmChangePage();
-
-    return;
-  }
-
-  if (!newest()) return;
-
-  const form = $('#form-itsmchange');
-
-  resetItsmChangeForm({ keepShown: true });
-  itsmChangeShown = change;
-  $('#itsmchange-detail').hidden = false;
-
-  form.elements.id.value = String(change.id);
-  fillItsmChangeForm(form, change);
-  form.elements.title.value = change.title;
-  form.elements.description.value = change.description;
-  form.elements.justification.value = change.justification;
-  form.elements.categoryId.value = String(change.categoryId);
-  form.elements.impactId.value = String(change.impactId);
-  form.elements.priorityId.value = String(change.priorityId);
-  form.elements.managerId.value = change.managerId ? String(change.managerId) : '';
-  form.elements.builderId.value = change.builderId ? String(change.builderId) : '';
-
-  const requested = change.requestedAt ? dayAndTimeIn(change.requestedAt, readerZone()) : { day: '', time: '' };
-  setDateField(form.elements.requestedDay, requested.day);
-  form.elements.requestedTime.value = requested.time;
-
-  $('#itsmchange-fields').disabled = !can('changes:write');
-
-  // Drawn rather than declared with a key, because it carries the change's
-  // number; see editRole for why the key has to come off.
-  const heading = $('#itsmchange-form-title');
-  delete heading.dataset.i18n;
-  delete heading.dataset.i18nSource;
-
-  redrawable('itsmChangeFormTitle', () => {
-    heading.textContent = fillIn(t('itsmchange.edit', 'Change {0}'), [change.number]);
-  });
-
-  swapTheLabel($('#itsmchange-submit'), 'itsmchange.save', 'Save the change');
-  $('#itsmchange-delete').hidden = !can('changes:write');
-
-  drawItsmChangeStanding(change);
-  drawWorkOrders(orders?.items ?? []);
-
-  const linked = $('#itsmchange-links');
-  linked.hidden = false;
-  await drawLinks(linked, 'change', change.id, can('changes:write'));
-}
-
-/**
- * Says where the open change stands and what its work orders say of when it
- * runs, and offers the states the machine lets it move on to - nothing where
- * its state ends it, or the reader may not work on changes.
- */
-function drawItsmChangeStanding(change) {
-  const minutes = (count) => fillIn(t('ticket.minutes', '{0} minutes'), [count]);
-  const move = $('#form-itsmchange-move');
-  const next = change.nextStateIds ?? [];
-
-  $('#itsmchange-standing').textContent = fillIn(t('itsmchange.standing',
-    'State: {0}. Planned: {1}. Ran: {2}. {3} planned and {4} accounted over {5} work orders.'), [
-    catalogEntryTitle(itsmChangeLists.states, change.stateId),
-    momentSpan(change.plannedStartAt, change.plannedEndAt),
-    momentSpan(change.actualStartAt, change.actualEndAt),
-    minutes(change.plannedMinutes), minutes(change.accountedMinutes), change.workOrders,
-  ]);
-
-  fillSelect(move.elements.stateId,
-    next.map((id) => ({ value: String(id), label: catalogEntryTitle(itsmChangeLists.states, id) })),
-    { labelKey: 'label', valueKey: 'value' });
-  move.hidden = !next.length || !can('changes:write');
-  $('#itsmchange-state').hidden = false;
-}
-
-/**
- * Writes the change: a new one, or what the open one says now. Its priority is
- * sent only where it was chosen, so that a category or an impact changed here
- * is ranked by the matrix rather than kept at the priority it had.
- */
-async function saveItsmChange(form) {
-  const id = form.elements.id.value;
-  const number = (name) => Number(form.elements[name].value) || 0;
-  const priority = number('priorityId');
-  const day = form.elements.requestedDay.value;
-  const body = {
-    title: form.elements.title.value,
-    description: form.elements.description.value,
-    justification: form.elements.justification.value,
-    categoryId: number('categoryId'),
-    impactId: number('impactId'),
-    ...(priority && priority !== itsmChangeShown?.priorityId ? { priorityId: priority } : {}),
-    ...(number('managerId') ? { managerId: number('managerId') } : { clearManager: true }),
-    ...(number('builderId') ? { builderId: number('builderId') } : { clearBuilder: true }),
-    ...(day ? { requestedAt: momentIn(day, form.elements.requestedTime.value, readerZone()) }
-      : { clearRequestedAt: true }),
-  };
-
-  await mutate(() => api(id ? `/changes/${id}` : '/changes',
-    { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) }),
-  id ? t('msg.itsmChangeSaved', 'Change saved') : t('msg.itsmChangeAdded', 'Change added'),
-  async (change) => {
-    delete form.dataset.editing;
-    await loadItsmChangePage();
-    await openItsmChange(change.id);
-  });
-}
-
-/** Moves the open change on to the state chosen. */
-async function moveItsmChange(form) {
-  if (!itsmChangeShown) return;
-
-  const { id } = itsmChangeShown;
-
-  await mutate(() => api(`/changes/${id}`,
-    { method: 'PUT', body: JSON.stringify({ stateId: Number(form.elements.stateId.value) || 0 }) }),
-  t('msg.itsmChangeMoved', 'Change moved on'),
-  async () => {
-    await loadItsmChangePage();
-    await openItsmChange(id);
-  });
-}
-
-/** Deletes the open change with its work orders and its links, once asked. */
-async function deleteItsmChange() {
-  if (!itsmChangeShown) return;
-
-  const change = itsmChangeShown;
-  const sure = await confirmDialog({
-    title: t('itsmchange.deleteTitle', 'Delete the change?'),
-    text: fillIn(t('itsmchange.deleteText', '{0} {1} goes with its work orders and its links.'),
-      [change.number, change.title]),
-    confirmLabel: t('itsmchange.deleteConfirm', 'Delete it'),
-  });
-
-  if (!sure) return;
-
-  await mutate(() => api(`/changes/${change.id}`, { method: 'DELETE' }),
-    t('msg.itsmChangeDeleted', 'Change deleted'),
-    async () => {
-      closeItsmChange();
-      await loadItsmChangePage();
-    });
-}
-
-/**
- * Puts the change form back to adding one, empty, with nothing below it.
- * keepShown leaves which change is open alone, for opening another in its
- * place.
- */
-function resetItsmChangeForm({ keepShown = false } = {}) {
-  const form = $('#form-itsmchange');
-
-  form.reset();
-  form.elements.id.value = '';
-  delete form.dataset.editing;
-  $('#itsmchange-fields').disabled = false;
-  stopRedrawing('itsmChangeFormTitle');
-  swapTheLabel($('#itsmchange-form-title'), 'itsmchange.create', 'Add a change');
-  swapTheLabel($('#itsmchange-submit'), 'itsmchange.add', 'Add the change');
-  $('#itsmchange-submit').hidden = !can('changes:write');
-  $('#itsmchange-delete').hidden = true;
-  $('#itsmchange-state').hidden = true;
-  $('#itsmchange-standing').textContent = '';
-  $('#itsmchange-workorders').hidden = true;
-  $('#table-workorder tbody').replaceChildren();
-  resetWorkOrderForm();
-  $('#itsmchange-links').hidden = true;
-  forgetLinks($('#itsmchange-links'));
-
-  if (!keepShown) itsmChangeShown = null;
-}
-
-/** Closes the change below the list. */
-function closeItsmChange() {
-  dropLoads($('#itsmchange-detail'));
-  resetItsmChangeForm();
-  $('#itsmchange-detail').hidden = true;
-}
-
 /** Draws the open change's work orders, in the order of its plan. */
 function drawWorkOrders(orders) {
   fillTable($('#table-workorder tbody'), orders.map(workOrderRow), 8, t('workorder.empty', 'No work orders yet.'));
-  $('#itsmchange-workorders').hidden = false;
+  $('.beside-count', $('#change-workorders')).textContent = `(${fmtCount(orders.length)})`;
 }
 
 /** One work order as a row of its change's table. */
@@ -11508,15 +11266,7 @@ function fillWorkOrderForm(form, order) {
   form.elements.plannedMinutes.value = order ? String(order.plannedMinutes) : '';
   form.elements.minutes.value = '';
 
-  for (const [field, at] of [
-    ['plannedStart', order?.plannedStartAt], ['plannedEnd', order?.plannedEndAt],
-    ['actualStart', order?.actualStartAt], ['actualEnd', order?.actualEndAt],
-  ]) {
-    const moment = at ? dayAndTimeIn(at, readerZone()) : { day: '', time: '' };
-
-    setDateField(form.elements[`${field}Day`], moment.day);
-    form.elements[`${field}Time`].value = moment.time;
-  }
+  for (const moment of ['plannedStart', 'plannedEnd', 'actualStart', 'actualEnd']) holdMoment(form, moment, order?.[`${moment}At`]);
 }
 
 /** Opens the form for a new work order of the open change, without the report a new one has nothing for. */
@@ -11572,17 +11322,12 @@ function openWorkOrder(order) {
  * is not refused for the plan beside it.
  */
 async function saveWorkOrder(form) {
-  if (!itsmChangeShown) return;
+  if (!openChangeShown) return;
 
-  const changeId = itsmChangeShown.id;
+  const changeId = openChangeShown.id;
   const order = workOrderShown;
-  const moment = (field) => {
-    const day = form.elements[`${field}Day`].value;
-
-    return day ? momentIn(day, form.elements[`${field}Time`].value, readerZone()) : null;
-  };
   const moments = (startField, endField, startKey, endKey, clearKey) => {
-    const [start, end] = [moment(startField), moment(endField)];
+    const [start, end] = [momentSaid(form, startField), momentSaid(form, endField)];
 
     if (!start && !end) return { [clearKey]: true };
 
@@ -11619,17 +11364,17 @@ async function saveWorkOrder(form) {
   order ? t('msg.workOrderSaved', 'Work order saved') : t('msg.workOrderAdded', 'Work order added'),
   async () => {
     resetWorkOrderForm();
+    await readTheChangeAgain(changeId);
     await loadItsmChangePage();
-    await openItsmChange(changeId);
   });
 }
 
 /** Deletes the open work order, once asked. */
 async function deleteWorkOrder() {
   const order = workOrderShown;
-  if (!order || !itsmChangeShown) return;
+  if (!order || !openChangeShown) return;
 
-  const changeId = itsmChangeShown.id;
+  const changeId = openChangeShown.id;
   const sure = await confirmDialog({
     title: t('workorder.deleteTitle', 'Delete the work order?'),
     text: fillIn(t('workorder.deleteText', '{0} goes, with its report and the time accounted on it.'),
@@ -11643,8 +11388,8 @@ async function deleteWorkOrder() {
     t('msg.workOrderDeleted', 'Work order deleted'),
     async () => {
       resetWorkOrderForm();
+      await readTheChangeAgain(changeId);
       await loadItsmChangePage();
-      await openItsmChange(changeId);
     });
 }
 
@@ -11690,18 +11435,13 @@ function wireItsmChanges() {
     pending = setTimeout(narrowed, 250);
   });
 
-  $('#itsmchange-new').addEventListener('click', startItsmChange);
-  $('#form-itsmchange').addEventListener('submit', (e) => { e.preventDefault(); saveItsmChange(e.target); });
-  $('#itsmchange-cancel').addEventListener('click', closeItsmChange);
-  $('#itsmchange-delete').addEventListener('click', () => deleteItsmChange());
-  $('#form-itsmchange-move').addEventListener('submit', (e) => { e.preventDefault(); moveItsmChange(e.target); });
+  wireOpenChange();
+  wireChangeForm();
 
   $('#workorder-new').addEventListener('click', startWorkOrder);
   $('#form-workorder').addEventListener('submit', (e) => { e.preventDefault(); saveWorkOrder(e.target); });
   $('#workorder-close').addEventListener('click', resetWorkOrderForm);
   $('#workorder-delete').addEventListener('click', () => deleteWorkOrder());
-
-  wireLinkForm($('#itsmchange-links'));
 }
 
 // ----------------------------------------------------------------- tickets
@@ -17146,7 +16886,9 @@ function forgetTheLastAccount() {
     $(drawn).replaceChildren();
   }
   Object.keys(itsmChangeLists).forEach((list) => { itsmChangeLists[list] = []; });
-  closeItsmChange();
+  forgetTheOpenChange();
+  resetChangeForm();
+  $('#change-form-title').textContent = '';
   $('#form-itsmchange-filter').reset();
   closePublishedFAQ('portal');
   $('#form-portal-faq').reset();
@@ -18398,9 +18140,9 @@ const TOUR_STEPS = [
     permission: 'changes:read',
     title: () => t('tour.itsmchange.title', 'Changes and their work orders'),
     text: () => t('tour.itsmchange.text',
-      'The changes to what the organisation runs, a page of them by state and words, each opened below the list '
-      + 'with the work orders it is carried out in. A change moves on only as its states allow, and whoever a '
-      + 'work order is given to reports on it here.'),
+      'The changes to what the organisation runs, a page of them by state and words, each opened on a screen of '
+      + 'its own with the work orders it is carried out in. A change moves on only as its states allow, and '
+      + 'whoever a work order is given to reports on it there.'),
   },
   {
     target: '#macro-card',

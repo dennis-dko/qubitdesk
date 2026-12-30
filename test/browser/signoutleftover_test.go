@@ -226,13 +226,15 @@ func TestASignOutPutsEveryFormBackToCreating(t *testing.T) {
 	// forms that stand on a screen of their own are gone to one after another, so
 	// one script waits for each in turn, rather than a click on what is not there
 	// yet.
-	scripted := []string{"form-itsmchange", "form-workorder", "form-asset", "form-faq-article", "form-organisation", "form-contact", "form-ticket"}
+	scripted := []string{"form-workorder", "form-change", "form-asset", "form-faq-article", "form-organisation", "form-contact", "form-ticket"}
 
 	var opened bool
 
 	p.awaitJSON(`(async () => {
-		await openItsmChange((await api('/changes')).items[0].id);
+		const change = (await api('/changes')).items[0].id;
+		await openChange(change);
 		document.querySelector('#table-workorder tbody button.link').click();
+		await correctChange(change);
 		await correctAsset((await api('/cmdb/items')).items[0].id);
 		await correctFAQArticle((await api('/faq/articles')).items[0].id);
 		await correctCustomer('organisation', (await api('/organisations')).items[0].id);

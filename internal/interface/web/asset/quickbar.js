@@ -9,9 +9,9 @@
  * BAR_OBJECTS are the kinds of record the bar begins and looks for, in the order its menus
  * list them: the place a record of it is kept at with the search over them there, the rights
  * reading and making one take, the mark and the names it goes by, and the address of the
- * form one is made with - or, while its form has none, the button at its place that brings
- * the form up. `within` answers what one can be made in, where the right alone does not say
- * that there is any, and where the list at its place can be asked for words, `finds` asks it.
+ * form one is made with. `within` answers what one can be made in, where the right alone
+ * does not say that there is any, and where the list at its place can be asked for words,
+ * `finds` asks it.
  */
 const BAR_OBJECTS = [
   {
@@ -46,7 +46,7 @@ const BAR_OBJECTS = [
   },
   {
     kind: 'change', place: 'changes', search: '#form-itsmchange-filter',
-    reads: 'changes:read', makes: 'changes:write', button: '#itsmchange-new',
+    reads: 'changes:read', makes: 'changes:write', address: 'changes/new',
     icon: 'icon-changes', name: () => t('entity.change', 'Change'), all: () => t('nav.changes', 'Changes'),
   },
 ];
@@ -63,7 +63,7 @@ function placeOnShow() {
 function ofThePlaceOnShow(objects) {
   const [named] = pathOf(addressShown).split('/');
 
-  return objects.find(({ address }) => address?.startsWith(`${named}/`))
+  return objects.find(({ address }) => address.startsWith(`${named}/`))
     ?? objects.find(({ place }) => place === placeOnShow()) ?? objects[0];
 }
 
@@ -113,20 +113,10 @@ function objectOnTheBar() {
   return ofThePlaceOnShow(objectsToBegin());
 }
 
-/** Brings up the form a record is made with, at the place it is kept at. */
-function beginARecord({ address, place, button }) {
-  if (address) return goTo(address);
-
-  switchView(place);
-  $(button).click();
-
-  return Promise.resolve();
-}
-
 /** Begins what the bar names, for the key that stands for it, and answers whether there is anything to begin. */
 function beginWhatTheBarNames() {
   const object = objectOnTheBar();
-  if (object) beginARecord(object).catch((err) => toastFailure(err));
+  if (object) goTo(object.address).catch((err) => toastFailure(err));
 
   return Boolean(object);
 }
@@ -142,7 +132,7 @@ function offerWhatToBegin() {
 
   const said = fillIn(t('create.new', 'New: {0}'), [here.name()]);
 
-  link.href = `#${here.address ?? here.place}`;
+  link.href = `#${here.address}`;
   link.title = said;
   link.setAttribute('aria-label', said);
   $('span', link).textContent = here.name();
@@ -150,7 +140,7 @@ function offerWhatToBegin() {
   $('#create').classList.toggle('many', objects.length > 1);
   drawBarMenu($('#create-menu'), objects.map((object) => barLine(object, object.name(), {
     'data-new': object.kind,
-    onclick: () => beginARecord(object).catch((err) => toastFailure(err)),
+    onclick: () => goTo(object.address).catch((err) => toastFailure(err)),
   })));
 }
 
@@ -273,13 +263,4 @@ function wireQuickBar() {
   });
 
   menuBehind($('#create-more'), $('#create-menu'));
-
-  // The address of a form is followed as every link is. Where a form has none yet the link
-  // leads to its place, which is what a press for a tab of its own opens.
-  $('#create-here').addEventListener('click', (e) => {
-    if (objectOnTheBar().address || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-
-    e.preventDefault();
-    beginWhatTheBarNames();
-  });
 }

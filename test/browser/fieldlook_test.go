@@ -257,9 +257,9 @@ func TestADayAndItsTimeAreOneField(t *testing.T) {
 
 	p.run("a desktop", chromedp.EmulateViewport(1440, 900))
 	p.chooseLanguage("de")
-	p.showView("changes")
-	p.run("add a change", p.click("#itsmchange-new"), chromedp.WaitVisible("#form-itsmchange", chromedp.ByID))
-	expect("in German, in the form for a change,", "#form-itsmchange", "Gewünscht für | Gewünscht für, Uhrzeit")
+	p.goToAddress("changes/new")
+	p.waitShown("#form-change .box-pair")
+	expect("in German, in the form for a change,", "#form-change", "Gewünscht für | Gewünscht für, Uhrzeit")
 }
 
 // A form on a screen of its own ends with what is done with it, at its right: giving it up, and
@@ -276,6 +276,7 @@ func TestAFormOnAScreenOfItsOwnEndsWithCancelAndWhatSendsIt(t *testing.T) {
 		{"faq/new", "#form-faq-article", "Cancel | Save (submit), 12 apart, 0 from the end"},
 		{"organisations/new", "#form-organisation", "Cancel | Save (submit), 12 apart, 0 from the end"},
 		{"contacts/new", "#form-contact", "Cancel | Save (submit), 12 apart, 0 from the end"},
+		{"changes/new", "#form-change", "Cancel | Save (submit), 12 apart, 0 from the end"},
 	} {
 		p.goToAddress(form.address)
 		p.waitShown(form.selector)

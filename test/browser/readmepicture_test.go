@@ -95,9 +95,8 @@ func TestTheReadmePicturesAreTakenFromTheApplication(t *testing.T) {
 
 	p.showView("changes")
 	p.pressRowOf("#table-itsmchange", "Renew the certificate")
-	p.waitShown("#itsmchange-workorders")
-	p.shootCard(into, "change", "#itsmchange-detail",
-		"#itsmchange-fields .form-grid > label:not(:first-child)", "#form-itsmchange > .row", "#itsmchange-links")
+	p.waitForText("#change-heading", "Renew the certificate")
+	p.shootCard(into, "change", "#view-change")
 
 	p.showView("faq")
 	p.shoot(into, "faq")

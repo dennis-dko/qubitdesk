@@ -186,9 +186,7 @@ function editTicket(form, ticket, assignees) {
   form.elements.ownerId.value = ticket.ownerId ? String(ticket.ownerId) : '';
   form.elements.responsibleId.value = ticket.responsibleId ? String(ticket.responsibleId) : '';
 
-  const waiting = ticket.pendingUntil ? dayAndTimeIn(ticket.pendingUntil, readerZone()) : { day: '', time: '' };
-  setDateField(form.elements.pendingDay, waiting.day);
-  form.elements.pendingTime.value = waiting.time;
+  holdMoment(form, 'pending', ticket.pendingUntil);
   noteTheRecord(form);
 
   // Drawn rather than declared with a key, because it carries the ticket's
@@ -218,7 +216,7 @@ function holdNoTicket(form, whom = null) {
   ticketCorrected = null;
   ticketBegunFor = whom;
   form.elements.id.value = '';
-  setDateField(form.elements.pendingDay, '');
+  holdMoment(form, 'pending');
 
   fillTicketForm(form, null, []);
   showTicketJob(form, false);
@@ -306,12 +304,12 @@ function correctionIn(form) {
     else if (none && field in changed) said[none] = true;
   }
 
-  const day = form.elements.pendingDay.value;
+  const until = momentSaid(form, 'pending');
   const state = cache.states.find((candidate) => String(candidate.id) === form.elements.stateId.value);
 
-  if (day && ['pending-reminder', 'pending-auto'].includes(state?.type)
+  if (until && ['pending-reminder', 'pending-auto'].includes(state?.type)
     && ['stateId', 'pendingDay', 'pendingTime'].some((field) => field in changed)) {
-    said.pendingUntil = momentIn(day, form.elements.pendingTime.value, readerZone());
+    said.pendingUntil = until;
   }
 
   return said;

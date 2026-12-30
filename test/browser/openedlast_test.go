@@ -236,92 +236,54 @@ func TestASaveAnsweredOnceAnotherTicketIsOpenLeavesThatOneShown(t *testing.T) {
 }
 
 // The change opened last is the one shown, as the ticket and the asset opened
-// last are: an earlier open answered later drew itself over the later one, one
-// answered once the change was put away or a new one begun opened it again, and
-// one that failed put away the change opened after it.
+// last are: an open answered later than the one after it draws itself over
+// nothing, one answered once the reader has gone on does not take them back, and
+// one that is refused does not put away the change opened after it.
 func TestTheChangeOpenedLastIsTheOneShown(t *testing.T) {
 	t.Parallel()
 
 	p := open(t)
 	p.readyAdmin()
+	p.makeThroughTheAPI(`for (const title of ['Alpha swap', 'Beta swap', 'Gamma swap']) {
+			const { id } = await send('/changes', { title });
+			await send('/changes/' + id + '/work-orders', { title: 'Do the ' + title });
+		}`)
 
-	var made struct {
-		Alpha uint `json:"alpha"`
-		Beta  uint `json:"beta"`
-		Gone  uint `json:"gone"`
-	}
-
-	p.awaitJSON(`(async () => {
-		const send = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body) });
-		const change = async (title) => (await send('/changes', { title })).id;
-		const made = { alpha: await change('Alpha swap'), beta: await change('Beta swap'), gone: await change('Gamma swap') };
-		await refreshAll();
-		return made;
-	})()`, &made)
-
-	// Change is the one the standing, the work orders and the moves follow.
-	type card struct{ Form, Title, Change string }
-
-	shown := func() card {
-		var got card
-
-		p.evalJSON(`JSON.stringify({
-			form: document.querySelector('#form-itsmchange').elements.id.value,
-			title: document.querySelector('#form-itsmchange').elements.title.value,
-			change: String(itsmChangeShown?.id ?? ''),
-		})`, &got)
-
-		return got
-	}
-	beta := card{Form: fmt.Sprint(made.Beta), Title: "Beta swap", Change: fmt.Sprint(made.Beta)}
-	betaOpen := func() {
-		p.waitEvaluates("Beta open", `document.querySelector('#form-itsmchange').elements.title.value`, "Beta swap")
-	}
+	const (
+		shown = `[` + screenAndAddress + `, document.querySelector('#change-heading').textContent.split(' – ')[1], openChangeShown?.id,
+			document.querySelector('#table-workorder tbody').innerText.includes('Do the Beta swap')].join(' | ')`
+		beta = "change #changes/2 | Beta swap | 2 | true"
+	)
 
 	p.run("open the changes", p.openScreen("changes"))
-
-	p.holdTheAnswerTo(fmt.Sprintf("/changes/%d/work-orders", made.Alpha))
+	p.holdTheAnswerTo("/changes/1/work-orders")
 	p.pressRowOf("#table-itsmchange", "Alpha swap")
 	p.awaitTheHeldRequest()
 	p.pressRowOf("#table-itsmchange", "Beta swap")
-	betaOpen()
+	p.waitEvaluates("the one pressed after it", shown, beta)
 	p.answerTheHeldRequest()
+	p.atRest()
+	p.waitEvaluates("the one pressed first, and answered last", shown, beta)
 
-	if got := shown(); got != beta {
-		t.Errorf("Alpha was pressed and then Beta, and once Alpha's answer came last the form holds %+v", got)
-	}
-
-	p.holdTheAnswerTo(fmt.Sprintf("/changes/%d/work-orders", made.Alpha))
+	p.run("back to the list", p.click("#change-close"))
+	p.holdTheAnswerTo("/changes/1/work-orders")
 	p.pressRowOf("#table-itsmchange", "Alpha swap")
 	p.awaitTheHeldRequest()
-	p.run("put it away", p.click("#itsmchange-cancel"))
+	p.run("begin another", p.click("#create-here"), chromedp.WaitVisible("#form-change", chromedp.ByID))
 	p.answerTheHeldRequest()
+	p.atRest()
+	p.waitEvaluates("where somebody who began another stays", screenAndAddress, "change-form #changes/new")
 
-	if p.visible("#itsmchange-detail") {
-		t.Errorf("Alpha was pressed and put away before it came, and it opened all the same: %+v", shown())
-	}
-
-	p.holdTheAnswerTo(fmt.Sprintf("/changes/%d/work-orders", made.Alpha))
-	p.pressRowOf("#table-itsmchange", "Alpha swap")
-	p.awaitTheHeldRequest()
-	p.run("begin a new change", p.click("#itsmchange-new"))
-	p.answerTheHeldRequest()
-
-	if got := shown(); got != (card{}) {
-		t.Errorf("Alpha was pressed and a new change begun before it came, and the form holds %+v", got)
-	}
-
-	p.lose(fmt.Sprintf("/changes/%d", made.Gone))
-	p.holdTheAnswerTo(fmt.Sprintf("/changes/%d", made.Gone))
+	p.run("back to the list", p.openScreen("changes"))
+	p.lose("/changes/3")
+	p.holdTheAnswerTo("/changes/3")
 	p.pressRowOf("#table-itsmchange", "Gamma swap")
 	p.awaitTheHeldRequest()
 	p.pressRowOf("#table-itsmchange", "Beta swap")
-	betaOpen()
+	p.waitEvaluates("the one pressed after one that is gone", shown, beta)
 	p.answerTheHeldRequest()
-
-	if got := shown(); got != beta || !p.visible("#itsmchange-detail") {
-		t.Errorf("Gamma, gone, was pressed and then Beta, and once Gamma's refusal came last the form holds %+v", got)
-	}
+	p.atRest()
+	p.waitEvaluates("the one that is gone, refused last", shown, beta)
 }
 
 // What the knowledge base publishes is read on the sign-in screen and in the

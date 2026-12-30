@@ -9,10 +9,9 @@ import (
 	"github.com/chromedp/chromedp"
 )
 
-// A change is added on the Changes screen, moved on as its states allow and
-// given a work order; the agent the work order is given to, who may only see
-// changes, opens the same screen with nothing to change but the report, and
-// reports.
+// A change is moved on as its states allow and given a work order, by which it
+// is planned; the agent the work order is given to, who may only see changes,
+// opens the same screen with nothing to change but the report, and reports.
 func TestAChangeIsCarriedOutInWorkOrdersOnTheChangesScreen(t *testing.T) {
 	t.Parallel()
 
@@ -20,25 +19,22 @@ func TestAChangeIsCarriedOutInWorkOrdersOnTheChangesScreen(t *testing.T) {
 	p.readyAdmin()
 	p.createOrdinaryAccount(t, workerEmail, workerPassword)
 
-	var refreshed bool
+	p.makeThroughTheAPI(`await send('/changes', { title: 'Replace the core switch' });`)
 
-	p.awaitJSON(`(async () => { await refreshAll(); return true; })()`, &refreshed)
+	const (
+		state   = `document.querySelector('#change-facts dd')?.textContent ?? ''`
+		planned = `[...document.querySelectorAll('#change-facts dt')].filter((name) => name.textContent === 'Planned')
+			.map((name) => name.nextElementSibling.textContent).join()`
+	)
 
-	p.run("open the changes", p.click(`.tab[data-view="changes"]`),
-		chromedp.WaitVisible("#itsmchange-card", chromedp.ByID))
-	p.run("add a change", p.click("#itsmchange-new"), chromedp.WaitVisible("#itsmchange-detail", chromedp.ByID))
-	p.run("name it", chromedp.Evaluate(`(() => {
-		const title = document.querySelector('#form-itsmchange').elements.title;
-		title.value = 'Replace the core switch';
-		title.dispatchEvent(new Event('input', { bubbles: true }));
-	})()`, nil), p.click("#itsmchange-submit"))
-	p.waitForText("#toast", "Change added")
-	p.waitForText("#itsmchange-standing", "State: requested")
+	p.goToAddress("changes/1")
+	p.waitEvaluates("the state of the change", state, "requested")
+	p.waitEvaluates("when it is planned", planned, "")
 
-	p.run("move it on", p.chooseOptionByText(`#form-itsmchange-move [name="stateId"]`, "pending approval"),
-		p.click(`#form-itsmchange-move button[type="submit"]`))
+	p.run("move it on", p.chooseOptionByText(`#form-change-move [name="stateId"]`, "pending approval"),
+		p.click(`#form-change-move button[type="submit"]`))
 	p.waitForText("#toast", "Change moved on")
-	p.waitForText("#itsmchange-standing", "State: pending approval")
+	p.waitEvaluates("the state it was moved to", state, "pending approval")
 
 	p.run("add a work order", p.click("#workorder-new"), chromedp.WaitVisible("#form-workorder", chromedp.ByID))
 	p.run("plan it for the agent", p.chooseOptionByText(`#form-workorder [name="agentId"]`, "Erika"),
@@ -54,17 +50,15 @@ func TestAChangeIsCarriedOutInWorkOrdersOnTheChangesScreen(t *testing.T) {
 	p.waitForText("#toast", "Work order added")
 	p.waitForText("#table-workorder tbody", "Install the switch")
 
-	if standing := p.text("#itsmchange-standing"); strings.Contains(standing, "Planned: –") {
-		t.Errorf("the change stands as %q; want it planned once its one work order is", standing)
-	}
+	p.waitEvaluates("when the change is planned, once its one work order is", planned, "12/01/2026, 08:00 AM to 12/01/2026, 12:00 PM")
 
 	p.run("sign out", pressSignOut(), chromedp.WaitVisible("#form-login", chromedp.ByID))
 
 	// Nothing of the change stays in the document under the sign-in screen,
 	// hidden or not, for whoever signs in next.
-	if left := p.text("#itsmchange-detail"); strings.Contains(left, "Replace the core switch") ||
-		strings.Contains(left, "pending approval") {
-		t.Errorf("after the sign-out the change's card still holds %q", left)
+	if left := p.text("#view-change"); strings.Contains(left, "Replace the core switch") ||
+		strings.Contains(left, "pending approval") || strings.Contains(left, "Install the switch") {
+		t.Errorf("after the sign-out the change's screen still holds %q", left)
 	}
 
 	p.signIn(workerEmail, workerPassword)
@@ -74,30 +68,26 @@ func TestAChangeIsCarriedOutInWorkOrdersOnTheChangesScreen(t *testing.T) {
 
 	p.run("open the changes as the agent", p.click(`.tab[data-view="changes"]`),
 		chromedp.WaitVisible("#itsmchange-card", chromedp.ByID))
-	p.run("open the change", p.click(`#table-itsmchange tbody button.link`),
-		chromedp.WaitVisible("#itsmchange-detail", chromedp.ByID))
+	p.pressRowOf("#table-itsmchange", "Replace the core switch")
+	p.waitForText("#change-heading", "Replace the core switch")
 	p.run("open the work order", p.click(`#table-workorder tbody button.link`),
 		chromedp.WaitVisible("#form-workorder", chromedp.ByID))
 
 	var reader struct {
-		Change    bool     `json:"change"`
 		Plan      bool     `json:"plan"`
 		Report    bool     `json:"report"`
 		Pressable []string `json:"pressable"`
 	}
 
 	p.evalJSON(`JSON.stringify({
-		change: document.querySelector('#itsmchange-fields').disabled,
 		plan: document.querySelector('#workorder-plan').disabled,
 		report: document.querySelector('#workorder-report').disabled,
-		pressable: ['#itsmchange-new', '#itsmchange-submit', '#itsmchange-delete', '#form-itsmchange-move',
-			'#workorder-new', '#workorder-delete', '#workorder-submit']
+		pressable: ['#change-actions', '#form-change-move', '#workorder-new', '#workorder-delete', '#workorder-submit']
 			.filter((id) => document.querySelector(id).checkVisibility()),
 	})`, &reader)
 
-	if !reader.Change || !reader.Plan || reader.Report || len(reader.Pressable) != 1 ||
-		reader.Pressable[0] != "#workorder-submit" {
-		t.Errorf("the agent opens the work order as %+v; want the change and the plan read only, the report open, "+
+	if !reader.Plan || reader.Report || len(reader.Pressable) != 1 || reader.Pressable[0] != "#workorder-submit" {
+		t.Errorf("the agent opens the work order as %+v; want the plan read only, the report open, "+
 			"and only its own save to press", reader)
 	}
 

@@ -48,6 +48,21 @@ function momentBox(value, required) {
   };
 }
 
+/** Puts a moment into the two boxes a form's markup has for it, by what their names begin with, or empties them. */
+function holdMoment(form, name, moment) {
+  const { day, time } = moment ? dayAndTimeIn(moment, readerZone()) : { day: '', time: '' };
+
+  setDateField(form.elements[`${name}Day`], day);
+  form.elements[`${name}Time`].value = time;
+}
+
+/** The moment that two such boxes name, or nothing where they name no day. */
+function momentSaid(form, name) {
+  const day = form.elements[`${name}Day`].value;
+
+  return day ? momentIn(day, form.elements[`${name}Time`].value, readerZone()) : '';
+}
+
 /** The list one of those offered is chosen from, each as its value and what it is called. A value nobody offers is none. */
 function choiceBox(value, offered, required) {
   const list = el('select', { required }, el('option', { value: '', text: '–' }),

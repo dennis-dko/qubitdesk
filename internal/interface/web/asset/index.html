@@ -3509,9 +3509,6 @@
             <label data-i18n="itsmchange.search">Search<input type="search" name="q" maxlength="255" data-not-an-edit data-i18n-placeholder="itsmchange.searchHint" placeholder="title or number"></label>
           </div>
         </form>
-        <div class="row" data-perm="changes:write">
-          <button type="button" id="itsmchange-new" data-i18n="itsmchange.new">Add a change</button>
-        </div>
         <div class="table-wrap">
           <table id="table-itsmchange" data-pager="server">
             <thead>
@@ -3529,120 +3526,166 @@
           </table>
         </div>
       </div>
-      <div class="card" id="itsmchange-detail" hidden>
-        <h2 id="itsmchange-form-title" data-i18n="itsmchange.create">Add a change</h2>
-        <form method="post" id="form-itsmchange" class="form">
+    </section>
+
+    <!-- A change that is open: what it is, when it runs and where it may move on to, and what it is
+         linked with, and beneath both the work orders it is carried out in; see change.js. -->
+    <section id="view-change" class="view" hidden>
+      <div class="card record-head" id="change-detail" hidden>
+        <div class="record-name">
+          <h2 id="change-heading" tabindex="-1"></h2>
+        </div>
+        <a class="link" id="change-close" href="#changes" data-i18n="record.close">back to the list</a>
+        <div class="row record-actions" id="change-actions" data-perm="changes:write">
+          <button type="button" id="change-edit" data-action="edit" data-i18n="record.edit">Edit</button>
+          <button type="button" class="secondary" id="change-copy" data-action="copy" data-i18n="record.duplicate">Duplicate</button>
+          <button type="button" class="secondary" id="change-link" data-action="link" data-i18n="link.edit">Edit links</button>
+          <button type="button" class="secondary danger" id="change-delete" data-action="delete" data-i18n="record.delete">Delete</button>
+        </div>
+      </div>
+
+      <div class="tabs-row">
+        <div id="change-tabs" class="screen-tabs" role="tablist" aria-label="Parts of the change"
+             data-i18n-aria="itsmchange.tabs">
+          <button type="button" role="tab" id="change-tab-information" class="screen-tab" data-card-tab="information"
+                  aria-controls="change-panel-information" aria-selected="true"
+                  data-i18n="itsmchange.information">Change information</button>
+          <button type="button" role="tab" id="change-tab-links" class="screen-tab" data-card-tab="links"
+                  aria-controls="change-panel-links" aria-selected="false" tabindex="-1"><span data-i18n="link.title">Linked objects</span> <span class="tab-count"></span></button>
+        </div>
+      </div>
+      <div id="change-panel-information" class="screen-panel" role="tabpanel"
+           aria-labelledby="change-tab-information" data-card-panel="information"></div>
+      <div id="change-panel-links" class="screen-panel" role="tabpanel"
+           aria-labelledby="change-tab-links" data-card-panel="links" hidden></div>
+
+      <div class="card" id="change-information" data-tab="information">
+        <div id="change-facts"></div>
+        <form method="post" class="form record-move" id="form-change-move" data-no-draft hidden>
+          <div class="row">
+            <label data-i18n="itsmchange.moveTo">Move it on to<select name="stateId" data-not-an-edit></select></label>
+            <button type="submit" class="secondary" data-i18n="itsmchange.move">Move it on</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card links" id="change-links" data-tab="links">
+        <div class="table-wrap">
+          <table id="table-change-link" class="read-down">
+            <thead><tr>
+              <th data-column="kind" data-filter data-i18n="field.type">Type</th>
+              <th data-column="number" data-i18n="field.number">Number</th>
+              <th data-column="title" data-i18n="field.name">Name</th>
+              <th data-column="as" data-i18n="link.as">Linked as</th>
+              <th data-column="undo" class="actions" data-i18n="field.action">Action</th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <form method="post" class="form" id="form-change-link" hidden>
+          <div class="grid">
+            <label data-i18n="link.with">Link with<select name="object"><option value="ticket" data-i18n="entity.ticket">Ticket</option><option value="configitem" data-i18n="entity.configitem">Asset</option><option value="change" data-i18n="entity.change">Change</option></select></label>
+            <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="asset.findHint" placeholder="name or number"></label>
+            <label data-i18n="link.record">Record<select name="record" required></select></label>
+            <label data-i18n="link.as">Linked as<select name="type"></select></label>
+          </div>
+          <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
+        </form>
+      </div>
+
+      <!-- The work orders, in the order of the change's plan: planned by whoever may work on
+           changes, and reported on by their agent, who may only see them. -->
+      <details class="card fold-card" id="change-workorders" open>
+        <summary><h2><span data-i18n="workorder.title">Work orders</span> <span class="beside-count"></span></h2></summary>
+        <div class="table-wrap">
+          <table id="table-workorder">
+            <thead>
+              <tr>
+                <th class="num" data-i18n="workorder.number">No.</th>
+                <th data-i18n="field.title">Title</th>
+                <th data-i18n="field.stateId">State</th>
+                <th data-i18n="field.workOrderTypeId">Work order type</th>
+                <th data-i18n="field.agentId">Agent</th>
+                <th data-i18n="itsmchange.planned">Planned</th>
+                <th data-i18n="workorder.ran">Ran</th>
+                <th class="num" data-i18n="workorder.accounted">Accounted</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="row" data-perm="changes:write">
+          <button type="button" id="workorder-new" data-i18n="workorder.new">Add a work order</button>
+        </div>
+        <form method="post" id="form-workorder" class="form" hidden>
+          <h4 id="workorder-form-title" data-i18n="workorder.create">Add a work order</h4>
           <input type="hidden" name="id">
-          <fieldset id="itsmchange-fields">
+          <fieldset id="workorder-plan">
             <div class="form-grid">
               <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="250" required></label>
-              <label data-i18n="field.categoryId">Category<select name="categoryId"></select></label>
-              <label data-i18n="field.impactId">Impact<select name="impactId"></select></label>
-              <label data-i18n="field.priorityId">Priority<select name="priorityId"></select></label>
-              <label data-i18n="field.managerId">Change manager<select name="managerId"></select></label>
-              <label data-i18n="field.builderId">Change builder<select name="builderId"></select></label>
-              <label data-i18n="field.requestedAt">Requested for<span class="box-pair"><input type="date" name="requestedDay"><input type="time" name="requestedTime"></span></label>
-              <label class="wide" data-i18n="field.description">Description<textarea name="description" rows="4" maxlength="50000"></textarea></label>
-              <label class="wide" data-i18n="field.justification">Justification<textarea name="justification" rows="3" maxlength="50000"></textarea></label>
+              <label data-i18n="field.workOrderTypeId">Work order type<select name="workOrderTypeId"></select></label>
+              <label data-i18n="field.agentId">Agent<select name="agentId"></select></label>
+              <label data-i18n="field.plannedStartAt">Planned start<span class="box-pair"><input type="date" name="plannedStartDay"><input type="time" name="plannedStartTime"></span></label>
+              <label data-i18n="field.plannedEndAt">Planned end<span class="box-pair"><input type="date" name="plannedEndDay"><input type="time" name="plannedEndTime"></span></label>
+              <label data-i18n="field.plannedMinutes">Planned effort (minutes)<input type="number" name="plannedMinutes" min="0" max="527040" step="1"></label>
+              <label class="wide" data-i18n="field.instruction">Instruction<textarea name="instruction" rows="3" maxlength="50000"></textarea></label>
+            </div>
+          </fieldset>
+          <fieldset id="workorder-report" hidden>
+            <div class="form-grid">
+              <label data-i18n="field.stateId">State<select name="stateId"></select></label>
+              <label data-i18n="field.actualStartAt">Actual start<span class="box-pair"><input type="date" name="actualStartDay"><input type="time" name="actualStartTime"></span></label>
+              <label data-i18n="field.actualEndAt">Actual end<span class="box-pair"><input type="date" name="actualEndDay"><input type="time" name="actualEndTime"></span></label>
+              <label data-i18n="workorder.account">Account (minutes)<input type="number" name="minutes" min="0" max="1440" step="1"></label>
+              <label class="wide" data-i18n="field.report">Report<textarea name="report" rows="3" maxlength="50000"></textarea></label>
             </div>
           </fieldset>
           <div class="row">
-            <button type="submit" id="itsmchange-submit" data-perm="changes:write" data-i18n="itsmchange.add">Add the change</button>
-            <button type="button" class="secondary" id="itsmchange-cancel" data-i18n="itsmchange.close">Close</button>
-            <button type="button" class="danger" id="itsmchange-delete" hidden data-i18n="itsmchange.delete">Delete the change</button>
+            <button type="submit" id="workorder-submit" data-i18n="workorder.add">Add the work order</button>
+            <button type="button" class="secondary" id="workorder-close" data-i18n="workorder.close">Close</button>
+            <button type="button" class="danger" id="workorder-delete" hidden data-i18n="workorder.delete">Delete the work order</button>
           </div>
         </form>
-        <!-- Where the change stands, what its work orders say of when it runs,
-             and the states the machine lets it move on to. -->
-        <section id="itsmchange-state" hidden>
-          <p class="muted" id="itsmchange-standing"></p>
-          <form method="post" id="form-itsmchange-move" class="form" hidden>
-            <div class="grid">
-              <label data-i18n="itsmchange.moveTo">Move it on to<select name="stateId" required></select></label>
-            </div>
-            <div class="row"><button type="submit" data-i18n="itsmchange.move">Move it on</button></div>
-          </form>
-        </section>
-        <!-- The work orders, in the order of the change's plan: planned by
-             whoever may work on changes, and reported on by their agent, who
-             may only see them. -->
-        <section id="itsmchange-workorders" hidden>
-          <h3 data-i18n="workorder.title">Work orders</h3>
-          <div class="table-wrap">
-            <table id="table-workorder">
-              <thead>
-                <tr>
-                  <th class="num" data-i18n="workorder.number">No.</th>
-                  <th data-i18n="field.title">Title</th>
-                  <th data-i18n="field.stateId">State</th>
-                  <th data-i18n="field.workOrderTypeId">Work order type</th>
-                  <th data-i18n="field.agentId">Agent</th>
-                  <th data-i18n="itsmchange.planned">Planned</th>
-                  <th data-i18n="workorder.ran">Ran</th>
-                  <th class="num" data-i18n="workorder.accounted">Accounted</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-          <div class="row" data-perm="changes:write">
-            <button type="button" id="workorder-new" data-i18n="workorder.new">Add a work order</button>
-          </div>
-          <form method="post" id="form-workorder" class="form" hidden>
-            <h4 id="workorder-form-title" data-i18n="workorder.create">Add a work order</h4>
-            <input type="hidden" name="id">
-            <fieldset id="workorder-plan">
-              <div class="form-grid">
-                <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="250" required></label>
-                <label data-i18n="field.workOrderTypeId">Work order type<select name="workOrderTypeId"></select></label>
-                <label data-i18n="field.agentId">Agent<select name="agentId"></select></label>
-                <label data-i18n="field.plannedStartAt">Planned start<span class="box-pair"><input type="date" name="plannedStartDay"><input type="time" name="plannedStartTime"></span></label>
-                <label data-i18n="field.plannedEndAt">Planned end<span class="box-pair"><input type="date" name="plannedEndDay"><input type="time" name="plannedEndTime"></span></label>
-                <label data-i18n="field.plannedMinutes">Planned effort (minutes)<input type="number" name="plannedMinutes" min="0" max="527040" step="1"></label>
-                <label class="wide" data-i18n="field.instruction">Instruction<textarea name="instruction" rows="3" maxlength="50000"></textarea></label>
+      </details>
+    </section>
+
+    <!-- The form a change is made with and corrected in, and one like another, with that one's work
+         orders where they are wanted; see changeform.js. -->
+    <section id="view-change-form" class="view" hidden>
+      <form method="post" id="form-change" class="card form" data-perm="changes:write">
+        <h2 id="change-form-title" class="form-name" tabindex="-1"></h2>
+        <input type="hidden" name="id">
+        <input type="hidden" name="version">
+        <div class="form-grid">
+          <label class="wide" data-i18n="field.title">Title<input type="text" name="title" maxlength="250" required></label>
+          <label data-i18n="field.categoryId">Category<select name="categoryId"></select></label>
+          <label data-i18n="field.impactId">Impact<select name="impactId"></select></label>
+          <label data-i18n="field.priorityId">Priority<select name="priorityId"></select></label>
+          <label data-i18n="field.managerId">Change manager<select name="managerId"></select></label>
+          <label data-i18n="field.builderId">Change builder<select name="builderId"></select></label>
+          <label data-i18n="field.requestedAt">Requested for<span class="box-pair"><input type="date" name="requestedDay"><input type="time" name="requestedTime"></span></label>
+          <label class="wide" data-i18n="field.description">Description<textarea name="description" rows="5" maxlength="50000"></textarea></label>
+          <label class="wide" data-i18n="field.justification">Justification<textarea name="justification" rows="3" maxlength="50000"></textarea></label>
+          <!-- What there is to take over from the change this one is like. -->
+          <fieldset class="form-group" id="change-orders" hidden>
+            <legend data-i18n="workorder.title">Work orders</legend>
+            <div class="form-grid">
+              <label class="switch"><input type="checkbox" name="withOrders"><span class="switch-track"></span><span class="switch-label" id="change-orders-said"></span></label>
+              <div class="with-help" id="change-plan">
+                <label data-i18n="field.plannedStartAt">Planned start<span class="box-pair"><input type="date" name="planDay"><input type="time" name="planTime"></span></label>
+                <button type="button" class="help-mark" popovertarget="change-plan-help" data-i18n-aria="itsmchange.planHelp" aria-label="What the start of the plan does">?</button>
+                <div class="help-text" id="change-plan-help" popover>
+                  <p data-i18n="itsmchange.planHint">The first work order is planned for this moment, and every other as long after it as in the change it is taken from. Without one they are planned for no moment yet.</p>
+                </div>
               </div>
-            </fieldset>
-            <fieldset id="workorder-report" hidden>
-              <div class="form-grid">
-                <label data-i18n="field.stateId">State<select name="stateId"></select></label>
-                <label data-i18n="field.actualStartAt">Actual start<span class="box-pair"><input type="date" name="actualStartDay"><input type="time" name="actualStartTime"></span></label>
-                <label data-i18n="field.actualEndAt">Actual end<span class="box-pair"><input type="date" name="actualEndDay"><input type="time" name="actualEndTime"></span></label>
-                <label data-i18n="workorder.account">Account (minutes)<input type="number" name="minutes" min="0" max="1440" step="1"></label>
-                <label class="wide" data-i18n="field.report">Report<textarea name="report" rows="3" maxlength="50000"></textarea></label>
-              </div>
-            </fieldset>
-            <div class="row">
-              <button type="submit" id="workorder-submit" data-i18n="workorder.add">Add the work order</button>
-              <button type="button" class="secondary" id="workorder-close" data-i18n="workorder.close">Close</button>
-              <button type="button" class="danger" id="workorder-delete" hidden data-i18n="workorder.delete">Delete the work order</button>
             </div>
-          </form>
-        </section>
-        <section class="links" id="itsmchange-links" hidden>
-          <h3 data-i18n="link.title">Linked objects</h3>
-          <div class="table-wrap">
-            <table id="table-itsmchange-link" class="read-down">
-              <thead><tr>
-                <th data-column="kind" data-filter data-i18n="field.type">Type</th>
-                <th data-column="number" data-i18n="field.number">Number</th>
-                <th data-column="title" data-i18n="field.name">Name</th>
-                <th data-column="as" data-i18n="link.as">Linked as</th>
-                <th data-column="undo" class="actions" data-i18n="field.action">Action</th>
-              </tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-          <form method="post" class="form" id="form-itsmchange-link" hidden>
-            <div class="grid">
-              <label data-i18n="link.with">Link with<select name="object"><option value="ticket" data-i18n="entity.ticket">Ticket</option><option value="configitem" data-i18n="entity.configitem">Asset</option><option value="change" data-i18n="entity.change">Change</option></select></label>
-              <label data-i18n="link.find">Find<input type="search" name="find" maxlength="255" data-not-an-edit data-i18n-placeholder="asset.findHint" placeholder="name or number"></label>
-              <label data-i18n="link.record">Record<select name="record" required></select></label>
-              <label data-i18n="link.as">Linked as<select name="type"></select></label>
-            </div>
-            <div class="row"><button type="submit" data-i18n="link.add">Link</button></div>
-          </form>
-        </section>
-      </div>
+          </fieldset>
+        </div>
+        <div class="row form-end">
+          <button type="button" class="secondary" id="change-cancel" data-i18n="action.cancel">Cancel</button>
+          <button type="submit" id="change-submit" data-i18n="action.save">Save</button>
+        </div>
+      </form>
     </section>
 
     <!-- What the application does to tickets by itself: the macros, when they
@@ -4975,6 +5018,8 @@
   <script src="/customerlist.js"></script>
   <script src="/customer.js"></script>
   <script src="/customerform.js"></script>
+  <script src="/change.js"></script>
+  <script src="/changeform.js"></script>
   <script src="/bulkkind.js"></script>
   <script src="/bulk.js"></script>
   <script src="/portal.js"></script>

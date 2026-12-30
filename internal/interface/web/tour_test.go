@@ -79,7 +79,6 @@ var notInTheTour = map[string]string{
 	"form-role":                      "opens in a window from \"+ New role\" on the card of roles, which a step shows",
 	"the card holding #tour-restart": "the walk through itself, started again from here",
 	"sync-card":                      "the directory's step describes the run below the directory",
-	"itsmchange-detail":              "one change, shown only once it is opened from the list or added, whose step says how",
 	"asset-class-chart":              "one of the charts over the assets, which a step rings together",
 	"asset-deployment-chart":         "one of the charts over the assets, which a step rings together",
 	"asset-critical-chart":           "one of the charts over the assets, which a step rings together",

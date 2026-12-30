@@ -71,6 +71,12 @@ const RECORD_SCREENS = {
     forget: () => forgetTheOpenFAQArticle(),
     list: () => readFAQList(),
   },
+  changes: {
+    screen: 'change',
+    show: (record, how) => showChangeAt(record, how),
+    forget: () => forgetTheOpenChange(),
+    list: () => loadItsmChangePage(),
+  },
   portal: {
     screen: 'portal-ticket',
     show: (record, how) => showPortalTicketAt(record, how),
@@ -402,6 +408,8 @@ const SAID_ON_THE_TAB = {
   faq: () => `${t('nav.faq', 'FAQ')}: ${faqList.called}`,
   'faq-article': () => onTheTab(openFAQArticleShown, faqArticleName),
   'faq-article-form': () => onTheTab(faqArticleCorrected, faqArticleName) || t('faq.newArticle', 'New FAQ article'),
+  change: () => onTheTab(openChangeShown, changeName),
+  'change-form': () => onTheTab(changeCorrected, changeName) || t('itsmchange.newChange', 'New change'),
   'portal-ticket': () => onTheTab(portalTicketShown, ticketName),
   bulk: () => bulkTitle(),
 };
