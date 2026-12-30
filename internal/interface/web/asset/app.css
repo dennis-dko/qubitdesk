@@ -2731,7 +2731,7 @@ main:has(> :is(#view-tickets, #view-assets, #view-faq, #view-customers):not([hid
    is decides that alone. */
 .list-narrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .list-narrow > label { flex: 1 1 180px; }
-.list-narrow > .switch { flex: none; min-height: 40px; }
+.list-narrow > .switch { flex: 0 1 auto; min-height: 40px; }
 .list-narrow :is(input, select), [data-csv] { font-size: 14px; min-height: 40px; padding-inline: 16px; }
 .card-head:has(> .list-narrow) { container-type: inline-size; }
 .card-head:has(> .list-narrow) > :first-child { flex: 1 1 140px; }
