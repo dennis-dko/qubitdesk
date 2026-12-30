@@ -69,7 +69,8 @@ type ChangeResponse struct {
 
 // ChangeRequest makes or corrects a change. A correction names only what it
 // changes; the clear fields take a manager, a builder or the requested moment
-// away. Version is what a correction is made to.
+// away. Version is what a correction is made to, and WorkOrdersOf the change a new
+// one begins with the work orders of, from PlannedStartAt where that is given.
 type ChangeRequest struct {
 	Title            *string    `json:"title"`
 	Description      *string    `json:"description"`
@@ -85,6 +86,8 @@ type ChangeRequest struct {
 	RequestedAt      *time.Time `json:"requestedAt"`
 	ClearRequestedAt bool       `json:"clearRequestedAt"`
 	Version          string     `json:"version"`
+	WorkOrdersOf     *uint      `json:"workOrdersOf"`
+	PlannedStartAt   *time.Time `json:"plannedStartAt"`
 }
 
 func (r ChangeRequest) command() service.ChangeCommand {
@@ -92,7 +95,8 @@ func (r ChangeRequest) command() service.ChangeCommand {
 		Title: r.Title, Description: r.Description, Justification: r.Justification, ManagerID: r.ManagerID,
 		ClearManager: r.ClearManager, BuilderID: r.BuilderID, ClearBuilder: r.ClearBuilder, CategoryID: r.CategoryID,
 		ImpactID: r.ImpactID, PriorityID: r.PriorityID, StateID: r.StateID, RequestedAt: r.RequestedAt,
-		ClearRequestedAt: r.ClearRequestedAt, Version: r.Version,
+		ClearRequestedAt: r.ClearRequestedAt, Version: r.Version, WorkOrdersOf: r.WorkOrdersOf,
+		PlannedStartAt: r.PlannedStartAt,
 	}
 }
 

@@ -84,7 +84,7 @@ func TestChangesAreNarrowedOrderedAndCounted(t *testing.T) {
 				stored, err := store.changes.Create(ctx, &model.Change{Title: written.title, Description: written.description,
 					Justification: written.justification, StateID: written.state, CategoryID: written.category,
 					ImpactID: written.impact, PriorityID: written.priority, ManagerID: written.manager, BuilderID: written.builder,
-					RequestedAt: written.requested, CreatedAt: at, ChangedAt: then},
+					RequestedAt: written.requested, CreatedAt: at, ChangedAt: then}, nil,
 					func(id uint) string { return fmt.Sprintf("20261201%08d", id) })
 				if err != nil {
 					t.Fatalf("write %s: %v", written.title, err)

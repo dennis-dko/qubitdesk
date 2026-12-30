@@ -706,6 +706,7 @@ const FIELD_NAMES = {
   unread: 'Only tickets with new articles',
   weekdays: 'Weekdays',
   workOrderTypeId: 'Work order type',
+  workOrdersOf: 'Work orders of the change',
   zone: 'Timezone',
 };
 

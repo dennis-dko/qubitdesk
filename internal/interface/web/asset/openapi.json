@@ -12323,7 +12323,7 @@
           "changes"
         ],
         "summary": "Make a change",
-        "description": "In the state the state machine starts with; category and impact are 3 normal unless given, and the priority follows their matrix unless given. Takes `changes:write`.",
+        "description": "In the state the state machine starts with; category and impact are 3 normal unless given, and the priority follows their matrix unless given. `workOrdersOf` names another change whose work orders the new one begins with, in the order of its plan: what is to be done, of which type, by whom and at what effort, none of them begun or reported on. They are planned for no moment unless `plannedStartAt` says when the first of them starts, and then each as long after it as it was; a type no longer offered gives way to the default one, an agent who may not see changes any more to nobody. Takes `changes:write`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -12375,6 +12375,15 @@
                   "version": {
                     "type": "string",
                     "description": "What a correction is made to; see PUT. Making a new change passes it over"
+                  },
+                  "workOrdersOf": {
+                    "type": "integer",
+                    "description": "The change whose work orders a new one begins with, by its id"
+                  },
+                  "plannedStartAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the plan taken over from `workOrdersOf` starts; refused without one, and where none of its work orders is planned"
                   }
                 }
               },
@@ -12612,6 +12621,15 @@
                   "version": {
                     "type": "string",
                     "description": "The version the change was read with; see the description."
+                  },
+                  "workOrdersOf": {
+                    "type": "integer",
+                    "description": "For a new change alone; refused here"
+                  },
+                  "plannedStartAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "For a new change alone; refused here"
                   }
                 }
               },

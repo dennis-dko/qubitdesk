@@ -203,18 +203,54 @@ func TestChangesAreListedAndCountedAsTheyAreAskedForOverHTTP(t *testing.T) {
 	refused("/breakdown?mine=yes", "mine")
 }
 
-// A correction says which version of the change it was made to, and is refused once
-// somebody has changed that, on every database.
-func TestAChangeIsKeptFromAStaleCorrectionOverHTTP(t *testing.T) {
+// A change is made after another with that one's work orders, planned from the moment
+// named, and a correction of what somebody has changed meanwhile is refused, on every
+// database.
+func TestAChangeIsMadeAfterAnotherAndKeptFromAStaleCorrectionOverHTTP(t *testing.T) {
 	t.Parallel()
 
 	_, admin, _ := startWithWorker(t)
-	wanted := time.Date(2027, 1, 8, 12, 0, 0, 0, time.UTC)
+	at := func(day, hour int) time.Time { return time.Date(2027, 1, day, hour, 0, 0, 0, time.UTC) }
 
-	var first changeResponse
+	var first, second changeResponse
 
 	admin.must(admin.api(http.MethodPost, "/changes", map[string]any{"title": "Patch the servers in January",
-		"requestedAt": wanted}), http.StatusCreated, http.StatusOK).Data(t, &first)
+		"requestedAt": at(8, 12)}), http.StatusCreated, http.StatusOK).Data(t, &first)
+
+	for _, order := range []map[string]any{
+		{"title": "Check them", "plannedStartAt": at(11, 6), "plannedEndAt": at(11, 7)},
+		{"title": "Patch them", "plannedStartAt": at(10, 20), "plannedEndAt": at(10, 23), "plannedMinutes": 180},
+	} {
+		admin.must(admin.api(http.MethodPost, path("/changes/", first.ID, "/work-orders"), order), http.StatusCreated,
+			http.StatusOK)
+	}
+
+	admin.must(admin.api(http.MethodPost, "/changes", map[string]any{"title": "Patch the servers in February",
+		"workOrdersOf": first.ID, "plannedStartAt": at(38, 20)}), http.StatusCreated, http.StatusOK).Data(t, &second)
+
+	if second.WorkOrders != 2 || second.PlannedStartAt == nil || !second.PlannedStartAt.Equal(at(38, 20)) {
+		t.Errorf("the change made after it is %+v, want its two work orders planned from the seventh of February", second)
+	}
+
+	var orders listOf[struct {
+		Title          string    `json:"title"`
+		PlannedStartAt time.Time `json:"plannedStartAt"`
+		PlannedEndAt   time.Time `json:"plannedEndAt"`
+		PlannedMinutes int       `json:"plannedMinutes"`
+	}]
+
+	admin.must(admin.api(http.MethodGet, path("/changes/", second.ID, "/work-orders"), nil), http.StatusOK).Data(t, &orders)
+
+	if len(orders.Items) != 2 || orders.Items[0].Title != "Patch them" || orders.Items[0].PlannedMinutes != 180 ||
+		!orders.Items[0].PlannedEndAt.Equal(at(38, 23)) || !orders.Items[1].PlannedStartAt.Equal(at(39, 6)) ||
+		!orders.Items[1].PlannedEndAt.Equal(at(39, 7)) {
+		t.Errorf("its work orders are %+v, want each as long after the first as it was", orders.Items)
+	}
+
+	refused := admin.api(http.MethodPost, "/changes", map[string]any{"title": "Patch nothing", "workOrdersOf": 4711})
+	if refused.Status != http.StatusBadRequest || !slices.Equal(refusalOf(t, refused).Param, []string{"workOrdersOf"}) {
+		t.Errorf("a change after one there is not was answered %d: %s", refused.Status, refused.Body)
+	}
 
 	route := path("/changes/", first.ID)
 
@@ -226,7 +262,7 @@ func TestAChangeIsKeptFromAStaleCorrectionOverHTTP(t *testing.T) {
 	var opened, saved versioned
 
 	admin.must(admin.api(http.MethodGet, route, nil), http.StatusOK).Data(t, &opened)
-	admin.must(admin.api(http.MethodPut, route, map[string]any{"requestedAt": wanted, "version": opened.Version}),
+	admin.must(admin.api(http.MethodPut, route, map[string]any{"requestedAt": at(8, 12), "version": opened.Version}),
 		http.StatusOK).Data(t, &saved)
 
 	if opened.Version == "" || saved != opened {

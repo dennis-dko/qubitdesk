@@ -38,8 +38,9 @@ func (r *ChangeRepository) GetByID(_ context.Context, id uint) (*model.Change, e
 }
 
 func (r *ChangeRepository) Create(
-	_ context.Context,
+	ctx context.Context,
 	change *model.Change,
+	orders []*model.WorkOrder,
 	numberOf func(id uint) string,
 ) (*model.Change, error) {
 	r.mu.Lock()
@@ -48,6 +49,15 @@ func (r *ChangeRepository) Create(
 	kept := *change
 	stored := r.changes.add(&kept, func(c *model.Change, id uint) { c.ID = id })
 	stored.Number = numberOf(stored.ID)
+
+	for _, order := range orders {
+		begun := *order
+		begun.ChangeID = stored.ID
+
+		if _, err := r.orders.Create(ctx, &begun); err != nil {
+			return nil, err
+		}
+	}
 
 	return r.changes.update(stored.ID, stored)
 }

@@ -75,6 +75,7 @@ func (r *ChangeRepository) change(ctx context.Context, through base, id uint) (*
 func (r *ChangeRepository) Create(
 	ctx context.Context,
 	change *model.Change,
+	orders []*model.WorkOrder,
 	numberOf func(id uint) string,
 ) (*model.Change, error) {
 	var stored *model.Change
@@ -92,6 +93,12 @@ func (r *ChangeRepository) Create(
 
 		if _, err := tx.exec(ctx, "UPDATE changes SET number = ? WHERE id = ?", numberOf(id), id); err != nil {
 			return apperror.Internal(err)
+		}
+
+		for _, order := range orders {
+			if _, err := insertWorkOrder(ctx, tx, id, order); err != nil {
+				return err
+			}
 		}
 
 		stored, err = r.change(ctx, tx, id)

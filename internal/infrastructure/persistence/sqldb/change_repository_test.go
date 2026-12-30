@@ -60,7 +60,7 @@ func TestAChangeIsKeptWithTheMachineAndMatrixItShips(t *testing.T) {
 	change, err := changes.Create(ctx, &model.Change{Title: "Replace the core switch",
 		CategoryID: normal(model.CatalogChangeCategory), ImpactID: normal(model.CatalogChangeImpact),
 		PriorityID: normal(model.CatalogChangePriority), StateID: value(model.CatalogChangeState, "requested"),
-		CreatedAt: now, ChangedAt: now}, func(id uint) string { return "C-1" })
+		CreatedAt: now, ChangedAt: now}, nil, func(id uint) string { return "C-1" })
 	if err != nil || change.Number != "C-1" {
 		t.Fatalf("making a change: %+v (%v)", change, err)
 	}
@@ -107,7 +107,7 @@ func TestAWorkOrderIsKeptWithTheMachineItShipsAndGoesWithItsChange(t *testing.T)
 	change, err := changes.Create(ctx, &model.Change{Title: "Replace the core switch",
 		CategoryID: normal(model.CatalogChangeCategory), ImpactID: normal(model.CatalogChangeImpact),
 		PriorityID: normal(model.CatalogChangePriority), StateID: value(model.CatalogChangeState, "requested"),
-		CreatedAt: now, ChangedAt: now}, func(id uint) string { return "C-1" })
+		CreatedAt: now, ChangedAt: now}, nil, func(id uint) string { return "C-1" })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,5 +132,58 @@ func TestAWorkOrderIsKeptWithTheMachineItShipsAndGoesWithItsChange(t *testing.T)
 
 	if _, err := orders.GetByID(ctx, order.ID); apperror.KindOf(err) != apperror.KindNotFound {
 		t.Errorf("the work order of a deleted change was answered %v, want not found", err)
+	}
+}
+
+// A change and the work orders it begins with are written together or not at all: one of
+// them that cannot be written leaves neither the change nor the others behind.
+func TestAChangeIsNotKeptWithoutTheWorkOrdersItBeginsWith(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDBWithKeys(t)
+	catalog := sqldb.NewGeneralCatalogRepository(db, sqldb.DialectSQLite)
+	changes := sqldb.NewChangeRepository(db, sqldb.DialectSQLite)
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+
+	value := func(class, name string) uint { return catalogValue(t, catalog, class, name) }
+
+	begin := func(orders ...*model.WorkOrder) (*model.Change, error) {
+		for _, order := range orders {
+			order.StateID = value(model.CatalogWorkOrderState, "created")
+			order.TypeID = value(model.CatalogWorkOrderType, "workorder")
+			order.CreatedAt, order.ChangedAt = now, now
+		}
+
+		return changes.Create(ctx, &model.Change{Title: "Replace the core switch",
+			CategoryID: value(model.CatalogChangeCategory, "3-normal"), ImpactID: value(model.CatalogChangeImpact, "3-normal"),
+			PriorityID: value(model.CatalogChangePriority, "3-normal"), StateID: value(model.CatalogChangeState, "requested"),
+			CreatedAt: now, ChangedAt: now}, orders, func(uint) string { return "C-1" })
+	}
+
+	nobody := uint(4711)
+
+	if change, err := begin(&model.WorkOrder{Title: "Order it"}, &model.WorkOrder{Title: "Plug it in", AgentID: &nobody}); err == nil {
+		t.Errorf("a change with a work order for nobody there is was made as %+v", change)
+	}
+
+	for _, table := range []string{"changes", "work_orders"} {
+		if left := count(t, db, "SELECT COUNT(*) FROM "+table+" WHERE id > ?", 0); left != 0 {
+			t.Errorf("%d row(s) are left in %s after a change could not be made", left, table)
+		}
+	}
+
+	change, err := begin(&model.WorkOrder{Title: "Order it"}, &model.WorkOrder{Title: "Plug it in"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	orders, err := sqldb.NewWorkOrderRepository(db, sqldb.DialectSQLite).OfChanges(ctx, []uint{change.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	model.NumberWorkOrders(orders)
+
+	if len(orders) != 2 || orders[0].Title != "Order it" || orders[1].Title != "Plug it in" {
+		t.Errorf("the change begins with %+v, want its two work orders in the order given", orders)
 	}
 }

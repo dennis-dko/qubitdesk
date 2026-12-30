@@ -109,18 +109,29 @@ func (r *WorkOrderRepository) GetByID(ctx context.Context, id uint) (*model.Work
 }
 
 func (r *WorkOrderRepository) Create(ctx context.Context, order *model.WorkOrder) (*model.WorkOrder, error) {
-	id, err := r.insert(ctx, "INSERT INTO work_orders (change_id, title, instruction, report, state_id, type_id, "+
-		"agent_id, planned_start_at, planned_end_at, actual_start_at, actual_end_at, planned_minutes, "+
-		"accounted_minutes, created_at, changed_at, created_by, changed_by) "+
-		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		order.ChangeID, order.Title, order.Instruction, order.Report, order.StateID, order.TypeID, order.AgentID,
-		order.PlannedStartAt, order.PlannedEndAt, order.ActualStartAt, order.ActualEndAt, order.PlannedMinutes,
-		order.AccountedMinutes, order.CreatedAt, order.ChangedAt, order.CreatedBy, order.ChangedBy)
+	id, err := insertWorkOrder(ctx, r.base, order.ChangeID, order)
 	if err != nil {
-		return nil, apperror.Internal(err)
+		return nil, err
 	}
 
 	return r.GetByID(ctx, id)
+}
+
+// insertWorkOrder adds a work order to a change through the connection or the
+// transaction given.
+func insertWorkOrder(ctx context.Context, through base, changeID uint, order *model.WorkOrder) (uint, error) {
+	id, err := through.insert(ctx, "INSERT INTO work_orders (change_id, title, instruction, report, state_id, type_id, "+
+		"agent_id, planned_start_at, planned_end_at, actual_start_at, actual_end_at, planned_minutes, "+
+		"accounted_minutes, created_at, changed_at, created_by, changed_by) "+
+		"VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		changeID, order.Title, order.Instruction, order.Report, order.StateID, order.TypeID, order.AgentID,
+		order.PlannedStartAt, order.PlannedEndAt, order.ActualStartAt, order.ActualEndAt, order.PlannedMinutes,
+		order.AccountedMinutes, order.CreatedAt, order.ChangedAt, order.CreatedBy, order.ChangedBy)
+	if err != nil {
+		return 0, apperror.Internal(err)
+	}
+
+	return id, nil
 }
 
 func (r *WorkOrderRepository) Update(ctx context.Context, order *model.WorkOrder) (*model.WorkOrder, error) {

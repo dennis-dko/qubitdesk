@@ -99,9 +99,10 @@ type ChangeRepository interface {
 
 	GetByID(ctx context.Context, id uint) (*model.Change, error)
 
-	// Create writes a change and numbers it by numberOf from its id, in one
-	// transaction.
-	Create(ctx context.Context, change *model.Change, numberOf func(id uint) string) (*model.Change, error)
+	// Create writes a change and numbers it by numberOf from its id, with the work
+	// orders it begins with in the order given, all in one transaction.
+	Create(ctx context.Context, change *model.Change, orders []*model.WorkOrder,
+		numberOf func(id uint) string) (*model.Change, error)
 
 	Update(ctx context.Context, change *model.Change) (*model.Change, error)
 	Delete(ctx context.Context, id uint) error

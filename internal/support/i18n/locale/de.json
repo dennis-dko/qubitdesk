@@ -1570,6 +1570,7 @@
   "field.watched": "Nur Tickets, die ich beobachte",
   "field.weekdays": "Wochentage",
   "field.workOrderTypeId": "Arbeitsauftragstyp",
+  "field.workOrdersOf": "Arbeitsaufträge des Changes",
   "field.zone": "Zeitzone",
   "fieldlabel.PlanBegin": "Plan Beginn",
   "fieldlabel.PlanEnd": "Plan Ende",

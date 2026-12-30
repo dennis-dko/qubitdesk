@@ -71,7 +71,8 @@ func (s *ChangeApplicationService) WithClock(now func() time.Time) *ChangeApplic
 // manager, a builder or the requested moment away, which nil cannot say.
 //
 // Version is what the change said when it was read, for a correction; see
-// common.RequireUnchanged.
+// common.RequireUnchanged. WorkOrdersOf names the change a new one begins with the
+// work orders of, and PlannedStartAt when their plan starts; see workOrdersLike.
 type ChangeCommand struct {
 	Version string
 
@@ -87,6 +88,9 @@ type ChangeCommand struct {
 
 	RequestedAt      *time.Time
 	ClearRequestedAt bool
+
+	WorkOrdersOf   *uint
+	PlannedStartAt *time.Time
 }
 
 // normal is the middle of the scale, which a change's category and impact are
@@ -151,7 +155,12 @@ func (s *ChangeApplicationService) Create(ctx context.Context, caller *Principal
 		return nil, err
 	}
 
-	return s.changes.Create(ctx, change, s.numbered(ctx, now))
+	orders, err := s.workOrdersLike(ctx, caller, cmd, now)
+	if err != nil {
+		return nil, err
+	}
+
+	return s.changes.Create(ctx, change, orders, s.numbered(ctx, now))
 }
 
 // Update corrects a change, by the caller: what the command names, the state
@@ -163,6 +172,15 @@ func (s *ChangeApplicationService) Update(
 	id uint,
 	cmd ChangeCommand,
 ) (*model.Change, error) {
+	// A change begins with another one's work orders or never has them.
+	if cmd.WorkOrdersOf != nil {
+		return nil, apperror.InvalidFields("workOrdersOf")
+	}
+
+	if cmd.PlannedStartAt != nil {
+		return nil, apperror.InvalidFields("plannedStartAt")
+	}
+
 	s.edits.Lock()
 	defer s.edits.Unlock()
 
