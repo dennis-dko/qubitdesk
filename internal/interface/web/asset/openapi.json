@@ -12362,6 +12362,10 @@
                   "priorityId": {
                     "type": "integer"
                   },
+                  "clearPriority": {
+                    "type": "boolean",
+                    "description": "Takes away the priority the change was given, for the one the matrix gives its category and impact; refused beside `priorityId`"
+                  },
                   "stateId": {
                     "type": "integer"
                   },
@@ -12607,6 +12611,10 @@
                   },
                   "priorityId": {
                     "type": "integer"
+                  },
+                  "clearPriority": {
+                    "type": "boolean",
+                    "description": "Takes away the priority the change was given, for the one the matrix gives its category and impact; refused beside `priorityId`"
                   },
                   "stateId": {
                     "type": "integer"

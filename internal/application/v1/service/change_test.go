@@ -2,6 +2,7 @@ package service_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -394,5 +395,29 @@ func TestAChangesChosenPriorityOutlivesACorrectionThatChangesNeitherScale(t *tes
 	if want := w.value(model.CatalogChangePriority, "4-high"); err != nil || reranked.PriorityID != want {
 		t.Errorf("a lower impact ranked the change %d (%v), want %d as the matrix gives it", reranked.PriorityID,
 			err, want)
+	}
+}
+
+// A priority somebody gave a change is taken away again for the one the matrix gives,
+// with both scales as they stand - and never while another one is given.
+func TestAPriorityTakenAwayIsTheMatrixsAgain(t *testing.T) {
+	ctx := context.Background()
+	w := newChangeWorld(t)
+	chosen := w.value(model.CatalogChangePriority, "1-very-low")
+
+	change, err := w.changes.Create(ctx, w.adminCaller, service.ChangeCommand{Title: ptr("Tidy the wiring"),
+		PriorityID: &chosen})
+	if err != nil || change.PriorityID != chosen {
+		t.Fatalf("the change was made as %+v (%v)", change, err)
+	}
+
+	_, err = w.changes.Update(ctx, w.adminCaller, change.ID, service.ChangeCommand{PriorityID: &chosen, ClearPriority: true})
+	if detail, ok := apperror.Detail(err); !ok || !slices.Equal(detail.Fields, []string{"priorityId"}) {
+		t.Errorf("a priority given and taken away at once was answered %v", err)
+	}
+
+	ranked, err := w.changes.Update(ctx, w.adminCaller, change.ID, service.ChangeCommand{ClearPriority: true})
+	if want := w.value(model.CatalogChangePriority, "3-normal"); err != nil || ranked.PriorityID != want {
+		t.Errorf("without the priority it was given the change is ranked %d (%v), want %d", ranked.PriorityID, err, want)
 	}
 }

@@ -276,6 +276,27 @@ func TestAChangeIsMadeAfterAnotherAndKeptFromAStaleCorrectionOverHTTP(t *testing
 		t.Error("a change that says something else has the version it had")
 	}
 
+	// The priority somebody gives it is taken away again for the one it was ranked at.
+	priority := func(name string) uint { return catalogValue(t, admin, "ITSM::ChangeManagement::Priority", name) }
+
+	for _, correction := range []struct {
+		says map[string]any
+		want uint
+	}{
+		{map[string]any{"priorityId": priority("5-very-high")}, priority("5-very-high")},
+		{map[string]any{"clearPriority": true}, priority("3-normal")},
+	} {
+		var got struct {
+			PriorityID uint `json:"priorityId"`
+		}
+
+		admin.must(admin.api(http.MethodPut, route, correction.says), http.StatusOK).Data(t, &got)
+
+		if got.PriorityID != correction.want {
+			t.Errorf("corrected with %v the change has the priority %d, want %d", correction.says, got.PriorityID, correction.want)
+		}
+	}
+
 	stale := admin.api(http.MethodPut, route, map[string]any{"title": "Patch some", "version": opened.Version})
 	if stale.Status != http.StatusConflict || refusalOf(t, stale).Code != "changedMeanwhile" {
 		t.Errorf("a stale correction was answered %d: %s", stale.Status, stale.Body)

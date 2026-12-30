@@ -68,7 +68,8 @@ func (s *ChangeApplicationService) WithClock(now func() time.Time) *ChangeApplic
 
 // ChangeCommand is a change as somebody writes it, a partial one where it
 // corrects a change: nil leaves a field as it is, and the Clear fields take a
-// manager, a builder or the requested moment away, which nil cannot say.
+// manager, a builder or the requested moment away, which nil cannot say - or the
+// priority somebody gave it, which is then the one the matrix gives.
 //
 // Version is what the change said when it was read, for a correction; see
 // common.RequireUnchanged. WorkOrdersOf names the change a new one begins with the
@@ -84,6 +85,7 @@ type ChangeCommand struct {
 	ClearBuilder bool
 
 	CategoryID, ImpactID, PriorityID *uint
+	ClearPriority                    bool
 	StateID                          *uint
 
 	RequestedAt      *time.Time
@@ -507,7 +509,7 @@ func (s *ChangeApplicationService) rank(ctx context.Context, change *model.Chang
 		return err
 	}
 
-	if !priority {
+	if !priority || (cmd.ClearPriority && cmd.PriorityID != nil) {
 		invalid = append(invalid, "priorityId")
 	}
 
@@ -515,7 +517,7 @@ func (s *ChangeApplicationService) rank(ctx context.Context, change *model.Chang
 		return apperror.InvalidFields(invalid...)
 	}
 
-	if cmd.PriorityID == nil && stood != [2]uint{change.CategoryID, change.ImpactID} {
+	if cmd.ClearPriority || (cmd.PriorityID == nil && stood != [2]uint{change.CategoryID, change.ImpactID}) {
 		given, err := s.changes.Priority(ctx, change.CategoryID, change.ImpactID)
 		if apperror.KindOf(err) == apperror.KindNotFound {
 			return apperror.InvalidFields("priorityId")

@@ -68,8 +68,8 @@ type ChangeResponse struct {
 }
 
 // ChangeRequest makes or corrects a change. A correction names only what it
-// changes; the clear fields take a manager, a builder or the requested moment
-// away. Version is what a correction is made to, and WorkOrdersOf the change a new
+// changes; the clear fields take a manager, a builder, the requested moment or the
+// priority it was given away. Version is what a correction is made to, and WorkOrdersOf the change a new
 // one begins with the work orders of, from PlannedStartAt where that is given.
 type ChangeRequest struct {
 	Title            *string    `json:"title"`
@@ -82,6 +82,7 @@ type ChangeRequest struct {
 	CategoryID       *uint      `json:"categoryId"`
 	ImpactID         *uint      `json:"impactId"`
 	PriorityID       *uint      `json:"priorityId"`
+	ClearPriority    bool       `json:"clearPriority"`
 	StateID          *uint      `json:"stateId"`
 	RequestedAt      *time.Time `json:"requestedAt"`
 	ClearRequestedAt bool       `json:"clearRequestedAt"`
@@ -94,9 +95,9 @@ func (r ChangeRequest) command() service.ChangeCommand {
 	return service.ChangeCommand{
 		Title: r.Title, Description: r.Description, Justification: r.Justification, ManagerID: r.ManagerID,
 		ClearManager: r.ClearManager, BuilderID: r.BuilderID, ClearBuilder: r.ClearBuilder, CategoryID: r.CategoryID,
-		ImpactID: r.ImpactID, PriorityID: r.PriorityID, StateID: r.StateID, RequestedAt: r.RequestedAt,
-		ClearRequestedAt: r.ClearRequestedAt, Version: r.Version, WorkOrdersOf: r.WorkOrdersOf,
-		PlannedStartAt: r.PlannedStartAt,
+		ImpactID: r.ImpactID, PriorityID: r.PriorityID, ClearPriority: r.ClearPriority, StateID: r.StateID,
+		RequestedAt: r.RequestedAt, ClearRequestedAt: r.ClearRequestedAt, Version: r.Version,
+		WorkOrdersOf: r.WorkOrdersOf, PlannedStartAt: r.PlannedStartAt,
 	}
 }
 
