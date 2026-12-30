@@ -138,6 +138,41 @@ func TestTheSelectionBarStaysInViewAtTheFootOfTheWindow(t *testing.T) {
 	}
 }
 
+// Whoever deletes ticked rows goes on at their table. The bar has the focus and goes with the rows
+// it counted, which left whoever works from the keyboard at the top of the page: the focus goes to
+// the box that ticks every row, and where there is no row left to tick to the heading over them.
+func TestTheFocusStaysAtATableWhoseTickedRowsAreDeleted(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyWorker()
+	p.showView("customers")
+	fillWithOrganisations(p, 3)
+
+	const (
+		all     = `#table-organisation thead .pick-all`
+		sure    = `.confirm-actions button.danger`
+		focused = `(({ activeElement }) => activeElement.getAttribute('aria-label') ?? activeElement.textContent.slice(0, 40))(document)`
+	)
+
+	deleteTicked := func() {
+		t.Helper()
+
+		p.run("delete what is ticked", p.click(`.card:has(#table-organisation) .bulk-bar.shown button.danger`),
+			chromedp.WaitVisible(sure, chromedp.ByQuery), p.click(sure))
+	}
+
+	p.run("tick them all, and the first no more", p.click(all), p.click(`#table-organisation tbody tr:first-child .row-pick`))
+	deleteTicked()
+	p.waitForRows("#table-organisation tbody tr", 1)
+	p.waitEvaluates("where the focus is with one row left", focused, "Select all")
+
+	p.run("tick the last", p.click(all))
+	deleteTicked()
+	p.waitForText("#table-organisation tbody", "Nothing found.")
+	p.waitEvaluates("where the focus is with none left", focused, "Organisations overview")
+}
+
 // On a telephone the bar floats above the dock rather than behind it: the dock
 // stands at the foot of the screen, where the bar would otherwise float.
 func TestTheSelectionBarFloatsAboveTheDock(t *testing.T) {

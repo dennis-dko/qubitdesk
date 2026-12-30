@@ -57,10 +57,12 @@ function prepareSelection(tbody, rows) {
     // Nothing to tick this time round - a filter that matched only other
     // people's entries, say. The column goes rather than standing there with
     // nothing in it.
-    if (column) column.remove();
-
     const bar = bulkBarOf(table);
+    const held = bar?.contains(document.activeElement);
+
+    if (column) column.remove();
     if (bar) bar.remove();
+    if (held) focusOverTheTable(table);
 
     return false;
   }
@@ -184,16 +186,27 @@ function ensureBulkBar(table) {
   return bar;
 }
 
-/**
- * Unticks every row of a table: the bar's own way out. The focus goes to the box
- * that ticks them all, because the button that had it goes with the bar, and a
- * focus left on nothing starts the next Tab at the top of the page.
- */
+/** Unticks every row of a table: the bar's own way out. */
 function clearBulkSelection(table) {
   for (const box of table.querySelectorAll('tbody .row-pick')) box.checked = false;
 
-  refreshBulkBar(table);
   table.querySelector('thead .pick-all')?.focus();
+  refreshBulkBar(table);
+}
+
+/**
+ * Puts the focus a table's bar had where the table begins, because the button it was on goes
+ * with the bar, and a focus left on nothing starts the next Tab at the top of the page: on the
+ * box that ticks every row, or where it has no row to tick on the heading over it - its card's,
+ * or its screen's for a card that has none. The page stays where it is: whoever deleted what was
+ * ticked at the foot of a list reads on there.
+ */
+function focusOverTheTable(table) {
+  const all = table.querySelector('thead .pick-all');
+  const heading = $('h2', table.closest('.card')) ?? $('h2', table.closest('.view'));
+
+  if (!all) heading.tabIndex = -1;
+  (all ?? heading).focus({ preventScroll: true });
 }
 
 /**
@@ -208,6 +221,8 @@ function refreshBulkBar(table) {
 
   const boxes = [...table.querySelectorAll('tbody .row-pick')];
   const picked = boxes.filter((box) => box.checked);
+
+  if (!picked.length && bar.contains(document.activeElement)) focusOverTheTable(table);
 
   bar.classList.toggle('shown', picked.length > 0);
   bar.querySelector('.bulk-clear').setAttribute('aria-label', t('bulk.clear', 'Clear the selection'));
