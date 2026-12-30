@@ -370,121 +370,40 @@ class AttributeOccurrence {
   }
 }
 
-/**
- * The boxes a value of an attribute's type is written in, which stand under its name: `said`
- * answers the value as the API takes it, and `call` names what their label does not name.
- */
+/** The boxes a value of an attribute's type is written in, which stand under its name; see valuebox.js. */
 function valueBox(attribute, value, known) {
   const { type, required, maxLength } = attribute;
-  const plain = (box) => ({ boxes: [box], said: () => box.value, call: () => {} });
 
   switch (type) {
     case 'TextArea':
-      return plain(el('textarea', { rows: '3', maxlength: '50000', required, text: value }));
-    case 'Date': {
-      const day = el('input', { type: 'date', required, value });
-
-      return { ...plain(day), call: () => setDateField(day, day.value) };
-    }
+      return linesBox(value, { required, maxLength: 50000 });
+    case 'Date':
+      return dayBox(value, required);
     case 'DateTime':
       return momentBox(value, required);
     case 'GeneralCatalog': {
       const entries = (known.lists.get(attribute.catalog) ?? [])
         .filter(({ id, valid }) => valid || (known.keeps && String(id) === value));
-      const list = el('select', { required }, el('option', { value: '', text: '–' }),
-        ...catalogChoices(entries).map(({ value: id, label }) => el('option', { value: id, text: label })));
-      list.value = entries.some(({ id }) => String(id) === value) ? value : '';
 
-      return plain(list);
+      return choiceBox(value, catalogChoices(entries), required);
     }
     case 'Contact':
     case 'Organisation':
     case 'CIClassReference':
-      return recordBox(attribute, value, known);
+      return recordBox(value, recordsToName(attribute), { required, names: known.names });
     default:
-      return plain(el('input', { type: 'text', maxlength: String(maxLength || 50000), required, value }));
+      return textBox(value, { required, maxLength: maxLength || 50000 });
   }
 }
 
-/** The boxes a moment is written in, its day and its time in the reader's zone. One left as it was is the moment it was, to the second. */
-function momentBox(value, required) {
-  const was = value ? dayAndTimeIn(value, readerZone()) : { day: '', time: '' };
-  const day = el('input', { type: 'date', required, value: was.day });
-  const time = el('input', { type: 'time', value: was.time });
+/** The kind of record an attribute names, and of the assets those alone whose classes it names. */
+function recordsToName({ type, classes = [] }) {
+  const kind = recordKindOf(type);
+  if (type !== 'CIClassReference') return kind;
 
-  return {
-    boxes: [el('span', { class: 'box-pair' }, day, time)],
-    said: () => {
-      if (day.value === was.day && time.value === was.time) return value;
+  const named = assetLists.classes.filter(({ name }) => classes.includes(name));
 
-      return day.value ? momentIn(day.value, time.value, readerZone()) : '';
-    },
-    call: () => setDateField(day, day.value),
-  };
-}
-
-/**
- * The boxes a record is chosen in: a search, and the choice of what it finds, which always keeps
- * the one already chosen. Another asset is looked for among the classes the attribute names.
- * Whoever may not read the customers finds none of them: a sentence stands in the search's place,
- * and the choice holds what the asset names, to keep or to take away.
- */
-function recordBox(attribute, value, known) {
-  const kind = recordKindOf(attribute.type);
-  const search = el('input', {
-    type: 'search', maxlength: '255', 'data-not-an-edit': '', placeholder: t('asset.findHint', 'name or number'),
-  });
-  const choice = el('select', { required: attribute.required });
-
-  const offer = (found) => {
-    const chosen = choice.value;
-    const options = found.map((record) => [String(record.id), kind.describe(record)]);
-
-    if (chosen && !options.some(([id]) => id === chosen)) options.unshift([chosen, calledIn(known.names, kind, chosen).said]);
-    choice.replaceChildren(el('option', { value: '', text: '–' }), ...options.map(([id, said]) => el('option', { value: id, text: said })));
-    choice.value = chosen;
-  };
-
-  choice.append(el('option', { value, text: '' }));
-  offer([]);
-
-  choice.addEventListener('change', () => {
-    if (choice.value) known.names.set(`${kind.path}/${choice.value}`, { said: choice.selectedOptions[0].textContent });
-  });
-
-  let pending;
-
-  search.addEventListener('input', () => {
-    clearTimeout(pending);
-    pending = setTimeout(() => findRecords(attribute, search.value, choice, offer).catch((err) => toastFailure(err)), 250);
-  });
-
-  const unseen = el('span', { class: 'muted', text: t('asset.customersUnseen', 'You may not see customers, so you cannot choose one here.') });
-
-  return {
-    boxes: [el('span', { class: 'box-pair' }, can(kind.right) ? search : unseen, choice)],
-    said: () => choice.value,
-    call: (called) => {
-      search.setAttribute('aria-label', fillIn(t('asset.searchFor', 'search for {0}'), [called]));
-      choice.setAttribute('aria-label', called);
-    },
-  };
-}
-
-/** Looks for the records an attribute may name, and offers what the newest search for its choice found. */
-async function findRecords(attribute, words, choice, offer) {
-  const kind = recordKindOf(attribute.type);
-  const query = new URLSearchParams({ q: words.trim(), limit: String(SEARCH_OFFERS), ...kind.asks });
-
-  if (attribute.type === 'CIClassReference') {
-    const classes = assetLists.classes.filter(({ name }) => (attribute.classes ?? []).includes(name));
-    query.set('class', classes.map(({ id }) => id).join(',') || '0');
-  }
-
-  const newest = beginLoad(choice);
-  const found = (await api(`${kind.path}?${query}`))?.items ?? [];
-
-  if (newest()) offer(found);
+  return { ...kind, asks: { class: named.map(({ id }) => id).join(',') || '0' } };
 }
 
 /** Puts the attribute fields to work. */
