@@ -23,7 +23,7 @@ const ESSENTIALS = ['/', '/theme.js', '/formattedtext.js', '/textpicture.js', '/
   '/tickethistory.js', '/ticketfile.js', '/ticketpromise.js', '/ticketaside.js', '/ticket.js', '/ticketform.js',
   '/ticketarticle.js', '/valuebox.js', '/attribute.js', '/attributefield.js', '/assetlist.js', '/assetchart.js',
   '/assethistory.js', '/asset.js', '/assetform.js', '/faqcategory.js', '/faqlist.js', '/faqarticle.js', '/faqform.js',
-  '/customerlist.js', '/customer.js', '/customerform.js', '/bulk.js', '/portal.js', '/address.js', '/frame.js',
+  '/customerlist.js', '/customer.js', '/customerform.js', '/bulkkind.js', '/bulk.js', '/portal.js', '/address.js', '/frame.js',
   '/quickbar.js', '/help.js', '/app.js', '/app.css', '/icon.svg', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
