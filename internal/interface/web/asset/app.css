@@ -2950,7 +2950,7 @@ tr:has(+ .fold-out) > td { border-bottom: 0; }
   .read-down td:not([data-column="title"]) > .under { display: inline; }
   .read-down td:not([data-column="title"]) > .under::before { content: ', '; }
 
-  .read-down tr.opens > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
+  :is(.read-down tr.opens, #table-bulk tr) > td:is([data-column="responsible"], [data-column="owner"], [data-column="changed"],
   [data-column="age"], [data-column="contact"], [data-column="created"], [data-column="portal"], [data-column="agent"],
   [data-column="new"], [data-column="open"], [data-column="reminder"], [data-column="plannedStart"], [data-column="plannedEnd"],
   [data-column="manager"], [data-column="builder"], [data-column="workOrders"], [data-column="requested"])::before,

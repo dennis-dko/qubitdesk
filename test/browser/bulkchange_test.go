@@ -652,7 +652,8 @@ func TestABulkActionSpeaksTheLanguageChosenWhileItIsOpen(t *testing.T) {
 }
 
 // On a telephone the screen fits: a line stands under itself, a record is read down as it is in its list, whatever it is
-// called, and everything that can be pressed is large enough for a finger.
+// called and with a word before what does not say itself what it is, and everything that can be pressed is large enough for a
+// finger.
 func TestOnATelephoneABulkActionFits(t *testing.T) {
 	t.Parallel()
 
@@ -660,13 +661,15 @@ func TestOnATelephoneABulkActionFits(t *testing.T) {
 	p.readyAdmin()
 	p.makeThroughTheAPI(strings.NewReplacer("Quay Works", "Quay Warehousingcooperatives", "'Anders'", "'Anders"+strings.Repeat("berg", 14)+"'").Replace(theHarboursCustomers))
 	p.run("a telephone", chromedp.EmulateViewport(360, 780, chromedp.EmulateMobile, chromedp.EmulateTouch))
-	p.goToAddress("contacts/bulk?ids=2,3")
+	p.goToAddress("contacts/bulk?ids=1,2,3")
 	p.waitForText("#table-bulk tbody", "Berg")
 	p.sayOnABulkLine("#bulk-properties", "Organisations", "Change to", "Quay Warehousingcooperatives")
 	p.sayOnABulkLine("#bulk-properties", "Sees the organisation's tickets in the portal as well", "Change to", "yes")
 	p.sayOnABulkLine("#bulk-properties", "City", "Clear", "")
 	p.atRest()
 	p.waitEvaluates("how far it is wider than the screen", `String(document.documentElement.scrollWidth - innerWidth)`, "0")
+	p.waitEvaluates("the word before the tick of whoever signs in", `[...document.querySelectorAll('#table-bulk tbody td:has(> .sign-alone)')].filter((cell) => cell.checkVisibility())
+		.map((cell) => getComputedStyle(cell, '::before').content).join()`, `"Agent portal: "`)
 
 	if small := p.tooSmallToPress("#view-bulk"); len(small) > 0 {
 		t.Errorf("these are too small for a finger: %q", small)
