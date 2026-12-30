@@ -38,7 +38,7 @@ const assetsListed = `[document.querySelector('#asset-list-card .list-said > p')
 	location.hash.replace(/(class|deploymentState|incidentState)=(\d+)/g, (said, name, id) => name + '=' +
 		{ class: assetLists.classes, deploymentState: assetLists.deployment, incidentState: assetLists.incident }[name]
 			.find((entry) => entry.id === Number(id))?.name),
-	[...document.querySelectorAll('#table-asset tbody tr:not(.fold-out)')].map((row) => (row.cells[1] ?? row).textContent).join(', '),
+	[...document.querySelectorAll('#table-asset tbody tr:not(.fold-out)')].map((row) => (cellsOf(row)[1] ?? row).textContent).join(', '),
 ].join(' | ')`
 
 // besideTheAssets is what stands beside the list to be picked, with how many assets stand in each.
@@ -79,7 +79,7 @@ func TestTheAssetsOpenOnWhatHasToBeSeenTo(t *testing.T) {
 
 	p.awaitJSON(`(async () => {
 		const [line] = document.querySelector('#table-asset').tBodies[0].rows;
-		const said = (row) => [...row.cells].map((cell) => shownText(cell).trim());
+		const said = (row) => cellsOf(row).map((cell) => shownText(cell).trim());
 
 		return { When: fmtRecently((await api('/cmdb/items/4')).changedAt), Headings: said(document.querySelector('#table-asset thead tr')),
 			Line: said(line).slice(0, 7), Signs: line.querySelectorAll('td > .sign').length };
@@ -141,8 +141,8 @@ func TestAssetsAreListedByWhatIsPickedBesideThem(t *testing.T) {
 	p.waitEvaluates("what stands paler, because it is past its use", `(() => {
 		const pale = getComputedStyle(document.querySelector('#asset-list-card .list-said > p')).color;
 
-		return [...document.querySelectorAll('#table-asset tbody tr')].filter((row) => getComputedStyle(row.cells[0]).color === pale)
-			.map((row) => row.cells[1].textContent).join(', ');
+		return [...document.querySelectorAll('#table-asset tbody tr')].filter((row) => getComputedStyle(cellsOf(row)[0]).color === pale)
+			.map((row) => cellsOf(row)[1].textContent).join(', ');
 	})()`, "Old server")
 	p.run("the computers that are critical", chromedp.Evaluate(
 		`location.hash = 'assets?class=' + assetLists.classes.find((entry) => entry.name === 'computer').id + '&critical=true'`, nil))
@@ -266,7 +266,7 @@ func TestWhatAnAssetHoldsFoldsOutUnderItsLine(t *testing.T) {
 	}
 
 	p.pickAssets("All in use")
-	p.waitEvaluates("under its line still", `document.querySelector('#table-asset-1')?.previousElementSibling.cells[1].textContent ?? 'gone'`, "Erika laptop")
+	p.waitEvaluates("under its line still", `cellsOf(document.querySelector('#table-asset-1')?.previousElementSibling ?? {})[1]?.textContent ?? 'gone'`, "Erika laptop")
 	p.run("fold it away", p.click(`#table-asset [data-fold-out="1"]`))
 	p.waitGone("#table-asset-1")
 }
@@ -320,6 +320,47 @@ func TestAnAssetDeletedMeanwhileLeavesTheListAsItIsPressed(t *testing.T) {
 	p.waitEvaluates("what is left beside it", besideTheAssets,
 		"*Overview 1 | All in use 3 | Building 0 | Computer 1 | Hardware 1 | Location 1 | Network 0 | Room 0 | Software 0")
 	p.waitEvaluates("where the reader stays", screenAndAddress, "assets #assets")
+}
+
+// Assets are ticked to be deleted together or saved as a file. Somebody who keeps the places and only
+// reads the computers deletes the place alone of the two they ticked, and what is counted beside the
+// list goes with it.
+func TestTheAssetsTickedAreDeletedWhereTheirReaderKeepsTheirClass(t *testing.T) {
+	t.Parallel()
+
+	p := open(t)
+	p.readyAdmin()
+	p.makeThroughTheAPI(theHarboursAssets)
+	p.becomeKeeperOfThePlaces()
+	p.run("open the assets", p.openScreen("assets"))
+	p.pickAssets("All in use")
+	p.waitForText("#table-asset tbody", "Erika laptop")
+
+	const (
+		offered = `[...document.querySelectorAll('#asset-list-card .bulk-bar.shown :is(.bulk-count, [data-for-ticked])')]
+			.filter((part) => part.checkVisibility()).map((part) => part.textContent).join(' | ')`
+		sure = `.confirm-actions button.danger`
+	)
+
+	tick := func(name string) {
+		p.run("tick "+name, chromedp.Evaluate(`[...document.querySelectorAll('#table-asset tbody tr')]
+			.find((row) => row.textContent.includes('`+name+`')).querySelector('.row-pick').click()`, nil))
+	}
+
+	tick("Erika laptop")
+	p.waitEvaluates("what a computer they only read is for", offered, "1 selected | CSV export")
+	tick("Harbour office")
+	p.waitEvaluates("what the two are for", offered, "2 selected | CSV export | Delete selected (1)")
+	p.run("delete what can be", p.click(`#asset-list-card .bulk-bar.shown [data-for-ticked="delete"]`), chromedp.WaitVisible(sure, chromedp.ByQuery))
+
+	if asked := p.text(".confirm-card .minus"); asked != "A#00000004 – Harbour office" {
+		t.Errorf("asked to delete two assets of which one can be, the question is about %q", asked)
+	}
+
+	p.run("yes", p.click(sure))
+	p.waitForText("#toast", "Assets deleted: 1")
+	p.waitEvaluates("what is left", assetsListed, "All in use · 2 assets | #assets?inUse=true | Erika laptop, Web server")
+	p.waitEvaluates("what is left beside it", besideTheAssets, "Overview 1 | *All in use 2 | Computer 2 | Location 0")
 }
 
 // Beside the list stand the classes its reader reaches, with what is in use of each: one no longer

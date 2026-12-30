@@ -267,7 +267,7 @@ function saveTicked(picked, button, table) {
  * A refusal partway does not stop the rest. Eight of ten deleted, with the two
  * refusals named, is more use than eight silently undone.
  */
-async function deleteTicked(picked) {
+async function deleteTicked(picked, button, table) {
   const shown = picked.slice(0, 5).map((item) => item.label);
   if (picked.length > shown.length) shown.push('…');
 
@@ -305,6 +305,7 @@ async function deleteTicked(picked) {
   }
 
   // One reload for the batch, along the row's own reload path: whatever a single
-  // deletion refreshes is what a batch of them refreshes.
-  if (picked[0].after) await picked[0].after();
+  // deletion refreshes is what a batch of them refreshes. A row that offers none
+  // leaves it to its table.
+  await (picked[0].after ?? table.readAgain)?.();
 }

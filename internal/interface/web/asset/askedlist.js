@@ -239,6 +239,7 @@ class AskedList {
 
     SERVER_PAGE_LOADERS[this.table.id] = () => this.readPage().catch((err) => toastFailure(err));
     this.table.everyRow = () => everyRowFound(this.table, this.path, this.inOrder(), this.row);
+    this.table.readAgain = this.read;
 
     this.search.addEventListener('submit', (e) => {
       e.preventDefault();

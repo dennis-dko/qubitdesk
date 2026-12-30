@@ -17,6 +17,11 @@ function assetName(number) {
   return `${configValue('Asset::Hook') ?? ''}${number}`;
 }
 
+/** An asset where it stands alone in a sentence. */
+function assetCalled({ number, name }) {
+  return `${assetName(number)} – ${name}`;
+}
+
 /** Whether the reader may change an asset: with the right to, in a class that a role of theirs maintains. */
 function canChangeAsset({ classId }) {
   return can('assets:write') && assetLists.classes.find(({ id }) => id === classId)?.reach === 'write';
@@ -81,7 +86,7 @@ async function readTheAssetAgain(id) {
 
 /** What the open asset is, and what the reader may do with it. */
 function drawAssetDetail(item) {
-  $('#asset-heading').textContent = `${assetName(item.number)} – ${item.name}`;
+  $('#asset-heading').textContent = assetCalled(item);
   nameTheTab();
 
   $('#asset-facts').replaceChildren(

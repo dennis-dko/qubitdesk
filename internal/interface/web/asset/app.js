@@ -3233,6 +3233,7 @@ const THINGS = {
   faqCategories: () => t('things.faqCategories', 'Categories'),
   organisations: () => t('things.organisations', 'Organisations'),
   contacts: () => t('things.contacts', 'Contacts'),
+  assets: () => t('things.assets', 'Assets'),
   mailboxes: () => t('things.mailboxes', 'Mailboxes'),
   mailfilters: () => t('things.mailfilters', 'Mail filters'),
   mailoauth: () => t('things.mailoauth', 'Sign-in profiles'),

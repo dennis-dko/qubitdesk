@@ -153,6 +153,7 @@ class PagedList {
 
     SERVER_PAGE_LOADERS[table.id] = again;
     table.everyRow = () => everyRowFound(table, this.path, this.query, this.row, this.beside);
+    table.readAgain = again;
 
     narrow.addEventListener('submit', (e) => { e.preventDefault(); narrowed(); });
     narrow.elements.q.addEventListener('input', () => {

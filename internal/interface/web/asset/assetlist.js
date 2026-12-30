@@ -169,12 +169,20 @@ const ASSET_CELLS = {
   }),
 };
 
-/** One asset as a row of the list, opened by a press anywhere on it. One past its use stands paler. */
+/**
+ * One asset as a row of the list, opened by a press anywhere on it, and ticked to be deleted by
+ * whoever may change it. One past its use stands paler.
+ */
 function assetRow(item, headings) {
   const past = assetLists.deployment.find(({ id }) => id === item.deploymentStateId)?.functionality === 'postproductive';
-
-  return el('tr', { class: past ? 'opens finished' : 'opens', onclick: (e) => openFromTheRow(e, () => openAsset(item.id)) },
+  const row = el('tr', { class: past ? 'opens finished' : 'opens', onclick: (e) => openFromTheRow(e, () => openAsset(item.id)) },
     ...cellsUnder(headings, ASSET_CELLS, item));
+
+  row.picks = {
+    label: assetCalled(item), ...canChangeAsset(item) ? { path: `/cmdb/items/${item.id}`, things: THINGS.assets } : {},
+  };
+
+  return row;
 }
 
 /** What a class has asked for in each of its versions, the newest first: as it was last read, or `anew`. */

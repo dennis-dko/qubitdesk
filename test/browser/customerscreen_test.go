@@ -137,6 +137,14 @@ func TestAnOrganisationIsReadOnAScreenOfItsOwn(t *testing.T) {
 	p.run("back to the list", p.click("#organisation-close"))
 	p.waitEvaluates("where that leads", whereTheReaderIs, "customers #customers | #organisations/1 | Organisations – QubitDesk")
 
+	p.run("an asset of its own deleted, ticked on its screen", p.click(`#table-organisation tbody tr:first-child [data-column="city"]`),
+		p.click(`#table-organisation-assets .row-pick`), p.click(`#organisation-assets .bulk-bar.shown [data-for-ticked="delete"]`),
+		p.click(`.confirm-actions button.danger`))
+	p.waitForText("#toast", "Assets deleted: 1")
+	p.waitEvaluates("its assets by then", `document.querySelector('#table-organisation-assets tbody').textContent + `+countBeside("#organisation-assets"),
+		"Nothing found.")
+	p.run("back to the list", p.click("#organisation-close"))
+
 	p.pressRowOf("#table-organisation", "Quay Works")
 	p.waitForText("#organisation-heading", "Quay Works")
 	p.waitEvaluates("how many contacts it says it has", countBeside("#organisation-contacts"), "(2)")
