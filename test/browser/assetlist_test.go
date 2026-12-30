@@ -340,14 +340,9 @@ func TestTheAssetsTickedAreDeletedWhereTheirReaderKeepsTheirClass(t *testing.T) 
 
 	offered := whatTheTickedAreFor("#asset-list-card")
 
-	tick := func(name string) {
-		p.run("tick "+name, chromedp.Evaluate(`[...document.querySelectorAll('#table-asset tbody tr')]
-			.find((row) => row.textContent.includes('`+name+`')).querySelector('.row-pick').click()`, nil))
-	}
-
-	tick("Erika laptop")
+	p.tickOf("#table-asset", "Erika laptop")
 	p.waitEvaluates("what a computer they only read is for", offered, "1 selected | CSV export")
-	tick("Harbour office")
+	p.tickOf("#table-asset", "Harbour office")
 	p.waitEvaluates("what the two are for", offered, "2 selected | Bulk action (1) | CSV export | Delete selected (1)")
 	p.run("delete what can be", p.click(`#asset-list-card .bulk-bar.shown [data-for-ticked="delete"]`), chromedp.WaitVisible(sure, chromedp.ByQuery))
 

@@ -480,6 +480,7 @@ func TestABulkActionIsForWhoeverMayChangeTheRecords(t *testing.T) {
 	p.makeThroughTheAPI(theHarboursCustomers)
 	p.goToAddress("customers?contactFilter=quay")
 	p.waitForText("#contact-card .list-said", "2 contacts")
+	p.atRest()
 	p.run("tick both", p.click("#table-contact .pick-all"))
 	p.waitEvaluates("what two contacts are for", offered, "2 selected | Bulk action | CSV export | Delete selected")
 	p.changeTheTicked("#contact-card")
@@ -503,6 +504,7 @@ func TestABulkActionIsForWhoeverMayChangeTheRecords(t *testing.T) {
 
 	p.goToAddress("customers?contactFilter=quay")
 	p.waitForText("#contact-card .list-said", "2 contacts")
+	p.atRest()
 	p.run("tick both", p.click("#table-contact .pick-all"))
 	p.waitEvaluates("what two contacts are for whoever reads them", offered, "2 selected | CSV export")
 	p.goToAddress("contacts/bulk?ids=2,4")

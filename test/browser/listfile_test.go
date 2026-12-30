@@ -238,7 +238,7 @@ func TestTickedRowsAreSavedAsAFileOfTheirOwn(t *testing.T) {
 
 	tick := func(titles ...string) {
 		for _, title := range titles {
-			p.run("tick "+title, chromedp.Evaluate(box(title)+`.click()`, nil))
+			p.tickOf("#table-faq", title)
 		}
 	}
 
